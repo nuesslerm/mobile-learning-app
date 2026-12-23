@@ -1,4 +1,4 @@
-//! The flow tests of `wf ci plan` (tests, tags, mimic), `wf test run --stage`, `wf test drift`, `wf test publish`, `wf ci`, `wf check --staged`,
+//! The flow tests of `wf ci plan` (tests, tags, mimic), `wf test run --lane`, `wf test drift`, `wf test publish`, `wf ci`, `wf check --staged`,
 //! `wf check --budget`: they enter through the thin `pipeline` binary's argv, with pnpm, nx, git and gh replaced by stubs, vm-ops-api by a
 //! fake. The Nx cache's contract, proved against the real Nx on a copy of this repository, is its own test binary (`nx_contract.rs`): it
 //! takes minutes, and only a change that can move the contract runs it.
@@ -9,8 +9,6 @@ mod support;
 mod workspace_deps;
 #[path = "flow/ast_rules.rs"]
 mod ast_rules;
-#[path = "flow/caller_drift.rs"]
-mod caller_drift;
 #[path = "flow/cargo_inputs.rs"]
 mod cargo_inputs;
 #[path = "flow/check.rs"]
@@ -47,8 +45,6 @@ mod ci_db;
 mod ci_eas_wait;
 #[path = "flow/ci_plan.rs"]
 mod ci_plan;
-#[path = "flow/ci_proven.rs"]
-mod ci_proven;
 #[path = "flow/ci_setup_cost.rs"]
 mod ci_setup_cost;
 #[path = "flow/e2e_backends.rs"]
@@ -57,12 +53,10 @@ mod e2e_backends;
 mod workflow_steps;
 #[path = "flow/e2e_nx_cache.rs"]
 mod e2e_nx_cache;
-#[path = "flow/core_tests_stage_bound.rs"]
-mod core_tests_stage_bound;
-#[path = "flow/integration_bundles.rs"]
-mod integration_bundles;
 #[path = "flow/hook_launcher.rs"]
 mod hook_launcher;
+#[path = "flow/build_cache.rs"]
+mod build_cache;
 #[path = "flow/layout.rs"]
 mod layout;
 #[path = "flow/library_versions.rs"]

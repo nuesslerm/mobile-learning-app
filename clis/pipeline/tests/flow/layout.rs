@@ -218,6 +218,25 @@ fn a_ring_with_no_test_of_the_kind_its_type_requires_is_a_tests_finding() {
     assert!(!tests.iter().any(|m| m.starts_with("frontend/libraries/covered:") && m.contains("ring core")), "{tests:?}");
 }
 
+#[test]
+fn given_atomic_design_system_rings_when_checked_then_uncovered_atoms_are_rejected_without_rejecting_the_shape() {
+    let dir = repo_with_ring_tests();
+    let root = dir.path();
+    let base = "frontend/libraries/design-system";
+    put(root, &format!("{base}/package.json"), r#"{"name":"@lib/design-system","arch":{"type":"ts-design-system"}}"#);
+    put(root, &format!("{base}/src/index.ts"), "");
+    put(root, &format!("{base}/src/atoms/text.tsx"), "");
+    put(root, &format!("{base}/src/molecules/tabs.flow.test.tsx"), "");
+    put(root, &format!("{base}/src/organisms/header.flow.test.tsx"), "");
+
+    let found = report(&run(root, &[]));
+
+    assert!(messages(&found, "placement").is_empty(), "{found}");
+    assert_eq!(messages(&found, "tests"), [format!("{base}: ring atoms has no flow test")]);
+    put(root, &format!("{base}/src/atoms/text.flow.test.tsx"), "");
+    assert!(messages(&report(&run(root, &[])), "tests").is_empty());
+}
+
 const RINGS: [&str; 5] = ["domain", "state", "ui", "di", "routes"];
 
 #[test]
@@ -495,7 +514,7 @@ fn a_known_missing_required_file_is_recorded_and_a_planted_one_fails() {
     assert!(!messages(&found, "placement").iter().any(|m| m.starts_with("backend/svc/rs:")), "{found}");
 }
 
-const MAP_FILE: &str = "frontend/app/features/feature-map.cjs";
+const MAP_FILE: &str = "frontend/app/features/feature-map.cts";
 const MAP_REGION: &str = "// BEGIN generated:feature-map\n// END generated:feature-map\n";
 
 fn map_repo() -> tempfile::TempDir {
@@ -738,4 +757,58 @@ fn the_ring_content_of_a_type_is_rendered_into_the_ast_grep_rule_and_a_stale_bod
     // Then the empty body is drift, and the written one names tokio in every spelling the rule matches
     assert!(messages(&stale, "drift").iter().any(|m| m.contains("ast-grep-forbid")), "{stale}");
     assert!(written.contains("regex: '^tokio::'") && written.contains("regex: '^tokio$'"), "{written}");
+}
+
+fn planted_feature(root: &Path, base: &str, targets: Value) {
+    put(root, &format!("{base}/project.json"), &serde_json::json!({
+        "name": "feature-planted",
+        "arch": { "type": "ts-feature" },
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "targets": targets
+    }).to_string());
+    put(root, &format!("{base}/index.ts"), "");
+    for ring in ["domain", "data", "state", "ui", "di", "routes"] {
+        put(root, &format!("{base}/{ring}/index.ts"), "");
+    }
+}
+
+#[test]
+fn a_flow_test_planted_in_an_inner_ring_is_reported_with_its_path_and_the_rule_name() {
+    // Given a feature with a flow test in data/ and another in ui/
+    let dir = repo();
+    let root = dir.path();
+    let base = "frontend/app/features/planted";
+    planted_feature(root, base, serde_json::json!({}));
+    put(root, &format!("{base}/data/__tests__/Gateway.flow.test.tsx"), "");
+    put(root, &format!("{base}/ui/__tests__/Screen.flow.test.tsx"), "");
+    // When the layout check runs
+    let found = report(&run(root, &[]));
+    // Then only the data/ one is a flowPlacement finding, naming its path
+    let placed = messages(&found, "flowPlacement");
+    assert_eq!(placed.len(), 1, "{placed:?}");
+    assert!(placed[0].starts_with(&format!("{base}: data/__tests__/Gateway.flow.test.tsx is a flow test in the inner ring data")), "{placed:?}");
+}
+
+#[test]
+fn a_ring_target_that_reads_the_wrong_rings_or_lacks_its_ring_tag_is_a_triggers_finding() {
+    // Given a feature whose di unit target skips data, whose UI flow target is declared manually, and whose UI lint lacks its tag.
+    let dir = repo();
+    let root = dir.path();
+    let base = "frontend/app/features/planted";
+    planted_feature(root, base, serde_json::json!({
+        "test:unit:di": { "inputs": ["{projectRoot}/di/**/*", "{projectRoot}/state/**/*", "{projectRoot}/domain/**/*"], "metadata": { "tags": ["ring:di"] } },
+        "test:flow:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"], "metadata": { "tags": ["ring:ui"] } },
+        "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] }
+    }));
+    put(root, &format!("{base}/routes/__tests__/Route.flow.test.tsx"), "");
+    // When the layout check runs
+    let found = report(&run(root, &[]));
+    // Then each wrong or missing trigger is named, and nothing else
+    let mut triggers = messages(&found, "triggers");
+    triggers.sort();
+    assert_eq!(triggers, [
+        format!("{base}: lint:ui lacks the ring:ui tag"),
+        format!("{base}: remove test:flow:ui: Nx infers in-app flow targets from their source modules"),
+        format!("{base}: test:unit:di does not read {{projectRoot}}/data/, a ring di imports"),
+    ]);
 }

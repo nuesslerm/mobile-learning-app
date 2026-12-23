@@ -5897,3 +5897,463 @@ The Markdown note map built successfully, then the publish job received HTTP 403
 ## 2026-12-15 · #134 D4b close-out: no more molecule shells
 
 Measured: static styled Text batch 484 → 619 hoisted, scroll cpuMs flat (settings 3657 → 3576, coding-agent 2577 → 2596). Pressable-wrapper shells for Button/Card/ListItem/Chip keep a runtime stack inside the wrapper (the compiler never inlines components) and Separator/Badge are plain boxes at 7 and 16 sites, so the expected gain is under the run-to-run spread. Decision: stop at Text; reopen only if a Buoy mount profile shows the skin on top.
+
+## 2026-12-17 · #131 build-cache enforcement
+
+- Cheap n=1 benchmark: `mise exec -- wf check --build-cache` scanned 5,060 source/config files in 3,459 ms, including the launcher's freshness check. Exit 0; no unrecorded violations. One explicit exception: live deployment verification cannot replay a result about an external service; its compilation still uses sccache.
+- Negative fixtures exercise 23 ways to bypass caching (wrapper overrides, Nx bypasses, CI switches, missing job setup, and Docker stages); the CLI reports the offending file, line, and rule. Four focused lint flow tests pass. Launcher flow tests: 14 passed. Generated workflow drift check: no violations.
+- Decision: keep the lint in the local budget gate and CI root typecheck. Cargo defaults to sccache with incremental compilation disabled; CI cannot silently ignore compiler-cache setup failure. Fresh e2e runs hash a per-run nonce without disabling dependency caches.
+- Review found a pre-existing Mac flow-test failure: real mise replaced a fixture's fake Node and defeated its unpinned-version case. The fixture now doubles mise as unavailable; the formerly failing flow test passes. Hosted validation and blob-driver rollout remain separate acceptance gates.
+
+## 2026-12-17 · #131 layout gate recovery
+
+- Cheap n=1 benchmark: `mise exec -- wf check --layout --strict` took **1,464 ms**, exit 0, across 171 typed packages. All 15 new placement/coverage findings are resolved; the pre-existing 29 content findings are unchanged.
+- The atomic design-system type has explicit inward tier edges and flow obligations. A negative fixture rejects an uncovered atom and accepts it after coverage is added: **1 flow test passed in 0.96 s**. No blanket allowances or baseline entries were added.
+- Focused verification: **2 opencode contract tests**, the model-call shared-case contract, **4 skin parser contract tests**, and **3 design-system DOM flow tests** passed. Dashboard production build passed in **2.65 s** after relocating its entry.
+- Pairing now draws its code through the existing injected `IdSource`; the same production random adapter remains wired. The existing HTTP pairing flow passed in **0.21 s**; backend ast-grep and ls-lint pass.
+- Decision: keep explicit package roles and colocated boundary tests; remove only empty obsolete ring directories. Preserve public exports and UI behavior.
+
+## 2026-12-17 · #131 cache-miss report reads its evidence tables
+
+- Hosted run 49952328692 timed out at six minutes while waiting for `cache-misses`; timings, resources and concurrency finished after four seconds. The reader pulled all **21 tables / 43 Postgres queries**, although classification, workflow fallback and replay rates need only `CI_RUN`, `CI_TASK`, `CI_CACHE_EVENT`. The log does not identify the stalled internal fetch phase.
+- Bounded read-only n=1 probes: the 14-day window held 1,984 job run IDs. Required tables: **34,412 rows / 9,952,856 bytes** summed by `pg_column_size`; unused command history alone: **257,016 rows / 52,789,712 bytes**. Counts completed in 284–810 ms; these sizes are stored rows, not transferred bytes.
+- Explicit reader-owned scope now makes **7 queries**, retaining the full configured history window and ignoring ambient table/single-run overrides that could erase earlier executions. Live scoped report: **8,482 ms**, `ok:true`, one historical replay-rate stage. The timed-out run has no merged task rows; a generic broad pull was stopped at **20 s** without completing. Hosted completion still requires the next normal pushed run.
+- Verification: **6 cache-miss flow tests pass (2.06 s)**, including a fake Postgres boundary that preserves earlier successful executions, save events and workflow fallback; **3 Postgres-reader unit tests pass (0.10 s)**; both affected libraries pass clippy with warnings denied (**7.52 s**).
+- Decision: keep explicit table scope, preserve the existing 14-day history semantics, reject unknown table names before connecting. No workflow edits, skipped history or database writes. Full measurement notes: `.context/tmp/cache-miss-scope-verification.md`.
+
+### December 17 · Close cache-lint and restored-hook gaps
+
+The long-line cache bypass fixture failed against the recovered checker and passed after removing its 2,000-character exemption; all five build-cache flows passed in 6.26 s. The real pre-commit then exposed 12 arbitrary waits and two unbounded calls. Replaced guessed delays with readiness probes or explicit test completion, retained Hermes' sampling duration as named pacing, and bounded the process/download calls. Local n=1: perf-stream 12 unit + 3 HTTP flow tests passed (0.01 s + <0.01 s); perf-dashboard 27 tests passed in 1.35 s; reporting-boundary five DOM flow tests passed in 4.04 s. `wf check --waits` scanned 10,091 files with zero findings; generated workflow drift and actionlint pass. Decision: retain these gate repairs, without baseline additions. Hosted evidence remains pending the gated commit and push.
+
+## 2026-12-17 · #131 native TypeScript tooling configs
+
+- Cheap n=1 compatibility benchmark: **21 preset/loader unit and CLI integration fixtures passed in 1.919 s** on Node 22.22.0. The installed dependency-cruiser reads a typed `.cts` config and reports the deliberately forbidden dependency; its real app-config scan also passed (25 modules, 39 edges).
+- Converted the modified preset, feature map, lifecycle scripts and their 16 dependent configs to native TypeScript. A two-location dependency-cruiser 17.4.3 patch recognizes `.cts`/`.mts`; package versions stay unchanged. Narrowed the lockfile to patch references, preserving the staged workspace dependency addition; frozen offline installation passed in **68 ms**.
+- Decision: preserve runtime behavior and native Node loading; remove obsolete JavaScript baseline entries instead of adding exceptions. Strict typechecking of the preset, map and postinstall passed; native prepare skip smoke and generated layout/config checks passed. The full staged gate remains the release check.
+
+The restored real pre-commit hook passed for the full batch on 17 Dec. Its staged verification took 125 s against the reported 60 s target (not a hard failure); architecture and layout also passed. Keep the timing gap open rather than increasing the target. Dependency audit produced no verdict after a bounded four-minute attempt; the package version is unchanged and the patch's native-loader integration fixture plus frozen installation passed. Reporting-boundary evidence was published as local bundle `flow-4d8cad62d7f6dadf` with its test-metrics row posted.
+
+## 2026-12-17 · #131 required shared compiler cache
+
+- Explicit blob selection now requires a working store before launching a child. Startup verifies an actual write/read probe when writes are allowed, or a read probe under read-only policy. Probe counters are separate from task/compiler hit rates. Backend errors return 503 rather than cache misses; oversized writes are refused. Completion drains sccache, verifies retained writes, and fails on lost writes or compiler requests bypassing the shared endpoint while preserving a child's existing nonzero exit code.
+- Cheap n=1 local compiler benchmark: actual sccache 0.10.0 and rustc, a loopback blob store, separate wf/sccache processes, and compiler output removed between runs. **Cold 1.684 s: one miss, one stored object, one verified write. Warm 1.465 s: one hit, zero misses or writes.** Both exited 0; one shared compiler object remained. The first attempted fixture omitted dep-info and was noncacheable; the measured invocation emits dep-info and link outputs.
+- Verification: **5 WebDAV contract tests (0.11 s)**, **74 wf-bucket flow tests (17.81 s)**, **28 pipeline gate/stage flow tests (27.16 s)**, plus a **provider-failover flow (2.31 s)**. The latter forces attempted writes to a revoked provider and a healthy provider, and succeeds only with retained output. Shared test fixtures default to local caching; cache-specific fixtures explicitly select blob. The former static bucket double now retains acknowledged writes.
+- Decision: require aggregate cache availability/integrity without rejecting successful provider failover or intentional read-only policy. A provider's own failures remain diagnostic counters; only an overall operation failure fails the command. No external store writes or lifecycle changes occurred. Local evidence: `.context/tmp/blob-required-benchmark.log`, `blob-required-cold.log`, `blob-required-warm.log` and the corresponding benchmark script. Hosted/bootstrap verification remains pending the parent's wiring and normal pushed run.
+
+### 2026-12-17 — #131 dashboard current-pipeline summary
+
+- Default overview and CI routes now select only `ci-compiled-graph`, isolate evidence by run ID, show actionable failures and five active jobs, and place all-workflow historical diagnostics behind a closed disclosure. UI stays in `frontend/ci-dashboard`; pure selection/formatting lives in `src/core`, browser I/O/presentation in `src/adapters`.
+- Corrected the new summary's label to cache restores: the existing metrics count restore events, not compiler requests. Missing run metrics remain unavailable rather than borrowing an older run; costs identify estimates and explicitly acknowledge that Postgres collection is outstanding.
+- Cheap verification: 25 unit/contract tests, 1.24s; typecheck/lint pass; Vite production build 2.37s (existing 535KB chart-chunk warning remains). Layout: 171 packages, zero new findings, 29 known. Mobile browser inspection of the local export found edge padding; fixed and inspected the rebuilt page. Screenshot `.context/dashboard-current-pipeline.png`; browser report/recording in `.context/tmp/dashboard-browser-report`.
+- This is the first UI slice, not completion of the cost or pipeline-stage acceptance criteria. No hosted rendering result claimed here.
+
+## 2026-12-17 · #131 Postgres and blob cost evidence
+
+- Cheap n=1 live collector benchmark: **11.936 s, exit 0**, five providers with observed storage. Supabase **199,284,403 bytes**, Neon **194,076,672 bytes**, R2 **27,495,622,917 bytes**, B2 **28,422,881,373 bytes**, Azure **43,700,964,081 bytes** (latest daily average). Database reads use a bounded read-only transaction; Neon rejects startup `statement_timeout`, so it is set locally after connecting. No external records or infrastructure were changed.
+- Actual access gaps: Azure Cost Management returned **HTTP 429**, while Monitor returned storage, requests and egress. Supabase's local Management token works but remains vm-only and excluded from CI. Neon local OAuth returned **401**; no CI management credential was introduced. Their database credentials measure current database bytes, not compute, billed disk or egress. B2's bucket-scoped object key supplies a live-object listing, not account usage reports; versions, pending uploads, shared allowances and egress remain outside that snapshot.
+- Fixed Cloudflare's old HTTP-200 GraphQL error being converted to zero usage. The corrected query supplies timestamped per-bucket storage, classified operations and bandwidth (the latter excludes transfers below 100 KiB). Storage snapshots are labeled monthly run-rate estimates; missing components and incomparable periods never form a total. Azure totals, when returned, are read by column name and retain their billing currency; component estimates are never added to an actual total.
+- Price data stays in the shared versioned blob catalog. Corrected R2's current existing-subscription rate to **$0.015/GB-month**, with the March 2027 change documented; B2 uses **$0.00695/GB-month**. Price sources and check dates appear in closed-by-default provider details. Placement preserves observed values and reserves unmeasured free allowances. The separate legacy-compatible `.placement` snapshot identifies assumed fields and is never presented as billing evidence. Stores without a usage snapshot use the same conservative fallback.
+- Verification: **4 cost-model unit tests**, **40 blob-cache unit tests (0.11 s)**, **6 frontend cost unit tests (0.237 s)**, frontend typecheck/lint, all-target Rust clippy (**9.66 s**) and dashboard production build (**2.38 s**) passed. Live JSON: `.context/tmp/cost-model-live.json`; timing/access summary: `.context/tmp/cost-model-live-summary.json`. Parent owns browser and published-route verification. Default cards show available storage/request estimates explicitly as components; detailed usage, rates and sources stay collapsed.
+- Sources checked: [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [R2 analytics](https://developers.cloudflare.com/r2/platform/metrics-analytics/), [B2 pricing](https://www.backblaze.com/cloud-storage/pricing), [B2 organization usage reports](https://www.backblaze.com/docs/usage-reports-for-organizations), [Neon consumption access](https://neon.com/docs/guides/consumption-metrics), [Supabase public Management API](https://api.supabase.com/api/v1-json), [Azure Cost Management query](https://learn.microsoft.com/en-us/rest/api/cost-management/query/usage).
+
+### 2026-12-17 — #131 CI blob wiring, Expo preparation and hosted failure repairs
+
+- Generated jobs now select required blob drivers for Nx and compiler entries, including setup's wf build. A cache-only bootstrap is pinned to hosted source bbafc271d/artifact17074168884 and SHA-256 dd933e46aa7739e794af657b6ef2b10c04edafbdbccdbb9d31818ce3943f8dec. The release asset is12.84MB; local GNU-tool action smoke downloaded/verified/extracted it successfully in under1s. Pipeline tasks still use the current commit's clis artifact. Setup pins the new collector's separate placement assumptions beside it for downstream jobs. Follow-up remains: refresh the bootstrap to the new pricing/defaults and collect the same placement snapshot before its compile, then prove hosted cold/write/warm behavior.
+- Graph acceptance checked against the generated YAML: setup → parallel EAS Update/web export → both Android/browser lanes. Export is a normal generated job, removing the reusable workflow's misleading skipped e2e node. Existing affected selection and artifact names remain.10 layout unit tests and actionlint passed; the generated backend-URL shell step executed and produced the expected URLs.
+- Azure lifecycle read-back matches23 scoped rules: Nx/Metro14days, pnpm60, sccache7, probe1; legacy hexadecimal compiler keys retain7days, generation metadata never expires. Terraform init/validate and formatting passed. Disposable provider download removed after validation due disk pressure; no Terraform state removed.
+- Hosted run49959317214 exposed three hidden CJS configs still requiring the renamed preset. Converted them to CTS and fixed their package scripts/baseline: waits8modules/9edges, logging34/72, tracing27/78, all dependency checks pass. The design-system flow script now explicitly selects its React-Native-Web-aware Vitest config;3DOM flows pass1.63s.
+- Same run's Android log showed boot success after67s, then the outer120s deadline killed startup during Expo Go preparation. The start deadline now permits20min around the existing15min boot budget, APK transfer has bounded connection/transfer/retry deadlines, and CI joins within21min.5lifecycle unit tests pass; real hosted Android evidence is pending.
+- Dashboard current-stage and cost updates:28unit/contract tests pass0.753s, typecheck/lint and preview production build pass (2.44s; existing chart chunk warning). Providers show known component estimates while preserving unavailable totals; source/rate detail is collapsed. Local browser evidence remains distinct from hosted verification.
+- Recorded local mobile browser flow passed in6.4s, published as `run-394d682c45e4ab45`: current stages, CI navigation and both Postgres provider cards. Screenshots `.context/dashboard-current-pipeline.png` and `.context/dashboard-cost-breakdown.png`; report/recording `.context/tmp/dashboard-final-browser-report`. This verifies the local built export with recorded run data and live collected costs, not the hosted authenticated page.
+- Dashboard hosted run49960963702 failed before any database connection: its table filter misspelled PERF_RESOURCES as PERF_RESOURCE. Corrected the name and preserved the structured error in logs; all16selected names match the Postgres table registry and actionlint passes. Added the exact Microsoft.Insights/metrics/read action for the CI identity at the storage account; Terraform validate/fmt and live role readback pass, prior grants unchanged.
+- First real pre-commit attempt stopped when disk fell below1.2GiB during verification, after architecture checks passed; no commit was created. Removed this workspace's rebuildable nested rca-service build output to restore2.3GiB. This is a resource interruption, not a passing gate.
+
+### 2026-12-17 — #131 hosted shared-cache startup and stable placement
+
+- Hosted setup in run49964863111 stored451compiler objects (260,847,732bytes), with0compiler hits,451misses and0write errors. All24sampled retention checks passed. Compile took5m51s; this is cold/write evidence, not the warm run or the sub-five-minute goal. R2 stored432objects and B2 stored19; provider hit counters include retention probes and must not be presented as compiler hits.
+- Azure reported credential refused: the configuration action signed in only for driver azure, so blob skipped OIDC. Blob participants now sign in too; authentication errors fail the action instead of silently choosing a local cache. Existing account-scoped grants remain unchanged.
+- Refreshed the cache bootstrap from verified hosted artifact17074624335, source2782f293e: artifact SHA-25629219b4e69b6bdb31bc9baf27dce35e5ccfb110dda0644994453c27d66eed9a2; release asset13e5ffb243ce70389586ae70025b13312707ca06ef17720f664b9a223a6192b0 (12,860,464bytes). Download/checksum/extraction smoke passed. Setup now collects placement before compilation and hands the identical document to downstream jobs; fixture shell verification0.352s, three blob providers, byte equality passed. No second collection changes placement mid-run.
+- B2 lifecycle revision3→4 replaces blanket expiry with five prefixes (Nx/Metro14days, pnpm60, sccache7, probe1), with1day hidden-version cleanup only under those prefixes. Semantic readback confirms unrelated settings unchanged. R2 lifecycle reads returned403with all available keys; owner action requested, no policy overwritten without backup. Current cache policy is documented separately from historical investigations.
+- Earlier batch2782f293e passed the actual gate in62.31s (staged verification61.80s) and was pushed. Local disk later fell to121MiB with no compiler running; removed only older duplicate compiler outputs and old test executables from this workspace, retaining current tools. Build work remains guarded by the1.2GB threshold.
+
+### 2026-12-17 — #131 compiler cache telemetry and CI contract checks
+
+- The dashboard publisher includes CI_METRIC with the same seven-day history window as the other tables. The corrected millisecond predicate kept the request bounded in the live history probe: 80,893 readings, 11.27 MB, 1.045 s (one sample). The export retains three cache metrics for up to 25 recent compiled runs and 5,000 aggregated rows, with an explicit truncation flag. Fixture tests cover duplicate rows, run selection and both transport predicates.
+- Frontend typecheck, lint, production build and 34 unit/contract tests passed. A 7.4 s browser flow replayed a hosted run and its setup counters, verified 376 of 451 compiler hits and all three provider rows, and published `run-eac4966d564b850d`.
+- The design-system Nx flow and UI unit targets ran in 2.0 s and 1.1 s respectively on cache misses (one sample each). The UI target passed 82 tests. Both Rust workflow contracts passed. The nine import targets ran with no violations in 14.2 s after their Nx inputs began hashing the actual CTS config. Nx now emits a structured error for a failed process, since the hosted import failure did not identify its cause.
+
+### 2026-12-17 — #131 setup cache evidence and preparation overlap
+
+- The live seven-day dashboard export returned 147 cache rows across the latest 25 run IDs in 48.13 s. Setup's 451 compiler misses in run 49964863111 were absent from the ledger while its uploaded lane sessions recorded zero compiler requests. The generated setup job now uploads its existing sampler and ledger through the same action as the other jobs.
+- The 304 s setup in run 49966848389 spent 26.797 s collecting provider usage and about 15.22 s preparing the Rust toolchain before Cargo. These now overlap. The build waits for successful collection and gives subsequent jobs the identical usage file. The observed timings model about 289 s before upload overhead; hosted timing is required to establish savings.
+- The actual composite shell passed a disposable fixture for overlapping independent work, a restored binary, and a collector failure that aborts before compilation. Simulated 0.8 s collection and 0.6 s toolchain prep finished in 0.99 s together (first sample). Ten layout unit tests and generated workflow validation passed.
+
+### 2026-12-17 — #131 bounded Backblaze usage snapshot
+
+- Hosted dashboard had no Backblaze storage figure when the serial S3 listing exceeded its budget. The same bucket-scoped key completed a native v4 probe in 3.785 s including authorization: 24,884 live objects, 27,733,566,549 bytes, three pages. The collector now uses that API with a 20 s total deadline, a 64-page cap, scoped authorization, strict responses and explicit unavailability for incomplete results.
+- Three parser and pagination fixtures passed. The rebuilt `wf` collected all five provider rows in 21.49 s including launcher/build overhead (one sample). B2 reported 27,740,902,052 live bytes and a $0.193 monthly storage estimate. Billing coverage and unit prices stayed the same. Setup keeps using the previous release until a verified hosted CLI artifact supplies an updated bootstrap.
+
+### 2026-12-17 — #131 wide CI cache events
+
+- A loopback cold/warm compile ran in 2.681 s and 2.016 s respectively (one sample each). Each recorded one sccache session event with typed compiler, WebDAV and store measurements. The cold compile missed once, stored one object, and the fresh warm compile hit once. Seeding and local gauges remain distinct from console records.
+- The cache flow suite passed all 74 tests. Two unrelated Git fixtures initially failed because global signing could not run in their temporary repository. Their setup now isolates the temporary repository from global Git config and checks every command result. The real commit continues using the configured signing key.
+- Nine report parser units and the mixed-format report/health fixture passed. The fixture verifies exact task and compiler totals and retained-object failures across historical lines and new events. The Cargo timing wrapper passed shell lint and fixtures for successful and failed timing collection.
+
+### 2026-12-17 — #131 dashboard trace coverage pilot
+
+- The existing frontend I/O tracing rule found three direct dashboard fetch sites. They now pass through the traced JSON reader. Both dashboard entry points install a browser User Timing exporter that retains the latest 64 HTTP spans without a network sink.
+- The package lint uses the existing guard and builds its plugin first through a tagged, cached Nx dependency. The normal cache-enabled Nx lint completed two misses in 21.0 s. An isolated bare fetch failed with `mobile-learn/no-untraced-io`. Direct lint measured 0.78 s against 0.53 s before the guard (one sample each).
+- Typecheck, 36 unit/contract tests, production build and CI graph check passed. User Timing fixtures observe success, HTTP error and network failure with trace and span IDs, and verify bounded retention.
+
+### 2026-12-17 — #131 checksum-checked sccache downloads
+
+- Hosted run 50040573934 rust-flow 20/28 failed before tests when the public release URL returned HTTP 403. The installer now tries the release API when the direct transport fails and checks the same upstream SHA-256 before extraction through either path. Both transfers are bounded.
+- Executed the actual action shell on arm64 with a simulated direct 403 and a live authenticated GitHub API read: sccache 0.10.0 installed in 1.88 s. A local fixture for the direct path installed in 0.40 s, and a bad checksum failed before the binary was installed. Shell and workflow lint passed. The Linux x64 archive was also downloaded and independently verified against its published checksum.
+
+### 2026-12-17 — #131 setup bootstrap with wide logs
+
+- Hosted run 50044405330 emitted the `cargo.build.timings` record for 167 crates. Its setup finished in 337 s with 375 compiler hits, 76 misses and no write errors. The earlier pinned bootstrap still produced the legacy compiler lines in this run.
+- Refreshed the pin from that setup job's verified `clis` artifact 17111211518 (SHA-256 `47768a6568ec2ef99c3806e63979c0397d37ffc9e3f7ef77908eaf6c9f7309b0`). The new static Linux x64 build includes wide cache records and native Backblaze usage collection. The published asset is 12,865,952 bytes. The exact bootstrap installation step downloaded, verified and extracted it in 1.13 s (one local sample), with byte identity to the hosted executable.
+
+### 2026-12-17 — #131 device-lane shared build caches
+
+- Hosted Android run 50040573934 spent 154 s building RCA binaries and 89 s bringing up backends. Direct Nx and backend startup had the checkout's sccache wrapper but never started the configured blob shims. Device lanes now run the RCA target with shared Nx and sccache, and backend startup with shared sccache. The static check rejects those CI build commands when their wrappers are missing.
+- Five static flow tests passed, including planted CI commands with missing wrappers. A loopback cold/warm compile verified the nested wrappers expose both endpoints, keep one stored object, and return a warm compiler hit on a fresh process (3.734 s cold, 2.823 s warm, one sample each). This is reuse evidence rather than a hosted lane timing comparison. Android also spent 260 s running tests, which the compiler cache cannot shorten.
+
+### 2026-12-17 — #131 lane timing budgets
+
+- Keep the ordinary lane target at 300 s. Android uses a 600 s target and ceiling. Browser, Rust flow, direct integration and CLI e2e keep the 300 s target with an explicit 600 s ceiling. Other lanes use 300 s for both. The dashboard reads both values from the ledger export; older published snapshots still parse with their published budget.
+- Hosted run 50047815970 passed. Android completed in 502 s versus 634 s in run 50040573934 (one sample each). Its RCA task hit Nx and took 14 s versus 154 s. Backend startup took 139 s versus 89 s despite 380 shared compiler hits and 72 misses; the tests took 224 s versus 260 s. The overall run meets the new Android budget. The browser lane did not execute on 50047815970.
+- Six Rust observatory tests and 37 dashboard tests passed, including modern reusable-workflow job names and differing targets and ceilings. Dashboard typecheck, lint and production build passed. The published prior dashboard already exposes B2 Native usage and setup's compiler counts.
+
+### 2026-12-17 — #131 dashboard historical diagnostics removal
+
+- The old Pages ledger carried 2,500 command records and 12 suggestions for the historical panels. Removing those values from the same compact snapshot reduces it from 2,356,661 to 1,703,846 bytes (27.7%). The empty suggestions array keeps older dashboard bundles compatible during publication.
+- A real seven-day Postgres dashboard export without the command table took 48.90 s (one sample). It retained 300 runs, 1,823 jobs, and 503 Nx task rows. Workflow lint and the export's schema check passed. The app's separate CI step report still reads command detail, so its import continues to include the command table.
+- The dashboard JavaScript entry chunk fell from 421,655 to 358,118 bytes (126,715 to 112,102 bytes gzip). Typecheck, lint, all 36 dashboard tests and the 8.67 s production build passed. The shared ECharts chunk is unchanged.
+
+### 2026-12-17 — #131 setup matrix validation
+
+- Setup now rejects an affected lane with a missing shard count or a matrix above [GitHub Actions' 256-job limit](https://docs.github.com/en/actions/reference/limits) before writing any workflow outputs. The fixtures cover the 256-row boundary, a 257-row rejection, missing counts and an empty unaffected lane.
+- The 92 pipeline CI unit tests passed in 0.14 s (8.65 s including the local build). This check adds one count comparison per runtime lane and keeps the existing output for valid matrices.
+
+### 2026-12-17 — #131 plan the numbered integration replays
+
+- The old plan sent five unsuffixed T3 and Orca replay targets to Nx. The actual task graph returned zero tasks and exited successfully. The numbered targets produce 11 replay tasks and one shared build dependency. The full fixed plan resolves all 28 replay targets against the current 210-project Nx graph, including those 11 slices.
+- The planner now reads each replay's manifest slice count, emits the matching Nx target and unit for each slice, and keeps the existing unsliced target for single-slice entries. The unit parser uses the lane kind for stage-labelled ledger writes, so completed slices get independent timing rows. All 158 pipeline units and 41 focused flows passed locally. The first hosted run is needed to measure the slices.
+
+### 2026-12-17 — #131 setup pins Nx tasks and lanes
+
+- The real full plan resolves 478 unique test targets across nine graph lanes on 210 projects. It includes all 11 numbered integration replay tasks and all 13 numbered mobile flow targets, and schedules the scoped package `@lib/feature-kit` under its actual Nx project ID `feature-kit`. The local aggregate stays available and setup expands it to the numbered targets. The fixture's node-flow matrix changes from 5 to 17 jobs as the newly selected units get measured. Its other matrices are identical.
+- Warm local setup planning took 4.68 s before and 4.54 s after, one sample each using the same checkout and fixture weights. The feature-kit unit completed 24 tests through the pinned node-checks lane and real Nx. All 162 pipeline units and 30 planning flows passed. Both workflows passed actionlint and the compiler reported zero drift after generation.
+- Integration tooling uses the selected lane and the runner's shard calculation. Browser and Android use the same setup artifact and selection for probe and execution. Historical stage labels still drive telemetry classification and need their own migration before renamed lanes can learn their new weights.
+
+### 2026-12-17 — #131 lane-labelled timing records
+
+- Generated runs now record elapsed unit and test timings under the pinned lane in the existing ledger columns. A task moved from checks to `node-flow` produced one `node-flow/app` timing row at its observed 2,000 ms and a replay event naming `node-flow`. Browser test steps use the same lane as their parent runner. Legacy stage-labelled rows and events remain readable.
+- The five ledger flows ran in 2.28 s, including the retagged fixture. Six cache health flows ran in 0.97 s, including a new-lane event that uses its explicit seeding expectation. All 162 pipeline units and the exact-runner flow passed. No database schema change or query was needed for writing these records.
+
+### 2026-12-17 — #131 graph-defined weights and shard assignments
+
+- Setup now pins the Postgres weights for its runtime graph lanes before publishing the CLI artifact. It saves the ordered shard assignment in the same run's test-plan artifact. The runner and integration tool check read it and reject a mismatched shard count. An unmeasured unit or transitional oversized unit gets its own shard, with one shared emulator shard for Android. Known work uses the rounded-up total over the target and is assigned longest first.
+- One warm local setup sample with the same fixture took 4.87 s before and 3.63 s after. The fixture's Rust flow matrix changes from 34 to 33 jobs; the other counts match. A real Postgres pin and full plan took 6.67 s, populated all eight runtime weight tables, and assigned every selected runtime unit exactly once. Every unseen unit outside Android was isolated.
+- The preceding full hosted run executed all 13 mobile flow slices (slowest task 125.244 s) and all 11 integration replay slices (slowest task 247.130 s). All 23 integration jobs passed in 96–413 s. Eight browser jobs replayed the 21 pinned tests and passed in 98–145 s. Two generated tools-step fixtures still expected the retired fallback. They now exercise the generated shell and require a successful, complete tool decision before any installs.
+
+### 2026-12-17 — #131 upload generated lane ledgers
+
+- [Full run 50062274835](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50062274835) uploaded ten ledgers across setup, browser and Android. The six non-device lanes started the sampler but had no final upload. They now use the same upload action with the generated lane and shard index in each artifact name. The existing report job can merge those rows into Postgres.
+- The [Android shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50062274835/job/154342554853) spent 3 s in the existing action and produced a 25,588-byte ledger archive. This is one hosted reference sample. Ten generator unit tests passed, regeneration produced zero drift, and the emitted workflow added one final upload per non-device lane without adding jobs or changing their dependencies.
+
+### 2026-12-17 — #131 direct lane execution
+
+- The full local plan had the same 478 exact tasks, nine lane labels, unit identities and ordered shard assignments with the same weights. The new artifact has a single test list and uses 190,582 bytes versus 197,734 bytes before. One local full setup sample took 5.36 s with saved weights.
+- Pinned runners use their selected tasks directly. Tests with the same project set can share one Nx call, and different project sets keep their exact targets. The probe passes the explicit platform to Nx. Lane labels now control timing capture for graph-backed jobs, including Android. Existing local stage callers and historical plans retain read compatibility. All 164 pipeline units and the 30 planning flows passed.
+
+### 2026-12-17 — #131 report the actual shard assignment
+
+- The generated shard report downloads setup's plan and reads its pinned weights. It emits only scheduled lanes, retains the assigned shard order and leaves unavailable predictions and observations blank. A cached unit contributed zero executed seconds. A shard which failed before its tests had no observed total.
+- A local comparison used [hosted run 50067926832](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50067926832), its original pinned weights, its setup plan annotated with the actual scheduled lanes, and its Postgres timings. The historical report showed no lanes and took 1.85 s. The pinned report showed five lanes and 24 shards, with 23 observed totals and one missing observation, in 0.95 s. Both readings are single samples. The pinned report reads only unit rows, while the historical report also reads job labels to reconstruct a deal.
+- All 164 pipeline units and nine shard report and weight flows passed. The flows verify ordered assignments, unknown and replayed work, an unscheduled lane, and a mismatched run ID. The regenerated workflow has zero drift and passes actionlint.
+- [Hosted Rust checks](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50069213301/job/154362887237) caught a redundant borrow in the flat planner that the local tests did not check. The borrow was removed and pipeline Clippy passed for all targets with warnings denied.
+
+### 2026-12-17 — #131 plan graph lanes for the local push gate
+
+- `wf ci plan tests --lanes` uses the existing Nx project graph both for dependency reach and for exact lane assignments. A full local plan matched all 478 task IDs, lanes and units in the full hosted-style setup plan. One warm local sample took 3.70 s with lanes and 4.62 s with the existing stage output. The local plan used neither weights nor Postgres. A real `feature-kit:test:unit` replayed through its pinned `node-checks` lane and completed in 3.7 s.
+- Seven push gate flows cover derived lane names and ordering, browser replay and export, device exclusions, the CLI E2E opt-out, failed test evidence, and cache seed diagnostics. All 164 pipeline units and strict pipeline Clippy passed. The focused device selection and deployment-verification command still use their established paths.
+
+### 2026-12-17 — #131 retire obsolete shard proof and key commands
+
+- The owner dropped predicted-hit shards. The current workflow has no caller for `wf ci proven` or `wf ci plan shard-keys`. Their removal leaves the generated workflow equal to its previous output and keeps the reader and regression fixture for historical concurrency groups.
+- The current allocation now has explicit coverage for complete, disjoint units across several time targets. 165 pipeline units, 181 CI flows, strict Clippy, actionlint, the generated graph check and the dead-reference check passed. The CI flow run took 55.82 s, with one pre-existing ignored test.
+
+### 2026-12-17 — #131 plan graph lanes for direct local runs
+
+- `wf test run --lane` plans a local lane from the Nx graph when invoked without an artifact. An explicitly supplied stage-only plan now gets an actionable refusal. Count requests validate the pinned lane weights and return an error when the pin is missing. The direct no-work `node-flow` invocation took 3.80 s in one sample with no weights file present.
+- The flow fixture executes the exact target of a locally retagged project and verifies that the old artifact cannot trigger any Nx call. The coverage-evidence fixture checks that pending traces still select their integration task after the unused proof command was removed. 165 units, 31 planning flows, nine shard-weight flows and strict Clippy for `pipeline` and `wf` passed.
+
+### 2026-12-17 — #131 tool selection uses only pinned lane shards
+
+- `wf ci plan needs --lane` validates the lane tags and exact shard membership before producing tool decisions. A retagged integration lane still uses the browserless map. On the downloaded plan from run 50071949531, the integration decision took 0.08 seconds in one local sample and requested Rust, references and Chromium.
+- 164 Rust units, ten tool-selection flows, strict Clippy, actionlint and zero workflow drift passed. The flow covers differing tools across adjacent shards and refusal before writing outputs when the requested count disagrees with the plan.
+
+### 2026-12-17 — #131 plan deployment verification as a manual lane
+
+- One local full-plan sample took 4.71 s before and 5.95 s after. The local plan adds five deployed-service targets and keeps all 478 previous task entries identical. The hosted setup plan also kept all 478 tasks, and the generated workflow had zero drift.
+- Keep deployed verification behind the manual lane. The focused flow checks the expected service revision passed to Nx and early rejection in hosted CI. The push gate flows cover exclusion from the local gate. The top-level CLI routing flow now reads the pinned shard count from a current-format plan.
+
+### 2026-12-17 — #131 retire stage-based execution
+
+- One local invocation of the same empty pinned checks lane returned identical JSON before and after the change. The first invocation took 0.87 s before and 1.85 s after, including process startup. This sample sets no performance claim. The generated workflow is identical.
+- The runtime now requires exact pinned Nx tasks. Real Nx checks passed for warm replay and refusal of package `--fresh` (39.73 s), independent CLI e2e groups (61.71 s), and browser and Android fresh trailers (52.43 s). The 161 unit tests, main CLI flow and strict Clippy passed. The full Mac pipeline flows had 344 passes, one ignored, and two existing backend failures in Linux-only process detection.
+
+### 2026-12-17 — #131 flatten test selection before pinning lanes
+
+- On one fixed Nx graph and SHA, the full local lane plan took 1.83 s before and 2.46 s after, including process startup. All 483 exact Nx tasks across ten lanes returned byte-identical JSON. The Android catalog invocation took 1.44 s before and 1.31 s after. Both versions selected the same three Android runbooks and zero other platforms, and the 473 candidate task rows matched after sorting.
+- Keep the focused runbook catalog and remove stage grouping and unused stage counts. These single samples establish output equivalence.
+
+### 2026-12-17 — #131 recover shard weights from current Nx task labels
+
+- One local pin from the live Postgres ledger took 5.38 s before and 3.76 s after, including the graph and database reads. The eight runtime lanes retained all 312 measured unit weights and lane defaults. The old pin also included the build scaffold lane, which is absent from the current snapshot.
+- Graph task tags now supply fallback weights for reusable or retagged jobs. The regression exercises both job types, a removed historical target and unit-span precedence. Keep historical SQLite pin and report support.
+
+### 2026-12-17 — #131 split the deployment planner's first case group
+
+- The previous `legs_cases_1` task took 136.882 s in hosted run 50081094326 and 162.411 s in run 50067926832. The two replacement groups split that same residue of the case table and hash the case runner and test support. The partition check confirms every case belongs to one group.
+- Local Mac flow tests passed in 165.02 s and 143.81 s using workspace temporary directories. The first attempt in the system temporary directory failed because the fixture could not read the render manifest from Git. The diagnostic workspace fixture contained the manifest in its base and case commits. These times differ in environment from the historical hosted results. Confirm the new unit weights on hosted runners before enforcing the 150 s work target.
+
+### 2026-12-17 — #131 hash shared deployment test fixtures in their consumers
+
+- The first deployment split declared `deploy_legs.rs` as a group-owned file. Nx therefore excluded it from the bare flow target even though that target runs its tests. The Docker-build tests also shared a fixture declared inside the independently cached shipping test module. Both files now sit in the shared input set or the common support directory.
+- The real Nx shared-input and replay flow passed in 41.14 s. Fourteen `ci_build` tests took 5.81 s and the pointer flow took 2.35 s on the Mac. The generated job graph stayed the same, and the per-group inputs now explicitly include the common fixture and case helper.
+
+### 2026-12-17 — #131 measure the four Nx cache contracts independently
+
+- The old `nx_cache` group took 152.805 s in hosted run 50090410052, including 84.37 s in the test binary. Setup pinned its historical weight at 459 s in run 50093980409, where it replayed. Give the four cases fresh unit IDs so the planner can measure each one and pack the units independently.
+- All four flow tests passed on the Mac in 63.33 s, 43.57 s, 46.77 s and 97.95 s in declaration order. These local test spans exclude compilation. The exact test list still contains 35 cases, and the pinned plan names the four new `rust-flow` targets once each. The graph excludes sibling case files and includes the shared fixture across all consumers. Strict Clippy, actionlint and the workflow drift check passed.
+
+### 2026-12-17 — #131 keep the Playwright package restore offline
+
+- The restored APT archive requested missing fonts over the network and hit the cache path timeout after 150.704 s, 151.155 s and 150.774 s in jobs 154405177766, 154431836834 and 154439000861. The online installer then ran anyway. Disable downloads during the cached install and refresh the known incomplete archive with a new key suffix.
+- Six local flow tests passed in 1.61 s, or 8.77 s including the Cargo invocation. The fixture checks that a complete archive avoids the online installer and an incomplete archive reaches it once. Bash syntax, ShellCheck and actionlint passed. The hosted apt and cache telemetry will measure the real change.
+
+### 2026-12-17 — #131 split the Rust workspace cache contracts by input
+
+- The old `nx_crates` task took 288.139 s in hosted run 50093980409 and 438.728 s in run 50090410052. Its integration chain case alone took about 169 s in the newer run. Separate the chain's own inputs, its external binaries and the flow isolation case. Give the service, lockfile, discovery, flow groups, flow dependencies and platform tier contracts their own measured units.
+- The 16 new cases retain all 71 fixture mutations. Their shared fixture and file writer stay in every consumer's cache key. The nine units are present exactly once in the local Rust flow plan. All 21 selected local flows, including five neighboring cases, passed in 332.40 s using two test threads. Strict Clippy and workflow drift checks passed. Compare individual task spans on hosted runners once the new unit IDs have a sample.
+
+### 2026-12-17 — #131 discover Rust contract cache targets from source modules
+
+- The explicit manifest list had 21 groups and one ungrouped target. The shared Nx generator now discovers 23 private contract modules and the planner takes its commands from that graph. The compiled test binary lists 43 cases with exactly one cached target per module. Shared fixtures sit in a directory that every contract target hashes.
+- Nx returned status zero while writing a partial graph in the orphan-module probe. The shared graph reader now refuses diagnostics before publishing or planning from the result. Probes for missing declarations, public group items, empty groups and unowned suites all failed before planning. The prebuilt planner took 3.77 s to assemble the full workspace plan in one local sample. The 162 Rust units, 33 pipeline flows, four cache-contract flows, architecture rules, Clippy, Oxlint and workflow drift checks passed.
+
+### 2026-12-17 — #131 split oversized Nx planner and rerun contracts
+
+- Hosted run 50100729697 measured `nx_rerun_1` at 173.756 s and `nx_plan` at 167.769 s. Ten discovered modules replace the four former targets. The planner cases run by input boundary, and four disjoint shares cover Rust flow reruns. Node check inputs have their own unit. The prebuilt planner took 5.42 s for one full workspace plan and selected each new unit exactly once.
+- All 17 selected flows passed in 476.77 s on the Mac with two test threads. The focused cache ownership flow compared each target's actual libtest filter with its owned test names and passed in 9.27 s. A separate Nx fixture with `ship` and `reship` confirmed that overlapping libtest filters fail planning. Strict Clippy and workflow drift passed. The replacement units need first hosted timing samples before enforcing the 150 s work limit.
+
+### 2026-12-17 — #131 generate deployment flow targets from their owning modules
+
+- The hosted plan pinned the catch-all deployment unit at 242 s. Source discovery replaces the remaining manifest-defined Rust flow groups. Eleven targets own all 42 compiled tests exactly once. The five push-case modules preserve all 60 original case rows, with 7–15 rows per module. The graph and compiled libtest listings agree. Changes to a single module replay its siblings in the real Nx fixture. Changes to shared setup, dependencies or declared inputs rerun their consumers.
+- One local sample of the prebuilt full planner took 8.59 s with a live Nx graph, and one with the pinned graph took 1.75 s. Both selected the same 11 deployment target IDs exactly once. Real Nx probes rejected an undeclared module, a public test and a test in shared support. The planner also rejected a missing split target set and an unfiltered target in a split suite. The 150 s work limit still needs fresh hosted execution measurements.
+- The local deployment run took 759.35 s and passed 39 of 42 tests. The EAS fixture now stops Git traversal at its sandbox, so the two source-map tests no longer read the workspace’s export. All 11 ship flows passed after that fix in 16.07 s. The unchanged BetterStack HTTPS flow still rejected its mock CA on macOS, where the TLS verifier uses the system trust store. The same test passed on the [previous hosted Linux run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50108282975/job/154501215433). All 12 selected Nx flows passed after restoring the desktop listener inputs and updating the lockfile regression expectations. Three planner and reporting flows, strict Clippy, architecture and workflow drift checks passed.
+
+### 2026-12-17 — #131 install Chromium from an exact cache hit
+
+- Browser shards 5 and 6 of run 50105481375 restored the exact v2 archive. The default APT archive lookup failed before a download. Refreshing package indexes and pointing APT at the restored archive installed with zero package payload bytes. The two Chromium install steps took 34 s and 19 s.
+- A local Ubuntu 24.04 amd64 comparison loaded 36 `.deb` files in fresh containers with networking disabled. The default archive lookup exited 100. Setting `Dir::Cache::Archives` installed successfully with the same files, including on an image with no saved indexes. Keep the v2 cache key. An exact hit now uses the configured archive and verifies headless launch. A cache miss gets one bounded seed attempt. Seven focused local flows took 0.43 s after compilation. The exact archive and browser launch need verification on a fresh hosted consumer.
+- Browser Nx targets hash their Playwright action and reusable workflow. An installer-only edit changed all 26 browser task hashes and preserved all seven Android task hashes. One baseline Nx sample took 2.67 s and the edited sample took 3.08 s.
+
+### 2026-12-17 — #131 split Orca flows and stop retrying denied startup credentials
+
+- Hosted run 49793337433 measured the Orca flow task at 123.337 s. The rejected-bearer case took most of its 58.29 s execution phase, repeatedly asking the service with the same credential. A focused local sample measured 58.91 s before the change and 0.41 s after it. The flow now checks one rejected handshake and the existing public error. The closed-port unit still verifies startup retries.
+- Seven discovered Nx units own all 53 compiled Orca flow tests exactly once. The full local suite passed in 2.37 s after compilation. The status tests verify the protocol versions against the checked-in Orca response and require its recorded pin to match. The planner selected the seven targets once with a pinned graph in 2.28 s. Strict Clippy and workflow drift checks passed.
+- All eleven deployment flow units ran in hosted run 50113719925 and passed in 5.317–112.041 s. The VM flow passed on Linux. A separate planner contract still expected edits to the desktop listener to skip deployment flows. The corrected contract expects those flows because they declare that source as an input, and passed locally in 118.64 s. The historical 320 s Orca unit is in the integration lane. Its split remains open.
+
+### 2026-12-17 — #131 route package downloads to GitHub Actions cache
+
+- A restored sample copied only Cargo's package archives and registry indexes into a fresh Cargo home. All 15 tracked lockfiles resolved with `cargo fetch --locked --offline` in 32.96 s including the local copy. The inputs occupied 88 MiB for archives and 35 MiB for indexes. A lockfile sweep found that the standalone VNC listener needed two already-declared waits packages in its lock. With that corrected, a seed from the partially populated Cargo home took 5.71 s.
+- The active GitHub cache held about 7.60 GB of legacy compiler archives and 1.09 GB of aggregate CLI binaries. Setup now uses blob-backed sccache for the CLI build and publishes the run artifact. The warmed pnpm store keeps its existing key. Setup is the package-cache writer and downstream jobs restore by exact key.
+
+### 2026-12-17 — #131 restore Expo outputs through Nx
+
+- One local web export via the Nx target took 69.00 s with a fresh task cache. Removing the 788 MiB output and running the same target restored the full directory in 3.84 s wall time. Nx reported an exact hit and every restored file matched.
+- The browser export flow passed in 13.53 s. Five build-cache flows passed in 7.94 s and rejected unwrapped Expo build commands. Hosted web and EAS jobs now use the same blob-backed Nx driver as the test lanes. The browser shards consume a verified run artifact and the Metro archive action is retired.
+
+### 2026-12-17 — #131 infer Vite outputs and Rust module ownership tags
+
+- Three real Vite builds took 6.66 s wall time in one parallel sample. Removing the outputs and replaying all three took 2.35 s and restored matching contents. Changing the dashboard preview environment produced a miss. The hosted callers use Nx and add dashboard data after the compiled bundle.
+- The checked-in architecture schema now governs the layer directory for generated Rust flow and contract modules. One project graph took 3.22 s. The graph contained 47 tagged modules and retained their task IDs. The fixture ran isolated file and shared-input cache tests in 35.58 s and rejected a test placed in a shared helper. The planner fixture passed in 3.00 s and rejected a target with a missing layer tag.
+
+### 2026-12-17 — #131 cache the two RCA executables independently
+
+- A serial local Nx sample built both host executables in 132.16 s. With both staged outputs removed, Nx restored byte-identical executable files in 3.12 s. A change to the `rca-exec` source then rebuilt only that task. `rca-service` restored its original executable from the cache.
+- The graph contract verified both artifact dependencies and their output hashes for the three consuming integration suites. Five cache enforcement flows and generated workflow drift passed. The two build tasks use Cargo's compiler wrapper with Nx retaining each staged executable.
+
+### 2026-12-17 — #131 plan app-runtime TypeScript flows from their module owners
+
+- The old LeetCode UI target took 37.68 s wall time locally. The generated plan owns all 89 in-app feature files found by Vitest plus the four-test shell file. One parallel run of the 21 targets passed 862 tests across 90 files in 1m53s with 13 skips. Editing one console flow ran the console module while the editor module replayed. Removing the About module's report directory and replaying its target restored `report.json`.
+- The compiled planner now starts from lane-tagged Nx tasks and includes their prerequisites. The local layout found 806 tagged runtime tasks, up from 730 with membership derived from the cost snapshot. The full test plan lists all 21 generated flow owners once. A changed-only fixture requires that editing a flow test select its exact module.
+
+### 2026-12-17 — #131 split exec-testkit flow tasks by module
+
+- The pre-migration binary listed 47 flow tests and ran in 3.32 s wall time with compilation warm. The new graph pins 11 cached testing-layer tasks. One Nx run executed the same 47 cases exactly once in 4.62 s. A warm replay hit all 11 entries in 1.26 s. The separate unit run passed 16 tests, and strict Clippy and workflow drift checks passed.
+- The fake program host resolves one exact libtest entry name from its catalog. The flow suite hosts it in the CLI module, and the unit suite exercises the original root-level entry. Both ran with the real fake process protocol.
+
+### 2026-12-17 — #131 infer package-local feature flows for each skin
+
+- Coding-agent's existing Vitest catalog listed 14 files in each of Tamagui and Orca. The generated plan schedules those 28 file and skin pairs exactly once through 12 independently cached targets. All 226 tests passed in 97.87 s wall time at parallelism two. Every target wrote its report. All 12 replayed in 2.65 s. The package typecheck, lint, generated workflow drift and layout checks passed.
+- The package's existing skin dev dependencies drive the matrix. The static check rejects a missing skin dependency, a hand-authored target and distinct module paths that would produce the same target name.
+
+### 2026-12-17 — #131 replace numbered app-skin flow scripts with source modules
+
+- Vitest's shard sequencer established a baseline of 45 Tamagui app files and 86 related files per alternate skin. The generated plan preserved all 303 file and skin pairs exactly once through 65 module targets. One local Nx graph took 4.89 s. The pinned planner took 7.04 s and picked all 65 owners once. The agent gate's target lookup also found the app shell module and all nine of its owned files.
+- At parallelism two, local cold wall times were 58.22 s for Tamagui, 127.79 s for Orca, 143.26 s for React Native and 134.35 s for shadcn. The shadcn run exposed a live flow-report fetch in the dashboard render-budget test. With the gateway fixture installed and the loaded view used as the readiness point, that exact task passed 72 tests with its existing three skips in 20.1 s. The combined evidence covers 2,201 passes and 165 existing skips.
+
+### 2026-12-17 — #131 report rated Cloudflare R2 usage
+
+- One command sample went from 6.97 s for estimates and observations to 8.35 s with rated R2 billing and coverage fetched in parallel. The existing vault token returned USD 0.00 for the December 5 to January 5 cycle. Cloudflare rated 4.919 GB-month through December 17 and 37,836 Class A plus 550,367 Class B requests through December 16. The dashboard can show that total alongside the separate live-storage observation.
+- Six parsing fixtures passed, including incomplete billing coverage, mixed currencies and duplicate charge rows. The dashboard passed its typecheck and all 36 tests. Provider-side billing updates daily, so the rated result establishes the billing watermark for later admission work.
+
+### 2026-12-17 — #131 default developer cache wrappers to the shared profile
+
+- The no-config flow passed in 2.25 s. A clean developer home read an Nx result from its shared blob store. The existing disk-only fixture still ran locally when explicitly selected. The default now consults the same vault-backed profile as hosted CI, where R2 is enabled.
+
+### 2026-12-17 — #131 cache Orca mobile-bundle flow modules independently
+
+- One local sample with warm compiler outputs after the baseline took 10.57 s from a fresh Nx cache, including 3.8 s for the three tasks. All four original tests passed. Replaying all three targets took 4.51 s wall time, including 113 ms for Nx task replay. The baseline ran all four tests in 47.06 s with a colder compiler state. These samples verify cache behavior under different build conditions.
+- A temporary edit to the generated-bundle test module executed that target alone and replayed the recorded-manifest and wire-replay targets. The pinned planner listed each owner once. The graph includes the recorded manifest among the inputs.
+
+### 2026-12-17 — #131 keep slow Nx graphs and idle compiler sessions valid
+
+- The hosted planner refused a complete Nx graph when it received the delayed spinner on stderr. A reproducing flow failed in 2.05 s before the fix. The complete-graph and partial-graph flows passed together in 1.90 s after the fix. The two contracts that failed in the hosted shard passed locally in 72.15 s.
+- A private-port probe of sccache 0.10.0 returned exit 2 on shutdown after the daemon with a one-second idle limit exited. A run with idle expiry disabled returned exit 0 after the same 2.5 seconds of inactivity. The wrapper now keeps its daemon for the session and still requires explicit shutdown and final statistics.
+
+### 2026-12-17 — #131 restore setup executables independently
+
+- The previous shared-compiler warm setup took 149 s and still called Cargo for the whole bundle. A local executor probe with Cargo doubled took 7.29 s to produce six declared outputs. After all six files were removed, Nx restored all six as executable in 4.93 s with no Cargo calls. An Orca source edit rebuilt only Orca and replayed the other five in 4.88 s.
+- The dispatch table now defines the setup executable set. The hosted setup joins pnpm before Nx runs the static MUSL targets. Each binary keeps the commit recorded when it was built. The GitHub artifact carries the restored or newly built files to the jobs of the same run.
+
+### 2026-12-17 — #131 infer Rust CLI E2E owners
+
+- The old and new Cargo catalogs contain the same 35 cases across five binaries. The pinned planner selects 15 module targets. With Playwright's macOS headless shell, all 35 passed and the declared browser-harness build ran. One cold Nx sample at parallelism two took 120.24 s wall time with a 59.2 s critical path. A planner source edit reran only the two targets linking the main CLI. The unchanged replay hit all 16 targets in 5.15 s wall time.
+- The full Chrome app and headless shell report the same version. The app timed out in page navigation for the two-device case, while the shell passed that test in 2.97 s. Explicit Chromium identities now include the executable name in the hash. Existing hosted timings for the unchanged goldens, bench and auth suites carry over to those same workloads' new module names.
+- The embedded Nx hasher was migrated to TypeScript. With the same workspace inputs, its 10 harness task hashes and input digests matched the previous reporter.
+
+### 2026-12-17 — #131 resolver for Nx contract fixtures
+
+- One local sample resolved the six fixture packages in 24.798 s through repeated Nx project queries. A single pnpm workspace query returned the same six paths in 0.344 s. The actual contract suite still uses Nx for task selection and replay.
+- Four local contracts passed in 119.20 s, covering integration replay, CLI E2E selection, direct-change comparison selection, and module cache invalidation.
+
+### 2026-12-17 — #131 isolate the TypeScript file inventory from native Nx hashes
+
+- The hosted setup with a changed TypeScript include list missed all six Nx executable results and took 317 s. sccache recorded 624 hits and 11 misses. The next hosted setup reused all six executable results in 22.013 s, made zero compiler requests, and finished in 173 s.
+- A local hash comparison held source and tool versions constant. Before the split, an include-list edit changed all six deploy hashes through Nx's TypeScript configuration input. With shared compiler options in the base config, the same class of edit changed the root typecheck hash and preserved all six deploy hashes. Changing a shared compiler option still changed all seven hashes. The focused real-Nx regression passed in 4.39 s.
+
+### 2026-12-17 — #131 split the T3 chain and CLI E2E cache contracts by behavior
+
+- Hosted task spans for the old T3 chain and CLI E2E group units were 434.103 s and 364.295 s. The local old suites passed in 126.98 s and 131.26 s. Four independently keyed modules now own each suite. The local split suites passed all eight contracts in 139.95 s and 140.39 s, respectively, with two test threads per suite. Replicated setup adds work. Independent hosted timings will establish the new critical path.
+- The full planner lists each of the eight modules once in rust-flow. The split preserves every file mutation, every manifest-relative reference check, both planner cases, and cold, warm and restored-input replay. Cache assertions now also require the test command to succeed.
+
+### 2026-12-17 — #131 cache deployment probe binaries
+
+- The previous graph carried five live verification targets without cached results and one build-cache policy baseline. Source discovery now emits five cached binary preparations. The manual lane executes the prepared binaries against the live service on each invocation. The hosted planner still excludes the manual lane.
+- The real Nx contract passed in 21.92 s. The first invocation compiled the probe once and observed success. After deleting the executable and changing the observed response, Nx restored the executable with no compile call and the lane returned failure. An RCA probe-source edit moved only RCA's key. An Orca flow-test edit moved none, and an Orca production edit moved only Orca's probe key.
+- The actual RCA probe built through sccache in a 6.835 s wrapper session with a warm local Cargo target. Its four migrated HTTP checks passed against the actual loopback service in 0.43 s. The 33 pipeline flow cases, manual-versus-hosted planning units, graph policy and strict Clippy passed.
+- The other four native probe executables staged successfully through the same compiler wrapper in 19.50–56.26 s each. A direct preparation call without the configured compiler wrapper was refused before Cargo ran.
+
+### 2026-12-17 — #131 fix unnecessary Azure sign-in and the console Reset setup
+
+- The failing hosted Rust flow spent 10.028 s in Azure sign-in and never started tests. The active vault profile contains only an enabled S3 backend. The action now resolves the Azure requirement from the same read profile. Its six-case flow passed in 0.44 s, covering enabled and disabled Azure, the two driver paths and missing or disabled profiles. A live Bitwarden read confirmed the current profile skips Azure. The dashboard authenticates separately for cost collection.
+- A controlled React Native flow moved to the keyboard rail between pointer-down and pointer-up. The captured opener detached, and the sheet stayed closed. Clicking the mounted rail opener then opened the sheet and the same footer Reset assertions passed. The footer case now establishes the rail before interacting. The two generated Nx Console targets ran all 214 React Native and Orca flow cases successfully in 19.3 s of Nx work at parallelism two.
+
+### 2026-12-17 — #131 retire compiler archives from hosted CI configuration
+
+- The old workflow contained 12 calls to the archive action. In blob mode, the restore calls repeated the compiler wrapper check and the save calls performed no archive writes. Shared setup already installs sccache. The generated plan retains 893 hosted targets and their existing dependency edges after removing those calls.
+- One shared configuration writes the Nx and compiler blob drivers for setup, test shards and the dashboard. The build-cache check rejects workflow driver inputs and the retired compiler archive keys and paths. Sixteen planner and reporting units, fifteen flow tests, strict Clippy and workflow drift checks passed. The former cache advice now identifies dependency archives and blob transfer spans.
+
+### 2026-12-17 — #131 check compiler cache installation order and Docker exec forms
+
+- The previous build-cache check accepted a conditional installer, a compiler call before installation and an unwrapped Docker exec-form Cargo build. A single fixture pass took 0.234–0.336 s per case. The stronger check rejected each case with its exact rule and reported line in 0.265–0.338 s. It also checks ignored installer failures and a Docker exec form that unsets the wrapper.
+- All five cache policy flows passed in 12.18 s. The real scan covered 5,085 files with zero findings and zero baseline entries. Strict Clippy and actionlint passed.
+
+### 2026-12-17 — #131 build knowledge separately from wf
+
+- An edit to one knowledge source file changed its own key out of seven deploy executable keys. Real Nx snapshots took 4.87 s before the edit, 4.89 s with the edit and 6.22 s after restoration. The restored keys matched the first snapshot. Restoring the old Cargo dependency made the graph reject the link in 4.65 s. The independent graph loaded in 4.68 s.
+- The old and new router and the checkout launcher returned identical output and exit codes for six help and command shapes. The Mac debug router changed from 125,078,752 to 124,446,288 bytes. Seven knowledge flows, fifteen launcher flows and nine router flows passed. The local postinstall fixture confirmed all seven packages come from the hosted dispatch inventory.
+
+### 2026-12-17 — #131 require the build-cache policy during hosted setup
+
+- The real policy scan took 3.20 s for 5,085 files on the Mac and reported zero findings and zero baseline entries. The generated job runs it once after the current commit's CLI builds and before it publishes the test plan and binaries. The generated graph still schedules 893 tasks.
+- Eleven layout units and nineteen cache flows passed. Both retired compiler driver values now fail before launching the requested command. The disk and shared blob flows still pass. Strict Clippy, actionlint and workflow drift checks passed.
+
+### 2026-12-17 — #131 use the shared compiler cache for staged Rust and binding exports
+
+- The controlled Rust-only staged fixture exposed a missing Cargo compiler endpoint after 2.17 s. Rust-only work now starts a compiler cache session. A staged change that also runs Nx shares that session with its Rust checks. The 31 staged and pushed check flows completed in 25.98 s and the three database drift units passed.
+- The real database binding export checked all 67 schemas across ci-store, fuzzer-store and perf-store in 33.37 s with zero findings. Its shared compiler session recorded ten reads, ten misses and zero write errors. The worktree was dirty and the session was read-only. Strict Clippy and the static build-cache scan passed.
+
+### 2026-12-17 — #131 route Azure cache traffic through the shared blob driver
+
+- The old direct Azure Nx driver returned a cache miss after an authentication failure and let the child run. The shared Azure store now preserves the expired assertion diagnosis while a required cache stops the child before it runs. The retired driver gives the shared profile syntax and makes no token request.
+- Nineteen cache flows passed in 9.93 s and seven Azure store and pricing units passed. Strict Clippy and the static policy scan passed. The CLI help matched its checked-in text.
+
+### 2026-12-17 — #131 share the compiler backend in the local launcher and installer
+
+- `wf-lazy help knowledge` took 4.42 s with a missing bootstrap and existing Cargo artifacts, then 3.00 s with the bootstrap present. The earlier warm disk-backed sample took 1.45 s. The two new calls returned identical help. Normal builds start the required blob session and keep its failure status before executing the CLI.
+- The real pnpm postinstall entry point finished in 100.05 s. Its release build made thirteen compiler cache reads and recorded no write errors. A dirty checkout uses read-only cache access. The cold setup and postinstall fixtures used disk sccache for the two bootstrap packages and the shared compiler session for the remaining builds. Every build in the warm fixtures used the shared session.
+- Seventeen launcher flows passed in 2.15 s. Strict Clippy, TypeScript, agent configuration drift, shell parsing and both static cache and hook policy checks passed. The hook launcher now has zero baseline entries.
+
+### 2026-12-17 — #131 cache native CLI release outputs in Nx
+
+- The first local install through separate release targets took 379.26 s. Cargo compiled the individual package dependency sets through the shared compiler cache. The warm install took 16.65 s. Nx replayed all seven tasks after moving the local `wf` and `knowledge` executables aside and restored both byte for byte.
+- The native release and hosted deploy targets share the dispatch inventory and each declare one executable output. The custom target-directory fixture exercised both cache layers and installed all seven outputs there. The real Nx contract, TypeScript, static policy and workflow drift checks passed. The hosted graph still schedules 893 tasks.
+
+### 2026-12-17 — #131 classify CI cache misses from the shard ledger
+
+- An alternating warm run of the real Console RN and Orca targets took 15.44–15.47 s with per-batch input hashing and 6.64–6.71 s after removing it. All four runs recorded both exact task hashes, cache hits and passing outcomes. The hosted report keeps the exact task ledger and classifies misses once.
+- The old fixture failed the new no-rehash assertion. Six miss-report flows, nine ledger units, nine explicit `wf cache nx --why` flows, strict Clippy, the zero-finding static scan and zero generated workflow drift passed. The hosted graph still schedules 893 tasks.
+
+### 2026-12-17 — #131 split E2E cache contracts and overlap hosted dependency setup
+
+- Ten behavior-owned Nx E2E contracts passed locally in 398.09 s with two test threads. The split preserves all 31 source edits and their expected browser and Android outcomes. The real graph reported one cached Nx target for every contract test. An edit to one contract source changed exactly one of the ten E2E keys. The first, edited and restored graph snapshots took 6.04, 4.09 and 4.11 s respectively.
+- A controlled shell benchmark with one sample per variant finished in 1.712 s with sequential Rust and pnpm setup and 0.720 s with the overlap. Failure fixtures preserved pnpm exit 23 and rustup exit 24. A job that skips the workspace install still provisions Rust. Hosted wall time is pending.
+- Strict Clippy, actionlint, the static cache scan and generated workflow drift checks passed. The hosted graph now schedules 900 tasks.
+
+### 2026-12-18 — #131 split Rust flow cache contracts by input ownership
+
+- The previous hosted shard ran a single flow replay contract for 425.17 s. Four numbered groups now have fourteen source-owned targets. They cover the same 24 invalidations, the valid lockfile comment, unchanged replay and replay after restoring a changed input. Each probe checks the complete pinned task plan and requires a successful runner exit.
+- All fourteen new contract flows passed in the first 509.19 s run with two test threads. The existing planner contract failed while creating a synthetic Git commit. Its fixture now checks each Git command, commits only actual file edits and uses the current source paths. Three replay probes also now edit the actual files for the same crate owners. The five contracts covering those changes and the planner passed in 211.14 s with two test threads.
+- The real Nx ownership contract passed in 13.55 s. Editing the registry contract source changed exactly its own key out of fourteen. Baseline, edited and restored graph snapshots took 4.67, 4.88 and 4.27 s. The static cache policy found zero violations, the generated workflow matched, and the graph scheduled 909 tasks.
+
+### 2026-12-18 — #131 reuse a pinned graph for source-only planner contract probes
+
+- The previous hosted planner contract took 316.12 s for its test body. All twenty fixture edits preserve the project topology. The fixture now captures one real Nx graph and passes it through the same pinned graph input that hosted setup uses.
+- A local sample per variant passed the same twenty mutable-source cases. The test body took 131.32 s before and 50.48 s after. Time inside the twenty planner invocations fell from 110.54 s to 24.31 s. Hosted wall time is pending.
+
+### 2026-12-18 — #131 keep dependency test inventories out of native build keys
+
+- On unchanged production source, adding inferred pipeline test targets previously changed the exact `wf` deploy key. Direct Cargo-closure filesets built from the Nx production input preserve all seven deploy keys across that edit. Nx's input inspector found identical file inventories for the seven deploy targets and two RCA native targets once the filesets excluded nested Nx projects.
+- In the controlled deploy snapshots, the baseline took 5.61 s, an edit to the nested device-frame TypeScript project took 5.70 s and preserved all seven keys, and an edit to its parent Rust source took 5.64 s and moved only `wf`. The real release-hash contract verified the same dependency boundary in 30.31 s.
+- Three real Nx graph contracts passed in 12.98 s. TypeScript, Oxlint and workflow drift checks passed. The hosted graph schedules 910 tasks. The file input change sets new native keys on the first run.
+
+### 2026-12-18 — #131 reduce checks in Nx probes and retry the required vault read
+
+- The previous hosted Node input and service replay contracts spent 357.41 s and 346.05 s in their test bodies. Each probe asked for the same three Nx targets on both of its projects. One real Nx invocation now runs that complete selection, checks the exit status and compares exact executed sets. The production pinned-lane replay contract still exercises its normal entry point.
+- With isolated cold fixture caches, the two seed samples took 17.358 to 6.550 s and 16.202 to 6.563 s. All thirteen independent input mutations and both final restorations matched. The three integrated Rust flows passed in 100.69 s with two test threads. The two updated tests spent 47.96 s and 46.54 s in eight and ten Nx invocations.
+- A Bitwarden HTTP 503 stopped the [hosted Rust flow shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50177374712/job/154748507316) before its tests. The shell sample reproduced exit 4 in one request. It recovered in 1.056 s with two requests, preserved exit 4 after three permanent failures in 3.089 s, and made zero vault calls when a profile was already supplied. Strict Clippy, actionlint, shell parsing and zero generated workflow drift passed. Hosted timings are pending.
+
+### 2026-12-18 — #131 restore sparse reference trees from verified Git objects
+
+- The previous hosted exact cache hit spent 38.3 s checking out and trimming the pinned reference repositories in the mixed integration shard. The trim removed the restored packs. Cold preparation now applies the configured sparse paths before checking out the exact commits. The cache key includes the sparse configuration and both Git links.
+- The controlled fixture showed that the old entry could not recreate a sparse tree with Git fetching disabled. The new entry recreated both trees offline. Removing a restored Git directory failed closed, and changing only the sparse configuration changed the key.
+- The exact production shell fetched and staged both repositories at their actual pinned commits in 36.586 s on the Mac. A clean checkout restored both working trees byte for byte in 5.946 s with no Git network packets. Actionlint, shell parsing and zero workflow drift passed. Hosted timings are pending.
+
+### 2026-12-18 — #131 name the shared cache setup by its purpose
+
+- The old Azure label still appeared on the R2-only [seven-artifact replay](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50181144805/job/154754070617). The job logged `AZURE_REQUIRED=false`, skipped Azure login and restored all seven outputs from R2.
+- The one-sample workflow comparison covered nine generated and two handwritten call sites. Normalizing the name and action path reproduced the previous YAML byte for byte. The action body and all inputs stayed identical. All 36 CI dashboard unit and contract tests passed.
+
+### 2026-12-21 — Restore the reader design workflow
+
+- One clean restore with the repository installer reproduced all 45 files across 15 Matt Pocock skills byte for byte. The original eight lacked domain-modeling. Discovery now finds all eleven workflow and supporting skills, including both dependencies of grill-with-docs. Generated Claude copies match and sync:check passed.
+- Replayed seven interview rounds and the later corrections into a glossary, one reading-state decision and a local reader spec. Verified relative links. This exercises the documentation formats manually. No tracker publication or sandbox provisioning was tested.
+- Keep the existing eight plus seven additions. Omit beta skills and pr. The stock repository patch suffices for this selection.

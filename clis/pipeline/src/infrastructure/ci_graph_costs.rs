@@ -1,4 +1,4 @@
-//! Job costs for `wf ci graph --simulate`, read from the sealed CI database and normalised for the cache.
+//! Job costs for `wf ci graph --simulate`, read from the shared CI database and normalised for the cache.
 
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,13 +8,9 @@ const RECENT_RUNS: usize = 40;
 const JOBS: &str = "SELECT j.run_id, COALESCE(j.workflow, r.workflow) AS workflow, j.job, j.secs, j.ts FROM CI_JOB j LEFT JOIN CI_RUN r ON r.run_id = j.run_id WHERE (j.conclusion = 'success' OR j.conclusion IS NULL) AND j.secs > 0 AND COALESCE(j.workflow, r.workflow) IS NOT NULL";
 const TASKS: &str = "SELECT run_id, gh_job, MAX(outcome = 'ran') AS ran FROM CI_TASK WHERE gh_job IS NOT NULL GROUP BY run_id, gh_job";
 
-/// The cost table of the newest green runs of each workflow, read from the sealed database.
+/// The cost table of the newest green runs of each workflow, read from the shared CI database.
 pub(crate) fn from_db() -> Result<Value, String> {
     Ok(table(&super::ci_db_verb::rows(JOBS)?, &super::ci_db_verb::rows(TASKS)?))
-}
-
-fn base_name(job: &str) -> &str {
-    job.split(" (").next().unwrap_or(job)
 }
 
 fn percentile(sorted: &[f64], q: f64) -> f64 {
@@ -49,7 +45,7 @@ pub(crate) fn table(jobs: &[Value], tasks: &[Value]) -> Value {
     for j in jobs {
         let (Some(workflow), Some(run), Some(job)) = (j["workflow"].as_str(), j["run_id"].as_str(), j["job"].as_str()) else { continue };
         if keep.contains(&(workflow, run)) {
-            let key = (workflow.split('+').next().unwrap_or(workflow).to_string(), base_name(job).to_string());
+            let key = (workflow.split('+').next().unwrap_or(workflow).to_string(), wf_bucket::job_name::split(job).0.to_string());
             grouped.entry(key).or_default().entry(run).or_default().push(j["secs"].as_f64().unwrap_or(0.0));
         }
     }
@@ -106,6 +102,21 @@ mod tests {
         // Then a shard is expected at 0.75 × 10 + 0.25 × 100, the cold case is 100 and both shards are counted
         let entry = &t["workflows"]["backend_build"]["tests"];
         assert_eq!((entry["expected_s"].as_f64(), entry["cold_s"].as_f64(), entry["shards"].as_u64()), (Some(33.0), Some(100.0), Some(2)));
+    }
+
+    #[test]
+    fn given_lane_shards_named_without_parentheses_when_the_table_is_built_then_they_are_one_lane_whose_task_rows_apply() {
+        // Given two runs of a two-shard lane named the bare way, one replayed in 20 s and one that ran in 200 s, with the lane's task rows
+        let jobs: Vec<Value> = [("r1", 20), ("r2", 200)].iter().flat_map(|(r, s)| [job(r, "rust-flow 1/2", *s, 1), job(r, "rust-flow 2/2", *s, 1)]).collect();
+        let tasks = [task("r1", "rust-flow", 0), task("r2", "rust-flow", 1)];
+
+        // When the table is built
+        let t = table(&jobs, &tasks);
+
+        // Then the shards are one entry of the lane, weighing the replayed median against the miss p75, with both shards counted
+        assert_eq!(t["workflows"]["backend_build"].as_object().unwrap().keys().collect::<Vec<_>>(), ["rust-flow"]);
+        let entry = &t["workflows"]["backend_build"]["rust-flow"];
+        assert_eq!((entry["expected_s"].as_f64(), entry["cold_s"].as_f64(), entry["shards"].as_u64()), (Some(110.0), Some(200.0), Some(2)));
     }
 
     #[test]

@@ -210,7 +210,7 @@ pub fn run(req: &Request, tree: &dyn Tree, history: &dyn History, traces: &dyn T
         },
         Some(source) => {
             let loaded = match traces.load(source) {
-                Ok(texts) if texts.is_empty() => return refusal(app, format!("{source}: no trace.json there"), "run the integration chain with WF_TEST_OUTPUT_DIR set (wf test run --stage integration-tests), or give the dir of a published bundle".into()),
+                Ok(texts) if texts.is_empty() => return refusal(app, format!("{source}: no trace.json there"), "run the integration chain with WF_TEST_OUTPUT_DIR set (wf test run --lane integration), or give the dir of a published bundle".into()),
                 Ok(texts) => texts,
                 Err(e) => return refusal(app, e, "give --traces a test output dir, a trace.json, or a bundle.json (a path or its URL)".into()),
             };

@@ -3,9 +3,8 @@ Usage: wf ci [options] [command]
 What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev
-(never a gate), `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci proven` names the shards that already passed on the same inputs, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
-keeps the sealed CI database (test runs, usage of the commands, health reports, the ledger).
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
+keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-lane snapshot of the CI Observatory.
 
 Options:
   -h, --help           display help for command
@@ -18,8 +17,6 @@ Commands:
   tidy [options]       Free the runner's disk when it is filling.
   preflight [options]  Check at the start that the cache, secrets, services and
                        runner are live and valid.
-  audit [options]      Nightly audit of CI on dev: one JSON verdict with the
-                       findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
   resources [options]  What each job's runner did (CPU, memory, I/O, pressure) and
@@ -31,10 +28,8 @@ Commands:
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.
-  proven [options]     The shards of a stage that already passed on the same
-                       inputs, so they need no runner.
-  cost                 What the build-cache providers (Azure, R2, B2) cost this
-                       month, as one JSON line.
+  cost                 Blob billing, usage and explicit estimates,
+                       with a separate conservative cache-placement snapshot.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
@@ -47,8 +42,11 @@ Commands:
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
+  observatory [options]
+                       The per-lane snapshot of the CI Observatory, read from the shared
+                       CI database.
   db <merge|record|query>
-                       The sealed CI database on the state ref.
+                       The CI database; its shared copy is a sealed SQLite file on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
                        with the cause from each failed job's log.
   help [command]       display help for command

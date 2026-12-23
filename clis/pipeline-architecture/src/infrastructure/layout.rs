@@ -214,6 +214,92 @@ fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) 
             out.push(Finding { pass: "layers", dir: p.dir.clone(), message: format!("ring {ring} has no {target} target reading {{projectRoot}}/{ring}/**/*") });
         }
     }
+    ring_triggers(&base, p, &project, spec, out);
+}
+
+/// What each ring's targets read (`ringTrigger` in the manifest): `test:unit:<ring>` reads the ring and the inner rings it imports; a ring holding flow tests has a
+/// `test:flow:<ring>` target reading only outer rings, so an inner-ring change never reruns a flow test; every ring-scoped target carries its `ring:<ring>` tag.
+fn ring_triggers(base: &Path, p: &Package, project: &Json, spec: &Json, out: &mut Vec<Finding>) {
+    if spec["ringTrigger"].is_null() {
+        return;
+    }
+    let under = if ring_root(base, spec).as_deref() == Some("src") { "src/" } else { "" };
+    let reads = |target: &str, ring: &str| strings(&project["targets"][target]["inputs"]).iter().any(|i| i.starts_with(&format!("{{projectRoot}}/{under}{ring}/")));
+    let mut add = |message: String| out.push(Finding { pass: "triggers", dir: p.dir.clone(), message });
+    let in_app = !base.join("package.json").is_file();
+    if in_app {
+        for (name, _) in project["targets"].as_object().into_iter().flatten().filter(|(name, _)| *name == "test:flow" || name.starts_with("test:flow:")) {
+            add(format!("remove {name}: Nx infers in-app flow targets from their source modules"));
+        }
+    }
+    let ring_dirs = |ring: &str| -> Vec<(String, String)> {
+        let mut dirs = vec![(ring.to_string(), ring.to_string())];
+        dirs.extend(strings(&p.options["subFeatures"]).into_iter().map(|sub| (format!("{sub}/{ring}"), format!("{sub}-{ring}"))));
+        dirs
+    };
+    for (ring, imports) in spec["ringTrigger"]["unit"].as_object().into_iter().flatten() {
+        let target = format!("test:unit:{ring}");
+        if project["targets"].get(&target).is_none() {
+            continue;
+        }
+        for dep in strings(imports).into_iter().filter(|dep| !reads(&target, dep)) {
+            add(format!("{target} does not read {{projectRoot}}/{dep}/, a ring {ring} imports"));
+        }
+    }
+    let flow = &spec["ringTrigger"]["flow"];
+    let inner = strings(&spec["unitOnlyRings"]);
+    for ring in spec["rings"].as_object().into_iter().flat_map(|r| r.keys()) {
+        for (dir, suffix) in ring_dirs(ring) {
+            let target = format!("test:flow:{suffix}");
+            let has = !in_app && project["targets"].get(&target).is_some();
+            if has && inner.contains(ring) {
+                add(format!("{target} runs flow tests of the inner ring {ring}: only {} rings trigger flow tests", flow.as_object().map(|f| f.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default()));
+            }
+            if has {
+                // a sub-feature's flow target reads its own ring; the rings it imports sit in the sub-feature too
+                let sub = dir != *ring;
+                for need in strings(&flow[ring]).iter().filter(|need| !sub || *need == ring) {
+                    let at = if sub { dir.clone() } else { need.clone() };
+                    if !reads(&target, &at) {
+                        add(format!("{target} does not read {{projectRoot}}/{at}/, which a {ring} flow test renders"));
+                    }
+                }
+                for inner_ring in inner.iter().filter(|r| reads(&target, r)) {
+                    add(format!("{target} reads the inner ring {{projectRoot}}/{inner_ring}/: an inner-ring change must not rerun flow tests"));
+                }
+            }
+            for prefix in ["lint", "test:unit", "test:flow"] {
+                let name = format!("{prefix}:{suffix}");
+                let tagged = strings(&project["targets"][&name]["metadata"]["tags"]).contains(&format!("ring:{ring}"));
+                if project["targets"].get(&name).is_some() && !tagged {
+                    add(format!("{name} lacks the ring:{ring} tag"));
+                }
+            }
+        }
+    }
+}
+
+/// An inner ring (`unitOnlyRings` of the type) holds unit tests only: a `*.flow.test.*` file in it renders in a flow run that an inner-ring change must not trigger.
+/// A flow test that renders belongs in `ui/` (or `di/`, `routes/`); one that does not is a `*.test.*` unit test.
+fn flow_placement(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+    let inner = strings(&spec["unitOnlyRings"]);
+    let base = root.join(&p.dir);
+    let Some(ring_root) = ring_root(&base, spec) else { return };
+    let at = base.join(&ring_root);
+    let mut homes = Vec::new();
+    for ring in &inner {
+        homes.push((ring.clone(), at.join(ring)));
+        homes.extend(strings(&p.options["subFeatures"]).into_iter().map(|sub| (format!("{sub}/{ring}"), at.join(&sub).join(ring))));
+    }
+    for (ring, dir) in homes.into_iter().filter(|(_, dir)| dir.is_dir()) {
+        let mut files = Vec::new();
+        walk_files(&dir, &mut files);
+        files.sort();
+        for file in files.iter().filter(|f| f.file_name().is_some_and(|n| n.to_string_lossy().contains(".flow.test."))) {
+            let shown = file.strip_prefix(&base).unwrap_or(file).to_string_lossy().to_string();
+            out.push(Finding { pass: "flowPlacement", dir: p.dir.clone(), message: format!("{shown} is a flow test in the inner ring {ring}: inner rings hold unit tests (`*.test.*`); a test that renders belongs in ui/") });
+        }
+    }
 }
 
 /// The files under `dir` (not into `node_modules`, `target` or fixtures) whose text or name says `want`.
@@ -631,6 +717,7 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
             Some(t) => {
                 placement(root, p, t, &types[t], &mut found);
                 layer_targets(root, p, &types[t], &mut found);
+                flow_placement(root, p, &types[t], &mut found);
                 ring_tests(root, p, &types[t], &mut found);
                 content(root, p, &types[t], &mut found);
             }
@@ -649,7 +736,7 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
         slot.1 += usize::from(!broken.contains(p.dir.as_str()));
     }
     let passing = typed.iter().filter(|p| !broken.contains(p.dir.as_str())).count();
-    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "content", "drift"].into_iter().map(|p| (p, 0)).collect();
+    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "content", "drift", "flowPlacement", "triggers"].into_iter().map(|p| (p, 0)).collect();
     for f in &found {
         *by_pass.entry(f.pass).or_default() += 1;
     }

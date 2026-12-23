@@ -11,6 +11,6 @@ pub use infrastructure::nx_server::{NxServer, Served};
 pub use infrastructure::stores::Stores;
 pub use infrastructure::sccache_server::SccacheServer;
 
-pub use domain::{admin, ports, storage_policy};
+pub use domain::{admin, placement, ports, storage_policy};
 
 pub use infrastructure::{app_build, nx_server, pnpm, sccache_server, storage_guard, stores};

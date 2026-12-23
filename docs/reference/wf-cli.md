@@ -88,7 +88,7 @@ secret                       Manage secrets (macOS Keychain locally; Bitwarden i
     capture                  Run an ARBITRARY interactive login on the shared VNC desktop from a JSON spec: o
     done                     Signal that an interactive login is finished
     launch-url               Navigate the shared VNC desktop's browser to <url> (e.g. a magic-link URL copied
-    list                     List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+    list                     List login tools, their mode (link, vnc or local) and any vault key.
     listener                 Run the auth-session listener (inside the shared desktop container): mints the t
   move                       Move a vault secret to another project in place, keeping its key, value, note an
   push-notes                 Sync each secret's registry description into its Bitwarden note (one-way: regist
@@ -1126,7 +1126,7 @@ Options:
 
 ### `wf cache`
 
-The build cache: one OCI Object Storage bucket holds every cache layer, and the sandbox and CI share it
+Shared storage for Nx results and Rust compiler entries
 
 Usage: `wf cache [options] [command]`
 
@@ -1135,30 +1135,29 @@ Usage: `wf cache [options] [command]`
 ```text
 Usage: wf cache [options] [command]
 
-The build cache: one blob store (or several, chosen in config; see Stores below)
-holds every cache layer, and the sandbox and CI share it. Nothing is cached on the VM, so a recreated VM finds it
-all. A store that is unreachable, over budget or refused makes a run cold, never
-red.
+Nx results and sccache compiler entries default to the shared blob cache.
+Hosted jobs use this configuration, also supported in ~/.config/wf/cache.json:
+  {"nx":{"driver":"blob"},"sccache":"blob"}
+Nx supports local or blob. sccache supports disk or blob. Use an azure:// entry
+in the shared store profile for Azure Blob Storage. GitHub Actions stores the
+hosted pnpm package downloads and Cargo registry downloads under exact keys.
 
 Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layers.md`):
   nx        Nx task results and declared outputs   nx/        14 days   wf cache nx
-  sccache   Rust compile output                    sccache/   14 days   wf cache sccache
+  sccache   Rust compile output                    sccache/   7 days    wf cache sccache
   pnpm      the downloaded npm packages            pnpm/      60 days   wf cache restore|save pnpm
   metro     Metro's transform cache and tsc's      metro/     14 days   wf cache restore|save metro
             build info, one restore-latest object
 
-`wf test run --stage` and `wf check --staged` start a loopback shim that gives
+`wf test run --lane` and `wf check --staged` start a loopback shim that gives
 Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
-127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. It needs
-the stores below (the environment, then the vault); when they do not resolve, or
-every entry is disabled, nothing starts and Nx uses its local
-cache alone, as it does under `wf test run --fresh`. The same shim also serves Rust
-compiles when `sccache` is on PATH: it adds RUSTC_WRAPPER=sccache, CARGO_INCREMENTAL=0
-(sccache refuses incremental compiles), a WebDAV endpoint on the loopback and its
-own server port to the Nx child, and prints `wf: compile cache {...}` and
-`wf: sccache {hits, misses}` when it stops. A compile's key includes the target
-directory path, so keep CARGO_TARGET_DIR the same between runs. WF_BLOB_CACHE=off, or
-"enabled": false in clis/blob-cache/data/budget.json, turns the cache off.
+127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. The compiler
+shim sets RUSTC_WRAPPER=sccache and CARGO_INCREMENTAL=0 and starts a loopback
+WebDAV endpoint. Both use the store profile below. A required blob cache refuses
+to start the command if its store cannot be used and fails the run if writes
+are lost. The final cache.session.finished event carries compiler counts and
+WebDAV requests separately from backing store activity. Keep CARGO_TARGET_DIR
+stable between builds for compiler reuse.
 
 Stores: the backend is a choice made in config, not in code. BUILD_CACHE_READ_STORES
 and BUILD_CACHE_WRITE_STORES (the environment, then the vault) each hold a comma
@@ -1179,18 +1178,26 @@ list, and one entry names one store by its URL scheme:
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead
 of the host name; plain http is accepted only for a loopback host.
-With several entries every one is a real member: a read tries them in order and
-returns the first hit, a write goes to every one. The write list names the same
-stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). A store that fails is passed over: a read comes from the
-stores that answer, a write counts when any store took it, and a store that fails
-five calls in a row is left out for the rest of the run (one stderr line says so).
+With several entries each key has its own order of the stores, the same on every
+machine: weighted rendezvous hashing of the key over the stores, each weighted by
+what a GB of cache costs a month on its provider (clis/blob-cache/data/store-prices.json:
+list prices with the free tier used first; R2, B2 and Azure are priced, any other
+store gets the mean weight). A write goes to the first store of the key's order
+(placement.writeCopies in that file, or WF_CACHE_WRITE_COPIES, for more copies), a
+read asks the stores in the key's order and returns the first hit, and the
+generation pointer is written to every store. WF_CACHE_USAGE, a file holding a
+`wf ci cost` line, weighs the stores with each provider's use this month; every job
+of a run must see the same file, or none. The write list names the same stores in
+the same order as the read list, and it resolves only where a write is allowed (a
+push to dev). A store that fails is passed over: the key's next store takes the
+write, a read comes from the stores that answer, and a store that fails five calls
+in a row is left out for the rest of the run (one stderr line says so).
 Only when no store answers is it an error, and that error names the store. A list
 of one store therefore fails as before. `wf ci preflight` probes each store and
 fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
-all disabled declares no store, which is what WF_BLOB_CACHE=off means. With
+all disabled declares no store and fails commands that require blob caching. With
 neither list set, BUILD_CACHE_READ_PAR_URL and BUILD_CACHE_WRITE_PAR_URL are read
 as a one-entry par+https list, so nothing existing changes.
 
@@ -1200,39 +1207,47 @@ and node and pnpm are the versions mise.toml pins. Otherwise one stderr line
 gives the reason (`dirty`, `not-on-dev`, `tools-unpinned`) and the run reads
 only. The caps are in clis/blob-cache/data/budget.json.
 
-Every run ends with one stderr line, `wf: build cache <json>`:
+Each cache layer ends with one `cache.session.finished` JSON record on stderr.
+The record contains run/job context and the session outcome and duration. Its
+`store` field contains:
   {"hits": n, "misses": n, "puts": n, "skipped": n, "quotaExceeded": n, "droppedPuts": n,
    "lastFailure": null | {"class": "unreachable" | "credential" | "rejected" | "quota-exceeded", "status": n | null},
    "requests": n, "bytes": n,
    "degraded": null | "unreachable" | "credential" | "budget",
-   "latencyMs": {"get": T, "put": T, "exists": T}}   T = {"n", "sumMs", "maxMs"}
+   "latencyMs": {"get": T, "put": T, "exists": T},   T = {"n", "sumMs", "maxMs"}
+   "stores": {"<name>": {"share", "calls", "hits", "puts", "failures", "bytesRead", "bytesWritten"}}}
 hits and misses count reads, puts the entries written, skipped the calls that
 sent nothing (cold, read-only, too large, or an entry already there), quotaExceeded
 the writes the tenancy's full Object Storage refused (HTTP 400 StorageQuotaExceeded;
-one extra stderr line `wf: build cache storage quota exceeded` flags it; `wf cache
-guard` makes room), requests
+one extra stderr line `wf: build cache storage quota exceeded` flags it), requests
 and bytes what the run spent against its cap, degraded why the run went cold.
 latencyMs is how long the store took to answer the calls that went out: n of
 them, their total and the slowest, in milliseconds (a put is the whole call,
 with its existence check). droppedPuts counts the writes that were wanted and did
 not land (a read-only run is not one: its refusal has its own event), lastFailure the
 class and HTTP status of the last store call that failed, never the store's words.
+stores is there only for a list of several: each store by a short name (provider and
+bucket, never an endpoint), the share of keys it comes first for, and what this run
+sent it.
 
 Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
 `cache.restore` / `cache.save` (pnpm, metro, with `error_class` and `error_status` when
-the store failed), `cache.run` (one per shim layer, with seeded_checked and seeded_present: how many of its writes the store holds when asked again), `cache.write.refused` (warn: why the
+the store failed), `cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
-`gate.seeding`, `nx.stage.summary`, `drift.report`. The same steps send gauges to the
+`gate.seeding`, `nx.stage.summary`, `drift.report`, and `cache.event` (`wf cache event`: every restore and
+save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
-ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
-ci.gate.seeded{stage}, ci.drift.tasks_drifted. Best effort: at most 2 seconds, never
+ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
+ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
+ci.gate.seeded{stage}, ci.drift.tasks_drifted, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+(`wf cache event`), and, from the report job, ci.nx.miss_tasks{stage,reason}, ci.nx.miss_s{stage,reason},
+ci.nx.exact_replay_ratio{stage} (`wf ci cache-misses`). Best effort: at most 6 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
-prints a PAR link. `status`, `gc`, `guard` and `purge` are the operator's (`guard`
-also runs in CI). `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
+prints a PAR link. `status`, `gc` and `purge` are the operator's. `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
 `save` after `pnpm install --frozen-lockfile`, and neither fails a job.
 
 Options:
@@ -1246,14 +1261,17 @@ Commands:
                               caps; exits 1 above either
   gc [options]                Delete cache objects: --evict-to <bytes>,
                               --prefix <p>, or --status
-  guard [options]             Keep the tenancy's Object Storage under its cap:
-                              evict above 85 percent down to 70, never fails
   purge <kind>                Start a new empty generation (every kind starts
                               over; the old entries expire by lifecycle)
   restore <kind>              Fill an empty local pnpm store (pnpm) or app build
                               directory (metro) from the bucket
   save <kind>                 Upload the pnpm store after a green install, or
                               the app build directory after a build
+  event <layer> <phase>       Record one restore or save of a CI cache layer in
+                              CI_CACHE_EVENT; loud (an ::error annotation) when
+                              it failed, never a failed job
+  gate <layer>                Decide whether a CI job's Nx cache is saved:
+                              a task ran, or Nx's table or entries changed
   help [command]              display help for command
 ```
 
@@ -1326,7 +1344,7 @@ wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/r
 Usage: wf cache event [options] <layer> <phase>
 
 Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENT in
-the job's database (the report job merges it into the sealed one), a `cache.event`
+the job's database (the report job merges it into the shared database), a `cache.event`
 line on stderr, the gauges ci.cache.events{layer,phase-outcome} and, for a problem,
 ci.cache.problems{layer,reason}. The cache actions call it right after
 actions/cache, whose step is continue-on-error so that a failed restore never fails
@@ -1781,9 +1799,9 @@ Options:
                      (`wf vm net up`), waits for the services the tests call,
                      bakes their addresses and the vault's gateway token into
                      `wf test prepare --web`, and stops the push naming what is
-                     missing; an all-replay browser stage needs none of it. Plans
-                     `--changed --base origin/dev` (`--base <ref>` changes it),
-                     runs each stage with `wf test run --stage`, and exits 1
+                     missing. An all-replay browser lane skips the export. Plans
+                     `--changed --base origin/dev --lanes` (`--base <ref>` changes it),
+                     runs each local lane with `wf test run --lane`, and exits 1
                      when one fails, which stops the push. A push to dev (read
                      from the ref lines git gives the hook) writes its passes
                      to the shared cache from a clean tree; any other push
@@ -1852,11 +1870,15 @@ Options:
 
 </details>
 
+### `wf check --build-cache`
+
+Checks that Cargo uses sccache, Nx targets keep caching enabled, CI jobs install the compiler cache, and Docker build stages use it. Prints stable JSON with findings, file/line locations, and fixes; exits nonzero for an unrecorded violation. The explicit exceptions in `clis/pipeline/data/build-cache-known.json` may only shrink. Also runs in the local budget gate and CI root typecheck.
+
 ## ci
 
 ### `wf ci`
 
-What a workflow tells people about its own run: `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev (never a gate), `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the sealed CI database.
+What a workflow tells people about its own run: `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the CI database and `wf ci observatory` writes the snapshot of the CI Observatory.
 
 Usage: `wf ci [options] [command]`
 
@@ -1873,10 +1895,9 @@ Usage: wf ci [options] [command]
 
 What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
-request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev
-(never a gate), `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
-keeps the sealed CI database (test runs, usage of the commands, health reports, the ledger).
+request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
+keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-lane snapshot of the CI Observatory.
 
 Options:
   -h, --help           display help for command
@@ -1884,22 +1905,41 @@ Options:
 Commands:
   plan <what> [options] Plan a push: tags, tests, legs, mimic.
   live [start]         Update the run's one comment on the pull request.
+  prune [options]      Delete the CI comments of older heads from the pull
+                       request.
   tidy [options]       Free the runner's disk when it is filling.
   preflight [options]  Check at the start that the cache, secrets, services and
                        runner are live and valid.
-  audit [options]      Nightly audit of CI on dev: one JSON verdict with the
-                       findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
-  cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
+  resources [options]  What each job's runner did (CPU, memory, I/O, pressure) and
+                       what each Nx task saw of it.
+  concurrency [options]
+                       Busy and queued runner slots of the account against the
+                       cap of 20.
+  generate [options]   One GitHub workflow from a job spec.
+  graph [options] [workflow...]
+                       The job graph of workflow files, reusable workflows
+                       expanded and stage-gated jobs dropped.
+  cost                 Blob billing, usage and explicit estimates,
+                       with a separate conservative cache-placement snapshot.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
+  cache-misses [options]
+                       Why each task of this run ran instead of replaying, and
+                       the replay rate per stage.
+  cargo-timings <cargo-timing.html> --started-ms <ms>
+                       The crates a cargo build compiled, one CI unit each, so
+                       the report breaks the build step down.
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
+  observatory [options]
+                       The per-lane snapshot of the CI Observatory, read from the shared
+                       CI database.
   db <merge|record|query>
-                       The sealed CI database on the state ref.
+                       The CI database; its shared copy is a sealed SQLite file on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
                        with the cause from each failed job's log.
   help [command]       display help for command
@@ -1909,9 +1949,9 @@ Commands:
 
 ### `wf ci plan`
 
-Everything the pipeline decides before its jobs run, in one place: the commit tags, the tests by stage, the deploy legs and the capture jobs of a marker.
+Plan commit-selected tests, pinned Nx lanes, deploy legs and capture jobs.
 
-Usage: `wf ci plan <tags|tests|legs|mimic> [options]`
+Usage: `wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]`
 
 Examples:
 
@@ -1925,46 +1965,36 @@ wf ci plan mimic --file - --github-output < message.txt
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci plan <tags|tests|shard-keys|needs|shard-weights|legs|mimic> [options]
+Usage: wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]
 
-Everything the pipeline decides before its jobs run, in one place; the plan job of
-pipeline.yml and the mimic-record and track-contracts workflows call it. Each
+Everything the pipeline decides before its jobs run, in one place; the setup job of
+ci-compiled-graph.yml calls it. Each
 subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, error,
 next} (exit 2 for a refusal); with --github-output it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.
 
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
-  shard-weights [--write] [--sealed-file <path>] [--out <path>]
-                         the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
-                         spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into
-                         data/shard-weights.json; without --write it only prints them.
-  shard-weights --report [--run <id>] [--send] [--sealed-file <path>]
-                         the split of one run (default the newest in CI_UNIT) set against what it measured: per stage and re-dealt shard (spans do not
-                         record their shard) the seconds the committed weights predicted and the seconds the units took, as JSON and a markdown `table`; --send also gives them as the gauges
-                         ci.shard.predicted_s and ci.shard.actual_s. The run's comment carries the same table.
-  shard-keys --stage <s> --count <n> --plan <file> [--units]
-                         one key per shard (a JSON array) from the crates it runs, the same in every commit that plans the same crates: the
-                         integration shards' concurrency group: the crates plus a fingerprint of their inputs, so a later commit with the same crates and inputs queues
-                         behind the earlier one and a changed crate starts at once. [--repo <dir>] for the repository. --units prints each shard's unit names instead
-                         (a JSON array of arrays), so the shards' union can be set against the plan's whole list.
-  needs --stage core --shard <i> --count <n> --plan <file> [--github-output]
-                         the tools the core-tests machine of shard i installs, {playwright, ffmpeg, restic-sqlite, bun, java, rust, references, opencode,
-                         browser-harness} as booleans: the union over the units of flow shard i and typecheck-lint-unit-tests shard count+1-i (data/test-needs.json);
-                         a unit the data does not list needs every tool. --github-output appends the same keys to $GITHUB_OUTPUT.
-  tests [options]        every test a change needs, by CI stage; runs nothing. Scope: --all, --changed [--base <ref>] (default
-                         HEAD~1; `last-green`: the newest commit on dev whose CI passed, via gh), or e2e test names; [--sha S]. Package tests (flow test:flow, integration
-                         test:integration, typecheck, lint, unit test:unit, deployment-verification test:verify:deployed) follow pnpm's
-                         dependency graph from the changed files; flow and integration run in the flow-tests stage. The
-                         workspace root gets a typecheck when a file outside every package changed. Every focused e2e test is
-                         planned, whatever changed (`platform: android, browser` makes it a test on each harness);
-                         --platform android|browser keeps one harness's. --force all|<a,b>: also plans every test (all), or
-                         the tests of the named packages, crates and e2e tests, whatever changed (why: forced). --json
-                         prints {sha, base, stages: {<stage>: [{kind: flow|integration|typecheck|lint|unit|deployment-verification,
-                         package, dir, script, command, why[]} | {kind: flow, crate, dir, manifest, command, why[]} | {kind: e2e,
-                         platform, name, script, against, units[], why[]}]}, tests[]}; `why` says what picked it ("focused",
-                         "changed", "depends on lib (pnpm)"). --github-output also appends
-                         plan=<json> and <stage_with_underscores>=<count> to $GITHUB_OUTPUT
-  legs [--force] [--also <a,b>] [--since <sha>] [--github-output]
+  shard-weights [--db-file <path>]
+                         inspect the unit durations measured in the CI history.
+  shard-weights --pin <path> --from <state|file>
+                         pin weights for the current Nx graph lanes from the shared CI database (`state`, the state ref) or the SQLite file named.
+                         Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
+  shard-weights --pin <path> [--db-file <path>]
+                         pin weights from SQLite history for the current Nx graph lanes; a row labelled by a stage from before lanes names no lane.
+  shard-weights --report --plan <path> [--run <id>] [--send] [--db-file <path>]
+                         compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
+                         observations are null. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
+  needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
+                         the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
+                         --github-output appends the same boolean keys to GITHUB_OUTPUT.
+  tests [options]        select the tasks a change needs. Scope: --all, --changed [--base <ref>] (default HEAD~1;
+                         last-green uses the latest passing dev commit), or focused runbook names. [--sha S] selects the head.
+                         Package and crate tasks follow their dependencies. --force all|<a,b> adds matching tasks regardless
+                         of changes. --json prints {sha, base, tasks, tests}. Each task includes its kind and selection reasons.
+                         The tests catalog lists runbooks with a selected flag. --platform android|browser limits the selection
+                         in that catalog. --lanes prints {sha, base, lanes, tests} with exact Nx task IDs, lanes and shard
+                         units for `wf test run --lane`. --github-output appends plan=<json> to GITHUB_OUTPUT.
+  legs [--force] [--also <a,b>] [--since <sha>] [--image-map <file>] [--github-output]
                          print which services a push must deploy, each with why, and
                          whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
                          "easUpdate":{"publish","why":[...]}}. A service is planned when the hash of its
@@ -1977,15 +2007,17 @@ its jobs read to $GITHUB_OUTPUT.
                          seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
                          --since <sha>: compare with that commit instead of what
                          the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
-                         append legs= and eas_update= to $GITHUB_OUTPUT)
-  tags [--sha <commit>] [--services <a,b>] [--fresh] [--github-output]
+                         append legs= and eas_update= to $GITHUB_OUTPUT).
+                         --image-map accepts a complete JSON map of image names to deploy configs
+                         ({"app":"<app>"}) or false. Forced legs still respect this map.
+  tags [--sha <commit>] [--services <a,b>] [--github-output]
                          the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
                          limits the test jobs, [services:changed] (default) plans what the push changed,
                          [services:all] every test and service, [services:a,b] also the tests and legs of those
-                         names (--services adds names), [cache:no] or --fresh runs everything without the caches.
-                         Prints {ci, run: {flow, unit, service, browser, android}, services, force_tests,
-                         force_ship, fresh, warnings}; --github-output appends run_<job>=, force_tests=,
-                         force_ship= and fresh=
+                         names (--services adds names). No tag turns a cache off: a [cache:] tag is ignored
+                         with a warning. Prints {ci, run: {flow, unit, service, browser, android}, services,
+                         force_tests, force_ship, warnings}; --github-output appends run_<job>=, force_tests=
+                         and force_ship=
   mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans
@@ -2353,10 +2385,11 @@ the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx r
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
 steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
 the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
-iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none. The job's samples are the
-file named after the job (`core-tests (1/3)` is stats-core-tests-1.jsonl). The job is the artifact's name, taken from the
-data. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
-Prints one JSON line {ok, run, sent, jobs, tasks, steps}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
+iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none, so it runs after
+`wf ci timings` has finished. A file's job is the API's (CI_JOB) name the file's first reading carries (WF_CI_JOB_NAME),
+else the job that ran on the runner it names, else only the file's name; `joined` says which. Every reading is also a
+CI_SAMPLE row. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
+Prints one JSON line {ok, run, sent, jobs, joined, tasks, steps, samples}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
 cpu_max, iowait_avg, mem_peak_mb, swap_peak_mb, psi_cpu_max, psi_mem_max, psi_io_max, idle_s, saturated_s; scope = job,
 name = workflow; and ci.step.idle_s for each step over 30 s; scope = job, name = step), best effort.
 
@@ -2477,7 +2510,7 @@ drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff`
 
 `--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
 optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
-(default 20), longest remaining chain first, with the job costs read from the sealed CI database (or --costs):
+(default 20), longest remaining chain first, with the job costs read from the shared CI database (or --costs):
 expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
 runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
 costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
@@ -2497,46 +2530,6 @@ Options:
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
   -h, --help               display help for command
-```
-
-</details>
-
-### `wf ci proven`
-
-The shards of a stage that already passed on the same inputs
-
-Usage: `wf ci proven --stage <stage> --count <n> --plan <file> [--fresh] [--no-lookup] [--github-output]`
-
-Examples:
-
-```sh
-wf ci proven --stage integration-tests --count 4 --plan plan.json --github-output
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci proven --stage <stage> --count <n> --plan <file> [--fresh] [--no-lookup] [--github-output]
-
-Which shards of a test stage already passed on the same inputs, so the workflow gives them no runner. A shard passed when a job marked it: the
-marker is a GitHub Actions cache entry named `proven-<stage>-<fingerprint>` that the shard's job saves after it passed (never a push of the
-state ref, which a job cannot do), and this verb asks the Actions cache API for it, on the run's own ref (GITHUB_REF). The fingerprint is the shard's
-key (its crates, what they depend on, the lock file) and the git object ids of what every test reads (.github, nx.json, mise.toml,
-rust-toolchain.toml, tooling, e2e). A shard of packages, a shard with no unit and a shard of a crate that declares `package.metadata.flow` inputs always run:
-their key does not cover what they read. --fresh (a run with the caches off) and --no-lookup prove nothing. An unreadable API proves nothing either.
-Prints one JSON line {schema: "ci-proven/1", ok, stage, count, run: [shards to run], proven: [shards to skip], shards: [{shard, key, proven, why}], warnings}.
-With --github-output it appends <stage_with_underscores>_run_shards=<json list> and <stage_with_underscores>_proof_keys=<json list, "" first so the 1-based
-matrix shard indexes it, "" for a shard that cannot be marked> to $GITHUB_OUTPUT. The repository and token are the run's own (GITHUB_REPOSITORY, GITHUB_TOKEN).
-
-Options:
-  --stage <stage>      the stage whose shards are asked about (integration-tests, cli-e2e-tests, ...)
-  --count <n>          how many shards the stage is dealt over
-  --plan <file>        the plan (`wf ci plan tests --json`)
-  --repo <dir>         the checkout the fingerprints are read from (default the current repository)
-  --fresh              prove nothing: every shard runs
-  --no-lookup          prove nothing, but still print the keys
-  --github-output      also write the step outputs
-  -h, --help           display help for command
 ```
 
 </details>
@@ -2578,7 +2571,7 @@ Options:
 
 ### `wf ci cost`
 
-What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line.
+Blob billing, measured usage and explicit estimates, with a separate conservative cache-placement snapshot.
 
 Usage: `wf ci cost`
 
@@ -2591,25 +2584,79 @@ wf ci cost
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci cost
+Usage: wf ci cost [--publish <SECRET>]
 
-What the three build-cache providers cost this month, as one JSON line:
-{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
-spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
-beside metrics.v1.json.
+Blob billing/usage evidence as one costs.v1.json line:
+{ok, schemaVersion: 1, generatedAt, providers, placement}.
 
-  azure   the billed amount of Cost Management for the cache's resource group
-          (needs `az` signed in with Cost Management Reader), and the storage
-          account's egress and size.
-  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
-          the free tier (10 GB, 1M Class A, 10M Class B). Needs
-          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
-  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
-          billing API, so the source says `estimate`. Needs
-          BLOB_S3_READ_CREDENTIAL_B2.
+Each provider has scope, period, currency, collected timestamp and components
+(compute/storage/egress for databases; storage/requests/egress for blobs).
+Components distinguish actual billing, estimates and unavailable cost. Measured
+usage has its own source timestamp. Missing amounts remain null. Snapshot-based
+monthly run rates are not added to month-to-date costs or actual billed totals.
 
-A provider that cannot be read reports ok false with its reason. The exit code is
-always 0.
+  azure     Cost Management ActualCost for the exact cache storage account;
+            Monitor supplies storage, requests and egress independently.
+            Needs az login; billing also needs Cost Management Reader.
+  r2        Cloudflare GraphQL usage, priced from the shared versioned catalog.
+            Needs CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+            Storage is a monthly run-rate projection; bandwidth excludes small
+            transfers. Contract rates and other storage classes may differ.
+  b2        Live objects in the cache bucket, from BLOB_S3_READ_CREDENTIAL_B2.
+            Snapshot excludes versions/multipart uploads and shared allowances.
+            Account egress needs access to Backblaze usage reports.
+            Interactive management credentials are not used in CI.
+
+The placement object is a separate, legacy-compatible cache-usage snapshot.
+It preserves observed usage and treats unmeasured free allowances as consumed;
+assumedFields and basis identify assumptions, never billing observations.
+Pin .placement as WF_CACHE_USAGE for the same provider weights in every job.
+
+Partial or unavailable providers report their reasons without failing collection.
+The exit code is 0 when a report is produced; usage errors return 2.
+
+--publish also writes which providers reached their hard stop (billed
+month-to-date spend at or over the cap in blob-cache's store-prices.json) to the
+CACHE_BUDGET table of the shared CI database, and adds {budget: {published,
+over}} to the line. A hosted run reads that table when it opens the build cache; when a provider in
+its store list is over, the whole shared cache is off for the run (nothing moves to
+the other providers); a list older than three days, or an unreachable database,
+stops nothing. The CI Observatory workflow publishes it, because only it can read billing.
+```
+
+</details>
+
+### `wf ci observatory`
+
+The per-lane snapshot of the CI Observatory, read from the shared CI database.
+
+Usage: `wf ci observatory [--out <file>] [--from <SECRET>]`
+
+Examples:
+
+```sh
+wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci observatory [--out <file>] [--from <state|file>]
+
+The snapshot the CI Observatory shows per lane, read from the shared CI database
+(`state`, the state ref, or --from <file>; read only, one
+narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
+document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
+  lanes[]  lane (named from its Nx tags), run (the newest run that ran it),
+           shards, slowestJob and slowestS against targetS (300 s), overTarget,
+           setupS and workS of the slowest shard, avgSetupS and avgWorkS over
+           its shards, sccacheHitRate and nxHitRate (null when no row),
+           oversizedUnits (weight over unitLimitS, 150 s), disagreeingUnits
+           (the weight, a median over the runs, is off by 20 s and by half from
+           the unit's last real run) and unitsRun
+  cache    the newest run's sccache restore hit rate and Nx replay rate
+  window   runs read, newestRun, newestAt
+Fails with ok false when the shared CI database holds no job in the last 14 days.
 ```
 
 </details>
@@ -2691,7 +2738,7 @@ Usage: wf ci cache-misses [options]
 Give every Nx task of this CI run that ran instead of replaying one reason, and
 say how often a hash that had already been executed replayed. Run it in the
 report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
-the sealed CI database (CI_DB_KEY, or WF_CI_SEALED_FILE), merges this run's job
+the shared CI database (WF_CI_DB_FILE names a SQLite file instead), merges this run's job
 files over it in a private copy, and decides each reason from what the jobs
 recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
 and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
@@ -2781,37 +2828,39 @@ Example:
 
 ### `wf ci db`
 
-The sealed CI database on the state ref: what CI used to send to HEALTH_RPT through ORDS.
+The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...`
+Usage: `wf ci db <merge|record|query|dashboard|report|runners|record-react|suggest> [--db-file <path>] ...`
 
 Examples:
 
 ```sh
 wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOB GROUP BY JOB"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
+wf ci db runners --out frontend/ci-dashboard/dist/ci/runners --runs 20
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|report|runners|record-react|suggest> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
-usage of the commands, health reports, the ledger of tasks and jobs), kept as one SQLite
-file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
-(refs/wf/state, ci/ci.sqlite.sealed).
+usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
+file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record`
+works on a private copy of it, and only `merge` (the report job) puts it back, with rows older than 14
+days dropped.
 
-  merge <rows.sqlite>...   fold the jobs' local databases into the sealed one
-                           and push it (the report job); a row already held is
-                           kept once; each task that ran in the merged runs is
-                           given its reason (CI_TASK.miss_reason, MISS_DETAIL)
-                           keeps the newest 500 runs' rows (GitHub refuses the file at 100 MB), then compacts
+  merge <rows.sqlite>...   fold the jobs' local databases into the working copy
+                           and put the file back on the state ref (the report
+                           job); a row already held is kept once;
+                           each task that ran in the merged runs is given its
+                           reason (CI_TASK.miss_reason, MISS_DETAIL)
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
                            HEALTH_REPORTS
-  query <sql>              run one statement on an unsealed copy and print its
+  query <sql>              run one statement on the working copy and print its
                            rows as JSON
   dashboard                emit the curated versioned dashboard snapshot
   report [--out <file>] [--baseline <file>]
@@ -2820,7 +2869,7 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            with p50, p95 and the newer half of the runs against the older, and the cache
                            hit rate of each job; schema 2 in @db/ci-store); --out writes it to a file,
                            replaced atomically, and prints a summary (the Pages job publishes it as
-                           ci/report.json); each step carries the units the shard runner ran inside it
+                           ci/report.json for the app's CI tab); each step carries the units the shard runner ran inside it
                            (CI_UNIT, joined by WF_CI_JOB_NAME and the step's window) and the document lists
                            the long steps (p50 >= 2 min) with no breakdown (`uncovered`); --baseline <file>
                            (a JSON array of `job / step` keys) fails when one is not in it (`newUncovered`);
@@ -2828,6 +2877,12 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            their counts and the jobs and steps they ran in, and at most 200 tests with
                            their time per run, failure, steps, and the slowest, failing, newly failing and
                            flaky lists
+  runners --out <dir> [--runs N]
+                           write the Runners page files of the CI Observatory: index.json
+                           (ci-runners-index/1) and one <run>.json (ci-runners/1) for each of the
+                           newest N runs with runner samples (default 20): every runner's steps by
+                           phase, its samples, units and tasks, the run's budgets against the run
+                           before, and each lane's slowest shard against its ceiling
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
@@ -2843,116 +2898,9 @@ weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|f
 the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
 
 Options:
-  --sealed-file <path>     read and write a sealed file instead of the state ref
+  --db-file <path>     use a plain SQLite file instead of the shared one (tests)
 
 Output: one JSON object; `ok` false with `error` and `next` on a failure.
-```
-
-</details>
-
-### `wf ci audit`
-
-Nightly audit of CI on dev: one JSON verdict with the findings and their next steps; never fails a push.
-
-Usage: `wf ci audit [options]`
-
-Examples:
-
-```sh
-wf ci audit
-wf ci audit --since 1793000000 --dry-run
-wf ci audit --run 77 --dry-run
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci audit [options]
-
-The nightly audit of CI on dev (04:00 Berlin time, .github/workflows/ci-audit.yml).
-It never gates or fails a push and always exits 0: it reads the completed runs of
-the CI workflow on dev since --since (default the last 24 hours), judges them and
-prints one JSON verdict with the findings and, for each finding, the next step.
-A run's wall time says little (a cold run and a replayed one differ by an hour),
-so each unit of work is judged against itself in the ledger (HEALTH_RPT.CI_TASKS
-and CI_JOBS in the autonomous database; WF_CI_LEDGER_FILE names a JSON lines
-file instead). Each judged run is recorded in the ledger for the next one.
-
-Findings (kind: what it means):
-
-  should-have-hit   a task ran although an earlier run already produced its
-                    result under the same input hash (and the task has been
-                    replayed from a cache before, so it can be cached, and the
-                    entry is under 13 days old): the cache did not serve it.
-                    A correctness fault (hard: true).
-  cache-read-only   a job whose build cache refused to write ("reads only for
-                    this run"), so nothing it built is reused. Hard.
-  degraded, rejected-write, seeded-lost
-                    the cache layers' own health, as `wf ci cache-health` judges
-                    it (a degraded store, a refused write, an entry the store
-                    acknowledged but does not hold). Hard.
-  pnpm-save-slow, drift, replayed-nothing
-                    the other `wf ci cache-health` findings (a slow pnpm save,
-                    tasks hashed differently, a seeded stage that replayed none)
-  pnpm-packed-outside-flow-tests
-                    a job other than WF_PNPM_SAVE_JOB (flow-tests) packed and
-                    uploaded the pnpm store
-  hit-ratio         a stage with at least 10 tasks over the window replayed less
-                    than hitRatioFloorPercent of them
-  key-drift         a task's input hash moved since the previous run although
-                    `nx show projects --affected` says nothing it depends on
-                    changed: something non-deterministic is in its key
-  slower-same-work  the same task and hash took slowerPercent and slowerSeconds
-                    more than its median in earlier runs: the machine was slow
-  runner-wait       a job waited more than waitSeconds for a runner that no
-                    other run was holding
-  idle              idlePercent of the wall time, and idleSeconds, passed
-                    between jobs with nothing running
-  io-wait           the VM's I/O wait peak over the run above ioWaitPeak percent
-  cpu-seconds       the VM's CPU-seconds over the run (average busy share of its
-                    2 cores times the wall time) above cpuSecondsThreshold plus
-                    cpuSecondsPerExtraDeploy for each deploy leg beyond the
-                    first; 0 turns it off
-  cpu-iowait        the CPU's own I/O wait peak over the run above cpuIowaitPeak
-                    percent (from reporting-service; skipped when unreachable)
-  cold-slower       on a forced cold run, a job over the median of the last four
-                    cold runs plus slackPercent and slackSeconds
-
-The thresholds are in .github/ci-audit.json (WF_CI_AUDIT_FILE names another
-file; a missing key keeps its default: slowerPercent 50, slowerSeconds 30,
-slackPercent 25, slackSeconds 60, floorSeconds 120, waitSeconds 600,
-idlePercent 5, idleSeconds 120, ioWaitPeak 60, cpuIowaitPeak 15,
-cpuSecondsThreshold 0, cpuSecondsPerExtraDeploy 0, hitRatioFloorPercent 0). They
-are thresholds, not gates: the nightly agent moves them with evidence
-(docs/runbooks/nightly-audit.md). A run with a failed or cancelled job is not
-judged for time and tasks (its timings say nothing) but its cache health still
-is, and a ledger that cannot be reached is said in the notes and skips the task
-checks.
-
-Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
-GITHUB_SHA (the audit's own run; the judged runs come from the listing);
-optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
-CI_DB_KEY (the environment, then the vault; it opens the sealed
-ledger on the state ref), WF_PNPM_SAVE_JOB and WF_NX_BIN.
-
-Output, one JSON line (schema 1):
-  {schema, ok, since, runs: [{run, sha, cold, judged, reason, tasks, cpuSeconds,
-   findings}], findings: [{kind, run, subject, hard, wasteSeconds, message,
-   next}], stages: [{stage, replayed, tasks, hitRatioPercent}], threshold:
-   {cpuSecondsThreshold, cpuSecondsPerExtraDeploy, hitRatioFloorPercent, file},
-   notes, report}
-`ok` is true when nothing was found and null (with `reason`) when the runs could
-not be listed; `next` is what to do about that finding; `report` is the markdown
-that goes in the job summary.
-
-Options:
-  --since <seconds>  audit the runs that started at or after this epoch time
-                     (default: 24 hours ago)
-  --run <id>         audit this one run instead of listing (its sha is
-                     GITHUB_SHA)
-  --cold             with --run: the run was a forced cold run
-  --dry-run          judge and print, write no job summary and no ledger rows
-  -h, --help         display help for command
 ```
 
 </details>
@@ -2992,12 +2940,24 @@ tests, test suites and Nx tasks, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
 hit rate, Nx replays, docker layers cached, EAS export, upload and served
 seconds, the slowest step); a Cache section (build cache, Nx replays,
-sccache and docker layers per job and for the run, and the tasks that ran for lack
+sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
 steps per job, slowest tests, test suites, Nx runs (critical path, recoverable
 time), deploy phases, the cache hits, misses, puts and latencies per job and the
 flow tests' crates (replayed or ran).
+
+For a hosted workflow a Trend section follows the job chart: this run's wall, critical path and queue against the median of the last 20 successful runs of the
+same workflow in the shared CI database (WF_CI_DB_FILE names a SQLite file instead), the longest job of the critical path with its slowest step,
+and line charts of the wall time of those runs. It is left out when the database cannot be read.
+
+When the sampler's files cover the run's steps, "Where the idle time is" follows: the five steps with the most idle seconds (CPU under 25% of the samples over the
+step) with their job, idle time, share of the run's idle and a category from a fixed list of step names (setup, install, cache, test wait, e2e boot, teardown, other),
+and the overhead share (setup, install, runner start and stop, teardown over all step seconds) against the median of the same workflow's last 20 successful runs. "What
+to do" then has one line for each signal that is amber or red, from one fixed table (clis/pipeline/src/infrastructure/ci_actions.rs): wall time against that median (10% / 25%
+slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's Nx replay
+against the median of those runs (10 / 30 points under), I/O wait average (10% / 20%) and sustained pressure (share of a job's seconds in 30 s stretches over 20% memory or I/O pressure, 2% / 10%); each line names the lever. A green signal has no
+line. The blocks and lines that need the database or the step data are left out when it cannot be read or has none, and nothing else changes.
 
 The report goes in the job summary ($GITHUB_STEP_SUMMARY) and as THE CI comment
 of the pull request of the branch: the only one, last on the page, which is this
@@ -7448,12 +7408,15 @@ Options:
 
 ### `wf secret login`
 
+Run `wf secret login cf` or `wf secret login az` for local provider sign-in. These commands require the corresponding CLI on PATH and use device sign-in by default. Add `--browser` to open a browser. The provider CLI stores the session locally, and CI credentials live in Bitwarden Secrets Manager.
+
 Log a tool in (claude, codex, ...) by its own link: `wf secret login <tool>` runs the tool's login here, prints the link to open on any device (a phone is enough) and, where the tool shows one, the one-time code, waits until the login finished and stores the credential in the vault: codex and codex-ci the base64 of `auth.json`, claude the token `claude setup-token` prints as the plain string (both need the vault write token and the secret to exist, else create it with `wf secret create`). Neither the token nor the file is ever printed; the login's private directory (owner-only, in memory) is removed afterwards. `claude` asks for the code its web page shows: paste it when run in a terminal, or run `wf secret login claude --code <code>` from another shell, which hands it to the waiting login through a private control file. A tool with no link login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in through the shared VNC desktop's browser instead: the login stays on the VM and agent-shell gets its credential. `--copy` also writes the files the tool's config declares copyable to this machine's home. `--clear` empties the tool's vault secrets first (and removes its copyable files here).
 
 Usage: `wf secret login [options] [command]`
 
 | Option | Meaning |
 |---|---|
+| `--browser` | open the provider CLI’s browser sign-in for `cf` or `az` |
 | `--copy` | also write the finished login's credential file to this machine's home (not for claude, which leaves no file) |
 | `--clear` | log the tool out first (its credential files here, its vault secrets and, with `--vnc`, the VM's files and login browser's cookies), so the login starts from nothing |
 | `--vnc` | log in through the shared VNC desktop's browser, not by the tool's own link (the only mode of a tool with no link login) |
@@ -7466,6 +7429,8 @@ wf secret login codex
 wf secret login claude
 wf secret login claude --code <code>
 wf secret login gcloud --clear --copy
+wf secret login cf
+wf secret login az --browser
 ```
 
 <details><summary>Full help</summary>
@@ -7484,13 +7449,19 @@ login's private directory (owner-only, in memory) is removed afterwards.
 `claude` asks for the code its web page shows: paste it when run in a terminal,
 or run `wf secret login claude --code <code>` from another shell, which hands
 it to the waiting login through a private control file. A tool with no link
-login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in
+login (opencode, gemini, gcloud, leetcode, mobbin), and any tool given `--vnc`, logs in
 through the shared VNC desktop's browser instead: the login stays on the VM and
 agent-shell gets its credential. `--copy` also writes the files the tool's
 config declares copyable to this machine's home. `--clear` empties the tool's
 vault secrets first (and removes its copyable files here).
 
+`wf secret login cf` and `wf secret login az` use the installed provider CLI.
+Complete device sign-in from its link or add --browser to open your browser.
+The provider CLI stores the session locally. CI credentials live in Bitwarden
+Secrets Manager.
+
 Options:
+  --browser      open the provider's browser sign-in (cf and az)
   --copy         also write the finished login's credential file to this
                  machine's home (not for claude, which leaves no file)
   --clear        log the tool out first (its credential files here, its vault
@@ -7503,7 +7474,7 @@ Options:
   -h, --help     display help for command
 
 Commands:
-  list        List tools with a known auth descriptor, each with its login mode (link or vnc) and the vault secret its login lands in
+  list        List login tools, their mode (link, vnc or local) and any vault key
   capture     Run an ARBITRARY interactive login on the shared VNC desktop from a
               JSON spec and capture the credential out of the browser
   done        Signal that an interactive login is finished (what actually
@@ -7608,7 +7579,7 @@ Options:
 
 #### `wf secret login list`
 
-List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+List login tools, their mode (link, vnc or local) and any vault key.
 
 Usage: `wf secret login list [options]`
 
@@ -7623,7 +7594,7 @@ wf secret login list
 ```text
 Usage: wf secret login list [options]
 
-List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+List login tools, their mode (link, vnc or local) and any vault key
 
 Options:
   -h, --help  display help for command
@@ -8491,7 +8462,9 @@ Options:
 
 ### `wf test`
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`). A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part with `wf test run --stage`.
+The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
+`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
+`wf test run --lane deployment-verification` checks deployed services and their expected revisions on a manual run.
 
 Usage: `wf test [options] <run|prepare|backends|publish|results|goldens|ios-visual> [args]`
 
@@ -8511,10 +8484,9 @@ wf test backends up
 ```text
 Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios-visual> [args]
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`).
-A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and
-each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part
-with `wf test run --stage`.
+The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
+`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
+`wf test run --lane deployment-verification` checks deployed services and their expected revisions on a manual run.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
@@ -8531,27 +8503,17 @@ Actions:
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom
                          rectangles. Writes actual and, on a mismatch, expected and diff PNGs. Use --update-goldens to record an intentional baseline.
-  run --stage <stage> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
-                         run one stage of a plan (default: plan HEAD~1..HEAD) through the workspace's Nx cache: a task whose
-                         inputs hash the same as an earlier pass is replayed, the rest run. A package stage runs each kind's
-                         target over its packages (`nx run-many -t <script> -p a,b --parallel <n>`, default 4; the flow call also runs
-                         the crates' `cargo-flow`; the integration-tests stage runs test:integration and a crate's `cargo-integration`, the cli-e2e-tests stage the crates' `cargo-e2e` (a crate reached only through a dependency runs `cargo-e2e-smoke`: the same suite without its compare tests, or nothing when its suite is the live-model compare one, `tests/e2e/compare.rs`), one project at a time),
-                         every kind even after a red one, and prints {ok, stage, kinds:[{kind, target, projects, verdict,
-                         durationS}], expectedRevisions}; the deployment-verification-tests stage also hands its tests WF_EXPECTED_REVISIONS
-                         ({service: commit}) and lists them as expectedRevisions [{app, commit, why}]: the pushed commit, or the
-                         commit the service's running image was built from while the push left its package graph alone (the rule
-                         of `wf ci plan legs`), and the pushed one when the service cannot be asked. An e2e stage hands its
-                         focused tests to `nx run-many -t e2e-<platform>`: a test runs
-                         when its script, goldens, features (header `features:`, their libraries), the app shell, backends
-                         (header `backends:`), lockfile or patches changed, and otherwise replays its last pass with that
-                         pass's runs; it prints a line per test {test, cached, ok, units, fromSha} and then {ok, stage, ran,
-                         cached, units, warms}. --probe only prints {ok, stage, ran, cached, why} (nothing runs; why holds, per missing test, the nearest earlier run and the inputs that differ, `expired` or `never-stored`: schema in `wf cache nx --help`), so the job boots
-                         the device only when a test runs; test flags after `--` always run fresh, and so does --fresh (every
-                         task of the stage again whatever Nx cached: the nightly CI audit's second pass, .github/workflows/
-                         ci-audit.yml). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
-                         goes to one part; the parts are dealt out by sorted name, so the n machines of a stage agree and together run each once). Nx also reads and writes the shared build cache through a loopback shim
-                         this command starts (`wf cache --help`); --fresh never starts it. No nx in the workspace is
-                         an error (pnpm install). Exit 0 only when everything passed
+  run --lane <lane> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
+                         run a graph lane. Without --plan, plan HEAD~1..HEAD from the current Nx graph. Use a plan from
+                         `wf ci plan tests --lanes` for local execution or a setup plan for an exact shard. --count reads
+                         a pinned deal or sizes the local plan from pinned weights. --probe reports browser or device replays.
+                         Nx replays tasks with matching inputs and runs the rest. Package lanes group exact targets by project set,
+                         with --parallel defaulting to 4. Integration and CLI e2e tasks run one at a time. The lane attempts every
+                         batch and prints {ok, lane, kinds:[{kind, target, projects, verdict, durationS}], expectedRevisions}.
+                         The deployment-verification lane passes WF_EXPECTED_REVISIONS by service name and lists {app, commit, why}.
+                         Browser and device lanes print {ok, lane, ran, cached, units, warms}. --probe prints which tests would run
+                         and why. --fresh or test flags after -- give browser and device tests a nonce while keeping Nx and the shared
+                         build cache enabled. --shard <i>/<n> selects the i-th part of the pinned assignment and verifies its count.
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|browser] [--sha S] [--out DIR] [--serial S] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
@@ -8622,7 +8584,7 @@ Actions:
                          its own cargo tasks on the platform alone, a dependent never inherits it. --pins checks node,
                          pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
                          .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
-                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; the weekly audit runs it
+                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; a CI step can run it
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir

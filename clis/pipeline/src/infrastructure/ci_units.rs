@@ -1,10 +1,44 @@
 //! The shard runner's per-unit rows (`CI_UNIT`): a row when a test unit of a weighted stage starts and its span when it ends, so a long step shows which
 //! unit it is in and the series of spans regenerates `data/shard-weights.json` (`wf ci plan shard-weights`). The rows go to the job-local database; the report
-//! job's merge folds them into the sealed one, and nothing pushes the state ref from a job.
+//! job's merge sends them to the shared database, and no job holds a database credential.
 use crate::infrastructure::nx_ledger::TaskRun;
 use std::collections::BTreeMap;
 use wf_bucket::ci_db::{self, UnitSpan};
 use wf_bucket::ci_metrics::Gauges;
+
+#[derive(Clone, Copy)]
+pub(crate) struct RunScope<'a> {
+    label: &'a str,
+    pub lane: &'a super::ci_lanes::Lane,
+}
+
+impl<'a> RunScope<'a> {
+    #[cfg(test)]
+    pub fn named(name: &str, tags: &[&str]) -> RunScope<'static> {
+        let lane: &'static super::ci_lanes::Lane = Box::leak(Box::new(super::ci_lanes::Lane::from_tags(tags.iter().copied()).expect("tags name a lane")));
+        RunScope { label: Box::leak(name.to_string().into_boxed_str()), lane }
+    }
+
+    pub fn lane(name: &'a str, definition: &'a super::ci_lanes::Lane) -> Self {
+        Self { label: name, lane: definition }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        "lane"
+    }
+
+    pub fn label(self) -> &'a str {
+        self.label
+    }
+
+    pub fn weighted(self) -> bool {
+        super::ci_nx_layout::runtime(self.lane)
+    }
+
+    pub fn unit_of(self, task: &str) -> Option<String> {
+        super::shard_weights::unit_of(self.lane.kind(), task)
+    }
+}
 
 /// A unit shorter than this is not a gauge: the series would be many and say nothing.
 const GAUGE_MIN_S: f64 = 2.0;
@@ -25,13 +59,14 @@ pub(crate) fn row_job_of(stage: &str) -> String {
 }
 
 /// A row per project the stage's Nx run is about to run, `running` until the run ends.
-pub(crate) fn started(stage: &str, target: &str, projects: &[String]) {
-    let Some(run) = var("GITHUB_RUN_ID").filter(|_| crate::infrastructure::shard_weights::weighted(stage)) else { return };
+pub(crate) fn started(scope: RunScope<'_>, target: &str, projects: &[String]) {
+    let Some(run) = var("GITHUB_RUN_ID").filter(|_| scope.weighted()) else { return };
+    let stage = scope.label();
     let (job, now) = (row_job_of(stage), wf_kit::time::now_ms() as i64);
     let first = target.split(',').next().unwrap_or_default();
     let spans: Vec<UnitSpan> = projects
         .iter()
-        .filter_map(|p| crate::infrastructure::shard_weights::unit_of(stage, &format!("{p}:{first}")))
+        .filter_map(|p| scope.unit_of(&format!("{p}:{first}")))
         .map(|unit| UnitSpan { run: run.clone(), job: job.clone(), stage: stage.to_string(), unit, started_ms: now, ended_ms: None, ms: None, outcome: "running".to_string() })
         .collect();
     if let Err(why) = ci_db::record_units_local(&spans) {
@@ -41,14 +76,15 @@ pub(crate) fn started(stage: &str, target: &str, projects: &[String]) {
 
 /// The spans of the units the tasks of one Nx run belong to: the first start to the last end, the milliseconds of the tasks that ran, `ran` when any did,
 /// `failed` when any failed and `hit` when all were replayed.
-pub(crate) fn spans(run: &str, stage: &str, tasks: &[TaskRun]) -> Vec<UnitSpan> {
-    if !crate::infrastructure::shard_weights::weighted(stage) {
+pub(crate) fn spans(run: &str, scope: RunScope<'_>, tasks: &[TaskRun]) -> Vec<UnitSpan> {
+    if !scope.weighted() {
         return Vec::new();
     }
+    let stage = scope.label();
     let job = row_job_of(stage);
     let mut by_unit: BTreeMap<String, Vec<&TaskRun>> = BTreeMap::new();
     for t in tasks {
-        if let Some(unit) = crate::infrastructure::shard_weights::unit_of(stage, &t.task) {
+        if let Some(unit) = scope.unit_of(&t.task) {
             by_unit.entry(unit).or_default().push(t);
         }
     }
@@ -93,8 +129,9 @@ pub(crate) fn gauges(into: &mut Gauges, spans: &[UnitSpan]) {
 }
 
 /// The run ended: whatever it left `running` is dropped.
-pub(crate) fn clear_running(stage: &str) {
-    if let (Some(run), true) = (var("GITHUB_RUN_ID"), crate::infrastructure::shard_weights::weighted(stage)) {
+pub(crate) fn clear_running(scope: RunScope<'_>) {
+    let stage = scope.label();
+    if let (Some(run), true) = (var("GITHUB_RUN_ID"), scope.weighted()) {
         if let Err(why) = ci_db::clear_running_units(&run, &row_job_of(stage), stage) {
             wf_kit::wf_err!("wf: ci units not cleared: {why}");
         }

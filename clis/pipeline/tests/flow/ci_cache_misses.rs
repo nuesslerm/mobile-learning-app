@@ -77,7 +77,7 @@ impl Fixture {
         event(&now, c, 1_900, WORKFLOW, "integration-tests", "3of4", "restore", &key_of("integration-tests-3of4", c), None, "error", Some("Failed to restore: HTTP 503"));
         drop(now);
         let fixture = Fixture { dir, current: c.to_string() };
-        let r = run_wf(&["ci", "db", "merge", "--sealed-file", &fixture.sealed().display().to_string(), &fixture.path("history.sqlite").display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
+        let r = run_wf(&["ci", "db", "merge", "--db-file", &fixture.sealed().display().to_string(), &fixture.path("history.sqlite").display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
         assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
         fixture
     }
@@ -100,7 +100,7 @@ impl Fixture {
 
     /// The environment of a report job that holds the jobs' databases and the sealed history.
     pub(crate) fn env(&self, opts: RunOpts) -> RunOpts {
-        opts.env("CI_DB_KEY", KEY).env("WF_CI_SEALED_FILE", &self.sealed().display().to_string()).env("WF_CI_LEDGERS", &self.ledgers().display().to_string()).env("GITHUB_RUN_ID", &self.current)
+        opts.env("CI_DB_KEY", KEY).env("WF_CI_DB_FILE", &self.sealed().display().to_string()).env("WF_CI_LEDGERS", &self.ledgers().display().to_string()).env("GITHUB_RUN_ID", &self.current)
     }
 }
 
@@ -111,7 +111,7 @@ fn reasons(out: &Value) -> Vec<(String, String)> {
 }
 
 fn rows_of(sealed: &Path, sql: &str) -> Value {
-    let r = run_wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), sql], &RunOpts::default().env("CI_DB_KEY", KEY));
+    let r = run_wf(&["ci", "db", "query", "--db-file", &sealed.display().to_string(), sql], &RunOpts::default().env("CI_DB_KEY", KEY));
     last_json(&r)["rows"].clone()
 }
 
@@ -175,7 +175,7 @@ fn given_the_merge_when_a_job_database_is_folded_in_then_each_task_that_ran_keep
     let f = Fixture::new("100", "200");
 
     // When the report job merges the job database into the sealed one
-    let r = run_wf(&["ci", "db", "merge", "--sealed-file", &f.sealed().display().to_string(), &f.job_file().display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
+    let r = run_wf(&["ci", "db", "merge", "--db-file", &f.sealed().display().to_string(), &f.job_file().display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
 
     // Then the verb says how many it classified, and the sealed rows hold the reason and its sentence
     assert_eq!((r.exit_code, last_json(&r)["classified"].clone()), (0, json!(8)), "{}{}", r.stdout, r.stderr);
@@ -191,29 +191,31 @@ fn given_the_merge_when_a_job_database_is_folded_in_then_each_task_that_ran_keep
 
 #[test]
 fn given_no_readable_history_when_the_misses_are_explained_then_the_verb_says_so_and_still_exits_zero() {
-    // Given a report job whose sealed database does not open with its key
+    // Given a report job whose database file is not a database
     let f = Fixture::new("100", "200");
+    let garbage = f.path("garbage.sqlite");
+    std::fs::write(&garbage, "this is not a database").unwrap();
 
     // When the misses are explained
-    let r = run_wf(&["ci", "cache-misses"], &f.env(RunOpts::default()).env("CI_DB_KEY", &"08".repeat(32)));
+    let r = run_wf(&["ci", "cache-misses"], &f.env(RunOpts::default()).env("WF_CI_DB_FILE", &garbage.display().to_string()));
 
     // Then no reason is guessed: the answer is null with the cause, and the run is not failed
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let out = last_json(&r);
-    assert!(out["ok"].is_null() && out["reason"].as_str().unwrap().contains("does not open"), "{out}");
+    assert!(out["ok"].is_null() && out["reason"].as_str().unwrap().contains("not a database"), "{out}");
 }
 
 #[test]
 fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_record_the_lineage_and_whether_the_restore_held_their_hash() {
     // Given a workspace whose Nx stub runs app:typecheck under hash 42, and a restore that left that hash in the cache directory but not in Nx's table
     let w = crate::pipeline::Workspace::new("wf-flow-lineage-");
-    let (_plan, _) = w.plan("HEAD~1");
+    w.write_checks_plan();
     let (db, snapshot) = (w.path("rows.sqlite"), w.path("nx-cache.restore.json"));
     std::fs::write(&snapshot, json!({ "outcome": "ok", "matchedKey": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "entries": ["42", "7"], "dbHashes": ["7"], "dbRows": 1, "walBytes": 0, "dbNote": "", "bytes": 5 }).to_string()).unwrap();
 
     // When the stage runs in a CI job of a workflow, with the lineage the restore exported
     let r = w.wf(
-        &["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")],
+        &["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")],
         &[
             ("WF_CI_DB", db.clone()),
             ("GITHUB_RUN_ID", "777".to_string()),
@@ -224,19 +226,47 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
             ("WF_CACHE_STAGE", "core-tests-1of3".to_string()),
             ("WF_CACHE_RESTORED_KEY", "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1".to_string()),
             ("WF_CACHE_RESTORE_FILE", snapshot),
-            ("WF_NX_WHY", "0".to_string()),
+            ("WF_NX_WHY", "1".to_string()),
         ],
     );
 
     // Then the task's row names the workflow, job, attempt, cache stage and restored key, and says the directory held the hash while Nx's table did not
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    let rows = rows_of_local(&db, "SELECT WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'");
+    assert!(!r.stderr.contains("wf: nx why "), "the lane blocked on input history: {}", r.stderr);
+    let rows = Connection::open(Path::new(&db))
+        .unwrap()
+        .query("SELECT HASH, WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'")
+        .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
     assert_eq!(
         rows,
-        vec![json!({ "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
+        vec![json!({ "hash": "42", "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
     );
 }
 
-fn rows_of_local(db: &str, sql: &str) -> Vec<Value> {
-    Connection::open(Path::new(db)).unwrap().query(sql).unwrap()
+#[test]
+fn given_a_lane_shard_job_when_its_stage_runs_then_each_task_names_the_shard_that_ran_it_beside_its_lane() {
+    // Given a workspace whose Nx stub runs app:typecheck
+    let w = crate::pipeline::Workspace::new("wf-flow-shard-");
+    w.write_checks_plan();
+    let db = w.path("rows.sqlite");
+
+    // When the stage runs in the second of two node-checks shards, a job that names itself the way the generated workflow's job env does
+    let r = w.wf(
+        &["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")],
+        &[
+            ("WF_CI_DB", db.clone()),
+            ("GITHUB_RUN_ID", "778".to_string()),
+            ("GITHUB_SHA", "abc1234".to_string()),
+            ("GITHUB_JOB", "node-checks".to_string()),
+            ("WF_CI_JOB_NAME", "node-checks 2/2".to_string()),
+            ("WF_NX_WHY", "1".to_string()),
+        ],
+    );
+
+    // Then the task's row keeps the lane as its GitHub job and names the shard as the API lists it
+    let rows = Connection::open(Path::new(&db))
+        .unwrap()
+        .query("SELECT GH_JOB, SHARD FROM CI_TASK WHERE TASK = 'app:typecheck'")
+        .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
+    assert_eq!(rows, vec![json!({ "gh_job": "node-checks", "shard": "node-checks 2/2" })]);
 }

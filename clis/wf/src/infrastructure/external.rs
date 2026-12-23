@@ -1,12 +1,14 @@
 //! The commands `wf` does not link, so a change to one rebuilds only its own binary, installed beside `wf`. `wf <command> ...`
 //! runs `<binary> <command> ...` in place of this process, which hands it wf's pid, signals and exit code.
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
-/// Each command word served by a separate binary, and that binary.
-const EXTERNAL: &[(&str, &str)] = &[("conductor-serve", "conductor-serve"), ("orca-serve", "orca-serve"), ("t3", "t3-serve"), ("exec", "rca-exec"), ("mimic", "wf-mimic")];
+static EXTERNAL: LazyLock<BTreeMap<&str, &str>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("external-binaries.json")).expect("wf external binaries"));
 
 pub fn conductor(rest: &[String]) -> Option<i32> {
     run("conductor-serve", "conductor-serve", rest)
@@ -28,6 +30,10 @@ pub fn mimic(rest: &[String]) -> Option<i32> {
     run("mimic", "mimic", rest)
 }
 
+pub fn knowledge(rest: &[String]) -> Option<i32> {
+    run("knowledge", "knowledge", rest)
+}
+
 /// `wf help <command>` for a command the help table has no row for: the binary's own `help <command>`, else commander's wording.
 pub fn help(rest: &[String]) -> Option<i32> {
     let [command] = rest else { return None };
@@ -39,7 +45,7 @@ pub fn help(rest: &[String]) -> Option<i32> {
 
 /// `<binary> <word> <rest>...` for the binary serving `command`; `None` when none does. Returns only when it cannot run.
 fn run(command: &str, word: &str, rest: &[String]) -> Option<i32> {
-    let binary = EXTERNAL.iter().find(|(c, _)| *c == command)?.1;
+    let binary = *EXTERNAL.get(command)?;
     let next = format!("build it beside wf: cd clis && cargo build --release -p {binary}, or put {binary} on PATH");
     let Some(path) = locate(binary) else {
         let wf = std::env::current_exe().map_or_else(|_| "wf".to_string(), |p| p.display().to_string());

@@ -25,8 +25,10 @@ const HARNESS: Record<string, string[]> = {
     'clis/harness-core/src/domain/pixelmatch.rs',
   ],
   android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
-  ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**', '.github/workflows/ios-e2e-tests.yml'],
+  ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**'],
   browser: [
+    '.github/actions/playwright-cache/**',
+    '.github/workflows/e2e-tests.yml',
     'clis/harness-browser/src/**/*.rs',
     'clis/harness-browser/src/**/*.js',
     'clis/harness-browser/src/**/*.json',
@@ -84,8 +86,8 @@ function dealtUnits(fields: Record<string, string>): string[][] {
 const unitName = (test: string, pairs: string[]) =>
   `${test}--${pairs.map((a) => a.replace(/[=/ ]/g, '-')).join('-')}`;
 
-// The CI lane an e2e target runs in: its tests share jobs and are dealt across shards by measured seconds
-const CI_LANES: Record<string, string> = { browser: 'browser', android: 'android', ios: 'macos' };
+// The CI lane tag of an e2e target: its tests share jobs and are dealt across shards by measured seconds
+const CI_LANES: Record<string, string> = { browser: 'on:browser', android: 'on:android', ios: 'on:macos' };
 
 function project(root: string, file: string, fields: Record<string, string>, name?: string): ProjectConfiguration & { root: string } {
   const test = name ?? basename(file, '.lua');
@@ -104,6 +106,8 @@ function project(root: string, file: string, fields: Record<string, string>, nam
         ? [{ fileset: '{workspaceRoot}/e2e/warm-app.lua' }]
         : []),
       ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: `{workspaceRoot}/${glob}` })),
+      // a fresh run (`wf test run --lane <lane> --fresh`) sets a nonce here, so these tests miss while the cache stays on
+      { env: 'WF_E2E_FRESH' },
       // the feature code it drives and what that code imports: libraries, and npm packages at their locked (patched) version
       ...(platform === 'ios' || platform === 'android' ? [
         { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/e2e_run.rs' },
@@ -113,7 +117,8 @@ function project(root: string, file: string, fields: Record<string, string>, nam
         { env: 'WF_NATIVE_RUNTIME' },
         { env: 'WF_E2E_SHA' },
       ] : []),
-      '^production',
+      // an inner-ring change (domain, data, state) never reruns a browser or device test: the unit tests are the net for those rings
+      '^outerRings',
       // the app shell every screen runs in: the app's own routes, layouts and components, not the features or libraries
       { input: 'production', projects: ['mla-tamagui'] },
       // only the npm packages the features import (above), not every package of the lockfile
@@ -125,7 +130,7 @@ function project(root: string, file: string, fields: Record<string, string>, nam
     targets[`e2e-${platform}`] = {
       executor: 'nx:run-commands',
       cache: true,
-      metadata: { lane: CI_LANES[platform] },
+      metadata: { tags: [CI_LANES[platform]] },
       inputs,
       outputs: [`{workspaceRoot}/${out}`],
       options: {

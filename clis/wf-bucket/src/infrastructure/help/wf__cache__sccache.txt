@@ -13,8 +13,9 @@ A hit costs one request, a miss one read and one write; the run is capped by
 `sccache.requestsPerRun` and `bytesPerRun` in clis/blob-cache/data/budget.json.
 Keep CARGO_TARGET_DIR the same between runs: a compile's key includes it.
 
-Output: the command's own, then stderr lines `wf: compile cache {gets, puts, store}`
-and `wf: sccache {hits, misses, writeErrors}`.
+Output: the command's own, then one stderr JSON event `cache.session.finished` for sccache.
+`compiler` has hits, misses and writeErrors. `webdav` has gets, puts and failures.
+`store` has provider counters, latency and write verification.
 
 Arguments:
   command     the command to run, after an optional --

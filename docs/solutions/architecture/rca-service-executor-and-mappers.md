@@ -57,7 +57,7 @@ Why the CLI runs at the host (owner decision, 18 Nov; `docs/plans/rca-client/arc
 ## Where it is proved
 
 - `rs/tests/flow/agent_threads.rs`: a turn over the socket, the real `rca-exec` and a scripted CLI started at the host's root.
-- `rs/tests/flow/real_backends.rs` with `.github/workflows/real-backends.yml`: one real turn per CLI (pinned binary, its one credential) writes a file at the host and answers.
+- `rs/tests/flow/real_backends.rs`, run by hand (no workflow runs it): one real turn per CLI (pinned binary, its one credential) writes a file at the host and answers.
 - `clis/t3-serve/tests/integration`, `clis/orca-serve/tests/integration`: the whole chain from the phone protocol down to `rca-exec`; their traces are the coverage evidence of `docs/plans/rca-parity/coverage/`.
 
 ## Open

@@ -18,7 +18,7 @@ The trunk-clean-arch review found `/leetcode` crashing on mount in flow tests: t
 A package's flow test exports its app once, from a glob of its colocated routes:
 
 ```ts
-// frontend/mla-tamagui/features/coding-agent/src/__tests__/flowApp.ts
+// frontend/mla-tamagui/features/coding-agent/src/testing/flowApp.ts
 export const app = createFlowApp({
   routes: import.meta.glob('../routes/**/*.tsx'),
   routesRoot: '../routes/',

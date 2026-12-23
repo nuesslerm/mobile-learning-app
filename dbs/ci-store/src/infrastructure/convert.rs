@@ -234,6 +234,7 @@ impl From<d::CiTask> for e::ci_task::ActiveModel {
             concurrent: Set(r.concurrent),
             cpu_avg: Set(r.cpu_avg),
             mem_peak_mb: Set(r.mem_peak_mb),
+            shard: Set(r.shard),
         }
     }
 }
@@ -267,6 +268,7 @@ impl From<e::ci_task::Model> for d::CiTask {
             concurrent: m.concurrent,
             cpu_avg: m.cpu_avg,
             mem_peak_mb: m.mem_peak_mb,
+            shard: m.shard,
         }
     }
 }

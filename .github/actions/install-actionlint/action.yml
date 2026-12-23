@@ -1,0 +1,23 @@
+name: Install actionlint
+description: actionlint at the version mise.toml pins, so `wf check --ci-graph` (the root project's typecheck) lints the compiled workflow in CI as it does locally.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        command -v actionlint >/dev/null && exit 0
+        version=$(grep -o '^actionlint *= *"[0-9][0-9.]*' mise.toml | grep -o '[0-9][0-9.]*$')
+        case "$(uname -s)-$(uname -m)" in
+          Linux-x86_64) target=linux_amd64 ;;
+          Linux-aarch64) target=linux_arm64 ;;
+          Darwin-arm64) target=darwin_arm64 ;;
+          Darwin-x86_64) target=darwin_amd64 ;;
+          *) echo "Unsupported actionlint platform" >&2; exit 1 ;;
+        esac
+        dir="$RUNNER_TEMP/actionlint-bin"
+        mkdir -p "$dir"
+        source libraries/waits/sh/wait.sh
+        waits_retry "actionlint archive" --attempts 3 --first 1s --longest 4s -- curl --connect-timeout 10 --max-time 60 -fsSL "https://github.com/rhysd/actionlint/releases/download/v$version/actionlint_${version}_$target.tar.gz" -o "$dir/archive.tar.gz"
+        tar -xz -C "$dir" -f "$dir/archive.tar.gz" actionlint
+        "$dir/actionlint" -version
+        echo "$dir" >> "$GITHUB_PATH"

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const presets = require('../depcruise.presets.cjs');
+const presets = require('../depcruise.presets.cts');
 const planted = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'planted');
 
 async function violations(preset: string, variant: 'clean' | 'dirty', config: unknown, entries: string[]): Promise<string[]> {
@@ -151,5 +151,25 @@ describe('oxlint type-4 tool rules (.oxlintrc.arch.json)', () => {
       'src/core/toAdapter.mjs': ['no-restricted-imports'],
       'src/ui/toAdapter.mjs': ['no-restricted-imports'],
     });
+  });
+});
+
+
+describe('Node native TypeScript config loading', () => {
+  it('Given a typed CommonJS config, When the real cruiser CLI reads it, Then the configured dependency rule is enforced', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'depcruise-cts-'));
+    try {
+      writeFileSync(path.join(dir, 'a.ts'), "export { value } from './b';\n");
+      writeFileSync(path.join(dir, 'b.ts'), 'export const value = 1;\n');
+      writeFileSync(path.join(dir, '.dependency-cruiser.cts'), "const name: string = 'typed-config'; module.exports = { forbidden: [{ name, severity: 'error', from: { path: 'a' }, to: { path: 'b' } }] };\n");
+      const cli = path.join(kit, 'node_modules/dependency-cruiser/bin/dependency-cruise.mjs');
+
+      const result = spawnSync(process.execPath, [cli, 'a.ts', '--config', '.dependency-cruiser.cts', '--output-type', 'err-long'], { cwd: dir, encoding: 'utf8' });
+
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stdout + result.stderr, /typed-config/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

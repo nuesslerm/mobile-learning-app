@@ -3,8 +3,8 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "e2e/browser.rs"]
+#[path = "e2e_units/testing/browser.rs"]
 mod browser;
 
-#[path = "e2e/fuzzer.rs"]
+#[path = "e2e_units/testing/fuzzer.rs"]
 mod fuzzer;

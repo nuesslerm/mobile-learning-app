@@ -32,9 +32,9 @@ pub(crate) fn relevant(file: &str) -> bool {
 }
 
 fn managed(target: &str) -> bool {
-    matches!(target, "lint" | "check:imports" | "typecheck" | "test:unit" | "test:flow" | "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn" | "test:flow:leetcode" | "test:integration")
-        || (target.starts_with("cargo-") && target != "cargo-verify-deployed")
-        || ["lint:", "test:unit:", "e2e-", "replay-"].iter().any(|prefix| target.starts_with(prefix))
+    matches!(target, "lint" | "check:imports" | "typecheck" | "test:unit" | "test:flow" | "test:integration")
+        || target.starts_with("cargo-")
+        || ["lint:", "test:unit:", "test:flow:", "test:verify:", "e2e-", "replay-"].iter().any(|prefix| target.starts_with(prefix))
 }
 
 fn path_input(path: &str) -> bool {
@@ -72,7 +72,10 @@ fn has_source_input(inputs: &Value, dir: &str, named: &Value, defaults: &Value, 
 
 fn dependency_valid(dependency: &Value, own: &Map<String, Value>, nodes: &Map<String, Value>) -> bool {
     if let Some(name) = dependency.as_str() {
-        return name.strip_prefix('^').is_some_and(|name| !name.is_empty()) || own.contains_key(name);
+        return name.strip_prefix('^').is_some_and(|name| !name.is_empty()) || own.contains_key(name)
+            || name.split_once(':').is_some_and(|(project, target)| {
+                nodes.get(project).and_then(|node| node["data"]["targets"].get(target)).is_some()
+            });
     }
     let Some(target) = dependency.get("target").and_then(Value::as_str) else { return false };
     match dependency.get("projects") {
@@ -171,6 +174,22 @@ pub(crate) fn run(root: &Path) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_cross_project_build_dependencies_when_validating_then_only_existing_tasks_pass() {
+        // Given a build provider and a local task whose name also contains a colon
+        let nodes = json!({"provider":{"data":{"targets":{"cargo-build-native":{},"build:native":{}}}}});
+        let own = json!({"test:unit":{}});
+        let valid = |name| dependency_valid(&json!(name), own.as_object().unwrap(), nodes.as_object().unwrap());
+
+        // When Nx dependencies name a local task or a task in another project
+        // Then valid references pass and missing projects or targets still fail
+        assert!(valid("test:unit"));
+        assert!(valid("provider:cargo-build-native"));
+        assert!(valid("provider:build:native"));
+        assert!(!valid("absent:cargo-build-native"));
+        assert!(!valid("provider:absent"));
+    }
 
     #[test]
     fn given_the_task_graph_when_a_package_loses_lint_or_invalidates_cache_config_then_the_report_names_it() {

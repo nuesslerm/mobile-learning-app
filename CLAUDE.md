@@ -4,11 +4,11 @@
 
 Read the versioned docs at https://docs.expo.dev/versions/v58.0.0/ before writing Expo code.
 
-This file holds only the always-on rules, each in a few lines with a pointer: the long text lives in `docs/solutions/` and is never pasted back here (the byte budget of `wf check --budget` enforces it). Area how-to is in nested `AGENTS.md` files that load under `frontend/mla-tamagui/`, `frontend/mla-tamagui/features/`, `infra/oracle-cloud/`, `.agents/`. Vocabulary: `CONCEPTS.md`. Open debt: `docs/known-gaps.md`.
+Keep always-on rules brief (`wf check --budget`). Details live in `docs/solutions/` and nested `AGENTS.md` under `frontend/mla-tamagui/`, its `features/`, `infra/oracle-cloud/` and `.agents/`. See `CONCEPTS.md` and `docs/known-gaps.md`.
 
 ## Links
 
-Every URL or deep link shared with the user is a markdown link with a short label, never bare. The phone link is an EAS Update (the `### EAS Update` link of the CI run summary, or what `wf ship eas --latest` / `--initial-route <route>` prints), never a live Metro. The `exp://` rule and the details: `docs/solutions/workflow/phone-and-deep-links.md`.
+Every URL or deep link shared with the user is a markdown link with a short label, never bare. The phone link is an EAS Update (the `### EAS Update` link of the CI run summary, or what `wf ship eas --latest` / `--initial-route <route>` prints), never a live Metro, except on a local Mac simulator, where `wf buoy start` plus `wf ios open-link exp://localhost:8081` gives Fast Refresh. The `exp://` rule and the details: `docs/solutions/workflow/phone-and-deep-links.md`.
 
 ## Delegate mechanical work to cheap models
 
@@ -32,7 +32,7 @@ Search `wf --help` first. A wrapper script for env or flags is a smell; fix the 
 
 ## CI runs on GitHub-hosted runners
 
-Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-hosted-backend-core.yml` on GitHub-hosted runners; every test stage replays through the Nx cache. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. CI builds the images on its runner on a push to `dev`; a `[deploy:rca-test]` push deploys that commit to the Mac and Azure RCA test targets. Agent sessions cannot dispatch workflows and nothing else builds an image. Every stage, the deploy flow, the hand-deployed apps and the record triggers: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
+Pushing to `dev` runs one workflow, `ci-compiled-graph.yml`, generated from the Nx task graph (`wf ci layout --emit`) on GitHub-hosted runners; every test lane replays through the Nx cache. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. It is the only CI workflow (plus `e2e-tests.yml` it calls and the CI dashboard ones): nothing builds an image, deploys or starts from a commit tag, and agent sessions cannot dispatch workflows. The run's shape: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
 
 ## Commit by batch, never wait on CI
 
@@ -41,6 +41,10 @@ One commit per verified batch (a track or round of slices), never per slice. On 
 ## Parallel agents in the sandbox
 
 Work independent issue items in parallel, at most 2 agents at once, one per git worktree that never pushes or touches the main checkout; no lock, run commands directly (cargo is capped at 2 jobs); stop and report at under 1.2 GB free. Details: `docs/solutions/workflow/parallel-agents-in-the-sandbox.md`.
+
+## Agent skills
+
+Read `docs/agents/` for GitHub Issues, triage labels and domain docs. Capture terms in `GLOSSARY.md` and decisions in `docs/adr/`.
 
 ## Track long work in one issue
 

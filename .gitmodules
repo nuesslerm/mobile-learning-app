@@ -1,4 +1,4 @@
-# Public reference trees the parity tests compare against (fetched shallow at test time).
+# Public reference trees: the parity tests compare against orca and t3code; cua is a reference-only checkout (all fetched shallow, sparse at test time).
 [submodule "references/orca"]
 	path = references/orca
 	url = https://github.com/stablyai/orca.git
@@ -9,3 +9,8 @@
 	url = https://github.com/pingdotgg/t3code.git
 	shallow = true
 	sparse = apps/mobile/src apps/mobile/deps apps/mobile/modules/t3-agent-notifications apps/mobile/modules/t3-composer-editor apps/mobile/modules/t3-highlights apps/mobile/modules/t3-native-controls apps/mobile/modules/t3-review-diff apps/mobile/modules/t3-source-text apps/mobile/modules/t3-subscription-widget apps/mobile/modules/t3-voice-transcription apps/mobile/modules/t3-web-socket apps/mobile/modules/t3-widget-expiry apps/mobile/modules/t3-terminal/ios apps/mobile/modules/t3-terminal/android apps/server packages apps/web/src apps/desktop/src
+[submodule "references/cua"]
+	path = references/cua
+	url = https://github.com/trycua/cua.git
+	shallow = true
+	sparse = libs/cua-driver/rust/crates/platform-macos libs/cua-driver/rust/crates/cua-driver-core/src libs/cua-driver/docs

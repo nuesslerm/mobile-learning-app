@@ -1,3 +1,4 @@
+import { retry } from "@lib/waits";
 import { Logger } from "@lib/logging";
 import type { PerfFeed } from "./ports";
 import type { Sample } from "./types";
@@ -19,7 +20,17 @@ export function follow(feed: PerfFeed, onBatch: (samples: Sample[]) => void, onS
   const loop = async (mine: number) => {
     while (mine === generation) {
       try {
-        const batch = await feed.poll(from, abort.signal);
+        const batch = await retry("performance feed", { firstMs: RETRY_MS, longestMs: RETRY_MS, attempts: Number.MAX_SAFE_INTEGER }, async () => {
+          if (mine !== generation) return [];
+          try {
+            return await feed.poll(from, abort.signal);
+          } catch (error) {
+            if (mine !== generation) return [];
+            onStatus(false);
+            Logger.warn("perf_dashboard.poll_failed", { message: error instanceof Error ? error.message : String(error) });
+            throw error;
+          }
+        });
         if (mine !== generation) return;
         onStatus(true);
         from += batch.length;
@@ -28,7 +39,7 @@ export function follow(feed: PerfFeed, onBatch: (samples: Sample[]) => void, onS
         if (mine !== generation) return;
         Logger.warn("perf_dashboard.poll_failed", { message: error instanceof Error ? error.message : String(error) });
         onStatus(false);
-        await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+        return;
       }
     }
   };

@@ -1,4 +1,4 @@
-//! `wf ci plan needs`: the tools one core-tests machine installs, from `data/test-needs.json`, and the guard that keeps that data in step with what the
+//! `wf ci plan needs`: the tools a pinned lane shard installs, from `data/test-needs.json`, and the guard that keeps that data in step with what the
 //! crates' and packages' tests spawn, so a new test that needs Chromium cannot silently lose it.
 use crate::support::{repo_root, run_wf, RunOpts};
 use regex::Regex;
@@ -13,11 +13,7 @@ fn mapping() -> Value {
 }
 
 fn flow(name: &str) -> Value {
-    json!({"kind": "flow", "crate": name, "dir": format!("clis/{name}"), "manifest": "clis/Cargo.toml", "why": ["all"]})
-}
-
-fn unit(name: &str) -> Value {
-    json!({"kind": "unit", "crate": name, "dir": format!("clis/{name}"), "manifest": "clis/Cargo.toml", "why": ["all"]})
+    json!({"lane": "rust-flow", "crate": name, "nxTask": format!("crate-{name}:cargo-flow"), "unit": format!("crate-{name}")})
 }
 
 struct Needs {
@@ -26,16 +22,21 @@ struct Needs {
     output: String,
 }
 
-/// `wf ci plan needs --stage core --shard <i> --count <n> --plan <plan> --github-output` on a plan with these flow and typecheck-lint-unit units.
-fn needs(flow_units: &[Value], unit_units: &[Value], shard: usize, count: usize) -> Needs {
+fn needs(plan: Value, lane: &str, shard: usize, count: usize) -> Needs {
     let dir = tempfile::tempdir().unwrap();
-    let plan = dir.path().join("plan.json");
-    std::fs::write(&plan, json!({"sha": "abc", "stages": {"flow-tests": flow_units, "typecheck-lint-unit-tests": unit_units}}).to_string()).unwrap();
+    let path = dir.path().join("plan.json");
+    std::fs::write(&path, plan.to_string()).unwrap();
     let gh = dir.path().join("gh-output");
-    let args = ["ci", "plan", "needs", "--stage", "core", "--shard", &shard.to_string(), "--count", &count.to_string(), "--plan", &plan.display().to_string(), "--github-output"];
-    let run = run_wf(&args, &RunOpts::default().env("GITHUB_OUTPUT", &gh.display().to_string()));
+    let args = ["ci", "plan", "needs", "--lane", lane, "--shard", &shard.to_string(), "--count", &count.to_string(), "--plan", path.to_str().unwrap(), "--github-output"];
+    let run = run_wf(&args, &RunOpts::default().env("GITHUB_OUTPUT", gh.to_str().unwrap()));
     let json = serde_json::from_str(run.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", run.stdout, run.stderr));
     Needs { exit: run.exit_code, json, output: std::fs::read_to_string(gh).unwrap_or_default() }
+}
+
+fn rust_needs(tasks: &[Value]) -> Needs {
+    let units: Vec<&str> = tasks.iter().map(|t| t["unit"].as_str().unwrap()).collect();
+    let plan = json!({"lanes": {"rust-flow": ["on:rust", "run:flow"]}, "shards": {"rust-flow": {"units": [units], "oversized": [], "unmeasured": []}}, "tests": tasks});
+    needs(plan, "rust-flow", 1, 1)
 }
 
 fn on(n: &Needs) -> Vec<&str> {
@@ -46,7 +47,7 @@ fn on(n: &Needs) -> Vec<&str> {
 fn a_shard_of_only_a_pure_rust_crate_needs_the_rust_toolchain_and_nothing_else() {
     // Given a machine whose flow and unit units are one crate that spawns no outside tool
     // When the verb is asked for its tools
-    let n = needs(&[flow("wf-kit")], &[unit("wf-kit")], 1, 1);
+    let n = rust_needs(&[flow("wf-kit")]);
     // Then only rust is on, every key is printed in the order the workflow reads, and the step outputs carry the same values
     assert_eq!((n.exit, on(&n)), (0, vec!["rust"]), "{}", n.json);
     assert_eq!(n.json.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), TOOLS);
@@ -57,7 +58,7 @@ fn a_shard_of_only_a_pure_rust_crate_needs_the_rust_toolchain_and_nothing_else()
 fn a_shard_holding_a_crate_whose_tests_start_chromium_gets_playwright() {
     // Given a machine that holds rca-exec, whose browser flow test asserts a Chromium is installed
     // When the verb is asked
-    let n = needs(&[flow("rca-exec")], &[], 1, 1);
+    let n = rust_needs(&[flow("rca-exec")]);
     // Then playwright is on beside rust, and the tools it does not use stay off
     assert_eq!(on(&n), vec!["playwright", "rust"], "{}", n.json);
 }
@@ -66,62 +67,51 @@ fn a_shard_holding_a_crate_whose_tests_start_chromium_gets_playwright() {
 fn a_unit_the_data_does_not_list_gets_every_tool() {
     // Given a machine holding a crate nobody mapped beside a pure one
     // When the verb is asked
-    let n = needs(&[flow("wf-kit"), flow("a-crate-added-yesterday")], &[], 1, 1);
+    let n = rust_needs(&[flow("wf-kit"), flow("a-crate-added-yesterday")]);
     // Then every tool is on, so the mistake can only cost time
     assert_eq!(on(&n), TOOLS.to_vec(), "{}", n.json);
 }
 
 #[test]
-fn a_machine_needs_the_union_of_its_flow_shard_and_the_mirrored_typecheck_shard_and_a_pure_node_package_needs_nothing() {
-    // Given two machines, flow units dealt over them, and typecheck units dealt the mirrored way
-    let flows = [flow("rca-exec"), flow("deploy"), flow("wf-kit"), flow("secrets")];
-    let units = [unit("wf-kit"), unit("exec-testkit"), unit("secrets"), json!({"kind": "unit", "package": "@lib/logging", "dir": "libraries/logging/ts", "script": "test:unit", "why": ["all"]})];
-    let map = mapping();
-    let names = |stage: &str, i: usize| -> Vec<String> {
-        let dir = tempfile::tempdir().unwrap();
-        let plan = dir.path().join("plan.json");
-        std::fs::write(&plan, json!({"sha": "abc", "stages": {"flow-tests": flows, "typecheck-lint-unit-tests": units}}).to_string()).unwrap();
-        let r = run_wf(&["ci", "plan", "shard-keys", "--stage", stage, "--count", "2", "--plan", &plan.display().to_string(), "--units"], &RunOpts::default());
-        serde_json::from_str::<Vec<Vec<String>>>(r.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", r.stdout, r.stderr))[i - 1].clone()
-    };
-    for shard in [1usize, 2] {
-        // When the verb is asked for one machine
-        let n = needs(&flows, &units, shard, 2);
-        // Then each tool is on exactly when a unit of flow shard i or typecheck shard 3 - i is listed with it
-        let held: Vec<String> = names("flow-tests", shard).into_iter().chain(names("typecheck-lint-unit-tests", 3 - shard)).map(|k| k.trim_start_matches("crate-").to_string()).collect();
-        let want: Vec<&str> = TOOLS.iter().copied().filter(|t| held.iter().any(|h| map["units"][h.as_str()].as_array().is_some_and(|l| l.iter().any(|x| x == t)))).collect();
-        assert_eq!(on(&n), want, "shard {shard} holds {held:?}");
-    }
-    // And the two machines together cover every tool the units use
-    let all: Vec<&str> = TOOLS.iter().copied().filter(|t| (1..=2).any(|s| on(&needs(&flows, &units, s, 2)).contains(t))).collect();
-    assert_eq!(all, vec!["playwright", "restic-sqlite", "rust", "opencode"]);
-    // And a package of plain TypeScript tests alone needs no tool
-    let ts = needs(&[], &[units[3].clone()], 1, 1);
-    assert_eq!((ts.exit, on(&ts)), (0, vec![]), "{}", ts.json);
+fn a_pinned_shard_needs_only_its_units_and_uses_the_lane_tags() {
+    // Given a retagged integration lane with separate browser and browser-free shards
+    let plan = json!({
+        "lanes": {"integration-priority": ["run:integration", "run:priority"]},
+        "shards": {"integration-priority": {"units": [["crate-orca-serve"], ["crate-conductor-serve"]], "oversized": [], "unmeasured": []}},
+        "tests": [
+            {"lane": "integration-priority", "nxTask": "crate-orca-serve:cargo-integration", "unit": "crate-orca-serve"},
+            {"lane": "integration-priority", "nxTask": "crate-conductor-serve:cargo-integration", "unit": "crate-conductor-serve"}
+        ]
+    });
+    // When the two shards and an inconsistent shard count are requested
+    let browser = needs(plan.clone(), "integration-priority", 1, 2);
+    let browserless = needs(plan.clone(), "integration-priority", 2, 2);
+    let mismatch = needs(plan, "integration-priority", 1, 3);
+    // Then only the first needs Chromium, and an invalid assignment fails before emitting outputs
+    assert_eq!((browser.exit, on(&browser)), (0, vec!["playwright", "rust", "references"]));
+    assert_eq!((browserless.exit, on(&browserless)), (0, vec!["rust", "references"]));
+    assert_eq!(mismatch.exit, 2);
+    assert!(mismatch.output.is_empty());
 }
 
 #[test]
-fn a_core_shard_for_tamil_writing_needs_no_extra_tools() {
-    // Given the Tamil Writing unit shard
-    let tamil = json!({
-        "kind": "unit",
-        "package": "feature-tamil-writing",
-        "dir": "frontend/mla-tamagui/features/tamil-writing",
-        "script": "test:unit",
-        "why": ["all"]
+fn a_node_checks_shard_for_tamil_writing_needs_no_extra_tools() {
+    let unit = "feature-tamil-writing";
+    let plan = json!({
+        "lanes": {"node-checks": ["on:node", "run:checks"]},
+        "shards": {"node-checks": {"units": [[unit]], "oversized": [], "unmeasured": []}},
+        "tests": [{"lane": "node-checks", "nxTask": "feature-tamil-writing:test:unit", "package": unit, "unit": unit}]
     });
-    // When the workflow asks for the shard's tools
-    let n = needs(&[], &[tamil], 1, 1);
-    // Then it requests no extra tools and disables compiler-cache setup
+    let n = needs(plan, "node-checks", 1, 1);
     assert_eq!((n.exit, on(&n)), (0, vec![]), "{}", n.json);
     assert!(n.output.contains("rust=false\n"), "{}", n.output);
 }
 
 #[test]
-fn a_plan_that_cannot_be_read_is_refused_so_the_workflow_can_fall_back_to_every_tool() {
+fn a_plan_that_cannot_be_read_is_refused_so_the_workflow_reports_the_error() {
     // Given a plan path that is not a file
     // When the verb is asked
-    let r = run_wf(&["ci", "plan", "needs", "--stage", "core", "--shard", "1", "--count", "1", "--plan", "/nonexistent/plan.json"], &RunOpts::default());
+    let r = run_wf(&["ci", "plan", "needs", "--lane", "integration", "--shard", "1", "--count", "1", "--plan", "/nonexistent/plan.json"], &RunOpts::default());
     // Then it exits 2 with the ci-plan refusal
     let v: Value = serde_json::from_str(r.stdout.trim()).unwrap();
     assert_eq!((r.exit_code, v["ok"].clone()), (2, json!(false)), "{}", r.stdout);
@@ -276,42 +266,38 @@ fn spawns_any(path: &Path, re: &Regex) -> Option<usize> {
     text.lines().position(|l| !l.trim_start().starts_with(['/', '*', '#']) && re.is_match(l)).map(|i| i + 1)
 }
 
-/// The step "Which tools this shard needs" of core-tests, run as the runner runs it with a stub `wf` that does `body`; its step outputs and stdout.
-fn tools_step(body: &str) -> (std::collections::BTreeMap<String, String>, String) {
+/// The step "Which tools this shard needs" of the integration job, run as the runner runs it with a stub `wf` that does `body`; its step outputs and stdout.
+fn tools_step(body: &str) -> (i32, BTreeMap<String, String>, String) {
     use crate::workflow_steps::{read, step_script, Scratch};
     let scratch = Scratch::new();
     scratch.stub("wf", body);
     let out = scratch.path("gh-output");
-    let script = step_script(&read(".github/workflows/pipeline.yml"), "Which tools this shard needs");
-    let run = scratch.run(&script, &[("SHARD", "1"), ("COUNT", "2"), ("GITHUB_OUTPUT", &out.display().to_string())], false, false);
-    assert!(run.status.success(), "the step never fails the job: {}", String::from_utf8_lossy(&run.stderr));
+    let script = step_script(&read(".github/workflows/ci-compiled-graph.yml"), "Which tools this shard needs");
+    let run = scratch.run(&script, &[("LANE", "integration-priority"), ("SHARD", "1"), ("COUNT", "2"), ("GITHUB_OUTPUT", &out.display().to_string())], false, false);
     let outputs = std::fs::read_to_string(&out).unwrap_or_default().lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    (outputs, String::from_utf8_lossy(&run.stdout).into_owned())
+    (run.status.code().unwrap(), outputs, String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
 #[test]
-fn a_tools_step_whose_verb_exits_zero_without_printing_the_tools_installs_every_tool() {
-    // Given a wf that exits 0 and writes nothing to the step outputs (an empty output reads as false in install-test-deps)
+fn a_tools_step_whose_verb_exits_zero_without_printing_the_tools_fails() {
+    // Given a wf that exits 0 and writes no tool decisions
     // When the step runs
-    let (outputs, log) = tools_step("exit 0");
-    // Then every tool install-test-deps is given is true, with a warning, and the job is not red
-    let want: Vec<(&str, &str)> = ["playwright", "ffmpeg", "restic-sqlite", "bun", "java", "rust", "references", "opencode"].iter().map(|t| (*t, "true")).collect();
-    let mut got: Vec<(&str, &str)> = outputs.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    let mut want_sorted = want.clone();
-    got.sort();
-    want_sorted.sort();
-    assert_eq!(got, want_sorted, "{log}");
-    assert!(log.contains("::warning"), "{log}");
+    let (status, outputs, log) = tools_step("exit 0");
+    // Then the step fails and names its missing tool, lane and shard
+    assert_eq!(status, 1);
+    assert!(outputs.is_empty());
+    assert!(log.contains("Missing tool decision for playwright in integration-priority 1/2"), "{log}");
 }
 
 #[test]
-fn a_tools_step_whose_verb_fails_installs_every_tool_and_one_that_answers_keeps_its_answer() {
+fn a_tools_step_requires_a_successful_tool_decision_for_the_exact_lane() {
     // Given a wf that fails, and a wf that prints every key with playwright off
-    let (failed, _) = tools_step("exit 2");
-    let answer = "for t in playwright ffmpeg restic-sqlite bun java rust references opencode browser-harness; do echo \"$t=$([ $t = playwright ] && echo false || echo true)\" >> \"$GITHUB_OUTPUT\"; done";
-    let (answered, log) = tools_step(answer);
-    // Then the failure turns every tool on, and the answer is passed on as it is, without a warning
-    assert!(failed.len() == 8 && failed.values().all(|v| v == "true"), "{failed:?}");
+    let (status, failed, _) = tools_step("exit 2");
+    let answer = "test \"$5\" = integration-priority || exit 3; for t in playwright opencode bun rust references; do echo \"$t=$([ $t = playwright ] && echo false || echo true)\" >> \"$GITHUB_OUTPUT\"; done";
+    let (answered_status, answered, log) = tools_step(answer);
+    // Then a failing command stops the step and a complete decision passes through unchanged
+    assert_eq!((status, answered_status), (2, 0), "{log}");
+    assert!(failed.is_empty(), "{failed:?}");
     assert_eq!((answered["playwright"].as_str(), answered["rust"].as_str()), ("false", "true"), "{answered:?}");
-    assert!(!log.contains("::warning"), "{log}");
+    assert!(!log.contains("::error"), "{log}");
 }

@@ -174,7 +174,7 @@ impl Bucket {
 }
 
 fn with_links(url: &str) -> RunOpts {
-    RunOpts::default().env("BUILD_CACHE_READ_PAR_URL", url).env("BUILD_CACHE_WRITE_PAR_URL", url)
+    RunOpts::default().env("WF_CACHE_DEFAULT", "blob").env("BUILD_CACHE_READ_PAR_URL", url).env("BUILD_CACHE_WRITE_PAR_URL", url)
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn purge_through_a_list_of_two_stores_reads_the_number_from_the_first_hit_and_wr
 }
 
 #[test]
-fn a_list_of_only_disabled_stores_runs_the_command_with_no_server_and_asks_no_bucket() {
+fn a_list_of_only_disabled_stores_refuses_the_command_and_asks_no_bucket() {
     // Given a store list whose only entry is disabled with a leading dash, and legacy keys that would otherwise serve
     let bucket = Bucket::start();
     let list = format!("-par+{}", bucket.url);
@@ -238,10 +238,10 @@ fn a_list_of_only_disabled_stores_runs_the_command_with_no_server_and_asks_no_bu
     // When a command runs under `wf cache nx`
     let r = run_wf(&["cache", "nx", "--", "sh", "-c", "echo [$NX_SELF_HOSTED_REMOTE_CACHE_SERVER]; exit 3"], &opts);
 
-    // Then it ran cold, as under WF_BLOB_CACHE=off: no server address, one line saying why, and no request reached the bucket
-    assert_eq!(r.exit_code, 3, "{r:?}");
-    assert_eq!(r.stdout.trim(), "[]", "{r:?}");
-    assert!(r.stderr.contains("wf: build cache disabled for this run, no store declared"), "{r:?}");
+    // Then explicit blob selection fails before launching the child or contacting the bucket
+    assert_eq!(r.exit_code, 1, "{r:?}");
+    assert!(r.stdout.trim().is_empty(), "{r:?}");
+    assert!(r.stderr.contains("required blob cache has no store declared"), "{r:?}");
     assert!(bucket.seen.lock().unwrap().is_empty());
 }
 
@@ -256,7 +256,11 @@ fn nx_runs_a_command_with_the_nx_server_in_its_environment_and_returns_its_exit_
     // Then the command saw a loopback server, its exit code is the verb's, and the run ends with the build cache line
     assert_eq!(r.exit_code, 7, "{r:?}");
     assert!(r.stdout.trim().starts_with("http://127.0.0.1:"), "{r:?}");
-    assert!(r.stderr.contains("wf: build cache {"), "{r:?}");
+    let rows: Vec<_> = r.stderr.lines().filter_map(wf_bucket::cache_runs::session_from_line).collect();
+    assert_eq!(rows.len(), 1, "{r:?}");
+    assert_eq!(rows[0]["kind"], "nx");
+    assert_eq!(rows[0]["outcome"], "ok");
+    assert!(rows[0]["store"]["requests"].is_u64(), "{r:?}");
     assert!(!format!("{}{}", r.stdout, r.stderr).contains(TOKEN), "no verb prints a link: {r:?}");
 }
 
@@ -269,26 +273,31 @@ fn sccache_runs_a_command_behind_the_compiler_wrapper_and_reports_the_compilers_
         &bin.path().join("sccache"),
         r#"case "$1" in
   --version) echo "sccache 0.10.0" ;;
-  --show-stats) printf 'Cache hits                            3\nCache misses                          1\nCache write errors                    0\n' ;;
+  --stop-server) printf 'Cache hits                            3\nCache misses                          1\nCache write errors                    0\n' ;;
   *) ;;
 esac"#,
     );
 
     // When a command that prints the wrapper variables runs under `wf cache sccache`
-    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo $RUSTC_WRAPPER $CARGO_INCREMENTAL $SCCACHE_WEBDAV_ENDPOINT"], &with_links(&bucket.url).bin_dir(bin.path()));
+    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo $RUSTC_WRAPPER $CARGO_INCREMENTAL $SCCACHE_WEBDAV_ENDPOINT; curl -s -o /dev/null -H \"Authorization: Bearer $SCCACHE_WEBDAV_TOKEN\" \"$SCCACHE_WEBDAV_ENDPOINT/fixture\""], &with_links(&bucket.url).bin_dir(bin.path()));
 
     // Then it saw sccache as the wrapper, incremental compiles off and a loopback endpoint, and the run printed the compiler's counts
     assert_eq!(r.exit_code, 0, "{r:?}");
     let seen: Vec<&str> = r.stdout.split_whitespace().collect();
     assert_eq!(&seen[..2], ["sccache", "0"], "{r:?}");
     assert!(seen[2].starts_with("http://127.0.0.1:"), "{r:?}");
-    assert!(r.stderr.contains("wf: sccache {\"hits\":\"3\",\"misses\":\"1\",\"writeErrors\":\"0\"}"), "{r:?}");
-    assert!(r.stderr.contains("wf: compile cache {"), "{r:?}");
+    let rows: Vec<_> = r.stderr.lines().filter_map(wf_bucket::cache_runs::session_from_line).collect();
+    let compiles: Vec<_> = rows.iter().filter(|row| row["kind"] == "sccache").collect();
+    assert_eq!(compiles.len(), 1, "{r:?}");
+    let summary = compiles[0];
+    assert_eq!(summary["compiler"], serde_json::json!({"hits":3,"misses":1,"writeErrors":0}));
+    assert_eq!(summary["webdav"]["gets"], 1);
+    assert!(summary["store"]["latencyMs"]["get"]["n"].is_u64(), "{r:?}");
 }
 
 #[test]
 fn the_compile_cache_server_is_already_running_when_the_command_makes_its_first_compile() {
-    // Given an `sccache` that records, when asked to start its server, the port it was given
+    // Given an `sccache` that records the port and idle timeout it starts with
     let bucket = Bucket::start();
     let bin = tempfile::tempdir().expect("a temp dir");
     let marker = bin.path().join("started");
@@ -297,23 +306,23 @@ fn the_compile_cache_server_is_already_running_when_the_command_makes_its_first_
         &format!(
             r#"case "$1" in
   --version) echo "sccache 0.10.0" ;;
-  --start-server) echo "$SCCACHE_SERVER_PORT" > {} ;;
-  --show-stats) printf 'Cache hits                            0\nCache misses                          0\nCache write errors                    0\n' ;;
+  --start-server) printf '%s %s\n' "$SCCACHE_SERVER_PORT" "$SCCACHE_IDLE_TIMEOUT" > {} ;;
+  --stop-server) printf 'Cache hits                            0\nCache misses                          0\nCache write errors                    0\n' ;;
   *) ;;
 esac"#,
             marker.display()
         ),
     );
 
-    // When a command that reads what the server was started with, and the port it is told to use, runs under `wf cache sccache`
+    // When the wrapper starts with a shorter idle timeout in the parent environment
     let script = format!("cat {} 2>/dev/null; echo $SCCACHE_SERVER_PORT", marker.display());
-    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", &script], &with_links(&bucket.url).bin_dir(bin.path()));
+    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", &script], &with_links(&bucket.url).bin_dir(bin.path()).env("SCCACHE_IDLE_TIMEOUT", "1"));
 
-    // Then the server had been started, with that very port, before the command began
+    // Then the server starts on the command's port and stays up until the wrapper stops it
     assert_eq!(r.exit_code, 0, "{r:?}");
-    let ports: Vec<&str> = r.stdout.split_whitespace().collect();
-    assert_eq!(ports.len(), 2, "the server was started before the command ran: {r:?}");
-    assert_eq!(ports[0], ports[1], "{r:?}");
+    let settings: Vec<&str> = r.stdout.split_whitespace().collect();
+    assert_eq!(settings.len(), 3, "the server was started before the command ran: {r:?}");
+    assert_eq!(settings[..2], [settings[2], "0"], "{r:?}");
 }
 
 #[test]
@@ -351,60 +360,73 @@ fn cache_drivers_are_selected_independently_by_the_config_file() {
 }
 
 #[test]
-fn with_no_config_file_a_local_run_asks_azure_for_nx_and_the_default_can_be_kept_local() {
-    // Given a developer home with no cache config and a CLI double that records any attempt to sign in
+fn a_retired_compiler_driver_is_refused_before_the_command_runs() {
+    // Given a user's cache config selecting a retired driver
     let home = tempfile::tempdir().unwrap();
-    let calls = home.path().join("az-calls");
-    create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; exit 1"#);
-    let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap()).env("WF_CACHE_DEFAULT", "");
-    let script = r#"curl -sS -o /dev/null -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/first""#;
+    let config = home.path().join(".config/wf/cache.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let opts = RunOpts::default().clean_env().env("HOME", home.path().to_str().unwrap());
+    for driver in ["off", "github-actions"] {
+        std::fs::write(&config, serde_json::json!({"sccache": driver}).to_string()).unwrap();
+        // When a command asks the compiler wrapper to run it
+        let result = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo started"], &opts);
+        // Then the command never starts and the error names the supported drivers
+        assert_eq!((result.exit_code, result.stdout.as_str()), (1, ""), "{result:?}");
+        assert!(result.stderr.contains("sccache must be disk or blob"), "{result:?}");
+    }
+}
+
+#[test]
+fn given_no_cache_config_when_nx_requests_a_result_then_the_shared_blob_cache_answers() {
+    // Given a developer home without a cache config and a shared store holding one result
+    let home = tempfile::tempdir().unwrap();
+    let bucket = Bucket::start();
+    bucket.put("nx/g0/first", "shared task result");
+    let opts = with_links(&bucket.url).clean_env().cwd(home.path()).env("HOME", home.path().to_str().unwrap()).env("WF_CACHE_DEFAULT", "");
+    let script = r#"curl -fsS -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/first""#;
 
     // When Nx requests a result
     let remote = run_wf(&["cache", "nx", "--", "sh", "-c", script], &opts);
 
-    // Then the Azure driver was asked for a token, and no config file was needed
-    assert_eq!(remote.exit_code, 0, "{remote:?}");
-    assert_eq!(std::fs::read_to_string(&calls).unwrap(), "called\n");
+    // Then it receives the stored result
+    assert_eq!((remote.exit_code, remote.stdout.trim()), (0, "shared task result"), "{remote:?}");
 
     // When the default is set to local
-    std::fs::remove_file(&calls).unwrap();
     let local = run_wf(&["cache", "nx", "--", "sh", "-c", "echo ${NX_SELF_HOSTED_REMOTE_CACHE_SERVER:-local}"], &opts.clone().env("WF_CACHE_DEFAULT", "local"));
 
-    // Then Nx stays on disk and Azure is not asked
+    // Then Nx stays on disk
     assert_eq!((local.exit_code, local.stdout.trim()), (0, "local"), "{local:?}");
-    assert!(!calls.exists(), "{local:?}");
 }
 
 #[test]
-fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
-    // Given Azure selected and a CLI double that records any attempt to sign in
+fn azure_uses_the_required_blob_driver_and_refuses_a_failed_sign_in() {
+    // Given a legacy config and an Azure CLI fixture that refuses the token
     let home = tempfile::tempdir().unwrap();
     let config = home.path().join(".config/wf/cache.json");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
-    std::fs::write(&config, r#"{"nx":{"driver":"azure","account":"fixturecache"},"sccache":"off"}"#).unwrap();
+    std::fs::write(&config, r#"{"nx":{"driver":"azure","account":"fixturecache"}}"#).unwrap();
     let calls = home.path().join("az-calls");
     create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; echo 'AADSTS700024: fixture-secret-assertion' >&2; exit 1"#);
     let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap());
 
-    // When the wrapped command has no remote requests
-    let local = run_wf(&["cache", "nx", "--", "true"], &opts);
+    // When Nx asks for the retired direct driver
+    let direct = run_wf(&["cache", "nx", "--", "sh", "-c", "echo started"], &opts);
 
-    // Then it succeeds without asking Azure for a token
-    assert_eq!(local.exit_code, 0, "{local:?}");
-    assert!(!calls.exists(), "{local:?}");
-    assert!(local.stderr.contains("\"requests\":0"), "{local:?}");
+    // Then it fails before contacting the store and gives the supported profile shape
+    assert_eq!((direct.exit_code, direct.stdout.as_str()), (1, ""), "{direct:?}");
+    assert!(!calls.exists(), "{direct:?}");
+    assert!(direct.stderr.contains("Use an azure:// store with the blob driver"), "{direct:?}");
 
-    // When Nx requests two results and Azure cannot authenticate
-    let script = r#"for hash in first second; do
-        curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/$hash" || exit 1
-    done"#;
-    let remote = run_wf(&["cache", "nx", "--", "sh", "-c", script], &opts);
+    // When the same provider is selected in the shared blob profile
+    std::fs::write(&config, r#"{"nx":{"driver":"blob"}}"#).unwrap();
+    let opts = opts.env("BUILD_CACHE_READ_STORES", "azure://fixturecache/cache/v1").env("BUILD_CACHE_WRITE_STORES", "azure://fixturecache/cache/v1");
+    let remote = run_wf(&["cache", "nx", "--", "sh", "-c", "echo started"], &opts);
 
-    // Then both requests fall back to running the task, and the report records the authentication failure once
-    assert_eq!((remote.exit_code, remote.stdout.trim()), (0, "404\n404"), "{remote:?}");
+    // Then the profile's token failure stops the child before it can run
+    assert_eq!((remote.exit_code, remote.stdout.as_str()), (1, ""), "{remote:?}");
     assert_eq!(std::fs::read_to_string(calls).unwrap(), "called\n");
-    assert!(remote.stderr.contains("\"degraded\":\"credential\""), "{remote:?}");
-    assert!(remote.stderr.contains("OIDC assertion is outside its validity window") && !remote.stderr.contains("fixture-secret-assertion"), "{remote:?}");
+    assert!(remote.stderr.contains("required cache failed a store operation") && remote.stderr.contains("OIDC assertion is outside its validity window"), "{remote:?}");
+    assert!(!remote.stderr.contains("fixture-secret-assertion"), "{remote:?}");
 }
 
 #[test]
@@ -435,4 +457,69 @@ fn a_job_named_behind_the_callers_job_is_still_compared_by_its_own_name_when_the
     let json: Value = last_json(&r);
     assert_eq!((r.exit_code, json["saved"].clone()), (0, json!(false)), "{r:?}");
     assert!(json["reason"].as_str().is_some_and(|why| why.contains("another job saves")), "{json}");
+}
+
+#[test]
+fn given_required_blob_when_its_read_probe_is_refused_then_the_child_never_runs() {
+    // Given a server that rejects every credential without retryable transport errors
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/p/fixture/n/ns/b/cache/o/", server.server_addr());
+    std::thread::spawn(move || for request in server.incoming_requests() {
+        let _ = request.respond(tiny_http::Response::empty(403));
+    });
+    // When a command requests the blob cache
+    let result = run_wf(&["cache", "nx", "--", "sh", "-c", "echo child-started"], &with_links(&url));
+    // Then no work starts and the unavailable required cache makes the command fail
+    assert_eq!(result.exit_code, 1, "{result:?}");
+    assert!(!result.stdout.contains("child-started"), "{result:?}");
+    assert!(result.stderr.contains("required cache"), "{result:?}");
+}
+
+#[test]
+fn given_required_compiler_cache_when_start_or_drain_fails_then_success_is_refused() {
+    // Given a healthy bucket and a compiler cache double that fails at one lifecycle boundary
+    let bucket = Bucket::start();
+    for (boundary, child_runs) in [("--start-server", false), ("--stop-server", true)] {
+        let bin = tempfile::tempdir().unwrap();
+        create_stub(&bin.path().join("sccache"), &format!(r#"case "$1" in
+  --version) echo 'sccache 0.10.0' ;;
+  {boundary}) exit 1 ;;
+  --stop-server) printf 'Cache hits  0\nCache misses  0\nCache write errors  0\n' ;;
+esac"#));
+        // When an otherwise successful child runs under that cache
+        let result = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo child-started"], &with_links(&bucket.url).bin_dir(bin.path()));
+        // Then startup fails before the child, or finalization fails after it
+        assert_eq!(result.exit_code, 1, "{boundary}: {result:?}");
+        assert_eq!(result.stdout.contains("child-started"), child_runs, "{result:?}");
+    }
+}
+
+#[test]
+fn given_lost_compiler_writes_when_the_child_finishes_then_failure_and_child_codes_are_preserved() {
+    // Given a cache server that reports a write failure only while draining
+    let bucket = Bucket::start();
+    let bin = tempfile::tempdir().unwrap();
+    create_stub(&bin.path().join("sccache"), r#"case "$1" in
+  --version) echo 'sccache 0.10.0' ;;
+  --stop-server) printf 'Cache hits  0\nCache misses  1\nCache write errors  1\n' ;;
+esac"#);
+    // When the child succeeds or independently fails
+    for (child, expected) in [(0, 1), (7, 7)] {
+        let result = run_wf(&["cache", "sccache", "--", "sh", "-c", &format!("exit {child}")], &with_links(&bucket.url).bin_dir(bin.path()));
+        // Then a lost write cannot turn green and an existing child failure retains its code
+        assert_eq!(result.exit_code, expected, "{result:?}");
+        assert!(result.stderr.contains("lost writes"), "{result:?}");
+    }
+}
+
+#[test]
+fn given_explicit_blob_without_stores_when_wrapping_a_command_then_it_never_starts() {
+    // Given blob was explicitly selected but no stores were supplied
+    let opts = RunOpts::default().env("WF_CACHE_DEFAULT", "blob");
+    // When a command requests the Nx cache
+    let result = run_wf(&["cache", "nx", "--", "sh", "-c", "echo child-started"], &opts);
+    // Then it fails before launching the child
+    assert_eq!(result.exit_code, 1, "{result:?}");
+    assert!(!result.stdout.contains("child-started"), "{result:?}");
+    assert!(result.stderr.contains("required blob cache"), "{result:?}");
 }

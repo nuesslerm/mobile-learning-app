@@ -13,17 +13,15 @@ Source: `grep -rnE "BWS_|bws |wf secret (get|sync-env|verify)|secrets\.[A-Z_]+|s
 
 | Consumer | What it reads | Today | Proposed operation |
 | --- | --- | --- | --- |
-| `.github/workflows/pipeline.yml` | `EXPO_PUBLIC_BETTERSTACK_TOKEN`, `BETTERSTACK_INGEST_HOST` | `wf secret get --backend bitwarden` in the job | `build-env <app>` (returns only the public `EXPO_PUBLIC_*` values the web/EAS build bakes in) |
+| `.github/workflows/e2e-tests.yml` | `EXPO_PUBLIC_BETTERSTACK_TOKEN`, `BETTERSTACK_INGEST_HOST` | `wf secret get --backend bitwarden` in the job | `build-env <app>` (returns only the public `EXPO_PUBLIC_*` values the web/EAS build bakes in) |
 | `.github/workflows/e2e-tests.yml` (~L237) | same two keys | same | `build-env <app>` |
 | `.github/workflows/ci-hosted-backend-core.yml` | every repo secret | `secrets: inherit` on reusable workflow calls | none: the callee gets `id-token: write` only |
 | `wf ship` preflight (`wf secret verify`) | the app's secrets, Docker Hub token | runner holds a Bitwarden read token | `verify-secrets <app>` (returns present/usable per key, never a value) |
 | `wf ship`, `vm-ops-api` request signing | request-signing key (`VM_GATEWAY_AUTH_SEED`) | resolved with bws at job time | `deploy <app> --ref`: the broker signs and calls vm-ops-api |
 | `backend/remote-chat-agent/docker-compose.prod.yml` (L306-307) | same two vars in a service container | env passed to the container | removed; broker-materialised tmpfs files (service injection) |
 | `infra/docker/agent-base/Dockerfile` | installs `bws` for agent-shell and remote-chat-agent | `bws` in the image | `bws` dropped from the base image once both consumers use the broker |
-| `.github/workflows/tailscale-acl.yml` | `BWS_CI_DEPLOY_ACCESS_TOKEN` (GitHub secret) | GH secret to read the vault | `tailscale-acl apply` |
 | `.github/workflows/tailscale-rotate-auth-key.yml` | `BWS_CI_DEPLOY_ACCESS_TOKEN`, `BWS_ADMIN_ACCESS_TOKEN` (write-capable) | GH secrets | `rotate-ts-key` (the write credential lives only in the broker) |
 | `.github/workflows/tailscale-auth-key-expiry.yml` | `BWS_CI_DEPLOY_ACCESS_TOKEN` | GH secret | `check-ts-key-expiry` |
-| `.github/workflows/repomix-gemini-context.yml` (L73) | `GCLOUD_DRIVE_CREDENTIALS_DB_B64` | `wf secret get` writes a credentials file on the runner | `gem-sync` (the broker runs the upload; the credential never reaches the runner) |
 | `backend/*/docker-entrypoint.sh`, `backend/*/.env.defaults` | per-service secrets via generated `.env` | `wf secret sync-env --for <app>` | service injection, scoped by `registry.json` / `groups.json` |
 | `clis/secrets/src/infrastructure/secrets/backend.rs` | three Bitwarden tokens: deploy read, deploy edit, `BWS_CI_DEPLOY_ACCESS_TOKEN` | resolved from env or keychain | Bitwarden adapter moves behind the broker's `SecretStore` port; `wf` keeps only the local `macos` keychain backend |
 

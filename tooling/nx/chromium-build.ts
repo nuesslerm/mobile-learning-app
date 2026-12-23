@@ -4,7 +4,7 @@
 // Looks where `cdp::launch::find_chromium` looks (WF_CHROMIUM, then the newest Playwright-installed `chromium-<build>`).
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 function pinned(): string | null {
   try {
@@ -38,7 +38,8 @@ function installed(): string {
 function build(): string {
   if (process.env.WF_CHROMIUM) {
     try {
-      return execFileSync(process.env.WF_CHROMIUM, ['--version'], { encoding: 'utf8' }).trim();
+      const version = execFileSync(process.env.WF_CHROMIUM, ['--version'], { encoding: 'utf8' }).trim();
+      return `${basename(process.env.WF_CHROMIUM)} ${version}`;
     } catch {
       return 'unreadable';
     }

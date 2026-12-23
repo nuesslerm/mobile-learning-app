@@ -28,5 +28,6 @@ export const ciTaskSchema = z.object({
   concurrent: z.number().nullable(),
   cpu_avg: z.number().nullable(),
   mem_peak_mb: z.number().nullable(),
+  shard: z.string().optional(),
 });
 export type CiTask = z.infer<typeof ciTaskSchema>;

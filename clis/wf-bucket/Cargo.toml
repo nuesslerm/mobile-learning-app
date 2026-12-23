@@ -27,14 +27,15 @@ secrets = { path = "../secrets" }
 blob-cache = { path = "../blob-cache" }
 cli-http = { path = "../http" }
 telemetry = { version = "0.1", registry = "mla", features = ["metrics", "oneshot"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 hex = "0.4"
 flate2 = "1"
 tiny_http = "0.12"
 sqlx = { workspace = true }
-ci-store = { version = "0.5", registry = "mla" }
-perf-store = { version = "0.1", registry = "mla" }
+ci-store = { version = "0.6", registry = "mla" }
+perf-store = { version = "0.2", registry = "mla" }
 tokio = { version = "1", features = ["rt"] }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 getrandom = "0.4"

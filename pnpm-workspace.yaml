@@ -116,6 +116,7 @@ overrides:
   '@react-types/switch': 3.5.17
 
 patchedDependencies:
+  dependency-cruiser@17.4.3: patches/dependency-cruiser@17.4.3.patch
   react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch
   react-native-css-interop@0.2.5: patches/react-native-css-interop@0.2.5.patch
   # lucide-react-native's exports map stops at `.` and `./icons`, both of which

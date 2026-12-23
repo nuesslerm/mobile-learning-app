@@ -15,7 +15,12 @@
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max`
 # exports and a recreated VM imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
+COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
+RUN cargo-sccache --install
+# Every cargo of the image compiles through sccache into the cache mount (the repo-root .cargo/config.toml copied below names it too).
+ENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     cargo install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries (telemetry, rca-core) come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
@@ -46,10 +51,12 @@ WORKDIR /src/clis/vnc-auth-capture/listener
 COPY --from=planner /recipe.json /recipe.json
 COPY --from=planner /skeleton/src /src
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     cargo chef cook --recipe-path /recipe.json --release
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     find /src/clis -not -path '/src/clis/vnc-auth-capture/listener/target*' -name '*.rs' -exec touch {} + \
     && cargo build --release \
     && cp target/release/vnc-auth-listener /vnc-auth-listener

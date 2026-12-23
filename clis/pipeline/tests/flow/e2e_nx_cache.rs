@@ -7,21 +7,28 @@ fn read(path: &str) -> String {
 }
 
 #[test]
-fn the_e2e_workflows_connect_to_azure_before_they_probe_for_cached_results() {
-    // Given the hosted E2E workflows
-    for (path, probe) in [("e2e-tests.yml", "Which e2e tests"), ("ios-e2e-tests.yml", "Check for cached journeys")] {
-        let text = read(&format!(".github/workflows/{path}"));
-        // When the login and replay probe steps are read
-        let login = text.find("- uses: ./.github/actions/azure-nx-cache").unwrap();
-        let probe = text.find(&format!("- name: {probe}")).unwrap();
-        // Then Azure is available at the probe, and fresh runs bypass the login
-        assert!(login < probe, "{path}");
-        let step = &text[login..probe];
-        assert!(step.contains("!inputs.fresh") && step.contains("continue-on-error: true"), "{step}");
-        if path == "e2e-tests.yml" {
-            assert!(step.contains("!inputs.flags"), "{step}");
-        }
+fn the_e2e_workflow_requires_blob_cache_before_it_probes_for_cached_results() {
+    // Given the hosted E2E workflow
+    let text = read(".github/workflows/e2e-tests.yml");
+    let docs = yaml_rust2::YamlLoader::load_from_str(&text).unwrap();
+    let workflow = &docs[0];
+    // When the cache configuration and replay probe steps are read
+    let steps = workflow["jobs"]["e2e-tests"]["steps"].as_vec().unwrap();
+    let cache = steps.iter().position(|s| s["uses"].as_str() == Some("./.github/actions/configure-nx-cache")).unwrap();
+    let probe = steps.iter().position(|s| s["name"].as_str() == Some("Which e2e tests")).unwrap();
+    let step = &steps[cache];
+    // Then the default shared cache is configured before the probe, with no conditional or permissive failure path
+    assert!(cache < probe);
+    assert!(step["if"].is_badvalue());
+    assert!(step["continue-on-error"].is_badvalue() || step["continue-on-error"] == yaml_rust2::Yaml::Boolean(false));
+    assert!(step["with"]["driver"].is_badvalue());
+    assert!(step["with"]["sccache-driver"].is_badvalue());
+    for event in ["workflow_call", "workflow_dispatch"] {
+        let inputs = &workflow["on"][event]["inputs"];
+        assert!(inputs["cache_drivers"].is_badvalue(), "the workflow uses the shared cache");
+        assert!(inputs["fresh"].is_badvalue(), "the workflow has no cache-bypass input");
     }
+    assert!(steps[probe]["run"].as_str().unwrap().contains("wf test run $select --probe"));
 }
 
 /// The command of an e2e target the way the generator writes it, for a test `probe` on `platform` in a scratch workspace.

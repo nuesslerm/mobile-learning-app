@@ -81,20 +81,21 @@ fn read_all(dir: &Path) -> BTreeMap<String, String> {
 }
 
 /// Re-exports one package's bindings from its Rust types into `scratch` (ts-rs writes them while its export tests run).
-fn export_bindings(root: &Path, package: &str, scratch: &Path) -> Result<(), String> {
+fn export_bindings(root: &Path, package: &str, scratch: &Path, env: &[(&str, String)]) -> Result<(), String> {
     let out = waits::output(std::process::Command::new("cargo")
         .args(["test", "--quiet", "--manifest-path", "dbs/Cargo.toml", "-p", package, "export_bindings"])
         .env("TS_RS_EXPORT_DIR", scratch)
+        .envs(env.iter().map(|(key, value)| (*key, value)))
         .current_dir(root)
         .stdin(std::process::Stdio::null()), std::time::Duration::from_secs(600))
         .map_err(|e| format!("cargo test: {e}"))?;
     if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("cargo test failed").to_string()) }
 }
 
-fn bindings_drift(root: &Path, package: &str, write: bool, findings: &mut Vec<String>) {
+fn bindings_drift(root: &Path, package: &str, write: bool, env: &[(&str, String)], findings: &mut Vec<String>) {
     let scratch: PathBuf = std::env::temp_dir().join(format!("db-drift-{}-{package}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
-    if let Err(why) = export_bindings(root, package, &scratch) {
+    if let Err(why) = export_bindings(root, package, &scratch, env) {
         findings.push(format!("dbs/{package}: exporting the bindings failed ({why})"));
         return;
     }
@@ -119,16 +120,16 @@ fn bindings_drift(root: &Path, package: &str, write: bool, findings: &mut Vec<St
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
-pub fn check(root: &Path, write: bool, bindings: bool) -> Report {
+pub fn check(root: &Path, write: bool, bindings: Option<&[(&str, String)]>) -> Report {
     let (mut findings, mut rows) = (Vec::new(), Vec::new());
     for package in packages(root) {
-        if bindings {
-            bindings_drift(root, &package, write, &mut findings);
+        if let Some(env) = bindings {
+            bindings_drift(root, &package, write, env, &mut findings);
         }
         let schemas = zod_drift(root, &package, write, &mut findings);
         rows.push(json!({ "package": package, "schemas": schemas }));
     }
-    Report { json: json!({ "mode": if write { "write" } else { "check" }, "bindingsExported": bindings, "packages": rows, "findings": findings.len() }), findings }
+    Report { json: json!({ "mode": if write { "write" } else { "check" }, "bindingsExported": bindings.is_some(), "packages": rows, "findings": findings.len() }), findings }
 }
 
 #[cfg(test)]
@@ -146,11 +147,11 @@ mod tests {
     fn given_a_binding_without_its_schema_when_checked_then_the_schema_is_missing_and_write_creates_it() {
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), "dbs/x/bindings/Run.ts", BINDING);
-        let report = check(dir.path(), false, false);
+        let report = check(dir.path(), false, None);
         assert_eq!(report.findings.len(), 2, "{:?}", report.findings);
         assert!(report.findings.iter().all(|f| f.contains("is missing")));
-        assert!(check(dir.path(), true, false).findings.is_empty());
-        assert!(check(dir.path(), false, false).findings.is_empty());
+        assert!(check(dir.path(), true, None).findings.is_empty());
+        assert!(check(dir.path(), false, None).findings.is_empty());
         let schema = std::fs::read_to_string(dir.path().join("dbs/x/ts/src/schema/Run.ts")).unwrap();
         assert!(schema.contains("boot_ms: z.number().nullable(),"), "{schema}");
     }
@@ -159,9 +160,9 @@ mod tests {
     fn given_a_binding_that_changed_when_checked_then_the_schema_is_out_of_date() {
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), "dbs/x/bindings/Run.ts", BINDING);
-        check(dir.path(), true, false);
+        check(dir.path(), true, None);
         put(dir.path(), "dbs/x/bindings/Run.ts", "export type Run = { id: string, boot_ms: bigint | null, outcome: string, };");
-        let report = check(dir.path(), false, false);
+        let report = check(dir.path(), false, None);
         assert_eq!(report.findings.len(), 1);
         assert!(report.findings[0].contains("Run.ts is out of date with its binding"), "{:?}", report.findings);
     }
@@ -170,12 +171,12 @@ mod tests {
     fn given_a_schema_whose_binding_was_deleted_when_checked_then_it_is_an_orphan_and_a_hand_written_file_is_left_alone() {
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), "dbs/x/bindings/Run.ts", BINDING);
-        check(dir.path(), true, false);
+        check(dir.path(), true, None);
         put(dir.path(), "dbs/x/ts/src/schema/envelope.ts", "export const kept = 1;\n");
         std::fs::remove_file(dir.path().join("dbs/x/bindings/Run.ts")).unwrap();
-        let report = check(dir.path(), false, false);
+        let report = check(dir.path(), false, None);
         assert!(report.findings.iter().any(|f| f.contains("Run.ts is generated from a binding that no longer exists")), "{:?}", report.findings);
-        check(dir.path(), true, false);
+        check(dir.path(), true, None);
         assert!(dir.path().join("dbs/x/ts/src/schema/envelope.ts").exists() && !dir.path().join("dbs/x/ts/src/schema/Run.ts").exists());
     }
 }

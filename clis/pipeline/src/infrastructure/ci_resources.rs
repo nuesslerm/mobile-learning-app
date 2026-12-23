@@ -1,19 +1,22 @@
-//! `wf ci resources`: what each job's runner did while it ran, from the sampler's `stats-<job>.jsonl` files, as the sampler columns of `CI_JOB`; and, joined with
-//! the Nx task intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as the resource columns of its `CI_TASK` row.
-//! Laid over the steps the job kept in `CI_STEP`, the same samples give its sampler columns: what the machine did during each step.
-//! The job is the artifact's name, taken from the data. Rows go to the report job's local database (`wf ci db merge` carries them on); `--send` makes them gauges.
+//! `wf ci resources`: what each job's runner did while it ran, from the sampler's `stats-<job>.jsonl` files, as the sampler columns of `CI_JOB` and every reading as a
+//! `CI_SAMPLE` row; and, joined with the Nx task intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as
+//! the resource columns of its `CI_TASK` row. Laid over the steps `wf ci timings` kept in `CI_STEP`, the same samples give its sampler columns: what the machine did
+//! during each step. A file's job is the name its first line carries (`WF_CI_JOB_NAME`), else the job the API ran on its runner, so `wf ci timings` runs first.
+//! Rows go to the report job's local database (`wf ci db merge` carries them on); `--send` makes them gauges.
 use crate::infrastructure::ci_comment::var;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use wf_bucket::ci_db::{JobResources, LedgerTask, StepResources, StepRow, TaskResources};
+use wf_bucket::ci_db::{CiSample, JobResources, LedgerTask, StepResources, StepRow, TaskResources};
 use wf_bucket::ci_metrics::Gauges;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["send"], values: &["run", "stats", "ledgers"], positional: Positional::None, ..Spec::NONE };
 /// A sample with the CPU under this percent is idle time; over `SATURATED_CPU`, or with CPU pressure over `SATURATED_PSI`, the machine was the limit.
-const IDLE_CPU: f64 = 25.0;
-const SATURATED_CPU: f64 = 90.0;
-const SATURATED_PSI: f64 = 20.0;
+pub(crate) const IDLE_CPU: f64 = 25.0;
+pub(crate) const SATURATED_CPU: f64 = 90.0;
+pub(crate) const SATURATED_PSI: f64 = 20.0;
+/// The seconds between two readings the sampler aims for (`sampler.sh`).
+pub(crate) const SAMPLE_S: i64 = 5;
 /// Memory or I/O pressure (`avg10`, percent of time some task stalled) over `PRESSURE_PSI` for `SUSTAINED_S` seconds on end is sustained; one high sample is a peak, which a
 /// spike during a cache restore produces without the job having waited.
 pub(crate) const PRESSURE_PSI: f64 = 20.0;
@@ -43,11 +46,11 @@ fn p95(v: &[f64]) -> f64 {
     sorted.get(((sorted.len() as f64 * 0.95).ceil() as usize).saturating_sub(1)).copied().unwrap_or(0.0)
 }
 
-/// The seconds between two samples: the median gap, 5 when there are fewer than two.
+/// The seconds between two samples: the median gap, `SAMPLE_S` when there are fewer than two.
 pub(crate) fn interval(samples: &[Value]) -> i64 {
     let mut gaps: Vec<i64> = samples.windows(2).filter_map(|w| Some(w[1]["t"].as_i64()? - w[0]["t"].as_i64()?)).filter(|g| *g > 0).collect();
     gaps.sort_unstable();
-    gaps.get(gaps.len() / 2).copied().unwrap_or(5)
+    gaps.get(gaps.len() / 2).copied().unwrap_or(SAMPLE_S)
 }
 
 /// How long one job's memory or I/O pressure stayed over `PRESSURE_PSI` in stretches of at least `SUSTAINED_S`, for the signal that stalled longer.
@@ -147,23 +150,60 @@ pub(crate) fn task_resources(run: &str, job: &str, tasks: &[LedgerTask], samples
         .collect()
 }
 
-/// The sampler file's job name for a job as the API names it: `core-tests (1/3)` is `core-tests-1`, `build (app)` is `build-app`, the arm `wf-build` is `clis-arm`.
-pub(crate) fn stats_key(job: &str) -> String {
-    let name = wf_bucket::job_name::job_name(job);
-    let Some((stage, param)) = name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")) else { return name.to_string() };
-    match (stage, param) {
-        ("wf-build", "arm64") => "clis-arm".to_string(),
-        (_, p) => format!("{stage}-{}", p.split('/').next().unwrap_or(p)),
+/// The job a sampler file belongs to as the API (`CI_JOB`) names it, and how it was found: the job its readings name (`name`: the sampler writes `WF_CI_JOB_NAME` on its
+/// first line), else the job that ran on the runner they name (`runner`), else only the artifact's name (`file`), which joins no API job. `jobs` are (API name, runner).
+pub(crate) fn job_of(samples: &[Value], file: &str, jobs: &[(&str, Option<&str>)]) -> (String, &'static str) {
+    let first = |key: &str| samples.iter().filter_map(|s| s[key].as_str()).find(|v| !v.is_empty());
+    if let Some(named) = first("job") {
+        let own = wf_bucket::job_name::job_name(named);
+        let api = jobs.iter().find(|(job, _)| *job == named).or_else(|| jobs.iter().find(|(job, _)| wf_bucket::job_name::job_name(job) == own));
+        return (api.map_or(named, |(job, _)| job).to_string(), "name");
+    }
+    match first("runner").and_then(|runner| jobs.iter().find(|(_, on)| *on == Some(runner))) {
+        Some((job, _)) => (job.to_string(), "runner"),
+        None => (file.to_string(), "file"),
     }
 }
 
+/// The sampler's files keyed by the API job each belongs to (`job_of`), the key `step_resources` lays them over the steps by.
+pub(crate) fn by_job(files: &[(String, Vec<Value>)], jobs: &[(&str, Option<&str>)]) -> Vec<(String, Vec<Value>)> {
+    files.iter().map(|(file, samples)| (job_of(samples, file, jobs).0, samples.clone())).collect()
+}
+
+/// Every reading of one job's sampler as a `CI_SAMPLE` row; a reading without its time, CPU or memory is no row.
+pub(crate) fn sample_rows(run: &str, job: &str, samples: &[Value]) -> Vec<CiSample> {
+    let kb = |s: &Value, key: &str| s[key].as_f64().map(|bytes| (bytes / 1024.0).round() as i64);
+    samples
+        .iter()
+        .filter_map(|s| {
+            Some(CiSample {
+                run_id: run.to_string(),
+                job: job.to_string(),
+                t: s["t"].as_i64()?,
+                cpu: num(s, "cpu")?,
+                mem_used_mb: num(s, "memUsedMb")?,
+                mem_total_mb: num(s, "memTotalMb"),
+                iowait_pct: num(s, "iowaitPct"),
+                load1: num(s, "load1"),
+                swap_used_mb: num(s, "swapUsedMb"),
+                psi_cpu: num(s, "psiCpu"),
+                psi_mem: num(s, "psiMem"),
+                psi_io: num(s, "psiIo"),
+                procs_running: s["procsRunning"].as_i64(),
+                read_kb: kb(s, "readBytes"),
+                write_kb: kb(s, "writeBytes"),
+            })
+        })
+        .collect()
+}
+
 /// What each step saw of the machine: the job's samples (a sample at `t` covers the seconds since the sample before it, the first the median gap) laid over the step's interval. A step with no sample
-/// over it has no row. The job's samples are the file `stats_key` names.
+/// over it has no row. `samples` are keyed by the job they belong to (`job_of`).
 pub(crate) fn step_resources(steps: &[StepRow], samples: &[(String, Vec<Value>)]) -> Vec<StepResources> {
     let mut out = Vec::new();
     for step in steps {
         let (Some(from), Some(to)) = (step.started, step.completed) else { continue };
-        let Some((_, job_samples)) = samples.iter().find(|(name, _)| *name == stats_key(&step.job)) else { continue };
+        let Some((_, job_samples)) = samples.iter().find(|(name, _)| *name == step.job) else { continue };
         let dt = interval(job_samples);
         let (mut covered, mut idle, mut saturated, mut wait) = (0.0, 0.0, 0.0, 0.0);
         let mut previous: Option<i64> = None;
@@ -249,13 +289,19 @@ fn resources(rest: &[String]) -> Option<i32> {
     let workflow = var("GITHUB_WORKFLOW").unwrap_or_default();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&stats).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
     files.sort();
-    let (mut jobs, mut task_count, mut sampled) = (Vec::new(), 0, Vec::new());
+    let api_jobs = wf_bucket::ci_db::jobs_local(&run).unwrap_or_else(|why| {
+        wf_kit::wf_err!("wf: ci jobs not read: {why}");
+        Vec::new()
+    });
+    let on_runner: Vec<(&str, Option<&str>)> = api_jobs.iter().map(|j| (j.job.as_str(), j.runner.as_deref())).collect();
+    let (mut jobs, mut task_count, mut sampled, mut readings, mut joined) = (Vec::new(), 0, Vec::new(), Vec::new(), Vec::new());
     for path in files {
-        let job = path.file_stem().and_then(|n| n.to_str()).unwrap_or("job").trim_start_matches("stats-").to_string();
+        let file = path.file_stem().and_then(|n| n.to_str()).unwrap_or("job").trim_start_matches("stats-").to_string();
         let samples = samples_of(&path);
+        let (job, by) = job_of(&samples, &file, &on_runner);
         let Some(row) = job_resources(&run, &job, &workflow, &samples) else { continue };
-        let ledger = ledgers.as_ref().map(|d| d.join(format!("ci-db-{job}")).join("rows.sqlite")).filter(|p| p.is_file());
-        // the job's own ledger gets the columns: it is the file the merge later brings its task rows from
+        // the job's own ledger gets the columns: it is the file the merge later brings its task rows from, named like the sampler's file
+        let ledger = ledgers.as_ref().map(|d| d.join(format!("ci-db-{file}")).join("rows.sqlite")).filter(|p| p.is_file());
         if let Some(path) = ledger {
             match wf_bucket::ci_db::tasks_of(&path) {
                 Ok(ledger_tasks) => {
@@ -268,29 +314,32 @@ fn resources(rest: &[String]) -> Option<i32> {
                 Err(why) => wf_kit::wf_err!("wf: ci task resources of {job} not read: {why}"),
             }
         }
+        readings.extend(sample_rows(&run, &job, &samples));
+        joined.push(json!({"file": file, "job": job, "by": by}));
         jobs.push(row);
         sampled.push((job, samples));
     }
-    let (steps, api_names) = match wf_bucket::ci_db::steps_local(&run) {
-        Ok(rows) => (step_resources(&rows, &sampled), rows.iter().map(|s| (stats_key(&s.job), s.job.clone())).collect::<std::collections::BTreeMap<_, _>>()),
+    let steps = match wf_bucket::ci_db::steps_local(&run) {
+        Ok(rows) => step_resources(&rows, &sampled),
         Err(why) => {
             wf_kit::wf_err!("wf: ci steps not read: {why}");
-            (Vec::new(), std::collections::BTreeMap::new())
+            Vec::new()
         }
     };
     if let Err(why) = wf_bucket::ci_db::record_step_resources_local(&steps) {
         wf_kit::wf_err!("wf: ci step resources not recorded: {why}");
     }
-    // the job's row is the one the API's name made, which the sampler's file name only abbreviates
-    let named: Vec<JobResources> = jobs.iter().map(|r| JobResources { job: api_names.get(&r.job).cloned().unwrap_or_else(|| r.job.clone()), ..r.clone() }).collect();
-    if let Err(why) = wf_bucket::ci_db::record_job_resources_local(&named) {
+    if let Err(why) = wf_bucket::ci_db::record_job_resources_local(&jobs) {
         wf_kit::wf_err!("wf: ci job resources not recorded: {why}");
+    }
+    if let Err(why) = wf_bucket::ci_db::record_samples_local(&readings) {
+        wf_kit::wf_err!("wf: ci runner samples not recorded: {why}");
     }
     let sent = parsed.flag("send") && !jobs.is_empty();
     if sent {
         gauges(&jobs, &steps).send();
     }
-    println!("{}", json!({"ok": true, "run": run, "sent": sent, "jobs": jobs.iter().map(job_json).collect::<Vec<_>>(), "tasks": task_count, "steps": steps.len()}));
+    println!("{}", json!({"ok": true, "run": run, "sent": sent, "jobs": jobs.iter().map(job_json).collect::<Vec<_>>(), "joined": joined, "tasks": task_count, "steps": steps.len(), "samples": readings.len()}));
     Some(0)
 }
 
@@ -308,9 +357,43 @@ mod tests {
     }
 
     #[test]
+    fn given_sampler_files_when_each_is_joined_then_the_name_it_carries_wins_the_runner_comes_next_and_the_file_name_last() {
+        // Given the API's jobs: a lane shard, a called workflow's shard and a job on a known runner
+        let jobs = [("rust-flow 16/29", Some("GitHub Actions 3")), ("android-e2e-tests (1/2)", None), ("setup", Some("GitHub Actions 9"))];
+        let carrying = |job: &str, runner: &str| vec![json!({"t": 1, "cpu": 5, "job": job, "runner": runner}), json!({"t": 6, "cpu": 7})];
+        // When files that name their job, name it behind a caller, name only their runner, or name neither are joined
+        let joined = [
+            job_of(&carrying("rust-flow 16/29", "GitHub Actions 9"), "rust-flow-16", &jobs),
+            job_of(&carrying("android 1/2 / android-e2e-tests (1/2)", ""), "android-e2e-tests-1", &jobs),
+            job_of(&carrying("", "GitHub Actions 9"), "setup-x", &jobs),
+            job_of(&carrying("ci-report", ""), "report", &jobs),
+            job_of(&[json!({"t": 1, "cpu": 5})], "web-export", &jobs),
+        ];
+        // Then each is the API's job, a named job the API has not listed keeps its own name, and only the last falls back to its file
+        let names: Vec<(&str, &str)> = joined.iter().map(|(job, by)| (job.as_str(), *by)).collect();
+        assert_eq!(names, [("rust-flow 16/29", "name"), ("android-e2e-tests (1/2)", "name"), ("setup", "runner"), ("ci-report", "name"), ("web-export", "file")]);
+    }
+
+    #[test]
+    fn given_sampler_readings_when_kept_as_samples_then_each_is_one_row_with_its_disk_traffic_in_kib_and_a_partial_reading_is_none() {
+        // Given a full reading, one without pressure, and one that lost its memory
+        let readings = [
+            json!({"t": 1005, "cpu": 40, "memUsedMb": 2000, "memTotalMb": 16000, "load1": 1.5, "iowaitPct": 2, "swapUsedMb": 0, "procsRunning": 3, "readBytes": 1048576, "writeBytes": 2048, "psiCpu": 4.5, "psiMem": null, "psiIo": 1.0, "cores": 4, "runner": "r", "job": "j"}),
+            json!({"t": 1010, "cpu": 90, "memUsedMb": 2500, "psiCpu": null}),
+            json!({"t": 1015, "cpu": 90}),
+        ];
+        // When they are kept
+        let rows = sample_rows("7", "rust-flow 1/2", &readings);
+        // Then two rows name the run, the job and the second, the bytes are KiB, and a reading without a value keeps none
+        assert_eq!(rows.len(), 2);
+        assert_eq!((rows[0].run_id.as_str(), rows[0].job.as_str(), rows[0].t, rows[0].read_kb, rows[0].write_kb, rows[0].psi_mem, rows[0].procs_running), ("7", "rust-flow 1/2", 1005, Some(1024), Some(2), None, Some(3)));
+        assert_eq!((rows[1].t, rows[1].cpu, rows[1].mem_used_mb, rows[1].mem_total_mb, rows[1].read_kb), (1010, 90.0, 2500.0, None, None));
+    }
+
+    #[test]
     fn given_irregular_sample_gaps_when_a_step_is_laid_over_them_then_each_sample_covers_the_time_since_the_one_before() {
         // Given samples 5 s apart but for a 20 s stall, the first two busy and the sample after the stall idle
-        let samples = vec![("core-tests-1".to_string(), vec![sample(105, 90.0), sample(110, 90.0), sample(130, 5.0), sample(135, 5.0)])];
+        let samples = vec![("core-tests (1/3)".to_string(), vec![sample(105, 90.0), sample(110, 90.0), sample(130, 5.0), sample(135, 5.0)])];
         let step = StepRow { run: "1".into(), job: "core-tests (1/3)".into(), step_no: 1, step: "Flow tests".into(), started: Some(100), completed: Some(135), duration_s: Some(35), conclusion: None };
         // When the step is laid over them
         let rows = step_resources(&[step], &samples);

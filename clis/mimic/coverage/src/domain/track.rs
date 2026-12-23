@@ -101,7 +101,7 @@ fn verdict_of(app: App, tree: &dyn Tree, up: &dyn Upstream, src: &Sources) -> Re
 pub fn check(app: App, tree: &dyn Tree, up: &dyn Upstream, src: &Sources) -> Outcome {
     match verdict_of(app, tree, up, src) {
         Ok(v) => {
-            let next = if v["drifted"] == true { format!("wf mimic track bump --app {}, then re-record what it lists (the track-contracts workflow does: git commit --allow-empty -m \"[track {}]\")", app.name(), app.name()) } else { "nothing to do".into() };
+            let next = if v["drifted"] == true { format!("wf mimic track bump --app {}, then re-record what it lists", app.name()) } else { "nothing to do".into() };
             let mut report = json!({"schema": SCHEMA, "ok": true});
             report.as_object_mut().expect("object").extend(v.as_object().expect("object").clone());
             report["next"] = next.into();

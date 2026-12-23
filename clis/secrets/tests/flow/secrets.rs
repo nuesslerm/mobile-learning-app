@@ -929,7 +929,8 @@ fn the_vault_holds_no_github_token_key_and_no_compose_file_hands_one_to_a_contai
 
 fn b64(text: &str) -> String {
     let out = std::process::Command::new("sh").arg("-c").arg(format!("printf %s '{text}' | base64 -w0")).output().unwrap();
-    String::from_utf8(out.stdout).unwrap()
+    // macOS base64 ends its output with a newline even with -w0; GNU's does not
+    String::from_utf8(out.stdout).unwrap().trim_end().to_string()
 }
 
 #[test]

@@ -85,7 +85,7 @@ fn toolchain_ok(tool: &str, want: &str) -> Result<(), String> {
     if have == want || have.starts_with(&format!("{want}.")) {
         Ok(())
     } else {
-        Err(format!("the set pins {tool} {want} and the runner has {text:?}: set it up first (the record-references workflow does, from the same pin)"))
+        Err(format!("the set pins {tool} {want} and the runner has {text:?}: set it up first (a capture job does, from the same pin)"))
     }
 }
 

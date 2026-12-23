@@ -60,6 +60,12 @@ config.resolver.blockList = [
   new RegExp(`${sep}node_modules${sep}(@[^${sep}]+${sep})?[^${sep}]+${sep}(ios|android)${sep}.*`),
   /\/\.git\/.*/,
 ];
+// Expo watches the whole monorepo root by default; the app resolves workspace packages only from these roots (the pnpm
+// store lives in the root node_modules), so cargo output, agent scratch and docs never enter Metro's file map.
+const repoRoot = path.resolve(__dirname, '..', '..');
+config.watchFolders = ['frontend', 'libraries', 'dbs/ci-store/ts', 'dbs/perf-store/ts', 'node_modules'].map((dir) =>
+  path.join(repoRoot, dir)
+);
 config.maxWorkers = process.env.METRO_MAX_WORKERS
   ? Number(process.env.METRO_MAX_WORKERS)
   : Math.min(4, os.cpus().length);

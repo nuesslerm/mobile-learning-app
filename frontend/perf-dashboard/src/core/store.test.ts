@@ -1,3 +1,4 @@
+import { waitUntil } from "@lib/waits";
 import { describe, expect, it } from "vitest";
 import type { PerfFeed } from "./ports";
 import { createStore } from "./store";
@@ -24,9 +25,7 @@ function feedWith(batch: Sample[]): PerfFeed {
   };
 }
 
-const until = async (check: () => boolean) => {
-  for (let i = 0; i < 100 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 20));
-};
+const until = (check: () => boolean) => waitUntil("store update", { deadlineMs: 2000 }, () => check() ? true : undefined);
 
 describe("store baseline and playback", () => {
   it("given a followed run when it is saved as the baseline then the baseline keeps that run's waterfall data after a clear", async () => {

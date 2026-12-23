@@ -1,7 +1,7 @@
 //! Against the deployed service (LEETCODE_CAPTURE_BASE_URL, default http://leetcode-capture:8792): what it logs reaches BetterStack.
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_a_request_in_a_fresh_trace_when_the_deployed_service_answers_then_its_log_line_reaches_betterstack() {
     let base = std::env::var("LEETCODE_CAPTURE_BASE_URL").unwrap_or_else(|_| "http://leetcode-capture:8792".to_string());
     // The listener serves no `/`; its 404 still passes the trace layer and is logged.
@@ -14,7 +14,7 @@ fn base() -> String {
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_listener_when_a_capture_is_triggered_without_its_secret_then_it_is_refused_and_nothing_starts() {
     let client = reqwest::Client::new();
     // When a trigger arrives with no secret and with a wrong one
@@ -32,7 +32,7 @@ async fn given_the_deployed_listener_when_a_capture_is_triggered_without_its_sec
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_listener_when_anything_else_is_asked_then_it_serves_only_the_trigger() {
     // When the trigger is read, and a path that is not served is asked
     let read = reqwest::get(format!("{}/trigger", base())).await.unwrap().status().as_u16();

@@ -1,4 +1,5 @@
 pub mod arch_rules;
+pub mod build_cache;
 pub mod cargo_inputs;
 pub mod core_purity;
 pub mod db_drift;

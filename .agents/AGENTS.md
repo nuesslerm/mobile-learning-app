@@ -12,7 +12,7 @@ Loaded on demand when working under `.agents/`. The always-on rules live in `.ag
 - Claude: `.claude/settings.json`, `.claude/{skills,commands}/`, `.claude/setup.sh`, `.mcp.json`. Codex: `.codex/{config.toml,hooks.json,execpolicy/project.rules}`; it reads `.agents/skills/` natively, so skills sourced elsewhere are copied in. opencode: `opencode.json`, `.opencode/{hooks.json,commands/}`; skills from `.agents/skills/`.
 - `pnpm run sync:check` (lefthook post-land) fails on any drifted, stale or symlinked output; generated files carry a header where the format allows comments.
 - Bootstrap: `.agents/setup.sh` (tool-agnostic). Claude runs it via the SessionStart hook (`.agents/hooks/session-setup.sh`); Codex cloud: set the environment's setup script to `bash .agents/setup.sh`.
-- Skills from `skills-lock.json` restore with `pnpm run skills:install` (overwrites local edits; workflow in `.agents/commands/install-skills.md`).
+- Skills from `skills-lock.json` restore with `pnpm run skills:install` (overwrites local edits; manage skills with `npx skills add|update|remove|list`).
 
 ## Basic Memory
 

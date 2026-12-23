@@ -866,9 +866,9 @@ checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
 
 [[package]]
 name = "ci-store"
-version = "0.5.3"
+version = "0.6.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "097bb7e003b57d85114812105480e700c3cda9092ba8022a20f8c63570efe1fc"
+checksum = "817a0d63be9d2508c3431ea3d7db911e65a7059088cf4e6213f751df5ea39167"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -3115,9 +3115,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "perf-store"
-version = "0.1.1"
+version = "0.2.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "34687262b75fbfe2381ac4000f366907a15596a797d5449c1b1e0d8071f444e6"
+checksum = "2c197882797edc880786b5e8fd9037d77d84360283dff2bd800b40ea95d1beee"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -3136,6 +3136,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tiny_http",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5320,7 +5321,6 @@ dependencies = [
  "deploy",
  "fuzzer-store",
  "harness-flow",
- "knowledge",
  "perf-stream",
  "pipeline",
  "rca",
@@ -5375,6 +5375,7 @@ dependencies = [
  "hex",
  "perf-store",
  "secrets",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",

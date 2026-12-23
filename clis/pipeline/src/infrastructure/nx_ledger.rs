@@ -1,6 +1,6 @@
 //! What Nx did with each task of a run, read from the `run.json` it leaves beside its cache (`~/.nx/<workspace id>/cache/run.json`,
 //! overwritten by every `nx` invocation): the task, its input hash, whether it ran or replayed, and its milliseconds. One
-//! `wf: nx ledger {...}` line carries them into the job log, where `wf ci audit` judges which misses should have been hits.
+//! `wf: nx ledger {...}` line carries them into the job log, where the ledger records which tasks ran.
 use serde_json::{json, Value};
 use std::path::Path;
 use std::time::SystemTime;
@@ -117,8 +117,9 @@ pub fn slow_tasks(tasks: &[TaskRun]) -> Vec<(&str, f64)> {
 }
 
 /// The stage's event and gauges: `ci.nx.tasks{stage,outcome}`, `ci.nx.replay_ratio{stage}` and `ci.nx.task_s{stage,task}` for each task that ran for 2 s or more.
-fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_db::UnitSpan], tests: &[wf_bucket::ci_db::TestRow]) {
+fn report(scope: super::ci_units::RunScope<'_>, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_db::UnitSpan], tests: &[wf_bucket::ci_db::TestRow]) {
     use wf_bucket::ci_metrics::{event, Gauges, ALL};
+    let stage = scope.label();
     let (ran, hit, _) = replay_ratio(tasks);
     let (stage_ran, stage_hit) = {
         let mut totals = STAGE_TOTALS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -128,7 +129,9 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
         *total
     };
     let ratio = if stage_ran + stage_hit == 0 { 1.0 } else { stage_hit as f64 / (stage_ran + stage_hit) as f64 };
-    event("info", "nx.stage.summary", &[("stage", stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))]);
+    let mut fields = vec![(scope.label_key(), stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))];
+    fields.push(("seed_expected", (!scope.lane.has("android") && !scope.lane.has("macos")).to_string()));
+    event("info", "nx.stage.summary", &fields);
     let mut gauges = Gauges::new();
     gauges.set("ci.nx.tasks", stage, "ran", stage_ran as f64).set("ci.nx.tasks", stage, "hit", stage_hit as f64).set("ci.nx.replay_ratio", stage, ALL, ratio);
     for (task, seconds) in slow_tasks(tasks) {
@@ -140,9 +143,9 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
 }
 
 /// Prints the ledger line of the Nx run that started at `since` (nothing when it left no `run.json`); true when a test of the stage passed after failing earlier in the job.
-pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) -> bool {
+pub(crate) fn emit(since: SystemTime, scope: super::ci_units::RunScope<'_>, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) -> bool {
     let Some(home) = std::env::var_os("HOME") else {
-        return has_flaky(&crate::infrastructure::ci_tests::persist(stage, target, seen, &[]));
+        return has_flaky(&crate::infrastructure::ci_tests::persist(scope, target, seen, &[]));
     };
     let mut tasks = read_unreported(Path::new(&home), since);
     // the two stages of a core-tests job share one run.json: keep this run's own targets
@@ -151,18 +154,17 @@ pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f6
         tasks.retain(|t| own.contains(&target_of(&t.task)));
     }
     let replayed: Vec<&str> = tasks.iter().filter(|t| t.outcome == "hit").map(|t| t.task.as_str()).collect();
-    let tests = crate::infrastructure::ci_tests::persist(stage, target, seen, &replayed);
+    let tests = crate::infrastructure::ci_tests::persist(scope, target, seen, &replayed);
     let flaky = has_flaky(&tests);
     if tasks.is_empty() {
         return flaky;
     }
     let list: Vec<Value> = tasks.iter().map(|t| json!({ "task": t.task, "hash": t.hash, "outcome": t.outcome, "ms": t.ms, "passed": t.passed })).collect();
     eprintln!("wf: nx ledger {}", json!({ "tasks": list }));
-    record(stage, &tasks, cpu_seconds);
-    let units = crate::infrastructure::ci_units::spans(&std::env::var("GITHUB_RUN_ID").unwrap_or_default(), stage, &tasks);
+    record(scope.label(), &tasks, cpu_seconds);
+    let units = crate::infrastructure::ci_units::spans(&std::env::var("GITHUB_RUN_ID").unwrap_or_default(), scope, &tasks);
     crate::infrastructure::ci_units::record(&units);
-    report(stage, target, &tasks, &units, &tests);
-    why(since, "stage");
+    report(scope, target, &tasks, &units, &tests);
     flaky
 }
 
@@ -170,16 +172,15 @@ fn has_flaky(tests: &[wf_bucket::ci_db::TestRow]) -> bool {
     tests.iter().any(|t| t.outcome == crate::infrastructure::ci_tests::FLAKY)
 }
 
-/// The misses of the Nx run that started at `since`, each explained against the earlier runs of its task, and this run's inputs recorded
-/// for the next one (`wf: nx why {...}` on stderr: `wf cache nx --help` has the schema). A gate run says nothing unless something is wrong.
-pub fn why(since: SystemTime, kind: &str) {
+/// Records the local gate's cache input history and reports a failed diagnosis.
+pub fn why(since: SystemTime) {
     let Some(home) = std::env::var_os("HOME").filter(|_| wf_bucket::nx_why::enabled()) else { return };
     let tasks = wf_bucket::nx_why::run_tasks(Path::new(&home), since);
     if tasks.is_empty() {
         return;
     }
     let report = wf_bucket::nx_why::report(&crate::infrastructure::e2e_tests::repo(), &tasks, true);
-    if kind == "stage" || report["ok"] != true {
+    if report["ok"] != true {
         eprintln!("wf: nx why {report}");
     }
 }
@@ -194,7 +195,7 @@ fn cpu_share(tasks: &[TaskRun], task: &TaskRun, cpu_seconds: f64) -> f64 {
     cpu_seconds * task.ms as f64 / total as f64
 }
 
-/// Writes the tasks to the ledger from the job itself, keyed like the rows `wf ci audit` merges later, so the ledger holds every run's tasks
+/// Writes the tasks to the ledger from the job itself, keyed like the rows the ledger merges later, so the ledger holds every run's tasks
 /// whether or not GitHub keeps the job's log (it has not, since 31 Oct 00:19 UTC).
 fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
     let var = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
@@ -207,8 +208,9 @@ fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
     let restored = wf_bucket::nx_store::restored();
     let (stage_key, restored_key) = (var(wf_bucket::nx_store::STAGE_ENV), var(wf_bucket::nx_store::KEY_ENV));
     let (workflow, gh_job, attempt) = (var("GITHUB_WORKFLOW"), var("GITHUB_JOB"), var("GITHUB_RUN_ATTEMPT"));
-    // A CI job writes to its own local database and the report job merges it into the sealed one: a job's token cannot push the state ref (the push was refused
-    // five times per stage, 403, and cost seconds each time), and the sealed database never held these rows.
+    // the job's display name (`rust-flow 16/29`): `gh_job` is the lane the costs group by, this is the shard that ran the task
+    let shard = var("WF_CI_JOB_NAME");
+    // A CI job writes to its own local database and the report job merges it and sends it to the shared database: a job holds no database credential.
     let local: Vec<wf_bucket::ci_db::LedgerTask> = rows
         .iter()
         .zip(tasks)
@@ -232,6 +234,7 @@ fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
             restored_key: restored_key.clone(),
             dir_has_hash: restored.as_ref().and_then(|r| r.has_dir(&o.hash)),
             db_has_hash: restored.as_ref().and_then(|r| r.has_db(&o.hash)),
+            shard: shard.clone(),
         })
         .collect();
     match wf_bucket::ci_db::record_tasks_local(&local) {
@@ -242,7 +245,7 @@ fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
             return;
         }
     }
-    if let Err(reason) = crate::infrastructure::ci_ledger::open().and_then(|ledger| ledger.record_tasks(&rows)) {
+    if let Some(Err(reason)) = crate::infrastructure::ci_ledger::open().map(|ledger| ledger.record_tasks(&rows)) {
         wf_kit::wf_err!("wf: nx ledger not recorded: {reason}");
     }
 }

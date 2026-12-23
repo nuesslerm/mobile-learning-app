@@ -36,10 +36,9 @@ runs:
           echo "::warning::the vault gave no BetterStack pair, so this export has no forwarder"
           unset EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
         fi
-        wf test prepare --web | tee "$RUNNER_TEMP/export.json"
+        wf cache nx -- wf test prepare --web | tee "$RUNNER_TEMP/export.json"
         {
           echo "### Web export"
-          jq -r '"\(if .reused then "Kept" else "Built" end) the export of inputs `\(.inputs)` (commit `\(.sha[:9])`), build \(.buildS) s, flags `\(.flags)`; baked: \(.baked | keys | join(", "))"' "$RUNNER_TEMP/export.json"
+          jq -r '"Prepared the export of inputs `\(.inputs)` (commit `\(.sha[:9])`) in \(.buildS) s, flags `\(.flags)`; baked: \(.baked | keys | join(", "))"' "$RUNNER_TEMP/export.json"
           jq -r '"Memory of the build: largest process \(.memory.peakRssMb // "-") MB, VM MemAvailable low \(.memory.vmMemAvailableMinMb // "-") MB"' "$RUNNER_TEMP/export.json"
-          echo "Metro transform cache on this runner: $(du -sm frontend/mla-tamagui/node_modules/.cache/app-build/metro 2>/dev/null | cut -f1) MB"
         } >> "$GITHUB_STEP_SUMMARY"

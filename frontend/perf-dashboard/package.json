@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build --outDir \"$PWD/dist\" --emptyOutDir",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "lint": "oxlint -c ../.oxlintrc.json --deny-warnings"
@@ -15,7 +15,8 @@
     "@lib/tracing": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-native-web": "~0.21.4"
+    "react-native-web": "~0.21.4",
+    "@lib/waits": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "catalog:",

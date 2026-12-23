@@ -2,7 +2,7 @@
 
 This root manages the existing `rg-build-cache` resource group, the private cache containers in `mybuildcache2026`, the soft-delete and expiration rules, and the Azure identities and permissions used by local Nx and GitHub Actions. The Azure root has its own state. The OCI Terraform root manages a separate deployment.
 
-CI uses `nx-cache` for Nx and `sccache-cache` for Azure compiler objects (the former `sccache-integration-pilot` container was deleted on 2026-12-05 without migration; Azure keeps it soft-deleted for 7 days). The Nx GitHub identity can create blobs only under the hosted Linux and macOS prefixes. Cache contents and Azure credentials are outside Terraform's configuration.
+The legacy Azure-only driver uses `nx-cache`; the shared blob driver uses kind-prefixed objects in `sccache-cache` for Nx and compiler outputs (the former `sccache-integration-pilot` container was deleted on 2026-12-05 without migration; Azure keeps it soft-deleted for 7 days). The Nx GitHub identity can create blobs only under the hosted Linux and macOS prefixes. Cache contents and Azure credentials are outside Terraform's configuration. Shared-cache retention reads `clis/blob-cache/data/budget.json`: Nx/Metro 14 days, pnpm 60 days, compiler outputs 7 days and probes 1 day. The legacy hex-prefixed compiler objects retain their 7-day expiry; generation metadata has no expiry.
 
 ## Adopt the existing Azure resources
 

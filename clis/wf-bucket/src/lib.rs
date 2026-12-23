@@ -14,6 +14,6 @@ pub fn bucket_run(args: &[String]) -> Option<i32> {
     serve::run(args).or_else(|| state_verb::run(args))
 }
 
-pub use domain::{ci_metric_catalog, job_name};
+pub use domain::{ci_metric_catalog, job_name, runners_page};
 
-pub use infrastructure::{artifacts, cache, cache_events, cache_runs, ci_db, ci_metrics, ci_pg, eas_maps, frame_history, miss_reason, nx_gate, nx_store, nx_why, pins, seal_filter, serve, state};
+pub use infrastructure::{artifacts, cache, cache_events, cache_runs, ci_db, ci_metrics, ci_store, eas_maps, frame_history, miss_reason, nx_gate, nx_store, nx_why, pins, runners_export, seal_filter, serve, state};

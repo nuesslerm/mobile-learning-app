@@ -219,23 +219,13 @@ fn seal(args: &[String]) -> Option<i32> {
 }
 
 fn share_history(path: &std::path::Path) -> Result<usize, String> {
-    use wf_bucket::{ci_db, frame_history};
-    let attempt = || {
-        let work = ci_db::Working::fetch()?;
-        let shared = frame_history::copy(&work.path, path, true)?;
-        if shared > 0 {
-            work.publish("ci db: share local frame benchmarks")?;
-        }
-        Ok(shared)
-    };
-    let mut result = attempt();
-    for _ in 0..2 {
-        if !result.as_ref().is_err_and(|error: &String| error.contains("changed while preparing the update")) {
-            break;
-        }
-        result = attempt();
+    use wf_bucket::{ci_store, frame_history};
+    let work = ci_store::pull()?;
+    let shared = frame_history::copy(&work.path, path, true)?;
+    if shared > 0 {
+        ci_store::push(&work, "ci db: shared frame history")?;
     }
-    result
+    Ok(shared)
 }
 
 fn sync_history(path: &std::path::Path) -> Result<Value, String> {

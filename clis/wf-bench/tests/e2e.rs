@@ -3,8 +3,8 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 #[allow(dead_code)]
-#[path = "lab/mod.rs"]
+#[path = "flow/support/lab.rs"]
 mod lab;
 
-#[path = "e2e/bench.rs"]
+#[path = "e2e_units/testing/bench.rs"]
 mod bench;

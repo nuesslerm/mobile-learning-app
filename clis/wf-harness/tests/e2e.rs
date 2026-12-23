@@ -4,5 +4,35 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "e2e/browser.rs"]
-mod browser;
+#[path = "e2e_support/browser.rs"]
+mod browser_support;
+
+#[path = "e2e_units/testing/recording_validation.rs"]
+mod recording_validation;
+
+#[path = "e2e_units/testing/browser_observation.rs"]
+mod browser_observation;
+
+#[path = "e2e_units/testing/device_viewport.rs"]
+mod device_viewport;
+
+#[path = "e2e_units/testing/selector_actions.rs"]
+mod selector_actions;
+
+#[path = "e2e_units/testing/lua_input.rs"]
+mod lua_input;
+
+#[path = "e2e_units/testing/attached_input.rs"]
+mod attached_input;
+
+#[path = "e2e_units/testing/daemon_lifecycle.rs"]
+mod daemon_lifecycle;
+
+#[path = "e2e_units/testing/profiling.rs"]
+mod profiling;
+
+#[path = "e2e_units/testing/browser_network.rs"]
+mod browser_network;
+
+#[path = "e2e_units/testing/stroke_tracing.rs"]
+mod stroke_tracing;

@@ -23,9 +23,9 @@ fn query(local: &Path, sql: &str) -> Value {
     let dir = local.parent().unwrap();
     let sealed = dir.join("ci.sealed").display().to_string();
     let opts = RunOpts::default().env("CI_DB_KEY", KEY);
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &opts);
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &opts);
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = run_wf(&["ci", "db", "query", "--sealed-file", &sealed, sql], &opts);
+    let q = run_wf(&["ci", "db", "query", "--db-file", &sealed, sql], &opts);
     line(&q)["rows"].clone()
 }
 
@@ -228,11 +228,13 @@ fn kept_steps(dir: &Path) -> std::path::PathBuf {
 
 #[test]
 fn given_a_jobs_samples_and_its_kept_steps_when_the_resources_are_read_then_each_step_has_its_idle_and_saturated_seconds_and_the_merge_keeps_each_row_once() {
-    // Given the steps of a job kept in its database and its samples every 5 s: idle through setup and install (I/O wait 10% during the install), busy through the test step
+    // Given the steps of a job kept in its database and its samples every 5 s, the first naming the job: idle through setup and install (I/O wait 10% during the
+    // install), busy through the test step
     let dir = tempfile::tempdir().unwrap();
     let stats = dir.path().join("runner-stats");
     let t0 = 1_795_082_400;
-    let rows: Vec<String> = (1..=16).map(|i| plain_sample(t0 + i * 5, if i <= 10 { 5 } else { 95 }, if (3..=10).contains(&i) { 10 } else { 0 })).collect();
+    let mut rows: Vec<String> = (1..=16).map(|i| plain_sample(t0 + i * 5, if i <= 10 { 5 } else { 95 }, if (3..=10).contains(&i) { 10 } else { 0 })).collect();
+    rows[0] = rows[0].replace('}', r#","job":"core-tests (1/3)"}"#);
     write_stats(&stats, "core-tests-1", &rows);
     let local = kept_steps(dir.path());
     let stats_arg = stats.display().to_string();
@@ -277,6 +279,61 @@ fn given_a_job_with_no_kept_steps_or_no_samples_when_the_resources_are_read_then
     // Then the job has its row and no step row exists
     assert_eq!((r.exit_code, line(&r)["steps"].clone(), line(&r)["jobs"][0]["job"].clone()), (0, json!(0), json!("core-tests-1")), "{}{}", r.stdout, r.stderr);
     assert_eq!(query(&local, "SELECT COUNT(*) AS n FROM CI_STEP WHERE IDLE_S IS NOT NULL"), json!([{"n": 0}]));
+}
+
+/// A file of run 50567644107 as recorded: its run and jobs as the Actions API listed them (four of them), and the runner samples three of them uploaded.
+fn recorded(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/flow/fixtures/ci_run").join(name)
+}
+
+#[test]
+fn given_a_recorded_run_when_the_report_keeps_its_timings_and_then_its_resources_then_each_job_is_one_row_its_steps_carry_the_machine_and_every_reading_is_a_sample() {
+    // Given run 50567644107 as the API listed it (setup, two lane shards named `<lane> i/n`, and a lane skipped before its matrix expanded), and the samples
+    // of its three jobs: setup and rust-flow 16/29 name their job on the first line, node-checks 1/1 only its runner (a sampler from before the name)
+    let read = |name: &str| serde_json::from_str::<Value>(&std::fs::read_to_string(recorded(name)).unwrap()).unwrap();
+    let server = served(&[("/repos/o/r/actions/runs/50567644107", read("run.json")), ("/repos/o/r/actions/runs/50567644107/jobs?per_page=100&page=1", read("jobs.json"))]);
+    let dir = tempfile::tempdir().unwrap();
+    let local = dir.path().join("rows.sqlite");
+    let local_arg = local.display().to_string();
+
+    // When the report job keeps the timings, and once they are written reads the resources
+    let timings = wf(&server, &["timings", "--run", "50567644107"], &[("WF_CI_DB", &local_arg)]);
+    let resources = run_wf(&["ci", "resources", "--stats", &recorded("stats").display().to_string(), "--run", "50567644107"], &RunOpts::default().env("WF_CI_DB", &local_arg));
+
+    // Then each sampler file joined its API job, by the name it carries or else by its runner
+    assert_eq!((timings.exit_code, resources.exit_code), (0, 0), "{}{}{}{}", timings.stdout, timings.stderr, resources.stdout, resources.stderr);
+    assert_eq!(
+        line(&resources)["joined"],
+        json!([{"file": "node-checks-1", "job": "node-checks 1/1", "by": "runner"}, {"file": "rust-flow-16", "job": "rust-flow 16/29", "by": "name"}, {"file": "setup", "job": "setup", "by": "name"}])
+    );
+    // And CI_JOB holds one row per job, its kind the lane, the skipped lane under its name and never its expression, the samplers' columns on the API's row
+    assert_eq!(
+        query(&local, "SELECT JOB AS job, KIND AS kind, COUNT(*) AS n, MIN(SHA) AS sha, MAX(SAMPLES) AS samples FROM CI_JOB GROUP BY JOB ORDER BY JOB"),
+        json!([
+            {"job": "integration", "kind": "integration", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": null},
+            {"job": "node-checks 1/1", "kind": "node-checks", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": 44},
+            {"job": "rust-flow 16/29", "kind": "rust-flow", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": 16},
+            {"job": "setup", "kind": "setup", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": 18}
+        ])
+    );
+    // And every step the samples cover has its idle and saturated seconds: the shard's setup mostly idle, its test step busy
+    assert_eq!(
+        query(&local, "SELECT STEP_NO AS step_no, IDLE_S AS idle_s, SATURATED_S AS saturated_s FROM CI_STEP WHERE JOB = 'rust-flow 16/29' AND IDLE_S IS NOT NULL ORDER BY STEP_NO"),
+        json!([{"step_no": 3, "idle_s": 20.0, "saturated_s": 0.0}, {"step_no": 6, "idle_s": 0.0, "saturated_s": 0.0}, {"step_no": 7, "idle_s": 22.0, "saturated_s": 0.0}, {"step_no": 8, "idle_s": 3.0, "saturated_s": 5.0}])
+    );
+    assert_eq!(
+        query(&local, "SELECT JOB AS job, COUNT(*) AS n FROM CI_STEP WHERE IDLE_S IS NOT NULL AND SATURATED_S IS NOT NULL GROUP BY JOB ORDER BY JOB"),
+        json!([{"job": "node-checks 1/1", "n": 6}, {"job": "rust-flow 16/29", "n": 4}, {"job": "setup", "n": 9}])
+    );
+    // And CI_SAMPLE has every reading under the API's job name, its disk traffic in KiB
+    assert_eq!(
+        query(&local, "SELECT JOB AS job, COUNT(*) AS n, MIN(T) AS first_t, SUM(READ_KB) AS read_kb, SUM(WRITE_KB) AS write_kb FROM CI_SAMPLE WHERE RUN_ID = '50567644107' GROUP BY JOB ORDER BY JOB"),
+        json!([
+            {"job": "node-checks 1/1", "n": 44, "first_t": 1797732054, "read_kb": 760008, "write_kb": 7770040},
+            {"job": "rust-flow 16/29", "n": 16, "first_t": 1797732054, "read_kb": 587436, "write_kb": 6781796},
+            {"job": "setup", "n": 18, "first_t": 1797731933, "read_kb": 92520, "write_kb": 2984960}
+        ])
+    );
 }
 
 #[test]

@@ -859,7 +859,7 @@ fn load_skills(root: &str, entries: &[String]) -> Res<Vec<Skill>> {
     Ok(out)
 }
 
-pub const FIRST_PARTY_TRUSTED_SERVERS: &[&str] = &["Claude_Code_Remote", "github", "ccd_session", "Claude_Docs"];
+pub const FIRST_PARTY_TRUSTED_SERVERS: &[&str] = &["Claude_Code_Remote", "github", "ccd_session", "Claude_Docs", "claude_ai_Figma"];
 
 /// Servers with full trust: declared for Claude in `mcps.json`, plus the first-party list.
 pub fn trusted_mcp_servers(mcps: &Map<String, Value>) -> Vec<String> {

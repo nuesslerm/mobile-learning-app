@@ -786,7 +786,23 @@
       0.59
     ],
     "crate-deploy:cargo-flow": [
-      286.5,
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_cases_1": [
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_cases_2": [
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_cases_3": [
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_tail": [
+      45.0,
       0.58
     ],
     "crate-deploy:cargo-unit": [
@@ -1213,8 +1229,12 @@
       63.1,
       0.56
     ],
-    "crate-orca-serve:replay-orca-core": [
-      157.1,
+    "crate-orca-serve:replay-orca-core:1": [
+      78.5,
+      0.58
+    ],
+    "crate-orca-serve:replay-orca-core:2": [
+      78.5,
       0.58
     ],
     "crate-orca-serve:replay-orca-map-accounts": [
@@ -1237,8 +1257,12 @@
       30.0,
       0.59
     ],
-    "crate-orca-serve:replay-orca-map-mobile": [
-      82.8,
+    "crate-orca-serve:replay-orca-map-mobile:1": [
+      41.4,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-mobile:2": [
+      41.4,
       0.59
     ],
     "crate-orca-serve:replay-orca-map-schedules": [
@@ -1294,12 +1318,36 @@
       0.48
     ],
     "crate-pipeline:cargo-contract-nx_cache": [
-      461.5,
+      116.0,
       0.62
     ],
     "crate-pipeline:cargo-contract-nx_crates": [
       203.8,
       0.51
+    ],
+    "crate-pipeline:cargo-contract-nx_e2e_1": [
+      50.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_e2e_2": [
+      50.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_e2e_3": [
+      70.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_rerun_1": [
+      45.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_rerun_2": [
+      45.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_rerun_3": [
+      45.0,
+      0.62
     ],
     "crate-pipeline:cargo-flow": [
       102.4,
@@ -1458,7 +1506,11 @@
       0.49
     ],
     "crate-t3-serve:cargo-integration": [
-      301.0,
+      35.0,
+      0.61
+    ],
+    "crate-t3-serve:cargo-integration-native_reconnect": [
+      176.0,
       0.61
     ],
     "crate-t3-serve:replay-t3-core-attachments": [
@@ -1473,12 +1525,24 @@
       278.8,
       1.0
     ],
-    "crate-t3-serve:replay-t3-core-core_http": [
-      199.2,
+    "crate-t3-serve:replay-t3-core-core_http:1": [
+      99.6,
       0.8
     ],
-    "crate-t3-serve:replay-t3-core-core_orchestration": [
-      402.6,
+    "crate-t3-serve:replay-t3-core-core_http:2": [
+      99.6,
+      0.8
+    ],
+    "crate-t3-serve:replay-t3-core-core_orchestration:1": [
+      134.2,
+      0.8
+    ],
+    "crate-t3-serve:replay-t3-core-core_orchestration:2": [
+      134.2,
+      0.8
+    ],
+    "crate-t3-serve:replay-t3-core-core_orchestration:3": [
+      134.2,
       0.8
     ],
     "crate-t3-serve:replay-t3-core-core_server": [
@@ -1489,8 +1553,12 @@
       55.5,
       0.58
     ],
-    "crate-t3-serve:replay-t3-core-pull_requests": [
-      318.8,
+    "crate-t3-serve:replay-t3-core-pull_requests:1": [
+      159.4,
+      0.59
+    ],
+    "crate-t3-serve:replay-t3-core-pull_requests:2": [
+      159.4,
       0.59
     ],
     "crate-t3-serve:replay-t3-core-schedules": [
@@ -1997,21 +2065,57 @@
       5.2,
       0.19
     ],
-    "mla-tamagui:test:flow": [
-      457.6,
-      0.39
-    ],
-    "mla-tamagui:test:flow:orca": [
-      254.5,
+    "mla-tamagui:test:flow:orca:1": [
+      109.8,
       0.53
     ],
-    "mla-tamagui:test:flow:rn": [
-      242.2,
+    "mla-tamagui:test:flow:orca:2": [
+      109.8,
+      0.53
+    ],
+    "mla-tamagui:test:flow:orca:3": [
+      109.8,
+      0.53
+    ],
+    "mla-tamagui:test:flow:rn:1": [
+      105.7,
       0.5
     ],
-    "mla-tamagui:test:flow:shadcn": [
-      251.7,
+    "mla-tamagui:test:flow:rn:2": [
+      105.7,
+      0.5
+    ],
+    "mla-tamagui:test:flow:rn:3": [
+      105.7,
+      0.5
+    ],
+    "mla-tamagui:test:flow:shadcn:1": [
+      108.9,
       0.67
+    ],
+    "mla-tamagui:test:flow:shadcn:2": [
+      108.9,
+      0.67
+    ],
+    "mla-tamagui:test:flow:shadcn:3": [
+      108.9,
+      0.67
+    ],
+    "mla-tamagui:test:flow:tamagui:1": [
+      139.4,
+      0.39
+    ],
+    "mla-tamagui:test:flow:tamagui:2": [
+      139.4,
+      0.39
+    ],
+    "mla-tamagui:test:flow:tamagui:3": [
+      139.4,
+      0.39
+    ],
+    "mla-tamagui:test:flow:tamagui:4": [
+      139.4,
+      0.39
     ],
     "mla-tamagui:test:layer-coverage": [
       14.2,
@@ -2026,13 +2130,13 @@
       0.3
     ]
   },
-  "stages": {
-    "android-e2e-tests": {
+  "lanes": {
+    "android": {
       "leetcode-native": 143.0,
       "rca-native": 79.0,
       "tamil-native": 66.0
     },
-    "browser-e2e-tests": {
+    "browser": {
       "app-routes": 17.0,
       "block-view": 21.0,
       "console-run": 38.0,
@@ -2042,7 +2146,8 @@
       "editor-settings": 19.0,
       "editor-typing": 135.0,
       "js-local-run": 38.0,
-      "local-run": 63.0,
+      "local-run--part-custom": 32.0,
+      "local-run--part-run": 32.0,
       "run-error-line": 21.0,
       "sidebar-navigation": 23.0,
       "skin-gallery": 867.0,
@@ -2051,79 +2156,18 @@
       "tamil-flash-cards": 7.0,
       "tamil-writing": 108.0
     },
-    "cli-e2e-tests": {
-      "crate-harness-flow": 43.0,
+    "cli-e2e": {
+      "crate-harness-flow/goldens": 43.0,
       "crate-rca/ask": 418.0,
       "crate-rca/compare": 703.0,
       "crate-rca/compare_capabilities": 867.0,
       "crate-rca/compare_features": 792.0,
       "crate-wf": 75.0,
-      "crate-wf-bench": 52.0,
+      "crate-wf-bench/bench": 52.0,
       "crate-wf-harness": 154.0,
-      "crate-wf-login": 27.0
+      "crate-wf-login/auth": 27.0
     },
-    "flow-tests": {
-      "@app/leetcode-auth-cookie-capture": 35.0,
-      "@app/leetcode-backend": 71.0,
-      "@app/remote-chat-agent": 101.0,
-      "@backend/reporting-service": 52.0,
-      "@feature/coding-agent": 107.0,
-      "@lib/service-kit": 23.0,
-      "crate-agent-api-client": 19.0,
-      "crate-agent-config-sync": 33.0,
-      "crate-blob-cache": 49.0,
-      "crate-cdp": 18.0,
-      "crate-cli-http": 24.0,
-      "crate-conductor-serve": 26.0,
-      "crate-deploy": 265.0,
-      "crate-electron-run": 15.0,
-      "crate-exec-hosted": 8.0,
-      "crate-exec-testkit": 232.0,
-      "crate-harness-flow": 44.0,
-      "crate-knowledge": 36.0,
-      "crate-mimic-core": 34.0,
-      "crate-mimic-script-core": 20.0,
-      "crate-mimic-script-host": 17.0,
-      "crate-mimic-script-net": 23.0,
-      "crate-mimic-script-orca": 18.0,
-      "crate-orca-core": 18.0,
-      "crate-orca-crypto": 19.0,
-      "crate-orca-map-accounts": 34.0,
-      "crate-orca-map-agent": 26.0,
-      "crate-orca-map-browser": 13.0,
-      "crate-orca-map-git": 17.0,
-      "crate-orca-map-hosted": 29.0,
-      "crate-orca-map-mobile": 166.0,
-      "crate-orca-map-schedules": 26.0,
-      "crate-orca-map-state": 38.0,
-      "crate-orca-map-terminal": 24.0,
-      "crate-orca-map-workspace": 12.0,
-      "crate-orca-serve": 95.0,
-      "crate-pipeline": 99.0,
-      "crate-pipeline/nx_cache": 487.0,
-      "crate-pipeline/nx_crates": 220.0,
-      "crate-rca": 196.0,
-      "crate-rca-code": 8.0,
-      "crate-rca-core": 13.0,
-      "crate-rca-exec": 138.0,
-      "crate-rca-ladder": 13.0,
-      "crate-rca-serve": 25.0,
-      "crate-secrets": 20.0,
-      "crate-t3-serve": 149.0,
-      "crate-telemetry": 38.0,
-      "crate-wf": 100.0,
-      "crate-wf-bench": 60.0,
-      "crate-wf-bucket": 100.0,
-      "crate-wf-harness": 58.0,
-      "crate-wf-lazy": 10.0,
-      "crate-wf-lib": 75.0,
-      "crate-wf-login": 36.0,
-      "crate-wf-mimic": 128.0,
-      "crate-wf-tailnet": 20.0,
-      "mimic-drivers": 22.0,
-      "mla-tamagui": 701.0
-    },
-    "integration-tests": {
+    "integration": {
       "@app/leetcode-auth-cookie-capture": 37.0,
       "@app/leetcode-backend": 49.0,
       "@backend/reporting-service": 20.0,
@@ -2132,34 +2176,41 @@
       "crate-conductor-serve": 81.0,
       "crate-knowledge": 33.0,
       "crate-orca-serve": 320.0,
-      "crate-orca-serve/replay-orca-core": 255.0,
+      "crate-orca-serve/replay-orca-core:1": 128.0,
+      "crate-orca-serve/replay-orca-core:2": 128.0,
       "crate-orca-serve/replay-orca-map-accounts": 27.0,
       "crate-orca-serve/replay-orca-map-agent": 38.0,
       "crate-orca-serve/replay-orca-map-browser": 31.0,
       "crate-orca-serve/replay-orca-map-git": 27.0,
       "crate-orca-serve/replay-orca-map-hosted": 32.0,
-      "crate-orca-serve/replay-orca-map-mobile": 217.0,
+      "crate-orca-serve/replay-orca-map-mobile:1": 109.0,
+      "crate-orca-serve/replay-orca-map-mobile:2": 109.0,
       "crate-orca-serve/replay-orca-map-schedules": 23.0,
       "crate-orca-serve/replay-orca-map-settings": 35.0,
       "crate-orca-serve/replay-orca-map-state": 25.0,
       "crate-orca-serve/replay-orca-map-terminal": 32.0,
       "crate-orca-serve/replay-orca-map-workspace": 38.0,
-      "crate-t3-serve": 252.0,
+      "crate-t3-serve": 40.0,
+      "crate-t3-serve/native_reconnect": 176.0,
       "crate-t3-serve/replay-t3-core-attachments": 118.0,
       "crate-t3-serve/replay-t3-core-core": 752.0,
       "crate-t3-serve/replay-t3-core-core_command": 279.0,
-      "crate-t3-serve/replay-t3-core-core_http": 310.0,
-      "crate-t3-serve/replay-t3-core-core_orchestration": 417.0,
+      "crate-t3-serve/replay-t3-core-core_http:1": 155.0,
+      "crate-t3-serve/replay-t3-core-core_http:2": 155.0,
+      "crate-t3-serve/replay-t3-core-core_orchestration:1": 139.0,
+      "crate-t3-serve/replay-t3-core-core_orchestration:2": 139.0,
+      "crate-t3-serve/replay-t3-core-core_orchestration:3": 139.0,
       "crate-t3-serve/replay-t3-core-core_server": 131.0,
       "crate-t3-serve/replay-t3-core-preview": 59.0,
-      "crate-t3-serve/replay-t3-core-pull_requests": 204.0,
+      "crate-t3-serve/replay-t3-core-pull_requests:1": 102.0,
+      "crate-t3-serve/replay-t3-core-pull_requests:2": 102.0,
       "crate-t3-serve/replay-t3-core-schedules": 41.0,
       "crate-t3-serve/replay-t3-core-terminal": 42.0,
       "crate-t3-serve/replay-t3-core-vcs": 72.0,
       "crate-t3-serve/replay-t3-core-workspace": 72.0,
       "crate-t3-store": 23.0
     },
-    "typecheck-lint-unit-tests": {
+    "node-checks": {
       "@app/leetcode-backend": 5.0,
       "@app/remote-chat-agent": 56.0,
       "@app/remote-chat-agent-contracts": 6.0,
@@ -2195,6 +2246,42 @@
       "@tooling/browser-harness": 5.0,
       "@tooling/ci-dashboard": 6.0,
       "@tooling/device-frame-ui": 5.0,
+      "expo-hello-world-app-2-workspace": 5.0,
+      "feature-about": 5.0,
+      "feature-appearance": 5.0,
+      "feature-dashboards": 7.0,
+      "feature-leetcode": 39.0,
+      "feature-notifications": 5.0,
+      "feature-profile": 5.0,
+      "feature-storage": 6.0,
+      "feature-tamil-writing": 10.0,
+      "mimic-drivers": 5.0,
+      "mla-tamagui": 20.0
+    },
+    "node-flow": {
+      "@app/leetcode-auth-cookie-capture": 35.0,
+      "@app/leetcode-backend": 71.0,
+      "@app/remote-chat-agent/test:flow": 122.0,
+      "@app/remote-chat-agent/test:unit": 93.0,
+      "@backend/reporting-service": 52.0,
+      "@feature/coding-agent": 107.0,
+      "@lib/service-kit": 23.0,
+      "mimic-drivers": 22.0,
+      "mla-tamagui/test:flow:orca:1": 110.0,
+      "mla-tamagui/test:flow:orca:2": 110.0,
+      "mla-tamagui/test:flow:orca:3": 110.0,
+      "mla-tamagui/test:flow:rn:1": 106.0,
+      "mla-tamagui/test:flow:rn:2": 106.0,
+      "mla-tamagui/test:flow:rn:3": 106.0,
+      "mla-tamagui/test:flow:shadcn:1": 109.0,
+      "mla-tamagui/test:flow:shadcn:2": 109.0,
+      "mla-tamagui/test:flow:shadcn:3": 109.0,
+      "mla-tamagui/test:flow:tamagui:1": 139.0,
+      "mla-tamagui/test:flow:tamagui:2": 139.0,
+      "mla-tamagui/test:flow:tamagui:3": 139.0,
+      "mla-tamagui/test:flow:tamagui:4": 139.0
+    },
+    "rust-checks": {
       "crate-agent-api-accounts": 5.0,
       "crate-agent-api-agent": 10.0,
       "crate-agent-api-attachments": 10.0,
@@ -2288,18 +2375,70 @@
       "crate-wf-login": 48.0,
       "crate-wf-mimic": 133.0,
       "crate-wf-tailnet": 97.0,
-      "crate-wf-testkit": 60.0,
-      "expo-hello-world-app-2-workspace": 5.0,
-      "feature-about": 5.0,
-      "feature-appearance": 5.0,
-      "feature-dashboards": 7.0,
-      "feature-leetcode": 39.0,
-      "feature-notifications": 5.0,
-      "feature-profile": 5.0,
-      "feature-storage": 6.0,
-      "feature-tamil-writing": 10.0,
-      "mimic-drivers": 5.0,
-      "mla-tamagui": 20.0
+      "crate-wf-testkit": 60.0
+    },
+    "rust-flow": {
+      "crate-agent-api-client": 19.0,
+      "crate-agent-config-sync": 33.0,
+      "crate-blob-cache": 49.0,
+      "crate-cdp": 18.0,
+      "crate-cli-http": 24.0,
+      "crate-conductor-serve": 26.0,
+      "crate-deploy": 55.0,
+      "crate-deploy/legs_cases_1": 55.0,
+      "crate-deploy/legs_cases_2": 55.0,
+      "crate-deploy/legs_cases_3": 55.0,
+      "crate-deploy/legs_tail": 45.0,
+      "crate-electron-run": 15.0,
+      "crate-exec-hosted": 8.0,
+      "crate-exec-testkit": 232.0,
+      "crate-harness-flow": 44.0,
+      "crate-knowledge": 36.0,
+      "crate-mimic-core": 34.0,
+      "crate-mimic-script-core": 20.0,
+      "crate-mimic-script-host": 17.0,
+      "crate-mimic-script-net": 23.0,
+      "crate-mimic-script-orca": 18.0,
+      "crate-orca-core": 18.0,
+      "crate-orca-crypto": 19.0,
+      "crate-orca-map-accounts": 34.0,
+      "crate-orca-map-agent": 26.0,
+      "crate-orca-map-browser": 13.0,
+      "crate-orca-map-git": 17.0,
+      "crate-orca-map-hosted": 29.0,
+      "crate-orca-map-mobile": 166.0,
+      "crate-orca-map-schedules": 26.0,
+      "crate-orca-map-state": 38.0,
+      "crate-orca-map-terminal": 24.0,
+      "crate-orca-map-workspace": 12.0,
+      "crate-orca-serve": 95.0,
+      "crate-pipeline": 99.0,
+      "crate-pipeline/nx_cache": 116.0,
+      "crate-pipeline/nx_crates": 220.0,
+      "crate-pipeline/nx_e2e_1": 50.0,
+      "crate-pipeline/nx_e2e_2": 50.0,
+      "crate-pipeline/nx_e2e_3": 70.0,
+      "crate-pipeline/nx_rerun_1": 45.0,
+      "crate-pipeline/nx_rerun_2": 45.0,
+      "crate-pipeline/nx_rerun_3": 45.0,
+      "crate-rca": 196.0,
+      "crate-rca-code": 8.0,
+      "crate-rca-core": 13.0,
+      "crate-rca-exec": 138.0,
+      "crate-rca-ladder": 13.0,
+      "crate-rca-serve": 25.0,
+      "crate-secrets": 20.0,
+      "crate-t3-serve": 149.0,
+      "crate-telemetry": 38.0,
+      "crate-wf": 100.0,
+      "crate-wf-bench": 60.0,
+      "crate-wf-bucket": 100.0,
+      "crate-wf-harness": 58.0,
+      "crate-wf-lazy": 10.0,
+      "crate-wf-lib": 75.0,
+      "crate-wf-login": 36.0,
+      "crate-wf-mimic": 128.0,
+      "crate-wf-tailnet": 20.0
     }
   }
 }

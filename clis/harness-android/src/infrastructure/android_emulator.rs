@@ -25,8 +25,10 @@ fi\n";
 pub fn up_script(w: u32, h: u32, dpi: u32, expo_go: bool) -> String {
     let apps = if expo_go {
         format!(
-            "apk=\"${{RUNNER_TEMP:-/tmp}}/expo-go.apk\"\n\
-[ -s \"$apk\" ] || curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o \"$apk\" '{EXPO_GO_URL}'\n\
+            "echo 'Preparing Expo Go APK'\n\
+apk=\"${{RUNNER_TEMP:-/tmp}}/expo-go.apk\"\n\
+[ -s \"$apk\" ] || curl -fsSL --connect-timeout 15 --max-time 120 --retry 3 --retry-max-time 180 --retry-all-errors --retry-delay 5 -o \"$apk\" '{EXPO_GO_URL}'\n\
+echo 'Installing Expo Go on the booted emulator'\n\
 adb -s {SERIAL} install -r \"$apk\" >/dev/null && echo 'Expo Go installed'\n"
         )
     } else {
@@ -82,12 +84,14 @@ echo '{SERIAL} down'\n"
 pub fn run_local(verb: &str, script: &str) -> Result<(), String> {
     let path = std::env::temp_dir().join(format!("wf-android-emulator-{verb}-{}.sh", std::process::id()));
     std::fs::write(&path, script).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-    let status = waits::status(Command::new("bash").arg(&path).stdout(Stdio::inherit()), std::time::Duration::from_secs(120));
+    // Boot alone permits 15 minutes; the start deadline also covers SDK download and Expo Go installation.
+    let deadline = if verb == "start-device" { 1200 } else { 120 };
+    let status = waits::status(Command::new("bash").arg(&path).stdout(Stdio::inherit()), std::time::Duration::from_secs(deadline));
     let _ = std::fs::remove_file(&path);
     match status {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(format!("the {verb} script exited {} (its output is above, on stderr)", s.code().unwrap_or(1))),
-        Err(e) => Err(format!("the {verb} script did not run: {e}")),
+        Err(e) => Err(format!("the {verb} script did not finish: {e}")),
     }
 }
 

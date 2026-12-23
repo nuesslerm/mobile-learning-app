@@ -1,7 +1,7 @@
 Usage: wf ci cache-health [options]
 
 Judge what the cache layers said about themselves in this CI run's job logs (the
-`ci-cache` events and the `wf: build cache {...}` lines) and exit 1 when one of
+`cache.session.finished` JSON records and historical cache events) and exit 1 when one of
 these happened, so the report job that runs it goes red:
 
   degraded          a layer went cold: the store was unreachable, its link

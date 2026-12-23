@@ -34,13 +34,13 @@
         "{workspaceRoot}/frontend/mla-tamagui/app/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/features/shell/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/lib/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cjs",
+        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cts",
         "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.json",
-        "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cjs",
+        "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cts",
         "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json"
       ],
       "options": {
-        "command": "depcruise app lib features/profile --config .dependency-cruiser.cjs --ignore-known",
+        "command": "depcruise app lib features/profile --config .dependency-cruiser.cts --ignore-known",
         "cwd": "frontend/mla-tamagui"
       }
     },
@@ -67,6 +67,11 @@
       "options": {
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/profile/domain",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:domain"
+        ]
       }
     },
     "test:unit:domain": {
@@ -80,6 +85,11 @@
       "options": {
         "command": "vitest run --passWithNoTests features/profile/domain/",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:domain"
+        ]
       }
     },
     "lint:data": {
@@ -93,6 +103,11 @@
       "options": {
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/profile/data",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:data"
+        ]
       }
     },
     "test:unit:data": {
@@ -100,14 +115,19 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/data/**/*",
-        "{projectRoot}/domain/**/*",
         "{projectRoot}/testing/**/*",
+        "{projectRoot}/domain/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
         "command": "vitest run --passWithNoTests features/profile/data/",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:data"
+        ]
       }
     },
     "lint:state": {
@@ -121,6 +141,11 @@
       "options": {
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/profile/state",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:state"
+        ]
       }
     },
     "test:unit:state": {
@@ -135,6 +160,11 @@
       "options": {
         "command": "vitest run --passWithNoTests features/profile/state/",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:state"
+        ]
       }
     },
     "lint:ui": {
@@ -148,6 +178,11 @@
       "options": {
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/profile/ui",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:ui"
+        ]
       }
     },
     "test:unit:ui": {
@@ -155,14 +190,19 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/ui/**/*",
-        "{projectRoot}/domain/**/*",
         "{projectRoot}/state/**/*",
+        "{projectRoot}/domain/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
         "command": "vitest run --passWithNoTests features/profile/ui/",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:ui"
+        ]
       }
     },
     "lint:di": {
@@ -176,6 +216,11 @@
       "options": {
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/profile/di",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:di"
+        ]
       }
     },
     "lint:routes": {
@@ -189,6 +234,11 @@
       "options": {
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/profile/routes",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:routes"
+        ]
       }
     },
     "test:unit:di": {
@@ -196,6 +246,8 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/di/**/*",
+        "{projectRoot}/data/**/*",
+        "{projectRoot}/state/**/*",
         "{projectRoot}/domain/**/*",
         "unitShared",
         "^production"
@@ -203,6 +255,11 @@
       "options": {
         "command": "vitest run --passWithNoTests features/profile/di/",
         "cwd": "frontend/mla-tamagui"
+      },
+      "metadata": {
+        "tags": [
+          "ring:di"
+        ]
       }
     }
   },
@@ -218,6 +275,12 @@
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "toolchain"
+    ],
+    "outerRings": [
+      "production",
+      "!{projectRoot}/domain/**/*",
+      "!{projectRoot}/data/**/*",
+      "!{projectRoot}/state/**/*"
     ]
   },
   "metadata": {

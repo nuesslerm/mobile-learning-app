@@ -18,7 +18,7 @@ fn bucket(status: u16) -> (MockServer, String) {
 
 /// The run's environment: both links, and the metrics double as the source gauges go to.
 fn opts(bucket_url: &str, source: &MockServer) -> RunOpts {
-    RunOpts::default().env("BUILD_CACHE_READ_PAR_URL", bucket_url).env("BUILD_CACHE_WRITE_PAR_URL", bucket_url).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", source.port))
+    RunOpts::default().env("WF_CACHE_DEFAULT", "blob").env("BUILD_CACHE_READ_PAR_URL", bucket_url).env("BUILD_CACHE_WRITE_PAR_URL", bucket_url).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", source.port))
 }
 
 fn pnpm_with_store(dir: &std::path::Path) -> std::path::PathBuf {
@@ -102,7 +102,9 @@ fn a_run_on_a_dirty_tree_says_loudly_which_paths_made_it_read_only() {
     assert!(line.contains("level=warn") && line.contains("reason=dirty") && line.contains("scratch.txt") && line.contains("changed=1"), "{line}");
 
     // And the shim's run is one event and its gauges: requests by result, and how long the shim ran
-    assert!(event(&r, "cache.run").is_some_and(|l| l.contains("kind=nx")), "{r:?}");
+    let events: Vec<_> = r.stderr.lines().filter_map(wf_bucket::cache_runs::session_from_line).collect();
+    assert_eq!(events.len(), 1, "{r:?}");
+    assert_eq!(events[0]["kind"], "nx");
     let seen = gauges(&source.requests());
     assert!(has(&seen, "ci.cache.requests", "nx", "hit").is_some() && has(&seen, "ci.cache.step_seconds", "nx", "run").is_some(), "{seen:?}");
 }
@@ -177,8 +179,9 @@ fn a_run_with_the_shared_cache_switched_off_says_so_in_a_line_and_a_warn_event()
 }
 
 fn metric_rows(db: &std::path::Path) -> Vec<(String, String, String)> {
-    let rows = wf_bucket::ci_db::Connection::open(db).unwrap().query("SELECT METRIC, SCOPE, NAME FROM CI_METRIC ORDER BY METRIC, NAME").unwrap();
-    rows.iter().map(|r| (r["metric"].as_str().unwrap().to_string(), r["scope"].as_str().unwrap().to_string(), r["name"].as_str().unwrap().to_string())).collect()
+    let mut rows: Vec<(String, String, String)> = wf_bucket::ci_db::metrics_of_run(db, "4242").unwrap().into_iter().map(|m| (m.metric, m.scope, m.name)).collect();
+    rows.sort_by(|a, b| (&a.0, &a.2).cmp(&(&b.0, &b.2)));
+    rows
 }
 
 #[test]

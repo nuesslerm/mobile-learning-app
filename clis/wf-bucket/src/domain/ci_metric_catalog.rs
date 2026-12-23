@@ -18,6 +18,8 @@ pub const CATALOG: &[Metric] = &[
     m("ci.cache.seeded", "count", "kind", "checked|present", "wf cache"),
     m("ci.cache.degraded", "flag", "kind", "reason", "wf cache"),
     m("ci.cache.step_seconds", "s", "kind", "verb", "wf cache"),
+    m("ci.cache.store_requests", "count", "store", "kind-call|hit|put|failure", "wf cache"),
+    m("ci.cache.store_bytes", "bytes", "store", "kind-read|written", "wf cache"),
     m("ci.cache.events", "count", "layer", "phase-outcome", "wf cache event"),
     m("ci.cache.problems", "count", "layer", "restore-error|restore-timeout|restore-empty|save-error|save-timeout|save-skipped-tasks-ran", "wf cache event"),
     m("ci.drift.tasks_drifted", "count", "all", "all", "wf test drift"),

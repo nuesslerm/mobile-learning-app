@@ -57,6 +57,13 @@ step_mise() {
       fetch_tgz "https://pkgs.tailscale.com/stable/tailscale_${v}_${a}.tgz" tailscale "$BIN/tailscale" &&
         fetch_tgz "https://pkgs.tailscale.com/stable/tailscale_${v}_${a}.tgz" tailscaled "$BIN/tailscaled" && continue
     fi
+    if [ "$tool" = sccache ]; then
+      # the repo-root .cargo/config.toml names sccache as rustc-wrapper: without it no cargo in the checkout runs
+      local v target
+      v=$(grep -o 'sccache"\? *= *"v[0-9][0-9.]*' mise.toml | grep -o 'v[0-9][0-9.]*') target=$(uname -m | sed s/arm64/aarch64/)
+      target=$([ "$(os)" = darwin ] && echo "$target-apple-darwin" || echo "$target-unknown-linux-musl")
+      fetch_tgz "https://github.com/mozilla/sccache/releases/download/$v/sccache-$v-$target.tar.gz" sccache "$BIN/sccache" && continue
+    fi
     warn "$tool not provisioned"
   done
 }
@@ -97,30 +104,20 @@ step_apt() {
 }
 
 # `wf` lives only in this checkout: `.agents/tmp/bin/wf` is the `wf-lazy` launcher, which rebuilds the verb's binary from this checkout on each call (cargo's freshness check), so it never goes stale and never serves another workspace.
-# A fresh Linux session cannot build (its private crate registry is tailnet-only and joining the tailnet needs wf): it gets the build CI publishes as the `wf-latest` release, still inside the checkout.
-install_published_wf() {
-  [ "$(os)" = linux ] || return 1
-  local base="https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-latest" a tmp b
-  a=$(arch); tmp=$(mktemp -d)
-  curl -fsSL -o "$tmp/wf.tgz" "$base/wf-linux-$a.tar.gz" && curl -fsSL -o "$tmp/wf.sha256" "$base/wf-linux-$a.tar.gz.sha256" || { rm -rf "$tmp"; return 1; }
-  if [ "$(sha256sum "$tmp/wf.tgz" | cut -d' ' -f1)" != "$(cut -d' ' -f1 "$tmp/wf.sha256")" ]; then warn "published wf: checksum mismatch"; rm -rf "$tmp"; return 1; fi
-  tar -xzf "$tmp/wf.tgz" -C "$tmp" || { rm -rf "$tmp"; return 1; }
-  for b in wf t3-serve rca-exec wf-mimic; do [ -f "$tmp/$b" ] && install -m 0755 "$tmp/$b" "$1/$b"; done
-  rm -rf "$tmp"
-  "$1/wf" --version >/dev/null 2>&1
-}
-
 step_wf() {
-  local dir="$REPO_ROOT/.agents/tmp/bin" b lazy
+  local dir="$REPO_ROOT/.agents/tmp/bin" target="${CARGO_TARGET_DIR:-$REPO_ROOT/clis/target}" b
+  local lazy="$target/debug/wf-lazy" bootstrap="$target/.wf-cache-bootstrap"
+  local -a build=(cargo build -q --locked --manifest-path clis/Cargo.toml --target-dir "$target" -p wf-lazy)
   mkdir -p "$dir"
   # Earlier setups put copies in the user bin, which served whichever workspace built them last.
   for b in wf t3-serve rca-exec wf-mimic; do rm -f "$BIN/$b"; done
-  lazy="${CARGO_TARGET_DIR:-$REPO_ROOT/clis/target}/debug/wf-lazy"
-  if command -v cargo >/dev/null 2>&1 && cargo build -q --locked --manifest-path clis/Cargo.toml -p wf-lazy; then
-    cmp -s "$lazy" "$dir/wf" || install -m 0755 "$lazy" "$dir/wf" || warn "could not install the wf launcher"
-  elif [ ! -x "$dir/wf" ]; then
-    install_published_wf "$dir" || warn "no wf: neither built nor published"
+  if [ -e "$bootstrap" ]; then
+    "$bootstrap" cache sccache -- "${build[@]}"
+  else
+    "${build[@]}"
   fi
+  cmp -s "$lazy" "$dir/wf" || install -m 0755 "$lazy" "$dir/wf"
+  "$dir/wf" cache --help >/dev/null
   export PATH="$dir:$PATH"
   if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
     grep -qsF "# wf checkout launcher" "$CLAUDE_ENV_FILE" || printf '# wf checkout launcher\nexport PATH="%s:$PATH"\n' "$dir" >>"$CLAUDE_ENV_FILE"
@@ -209,11 +206,8 @@ step_agent_config() {
 
 if [ "${DOCKER_BUILD:-}" != true ]; then
   step_apt; step_mise; step_pinned_tools
-  cache_config="$HOME/.config/wf/cache.json"
-  if [ -z "${RUSTC_WRAPPER+x}" ] && command -v sccache >/dev/null 2>&1 &&
-    { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
-    export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
-  fi
+  # sccache refuses incremental compiles, so the launcher's own crates are cached too
+  export CARGO_INCREMENTAL=0
   step_wf; step_rtk; step_opencode; step_cua_driver
 fi
 step_pnpm

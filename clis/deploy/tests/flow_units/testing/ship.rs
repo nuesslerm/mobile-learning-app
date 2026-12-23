@@ -1,0 +1,518 @@
+//! `wf ship`: planning what changed since each service's running commit, the status of every service, the promotion of `latest` (its `sh` script is compared byte for byte with `fixtures/deploy-scripts`), a
+//! redeploy of a tag, and an EAS Update. `git` and `pnpm` are argv-recording stubs.
+use crate::support::{repo_root, run_wf, with_stubs, RunOpts, RunResult, Ship};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use std::path::Path;
+use pipeline::copy_closure::{copy_problems, copy_sources};
+
+const ALL_APPS: [&str; 7] = ["remote-chat-agent", "leetcode-backend", "leetcode-auth-cookie-capture", "reporting-service", "t3-serve", "orca-serve", "vnc-auth-session"];
+
+const PNPM_PUBLISHES: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=frontend/mla-tamagui/dist\nmkdir -p $d/_expo/static/js/ios\n\
+    echo '[{\"id\":\"u1\",\"group\":\"g-123\",\"platform\":\"ios\"},{\"id\":\"u2\",\"group\":\"g-123\",\"platform\":\"android\"}]' > $d/eas-update.json\n\
+    echo '{\"version\":3}' > $d/_expo/static/js/ios/entry-abc.hbc.map\n\
+    echo '{\"platform\":\"all\",\"env\":[\"EXPO_PUBLIC_APP_ENV\",\"EXPO_PUBLIC_DEVICE_LAB\"],\"hosts\":[\"leetcode-backend-prod\"],\"exportS\":61.2,\"uploadS\":48.5}' > $d/eas-update-export.json\n\
+    echo \"published update abc123\"\nexit 0";
+/// The script's own default: one group for iOS alone.
+const PNPM_PUBLISHES_IOS: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=frontend/mla-tamagui/dist\nmkdir -p $d\n\
+    echo '[{\"id\":\"u1\",\"group\":\"g-ios\",\"platform\":\"ios\"}]' > $d/eas-update.json\necho '{\"platform\":\"ios\",\"exportS\":30.1,\"uploadS\":20.2}' > $d/eas-update-export.json\nexit 0";
+const PNPM_FAILS: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\necho \"eas: build failed\" >&2\nexit 3";
+/// `pnpm --filter <app> run publish:eas -- <args>` as pnpm runs it: the app's real publish script, in the app's directory; the script's `pnpm exec nx run <app>:export:eas` runs that target's command (`expo export`) through the npx double.
+const PNPM_RUNS_THE_SCRIPT: &str = "#!/bin/sh\nif [ \"$1\" = exec ]; then exec npx expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS; fi\nf=$2; shift 5\ncd frontend/$f && exec node scripts/publish-eas-update.cts \"$@\"";
+/// `npx expo export` and `npx eas-cli update`, each taking a moment, with the baked-in env the export saw.
+const NPX_EXPORTS_AND_UPLOADS: &str = "#!/bin/sh\necho \"$* | lab=$EXPO_PUBLIC_DEVICE_LAB backend=$EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL\" >> \"$0.log\"\n\
+    case \"$1\" in\n  expo) sleep 0.3; mkdir -p dist/_expo/static/js/android dist/_expo/static/js/ios; cp /dev/null dist/_expo/static/js/ios/entry-1.hbc.map; echo '{\"version\":3}' > dist/_expo/static/js/android/entry-1.hbc.map;;\n\
+    eas-cli) sleep 0.2; echo '[{\"id\":\"u1\",\"group\":\"g-all\",\"platform\":\"ios\"},{\"id\":\"u2\",\"group\":\"g-all\",\"platform\":\"android\"}]';;\nesac";
+
+struct Eas {
+    /// The run's pointer dir, containing update summaries.
+    dir: tempfile::TempDir,
+    /// u.expo.dev: the group's manifest is not served at first, then it is.
+    updates: crate::support::MockServer,
+}
+
+impl Eas {
+    fn new() -> Self {
+        let dir = tempfile::Builder::new().prefix("wf-flow-eas-pointer-").tempdir().unwrap();
+        let updates = crate::support::MockServer::start(None);
+        updates.queue(vec![crate::support::MockReply::json(404, json!({ "error": "no update" })), crate::support::MockReply::json(200, json!({}))], true);
+        Eas { dir, updates }
+    }
+
+    fn run(&self, bin: &Path, cwd: &Path, args: &[&str], token: Option<&str>, env: &[(&str, &str)]) -> (RunResult, Vec<String>) {
+        let mut full = vec!["ship", "eas"];
+        full.extend_from_slice(args);
+        let mut opts = RunOpts::default().bin_dir(bin).cwd(cwd).clean_env().env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false")
+            .env("GIT_CEILING_DIRECTORIES", &cwd.parent().unwrap().display().to_string())
+            .env("WF_EAS_POINTER_DIR", &self.dir.path().display().to_string())
+            .env("WF_EAS_UPDATES_URL", &format!("http://127.0.0.1:{}", self.updates.port));
+        if let Some(token) = token {
+            opts = opts.env("EXPO_TOKEN", token);
+        }
+        for (k, v) in env {
+            opts = opts.env(k, v);
+        }
+        let r = run_wf(&full, &opts);
+        let calls: Vec<String> = std::fs::read_to_string(bin.join("pnpm.log")).map(|t| t.lines().map(String::from).collect()).unwrap_or_default();
+        let _ = std::fs::remove_file(bin.join("pnpm.log"));
+        (r, calls)
+    }
+
+    fn stored(&self, rel: &str) -> Option<Value> {
+        std::fs::read_to_string(self.dir.path().join(rel)).ok().map(|t| serde_json::from_str(&t).unwrap_or(Value::Null))
+    }
+
+    fn files(&self) -> Vec<String> {
+        fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                if e.path().is_dir() {
+                    walk(root, &e.path(), out);
+                } else {
+                    out.push(e.path().strip_prefix(root).unwrap().to_string_lossy().into_owned());
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(self.dir.path(), self.dir.path(), &mut out);
+        out.sort();
+        out
+    }
+
+    fn clear(&self) {
+        for e in std::fs::read_dir(self.dir.path()).unwrap().flatten() {
+            let _ = if e.path().is_dir() { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
+        }
+    }
+}
+
+fn last_json(r: &RunResult) -> Value {
+    serde_json::from_str(r.stdout.lines().last().unwrap_or("")).unwrap_or_else(|_| panic!("{}{}", r.stdout, r.stderr))
+}
+
+/// The app's config as the publish reads it: the project id and runtime version the manifest is asked for with.
+fn with_app_config(cwd: &Path, app: &str) -> String {
+    let config = std::fs::read_to_string(repo_root().join("frontend/mla-tamagui/app.config.ts")).unwrap();
+    std::fs::create_dir_all(cwd.join("frontend").join(app)).unwrap();
+    std::fs::write(cwd.join("frontend").join(app).join("app.config.ts"), &config).unwrap();
+    config
+}
+
+#[test]
+fn ship_eas_publishes_the_app_as_an_eas_update_through_its_publish_script() {
+    let eas = Eas::new();
+    with_stubs(&[("pnpm", PNPM_PUBLISHES)], |ctx| {
+        let config = with_app_config(&ctx.cwd, "mla-tamagui");
+        // Given a token and every option, Then the publish script runs with them, --platform included, and the update is reported
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "feature/x", "--initial-route", "/leetcode", "--message", "try it", "--platform", "all", "--pointer"], Some("tok"), &[]);
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        assert_eq!(calls, ["--filter mla-tamagui run publish:eas -- --initial-route /leetcode --branch feature/x --message try it --platform all"]);
+        let summary = last_json(&r);
+        assert_eq!((summary["branch"].as_str(), summary["initialRoute"].as_str(), summary["group"].as_str()), (Some("feature/x"), Some("/leetcode"), Some("g-123")), "{summary}");
+        assert_eq!((summary["platform"].clone(), summary["platforms"].clone()), (json!("all"), json!(["ios", "android"])), "{summary}");
+        assert_eq!(summary["link"], "https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/g-123");
+        // and the script's export facts are in it: its times, the names it baked in and the hosts they name
+        assert_eq!((summary["timing"]["exportS"].as_f64(), summary["timing"]["uploadS"].as_f64()), (Some(61.2), Some(48.5)), "{summary}");
+        assert_eq!((summary["env"].clone(), summary["hosts"].clone()), (json!(["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_DEVICE_LAB"]), json!(["leetcode-backend-prod"])), "{summary}");
+        assert!(summary["memory"]["peakRssMb"].is_number(), "{summary}");
+        // and servedS is measured: the manifest a device asks for answered 404 once, then 200 a second later
+        let served = summary["timing"]["servedS"].as_f64().unwrap_or_else(|| panic!("no servedS: {summary}"));
+        assert!((1.0..15.0).contains(&served), "{summary}");
+        assert_eq!(summary["served"]["status"], 200, "{summary}");
+        let asked = eas.updates.requests();
+        assert_eq!(asked.len(), 2, "{asked:?}");
+        for q in &asked {
+            assert_eq!((q.method.as_str(), q.url.as_str()), ("GET", "/5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57/group/g-123"));
+            let h = |k: &str| q.headers.get(k).cloned().unwrap_or_default();
+            assert_eq!((h("expo-platform"), h("expo-protocol-version"), h("accept")), ("android".into(), "1".into(), "multipart/mixed,application/expo+json,application/json".into()));
+            assert!(config.contains(&format!("runtimeVersion: '{}'", h("expo-runtime-version"))), "the runtime version comes from app.config.ts: {:?}", h("expo-runtime-version"));
+        }
+        // The pointer artifact contains metadata alone, even when the export produced a source map.
+        assert_eq!(summary["maps"]["found"], 1, "{summary}");
+        assert!(!eas.dir.path().join("g-123/_expo").exists(), "{:?}", eas.files());
+        // and with --pointer the summary is stored twice: under the group, and as the branch's latest update, which the e2e tests read
+        for key in ["g-123/summary.json", "latest-feature-x.json"] {
+            let stored = eas.stored(key).unwrap_or_else(|| panic!("{key} is not written: {:?}", eas.files()));
+            assert_eq!((stored["group"].clone(), stored["platforms"].clone(), stored["timing"]["servedS"].as_f64()), (json!("g-123"), json!(["ios", "android"]), Some(served)), "{key}");
+            assert_eq!(stored["pointers"], Value::Null, "the file is the line before its own pointers were added: {key}");
+        }
+        let latest = eas.dir.path().join("latest-feature-x.json").display().to_string();
+        assert_eq!(summary["pointers"]["latest"], json!(latest), "{summary}");
+
+        // Given no options, Then the route is the root, the branch and message have defaults, the script picks the platform,
+        // and no branch pointer is written
+        eas.clear();
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &[], Some("tok"), &[]);
+        assert_eq!(r.exit_code, 0);
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].starts_with("--filter mla-tamagui run publish:eas -- --initial-route / --branch ") && calls[0].contains(" --message ") && !calls[0].contains("--platform"), "{}", calls[0]);
+        assert!(!eas.files().iter().any(|u| u.contains("latest-")) && last_json(&r)["pointers"]["latest"].is_null(), "{:?}", eas.files());
+
+        // Given --frontend, Then that package is published
+        let (_, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--frontend", "other-app", "--branch", "b", "--message", "m"], Some("tok"), &[]);
+        assert_eq!(calls, ["--filter other-app run publish:eas -- --initial-route / --branch b --message m"]);
+
+        // Given no token, an option ship eas does not have, or a platform EAS does not publish, Then nothing is published
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "b", "--message", "m"], None, &[]);
+        assert_eq!(r.exit_code, 1);
+        assert!(r.stderr.contains("EXPO_TOKEN is not resolvable"), "{}", r.stderr);
+        assert!(calls.is_empty());
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--bogus"], Some("tok"), &[]);
+        assert_eq!(r.exit_code, 2);
+        assert!(r.stderr.contains("unexpected argument '--bogus'"), "{}", r.stderr);
+        assert!(calls.is_empty());
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--platform", "web"], Some("tok"), &[]);
+        assert_eq!(r.exit_code, 2);
+        assert!(r.stderr.contains("--platform takes all, ios or android, not \"web\""), "{}", r.stderr);
+        assert!(calls.is_empty());
+    });
+    with_stubs(&[("pnpm", PNPM_FAILS)], |ctx| {
+        // Given the publish script fails, Then wf exits 1 with the tail of its output
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "b", "--message", "m"], Some("tok"), &[]);
+        assert_eq!(r.exit_code, 1);
+        assert!(r.stderr.contains("exit 3") && r.stderr.contains("eas: build failed"), "{}", r.stderr);
+    });
+}
+
+#[test]
+fn a_default_publish_is_asked_for_as_its_own_platform_and_leaves_the_branch_pointer_alone() {
+    let eas = Eas::new();
+    with_stubs(&[("pnpm", PNPM_PUBLISHES_IOS)], |ctx| {
+        with_app_config(&ctx.cwd, "mla-tamagui");
+        // Given the script's default publish, one group for iOS alone, on a dev checkout
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m"], Some("tok"), &[]);
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        assert!(!calls[0].contains("--platform"), "{}", calls[0]);
+        // Then the manifest is asked for as an iOS device asks (EAS has no Android update in the group)
+        let summary = last_json(&r);
+        assert_eq!((summary["platforms"].clone(), summary["served"]["platform"].clone(), summary["served"]["status"].clone()), (json!(["ios"]), json!("ios"), json!(200)), "{summary}");
+        let platforms: BTreeSet<String> = eas.updates.requests().iter().map(|q| q.headers.get("expo-platform").cloned().unwrap_or_default()).collect();
+        assert_eq!(platforms, BTreeSet::from(["ios".to_string()]));
+        // And only the group's summary is stored: latest-dev.json, which the Android job loads, still names CI's last publish
+        assert!(eas.stored("g-ios/summary.json").is_some() && eas.stored("latest-dev.json").is_none(), "{:?}", eas.files());
+        assert_eq!(summary["pointers"], json!({ "summary": eas.dir.path().join("g-ios/summary.json").display().to_string() }), "{summary}");
+    });
+}
+
+fn real_git(dir: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("/usr/bin/git").args(args).current_dir(dir).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn latest_prints_the_update_the_branch_pointer_names_and_publishes_nothing() {
+    let s = Ship::new();
+    // Given a checkout whose origin holds the state ref with CI's last publish of dev, and no EXPO_TOKEN or publish script anywhere
+    let origin = tempfile::tempdir().unwrap();
+    real_git(origin.path(), &["init", "--bare", "--quiet", "origin.git"]);
+    real_git(s.dir.path(), &["init", "--quiet"]);
+    real_git(s.dir.path(), &["remote", "add", "origin", origin.path().join("origin.git").to_str().unwrap()]);
+    let link = "https://expo.dev/accounts/a/projects/p/updates/g-ci";
+    let pointer = (json!({ "published": true, "branch": "dev", "commit": "abc1234", "group": "g-ci", "platforms": ["ios", "android"], "link": link, "env": ["EXPO_PUBLIC_DEVICE_LAB"] })).to_string();
+    let env = [("GIT_PASSTHROUGH", "1"), ("WF_EAS_POINTER_DIR", "")];
+    // When the latest update is asked for before and after CI pushed the pointer, by default and for dev by name
+    let before = s.wf(&["ship", "eas", "--latest"], &env);
+    crate::support::state_put(s.dir.path(), "eas/latest-dev.json", &pointer);
+    let by_default = s.wf(&["ship", "eas", "--latest"], &env);
+    let by_name = s.wf(&["ship", "eas", "--latest", "--branch", "dev"], &env);
+    // Then with no pointer it fails in the same JSON shape with the reason and the next step
+    let failed = last_json(&before);
+    assert_eq!(before.exit_code, 1, "{}{}", before.stdout, before.stderr);
+    assert!(failed["ok"] == json!(false) && failed["error"].as_str().is_some_and(|e| e.contains("is not in refs/wf/state yet")) && failed["next"].as_str().is_some_and(|n| n.contains("wf ship eas --initial-route")), "{failed}");
+    // and with it one JSON line carries the link to open in Expo Go with its group and commit, and nothing was built, published or stored
+    let line = json!({ "branch": "dev", "commit": "abc1234", "group": "g-ci", "platforms": ["ios", "android"], "link": link });
+    assert_eq!((by_default.exit_code, last_json(&by_default)), (0, line.clone()), "{}{}", by_default.stdout, by_default.stderr);
+    assert_eq!((by_name.exit_code, last_json(&by_name)), (0, line), "{}{}", by_name.stdout, by_name.stderr);
+
+    // When a publishing option rides along, Then it is a usage error that read nothing
+    let mixed = s.wf(&["ship", "eas", "--latest", "--pointer"], &env);
+    assert_eq!(mixed.exit_code, 2, "{}{}", mixed.stdout, mixed.stderr);
+    assert!(mixed.stderr.contains("--latest only reads the pointer"), "{}", mixed.stderr);
+}
+
+#[test]
+fn with_pointer_a_branch_pointer_that_was_not_written_fails_the_publish() {
+    let eas = Eas::new();
+    with_stubs(&[("pnpm", PNPM_PUBLISHES)], |ctx| {
+        with_app_config(&ctx.cwd, "mla-tamagui");
+        // Given a pointer dir that cannot take files (its path is a file)
+        let blocked = ctx.cwd.join("not-a-dir");
+        std::fs::write(&blocked, "x").unwrap();
+        let blocked = blocked.display().to_string();
+        // When CI publishes with --pointer
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--platform", "all", "--pointer"], Some("tok"), &[("WF_EAS_POINTER_DIR", &blocked)]);
+        // Then the update is reported, but the run fails naming the pointer, so the Android job is not handed an older update
+        assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
+        let summary = last_json(&r);
+        assert!(summary["group"] == "g-123" && summary["pointers"]["error"].is_string(), "{summary}");
+        assert!(r.stderr.contains("latest-dev.json was not written"), "{}", r.stderr);
+
+        // When the same publish runs without --pointer, Then the failed summary is reported but the publish counts as done
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--platform", "all"], Some("tok"), &[("WF_EAS_POINTER_DIR", &blocked)]);
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        assert!(last_json(&r)["pointers"]["error"].is_string(), "{}", r.stdout);
+
+        // Given no pointer dir at all, Then --pointer is a usage error that publishes nothing, and a publish without it stores nothing
+        let (r, calls) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--pointer"], Some("tok"), &[("WF_EAS_POINTER_DIR", "")]);
+        assert!(r.exit_code == 2 && r.stderr.contains("--pointer needs --pointer-dir") && calls.is_empty(), "{}{}", r.stdout, r.stderr);
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--platform", "all"], Some("tok"), &[("WF_EAS_POINTER_DIR", "")]);
+        assert!(r.exit_code == 0 && last_json(&r)["pointers"] == json!({}) && eas.files().is_empty(), "{}{}", r.stdout, r.stderr);
+
+        // Given --pointer-dir, Then it wins over the environment
+        let other = ctx.cwd.join("other-dir");
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--platform", "all", "--pointer", "--pointer-dir", &other.display().to_string()], Some("tok"), &[]);
+        assert!(r.exit_code == 0 && other.join("latest-dev.json").is_file() && eas.files().is_empty(), "{}{}", r.stdout, r.stderr);
+    });
+}
+
+#[test]
+fn an_update_eas_never_serves_is_reported_as_not_served_and_still_stored() {
+    let eas = Eas::new();
+    // Given u.expo.dev that never serves the group, and a 2 s wait for it
+    eas.updates.queue(vec![crate::support::MockReply::json(404, json!({ "error": "no update" }))], true);
+    with_stubs(&[("pnpm", PNPM_PUBLISHES)], |ctx| {
+        with_app_config(&ctx.cwd, "mla-tamagui");
+        let started = std::time::Instant::now();
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--platform", "all", "--pointer"], Some("tok"), &[("WF_EAS_SERVED_TIMEOUT_S", "2")]);
+        // Then the publish still counts, servedS is no number, and the error carries the wait and EAS's last answer
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        assert!((2.0..15.0).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
+        let summary = last_json(&r);
+        assert!(summary["timing"]["servedS"].is_null(), "{summary}");
+        let error = summary["served"]["error"].as_str().unwrap_or_default();
+        assert!(error.contains("not served within 2 s") && error.contains("HTTP 404"), "{summary}");
+        // And the summaries are stored with that error, so the pointer's reader sees it too
+        for key in ["g-123/summary.json", "latest-dev.json"] {
+            let stored = eas.stored(key).unwrap_or_else(|| panic!("{key} is not written"));
+            assert_eq!(stored["served"]["error"].as_str(), Some(error), "{key}");
+        }
+    });
+}
+
+#[test]
+fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_times_export_and_upload() {
+    let eas = Eas::new();
+    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS), ("wf", "#!/bin/sh\nexit 1\n")], |ctx| {
+        // Given the app's real publish script, with expo and eas-cli doubled
+        with_app_config(&ctx.cwd, "mla-tamagui");
+        let scripts = ctx.cwd.join("frontend/mla-tamagui/scripts");
+        std::fs::create_dir_all(&scripts).unwrap();
+        std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts/publish-eas-update.cts"), scripts.join("publish-eas-update.cts")).unwrap();
+        let (missing, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m"], Some("tok"), &[
+            ("BUOY_LICENSE_KEY", ""), ("EXPO_PUBLIC_APP_ENV", "staging"), ("EXPO_PUBLIC_BUOY", "on"),
+        ]);
+        assert_ne!(missing.exit_code, 0);
+        assert!(format!("{}{}", missing.stdout, missing.stderr).contains("BUOY_LICENSE_KEY is required"));
+        assert!(!ctx.bin_dir.join("npx.log").exists());
+        // When CI publishes one group for every platform, with the device lab's env and a backend token
+        let archive = ctx.cwd.join("sealed-maps");
+        let archive_dir = archive.display().to_string();
+        let key_hex = "2a".repeat(32);
+        let env = [
+            ("EXPO_PUBLIC_DEVICE_LAB", "1"),
+            ("BUOY_LICENSE_KEY", "fixture-buoy-key"),
+            ("EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "http://leetcode-backend-prod:8789"),
+            ("EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN", "flow-token-value"),
+            ("WF_EAS_MAPS_DIR", &archive_dir),
+            ("CI_DB_KEY", &key_hex),
+        ];
+        let (r, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m", "--platform", "all", "--pointer"], Some("tok"), &env);
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        // Then the export is iOS and Android (expo's own `all` adds web), with the env baked in, and the upload is one group for all
+        let npx: Vec<String> = std::fs::read_to_string(ctx.bin_dir.join("npx.log")).unwrap().lines().map(String::from).collect();
+        assert_eq!(npx.len(), 2, "{npx:?}");
+        assert!(npx[0].starts_with("expo export --platform ios --platform android --output-dir dist --clear --source-maps"), "{}", npx[0]);
+        assert!(npx[0].ends_with("| lab=1 backend=http://leetcode-backend-prod:8789"), "{}", npx[0]);
+        assert!(npx[1].starts_with("eas-cli update --branch dev --message m --platform all --skip-bundler --input-dir dist"), "{}", npx[1]);
+        // And the script's facts reach the summary: each phase as long as its double took, the names baked in and their hosts
+        let summary = last_json(&r);
+        assert_eq!((summary["group"].clone(), summary["platform"].clone(), summary["platforms"].clone()), (json!("g-all"), json!("all"), json!(["ios", "android"])), "{summary}");
+        let (export, upload) = (summary["timing"]["exportS"].as_f64().unwrap_or(-1.0), summary["timing"]["uploadS"].as_f64().unwrap_or(-1.0));
+        assert!((0.3..10.0).contains(&export) && (0.2..10.0).contains(&upload), "{summary}");
+        let names: Vec<&str> = summary["env"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+        for name in ["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_BUOY_KEY", "EXPO_PUBLIC_DEVICE_LAB", "EXPO_PUBLIC_INITIAL_ROUTE", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"] {
+            assert!(names.contains(&name), "{name}: {summary}");
+        }
+        assert_eq!(summary["hosts"], json!(["leetcode-backend-prod"]), "{summary}");
+        assert_eq!(summary["maps"]["stored"], 2, "{summary}");
+        for platform in ["android", "ios"] {
+            let sealed = std::fs::read(archive.join(format!("g-all/{platform}.map.sealed"))).unwrap();
+            assert!(sealed.starts_with(b"WFEASMAP1\n"));
+            assert!(!eas.dir.path().join("g-all/_expo").exists());
+        }
+        // And no value is published: the token is in neither the line nor the stored pointer
+        let stored = eas.stored("latest-dev.json").expect("the dev pointer is written");
+        assert!(!r.stdout.contains("flow-token-value") && !stored.to_string().contains("flow-token-value"), "{}", r.stdout);
+        assert!(!r.stdout.contains("fixture-buoy-key") && !stored.to_string().contains("fixture-buoy-key"), "{}", r.stdout);
+    });
+}
+
+const REGISTRY: &str = "clis/secrets/src/data/registry.json";
+const SCCACHE_HELPER: &str = "clis/deploy/docker/cargo-sccache.sh";
+
+#[test]
+fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what_it_builds() {
+    // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/, only the sccache helper:
+    // the shared libraries are registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
+    let root = repo_root();
+    let backend: &[&str] = &[SCCACHE_HELPER];
+    let images: [(&str, &[&str], &[&str]); 9] = [
+        ("backend/leetcode-auth-cookie-capture/Dockerfile", &[], backend),
+        ("backend/leetcode-backend/Dockerfile", &[], backend),
+        ("backend/remote-chat-agent/Dockerfile", &[], backend),
+        ("backend/reporting-service/Dockerfile", &[], backend),
+        ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
+        ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
+        ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY, SCCACHE_HELPER]),
+        ("infra/mla-map/Dockerfile", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
+        ("infra/rca-exec/Dockerfile", &["clis/rca-exec"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
+    ];
+    for (dockerfile, roots, extra) in images {
+        assert_eq!(copy_problems(&root, dockerfile, roots, extra).unwrap(), Vec::<String>::new(), "{dockerfile}");
+    }
+    // and no Dockerfile that copies from clis/ is missing from the list
+    let listed: BTreeSet<&str> = images.iter().map(|(d, _, _)| *d).collect();
+    let found: BTreeSet<String> = ["backend", "infra", "clis"].iter().flat_map(|top| dockerfiles_copying_clis(&root.join(top), &root)).collect();
+    assert_eq!(found.iter().map(String::as_str).collect::<BTreeSet<_>>(), listed);
+}
+
+#[test]
+fn no_image_copies_the_source_of_a_versioned_library_except_the_one_that_builds_it() {
+    // Given libraries.json and every Dockerfile, When their COPY sources are read, Then none copies a library's directory: a service takes
+    // the pinned version from the registry, so a library edit with no release cannot move its image hash
+    let root = repo_root();
+    let catalog: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("libraries.json")).unwrap()).unwrap();
+    let libraries: Vec<String> = catalog["libraries"].as_array().unwrap().iter().map(|l| l["path"].as_str().unwrap().to_string()).collect();
+    assert!(!libraries.is_empty());
+    let mut copying = Vec::new();
+    for top in ["backend", "infra", "clis"] {
+        for dockerfile in dockerfiles_under(&root.join(top), &root) {
+            if dockerfile == "infra/oracle-cloud/logger-cli/Dockerfile" {
+                continue;
+            }
+            let text = std::fs::read_to_string(root.join(&dockerfile)).unwrap();
+            for line in text.lines().filter(|l| l.starts_with("COPY ") && !l.contains("--from")) {
+                let words: Vec<&str> = line.split_whitespace().skip(1).filter(|w| !w.starts_with("--")).collect();
+                for source in &words[..words.len().saturating_sub(1)] {
+                    let source = source.trim_start_matches("./").trim_end_matches('/');
+                    if libraries.iter().any(|lib| source == lib || source.starts_with(&format!("{lib}/")) || lib.starts_with(&format!("{source}/"))) {
+                        copying.push(format!("{dockerfile}: {source}"));
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(copying, Vec::<String>::new());
+}
+
+fn dockerfiles_under(dir: &Path, root: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else { return found };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if path.is_dir() {
+            if !["node_modules", "target", ".git"].contains(&name.as_str()) {
+                found.extend(dockerfiles_under(&path, root));
+            }
+        } else if name.starts_with("Dockerfile") {
+            found.push(path.strip_prefix(root).unwrap().display().to_string());
+        }
+    }
+    found
+}
+
+fn dockerfiles_copying_clis(dir: &Path, root: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let (path, name) = (entry.path(), entry.file_name().to_string_lossy().into_owned());
+        if path.is_dir() {
+            if !["node_modules", "target", ".git"].contains(&name.as_str()) {
+                found.extend(dockerfiles_copying_clis(&path, root));
+            }
+        } else if name == "Dockerfile" && copy_sources(&std::fs::read_to_string(&path).unwrap()).iter().any(|p| p.starts_with("clis/")) {
+            found.push(path.strip_prefix(root).unwrap().to_string_lossy().into_owned());
+        }
+    }
+    found
+}
+
+#[test]
+fn a_dockerfile_that_lacks_a_crate_of_the_closure_or_copies_one_outside_it_is_reported() {
+    // Given an image building crate app, which depends on kit, which depends on base
+    let dir = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        std::fs::create_dir_all(dir.path().join(path).parent().unwrap()).unwrap();
+        std::fs::write(dir.path().join(path), text).unwrap();
+    };
+    write("svc/app/Cargo.toml", "[package]\nname = \"app\"\n[dependencies]\nkit = { path = \"../../clis/kit\" }\n");
+    write("clis/kit/Cargo.toml", "[package]\nname = \"kit\"\n[dependencies]\nbase = { path = \"../base\" }\n");
+    write("clis/base/Cargo.toml", "[package]\nname = \"base\"\n");
+    // When its Dockerfile copies kit and an unrelated crate but not base
+    write("svc/app/Dockerfile", "COPY clis/kit ./clis/kit\nCOPY clis/other ./clis/other\nCOPY --from=planner /src /src\n");
+    // Then it is told what is missing and what is extra
+    let problems = copy_problems(dir.path(), "svc/app/Dockerfile", &["svc/app"], &[]).unwrap();
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].contains("does not COPY clis/base") && problems[1].contains("copies clis/other"), "{problems:?}");
+}
+
+/// A commit on top of this repository's `HEAD` that appends a line to `file` and changes nothing else, made in a throwaway clone that
+/// shares the object store (no checkout), so the real repository gets no new objects and no ref.
+fn commit_touching(clone: &Path, file: &str) -> String {
+    let run = |args: &[&str], stdin: Option<&str>| -> String {
+        let mut cmd = std::process::Command::new("git");
+        cmd.args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(clone).stdin(if stdin.is_some() { std::process::Stdio::piped() } else { std::process::Stdio::null() }).stdout(std::process::Stdio::piped());
+        let mut child = cmd.spawn().unwrap();
+        if let Some(text) = stdin {
+            use std::io::Write;
+            child.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+        }
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "git {args:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    };
+    let original = run(&["show", &format!("HEAD:{file}")], None);
+    let blob = run(&["hash-object", "-w", "--stdin"], Some(&format!("{original}\n# a change to this file only\n")));
+    run(&["read-tree", "HEAD"], None);
+    run(&["update-index", "--cacheinfo", &format!("100644,{blob},{file}")], None);
+    let tree = run(&["write-tree"], None);
+    run(&["commit-tree", &tree, "-p", "HEAD", "-m", "a change to one file"], None)
+}
+
+#[test]
+fn a_change_to_one_compose_project_moves_the_deploy_hash_of_that_app_alone() {
+    // Given a throwaway clone of this repository at its HEAD (no checkout)
+    let clone = tempfile::tempdir().unwrap();
+    let status = std::process::Command::new("git").args(["clone", "-q", "--shared", "--no-checkout"]).arg(repo_root()).arg(clone.path()).status().unwrap();
+    assert!(status.success());
+    let hashes = |rev: &str| -> Vec<(String, String)> { ALL_APPS.iter().map(|app| (app.to_string(), pipeline::image_hash::leg_hash(Some(clone.path()), rev, app).unwrap())).collect() };
+    let before = hashes("HEAD");
+
+    // When only the compose file of remote-chat-agent changes
+    let changed = commit_touching(clone.path(), "backend/remote-chat-agent/docker-compose.prod.yml");
+    let after = hashes(&changed);
+
+    // Then remote-chat-agent's deploy hash moves and no other app's does
+    let moved: Vec<&str> = before.iter().zip(&after).filter(|(b, a)| b.1 != a.1).map(|(b, _)| b.0.as_str()).collect();
+    assert_eq!(moved, ["remote-chat-agent"]);
+}
+
+#[test]
+fn an_app_serves_the_commit_its_own_image_was_built_from_when_only_a_sidecar_image_changed() {
+    // Given a throwaway clone of this repository at its HEAD (no checkout)
+    let clone = tempfile::tempdir().unwrap();
+    let status = std::process::Command::new("git").args(["clone", "-q", "--shared", "--no-checkout"]).arg(repo_root()).arg(clone.path()).status().unwrap();
+    assert!(status.success());
+    let unchanged = |rev: &str, image: &str| pipeline::image_hash::unchanged_between(Some(clone.path()), "HEAD", rev, image);
+
+    // When only the stt image's Dockerfile changes, Then remote-chat-agent's own image is unchanged and stt's is not
+    let stt_change = commit_touching(clone.path(), "backend/remote-chat-agent/stt/Dockerfile");
+    assert_eq!((unchanged(&stt_change, "remote-chat-agent"), unchanged(&stt_change, "remote-chat-agent-stt")), (true, false));
+
+    // When the app's own Dockerfile changes, Then its own image is changed
+    let own = commit_touching(clone.path(), "backend/remote-chat-agent/Dockerfile");
+    assert!(!unchanged(&own, "remote-chat-agent"));
+
+    // And a commit the clone does not know cannot be shown unchanged
+    assert!(!unchanged("0000000000000000000000000000000000000000", "remote-chat-agent"));
+}
+

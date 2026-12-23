@@ -109,7 +109,7 @@ fn given_a_long_history_when_a_job_reads_the_pointer_then_it_gets_the_newest_bod
         let (code, out) = state(&writer, &["write", "eas/latest-dev.json", "--message", &format!("pointer {n}")], Some(&format!("{{\"group\":\"g{n}\"}}")));
         assert_eq!(code, 0, "{out}");
     }
-    let (code, big) = state(&writer, &["write", "ci/ci.sqlite.sealed", "--message", "sealed"], Some(&"x".repeat(200_000)));
+    let (code, big) = state(&writer, &["write", "ci/large.bin", "--message", "large"], Some(&"x".repeat(200_000)));
     assert_eq!(code, 0, "{big}");
 
     let (code, found) = state(&reader, &["read", "eas/latest-dev.json"], None);
@@ -177,14 +177,14 @@ fn given_a_long_history_when_a_job_writes_then_the_ref_is_one_commit_and_the_oth
         let (code, out) = state(&first, &["write", "eas/latest-dev.json", "--message", &format!("pointer {n}")], Some(&format!("{{\"group\":\"g{n}\"}}")));
         assert_eq!(code, 0, "{out}");
     }
-    let (code, out) = state(&first, &["write", "ci/ci.sqlite.sealed", "--message", "sealed"], Some(&"x".repeat(200_000)));
+    let (code, out) = state(&first, &["write", "ci/large.bin", "--message", "large"], Some(&"x".repeat(200_000)));
     assert_eq!(code, 0, "{out}");
 
     let (code, out) = state(&second, &["write", "eas/latest-e2e.json", "--message", "e2e"], Some("{\"group\":\"e1\"}"));
 
     assert_eq!(code, 0, "{out}");
     assert_eq!(git(&remote.bare(), &["rev-list", "--count", "refs/wf/state"]), "1");
-    let (_, db) = state(&second, &["read", "ci/ci.sqlite.sealed"], None);
+    let (_, db) = state(&second, &["read", "ci/large.bin"], None);
     let (_, dev) = state(&second, &["read", "eas/latest-dev.json"], None);
     assert_eq!((db["found"].clone(), dev["content"].as_str()), (serde_json::json!(true), Some("{\"group\":\"g3\"}")));
 }

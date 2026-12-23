@@ -173,9 +173,19 @@ impl Github {
             .env("NO_PROXY", "127.0.0.1")
             .env("no_proxy", "127.0.0.1");
         let opts = env.iter().fold(opts, |opts, (key, value)| opts.env(key, value));
+        // the key `UNREADABLE_KEY` stands for a history that cannot be read: its database file is not a database
+        let garbage = tempfile::tempdir().unwrap();
+        let opts = if env.contains(&("CI_DB_KEY", UNREADABLE_KEY)) {
+            std::fs::write(garbage.path().join("db.sqlite"), "this is not a database").unwrap();
+            opts.env("WF_CI_DB_FILE", &garbage.path().join("db.sqlite").display().to_string())
+        } else {
+            opts
+        };
         run_wf(&argv, &opts)
     }
 }
+
+const UNREADABLE_KEY: &str = "0808080808080808080808080808080808080808080808080808080808080808";
 
 fn job(id: u64, name: &str, conclusion: &str, done: &str, steps: Value) -> Value {
     json!({ "id": id, "name": name, "status": "completed", "conclusion": conclusion, "started_at": "2026-10-23T10:00:00Z", "completed_at": done, "html_url": format!("https://github.com/o/r/actions/runs/77/job/{id}"), "steps": steps })
@@ -288,7 +298,7 @@ fn a_failed_job_of_runner_2_338_2_shows_its_cause_not_the_runner_header() {
          2026-10-31T14:08:30.1100000Z wf test flow --all\n\
          2026-10-31T14:08:30.1200000Z ##[endgroup]\n\
          2026-10-31T14:09:10.2000000Z test deploy::ship::a_redeploy_is_sent_once ... FAILED\n\
-         2026-10-31T14:09:10.2100000Z thread 'deploy::ship::a_redeploy_is_sent_once' panicked at clis/deploy/tests/flow/ship.rs:88:9:\n\
+         2026-10-31T14:09:10.2100000Z thread 'deploy::ship::a_redeploy_is_sent_once' panicked at clis/deploy/tests/flow_units/testing/ship.rs:88:9:\n\
          2026-10-31T14:09:10.2200000Z assertion `left == right` failed: one redeploy\n\
          2026-10-31T14:09:10.2300000Z ##[error]Process completed with exit code 101.\n"
     );
@@ -303,7 +313,7 @@ fn a_failed_job_of_runner_2_338_2_shows_its_cause_not_the_runner_header() {
     let shown = last_json(&preview);
     assert_eq!((preview.exit_code, shown["failedJobs"].clone()), (0, json!(["flow-tests"])), "{}{}", preview.stdout, preview.stderr);
     let body = shown["body"].as_str().unwrap();
-    for cause in ["test deploy::ship::a_redeploy_is_sent_once ... FAILED", "panicked at clis/deploy/tests/flow/ship.rs:88:9:", "assertion `left == right` failed: one redeploy"] {
+    for cause in ["test deploy::ship::a_redeploy_is_sent_once ... FAILED", "panicked at clis/deploy/tests/flow_units/testing/ship.rs:88:9:", "assertion `left == right` failed: one redeploy"] {
         assert!(body.contains(cause), "{cause} missing from {body}");
     }
     let failure = body.split("### Jobs").next().unwrap();
@@ -546,17 +556,7 @@ fn timed_job(id: u64, name: &str, conclusion: &str, secs: i64) -> Value {
     j
 }
 
-fn ledger_line(tasks: &[(&str, &str, &str, i64)]) -> String {
-    let list: Vec<Value> = tasks.iter().map(|(task, hash, outcome, ms)| json!({ "task": task, "hash": hash, "outcome": outcome, "ms": ms, "passed": true })).collect();
-    format!("2026-10-30T10:00:00.0000000Z wf: nx ledger {}\n", json!({ "tasks": list }))
-}
-
-/// This run (77) with one job whose log is `log`, and the other runs of the workflow as `(started, updated)` seconds from BASE.
-fn audit_github(current: &Value, log: &str, others: &[(i64, i64)]) -> Github {
-    audit_github_of(std::slice::from_ref(current), log, others)
-}
-
-/// The same with several jobs; job 500's log is `log`.
+/// This run (77) with its jobs, job 500's log being `log`, and the other runs of the workflow as `(started, updated)` seconds from BASE.
 fn audit_github_of(jobs: &[Value], log: &str, others: &[(i64, i64)]) -> Github {
     let github = Github::start();
     let runs: Vec<Value> = others.iter().enumerate().map(|(i, (a, b))| json!({ "id": 900 + i, "run_started_at": iso(BASE + a), "updated_at": iso(BASE + b) })).collect();
@@ -566,437 +566,6 @@ fn audit_github_of(jobs: &[Value], log: &str, others: &[(i64, i64)]) -> Github {
         ("GET /repos/o/r/actions/jobs/500/logs", MockReply::text(200, log)),
     ]);
     github
-}
-
-struct Audit {
-    ledger: std::path::PathBuf,
-    nx: std::path::PathBuf,
-    limits: std::path::PathBuf,
-}
-
-impl Audit {
-    /// A ledger file holding `earlier` (as JSON lines), an `nx` that says `affected` changed, and the thresholds file `limits`.
-    fn new(name: &str, earlier: &[Value], affected: &str, limits: Value) -> Audit {
-        let dir = std::env::temp_dir().join(format!("ci-audit-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let (ledger, nx, limits_file) = (dir.join("ledger.jsonl"), dir.join("nx"), dir.join("limits.json"));
-        std::fs::write(&ledger, earlier.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
-        std::fs::write(&nx, format!("#!/bin/sh\nprintf '%s' '{affected}'\n")).unwrap();
-        std::process::Command::new("chmod").args(["755", nx.to_str().unwrap()]).status().unwrap();
-        std::fs::write(&limits_file, limits.to_string()).unwrap();
-        Audit { ledger, nx, limits: limits_file }
-    }
-
-    /// Audits the one run 77 (`--run`), or with `extra` whatever else the test passes.
-    fn run_with(&self, github: &Github, extra: &[&str]) -> RunResult {
-        let mut argv = vec!["ci", "audit"];
-        argv.extend_from_slice(extra);
-        run_wf(
-            &argv,
-            &ci_opts()
-                .env("GITHUB_TOKEN", TOKEN)
-                .env("GITHUB_REPOSITORY", "o/r")
-                .env("GITHUB_RUN_ID", "1")
-                .env("GITHUB_SHA", SHA)
-                .env("GITHUB_API_URL", &github.url())
-                .env("WF_CI_LOG_CACHE", &log_cache())
-                .env("WF_CI_LEDGER_FILE", self.ledger.to_str().unwrap())
-                .env("WF_NX_BIN", self.nx.to_str().unwrap())
-                .env("WF_CI_AUDIT_FILE", self.limits.to_str().unwrap())
-                .env("WF_VM_STATS_URL", "http://127.0.0.1:9")
-                .env("WF_TAILNET_SOCKS", "")
-                .env("NO_PROXY", "127.0.0.1")
-                .env("no_proxy", "127.0.0.1"),
-        )
-    }
-
-    fn run(&self, github: &Github, dry: bool) -> RunResult {
-        let mut extra = vec!["--run", "77"];
-        if dry {
-            extra.push("--dry-run");
-        }
-        self.run_with(github, &extra)
-    }
-}
-
-fn earlier_task(run: &str, ts: i64, task: &str, hash: &str, outcome: &str, ms: i64) -> Value {
-    json!({ "t": "task", "run": run, "sha": format!("sha{run}"), "ts": ts, "job": "flow-tests", "task": task, "hash": hash, "outcome": outcome, "ms": ms, "passed": true })
-}
-
-fn kinds(out: &Value) -> Vec<String> {
-    out["findings"].as_array().unwrap().iter().map(|b| b["kind"].as_str().unwrap().to_string()).collect()
-}
-
-#[test]
-fn a_task_that_ran_on_inputs_an_earlier_run_already_cached_is_named_with_its_seconds_and_the_next_step_and_fails_nothing() {
-    // Given a task that was replayed from the cache before and ran again now under the same input hash
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "h1", "ran", 90_000), earlier_task("71", now - 5000, "app:lint", "h1", "hit", 50)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "h1", "ran", 95_000)]), &[]);
-    let audit = Audit::new("hit", &earlier, "", json!({}));
-
-    // When the run is audited
-    let r = audit.run(&github, true);
-
-    // Then the cache's miss is a correctness finding with a next step, and the command still exits 0
-    let out = last_json(&r);
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    assert_eq!(kinds(&out), ["should-have-hit"], "{out}");
-    let finding = &out["findings"][0];
-    let message = finding["message"].as_str().unwrap();
-    assert!(message.contains("app:lint") && message.contains("1m 35s"), "{message}");
-    assert_eq!((finding["hard"].clone(), finding["run"].clone(), out["ok"].clone()), (json!(true), json!("77"), json!(false)), "{out}");
-    assert!(!finding["next"].as_str().unwrap().is_empty(), "{out}");
-}
-
-#[test]
-fn a_task_that_ran_because_its_inputs_changed_is_not_waste() {
-    // Given a task whose hash is new (its inputs changed), with the project reported as changed
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "h1", "hit", 50)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "h2", "ran", 95_000)]), &[]);
-    let audit = Audit::new("changed", &earlier, "app\n", json!({}));
-    // When the run is audited
-    let r = audit.run(&github, true);
-    // Then nothing is found
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, kinds(&out), out["ok"].clone()), (0, Vec::<String>::new(), json!(true)), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_hash_that_moved_although_nothing_it_depends_on_changed_is_named_as_drift() {
-    // Given a task whose hash differs from the previous run's while nx says no project changed
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "old", "hit", 50)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "new", "hit", 40)]), &[]);
-    // When the run is audited
-    let r = Audit::new("drift", &earlier, "", json!({})).run(&github, true);
-    // Then the drift is named and the command passes
-    assert_eq!((r.exit_code, kinds(&last_json(&r))), (0, vec!["key-drift".to_string()]), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn the_same_work_taking_far_longer_than_before_is_reported_as_the_machine_being_slow() {
-    // Given a task that ran twice before under this hash in about ten seconds and now took a minute
-    let now = BASE * 1000;
-    let earlier = [earlier_task("68", now - 30_000, "app:t", "h", "ran", 10_000), earlier_task("69", now - 20_000, "app:t", "h", "ran", 11_000)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:t", "h", "ran", 60_000)]), &[]);
-    // When the run is audited
-    let r = Audit::new("slow", &earlier, "app\n", json!({})).run(&github, true);
-    // Then the slowdown under the same inputs is named
-    assert!(kinds(&last_json(&r)).contains(&"slower-same-work".to_string()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_wait_behind_another_run_is_not_a_finding_and_an_unexplained_one_is() {
-    // Given a job created at BASE that started 15 minutes later
-    let mut waited = timed_job(500, "flow-tests", "success", 1500);
-    waited["started_at"] = json!(iso(BASE + 900));
-    // When another run was holding the runner the whole time
-    let busy = audit_github(&waited, "ok\n", &[(0, 950)]);
-    let r = Audit::new("wait-a", &[], "", json!({})).run(&busy, true);
-    // Then the wait is not reported
-    assert!(!kinds(&last_json(&r)).contains(&"runner-wait".to_string()), "{}{}", r.stdout, r.stderr);
-    // When no other run was running
-    let idle = audit_github(&waited, "ok\n", &[]);
-    let r = Audit::new("wait-b", &[], "", json!({})).run(&idle, true);
-    // Then the wait is reported
-    assert!(kinds(&last_json(&r)).contains(&"runner-wait".to_string()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_job_whose_cache_refused_to_write_is_a_correctness_finding_that_still_fails_nothing() {
-    // Given a run whose job log says the build cache read only
-    let log = "wf: build cache reads only for this run, dirty: the work tree has changes: ARCHITECTURE.md\n";
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), log, &[]);
-    // When the run is audited
-    let r = Audit::new("refused", &[], "", json!({})).run(&github, true);
-    // Then the cache is named as a hard finding and the exit code is 0
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, kinds(&out), out["findings"][0]["hard"].clone()), (0, vec!["cache-read-only".to_string()], json!(true)), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_run_with_a_failed_job_is_not_judged_for_time_because_its_timings_say_nothing() {
-    let github = audit_github(&timed_job(500, "flow-tests", "failure", 1200), "ok\n", &[]);
-    let r = Audit::new("failed", &[], "", json!({})).run(&github, true);
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, out["runs"][0]["judged"].clone()), (0, json!(false)), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn what_a_run_did_is_in_the_ledger_for_the_next_run_to_be_judged_against() {
-    // Given a run whose task ran under a new hash
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "h9", "ran", 5000)]), &[]);
-    let audit = Audit::new("record", &[], "app\n", json!({}));
-    // When the audit runs for real
-    let first = audit.run(&github, false);
-    assert_eq!(first.exit_code, 0, "{}{}", first.stdout, first.stderr);
-    // Then a later run that reruns the same task on the same hash after a replay is judged against it
-    let stored = std::fs::read_to_string(&audit.ledger).unwrap();
-    assert!(stored.contains("\"hash\":\"h9\"") && stored.contains("\"job\":\"flow-tests\""), "{stored}");
-}
-
-#[test]
-fn the_cpu_seconds_threshold_is_what_names_a_run_and_a_pnpm_pack_outside_flow_tests_is_named() {
-    // Given a run whose test job packed the pnpm store and whose window the VM was busy in (the reporting-service is unreachable here, so the
-    // CPU-seconds cannot be measured: the threshold only decides when there is a number)
-    let pack = "2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=75.2\n";
-    let github = audit_github(&timed_job(500, "typecheck-lint-unit-tests", "success", 600), pack, &[]);
-    // When the run is audited
-    let r = Audit::new("pnpm", &[], "", json!({ "cpuSecondsThreshold": 1 })).run(&github, true);
-    // Then the pack is named with the job that did it, and only core-tests may do it
-    let out = last_json(&r);
-    let found: Vec<&Value> = out["findings"].as_array().unwrap().iter().filter(|f| f["kind"] == "pnpm-packed-outside-flow-tests").collect();
-    assert_eq!(found.len(), 1, "{out}");
-    assert_eq!(found[0]["subject"], "typecheck-lint-unit-tests", "{out}");
-    let own = audit_github(&timed_job(500, "core-tests", "success", 600), pack, &[]);
-    let r = Audit::new("pnpm-own", &[], "", json!({})).run(&own, true);
-    assert!(!kinds(&last_json(&r)).contains(&"pnpm-packed-outside-flow-tests".to_string()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn the_audit_without_a_run_judges_every_completed_run_on_dev_since_the_given_time_oldest_first() {
-    // Given three completed runs, one of them older than the window, and a task that reran in the newer run what the older one already cached
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "h1", "ran", 90_000), earlier_task("71", now - 5000, "app:lint", "h1", "hit", 50)];
-    let github = Github::start();
-    let run = |id: u64, started: i64, event: &str| json!({ "id": id, "head_sha": SHA, "event": event, "run_started_at": iso(BASE + started) });
-    github.server.routes(&[
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&status=completed&per_page=50", MockReply::json(200, json!({ "workflow_runs": [run(78, 5000, "push"), run(77, 100, "push"), run(60, -90_000, "push"), run(61, 200, "pull_request")] }))),
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&per_page=30", MockReply::json(200, json!({ "workflow_runs": [] }))),
-        ("GET /repos/o/r/actions/runs/77/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(500, "flow-tests", "success", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/500/logs", MockReply::text(200, &ledger_line(&[("app:lint", "h1", "ran", 95_000)]))),
-        ("GET /repos/o/r/actions/runs/78/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(501, "flow-tests", "failure", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/501/logs", MockReply::text(200, "ok\n")),
-    ]);
-    // When the audit runs with a window start between the old run and the two newer ones
-    let r = Audit::new("window", &earlier, "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-    // Then the two push runs are judged oldest first (the old run and the pull request's are not), and the miss is named on the first
-    let out = last_json(&r);
-    let runs: Vec<&str> = out["runs"].as_array().unwrap().iter().map(|r| r["run"].as_str().unwrap()).collect();
-    assert_eq!((r.exit_code, runs), (0, vec!["77", "78"]), "{}{}", r.stdout, r.stderr);
-    assert_eq!(kinds(&out), ["should-have-hit"], "{out}");
-    assert_eq!(out["runs"][1]["judged"], json!(false), "{out}");
-}
-
-#[test]
-fn the_audit_judges_the_hosted_workflow_too_and_calls_a_scheduled_or_dispatched_run_cold() {
-    // Given a scheduled and a pushed run of the CI workflow
-    let earlier: [Value; 0] = [];
-    let github = Github::start();
-    let run = |id: u64, started: i64, event: &str| json!({ "id": id, "head_sha": SHA, "event": event, "run_started_at": iso(BASE + started) });
-    github.server.routes(&[
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&status=completed&per_page=50", MockReply::json(200, json!({ "workflow_runs": [run(78, 200, "schedule"), run(79, 300, "push")] }))),
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&per_page=30", MockReply::json(200, json!({ "workflow_runs": [] }))),
-        ("GET /repos/o/r/actions/runs/78/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(501, "flow-tests", "success", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/501/logs", MockReply::text(200, &ledger_line(&[("app:lint", "h1", "ran", 95_000)]))),
-        ("GET /repos/o/r/actions/runs/79/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(502, "flow-tests", "failure", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/502/logs", MockReply::text(200, "ok\n")),
-    ]);
-    // When the audit runs over a window that holds both
-    let r = Audit::new("hosted", &earlier, "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-    // Then both are listed oldest first, only the scheduled one is cold, both say they ran GitHub-hosted, and a note says the runs' times were not judged
-    let out = last_json(&r);
-    let seen: Vec<(String, bool, bool)> = out["runs"].as_array().unwrap().iter().map(|r| (r["run"].as_str().unwrap().to_string(), r["cold"] == true, r["hosted"] == true)).collect();
-    assert_eq!((r.exit_code, seen), (0, vec![("78".to_string(), true, true), ("79".to_string(), false, true)]), "{}{}", r.stdout, r.stderr);
-    assert!(out["notes"].to_string().contains("GitHub-hosted"), "{out}");
-}
-
-const HOSTED_FILES: [&str; 1] = ["ci-compiled-graph.yml"];
-
-#[test]
-fn the_audit_judges_the_runs_of_the_hosted_workflow() {
-    // Given one push run of the hosted workflow
-    let github = Github::start();
-    let run = |id: u64, started: i64| json!({ "id": id, "head_sha": SHA, "event": "push", "run_started_at": iso(BASE + started) });
-    let mut table: Vec<(String, MockReply)> = Vec::new();
-    for (n, file) in HOSTED_FILES.iter().enumerate() {
-        let id = 100 + n as u64;
-        table.push((format!("GET /repos/o/r/actions/workflows/{file}/runs?branch=dev&status=completed&per_page=50"), MockReply::json(200, json!({ "workflow_runs": [run(id, 100 + n as i64 * 10)] }))));
-        table.push((format!("GET /repos/o/r/actions/workflows/{file}/runs?branch=dev&per_page=30"), MockReply::json(200, json!({ "workflow_runs": [] }))));
-        table.push((format!("GET /repos/o/r/actions/runs/{id}/jobs?per_page=100&page=1"), MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(600 + id, "flow-tests", "success", 600)] }))));
-        table.push((format!("GET /repos/o/r/actions/jobs/{}/logs", 600 + id), MockReply::text(200, "ok\n")));
-    }
-    github.server.routes(&table.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
-
-    // When the audit lists the window
-    let r = Audit::new("six", &[], "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-
-    // Then its run is judged and the exit code is 0
-    let out = last_json(&r);
-    let runs: Vec<&str> = out["runs"].as_array().unwrap().iter().map(|r| r["run"].as_str().unwrap()).collect();
-    assert_eq!((r.exit_code, runs), (0, vec!["100"]), "{}{}", r.stdout, r.stderr);
-}
-
-fn group_job(run: &str, job: &str, key: &str, started: i64, secs: i64, conclusion: &str) -> Value {
-    json!({ "t": "job", "run": run, "sha": "s", "ts": (BASE + started) * 1000, "kind": "push", "job": job, "secs": secs, "queued": 0, "group_key": key, "started": BASE + started, "conclusion": conclusion })
-}
-
-fn audit_groups(name: &str, rows: &[Value]) -> Value {
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), "ok\n", &[]);
-    let r = Audit::new(name, rows, "", json!({})).run_with(&github, &["--run", "77", "--dry-run", "--since", &(BASE - 1000).to_string()]);
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    last_json(&r)
-}
-
-#[test]
-fn two_runs_that_held_one_concurrency_group_at_the_same_time_are_named_and_back_to_back_runs_are_not() {
-    // Given two jobs of different runs in group k1 whose intervals overlap, and two in group k2 where the second starts when the first ends
-    let rows = [
-        group_job("70", "integration-tests (1/4)", "k1", 100, 300, "success"),
-        group_job("71", "integration-tests (1/4)", "k1", 250, 200, "success"),
-        group_job("70", "integration-tests (2/4)", "k2", 100, 100, "success"),
-        group_job("71", "integration-tests (2/4)", "k2", 200, 100, "success"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("overlap", &rows);
-
-    // Then exactly the overlap of k1 is a hard finding, on the later run, naming both runs and the group
-    assert_eq!(kinds(&out), ["group-overlap"], "{out}");
-    let f = &out["findings"][0];
-    let message = f["message"].as_str().unwrap();
-    assert_eq!((f["run"].clone(), f["hard"].clone()), (json!("71"), json!(true)), "{out}");
-    assert!(message.contains("run 70") && message.contains("run 71") && message.contains("`k1`"), "{message}");
-    assert!(!f["next"].as_str().unwrap().is_empty(), "{out}");
-}
-
-#[test]
-fn a_job_cancelled_after_it_started_is_named_and_one_replaced_while_waiting_is_not() {
-    // Given a job of group k1 that was cancelled after 40 s of running, and one of group k2 that was cancelled while pending (it never started)
-    let mut pending = group_job("71", "integration-tests (2/4)", "k2", 0, 0, "cancelled");
-    pending["started"] = json!(0);
-    let rows = [group_job("70", "integration-tests (1/4)", "k1", 100, 40, "cancelled"), pending];
-
-    // When the audit runs
-    let out = audit_groups("cancelled", &rows);
-
-    // Then only the started one is a finding
-    assert_eq!(kinds(&out), ["cancelled-while-running"], "{out}");
-    assert!(out["findings"][0]["message"].as_str().unwrap().contains("run 70"), "{out}");
-}
-
-#[test]
-fn a_pending_job_a_newer_one_replaced_is_expected_and_a_job_killed_while_running_is_still_a_finding() {
-    // Given a shard of run 70 that GitHub cancelled one second after its recorded start (a replaced pending job) and a shard of run 71 cancelled after 90 s of running
-    let rows = [group_job("70", "core-tests (1/3)", "hosted-core-tests-CI core-1-k1", 100, 1, "cancelled"), group_job("71", "integration-tests (1/4)", "hosted-integration-CI core-1-k2", 100, 90, "cancelled")];
-
-    // When the audit runs
-    let out = audit_groups("replaced", &rows);
-
-    // Then only the killed one is a finding, on run 71; the replaced one is expected
-    let found: Vec<(String, String)> = out["findings"].as_array().unwrap().iter().map(|f| (f["kind"].as_str().unwrap().to_string(), f["run"].as_str().unwrap().to_string())).collect();
-    assert_eq!(found, [("cancelled-while-running".to_string(), "71".to_string())], "{out}");
-}
-
-#[test]
-fn a_job_cancelled_two_seconds_after_its_start_is_replaced_and_one_cancelled_three_seconds_after_is_a_kill() {
-    // Given a job of run 70 cancelled 2 s after its recorded start and one of run 71 cancelled 3 s after
-    let rows = [group_job("70", "core-tests (1/3)", "k1", 100, 2, "cancelled"), group_job("71", "core-tests (2/3)", "k2", 100, 3, "cancelled")];
-
-    // When the audit runs
-    let out = audit_groups("boundary", &rows);
-
-    // Then the 2 s one is expected and only the 3 s one is a running job killed
-    assert_eq!(kinds(&out), ["cancelled-while-running"], "{out}");
-    assert!(out["findings"][0]["message"].as_str().unwrap().contains("run 71"), "{out}");
-}
-
-#[test]
-fn two_runs_of_the_same_shard_inputs_in_one_group_that_never_overlap_and_a_replaced_pending_job_are_no_finding() {
-    // Given core-tests (1/2) of run 70 running 100 s in group k1, run 71's pending job of k1 replaced 1 s after its recorded start, and run 72's job of k1 starting after run 70 ended
-    let rows = [
-        group_job("70", "core-tests (1/2)", "hosted-core-tests-CI core-1-k1", 100, 100, "success"),
-        group_job("71", "core-tests (1/2)", "hosted-core-tests-CI core-1-k1", 200, 1, "cancelled"),
-        group_job("72", "core-tests (1/2)", "hosted-core-tests-CI core-1-k1", 201, 100, "success"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("serialised", &rows);
-
-    // Then nothing is found: the group serialised the runs and the replacement is expected
-    assert!(kinds(&out).is_empty(), "{out}");
-}
-
-#[test]
-fn a_run_cancelled_by_hand_ends_several_started_jobs_at_once_and_is_not_a_finding() {
-    // Given run 70 whose three running jobs were all cancelled together, and run 71 with one running job cancelled alone
-    let rows = [
-        group_job("70", "integration-tests (1/4)", "k1", 100, 40, "cancelled"),
-        group_job("70", "integration-tests (2/4)", "k2", 100, 41, "cancelled"),
-        group_job("70", "core-tests (1/2)", "k3", 100, 40, "cancelled"),
-        group_job("71", "integration-tests (1/4)", "k4", 100, 40, "cancelled"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("operator-cancel", &rows);
-
-    // Then only the lone kill of run 71 is named
-    assert_eq!(kinds(&out), ["cancelled-while-running"], "{out}");
-    assert!(out["findings"][0]["message"].as_str().unwrap().contains("run 71"), "{out}");
-}
-
-#[test]
-fn two_workflows_that_plan_the_same_shard_key_run_side_by_side_and_are_not_one_group() {
-    // Given core-tests (1/2) of two workflows recorded under their own full group strings (the same shard key `none`), running at the same time
-    let rows = [
-        group_job("70", "core-tests (1/2)", "hosted-core-tests-CI core-1-none", 100, 300, "success"),
-        group_job("71", "core-tests (1/2)", "hosted-core-tests-CI mobile-1-none", 120, 300, "success"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("two-workflows", &rows);
-
-    // Then nothing is found
-    assert_eq!((kinds(&out), out["ok"].clone()), (Vec::<String>::new(), json!(true)), "{out}");
-}
-
-#[test]
-fn jobs_of_different_groups_that_run_side_by_side_and_a_ledger_with_no_groups_are_clean() {
-    // Given overlapping jobs in different groups, and a job with no group
-    let mut ungrouped = group_job("72", "lint", "x", 100, 300, "success");
-    ungrouped["group_key"] = Value::Null;
-    let rows = [group_job("70", "integration-tests (1/4)", "k1", 100, 300, "success"), group_job("71", "integration-tests (2/4)", "k2", 120, 300, "success"), ungrouped];
-
-    // When the audit runs
-    let out = audit_groups("clean", &rows);
-
-    // Then nothing is found
-    assert_eq!((kinds(&out), out["ok"].clone()), (Vec::<String>::new(), json!(true)), "{out}");
-}
-
-#[test]
-fn a_task_run_again_under_a_hash_another_run_already_ran_is_the_duplicate_the_single_flight_should_prevent() {
-    // Given run 70 ran app:t under hash h1, the task was replayed from the cache under another hash before, and run 77 runs app:t under h1 as well
-    let now = BASE * 1000;
-    let earlier = [earlier_task("69", now - 20_000, "app:t", "h0", "hit", 50), earlier_task("70", now - 10_000, "app:t", "h1", "ran", 80_000)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:t", "h1", "ran", 82_000)]), &[]);
-
-    // When the audit runs
-    let r = Audit::new("duplicate", &earlier, "app\n", json!({})).run(&github, true);
-
-    // Then the duplicate is a correctness finding naming the earlier run
-    let out = last_json(&r);
-    assert_eq!(kinds(&out), ["should-have-hit"], "{out}");
-    let f = &out["findings"][0];
-    assert!(f["message"].as_str().unwrap().contains("run 70") && f["hard"] == json!(true), "{out}");
-}
-
-#[test]
-fn an_audit_whose_workflow_cannot_be_listed_exits_0_with_no_runs_and_says_so() {
-    // Given a GitHub that answers 404 for the CI workflow
-    let github = Github::start();
-    github.server.routes(&[
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&status=completed&per_page=50", MockReply::json(404, json!({ "message": "Not Found" }))),
-    ]);
-    // When the audit runs
-    let r = Audit::new("no-hosted", &[], "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-    // Then no run is judged, the exit code is 0 and a note names the workflow that could not be listed
-    let out = last_json(&r);
-    let notes = out["notes"].to_string();
-    assert_eq!((r.exit_code, out["runs"].as_array().unwrap().len()), (0, 0), "{}{}", r.stdout, r.stderr);
-    assert!(notes.contains("ci-compiled-graph.yml"), "{notes}");
 }
 
 #[test]
@@ -1379,6 +948,45 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     assert_eq!(out["stages"][0], json!({ "job": "flow-tests", "stage": "flow-tests", "replayed": 5, "tasks": 5 }));
 }
 
+#[test]
+fn given_legacy_and_wide_cache_sessions_when_reported_then_task_and_compiler_counters_are_counted_once() {
+    let github = Github::start();
+    let jobs = json!([job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
+    let nx = json!({
+        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"nx","outcome":"error",
+        "durationMs":100,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
+        "store":{"hits":1,"misses":3,"puts":2,"quotaExceeded":1,"seeded":{"checked":2,"present":1}},
+        "compiler":null,"webdav":null
+    });
+    let sccache = json!({
+        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"sccache","outcome":"ok",
+        "durationMs":200,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
+        "store":{"hits":99,"misses":1,"puts":3},
+        "compiler":{"hits":8,"misses":0,"writeErrors":0},"webdav":{"gets":8,"puts":3,"failures":0}
+    });
+    let log = format!(
+        r#"2026-10-23T10:00:08.0000000Z wf: build cache {{"hits":9,"misses":1,"puts":1}}
+2026-10-23T10:00:08.1000000Z ts=1792749608 level=info source=ci-cache msg="cache.run" kind=nx hits=9 misses=1 puts=1 degraded=no seeded_checked=1 seeded_present=1
+2026-10-23T10:00:08.2000000Z wf: sccache {{"hits":"1","misses":"1","writeErrors":"0"}}
+2026-10-23T10:00:08.3000000Z crate-pipeline: {nx}
+2026-10-23T10:00:08.4000000Z crate-pipeline: {sccache}
+"#
+    );
+    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
+
+    let comment = github.comment_wf(&["--dry-run"]);
+    assert_eq!(comment.exit_code, 0, "{}{}", comment.stdout, comment.stderr);
+    let body = last_json(&comment);
+    assert!(body["body"].as_str().unwrap().contains("build cache 71% (10/14) · Nx tasks replayed - · sccache 90% (9/10)"), "{body}");
+    let health = health_wf(&github, "push");
+    let health_body = last_json(&health);
+    assert_eq!(health.exit_code, 1, "{}{}", health.stdout, health.stderr);
+    let findings = health_body["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "rejected-write" && f["detail"].as_str().unwrap().contains("Object Storage is full")), "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "seeded-lost" && f["detail"].as_str().unwrap().contains("nx seeded 1 of 2")), "{health_body}");
+}
+
 fn typecheck_log(task: &str) -> String {
     format!("2026-10-23T10:00:08.0000000Z wf: nx ledger {{\"tasks\":[{{\"task\":\"{task}\",\"hash\":\"12495670247005852844\",\"outcome\":\"ran\",\"ms\":1260,\"passed\":true}}]}}
 2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=typecheck ran=1 replayed=0 replay_ratio=0.00
@@ -1417,6 +1025,20 @@ fn the_cache_health_verb_does_not_blame_the_gate_for_a_docs_only_push_whose_only
     // Then there is no replayed-nothing finding to blame the gate for
     let out = last_json(&unseeded);
     assert_eq!((unseeded.exit_code, out["findings"].clone()), (0, json!([])), "{}{}", unseeded.stdout, unseeded.stderr);
+}
+
+#[test]
+fn the_cache_health_verb_reports_the_pinned_lane_and_uses_its_seeding_expectation() {
+    // Given a pinned lane whose cache does not come from the push gate
+    let github = Github::start();
+    let jobs = json!([job(501, "node-checks-priority 1/1", "success", "2026-10-23T10:02:00Z", json!([]))]);
+    let log = typecheck_log("mla-tamagui:typecheck").replace("replay_ratio=0.00", "replay_ratio=0.00 lane=node-checks-priority seed_expected=false");
+    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
+    // When the cache health check reads the run, then it reports the lane without blaming the gate
+    let result = health_wf(&github, "push");
+    let out = last_json(&result);
+    assert_eq!((result.exit_code, out["findings"].clone()), (0, json!([])), "{out}");
+    assert_eq!(out["stages"][0]["stage"], "node-checks-priority");
 }
 
 const COLD_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=sccache hits=0 misses=0 puts=0 skipped=9 requests=0 bytes=0 degraded=unreachable seeded_checked=0 seeded_present=0
@@ -1539,7 +1161,7 @@ fn the_comment_lists_each_failed_restore_under_cache_problems_the_reasons_tasks_
     let sealed = f.sealed().display().to_string();
 
     // When the report job builds the comment
-    let body = dry_body(&github, &[("CI_DB_KEY", crate::ci_cache_misses::KEY), ("WF_CI_SEALED_FILE", sealed.as_str()), ("WF_CI_LEDGERS", ledgers.as_str())]);
+    let body = dry_body(&github, &[("CI_DB_KEY", crate::ci_cache_misses::KEY), ("WF_CI_DB_FILE", sealed.as_str()), ("WF_CI_LEDGERS", ledgers.as_str())]);
 
     // Then the Cache problems block has the failed restore with its layer, job, key and reason (once, though the database holds it too), and the skipped save
     let block = under(&body, "### Cache problems");
@@ -1705,25 +1327,6 @@ fn the_live_comment_of_a_called_workflow_shows_a_sharded_job_by_its_own_name() {
     let body = posted_body(&github.sent("POST")[0]);
     assert!(body.contains("flow-tests (2/4)") && body.contains("in: Flow tests") && body.contains("clis"), "{body}");
     assert!(!body.contains("run / "), "{body}");
-}
-
-#[test]
-fn the_audit_of_a_called_workflow_judges_a_job_by_its_own_name_and_never_judges_its_report_jobs() {
-    // Given a run of the shared workflow where a sharded job waited fifteen minutes for a runner, and the run's report job waited as long
-    let mut waited = timed_job(500, "run / flow-tests (2/4)", "success", 1500);
-    waited["started_at"] = json!(iso(BASE + 900));
-    let mut report = timed_job(501, "run / report", "success", 1500);
-    report["started_at"] = json!(iso(BASE + 900));
-    let github = audit_github_of(&[waited, report], "ok\n", &[]);
-
-    // When the audit judges the run
-    let r = Audit::new("called", &[], "", json!({})).run(&github, true);
-
-    // Then only the sharded job's wait is reported, under its own name
-    let out = last_json(&r);
-    let waits: Vec<&Value> = out["findings"].as_array().unwrap().iter().filter(|b| b["kind"] == "runner-wait").collect();
-    assert_eq!(waits.len(), 1, "{out}");
-    assert_eq!(waits[0]["subject"], "flow-tests (2/4)", "{out}");
 }
 
 // ---- one comment per workflow: converging duplicates and pruning old heads ----
@@ -2312,7 +1915,7 @@ fn sealed_history(dir: &std::path::Path, runs: &[(String, &str, f64, f64, i64, &
         wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
     }
     let sealed = dir.join("ci.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -2329,7 +1932,7 @@ fn sealed_jobs(dir: &std::path::Path, runs: &[JobRun]) -> String {
         wf_bucket::ci_db::record_jobs_at(&local, &rows).unwrap();
     }
     let sealed = dir.join("jobs.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -2355,7 +1958,7 @@ fn trend_run(github: &Github, workflow: &str) {
 }
 
 fn trend_body(github: &Github, sealed: &str, key: &str) -> String {
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_CI_SEALED_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
+    let r = github.comment_wf_with(&["--dry-run"], &[("WF_CI_DB_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     last_json(&r)["body"].as_str().unwrap_or_default().to_string()
 }
@@ -2371,10 +1974,10 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
             "android.loopGrowthBytes": { "unit": "bytes", "median": memory, "min": memory, "max": memory, "values": [memory] }
         }
     });
-    let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let work = wf_bucket::ci_db::Working::detached().unwrap();
     wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let sealed = dir.path().join("history.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     let path = dir.path().join("ci-db-android-performance/rows.sqlite");
     wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let github = Github::start();
@@ -2383,7 +1986,7 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
     github.serve(&jobs, json!([]), created(), updated());
     let result = github.comment_wf_with(&["--dry-run"], &[
         ("WF_CI_LABEL", "mobile_build+publish"), ("WF_CI_LEDGERS", dir.path().to_str().unwrap()),
-        ("WF_CI_SEALED_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
+        ("WF_CI_DB_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
     ]);
     let output = last_json(&result);
     let body = output["body"].as_str().unwrap();
@@ -2597,15 +2200,15 @@ fn a_workflow_with_fewer_than_three_runs_has_no_chart_and_other_workflows_jobs_a
 
 #[test]
 fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_comment_as_it_was() {
-    // Given a sealed database with history, and a key that does not open it
+    // Given a file that is not a database
     let dir = tempfile::tempdir().unwrap();
     let runs: Vec<(String, &str, f64, f64, i64, &str)> = (0..5).map(|i| (format!("{}", 1000 + i), "backend_core+publish", 400.0, 10.0, 100 + i, "success")).collect();
     let sealed = sealed_history(dir.path(), &runs);
     let github = Github::start();
     trend_run(&github, "backend_core+publish");
 
-    // When the comment is previewed with the wrong key, and then for a run of a workflow that is not a hosted one
-    let unreadable = trend_body(&github, &sealed, &"08".repeat(32));
+    // When the comment is previewed from it, and then for a run of a workflow that is not a hosted one
+    let unreadable = trend_body(&github, &sealed, UNREADABLE_KEY);
     let not_hosted = {
         let other = Github::start();
         trend_run(&other, "CI core");
@@ -2614,7 +2217,7 @@ fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_commen
 
     // Then the trend is missing, the cache problems block says the reasons are unavailable and why, and the rest is the body a run outside the hosted workflows gets
     assert!(!unreadable.contains("Trend") && unreadable.contains("### Jobs"), "{unreadable}");
-    let notice = "\n\n_why tasks ran is unavailable: ci database: it does not open with CI_DB_KEY (another key, or changed)_";
+    let notice = "\n\n_why tasks ran is unavailable: ci database: error returned from database: (code: 26) file is not a database_";
     assert!(unreadable.contains(notice), "{unreadable}");
     assert_eq!(unreadable.replace(notice, ""), not_hosted);
 }
@@ -2653,13 +2256,13 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &w
     more(&local, &conn);
     drop(conn);
     let sealed = dir.join("actions.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
 
 /// Run 77 of backend_core+publish: plan for 100 s, then core-tests (1/3) from 100 s to 520 s with six steps (30 s setup, 100 s install, 60 s nx-cache, 200 s tests, 10 s and 20 s
-/// of teardown), the sampler's file for it (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
+/// of teardown) on the runner the sampler's file for it names (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
 /// its Nx ledger (four tasks: three replayed, one ran). Returns the directory holding both.
 fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let at = |s: i64| iso(BASE + s);
@@ -2668,7 +2271,7 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let timeline = [("Set up job", 100, 130), ("Run ./.github/actions/install-test-deps", 130, 230), ("Run ./.github/actions/nx-cache", 230, 290), ("Flow tests", 290, 490), ("Post Run ./.github/actions/nx-cache", 490, 500), ("Complete job", 500, 520)];
     let steps: Vec<Value> = if with_steps { timeline.iter().map(|(n, a, b)| json!({ "name": n, "conclusion": "success", "started_at": at(*a), "completed_at": at(*b) })).collect() } else { Vec::new() };
     let mut tests = job(501, "core-tests (1/3)", "success", &at(520), json!(steps));
-    (tests["created_at"], tests["started_at"]) = (json!(at(100)), json!(at(100)));
+    (tests["created_at"], tests["started_at"], tests["runner_name"]) = (json!(at(100)), json!(at(100)), json!("GitHub Actions 7"));
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({ "id": 77, "name": "backend_core+publish", "run_started_at": at(0), "created_at": at(0) }))));
     github.serve(&json!([plan, tests]), json!([]), created(), updated());
 
@@ -2700,7 +2303,7 @@ fn actions_body(github: &Github, dir: &std::path::Path, sealed: &str, key: &str)
 
 fn actions_body_with(github: &Github, dir: &std::path::Path, sealed: &str, key: &str, extra: &[(&str, &str)]) -> String {
     let (stats, ledgers, now) = (dir.join("runner-stats").display().to_string(), dir.join("ci-db").display().to_string(), iso(BASE));
-    let mut env = vec![("WF_CI_SEALED_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", ""), ("WF_CI_RUNNER_STATS_DIR", stats.as_str()), ("WF_CI_LEDGERS", ledgers.as_str()), ("WF_CI_NOW", now.as_str())];
+    let mut env = vec![("WF_CI_DB_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", ""), ("WF_CI_RUNNER_STATS_DIR", stats.as_str()), ("WF_CI_LEDGERS", ledgers.as_str()), ("WF_CI_NOW", now.as_str())];
     env.extend_from_slice(extra);
     let r = github.comment_wf_with(&["--dry-run"], &env);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
@@ -2806,7 +2409,7 @@ fn a_run_with_no_step_rows_and_no_samples_has_a_none_idle_block_and_no_overhead_
 
     // When both comments are previewed, and the second again with a key that does not open the database
     let without = actions_body(&bare, &bare_dir, &sealed, DB_KEY);
-    let unreadable = actions_body(&full, &full_dir, &sealed, &"08".repeat(32));
+    let unreadable = actions_body(&full, &full_dir, &sealed, UNREADABLE_KEY);
 
     // Then the first has its idle heading over the table whose This run cell is a none sentence (no overhead line of its own, no loading text), and the previous run's
     // overhead stands in the Last run cell
@@ -2927,12 +2530,12 @@ fn a_section_that_does_not_apply_is_in_no_render() {
         let jobs = if partial { json!([job(500, "plan", "success", &iso(BASE + 100), json!([])), queued]) } else { json!([job(500, "plan", "success", &iso(BASE + 100), json!([]))]) };
         github.serve(&jobs, json!([]), created(), updated());
         let sealed = sealed_actions(dir.path());
-        let body = dry_body(&github, &[("WF_CI_SEALED_FILE", sealed.as_str()), ("CI_DB_KEY", DB_KEY), ("WF_CI_LABEL", "GitHub-hosted"), ("WF_VM_STATS_URL", "http://127.0.0.1:9")]);
+        let body = dry_body(&github, &[("WF_CI_DB_FILE", sealed.as_str()), ("CI_DB_KEY", DB_KEY), ("WF_CI_LABEL", "GitHub-hosted"), ("WF_VM_STATS_URL", "http://127.0.0.1:9")]);
         (body, partial)
     };
 
     // When it is rendered while it runs and when it is over, and a hosted run is rendered with a key that does not open its history
-    let hosted = |partial| (skeleton_body(partial, "backend_core+publish", &"08".repeat(32)), partial);
+    let hosted = |partial| (skeleton_body(partial, "backend_core+publish", UNREADABLE_KEY), partial);
     for (body, partial) in [plain(true), plain(false)] {
         // Then neither has a trend (not a hosted workflow) or a VM section (a labelled pipeline), both have the runners heading (only the report job knows the sampler directory), and both keep the sections of every run
         let list = headings(&body);

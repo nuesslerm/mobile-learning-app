@@ -5,6 +5,8 @@ locals {
   }
 
   role_definition_scope = "${local.subscription}/providers/Microsoft.Authorization/roleDefinitions"
+  metrics_role_name     = "0dabfff2-05ac-4494-9489-37ac395be99a"
+  metrics_grant_name    = uuidv5("url", "${local.account_id}/grants/nx-ci-metrics-reader")
 
   grants = {
     nx_ci = {
@@ -124,4 +126,44 @@ resource "azapi_resource" "github_pages" {
       subject   = replace(var.github_oidc_subject, "/:ref:.*$/", ":environment:github-pages")
     }
   }
+}
+
+resource "azapi_resource" "metrics_read_role" {
+  type      = "Microsoft.Authorization/roleDefinitions@2022-04-01"
+  name      = local.metrics_role_name
+  parent_id = local.subscription
+
+  body = {
+    properties = {
+      roleName         = "MLA Build Cache Metrics Reader"
+      description      = "Read build-cache storage usage metrics for the CI cost report."
+      type             = "CustomRole"
+      assignableScopes = [azapi_resource.storage.id]
+      permissions      = [{ actions = ["Microsoft.Insights/metrics/read"] }]
+    }
+  }
+}
+
+resource "azapi_resource" "metrics_read_grant" {
+  type      = "Microsoft.Authorization/roleAssignments@2022-04-01"
+  name      = local.metrics_grant_name
+  parent_id = azapi_resource.storage.id
+
+  body = {
+    properties = {
+      principalId      = azapi_resource.identity["nx"].output.properties.principalId
+      principalType    = "ServicePrincipal"
+      roleDefinitionId = azapi_resource.metrics_read_role.id
+    }
+  }
+}
+
+import {
+  to = azapi_resource.metrics_read_role
+  id = "${local.role_definition_scope}/${local.metrics_role_name}?api-version=2022-04-01"
+}
+
+import {
+  to = azapi_resource.metrics_read_grant
+  id = "${local.account_id}/providers/Microsoft.Authorization/roleAssignments/${local.metrics_grant_name}?api-version=2022-04-01"
 }

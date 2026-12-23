@@ -56,7 +56,20 @@
         "^production"
       ],
       "options": {
-        "command": "vitest run --root ../../.. frontend/libraries/tamagui-design-system/src/organisms/__tests__",
+        "command": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/organisms/__tests__",
+        "cwd": "frontend/libraries/tamagui-design-system"
+      }
+    },
+    "test:flow": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/atoms/text.flow.test.tsx frontend/libraries/tamagui-design-system/src/molecules/__tests__/Tabs.flow.test.tsx",
         "cwd": "frontend/libraries/tamagui-design-system"
       }
     }

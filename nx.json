@@ -35,6 +35,15 @@
       "{workspaceRoot}/mise.toml",
       "toolchain"
     ],
+    "expoExport": [
+      "toolchain",
+      "platform",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/patches/**/*",
+      "{workspaceRoot}/tooling/nx/expo-env.ts",
+      { "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/expo-env.ts" }
+    ],
     "archRules": [
       "{workspaceRoot}/frontend/.oxlintrc.json",
       "{workspaceRoot}/frontend/feature-kit/**",
@@ -69,10 +78,13 @@
       "!{projectRoot}/**/*.stories.*",
       "!{projectRoot}/**/*.md",
       "!{projectRoot}/vitest*.ts",
-      "!{projectRoot}/.dependency-cruiser.cjs",
+      "!{projectRoot}/.dependency-cruiser.cts",
       "!{projectRoot}/.flow-goldens*/**"
     ],
     "contract": [
+      "production"
+    ],
+    "outerRings": [
       "production"
     ],
     "rust": [
@@ -89,13 +101,15 @@
   },
   "plugins": [
     "./tooling/nx/lua.ts",
-    "./tooling/nx/rust.ts"
+    "./tooling/nx/feature-flow.ts",
+    "./tooling/nx/rust.ts",
+    "./tooling/nx/vite.ts"
   ],
   "targetDefaults": {
     "lint": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         "default",
@@ -105,7 +119,7 @@
     "typecheck": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         "default",
@@ -120,19 +134,8 @@
       "inputs": [
         "production",
         "^production",
-        "{workspaceRoot}/tsconfig.json",
-        "{workspaceRoot}/pnpm-workspace.yaml",
-        { "env": "EXPO_PUBLIC_BETTERSTACK_TOKEN" },
-        { "env": "EXPO_PUBLIC_BETTERSTACK_HOST" },
-        { "env": "EXPO_PUBLIC_DEVICE_LAB" },
-        { "env": "EXPO_PUBLIC_NATIVE_SUITE" },
-        { "env": "EXPO_PUBLIC_TAMIL_CANVAS" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN" },
-        { "env": "EXPO_PUBLIC_LEETCODE_AI_EDIT" },
-        { "env": "EXPO_PUBLIC_AGENT_BASE_URL" },
-        { "env": "EXPO_PUBLIC_VM_OPS_API_BASE_URL" },
-        { "env": "EXPO_EXPORT_FLAGS" }
+        "expoExport",
+        { "env": "WF_WEB_EXPORT_FRESH" }
       ],
       "outputs": [
         "{projectRoot}/dist"
@@ -141,25 +144,9 @@
     "export:eas": {
       "cache": true,
       "inputs": [
-        "default",
+        "production",
         "^production",
-        { "env": "EXPO_PUBLIC_DEVICE_LAB" },
-        { "env": "EXPO_PUBLIC_NATIVE_SUITE" },
-        { "env": "EXPO_PUBLIC_TAMIL_CANVAS" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN" },
-        { "env": "EXPO_PUBLIC_LEETCODE_AI_EDIT" },
-        { "env": "EXPO_PUBLIC_AGENT_BASE_URL" },
-        { "env": "EXPO_PUBLIC_VM_OPS_API_BASE_URL" },
-        { "env": "EXPO_PUBLIC_BETTERSTACK_TOKEN" },
-        { "env": "EXPO_PUBLIC_BETTERSTACK_HOST" },
-        { "env": "EXPO_EXPORT_FLAGS" },
-        { "env": "EXPO_EXPORT_PLATFORM_FLAGS" },
-        { "env": "EXPO_PUBLIC_INITIAL_ROUTE" },
-        { "env": "EXPO_PUBLIC_APP_ENV" },
-        { "env": "EXPO_PUBLIC_BUOY" },
-        { "env": "EXPO_PUBLIC_BUOY_KEY" },
-        { "env": "TAMAGUI_COMPILER" }
+        "expoExport"
       ],
       "outputs": [
         "{projectRoot}/dist"
@@ -168,7 +155,7 @@
     "test:unit": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         "default",
@@ -178,62 +165,18 @@
     "test:flow": {
       "cache": true,
       "metadata": {
-        "lane": "node-flow"
+        "tags": ["on:node", "run:flow"]
       },
       "inputs": [
         "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:orca": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:rn": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:shadcn": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:leetcode": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
+        "^outerRings",
         "^native"
       ]
     },
     "test:integration": {
       "cache": true,
       "metadata": {
-        "lane": "integration"
+        "tags": ["run:integration"]
       },
       "inputs": [
         "default",
@@ -244,7 +187,7 @@
     "check:editor-bundle": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         {
@@ -278,7 +221,7 @@
     "check:pyodide": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         {
@@ -304,7 +247,7 @@
     "check:js-runner": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         {
@@ -335,22 +278,22 @@
     },
     "lint:*": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     },
     "test:unit:*": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     },
     "test:layer-coverage": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     },
     "check:*": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     }
   },

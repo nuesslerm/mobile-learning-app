@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 use std::time::Duration;
+use wf_bucket::cache_runs;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["dry-run"], positional: Positional::None, ..Spec::NONE };
@@ -218,10 +219,13 @@ pub(crate) fn list_jobs_of(env: &Env, run: &str) -> Result<Vec<Value>, String> {
             // a matrix job that was skipped before it expanded keeps its template as its name
             let name = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services"));
             if let Some(name) = name {
-                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem
-                let (name, unexpanded) = match name.split_once("${{") {
-                    Some((stem, _)) => (stem.trim().to_string(), true),
-                    None => (name, false),
+                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem, or the lane a whole-name expression falls back to
+                let lane = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
+                let unexpanded = lane.is_some() || name.contains("${{");
+                let name = match (lane, name.split_once("${{")) {
+                    (Some(lane), _) => lane,
+                    (None, Some((stem, _))) => stem.trim().to_string(),
+                    (None, None) => name,
                 };
                 job["name"] = Value::String(wf_bucket::job_name::job_name(&name).to_string());
                 job["unexpanded"] = Value::Bool(unexpanded);
@@ -279,6 +283,7 @@ fn is_statistics(line: &str) -> bool {
     ]
     .iter()
     .any(|p| line.starts_with(p))
+        || cache_runs::session_from_line(line).is_some()
         || (line.starts_with('{') && (line.contains("\"failed_steps\"") || line.contains("\"live\":{\"ok\":")))
         || re(&STAGE_LINE, r"^wf: [\w-]+: [\w-]+ in ").is_match(line)
 }
@@ -481,9 +486,7 @@ struct Cache {
 
 fn cache_of(lines: &[String]) -> Option<Cache> {
     let mut sum: Option<Cache> = None;
-    for line in lines {
-        let Some((_, json)) = line.split_once("wf: build cache ") else { continue };
-        let Ok(v) = serde_json::from_str::<Value>(json) else { continue };
+    for v in lines.iter().filter_map(|line| cache_runs::stats_from_line(line)) {
         let c = sum.get_or_insert_with(Cache::default);
         let (n, l) = (|key: &str| v[key].as_u64().unwrap_or(0), &v["latencyMs"]);
         (c.hits, c.misses, c.puts, c.quota) = (c.hits + n("hits"), c.misses + n("misses"), c.puts + n("puts"), c.quota + n("quotaExceeded"));
@@ -961,7 +964,7 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     let (hits, misses) = shown.iter().filter_map(|(_, s)| s.cache).fold((0, 0), |(h, m), c| (h + c.hits, m + c.misses));
     let layers = shown.iter().filter_map(|(_, s)| s.layers).fold((0, 0), |(c, t), l| (c + l.0, t + l.1));
     let times: Vec<crate::ci_insights::JobTime> = shown.iter().map(|(j, _)| job_time(j)).collect();
-    let facts: Vec<(String, crate::ci_insights::LogFacts)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), crate::ci_insights::facts(l.as_ref().ok()?)))).collect();
+    let facts: Vec<(String, crate::ci_insights::LogFacts)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), crate::ci_insights::facts(l.as_ref().ok()?, cache_runs::session_from_line)))).collect();
     let mut glance = vec![format!("**✅ {passed} passed**")];
     glance.extend((failed > 0).then(|| format!("**❌ {failed} failed**")));
     glance.extend((replaced > 0).then(|| format!("**🚫 {replaced} replaced while pending by a newer run**")));
@@ -978,16 +981,16 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     out.push_str(&format!("{}\n\n", glance.join(" · ")));
     let finished_jobs: Vec<&Value> = shown.iter().map(|(j, _)| *j).collect();
     let gathered = crate::infrastructure::ci_telemetry::gather(env, &finished_jobs, !running && !shown.is_empty());
-    let sealed = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::Sealed::open(&env.run).ok());
+    let history = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::History::open(&env.run).ok());
     if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "android-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
         let ledgers = var("WF_CI_LEDGERS");
-        out.push_str(&crate::infrastructure::ci_frame_history::section(sealed.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
+        out.push_str(&crate::infrastructure::ci_frame_history::section(history.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
     }
     let wall_so_far = started.filter(|_| running).map(|from| (now - from).max(0));
-    let last = sealed.as_ref().and_then(|s| crate::infrastructure::ci_last_run::read(s, &gathered.workflow, &env.run, &base));
+    let last = history.as_ref().and_then(|s| crate::infrastructure::ci_last_run::read(s, &gathered.workflow, &env.run, &base));
     let mut held = Lasts::default();
-    let trend = crate::infrastructure::ci_trend::section(sealed.as_ref(), &gathered.workflow, &crate::infrastructure::ci_trend::Now { profile: gathered.profile.as_ref(), wall_so_far, running, jobs: &finished_jobs });
-    let (idle, todo) = crate::infrastructure::ci_actions::section(sealed.as_ref(), &gathered);
+    let trend = crate::infrastructure::ci_trend::section(history.as_ref(), &gathered.workflow, &crate::infrastructure::ci_trend::Now { profile: gathered.profile.as_ref(), wall_so_far, running, jobs: &finished_jobs });
+    let (idle, todo) = crate::infrastructure::ci_actions::section(history.as_ref(), &gathered);
     let telemetry = crate::infrastructure::ci_telemetry::section(&gathered, &failed_names(failures));
     let line = |text: &str, what: &str, why: &str| if text.is_empty() { format!("{}\n\n", pending(running, what, why)) } else { format!("{text}\n\n") };
     out.push_str(&line(&telemetry.headline, "the run to finish for its wall, runner time and parallel efficiency", "no job ran to completion, so the run has no profile"));
@@ -1027,8 +1030,8 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     if env.label.is_some() {
         out.push_str(&crate::ci_skeleton::summary_table(&mut held, RUNNERS, prev(&|l| &l.runners), &runner_section(env, running), "Runners as sampled:", wait("the first runner samples", "no runner samples were stored for this run")));
     }
-    // the report job (it has the jobs' databases, or a sealed file) reads the database for why tasks ran and how each stage replayed over the last runs
-    let reads_database = !running && (var("WF_CI_LEDGERS").is_some() || var("WF_CI_SEALED_FILE").is_some());
+    // the report job (it has the jobs' databases, or a history file) reads the database for why tasks ran and how each stage replayed over the last runs
+    let reads_database = !running && (var("WF_CI_LEDGERS").is_some() || var("WF_CI_DB_FILE").is_some());
     let database = reads_database.then(|| crate::infrastructure::ci_cache_misses::Analysis::open(&env.run, &crate::infrastructure::ci_cache_misses::local_files()).and_then(|a| crate::infrastructure::ci_cache_misses::analyse(&a)));
     let rates = match &database {
         Some(Ok(found)) => crate::infrastructure::ci_cache_misses::rates_block(&found.rates),
@@ -1419,7 +1422,6 @@ fn attempt(dry_run: bool, names: &mut Vec<String>) -> Result<Value, String> {
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
-        "audit" => return crate::infrastructure::ci_audit::run(rest),
         "cache-health" => return crate::infrastructure::ci_cache_health::run(rest),
         "cost" => return crate::infrastructure::ci_cost::run_verb(rest),
         "cache-misses" => return crate::infrastructure::ci_cache_misses::run(rest),
@@ -1427,15 +1429,14 @@ pub fn run(args: &[String]) -> Option<i32> {
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
         "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),
         "db" => return crate::infrastructure::ci_db_verb::run(rest),
+        "observatory" => return crate::infrastructure::ci_observatory::run(rest),
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),
         "tidy" => return crate::infrastructure::ci_tidy::run(rest),
-        "run-targets" => return crate::infrastructure::ci_run_targets::run(rest),
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
-        "proven" => return crate::infrastructure::ci_proven::run(verb, rest),
         "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
         "generate" => return crate::infrastructure::ci_emit::run(verb, rest),
         "layout" => return crate::infrastructure::ci_nx_layout::run(verb, rest),

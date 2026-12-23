@@ -85,9 +85,6 @@ fn a_replay_marker_with_rows_hands_the_prefixes_to_the_capture_and_one_without_h
     // Then the plan carries the prefixes as one comma-joined value in the JSON and the step outputs, and the whole replay an empty one
     assert_eq!((sliced.run.exit_code, sliced.json["rows"].clone(), out(&sliced, "rows")), (0, json!("orca.settings.,orca.state.get"), Some("orca.settings.,orca.state.get".into())), "{}", sliced.json);
     assert_eq!((whole.run.exit_code, whole.json["rows"].clone(), out(&whole, "rows")), (0, json!(""), Some(String::new())));
-    // And the capture leg of the workflow hands that output to `wf mimic capture --rows`
-    let text = std::fs::read_to_string(reporoot().join(".github/workflows/mimic-record.yml")).unwrap();
-    assert!(text.contains("ROWS: ${{ needs.plan.outputs.rows }}") && text.contains("flags=\"--rows $ROWS\""), "the capture leg does not pass rows to --rows");
 }
 
 #[test]
@@ -172,49 +169,6 @@ fn every_set_of_the_repository_that_can_record_is_planned_with_its_provision_blo
     }
 }
 
-/// Every `<prefix>.<key>` the workflow text reads.
-fn keys_read(text: &str, prefix: &str) -> std::collections::BTreeSet<String> {
-    regex::Regex::new(&format!(r"{}\.([A-Za-z_]+)", regex::escape(prefix))).unwrap().captures_iter(text).map(|c| c[1].to_string()).collect()
-}
-
-#[test]
-fn every_key_the_workflows_read_from_the_plan_is_written_by_wf_ci_plan_mimic_for_a_record_and_a_replay() {
-    // Given the workflow that runs the capture, and a checkout with a recorded set that has a provision block
-    let text = std::fs::read_to_string(reporoot().join(".github/workflows/mimic-record.yml")).unwrap();
-    let root = checkout(&["a/alpha"]);
-    std::fs::write(root.path().join("a/alpha/cassette.json"), "{}").unwrap();
-    for message in ["[record alpha]", "[replay alpha]"] {
-        // When the marker is planned
-        let r = mimic(root.path(), message);
-        assert_eq!(r.run.exit_code, 0, "{message}: {}", r.json);
-        // Then every needs.plan.outputs.<x> is a step output of the plan, and every matrix.<x> a key of each job
-        for key in keys_read(&text, "needs.plan.outputs") {
-            assert!(out(&r, &key).is_some(), "{message}: the workflow reads needs.plan.outputs.{key}, wf ci plan mimic does not write it: {}", r.output);
-        }
-        let job = r.json["matrix"]["include"][0].as_object().unwrap();
-        for key in keys_read(&text, "matrix") {
-            assert!(job.contains_key(&key), "{message}: the workflow reads matrix.{key}, the plan does not emit it: {job:?}");
-        }
-    }
-    // And the workflows call the plan through the verb and no other marker parser is left
-    for file in ["mimic-record.yml", "track-contracts.yml"] {
-        let text = std::fs::read_to_string(reporoot().join(".github/workflows").join(file)).unwrap();
-        assert!(text.contains("wf ci plan mimic --file - --github-output"), "{file} does not plan through wf ci plan mimic");
-    }
-}
-
-#[test]
-fn the_workflow_gate_starts_only_on_the_marker_forms_the_parser_accepts() {
-    // Given the gate condition of the workflow that starts it: the router of the commit-tag triggers
-    let text = std::fs::read_to_string(reporoot().join(".github/workflows/scheduled-triggers.yml")).expect("the scheduled-triggers workflow");
-    for word in ["record", "replay"] {
-        // Then it matches a marker at the start of the message and at the start of a later line, as the parser does, and not anywhere in a line
-        assert!(text.contains(&format!("startsWith(github.event.head_commit.message, '[{word} ')")), "{word}: no start-of-message form");
-        assert!(text.contains(&format!("format('{{0}}[{word} ', fromJSON('\"\\n\"'))")), "{word}: no start-of-line form");
-        assert!(!text.contains(&format!("contains(github.event.head_commit.message, '[{word} ')")), "{word}: a mid-line match would start the run for prose");
-    }
-}
-
 /// A repository whose head commit has the message, and `wf ci plan tags` over it.
 fn tags(message: &str, extra: &[&str]) -> Plan {
     let dir = tempfile::tempdir().unwrap();
@@ -238,118 +192,24 @@ fn a_commit_without_tags_runs_every_job_plans_what_changed_and_keeps_the_caches(
     let r = tags("fix a thing", &[]);
     // Then every test job runs, nothing is forced and the caches stay on
     assert_eq!(r.run.exit_code, 0, "{}", r.json);
-    assert_eq!(r.output, "run_flow=true\nrun_unit=true\nrun_service=true\nrun_browser=true\nrun_android=true\nforce_tests=\nforce_ship=\nfresh=false\n");
+    assert_eq!(r.output, "run_flow=true\nrun_unit=true\nrun_service=true\nrun_browser=true\nrun_android=true\nforce_tests=\nforce_ship=\n");
     assert_eq!(r.json["services"], json!(["changed"]));
 }
 
 #[test]
-fn the_ci_services_and_cache_tags_limit_the_jobs_force_services_and_drop_the_caches() {
-    // Given a commit limited to two jobs, naming two services next to changed, with the caches off
+fn the_ci_and_services_tags_limit_the_jobs_and_force_services_and_a_cache_tag_turns_no_cache_off() {
+    // Given a commit limited to two jobs, naming two services next to changed, that asks for the caches off
     let r = tags("x\n\n[ci:flow,unit] [services:changed,vm-ops-api,@lib/logging] [cache:no]", &[]);
-    // Then only those jobs run, the named services are forced (changed is not a name) and the run is fresh
+    // Then only those jobs run, the named services are forced (changed is not a name), and the cache tag only warns
     assert_eq!(out(&r, "run_flow").as_deref(), Some("true"));
     assert_eq!((out(&r, "run_service").as_deref(), out(&r, "run_browser").as_deref(), out(&r, "run_android").as_deref()), (Some("false"), Some("false"), Some("false")));
-    assert_eq!((out(&r, "force_tests").as_deref(), out(&r, "force_ship").as_deref(), out(&r, "fresh").as_deref()), (Some("vm-ops-api,@lib/logging"), Some("--also vm-ops-api,@lib/logging"), Some("true")), "{}", r.output);
-    // When the commit asks for all, and the caller adds --fresh and a service
-    let all = tags("[services:all]", &["--fresh", "--services", "deploy;rm"]);
-    // Then everything is forced, the run is fresh, and the name that is no name is ignored with a warning
-    assert_eq!((out(&all, "force_tests").as_deref(), out(&all, "force_ship").as_deref(), out(&all, "fresh").as_deref()), (Some("all"), Some("--force"), Some("true")));
+    assert_eq!((out(&r, "force_tests").as_deref(), out(&r, "force_ship").as_deref(), out(&r, "fresh")), (Some("vm-ops-api,@lib/logging"), Some("--also vm-ops-api,@lib/logging"), None), "{}", r.output);
+    assert_eq!(r.json["warnings"], json!(["[cache:] is ignored: every run reads and writes the caches"]));
+    // When the commit asks for all, and the caller adds a service
+    let all = tags("[services:all]", &["--services", "deploy;rm"]);
+    // Then everything is forced, and the name that is no name is ignored with a warning
+    assert_eq!((out(&all, "force_tests").as_deref(), out(&all, "force_ship").as_deref()), (Some("all"), Some("--force")));
     assert_eq!(all.json["warnings"], json!(["[services:] ignores the name 'deploy;rm'"]));
-}
-
-#[test]
-fn given_a_plan_when_the_shard_keys_are_asked_then_each_shard_has_a_key_from_its_crates_the_same_in_every_commit_and_none_when_empty() {
-    // Given an integration plan of three crates, and the same crates planned again for another commit
-    let unit = |c: &str| serde_json::json!({"kind": "integration", "crate": c, "group": "svc"});
-    let plan = |sha: &str, crates: &[&str]| serde_json::json!({"sha": sha, "stages": {"integration-tests": crates.iter().map(|c| unit(c)).collect::<Vec<_>>()}});
-    let dir = tempfile::tempdir().unwrap();
-    let write = |name: &str, p: serde_json::Value| {
-        let path = dir.path().join(name);
-        std::fs::write(&path, p.to_string()).unwrap();
-        path.display().to_string()
-    };
-    let (first, second, other) = (write("a.json", plan("aaa", &["alpha", "beta", "gamma"])), write("b.json", plan("bbb", &["alpha", "beta", "gamma"])), write("c.json", plan("ccc", &["alpha", "delta", "gamma"])));
-    let keys = |file: &str, count: &str| -> Vec<String> {
-        let r = run_wf(&["ci", "plan", "shard-keys", "--stage", "integration-tests", "--count", count, "--plan", file], &RunOpts::default());
-        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-        serde_json::from_str(r.stdout.trim()).unwrap()
-    };
-
-    // When the keys are asked for two shards
-    let (a, b, c) = (keys(&first, "2"), keys(&second, "2"), keys(&other, "2"));
-
-    // Then a commit that plans the same crates gets the same keys, so its shards queue behind the earlier commit's
-    assert_eq!(a, b);
-    // And a different set of crates gets a different key somewhere, so it runs at once
-    assert_ne!(a, c);
-    // And two shards of three crates hold different crates, and a shard with no crate is named none
-    assert_ne!(a[0], a[1]);
-    assert!(keys(&first, "6").contains(&"none".to_string()));
-}
-
-#[test]
-fn given_two_commits_when_one_changes_a_crates_files_then_its_shard_key_changes_and_an_unrelated_change_leaves_it() {
-    // Given a repo with two crates and a plan for each commit
-    let repo = tempfile::tempdir().unwrap();
-    let git = |args: &[&str]| {
-        let out = crate::support::git_command().args(args).current_dir(repo.path()).env("GIT_AUTHOR_NAME", "t").env("GIT_AUTHOR_EMAIL", "t@t").env("GIT_COMMITTER_NAME", "t").env("GIT_COMMITTER_EMAIL", "t@t").output().unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).trim().to_string()
-    };
-    git(&["init", "-q", "-b", "main"]);
-    for dir in ["clis/alpha", "clis/beta"] {
-        std::fs::create_dir_all(repo.path().join(dir)).unwrap();
-        std::fs::write(repo.path().join(dir).join("lib.rs"), "v1").unwrap();
-    }
-    let commit = |msg: &str| {
-        git(&["add", "-A"]);
-        git(&["commit", "-q", "-m", msg]);
-        git(&["rev-parse", "HEAD"])
-    };
-    let first = commit("one");
-    std::fs::write(repo.path().join("clis/alpha/lib.rs"), "v2").unwrap();
-    let fixed = commit("fix alpha");
-    std::fs::write(repo.path().join("clis/beta/lib.rs"), "v2").unwrap();
-    let unrelated = commit("change beta");
-    let unit = |c: &str| json!({"kind": "integration", "crate": c, "dir": format!("clis/{c}"), "manifest": "clis/Cargo.toml", "group": "svc"});
-    let dir = tempfile::tempdir().unwrap();
-    let keys = |sha: &str, only: &str| -> Vec<String> {
-        let path = dir.path().join(format!("{sha}.json"));
-        std::fs::write(&path, json!({"sha": sha, "stages": {"integration-tests": [unit(only)]}}).to_string()).unwrap();
-        let r = run_wf(&["ci", "plan", "shard-keys", "--stage", "integration-tests", "--count", "1", "--plan", &path.display().to_string(), "--repo", &repo.path().display().to_string()], &RunOpts::default());
-        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-        serde_json::from_str(r.stdout.trim()).unwrap()
-    };
-
-    // When alpha's shard is keyed at each commit
-    let (a1, a2, a3) = (keys(&first, "alpha"), keys(&fixed, "alpha"), keys(&unrelated, "alpha"));
-
-    // Then the fix to alpha is another key (it starts at once) and a change to beta alone is the same key as before (it queues and replays)
-    assert_ne!(a1, a2);
-    assert_eq!(a2, a3);
-}
-
-#[test]
-fn given_a_plan_with_flow_and_typecheck_units_when_the_typecheck_shard_keys_are_asked_then_every_shard_has_a_distinct_key_and_the_same_plan_gives_the_same_keys() {
-    // Given a plan of three flow crates and six typecheck crates
-    let unit = |kind: &str, c: &str| json!({"kind": kind, "crate": c});
-    let flow: Vec<Value> = ["alpha", "beta", "gamma"].iter().map(|c| unit("flow", c)).collect();
-    let typecheck: Vec<Value> = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"].iter().map(|c| unit("unit", c)).collect();
-    let plan = json!({"sha": "aaa", "stages": {"flow-tests": flow, "typecheck-lint-unit-tests": typecheck}});
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("plan.json");
-    std::fs::write(&file, plan.to_string()).unwrap();
-    let keys = || -> Vec<String> {
-        let r = run_wf(&["ci", "plan", "shard-keys", "--stage", "typecheck-lint-unit-tests", "--count", "3", "--plan", &file.display().to_string()], &RunOpts::default());
-        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-        serde_json::from_str(r.stdout.trim()).unwrap()
-    };
-    // When the keys are asked twice
-    let (a, b) = (keys(), keys());
-    // Then each of the three shards holds units and has a key of its own, and the second ask is the first
-    assert!(a.iter().all(|k| k != "none"), "{a:?}");
-    assert_eq!(a.iter().collect::<std::collections::BTreeSet<_>>().len(), 3);
-    assert_eq!(a, b);
 }
 
 #[test]
@@ -375,42 +235,6 @@ fn a_legs_plan_lists_every_leg_as_unknown_and_takes_the_update_from_the_pointer(
     assert!(legs.iter().all(|l| l["why"] == json!(["its running commit is unknown"])), "{plan}");
     assert!(plan["easUpdate"]["why"][0].as_str().unwrap().contains("0000000000000000000000000000000000000000"), "{plan}");
     assert!(!run.stderr.contains("status unavailable"), "{}", run.stderr);
-}
-
-#[test]
-fn given_a_plan_when_it_is_dealt_over_any_number_of_shards_then_the_union_of_the_shards_is_the_unsharded_unit_list_with_no_unit_twice() {
-    // Given a plan of crates with integration groups, flow crates and a package, for each stage a shard count may be set to
-    let unit = |kind: &str, c: &str, group: Option<&str>| match group {
-        Some(g) => json!({"kind": kind, "crate": c, "group": g}),
-        None => json!({"kind": kind, "crate": c}),
-    };
-    let integration: Vec<Value> = [("alpha", "a"), ("alpha", "b"), ("beta", "a"), ("gamma", "a"), ("delta", "x"), ("delta", "y"), ("delta", "z")].iter().map(|(c, g)| unit("integration", c, Some(g))).collect();
-    let flow: Vec<Value> = ["alpha", "beta", "gamma", "delta", "epsilon"].iter().map(|c| unit("flow", c, None)).chain([json!({"kind": "flow", "package": "@x/app", "dir": "app"})]).collect();
-    let typecheck: Vec<Value> = ["alpha", "beta", "gamma", "zeta"].iter().map(|c| unit("unit", c, None)).chain([json!({"kind": "typecheck", "package": "@x/app", "dir": "app"})]).collect();
-    let plan = json!({"sha": "aaa", "stages": {"integration-tests": integration, "flow-tests": flow, "typecheck-lint-unit-tests": typecheck}});
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("plan.json");
-    std::fs::write(&file, plan.to_string()).unwrap();
-    let units = |stage: &str, count: &str| -> Vec<Vec<String>> {
-        let r = run_wf(&["ci", "plan", "shard-keys", "--stage", stage, "--count", count, "--plan", &file.display().to_string(), "--units"], &RunOpts::default());
-        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-        serde_json::from_str(r.stdout.trim()).unwrap()
-    };
-
-    for stage in ["integration-tests", "flow-tests", "typecheck-lint-unit-tests"] {
-        // When the unsharded list (one shard) and every split up to six shards are asked
-        let whole = &units(stage, "1")[0];
-        for count in 1..=6 {
-            let shards = units(stage, &count.to_string());
-            let mut union: Vec<String> = shards.iter().flatten().cloned().collect();
-            union.sort();
-
-            // Then the shards together hold exactly the unsharded units, each once
-            assert_eq!(shards.len(), count);
-            assert_eq!(&union, whole, "{stage} over {count} shards");
-        }
-        assert!(!whole.is_empty(), "{stage} planned units");
-    }
 }
 
 const CODEX_PROVISION: &str = "[provision]\nreal_agents = [\"claude\", \"codex\"]\nreal_agents_pin = \"p.json\"\n[provision.toolchain]\nnode = \"24\"\n";

@@ -29,7 +29,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("perf", super::perf::run),
     ("buoy", super::buoy::run),
     ("bench", wf_bench::run),
-    ("knowledge", knowledge::run),
+    ("knowledge", external::knowledge),
     ("content", content),
     ("agent-config", agent_config_sync::verb::run),
     ("rca", rca::rca),
@@ -207,7 +207,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pipeline::pushed::run(&args)
     } else if modes.flag("staged") {
         verify::staged(&args, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("build-cache") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(&args)
     } else {
         None
@@ -265,11 +265,11 @@ fn test(rest: &[String]) -> Option<i32> {
             println!("wf test export is now `wf test prepare --web`: it prepares what the browser e2e tests run against, which is not a test");
             return Some(2);
         }
-        Some("drift" | "backends") => return pipeline::run_test(rest),
+        Some("drift" | "backends" | "prepare-deployment-probe") => return pipeline::run_test(rest),
         Some("publish") => return pipeline::run_test(rest),
         Some("goldens" | "ios-visual" | "prepare-ios") => return wf_harness::run_test(rest),
         Some("run") if rest.get(1).is_some_and(|a| a == "--performance") => return wf_kit::performance::integration(&rest[1..]),
-        Some("run") if rest.iter().any(|a| a == "--stage") => return pipeline::run_test(rest),
+        Some("run") if rest.iter().take_while(|a| a.as_str() != "--").any(|a| a == "--stage" || a == "--lane") => return pipeline::run_test(rest),
         Some("run") => return Some(e2e_run::run(&rest[1..])),
         Some("record") => {
             println!("wf test record is gone: the published bundles are the record, and the test-report skill writes the report");

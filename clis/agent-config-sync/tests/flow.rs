@@ -124,7 +124,7 @@ fn given_the_mcp_guard_when_tools_of_each_tier_are_called_then_the_decision_matc
     // Then declared and first-party servers and non-MCP tools pass through, a remote session's UUID server and a
     // read-shaped tool are allowed, and a write-shaped tool is denied byte-identically to the TypeScript guard
     assert_eq!(c.guard("mcp__demo__anything_at_all"), (0, String::new()));
-    for first_party in ["github__create_pull_request", "Claude_Code_Remote__create_session", "ccd_session__spawn_task", "Claude_Docs__batch"] {
+    for first_party in ["github__create_pull_request", "Claude_Code_Remote__create_session", "ccd_session__spawn_task", "Claude_Docs__batch", "claude_ai_Figma__create_new_file"] {
         assert_eq!(c.guard(&format!("mcp__{first_party}")), (0, String::new()), "{first_party}");
     }
     assert_eq!(c.guard("Bash"), (0, String::new()));

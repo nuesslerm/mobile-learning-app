@@ -26,7 +26,7 @@ whether the restored cache directory and Nx's cache_outputs table held the hash
 restore's outcome. The report job decides the same reasons with the whole history
 (`wf ci cache-misses`).
 
-Output: the command's own, then one stderr line `wf: build cache {...}` and, with
+Output: the command's own, then one stderr JSON event `cache.session.finished` and, with
 --why, one `wf: nx why {schema, ok, run, source, restore: {outcome, matchedKey,
 reason, entries, dbRows, walBytes, dbNote}|null, misses: [{task, hash, verdict,
 because, reason, reasonDetail, facts: {dirHasHash, dbHasHash, restore}, against:
