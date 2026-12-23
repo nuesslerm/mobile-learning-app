@@ -32,12 +32,18 @@ Use the full 844 × 390 pt landscape viewport, respecting the notch and corners.
 ### Analysis and follow-ups
 
 - Preserve a visible implementation as a separate captured solution. Assess it for correctness and potential issues alongside generated alternatives. When only a statement is present, start with the recommended generated solution.
-- Never ask the learner to clarify a capture. The interaction must remain predictable even when several things change together or evidence is incomplete.
+- Ignore duplicate captures. Each meaningful subsequent screenshot produces one waiting answer covering all changes together. Never ask the learner to clarify a capture.
+- Work from the available evidence. State assumptions that affect the answer in the explanation. Leave missing constraints unknown and qualify correctness when the capture is incomplete.
+- Opening a capture response creates a reversible reader state. Preserve the source screenshot in RCA chat. In the reader, keep the screenshot, detected changes and detailed assumptions behind a secondary action within the expanded answer. Expanding the answer alone keeps these details hidden.
 - Treat questions from screenshots, audio and RCA chat identically. Associate each with the problem, solution version and relevant algorithm steps at the time of asking. Opening an answer restores that context. Undo returns to the state the learner was reading before opening it.
 - Generate the content once. The reader and regular RCA chat each present it in their own layout, including the problem, code, complexity analysis, questions, answers, changes and traces.
 - Break down the problem statement, including the inputs, expected output and constraints visible in the capture. Offer up to three distinct solutions, from brute force through standard and advanced optimizations where applicable. Explain what each optimization changes and why.
 - Provide plain Python 3 and structured pseudocode for each solution. Defer typed Python. Give each solution its own time and space complexity analysis in Big O and explain the contributing operations.
 - Show the specific question being answered alongside the relevant code. Keep that code readable while the answer is visible. All generated content must also be presentable as context in regular RCA chat.
+
+### Conversation history
+
+Each distinct problem has one root RCA conversation. Asking from an earlier version automatically forks the discussion at its corresponding completed turn. The reader shows the active path only. Both branches remain accessible in RCA chat. See the [history decision](../../adr/0002-linear-reader-history-and-rca-forks.md).
 
 ### Reading an answer
 
@@ -103,6 +109,9 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | An answer waiting behind the brief | Close the brief, then press the capsule | Closing reveals the question. Pressing opens the answer and focuses the relevant code |
 | The learner is still on the same line | An answer arrives | The capsule appears and the line stays in place without automatic focus |
 | Three waiting answers | Browse the questions | The capsule shows three and the code stays unchanged until a question is opened |
+| A screenshot with new constraints and a code change | Receive the same capture twice | One waiting answer covers both changes without asking for clarification |
+| A cropped screenshot | Open its answer | The explanation qualifies uncertain conclusions. Viewing the screenshot and detailed interpretation takes an additional action |
+| A learner asking from an earlier version | The new answer succeeds | RCA retains both paths and the reader follows only the new path |
 | A question asked about Python before switching solutions | Open the answer, then undo | The answer refers to the original version and steps. Undo restores the intervening reading position |
 | Surrounding code expanded and scrolled away | Press Refocus | The focused layout returns with the relevant code centered and surrounding code collapsed |
 
@@ -114,12 +123,7 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-Round 6 settled the treatment of captured code, question context, shared content and input methods. Resume with screenshot changes and conversation forks. Understanding the code at a glance takes priority. All incoming answers wait for an explicit press.
-
-### Remaining capture and chat decisions
-
-- Should each subsequent capture produce one waiting update, with the same controls for all kinds of changes? What should happen for duplicates, missing context or a possible change of problem?
-- Should asking from an earlier version fork the RCA conversation at the corresponding turn while the reader keeps linear undo and redo? RCA supports forking at a completed turn. The reader policy remains open.
+Round 7 settled screenshot changes, reversible interpretations, secondary capture details and RCA conversation forks. Confirm the scope of the next prototype before editing Figma. Understanding code at a glance remains the priority. Use simulated incoming questions and preserve the existing reader.
 
 ## Further notes
 

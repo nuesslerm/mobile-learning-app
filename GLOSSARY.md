@@ -16,6 +16,14 @@ One implementation of an approach to a **problem**. Two approaches to the same p
 
 An implementation visible in a learner’s screenshot, including an incomplete or incorrect attempt. It stays distinct from generated **solutions**.
 
+**Problem conversation**
+
+The original discussion of one **problem** and all its **conversation forks**.
+
+**Conversation fork**
+
+A continuation of a discussion from an earlier answer. It shares the conversation up to that answer and keeps subsequent exchanges separate.
+
 **Code view**
 
 A presentation of a **solution** in Python 3 or **structured pseudocode**. An explanation accompanies a view and may describe a single step or the entire solution.
