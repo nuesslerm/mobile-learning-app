@@ -10,7 +10,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right and a horizontal minimap floats at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
-Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems and forks. At a split, Forks switches directly between alternative answers.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems and forks. At a split, the branch icon opens its continuations.
 
 ## User stories
 
@@ -55,7 +55,7 @@ The position answers “where am I on this path?” A trace can add a position w
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
 3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep History, Previous, the current position and total, Next, Forks where available, the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press.
+4. Keep History, Previous, the current position and total, Next, the branch icon at a split, the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Answer structure
@@ -106,8 +106,8 @@ An explanatory answer can attach comments to those operations without changing t
 
 ### Choosing a continuation
 
-- From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. List each problem once with its paths directly selectable. Show the selected path and unread answers. Dismiss without moving either pane.
-- At the last shared entry and each first distinct answer, **Forks** opens a compact menu near the bottom controls. Name each continuation by what it explains. Selecting one opens its first distinct answer. Hide the shortcut elsewhere.
+- From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. Give every problem one equal-sized row for its original path. Indent only saved forks beneath it and identify the source entry. Omit ordinary revisions. Show the selected path and unread answers. Dismiss without moving either pane.
+- Show a branch icon only when the selected entry has multiple direct continuations. A tap opens a compact menu of those continuations. Name each continuation by what it explains. Selecting one opens its first distinct answer. Hide the shortcut elsewhere.
 - Both controls select the same paths. Previous and Next move one entry within the active path. Remember the choice when moving back through shared entries. Read status belongs to the answer, so a shared answer is read across paths.
 
 ### Word Ladder II prototype
@@ -203,8 +203,8 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
 | Three unread answers | Visit 4 twice, then 5 and 6 | The count falls to two only once, then one, then the badge disappears |
 | Both panes scrolled | An answer arrives | The total grows without navigating or moving either pane. The unread count is visible on return to the reader |
-| Entry 3 with two continuations | Choose Refactor the search in Forks, then Previous and Next | Return to the refactor at 4. The original explanation of both parents remains available |
-| Both paths have an entry 4 | Switch with Forks at 4, then advance beyond the split | The alternative opens at 4. Forks disappears at 5 and History remains available |
+| Entry 3 with two continuations | Choose Refactor the search via the branch icon, then Previous and Next | Return to the refactor at 4. The original explanation of both parents remains available |
+| Both paths continue from 3 | Open either entry 4 | The icon disappears. If 4 later forks, its menu lists only continuations from 4 |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
 | Two problems with different unread counts | Switch through History | Each problem restores its own position, code, reading anchor and unread count |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |

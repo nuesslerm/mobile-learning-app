@@ -7,7 +7,7 @@ Keep the original path available in both RCA and the reader. Pending, failed or 
 ## Two ways to select a path
 
 - **History** inside Explanation groups the original discussion and all forks under their problem. Restore the selected path’s last entry, focus and reading positions. Use short names derived from the questions so the learner can distinguish two entries numbered 4.
-- **Forks** appears at a split and on each first alternative answer. It lists just the continuations from that split. Choosing one opens its first distinct answer. This lets the learner compare alternatives in two presses.
+- The **branch icon** appears only on the entry where paths diverge. Its menu lists direct continuations of that entry. A child never inherits its parent’s menu. Keep the 44 pt hit target and give the icon an accessible label such as “Choose continuation from entry 3”.
 - **Previous and Next** stay on the selected path, even across a shared entry. Going back and forward retraces the same choice. The [entry number](0003-number-explanations-within-a-problem.md) is local to that path.
 
 Both selectors use the same conversation turns. Switching paths never creates a problem, copies a conversation or sends another request. A shared answer has one read status. Opening a selector alone marks nothing read.
