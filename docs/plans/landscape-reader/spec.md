@@ -129,6 +129,8 @@ The naive entry asks for all shortest chains between a start and end word. Each 
 | 5 / 6 | A clarity rewrite separates candidate generation from the explicit skip condition. | 1 |
 | 6 / 6 | A trace shows how one queued word retains two parents and yields two shortest paths. | 0 |
 
+Entry 3 offers two continuations. **Keep both parents** retains the original six entries above. **Count shortest ladders** shares entries 1–3, then changes the requested output. Entry 4 of 5 counts the shortest routes without reconstructing them. Both dog and log contribute one route to cog, so the result is 2. Entry 5 of 5 keeps the count and records one predecessor per word to return a sample route. Neither answer consumes the original path’s unread answers.
+
 The Figma walkthrough demonstrates prepared answers, numbering, read status and persistent highlights. It approximates scrolling with pointer and drag interactions. Verify continuous scroll behavior on a device. Live screenshot analysis, audio, inference, delivery and RCA synchronization remain implementation work.
 
 The Word Ladder II prototype supports four tap destinations on its horizontal minimap. In the Figma player, selecting the last section in a single column brought `return build(end)` into view. Selecting the first returned to the start. Changing the font size updated the code while the menu stayed open. Continuous minimap scrubbing remains planned. The four sections describe this example only.
@@ -209,7 +211,8 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
 | Three unread answers | Visit 4 twice, then 5 and 6 | The count falls to two only once, then one, then the badge disappears |
 | Both panes scrolled | An answer arrives | The total grows without navigating or moving either pane. The unread count is visible on return to the reader |
-| Entry 3 with two continuations | Choose Refactor the search via the branch icon, then Previous and Next | Return to the refactor at 4. The original explanation of both parents remains available |
+| Entry 3 with two continuations | Choose Count shortest ladders via the branch icon, then Previous and Next | Return to the count at 4. The original explanation of both parents remains available |
+| Counting fork at 5 | Minimize and reopen Explanation | The code still returns a count and one sample path. History preserves the original implementation separately |
 | Both paths continue from 3 | Open either entry 4 | The icon disappears. If 4 later forks, its menu lists only continuations from 4 |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
 | Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, return to Word Ladder, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
