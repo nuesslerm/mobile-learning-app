@@ -24,7 +24,7 @@ The original discussion of one **problem** and all its **conversation forks**.
 
 **Conversation fork**
 
-A continuation of a **problem conversation** from an earlier turn. The two paths share that turn and everything before it.
+A continuation of a **problem conversation** from an earlier turn. The two paths share that turn and everything before it. Each keeps its own later answers and reading position under the same **problem**.
 
 ### Solutions and explanations
 
@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The collection of distinct **problems** the learner can revisit, each with its own **Explanation** and **reader state**.
+The selector in **Explanation** that groups the original discussion and its **conversation forks** under each **problem**. History resumes a saved path. The local Forks control opens the first distinct answer at a split.
 
 ### Reading state
 

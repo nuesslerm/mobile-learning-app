@@ -10,7 +10,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right and a horizontal minimap floats at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
-Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. The clock opens problem history. Only Older and Newer switch problems.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems and forks. At a split, Forks switches directly between alternative answers.
 
 ## User stories
 
@@ -46,16 +46,16 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 
 ### One numbered sequence
 
-Each problem has a separate Explanation. Start with the available generated approaches in increasing order of optimization. Give the naive solution position 1, then include standard and advanced optimizations only where they are distinct. Append one entry per completed follow-up in order. With two approaches the first answer is 3. With three it is 4. A captured attempt stays distinct from the generated approaches.
+Each path through a problem has its own numbered Explanation. Start with the available generated approaches in increasing order of optimization. Give the naive solution position 1, then include standard and advanced optimizations only where they are distinct. Append one entry per completed follow-up in order. With two approaches the first answer is 3. With three it is 4. A captured attempt stays distinct from the generated approaches.
 
-The position answers “where am I in this problem?” A trace can add a position without changing the code. A clarity rewrite creates a revision that preserves behavior. A requested change such as adding a cache can change behavior. Keep the corresponding Python, pseudocode, comment levels and complexity analysis together. Changing the presentation never adds a position. See [ADR 0003](../../adr/0003-number-explanations-within-a-problem.md).
+The position answers “where am I on this path?” A trace can add a position without changing the code. A clarity rewrite creates a revision that preserves behavior. A requested change such as adding a cache can change behavior. Keep the corresponding Python, pseudocode, comment levels and complexity analysis together. Changing the presentation never adds a position. See [ADR 0003](../../adr/0003-number-explanations-within-a-problem.md).
 
 ### Opening and navigating Explanation
 
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
 3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep Previous, the current position and total, Next, the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press.
+4. Keep History, Previous, the current position and total, Next, Forks where available, the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Answer structure
@@ -102,7 +102,13 @@ An explanatory answer can attach comments to those operations without changing t
 
 - The badge on **?** counts unread follow-up answers for the current problem on its active path. Generated approaches never contribute. Hide the badge at zero. Keep the count legible on the question mark while the toolbar is translucent.
 - A completed answer adds an entry without selecting it. Leave the current layout, code, focus and both scroll positions alone, even with a menu or Explanation open. Count the answer as read only on its first visit. Opening an approach, minimizing, changing mode or revisiting a read entry cannot clear another answer.
-- Each problem has one root RCA conversation. Asking from an earlier entry forks at the corresponding completed turn with that entry’s solution version and steps. On success, keep the generated approaches and the shared follow-up prefix, then append the new answer. Only RCA chat offers the abandoned path. Pending, failed or cancelled requests leave the current sequence intact. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
+- Each problem has one root RCA conversation. Asking from an earlier entry forks at the corresponding completed turn with that entry’s solution version and steps. On success, keep the generated approaches and the shared follow-up prefix, then append the new answer. Keep both paths available in RCA and in Explanation. Pending, failed or cancelled requests leave the current sequence intact. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
+
+### Choosing a continuation
+
+- From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. List each problem once with its paths directly selectable. Show the selected path and unread answers. Dismiss without moving either pane.
+- At the last shared entry and each first distinct answer, **Forks** opens a compact menu near the bottom controls. Name each continuation by what it explains. Selecting one opens its first distinct answer. Hide the shortcut elsewhere.
+- Both controls select the same paths. Previous and Next move one entry within the active path. Remember the choice when moving back through shared entries. Read status belongs to the answer, so a shared answer is read across paths.
 
 ### Word Ladder II prototype
 
@@ -123,7 +129,7 @@ The Word Ladder II prototype supports four tap destinations on its horizontal mi
 
 ### Reading and navigation
 
-- Keep frequent actions reachable from the bottom corners. The five reorderable controls are User Settings, Code view, Columns, Problem history and Explanation. The gear opens the sole separate preferences screen. Code view (`</>`) is the single entry point for language, font size, indentation and comment density. Place each label beside its choices in a compact row with 44 pt tap targets. Select an approach in Explanation.
+- Keep frequent actions reachable from the bottom corners. The four reorderable controls are User Settings, Code view, Columns and Explanation. History lives inside Explanation. The gear opens the sole separate preferences screen. Code view (`</>`) is the single entry point for language, font size, indentation and comment density. Place each label beside its choices in a compact row with 44 pt tap targets. Select an approach in Explanation.
 - Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
 - Apply each change immediately to the current solution. Keep Code view open for successive adjustments. A tap outside dismisses the menu without activating the code underneath. Full-screen User Settings uses a compact close icon. Neither action saves or cancels pending edits because each choice is already in effect. There is no Done button.
 - Opening Explanation replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible.
@@ -133,7 +139,7 @@ The Word Ladder II prototype supports four tap destinations on its horizontal mi
 | Adjust language, font, indentation, density or columns | Reflow the code and update the minimap | The anchored step, selected answer and personal defaults |
 | Jump with the minimap | Locate the target in the current code | The solution version, answer, mode, highlights and unread count |
 | Choose Previous or Next in Explanation | Select the adjacent entry and its code focus | The current problem |
-| Choose Older or Newer in Problem history | Restore the selected problem’s reader state | The saved state of the problem just left |
+| Choose a problem or fork in History | Restore its saved entry, focus and both scroll positions | The state of the path just left |
 
 ### Minimap navigation
 - A single column scrolls vertically. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
@@ -197,7 +203,10 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
 | Three unread answers | Visit 4 twice, then 5 and 6 | The count falls to two only once, then one, then the badge disappears |
 | Both panes scrolled | An answer arrives | The total grows without navigating or moving either pane. The unread count is visible on return to the reader |
-| Two problems with different unread counts | Switch with Older and Newer | Each problem restores its own position, code, reading anchor and unread count |
+| Entry 3 with two continuations | Choose Refactor the search in Forks, then Previous and Next | Return to the refactor at 4. The original explanation of both parents remains available |
+| Both paths have an entry 4 | Switch with Forks at 4, then advance beyond the split | The alternative opens at 4. Forks disappears at 5 and History remains available |
+| A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
+| Two problems with different unread counts | Switch through History | Each problem restores its own position, code, reading anchor and unread count |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |
 | A cropped screenshot | Open its answer | The answer qualifies uncertain conclusions. RCA retains the source |
 | Three approaches and answers 4–6 | Ask again from 4 and receive a successful answer | Entries 1–4 remain. The new answer occupies 5. RCA retains the former 5–6 |
