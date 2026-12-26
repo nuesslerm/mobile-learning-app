@@ -120,9 +120,9 @@ A miniature overview of the selected **solution version** in its current **code 
 
 A move to a region of the current code that preserves the **explanation entry** and its **code focus**. When the region already fits on screen, the jump can simply indicate its location.
 
-**Fit Solution**
+**Auto columns**
 
-A temporary **column layout** for seeing the entire **solution** at once. The previous layout and **reading anchor** remain available on exit.
+A choice of **column layout** based on how much code fits with the current **reading preferences**. It uses the same margins and text settings as choosing that column count manually.
 
 **Personal defaults**
 

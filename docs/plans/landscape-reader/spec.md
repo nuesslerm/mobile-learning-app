@@ -18,7 +18,7 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 2. As a learner, I want Python 3 and structured pseudocode at the same algorithm step so I can compare representations.
 3. As a learner, I want the problem statement alongside each approach so I can compare the approaches and their costs.
 4. As a reader, I want automatic columns and manual overrides so long expressions remain legible.
-5. As a reader, I want to fit a complete solution temporarily and return to my place.
+5. As a reader, I want to choose the best column count automatically while keeping my reading settings.
 6. As a reader, I want a continuous single column so the next function fills available vertical space.
 7. As a reader, I want each adjustment to take effect immediately so I can try several settings without confirming each choice.
 8. As a reader, I want to move or hide the minimap and reveal the last line underneath any floating controls.
@@ -36,7 +36,9 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 ### Analysis and follow-ups
 
 - Preserve a visible implementation as a separate captured solution. Assess it for correctness and potential issues alongside generated alternatives. When only a statement is present, the reading layout can show the recommended generated solution. Opening Explanation for the first time starts the comparison at the naive approach.
-- Ignore duplicate captures. Each meaningful subsequent screenshot produces one answer covering all changes together. Never ask the learner to clarify a capture.
+- Proposed capture grouping for the first trial. Bind each screenshot to its capture time, problem, path and entry. Match the title, signature, overlapping text, examples and code against previous captures. Treat timing as supporting evidence only. Ignore duplicates and scrolling over known material. Stitch overlapping sections in document order, preserving indentation and the original images. Compare edits in capture order, even when uploads arrive late.
+- Combine related captures after a short pause. New examples and constraints enrich the same problem. A distinct prompt starts another problem. An explicit question or meaningful implementation change produces one answer for the related set. Keep uncertain context in RCA without guessing a question, merging unrelated code or prompting for clarification.
+- Trial automatic grouping first. If corrections prove necessary, expose optional **Add context** and **Ask** actions on the capture in RCA. Add context attaches evidence without submitting a question. Ask submits the combined evidence once. Keep mode switches off the reader.
 - Work from the available evidence. State assumptions that affect the answer in the explanation. Leave missing constraints unknown and qualify correctness when the capture is incomplete.
 - Keep the original screenshot, detected changes and detailed assumptions in RCA chat. Include any assumption that affects the result directly in the answer.
 - Treat questions from screenshots, audio and RCA chat identically. Associate each with the problem, solution version and relevant algorithm steps at the time of asking. Opening an answer restores the context in which the learner asked, even if they have since changed views.
@@ -159,9 +161,8 @@ The Word Ladder II prototype supports four tap destinations on its horizontal mi
 ### Typography and layout
 
 - Start at 11 pt with 1.2× line height and two spaces of visual indentation. Code view changes font size and indentation, including four spaces. Copying preserves the underlying source. Temporary magnification must preserve layout and position.
-- Offer Auto and one, two or three columns. Auto favors a complete solution with the fewest wraps. Otherwise maximize visible source lines while penalizing wrapping. Prefer two columns when comparable. Auto can shrink by up to 1 pt when choosing the initial reading layout if the size is adjustable. Keep that effective size when opening Explanation.
+- Offer Auto and one, two or three columns. Auto favors a complete solution with the fewest wraps. Otherwise maximize visible source lines while penalizing wrapping. Prefer two columns when comparable. Auto chooses an existing column count. Use exactly the manual layout for that count, including margins, toolbar clearance, line height, font size, indentation, comments and reading anchor.
 - Break at arguments, operators and collection boundaries. Keep short functions together, avoid stranded declarations and label continued scopes. Widths may vary roughly 20% if that materially reduces wrapping. Hold widths stable during navigation.
-- Fit Solution reflows across the available height, keeps the toolbar accessible and restores the previous layout on exit. Avoid proportionally shrinking fixed pages into the top half of the screen.
 - Offer Hidden, Short, Medium and Long comments. Default to Medium so each major operation explains its purpose even with Explanation minimized. Short gives brief cues and Long adds rationale and edge cases. Change the actual explanation length and omit hidden comments entirely. Keep step explanations in the code comments.
 
 ### Content and preferences
@@ -179,11 +180,11 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A reader at path halving in Find | Switch to pseudocode and change indentation | The same step remains visible and the source is unchanged |
 | A saved solution and an unseen implementation of the same problem | Open the alternative, then return | The alternative starts at personal defaults and a closed Explanation pane. The original restores its own state |
 | A short function followed by another | Select one column | The next function follows immediately and vertical scrolling reaches the end |
-| A minimized full follow-up | Switch through one, two, three columns and Fit Solution | The same answer visibly reflows at each width with no fixed overlay obscuring it. Its comments, selected language and code focus remain associated with the same steps |
+| A minimized full follow-up | Switch through one, two, three columns and Auto | The same answer visibly reflows at each width with no fixed overlay obscuring it. Its comments, selected language and code focus remain associated with the same steps |
 | Medium comments on a follow-up | Select Hidden, then Long | The explanation comments disappear and return with more detail. Highlights still match the operations |
 | A generated approach | Scroll through its explanation | The code walkthrough precedes the time and space analysis. No external problem link appears |
 | Three visible columns | Advance once | Two columns remain in view |
-| Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
+| Word Ladder II entry 2 | Switch from two columns to Auto | The same lines occupy the same positions and the right edge stays clear of the toolbar |
 | A minimized follow-up | Tap the final section of the bottom map | The reader locates the last part of the selected code without changing versions. No paging arrows appear |
 | The current solution at 11 pt | Select 12 pt and Long, tap outside, then reopen Code view | Both changes appear immediately and remain selected. Dismissal leaves the toolbar opaque and personal defaults unchanged |
 | A minimap jump followed by a change of language and column count | Locate the same algorithm step | The map matches the reflowed code and the answer number and unread count are unchanged |
@@ -220,6 +221,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Sudoku at 3 | Minimize, select three columns and reopen Explanation | The regular rail and Columns menu work. Entry 3 returns |
 | Two problems with different unread counts | Switch through History | Each problem restores its own position, code, reading anchor and unread count |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |
+| Word Search II statement, overlapping example and constraints | Upload out of order, then repeat one | One problem includes all three sections once. No follow-up is invented |
 | A cropped screenshot | Open its answer | The answer qualifies uncertain conclusions. RCA retains the source |
 | Three approaches and answers 4–6 | Ask again from 4 and receive a successful answer | Entries 1–4 remain. The new answer occupies 5. RCA retains the former 5–6 |
 | The same request pending, failed or cancelled | Revisit the later entries | The original 5–6 are still reachable |
@@ -237,4 +239,4 @@ The initial rounds settled capture analysis and RCA forks. The subsequent landsc
 
 ## Further notes
 
-The [glossary](../../../GLOSSARY.md) defines the terms. The prototype uses precomputed examples. The minimum readable Fit size for arbitrarily long solutions and the fallback when a view lacks a matching step remain open.
+The [glossary](../../../GLOSSARY.md) defines the terms. The prototype uses precomputed examples. The fallback when a view lacks a matching step remains open.
