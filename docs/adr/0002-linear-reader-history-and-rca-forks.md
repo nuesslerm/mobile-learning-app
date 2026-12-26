@@ -6,7 +6,7 @@ Keep the original path available in both RCA and the reader. Pending, failed or 
 
 ## Two ways to select a path
 
-- **History** inside Explanation groups the original discussion and all forks under their problem. Restore the selected path’s last entry, focus and reading positions. Use short names derived from the questions so the learner can distinguish two entries numbered 4.
+- **History** inside Explanation groups the original discussion and all forks under their problem. Keep Explanation open. The main row selects the original discussion and each indented row selects a fork. Open a new problem at entry 1. Restore the selected path’s last entry, focus and reading positions on return. Use short names derived from the questions so the learner can distinguish two entries numbered 4.
 - The **branch icon** appears only on the entry where paths diverge. Its menu lists direct continuations of that entry. A child never inherits its parent’s menu. Keep the 44 pt hit target and give the icon an accessible label such as “Choose continuation from entry 3”.
 - **Previous and Next** stay on the selected path, even across a shared entry. Going back and forward retraces the same choice. The [entry number](0003-number-explanations-within-a-problem.md) is local to that path.
 

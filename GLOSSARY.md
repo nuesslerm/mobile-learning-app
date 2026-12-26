@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** that groups the original discussion and its **conversation forks** under each **problem**. History resumes a saved path. The branch icon offers only continuations that start at the selected entry. Ordinary revisions appear only in the numbered sequence.
+The selector in **Explanation** that groups the original discussion and its **conversation forks** under each **problem**. The main row resumes the original discussion. Each indented row resumes a fork independently. The branch icon offers only continuations that start at the selected entry. Ordinary revisions appear only in the numbered sequence.
 
 ### Reading state
 

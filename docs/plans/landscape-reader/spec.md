@@ -104,6 +104,12 @@ An explanatory answer can attach comments to those operations without changing t
 - A completed answer adds an entry without selecting it. Leave the current layout, code, focus and both scroll positions alone, even with a menu or Explanation open. Count the answer as read only on its first visit. Opening an approach, minimizing, changing mode or revisiting a read entry cannot clear another answer.
 - Each problem has one root RCA conversation. Asking from an earlier entry forks at the corresponding completed turn with that entry’s solution version and steps. On success, keep the generated approaches and the shared follow-up prefix, then append the new answer. Keep both paths available in RCA and in Explanation. Pending, failed or cancelled requests leave the current sequence intact. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
 
+### One reader for every problem
+
+Word Ladder II, LRU Cache, Sudoku Solver and Earliest full connection share the same controls and the same History list. Only the content, available entries, saved reading state and layout choices vary. Even a long Sudoku solution uses the regular Columns menu. A problem never introduces its own toolbar.
+
+History stays in Explanation when changing problems or paths. On the first visit to a problem, open entry 1. Later visits restore the selected path’s last entry. The main row always resumes the original discussion, even when the most recent visit was to a fork. Keep each fork’s entry independent of the original. A newly created fork begins at its first distinct answer.
+
 ### Choosing a continuation
 
 - From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. Give every problem one equal-sized row for its original path. Indent only saved forks beneath it and identify the source entry. Omit ordinary revisions. Show the selected path and unread answers. Dismiss without moving either pane.
@@ -190,7 +196,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | The naive entry | Open Explanation | The problem, rules and expected output precede the approach. Full code is visible and there is no Focus button |
 | Entry 2 in Focus | Go back to 1, then forward to 2 | Entry 1 shows all code. Entry 2 resumes Focus |
 | An optimized entry | Open Code view, switch to pseudocode and tap outside | The sheet stays available for further changes until dismissal. Only the language changes. The toolbar returns opaque and the entry stays selected |
-| A customized rail | Reset order | Five distinct actions return, with one Code view button and no duplicate font control |
+| A customized rail | Reset order | Four distinct actions return, with one Code view button and no duplicate font control |
 | Any menu | Choose an option and dismiss the menu | The toolbar is opaque on return. Only code interaction dims it |
 | A short answer | Inspect the area above navigation | Supporting detail follows the example without a fixed-height blank spacer |
 | Word Ladder entry 2 through 6 | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
@@ -206,6 +212,9 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Entry 3 with two continuations | Choose Refactor the search via the branch icon, then Previous and Next | Return to the refactor at 4. The original explanation of both parents remains available |
 | Both paths continue from 3 | Open either entry 4 | The icon disappears. If 4 later forks, its menu lists only continuations from 4 |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
+| Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, return to Word Ladder, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
+| Original at 2, fork at 4 | Choose the main row, then the indented fork | The original resumes at 2 and the fork resumes at 4 |
+| Sudoku at 3 | Minimize, select three columns and reopen Explanation | The regular rail and Columns menu work. Entry 3 returns |
 | Two problems with different unread counts | Switch through History | Each problem restores its own position, code, reading anchor and unread count |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |
 | A cropped screenshot | Open its answer | The answer qualifies uncertain conclusions. RCA retains the source |
