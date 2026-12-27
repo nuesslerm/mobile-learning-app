@@ -10,7 +10,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right and a horizontal minimap floats at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
-Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems and forks. At a split, Next continues the original discussion. The adjacent fork button offers alternatives for the next question.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems. Only the entry where paths diverge offers a choice of continuations. At a split, Next continues the original discussion. The adjacent fork button offers alternatives for the next question.
 
 ## User stories
 
@@ -57,7 +57,7 @@ The position answers “where am I on this path?” A trace can add a position w
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
 3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep History, Previous, the current position, Next (with a fork button at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show just the position. After a split, keep the path control separate from the position and total.
+4. Keep History, Previous, the current position, Next (with a fork button at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show just the position. After a split, show a read-only path indicator beside the navigation arrows. On a fork, use the branch icon and its stable fork number.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Answer structure
@@ -110,13 +110,13 @@ An explanatory answer can attach comments to those operations without changing t
 
 Word Ladder II, LRU Cache, Sudoku Solver and Earliest full connection share the same controls and the same History list. Only the content, available entries, saved reading state and layout choices vary. Even a long Sudoku solution uses the regular Columns menu. A problem never introduces its own toolbar.
 
-History stays in Explanation when changing problems or paths. On the first visit to a problem, open entry 1. Later visits restore the selected path’s last entry. The main row always resumes the original discussion, even when the most recent visit was to a fork. Keep each fork’s entry independent of the original. A newly created fork begins at its first distinct answer.
+History stays in Explanation when changing problems. Open entry 1 on a first visit. Later visits restore the last active path and entry for that problem. A newly created fork begins at its first distinct answer.
 
 ### Choosing a continuation
 
-- From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. Give every problem one equal-sized row for its original path. Indent only saved forks beneath it. Show the stable fork label, the source entry and the full question that started the fork. Wrap the question and scroll the list when needed. Omit ordinary revisions. Show the selected path and unread answers. Dismiss without moving either pane.
+- From code, tap **? → History → a problem**. History replaces the explanation pane and keeps the code visible. Give every problem one row. Omit forks and individual revisions. Dismiss without moving either pane.
 - At a split, show the destination number with Next and group it with the fork button. At 3, the arrow goes straight to Original 4 even after returning from Fork 1. Only the fork button opens the choices for 4. Pair each stable label with its entry range and the full question that first diverged. Let rows grow to fit the question. Keep the picker scrollable for longer questions. Choosing a row opens its first distinct answer. Closing the menu leaves the current entry unchanged.
-- Tap the current path control to reopen that choice directly. History resumes the last position on each path instead. Previous returns through the shared entries. Read status belongs to the answer, so a shared answer is read across paths.
+- The branch icon and number on later answers identify the current fork. Tapping the indicator does nothing. Use Previous to reach the shared entry before choosing another continuation. Read status belongs to the answer, so a shared answer is read across paths.
 
 ### Word Ladder II prototype
 
@@ -149,7 +149,7 @@ The Word Ladder II prototype supports four tap destinations on its horizontal mi
 | Adjust language, font, indentation, density or columns | Reflow the code and update the minimap | The anchored step, selected answer and personal defaults |
 | Jump with the minimap | Locate the target in the current code | The solution version, answer, mode, highlights and unread count |
 | Choose Previous or Next in Explanation | Select the adjacent entry and its code focus | The current problem |
-| Choose a problem or fork in History | Restore its saved entry, focus and both scroll positions | The state of the path just left |
+| Choose a problem in History | Restore its last active path, saved entry, focus and both scroll positions | The state of the path just left |
 
 ### Minimap navigation
 - A single column scrolls vertically. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
@@ -212,13 +212,13 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
 | Three unread answers | Visit 4 twice, then 5 and 6 | The count falls to two only once, then one, then the badge disappears |
 | Both panes scrolled | An answer arrives | The total grows without navigating or moving either pane. The unread count is visible on return to the reader |
-| Two long questions that differ only at the end | Open the fork menu, then revisit the fork in History | The distinguishing words remain readable. The counter keeps the same width and fork label across entries |
+| Two long questions that differ only at the end | Open the fork menu at the split | The distinguishing words remain readable. The counter keeps the same width and fork label across entries |
 | Entry 3 with two continuations | Choose Fork 1 at 4, then Previous, then Next | Return to shared 3 and then open Original 4 directly. The path total appears only after the split |
-| Counting fork at 5 | Minimize and reopen Explanation | The code still returns a count and one sample path. History preserves the original implementation separately |
-| Both paths continue from 3 | Tap Fork 1 at 5 and choose Original | Open the original 4 / 6. History can still resume Fork 1 at 5 / 5 |
+| Counting fork at 5 | Minimize and reopen Explanation | The code still returns a count and one sample path. The original remains available at 3 |
+| Both paths continue from 3 | Tap the path indicator at 4 and 5 on each path | No menu opens and the selected entry stays put. Previous returns to 3 where the choice is available |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
 | Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, return to Word Ladder, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
-| Original at 2, fork at 4 | Choose the main row, then the indented fork | The original resumes at 2 and the fork resumes at 4 |
+| Fork 1 at 5 | Open Sudoku in History and return to Word Ladder II | One row per problem. Word Ladder resumes Fork 1 at 5 / 5 |
 | Sudoku at 3 | Minimize, select three columns and reopen Explanation | The regular rail and Columns menu work. Entry 3 returns |
 | Two problems with different unread counts | Switch through History | Each problem restores its own position, code, reading anchor and unread count |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |

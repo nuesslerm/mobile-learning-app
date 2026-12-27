@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** that groups the original discussion and its **conversation forks** under each **problem**. The main row resumes the original discussion. Each indented row resumes a fork independently. At a split, Next continues the original discussion. The fork icon offers alternative answers beginning at the next question. Tap the active path control to revisit the choice. Ordinary revisions appear only in the numbered sequence.
+The selector in **Explanation** with one row per **problem**. It restores the last active path and entry. Only the question where paths diverge offers a choice of **conversation forks**. The fork number on later entries is read-only.
 
 ### Reading state
 
