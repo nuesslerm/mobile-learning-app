@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** with one row per **problem**. It restores the last active path and entry. Only the question where paths diverge offers a choice of **conversation forks**. The button at the split counts available forks. The clock on later entries identifies the active fork. History shows fork details within the problem row.
+The selector in **Explanation** with one row per **problem**. It restores the last active path and entry. Only the question where paths diverge offers a choice of **conversation forks**. The split button shows the next question number alongside the fork icon. The clock on later entries identifies the active fork. History groups Original and each fork under their shared questions and marks the current position.
 
 ### Reading state
 
