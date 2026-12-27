@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** with one row per **problem**. An inactive problem with forks expands in place before selection. Its expanded title restores the last active path and entry. Each branch card resumes its own **conversation fork** or the original discussion. The split button shows the next question number alongside the fork icon. A fork icon replaces the History clock while reading a fork. History groups Original and each fork under their shared questions and marks the current position.
+The selector in **Explanation** with one row per **problem**. An inactive problem with forks expands in place before selection. Its expanded title restores the last active path and entry. Each branch card resumes its own **conversation fork** or the original discussion. The split button shows the next question number alongside the fork icon. A fork icon replaces the History clock while reading a fork. History groups Original and each fork under the problem title and highlights the active branch.
 
 ### Reading state
 
