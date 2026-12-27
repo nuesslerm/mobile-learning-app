@@ -10,10 +10,16 @@ Apply a reading adjustment to the current solution as soon as the learner select
 
 Use the minimap for jumps within the current code. Paging arrows looked like the Previous and Next controls in [Explanation](0003-number-explanations-within-a-problem.md), even though one pair moved through code and the other selected a different answer. A minimap jump changes the reading position while preserving the answer, its highlighted steps and its read status.
 
+## Keep the visible column still
+
+When [Explanation](0003-number-explanations-within-a-problem.md) replaces the second column, reuse the first column’s layout. Keep its origin, line height, indentation, wrapping, highlights and column break. Make the second column available below the first by scrolling. On return, restore the same spread if the learner stayed in place. If they moved through the code, restore the spread containing the new anchor.
+
+Restoring the first visible line alone left the rest of the code moving. In Word Ladder II a one-point change in line height accumulated down the screen, and a comment wrapped differently in the two views. A fade made the two renderings overlap. Keeping the same breaks can leave space below a function, but lets the learner look away and find the same line again.
+
 ## Consequences
 
 Rebuild the minimap from the selected version and its current presentation after reflow. A change of font, comment density or column count can put the same step in a different region. Restore the step first, then locate it on the new map. A map section or column number alone cannot recover the learner’s place.
 
 Different implementations of the same problem need independent identities. Each view must support finding the same logical step even when a single source line expands into a block. Returning to the original implementation restores its place without affecting the alternative.
 
-Opening [Explanation](0003-number-explanations-within-a-problem.md) changes the space available for code. Reflow it with the learner’s current typography, indentation and comment settings. Keep the choice of Focus or Full code across optimizations and follow-ups while restoring each solution’s own anchor. The naive baseline always shows the whole solution without overwriting that choice. Scrolling the explanation must leave the code anchor alone. When the pane closes, map the selected entry’s highlighted steps into the restored columns. A temporary cue for a relocated anchor may fade while the entry’s highlights persist.
+When a change of view, settings or available width requires new line breaks, reflow around the corresponding algorithm step using the learner’s current preferences. Keep the choice of Focus or Full code across optimizations and follow-ups while restoring each solution’s own anchor. The naive baseline always shows the whole solution without overwriting that choice. Scrolling the explanation must leave the code anchor alone. When the pane closes, map the selected entry’s highlighted steps into the restored columns. A temporary cue for a relocated anchor may fade while the entry’s highlights persist.

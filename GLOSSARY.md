@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** with one row per **problem**. An inactive problem with forks expands in place before selection. Its expanded title restores the last active path and entry. Each branch card resumes its own **conversation fork** or the original discussion. The split button shows the next question number alongside the fork icon. A fork icon replaces the History clock while reading a fork. History groups Original and each fork under the problem title and highlights the active branch.
+The collection of **problems** a learner can revisit in **Explanation**. Each problem groups its original discussion and **conversation forks**, each with its own saved place.
 
 ### Reading state
 
@@ -107,6 +107,10 @@ The first fully visible source line and the corresponding **algorithm step**. It
 **Column layout**
 
 A division of a **code view** into consecutive columns, read top to bottom and then left to right. A single column is a continuous document.
+
+**Column break**
+
+The boundary between the last line of one column and the first line of the next in a **column layout**. A wrapped comment can change where that boundary falls even when the **solution version** stays the same.
 
 **Visual indentation**
 

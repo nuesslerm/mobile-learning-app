@@ -1,6 +1,6 @@
 # Landscape code reader
 
-Design record from seven interview rounds and the subsequent prototype reviews. Open the [Word Ladder II reader](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=69-21146&scaling=scale-down&hide-ui=1) or go straight to [Explanation](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=69-21182&scaling=scale-down&hide-ui=1). The prototype uses prepared examples. This plan describes the intended product.
+Design record from seven interview rounds and the subsequent prototype reviews. Open the [current Explanation prototype](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=279-27103&scaling=scale-down&hide-ui=1) at Word Ladder II entry 3. Tap Minimize to see the two-column reader. The prototype uses prepared examples. This plan describes the intended product.
 
 ## Problem statement
 
@@ -55,10 +55,18 @@ The position answers “where am I on this path?” A trace can add a position w
 ### Opening and navigating Explanation
 
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
-2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
+2. Replace the reading toolbar and minimap with Explanation controls. Use two flush panes on one continuous background, with no dark gutter, divider or rounded inner corners. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
 3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep History, Previous, the current position, Next (with a fork button at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show only the current position. Fork entries show their own position and total. On a fork, replace the History clock with a single fork icon in the same button.
+4. Stack History, Focus or Full code when available, and Minimize on the lower right edge. Minimize occupies the default **?** position. Keep Previous, the current position and Next together horizontally along the bottom, immediately left of the rail. At a split, attach the fork button to Next. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show only the current position. Fork entries show their own position and total. On a fork, replace the History clock with a single fork icon in the same button.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
+
+### Switching between two columns and Explanation
+
+For the same entry, code view and reading settings, keep the first visible column stationary when Explanation opens on the right. Reuse the column’s text origin, line breaks, line height, guides, shading and highlight bounds. Leave the column break in place. Scroll down for the continuation that was beside it. Preserve this behavior when Auto chooses two columns.
+
+Fade the changing pane and controls in and out. The prototype uses a 180 ms ease-out, including the first dismissal. Keep the phone corners clipped throughout. A stationary line should remain legible through the fade without a second offset copy.
+
+If the learner scrolls only the explanation, minimizing restores the identical spread. If they scroll the code into the continuation, restore the spread containing their new reading anchor. For a different solution, focus, language or layout, follow [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md#keep-the-visible-column-still).
 
 ### Answer structure
 
@@ -97,7 +105,7 @@ An explanatory answer can attach comments to those operations without changing t
 
 - Always show the complete naive implementation. Replace its mode toggle with a passive Naive label. Remember the last mode used on other entries and restore it on leaving the baseline. Optimizations and follow-ups share two modes. The button names the action. In Full code, press **Focus**. In Focus, press **Full code**. Carry the chosen mode across Previous and Next, including the transition from the last optimization to the first follow-up.
 - Focus highlights the relevant operations, keeps useful surrounding lines and marks omitted sections with ellipses. Use the same control for all surrounding code together. Full code restores the complete implementation with the relevant lines still highlighted.
-- Reflow at the current font size, line height and visual indentation. Preserve the code view, comment length, guides and scope shading. Opening Explanation, toggling focus and changing entries must not reset preferences or shrink code to fit. Wrap at word or expression boundaries and scroll when needed.
+- When new breaks are needed, reflow at the current font size, line height and visual indentation. Preserve the code view, comment length, guides and scope shading. Opening Explanation, toggling focus and changing entries must not reset preferences or shrink code to fit. Wrap at word or expression boundaries and scroll when needed.
 - Restore the corresponding algorithm step when the available width changes. Keep each solution’s anchor separate from the shared choice of mode. See [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md).
 
 ### Answer arrival and conversation history
@@ -206,6 +214,9 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Word Ladder entry 2 through 6 | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
 | Focus on entry 3 | Advance to 4, switch to Full code and go back | Entry 4 opens focused. Entry 3 returns in Full code |
 | 12 pt, four spaces, pseudocode and hidden comments | Open Explanation and switch versions | Both modes preserve those settings and keep the last line reachable |
+| Word Ladder II entry 3, Full code, two columns, Python 3, 12 pt, four spaces, Medium comments | Minimize and reopen twice from the same spot | The comment wraps before “advancing.” in both views. The first column ends at `return next_level`. Neither the text nor its highlights move. There is no dark strip between panes |
+| The same entry with Explanation open | Scroll the code past `return next_level` | `def build` follows in reading order. Scrolling reaches the final return while the answer stays put |
+| A shared entry with a fork | Inspect the controls and choose Next | Previous and Next stay horizontal. The fork control adjoins Next, which continues Original. History and Minimize stay on the right |
 | A question spanning several lines | Scroll the answer, then the code | Neither pane moves the other. The controls stay reachable and the whole question is readable |
 | Entry 4 scrolled to its end | Advance to 5 | The next explanation starts at the first line of the new question |
 | Entry 4 in Full code | Minimize, change columns and wait for the anchor cue to fade | The removal and parent-recording lines remain highlighted in the full implementation. Reopening restores entry 4 and its mode |
@@ -240,7 +251,9 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-The initial rounds settled capture analysis and RCA forks. The subsequent landscape reviews consolidated the problem statement, approach comparisons and follow-ups into Explanation. This replaces the earlier separate brief, waiting queue, edge glow and undo menu. Later reviews settled the question-first order, persistent code focus and toolbar-only dimming. The latest review removed confirmation from menus and replaced code paging arrows with the minimap. Explanation keeps its own Previous and Next actions. [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md) records why these controls affect different parts of reader state.
+The initial rounds settled capture analysis and RCA forks. The subsequent landscape reviews consolidated the problem statement, approach comparisons and follow-ups into Explanation. This replaces the earlier separate brief, waiting queue, edge glow and undo menu. Later reviews settled the question-first order, persistent code focus and toolbar-only dimming. An earlier review removed confirmation from menus and replaced code paging arrows with the minimap. Explanation keeps its own Previous and Next actions. [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md) records why these controls affect different parts of reader state.
+
+The December 27 review settled the right rail, horizontal entry controls and stationary first column. In the Figma player the 12 pt Word Ladder II example kept its wrap and column break, and scrolling exposed the continuation. A separate comparison checked 1,104 paired layouts for matching text, first-column origin and line height, and a scrollable continuation. Native animation and scroll restoration still need device verification.
 
 ## Further notes
 
