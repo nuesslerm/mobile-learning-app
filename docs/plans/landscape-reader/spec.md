@@ -57,7 +57,7 @@ The position answers “where am I on this path?” A trace can add a position w
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
 3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep History, Previous, the current position, Next (with a fork button at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show just the position. After a split, show a read-only path indicator beside the navigation arrows. On a fork, use the branch icon and its stable fork number.
+4. Keep History, Previous, the current position, Next (with a fork button at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show the original position and total. Fork entries show their own position and total. Mark an active fork on the History clock with its icon and stable number.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Answer structure
@@ -114,9 +114,9 @@ History stays in Explanation when changing problems. Open entry 1 on a first vis
 
 ### Choosing a continuation
 
-- From code, tap **? → History → a problem**. History replaces the explanation pane and keeps the code visible. Give every problem one row. Omit forks and individual revisions. Dismiss without moving either pane.
-- At a split, show the destination number with Next and group it with the fork button. At 3, the arrow goes straight to Original 4 even after returning from Fork 1. Only the fork button opens the choices for 4. Pair each stable label with its entry range and the full question that first diverged. Let rows grow to fit the question. Keep the picker scrollable for longer questions. Choosing a row opens its first distinct answer. Closing the menu leaves the current entry unchanged.
-- The branch icon and number on later answers identify the current fork. Tapping the indicator does nothing. Use Previous to reach the shared entry before choosing another continuation. Read status belongs to the answer, so a shared answer is read across paths.
+- From code, tap **? → History → a problem**. History replaces the explanation pane and keeps the code visible. Give every problem one row. Show each fork’s number, source entry and initiating question under its problem. Indicate the saved position on the active fork. These details belong to the same problem row and cannot open a different path. Omit individual revisions. Dismiss without moving either pane.
+- At a split, keep the ordinary Next chevron. Put a separate button with the branch icon and number of available forks immediately after it. At 3, the arrow goes straight to Original 4 even after returning from Fork 1. Only the fork button opens the choices for 4. Pair each stable label with its entry range and the full question that first diverged. Let rows grow to fit the question. Keep the picker scrollable for longer questions. Choosing a row opens its first distinct answer. Closing the menu leaves the current entry unchanged.
+- On later answers remove the fork button. The clock identifies the active fork and still opens History. Use Previous to reach the shared entry before choosing another continuation. Read status belongs to the answer, so a shared answer is read across paths.
 
 ### Word Ladder II prototype
 
@@ -124,9 +124,9 @@ The naive entry asks for all shortest chains between a start and end word. Each 
 
 | Position | What to look for | Unread after opening |
 | --- | --- | --- |
-| 1 | Naive search copies complete paths and scans remaining words. | 3 |
-| 2 | Optimized search stores parent links and reconstructs paths at the end. | 3 |
-| 3 | Further optimized search generates one-letter neighbors and checks set membership. | 3 |
+| 1 / 6 | Naive search copies complete paths and scans remaining words. | 3 |
+| 2 / 6 | Optimized search stores parent links and reconstructs paths at the end. | 3 |
+| 3 / 6 | Further optimized search generates one-letter neighbors and checks set membership. | 3 |
 | 4 / 6 | Why would removing `cog` as soon as `dog` finds it lose the shortest path through `log`? The diagram shows both parents. | 2 |
 | 5 / 6 | A clarity rewrite separates candidate generation from the explicit skip condition. | 1 |
 | 6 / 6 | A trace shows how one queued word retains two parents and yields two shortest paths. | 0 |
@@ -215,7 +215,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Two long questions that differ only at the end | Open the fork menu at the split | The distinguishing words remain readable. The counter keeps the same width and fork label across entries |
 | Entry 3 with two continuations | Choose Fork 1 at 4, then Previous, then Next | Return to shared 3 and then open Original 4 directly. The path total appears only after the split |
 | Counting fork at 5 | Minimize and reopen Explanation | The code still returns a count and one sample path. The original remains available at 3 |
-| Both paths continue from 3 | Tap the path indicator at 4 and 5 on each path | No menu opens and the selected entry stays put. Previous returns to 3 where the choice is available |
+| Both paths continue from 3 | Open the clock at 4 and 5 on each path | History shows the fork details. Only fork entries mark the clock. Previous returns to 3 where the fork button is available |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
 | Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, return to Word Ladder, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
 | Fork 1 at 5 | Open Sudoku in History and return to Word Ladder II | One row per problem. Word Ladder resumes Fork 1 at 5 / 5 |

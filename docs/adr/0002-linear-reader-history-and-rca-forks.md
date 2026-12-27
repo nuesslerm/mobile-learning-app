@@ -7,9 +7,9 @@ Keep the original path available in both RCA and the reader. Pending, failed or 
 ## Where to switch paths
 
 - **History** lists each problem once. Keep Explanation open. Start a new problem at entry 1. Returning to a problem restores the last active path, entry, focus and reading position.
-- Only a shared entry with multiple direct continuations offers a fork picker. Group the fork icon with the forward arrow and destination number. The arrow continues the original discussion even after returning from a fork. Keep each tap target at least 44 pt.
+- Only a shared entry with multiple direct continuations offers a fork picker. Keep the usual Next chevron and place a separate fork button beside it. Its number counts available forks. The arrow continues the original discussion even after returning from a fork. Keep each tap target at least 44 pt.
 - Label the root Original and give each fork a stable number within its problem. Pair each label with the first question on that path. Wrap text and allow scrolling to distinguish questions with similar beginnings. Selecting a continuation opens its first distinct answer.
-- Show only the shared [entry number](0003-number-explanations-within-a-problem.md) before the choice. Afterward, show the position and total alongside a read-only path indicator. On a fork the indicator displays the branch icon and fork number.
+- Show the original [entry number](0003-number-explanations-within-a-problem.md) and total for shared entries. Later answers use their own path total. On a fork the History clock carries the branch icon and stable fork number. History includes the initiating question and split position as context within the problem row. Only the split offers a switch.
 
 Switching paths never creates a problem, copies a conversation or sends another request. A shared answer has one read status. Opening the picker marks nothing read.
 

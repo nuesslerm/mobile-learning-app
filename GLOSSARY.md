@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** with one row per **problem**. It restores the last active path and entry. Only the question where paths diverge offers a choice of **conversation forks**. The fork number on later entries is read-only.
+The selector in **Explanation** with one row per **problem**. It restores the last active path and entry. Only the question where paths diverge offers a choice of **conversation forks**. The button at the split counts available forks. The clock on later entries identifies the active fork. History shows fork details within the problem row.
 
 ### Reading state
 
