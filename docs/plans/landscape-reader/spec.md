@@ -10,7 +10,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right and a horizontal minimap floats at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
-Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems and forks. At a split, Paths replaces Next. After the split, tap the path name to switch.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. History inside Explanation switches problems and forks. At a split, Paths replaces Next. After the split, tap the path label to switch.
 
 ## User stories
 
@@ -57,7 +57,7 @@ The position answers “where am I on this path?” A trace can add a position w
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
 3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep History, Previous, the current position, Next (Paths at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show just the position. After a split, show the selected path name and its position and total together.
+4. Keep History, Previous, the current position, Next (Paths at a split), the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press. Shared entries show just the position. After a split, show the selected path label and its position and total together.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Answer structure
@@ -114,9 +114,9 @@ History stays in Explanation when changing problems or paths. On the first visit
 
 ### Choosing a continuation
 
-- From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. Give every problem one equal-sized row for its original path. Indent only saved forks beneath it and identify the source entry. Omit ordinary revisions. Show the selected path and unread answers. Dismiss without moving either pane.
-- At a split, replace Next with **Paths**. List the first distinct answer on each path, its outcome and the number of answers on that path after the split. Choosing a row opens its first distinct answer. Closing the menu leaves the current entry unchanged.
-- Tap the path name above the counter to reopen that choice directly. History resumes the last position on each path instead. Previous returns through the shared entries. Read status belongs to the answer, so a shared answer is read across paths.
+- From code, tap **? → History → a row**. History replaces the explanation pane and keeps the code visible. Give every problem one equal-sized row for its original path. Indent only saved forks beneath it. Show the stable fork label, the source entry and the full question that started the fork. Wrap the question and scroll the list when needed. Omit ordinary revisions. Show the selected path and unread answers. Dismiss without moving either pane.
+- At a split, replace Next with **Paths**. Pair each stable label with its entry range and the full question that first diverged. Let rows grow to fit the question. Keep the picker scrollable for longer questions. Choosing a row opens its first distinct answer. Closing the menu leaves the current entry unchanged.
+- Tap the path label above the counter to reopen that choice directly. History resumes the last position on each path instead. Previous returns through the shared entries. Read status belongs to the answer, so a shared answer is read across paths.
 
 ### Word Ladder II prototype
 
@@ -131,7 +131,7 @@ The naive entry asks for all shortest chains between a start and end word. Each 
 | 5 / 6 | A clarity rewrite separates candidate generation from the explicit skip condition. | 1 |
 | 6 / 6 | A trace shows how one queued word retains two parents and yields two shortest paths. | 0 |
 
-Entry 3 offers two continuations. **All paths** retains the original six entries above. **Count** shares entries 1–3, then changes the requested output. Entry 4 of 5 counts the shortest routes without reconstructing them. Both dog and log contribute one route to cog, so the result is 2. Entry 5 of 5 keeps the count and records one predecessor per word to return a sample route. Neither answer consumes the original path’s unread answers.
+Entry 3 offers two continuations. **Original** retains the original six entries above. **Fork 1** shares entries 1–3, then changes the requested output. Entry 4 of 5 counts the shortest routes without reconstructing them. Both dog and log contribute one route to cog, so the result is 2. Entry 5 of 5 keeps the count and records one predecessor per word to return a sample route. Neither answer consumes the original path’s unread answers.
 
 The Figma walkthrough demonstrates prepared answers, numbering, read status and persistent highlights. It approximates scrolling with pointer and drag interactions. Verify continuous scroll behavior on a device. Live screenshot analysis, audio, inference, delivery and RCA synchronization remain implementation work.
 
@@ -212,9 +212,10 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
 | Three unread answers | Visit 4 twice, then 5 and 6 | The count falls to two only once, then one, then the badge disappears |
 | Both panes scrolled | An answer arrives | The total grows without navigating or moving either pane. The unread count is visible on return to the reader |
-| Entry 3 with two continuations | Choose Paths → Count, then Previous | Return to 3 with Paths available again. Neither path total appears on shared entries |
+| Two long questions that differ only at the end | Open Paths, then revisit the fork in History | The distinguishing words remain readable. The counter keeps the same width and fork label across entries |
+| Entry 3 with two continuations | Choose Paths → Fork 1, then Previous | Return to 3 with Paths available again. Neither path total appears on shared entries |
 | Counting fork at 5 | Minimize and reopen Explanation | The code still returns a count and one sample path. History preserves the original implementation separately |
-| Both paths continue from 3 | Tap Count at 5 and choose All paths | Open the original 4 / 6. History can still resume Count at 5 / 5 |
+| Both paths continue from 3 | Tap Fork 1 at 5 and choose Original | Open the original 4 / 6. History can still resume Fork 1 at 5 / 5 |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
 | Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, return to Word Ladder, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
 | Original at 2, fork at 4 | Choose the main row, then the indented fork | The original resumes at 2 and the fork resumes at 4 |

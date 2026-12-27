@@ -24,7 +24,7 @@ The original discussion of one **problem** and all its **conversation forks**.
 
 **Conversation fork**
 
-A continuation of a **problem conversation** from an earlier turn. The two paths share that turn and everything before it. Each keeps its own later answers and reading position under the same **problem**.
+A continuation of a **problem conversation** from an earlier turn. The two paths share that turn and everything before it. Each keeps its own later answers and reading position under the same **problem**. Original and numbered forks such as Fork 1 have stable labels within that problem. The initiating question describes the fork and the number identifies it.
 
 ### Solutions and explanations
 
@@ -60,7 +60,7 @@ _Avoid_ waiting answer
 
 **Problem history**
 
-The selector in **Explanation** that groups the original discussion and its **conversation forks** under each **problem**. The main row resumes the original discussion. Each indented row resumes a fork independently. Paths replaces Next at a split and opens the first distinct answer on the chosen path. Tap the path name to revisit the choice. Ordinary revisions appear only in the numbered sequence.
+The selector in **Explanation** that groups the original discussion and its **conversation forks** under each **problem**. The main row resumes the original discussion. Each indented row resumes a fork independently. Paths replaces Next at a split and opens the first distinct answer on the chosen path. Tap the path label to revisit the choice. Ordinary revisions appear only in the numbered sequence.
 
 ### Reading state
 
