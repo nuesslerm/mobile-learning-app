@@ -1,5 +1,69 @@
 {
   "skills": {
+    "better-accessibility": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "e70abf4407277ce02f73527d9fb412cc6c07a9ed6b0d8c2f77003aaf616b108d",
+      "installMode": "copy",
+      "skillPath": "skills/better-accessibility/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-colors": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "09440b5b4faa3ea341b9ffcdc44aac537efb48d319a7eecc468c8bcb72750d51",
+      "installMode": "copy",
+      "skillPath": "skills/better-colors/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-interface": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "af3cc7a2046f3b196254e6cda14121d530a02699a964549cf4e52e4b06f03e8d",
+      "installMode": "copy",
+      "skillPath": "skills/better-interface/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-layout": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "bfbe4ff58414bd2814513d6095e531617231640ec49e22e8526a62cd11702125",
+      "installMode": "copy",
+      "skillPath": "skills/better-layout/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-motion": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "08a9025565a5000b23649c033fd57731bcbe2e3a4dcf6e130371fe6879af1c26",
+      "installMode": "copy",
+      "skillPath": "skills/better-motion/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-typography": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "d245004bf94480261cf676f4744a08ed6b112db80a71aacde5befee582b802f4",
+      "installMode": "copy",
+      "skillPath": "skills/better-typography/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-ui": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "c706733b4bab0cec31c8d5910613d8db4dd613e8f8a0b96731b00e2b9ce2b3b6",
+      "installMode": "copy",
+      "skillPath": "skills/better-ui/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-writing": {
+      "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
+      "computedHash": "c872bd13770c35f8102c54800a279e747c12c9247c9acce6fee9dcf8fe1b9a84",
+      "installMode": "copy",
+      "skillPath": "skills/better-writing/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
     "code-review": {
       "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
       "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",

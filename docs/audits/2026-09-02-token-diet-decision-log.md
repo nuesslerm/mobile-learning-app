@@ -6357,3 +6357,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - One clean restore with the repository installer reproduced all 45 files across 15 Matt Pocock skills byte for byte. The original eight lacked domain-modeling. Discovery now finds all eleven workflow and supporting skills, including both dependencies of grill-with-docs. Generated Claude copies match and sync:check passed.
 - Replayed seven interview rounds and the later corrections into a glossary, one reading-state decision and a local reader spec. Verified relative links. This exercises the documentation formats manually. No tracker publication or sandbox provisioning was tested.
 - Keep the existing eight plus seven additions. Omit beta skills and pr. The stock repository patch suffices for this selection.
+
+### 2026-12-29 — Reusable Figma design reviews
+
+- One clean restore with the repository's skills installer reproduced 54 of 54 files from [Jakub Krehel’s skills](https://github.com/jakubkrehel/skills/tree/0c1a63218beb7600046ab5e8b5bd6b6518468a36). Keep Better Interface and all seven domain dependencies together. The MIT notice lives in `.agents/licenses/jakubkrehel-skills.txt`.
+- Keep Superfuture Design Review and Desktop to Mobile as local adaptations. The former omits the upstream usage ping. The latter uses the Community preview and reader requirements.
+- Codex skill discovery found all ten additions. All 56 generated Claude files matched the sources byte for byte and sync:check passed. This checks distribution and discovery only.
