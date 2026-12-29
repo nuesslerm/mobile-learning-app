@@ -9,6 +9,7 @@ const FEATURES = {
   notifications: { type: 'ts-feature' },
   'perf-recorder': { type: 'ts-feature' },
   profile: { type: 'ts-feature' },
+  reader: { type: 'ts-feature' },
   storage: { type: 'ts-feature' },
   'tamil-writing': { type: 'ts-feature' },
 };

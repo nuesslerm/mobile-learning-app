@@ -201,6 +201,7 @@ export default function RootLayout() {
               {/* The leetcode group is a Stack of its own and its screens draw their
                   headers there; left on, this Stack paints a second bar captioned
                   with the group's name above them. */}
+              <Stack.Screen name="reader" options={{ headerShown: false, orientation: 'landscape' }} />
               <Stack.Screen name="leetcode" options={{ headerShown: false }} />
               {/* Full screens, so they keep a header -- but it has to be the
                   app's own, or the title falls back to the route pattern. */}

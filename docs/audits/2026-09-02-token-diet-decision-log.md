@@ -6368,3 +6368,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Remove Desktop to Mobile. The reader already targets landscape phones. Keep Superfuture Design Review and the eight Better skills.
 - One sync check passed. All 55 generated files across the nine retained skills matched their sources byte for byte, down from 56 files across ten skills.
+
+### 2026-12-29 — Reader-only Metro configuration
+
+- [One cold iOS export per configuration](../plans/landscape-reader/build.md) on the initial route reduced production transforms from 5,783 to 3,693. A warm unrelated edit left the reader bundle identical. A deliberate cross-route import failed serialization.
+- Keep the restricted route root opt-in. Repeat after adding RCA. Full MLA retains the default compiler and route tree.

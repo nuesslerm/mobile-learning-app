@@ -31,6 +31,7 @@ const withCleartextLabTraffic = (config: ExpoConfig) =>
   });
 
 function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
+  const readerOnly = process.env.MLA_READER_ONLY === '1';
   return {
     expo: {
       name: 'mla-tamagui',
@@ -56,7 +57,7 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
         favicon: './assets/images/favicon.png',
       },
       plugins: [
-        'expo-router',
+        readerOnly ? ['expo-router', { root: './reader-app' }] : 'expo-router',
         'expo-font',
         ['expo-camera', { cameraPermission: 'Allow Orca to use the camera for QR code scanning.', recordAudioAndroid: false }],
         // Without it a dev or EAS build has no NSMicrophoneUsageDescription: iOS closes the app the first time the
@@ -76,17 +77,17 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
         ],
       ],
       experiments: {
-        typedRoutes: true,
+        typedRoutes: !readerOnly,
         baseUrl: '/mla-tamagui',
       },
       extra: {
         router: {},
-        eas: {
+        eas: readerOnly ? undefined : {
           projectId: '5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57',
         },
       },
       owner: 'nuesslerm',
-      updates: {
+      updates: readerOnly ? { enabled: false } : {
         url: 'https://u.expo.dev/5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57',
       },
       // Matches the SDK of Expo Go (58), and it is what makes an update loadable in Expo Go
