@@ -10,6 +10,8 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("browser list-devices", false, include_str!("help/wf__browser__list-devices.txt")),
     ("browser hierarchy", false, include_str!("help/wf__browser__hierarchy.txt")),
     ("browser layers", false, include_str!("help/wf__browser__layers.txt")),
+    ("figma", true, include_str!("help/wf__figma.txt")),
+    ("figma script", false, include_str!("help/wf__figma__script.txt")),
     ("browser check-taps", false, include_str!("help/wf__browser__check-taps.txt")),
     ("browser set-breakpoint", false, include_str!("help/wf__browser__set-breakpoint.txt")),
     ("browser debug-pause", false, include_str!("help/wf__browser__debug-pause.txt")),

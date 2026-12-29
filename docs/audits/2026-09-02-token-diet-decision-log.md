@@ -6373,3 +6373,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - [One cold iOS export per configuration](../plans/landscape-reader/build.md) on the initial route reduced production transforms from 5,783 to 3,693. A warm unrelated edit left the reader bundle identical. A deliberate cross-route import failed serialization.
 - Keep the restricted route root opt-in. Repeat after adding RCA. Full MLA retains the default compiler and route tree.
+
+### 2026-12-29 — Figma library scripts from layer trees (#137)
+
+- One run (n=1) over the 21 showcase states of the problem list's ten components, tamagui skin, dark: `wf browser layers` wrote 41 KB of trees, and `wf figma script` packed them into one script of 17,853 characters (the connector takes 50,000). One connector call drew ten component sets with 21 variants.
+- Against the web render at 3x, six states of the first hand-run script differed in 0.0 % to 2.0 % of pixels at a 0.1 colour tolerance. The differences were the font (Inter in Figma, the system font in the web render) and half-pixel positions; the packer now snaps boxes to device pixels. The measurement was not repeated after that change.
+- Keep the two halves split at the JSON tree, with the Figma half emitted as a script. Pin one font on both sides before the 1 % gate is enforced.

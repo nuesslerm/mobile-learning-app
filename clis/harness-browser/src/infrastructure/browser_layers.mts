@@ -66,7 +66,7 @@ interface Edges {
   width: number;
   height: number;
 }
-type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; layers: number; root: Layer | null };
+type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; backdrop: Paint | null; layers: number; root: Layer | null };
 
 export function readLayers(spec: LayersSpec): LayersRead {
   const root = Array.from(document.querySelectorAll('[data-testid]')).find((e) => e.getAttribute('data-testid') === spec.id);
@@ -239,5 +239,18 @@ export function readLayers(spec: LayersSpec): LayersRead {
   };
   const tree = layer(root, true);
   if (count >= LIMIT) return { error: `the element with the test id ${spec.id} holds more than ${LIMIT} layers` };
-  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, layers: count, root: tree };
+  const edge = root.getBoundingClientRect();
+  // elementsFromPoint skips what takes no pointer events, so the search is by box: the last opaque one in document order.
+  const corner = { x: Math.max(edge.left - 1, 0), y: Math.max(edge.top - 1, 0) };
+  let backdrop: Paint | null = null;
+  for (const e of document.querySelectorAll('*')) {
+    if (root.contains(e) || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const r = e.getBoundingClientRect();
+    if (corner.x < r.left || corner.x >= r.right || corner.y < r.top || corner.y >= r.bottom) continue;
+    const paint = color(getComputedStyle(e).backgroundColor);
+    if (paint?.alpha === 1) backdrop = paint;
+  }
+  // The body's colour paints the whole canvas even where the body's own box does not reach.
+  backdrop ??= [document.body, document.documentElement].map((e) => color(getComputedStyle(e).backgroundColor)).find((paint) => paint?.alpha === 1) ?? null;
+  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, backdrop, layers: count, root: tree };
 }

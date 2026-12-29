@@ -36,6 +36,8 @@ browser                      The browser harness: Chromium framed as a phone, dr
   stop-device                Closes the session (--device, else the only open one), or every session with --a
   tailnet-forward            Forwards one tailnet host:port to a local port through the daemon's tailnet acce
   tunnel                     Publishes the deployed VM services (vm-ops-api, remote-chat-agent, leetcode-back
+figma                        The Figma library, generated from the showcase: code is the source, nothing here talks to Figma
+  script                     Packs captured layer trees into the scripts that draw them as component sets
 cache                        The build cache: one OCI Object Storage bucket for every cache layer
   nx                         Run a command with Nx served from the bucket
   sccache                    Run a command with Rust compiles served from the bucket
@@ -680,7 +682,8 @@ One element as a tree of drawn layers, so a design tool can redraw it: the eleme
 visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
-Result: {screen: {width, height, dpr}, layers, root}. A layer is {type, name, x, y, width, height} and, where they apply:
+Result: {screen: {width, height, dpr}, backdrop, layers, root}: backdrop is the opaque colour {hex, alpha} behind the
+element's top left corner (the last opaque box there in document order, else the page's own colour), or null. A layer is {type, name, x, y, width, height} and, where they apply:
   type      frame | text | svg | image | canvas | video | iframe
   id, role  the element's own test id and ARIA role
   fill      {hex, alpha}: the background colour, or a text's colour
@@ -695,7 +698,7 @@ Result: {screen: {width, height, dpr}, layers, root}. A layer is {type, name, x,
   src       an image's address
   children  the layers inside, in document order
 
---out writes the result to the file as JSON and answers {path, screen, layers}. The page script is TypeScript: Node 22.13 or later
+--out writes the result to the file as JSON and answers {path, screen, backdrop, layers}. The page script is TypeScript: Node 22.13 or later
 (WF_NODE, else node on the PATH) reads it.
 ```
 
@@ -1000,6 +1003,73 @@ Stops the daemon and every session in it, or exits 1 when none runs. Frozen as s
 </details>
 
 ## cache
+
+### `wf figma`
+
+The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
+
+Usage: `wf figma <command>`
+
+Examples:
+
+```sh
+wf figma script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma <command>
+
+The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
+
+Commands:
+  script --layers <dir> --skin <id> --out <dir>
+                         packs captured layer trees into the scripts that draw them as component sets
+```
+
+</details>
+
+### `wf figma script`
+
+Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase state. An agent runs each script, in order, through the Figma connector's use_figma; a set or variant already on the page is redrawn in place.
+
+Usage: `wf figma script --layers <dir> --skin <id> --out <dir> [--page <name>] [--font <family>] [--max-chars <n>]`
+
+Examples:
+
+```sh
+wf browser layers --id ShowcaseSpecimen --out .context/tmp/layers/tamagui-dark/search-pill.empty.json
+wf figma script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma script --layers <dir> --skin <id> --out <dir> [--page <name>] [--font <family>] [--max-chars <n>]
+
+Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase
+state. An agent runs each script, in order, through the Figma connector's use_figma. A set or variant that is already on
+the page is redrawn in place, so its instances keep pointing at it.
+
+  --layers     a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --skin       the skin the captures show; every variant is named `Skin=<id>, State=<state>`
+  --out        where the scripts go: <skin>-01.js, <skin>-02.js, ...
+  --page       the Figma page the sets go on (default: Library (generated))
+  --font       the font family every text is set in (default: Inter); the file must be able to load it
+  --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
+
+An item's states stay in one script, and its set is filled with the capture's backdrop. Boxes are snapped to device pixels the way the browser paints them. A paint the
+script cannot carry yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is named in
+`skipped`.
+
+Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A script returns {page, sets: [{name, id,
+created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and
+each text's width in the web render beside its width in Figma. The builder is TypeScript: Node 22.13 or later (WF_NODE,
+else node on the PATH) reads it.
+```
+
+</details>
 
 ### `wf bucket`
 

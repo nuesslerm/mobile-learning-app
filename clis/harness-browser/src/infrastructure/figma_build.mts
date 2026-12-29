@@ -1,0 +1,271 @@
+// The Figma half of the library generator: draws packed layer trees (`wf figma script`) as component sets, one variant
+// per showcase state. A set or variant that exists is redrawn in place, so its instances keep pointing at it.
+
+type Colour = string | [string, number];
+type Side = 0 | [number, Colour];
+
+interface Tree {
+  b: [number, number, number, number];
+  n?: string;
+  v?: number;
+  f?: Colour;
+  tx?: string;
+  fs?: [number, number];
+  ln?: number;
+  a?: 'c' | 'r';
+  s?: Side | Side[];
+  r?: number | number[];
+  o?: number;
+  c?: 1;
+  k?: Tree[];
+}
+
+interface LibraryData {
+  page: string;
+  font: string;
+  icons: string[];
+  sets: { name: string; backdrop: Colour | null; variants: { name: string; tree: Tree }[] }[];
+}
+
+interface Paint {
+  type: 'SOLID';
+  color: { r: number; g: number; b: number };
+  opacity: number;
+}
+
+interface FontName {
+  family: string;
+  style: string;
+}
+
+interface CanvasNode {
+  id: string;
+  name: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity: number;
+  remove(): void;
+}
+
+interface Parent {
+  children: readonly CanvasNode[];
+  appendChild(node: CanvasNode): void;
+}
+
+interface Frame extends CanvasNode, Parent {
+  fills: Paint[];
+  strokes: Paint[];
+  strokeAlign: string;
+  strokeTopWeight: number;
+  strokeRightWeight: number;
+  strokeBottomWeight: number;
+  strokeLeftWeight: number;
+  topLeftRadius: number;
+  topRightRadius: number;
+  bottomRightRadius: number;
+  bottomLeftRadius: number;
+  clipsContent: boolean;
+  layoutMode: string;
+  layoutWrap: string;
+  itemSpacing: number;
+  counterAxisSpacing: number;
+  paddingLeft: number;
+  paddingRight: number;
+  paddingTop: number;
+  paddingBottom: number;
+  primaryAxisSizingMode: string;
+  counterAxisSizingMode: string;
+  resize(width: number, height: number): void;
+}
+
+interface Text extends CanvasNode {
+  fontName: FontName;
+  fontSize: number;
+  characters: string;
+  lineHeight: { unit: 'PIXELS'; value: number };
+  fills: Paint[];
+  textAutoResize: string;
+  resize(width: number, height: number): void;
+}
+
+interface Page extends Parent {
+  id: string;
+  name: string;
+}
+
+interface Figma {
+  root: { children: readonly Page[] };
+  createPage(): Page;
+  setCurrentPageAsync(page: Page): Promise<void>;
+  loadFontAsync(font: FontName): Promise<void>;
+  createFrame(): Frame;
+  createComponent(): Frame;
+  createText(): Text;
+  createNodeFromSvg(svg: string): Frame;
+  combineAsVariants(nodes: Frame[], parent: Page): Frame;
+}
+
+interface TextFit {
+  variant: string;
+  text: string;
+  web: number;
+  figma: number;
+}
+
+interface Built {
+  page: string;
+  sets: { name: string; id: string; created: boolean; variants: { name: string; id: string; created: boolean; width: number; height: number }[] }[];
+  texts: TextFit[];
+}
+
+declare const figma: Figma;
+
+const STYLES: Record<number, string[]> = {
+  100: ['Thin'],
+  200: ['Extra Light', 'Ultralight'],
+  300: ['Light'],
+  400: ['Regular'],
+  500: ['Medium'],
+  600: ['Semi Bold', 'Semibold'],
+  700: ['Bold'],
+  800: ['Extra Bold', 'Heavy'],
+  900: ['Black'],
+};
+
+const SET_GAP = 64;
+const SET_WIDTH = 1248;
+
+function paint(colour: Colour): Paint {
+  const [hex, alpha] = typeof colour === 'string' ? [colour, 1] : colour;
+  const n = Number.parseInt(hex.slice(1), 16);
+  return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
+}
+
+function weights(tree: Tree, into: Set<number>): Set<number> {
+  if (tree.fs) into.add(tree.fs[1]);
+  for (const child of tree.k ?? []) weights(child, into);
+  return into;
+}
+
+async function loadFonts(data: LibraryData): Promise<Map<number, FontName>> {
+  const used = new Set<number>();
+  for (const set of data.sets) for (const variant of set.variants) weights(variant.tree, used);
+  const fonts = new Map<number, FontName>();
+  for (const weight of used) {
+    for (const style of STYLES[weight] ?? ['Regular']) {
+      const font = { family: data.font, style };
+      const loaded = await figma.loadFontAsync(font).then(() => true, () => false);
+      if (loaded) {
+        fonts.set(weight, font);
+        break;
+      }
+    }
+    if (!fonts.has(weight)) throw new Error(`the font ${data.font} has no style for weight ${weight} that this file can load`);
+  }
+  return fonts;
+}
+
+function paintFrame(node: Frame, tree: Tree): void {
+  const [, , width, height] = tree.b;
+  node.resize(Math.max(width, 0.01), Math.max(height, 0.01));
+  node.fills = tree.f ? [paint(tree.f)] : [];
+  node.clipsContent = tree.c === 1;
+  const radii = typeof tree.r === 'number' ? [tree.r, tree.r, tree.r, tree.r] : (tree.r ?? [0, 0, 0, 0]);
+  [node.topLeftRadius, node.topRightRadius, node.bottomRightRadius, node.bottomLeftRadius] = radii;
+  const border = tree.s ?? 0;
+  const sides: Side[] = Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
+  const first = sides.find((side): side is [number, Colour] => side !== 0);
+  node.strokes = first ? [paint(first[1])] : [];
+  node.strokeAlign = 'INSIDE';
+  [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight] = sides.map((side) => (side === 0 ? 0 : side[0]));
+  node.opacity = tree.o ?? 1;
+}
+
+export async function buildLibrary(data: LibraryData): Promise<Built> {
+  const fonts = await loadFonts(data);
+  let page = figma.root.children.find((candidate) => candidate.name === data.page);
+  if (!page) {
+    page = figma.createPage();
+    page.name = data.page;
+  }
+  await figma.setCurrentPageAsync(page);
+  const texts: TextFit[] = [];
+
+  function draw(tree: Tree, parent: Parent, originX: number, originY: number, variant: string): void {
+    const [x, y, width, height] = tree.b;
+    let node: CanvasNode;
+    if (tree.v !== undefined) {
+      node = figma.createNodeFromSvg(data.icons[tree.v] ?? '<svg/>');
+      node.name = tree.n ?? 'icon';
+    } else if (tree.tx !== undefined && tree.fs) {
+      const text = figma.createText();
+      text.fontName = fonts.get(tree.fs[1]) ?? { family: data.font, style: 'Regular' };
+      text.fontSize = tree.fs[0];
+      text.characters = tree.tx;
+      text.lineHeight = { unit: 'PIXELS', value: height / (tree.ln ?? 1) };
+      text.fills = tree.f ? [paint(tree.f)] : [];
+      text.name = tree.n ?? tree.tx;
+      if ((tree.ln ?? 1) > 1) {
+        text.textAutoResize = 'HEIGHT';
+        text.resize(width, height);
+      } else {
+        text.textAutoResize = 'WIDTH_AND_HEIGHT';
+      }
+      texts.push({ variant, text: tree.tx, web: width, figma: Math.round(text.width * 100) / 100 });
+      node = text;
+    } else {
+      const frame = figma.createFrame();
+      frame.name = tree.n ?? 'box';
+      paintFrame(frame, tree);
+      for (const child of tree.k ?? []) draw(child, frame, x, y, variant);
+      node = frame;
+    }
+    parent.appendChild(node);
+    const spare = tree.tx !== undefined ? width - node.width : 0;
+    node.x = x - originX + (tree.a === 'c' ? spare / 2 : tree.a === 'r' ? spare : 0);
+    node.y = y - originY;
+  }
+
+  const built: Built = { page: page.id, sets: [], texts };
+  let floor = page.children.reduce((lowest, node) => Math.max(lowest, node.y + node.height + SET_GAP), 0);
+  for (const spec of data.sets) {
+    const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
+    const fresh: Frame[] = [];
+    const report: Built['sets'][number]['variants'] = [];
+    for (const variant of spec.variants) {
+      const kept = found?.children.find((node) => node.name === variant.name) as Frame | undefined;
+      const component = kept ?? figma.createComponent();
+      for (const child of [...component.children]) child.remove();
+      component.name = variant.name;
+      paintFrame(component, variant.tree);
+      for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], `${spec.name}/${variant.name}`);
+      if (!kept) fresh.push(component);
+      report.push({ name: variant.name, id: component.id, created: !kept, width: component.width, height: component.height });
+    }
+    let set = found;
+    if (set) {
+      for (const component of fresh) set.appendChild(component);
+    } else {
+      for (const component of fresh) page.appendChild(component);
+      set = figma.combineAsVariants(fresh, page);
+      set.name = spec.name;
+      set.x = 0;
+      set.y = floor;
+    }
+    set.fills = spec.backdrop ? [paint(spec.backdrop)] : [];
+    set.layoutMode = 'HORIZONTAL';
+    set.layoutWrap = 'WRAP';
+    set.itemSpacing = set.counterAxisSpacing = 24;
+    set.paddingLeft = set.paddingRight = set.paddingTop = set.paddingBottom = 24;
+    set.primaryAxisSizingMode = 'FIXED';
+    set.counterAxisSizingMode = 'AUTO';
+    const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
+    set.resize(Math.min(row, SET_WIDTH), set.height);
+    if (!found) floor = set.y + set.height + SET_GAP;
+    built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
+  }
+  return built;
+}

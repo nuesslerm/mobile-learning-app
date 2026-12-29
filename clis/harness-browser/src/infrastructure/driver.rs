@@ -31,7 +31,7 @@ pub(crate) fn visible_hierarchy_with_markup() -> String {
 }
 
 /// A TypeScript page script as the JavaScript a page runs: Node (`WF_NODE`, else `node`) blanks its types out.
-fn page_script(source: &str) -> Result<String, String> {
+pub(crate) fn page_script(source: &str) -> Result<String, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     let node = std::env::var_os("WF_NODE").unwrap_or_else(|| "node".into());

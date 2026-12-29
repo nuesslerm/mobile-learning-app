@@ -1,0 +1,7 @@
+Usage: wf figma <command>
+
+The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
+
+Commands:
+  script --layers <dir> --skin <id> --out <dir>
+                         packs captured layer trees into the scripts that draw them as component sets

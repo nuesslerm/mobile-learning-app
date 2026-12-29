@@ -504,7 +504,7 @@ fn layers(name: &str, p: &Args) -> Result<Value, Out> {
     let Some(path) = p.val("out") else { return Ok(read) };
     let text = serde_json::to_string_pretty(&read).map_err(|e| failed(e.to_string(), "read it without --out"))?;
     std::fs::write(path, text + "\n").map_err(|e| failed(format!("cannot write {path}: {e}"), "give --out a path in a directory that exists"))?;
-    Ok(json!({ "path": path, "screen": read["screen"], "layers": read["layers"] }))
+    Ok(json!({ "path": path, "screen": read["screen"], "backdrop": read["backdrop"], "layers": read["layers"] }))
 }
 
 fn check_taps(p: &Args) -> Result<Value, Out> {

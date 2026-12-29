@@ -1,7 +1,7 @@
 use crate::browser_support::{browser_session, line, serve_page};
 use serde_json::{json, Value};
 
-const CARD_PAGE: &str = r#"<!doctype html><title>card</title><body style="margin:0">
+const CARD_PAGE: &str = r#"<!doctype html><title>card</title><body style="margin:0;background:rgb(10,10,11)">
 <div data-testid="card" style="display:flex;flex-direction:row;align-items:center;gap:8px;padding:12px 16px;width:240px;box-sizing:border-box;margin:20px;background:rgb(28,28,30);border:1px solid rgba(255,255,255,0.5);border-radius:12px">
 <svg width="16" height="16" viewBox="0 0 16 16" style="color:rgb(38,208,70);flex-shrink:0"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>
 <span style="color:#f5f5f7;font:600 16px/20px Arial;text-transform:uppercase">Two Sum</span>
@@ -28,6 +28,7 @@ fn given_a_drawn_card_when_its_layers_are_read_then_boxes_paints_text_and_layout
     let root = &read["root"];
     assert_eq!((&root["name"], &root["x"], &root["y"], &root["width"]), (&json!("card"), &json!(0), &json!(0), &json!(240)), "{read}");
     assert_eq!(root["fill"], json!({ "hex": "#1c1c1e", "alpha": 1 }));
+    assert_eq!(read["backdrop"], json!({ "hex": "#0a0a0b", "alpha": 1 }), "the page colour behind the card");
     assert_eq!(root["border"]["top"], json!({ "width": 1, "color": { "hex": "#ffffff", "alpha": 0.5 } }));
     assert_eq!(root["radius"], json!([12, 12, 12, 12]));
     assert_eq!(root["layout"], json!({ "direction": "row", "gap": 8, "padding": [12, 16, 12, 16], "justify": "normal", "align": "center", "wrap": false }));
@@ -67,7 +68,7 @@ fn given_a_page_when_layers_are_written_to_a_file_or_asked_for_a_missing_id_then
 
     // Then the file holds the same tree the verb prints, and the misses fail with the reason.
     let direct = s.result(&["layers", "--id", "card", "--device", "card"]);
-    assert_eq!(written, json!({ "path": path, "screen": direct["screen"], "layers": 6 }));
+    assert_eq!(written, json!({ "path": path, "screen": direct["screen"], "backdrop": direct["backdrop"], "layers": 6 }));
     assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&out).unwrap()).unwrap(), direct);
     assert_eq!(missing.exit_code, 1, "{}", missing.stdout);
     assert_eq!(line(&missing)["error"], "no element with the test id absent");

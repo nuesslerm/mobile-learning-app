@@ -23,6 +23,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("android", wf_harness::android::run),
     ("ios", wf_harness::ios::run),
     ("browser", wf_harness::browser::run),
+    ("figma", wf_harness::figma::run),
     ("vm", deploy::run_vm),
     ("secret", secret),
     ("repo", repo),

@@ -7,7 +7,7 @@ mod infrastructure;
 use infrastructure::help_table;
 use infrastructure::ios_visual;
 pub use harness_android::android;
-pub use harness_browser::{browser, browser_daemon};
+pub use harness_browser::{browser, browser_daemon, figma};
 pub use harness_core::{device, golden, pixelmatch, run, run_report, run_stop, staticd};
 #[cfg(feature = "testing")]
 pub use harness_browser::testing;

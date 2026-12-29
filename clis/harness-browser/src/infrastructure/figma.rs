@@ -1,0 +1,173 @@
+//! `wf figma`: the Figma half of the library generator. `script` packs captured layer trees (`wf browser layers --out`)
+//! into Plugin API scripts for the Figma connector to run; nothing here talks to Figma.
+use crate::domain::figma_tree::{batches, State};
+use serde_json::{json, Value};
+use std::path::Path;
+use wf_kit::args::{parse_spec, Positional, Spec};
+
+const BUILD: &str = include_str!("figma_build.mts");
+const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
+
+/// The Figma connector takes 50,000 characters of code a call; the rest is headroom.
+const MAX_CHARS: usize = 45_000;
+
+struct Failure {
+    error: String,
+    next: &'static str,
+}
+
+fn failed(error: impl Into<String>, next: &'static str) -> Failure {
+    Failure { error: error.into(), next }
+}
+
+/// `compact-icon-button.default.json` as its item and state.
+fn states(dir: &Path) -> Result<Vec<State>, Failure> {
+    let listing = std::fs::read_dir(dir).map_err(|e| failed(format!("cannot read {}: {e}", dir.display()), "give --layers the directory wf browser layers --out wrote to"))?;
+    let mut files: Vec<_> = listing.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|x| x == "json")).collect();
+    files.sort();
+    let mut out = Vec::new();
+    for file in files {
+        let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        let Some((item, state)) = stem.split_once('.') else {
+            return Err(failed(format!("{} is not named <item>.<state>.json", file.display()), "name each capture after its showcase item and state"));
+        };
+        let text = std::fs::read_to_string(&file).map_err(|e| failed(format!("cannot read {}: {e}", file.display()), "capture it again with wf browser layers --out"))?;
+        let capture: Value = serde_json::from_str(&text).map_err(|e| failed(format!("{} is not JSON: {e}", file.display()), "capture it again with wf browser layers --out"))?;
+        if !capture["root"].is_object() {
+            return Err(failed(format!("{} has no root layer", file.display()), "capture it again with wf browser layers --out"));
+        }
+        out.push(State { item: item.into(), state: state.into(), capture });
+    }
+    if out.is_empty() {
+        return Err(failed(format!("no <item>.<state>.json in {}", dir.display()), "capture the showcase states first: wf browser layers --id ShowcaseSpecimen --out <dir>/<item>.<state>.json"));
+    }
+    Ok(out)
+}
+
+/// The builder as the JavaScript Figma runs: types blanked out, then the blank lines and comments that leaves dropped.
+fn builder() -> Result<String, Failure> {
+    let js = super::driver::page_script(BUILD).map_err(|e| failed(e, "put Node 22.13 or later on the PATH, or name it in WF_NODE"))?;
+    Ok(js.lines().map(str::trim_end).filter(|line| !line.is_empty() && !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n"))
+}
+
+fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
+    let usage = "wf figma script --layers <dir> --skin <id> --out <dir>";
+    let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
+        return Err(failed("want --layers <dir>, --skin <id> and --out <dir>", usage));
+    };
+    let page = p.val("page").unwrap_or("Library (generated)");
+    let font = p.val("font").unwrap_or("Inter");
+    let max: usize = match p.val("max-chars").map(str::parse) {
+        None => MAX_CHARS,
+        Some(Ok(n)) => n,
+        Some(Err(_)) => return Err(failed("--max-chars wants a whole number", usage)),
+    };
+    let all = states(Path::new(layers))?;
+    let js = builder()?;
+    let call = |data: &Value| format!("{js}\nreturn await buildLibrary({data});\n");
+    let room = max.checked_sub(call(&json!({ "page": page, "font": font })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
+    let parts = batches(&all, skin, room).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
+    std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {out}: {e}"), "give --out a directory that can be written"))?;
+    let (mut scripts, mut skipped) = (Vec::new(), Vec::new());
+    for (i, part) in parts.into_iter().enumerate() {
+        let mut data = part.data;
+        data["page"] = json!(page);
+        data["font"] = json!(font);
+        let text = call(&data);
+        let path = Path::new(out).join(format!("{skin}-{:02}.js", i + 1));
+        std::fs::write(&path, &text).map_err(|e| failed(format!("cannot write {}: {e}", path.display()), "give --out a directory that can be written"))?;
+        scripts.push(json!({ "path": path, "chars": text.chars().count(), "sets": part.sets }));
+        skipped.extend(part.skipped);
+    }
+    Ok(json!({ "scripts": scripts, "states": all.len(), "skin": skin, "page": page, "font": font, "skipped": skipped }))
+}
+
+pub fn run(args: &[String]) -> Option<i32> {
+    let (verb, rest) = args.split_first()?;
+    if verb != "script" {
+        return None;
+    }
+    let p = parse_spec(rest, &SPEC)?;
+    Some(match script(&p) {
+        Ok(result) => {
+            println!("{}", json!({ "ok": true, "command": "figma script", "result": result, "next": "run each script in order through the Figma connector's use_figma" }));
+            0
+        }
+        Err(Failure { error, next }) => {
+            println!("{}", json!({ "ok": false, "command": "figma script", "error": error, "next": next }));
+            1
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const CANVAS: &str = include_str!("figma_canvas_double.mts");
+
+    /// The script run twice on one canvas double: `[first answer, second answer, the pages as drawn]`.
+    fn run_twice(script: &str, dir: &Path) -> Value {
+        let double = super::super::driver::page_script(CANVAS).unwrap();
+        let program = dir.join("run.mjs");
+        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nconst run = async () => {{ {script} }};\nconst first = await run(); const second = await run();\nconsole.log(JSON.stringify([first, second, canvas.pages()]));")).unwrap();
+        let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
+        let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
+        assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
+        serde_json::from_str(&out.stdout).unwrap()
+    }
+
+    #[test]
+    fn given_two_captured_states_when_their_script_runs_twice_then_the_set_is_drawn_once_and_redrawn_in_place() {
+        // Given two states of one item: a bordered pill with an icon, and the same with a centred label
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-script-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let side = json!({ "width": 1, "color": { "hex": "#242426", "alpha": 1 } });
+        let pill = |children: Value| json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": { "hex": "#0a0a0b", "alpha": 1 }, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 120, "height": 42, "children": [
+                { "type": "frame", "name": "div", "x": 10, "y": 4, "width": 100, "height": 34, "fill": { "hex": "#1c1c1e", "alpha": 1 }, "radius": [17, 17, 17, 17], "clip": true,
+                  "border": { "top": side, "right": side, "bottom": side, "left": side }, "children": children }] } });
+        let icon = json!({ "type": "svg", "name": "svg", "x": 20, "y": 12, "width": 18, "height": 18, "svg": "<svg width=\"18\" height=\"18\"><path d=\"M1 1\"/></svg>" });
+        let label = json!({ "type": "text", "name": "Go", "x": 40, "y": 12, "width": 60, "height": 18, "characters": "Go", "lines": 1, "align": "center",
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600 } });
+        std::fs::write(layers.join("search-pill.empty.json"), pill(json!([icon])).to_string()).unwrap();
+        std::fs::write(layers.join("search-pill.filled.json"), pill(json!([icon, label])).to_string()).unwrap();
+
+        // When the script is written and run twice on one canvas
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        let answer = script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let text = std::fs::read_to_string(out.join("orca-01.js")).unwrap();
+        let ran = run_twice(&text, &dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then one script carries both states, under the connector's limit
+        assert_eq!(answer["scripts"].as_array().unwrap().len(), 1, "{answer}");
+        assert_eq!((&answer["states"], &answer["scripts"][0]["sets"]), (&json!(2), &json!(["SearchPill"])));
+        assert!(text.chars().count() < MAX_CHARS && !text.contains("interface "), "types are gone and it fits");
+
+        // And the first run draws one set on the named page, on the capture's backdrop, a variant per state
+        let (first, second, page) = (&ran[0], &ran[1], &ran[2][0]);
+        let set = &page["children"][0];
+        assert_eq!((&page["name"], &set["type"], &set["name"]), (&json!("Library (generated)"), &json!("COMPONENT_SET"), &json!("SearchPill")));
+        assert_eq!(set["fills"][0]["color"], json!({ "r": 10.0 / 255.0, "g": 10.0 / 255.0, "b": 11.0 / 255.0 }));
+        let names: Vec<&str> = set["children"].as_array().unwrap().iter().map(|v| v["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["Skin=orca, State=empty", "Skin=orca, State=filled"]);
+
+        // And each layer sits relative to its parent with its paint: the pill, the icon in it, the label centred in its box
+        let pill = &set["children"][1]["children"][0];
+        assert_eq!((&pill["x"], &pill["y"], &pill["width"], &pill["height"]), (&json!(10), &json!(4), &json!(100), &json!(34)));
+        assert_eq!((&pill["topLeftRadius"], &pill["strokeTopWeight"], &pill["clipsContent"]), (&json!(17), &json!(1), &json!(true)));
+        assert_eq!((&pill["children"][0]["x"], &pill["children"][0]["width"]), (&json!(10), &json!(18)));
+        let label = &pill["children"][1];
+        assert_eq!((&label["characters"], &label["fontName"]["style"], &label["x"]), (&json!("Go"), &json!("Semi Bold"), &json!(52)), "30 in, plus half the 44 its box has to spare");
+        assert_eq!(first["texts"][0], json!({ "variant": "SearchPill/Skin=orca, State=filled", "text": "Go", "web": 60, "figma": 16 }));
+
+        // And the second run keeps the same set and variants, redrawn rather than added to
+        assert_eq!((&first["sets"][0]["created"], &second["sets"][0]["created"]), (&json!(true), &json!(false)));
+        assert_eq!(first["sets"][0]["id"], second["sets"][0]["id"]);
+        assert_eq!(first["sets"][0]["variants"][1]["id"], second["sets"][0]["variants"][1]["id"]);
+        assert_eq!(second["sets"][0]["variants"][1]["created"], json!(false));
+        assert_eq!((ran[2].as_array().unwrap().len(), page["children"].as_array().unwrap().len(), pill["children"].as_array().unwrap().len()), (1, 1, 2));
+    }
+}
