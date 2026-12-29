@@ -58,6 +58,7 @@ interface Layer extends Box {
   placeholder?: boolean;
   svg?: string;
   src?: string;
+  components?: string[];
   children?: Layer[];
 }
 interface Edges {
@@ -195,6 +196,21 @@ export function readLayers(spec: LayersSpec): LayersRead {
     });
     return new XMLSerializer().serializeToString(copy);
   };
+  // A `display: contents` element has no box: its children count as the parent's, and a root marker on it names them.
+  const collect = (el: Element, cs: CSSStyleDeclaration, names: string[], into: Layer[]) => {
+    for (const node of Array.from(el.childNodes)) {
+      const inner = node instanceof Element ? getComputedStyle(node) : null;
+      if (node instanceof Element && inner?.display === 'contents') {
+        const name = node.getAttribute('data-ds-root');
+        collect(node, inner, name ? [...names, name] : names, into);
+        continue;
+      }
+      const child = node instanceof Element ? layer(node, false) : node.nodeType === Node.TEXT_NODE ? textOf(node, el, cs) : null;
+      if (!child) continue;
+      if (names.length) child.components = names;
+      into.push(child);
+    }
+  };
   const layer = (el: Element, isRoot: boolean): Layer | null => {
     if (count >= LIMIT) return null;
     const cs = getComputedStyle(el);
@@ -226,10 +242,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
       const text = fieldText(el, cs);
       if (text) children.push(text);
     } else {
-      for (const node of Array.from(el.childNodes)) {
-        const child = node instanceof Element ? layer(node, false) : node.nodeType === Node.TEXT_NODE ? textOf(node, el, cs) : null;
-        if (child) children.push(child);
-      }
+      collect(el, cs, [], children);
     }
     const painted = out.fill || out.backgroundImage || out.border || out.shadow || out.backdropFilter;
     if (!isRoot && !painted && children.length === 0) return null;

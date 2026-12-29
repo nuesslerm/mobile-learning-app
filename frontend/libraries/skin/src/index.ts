@@ -32,6 +32,7 @@ export {
   SkinProvider,
   useSkin,
 } from './core/SkinContext';
+export { ROOT_MARKER, markRoot, markRoots } from './core/rootMarker';
 
 export type { ChatTextPreference, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerSuggestion, ComposerSuggestions, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ports/ChatComponents';
 export type { PairingScreenProps, PairingCodeSheetProps } from './ports/PairingComponents';

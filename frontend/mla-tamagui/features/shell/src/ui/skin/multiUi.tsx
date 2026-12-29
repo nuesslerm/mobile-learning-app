@@ -3,7 +3,7 @@ import { createContext, createElement, useContext, useMemo, useState, type Attri
 import { ScrollView } from 'react-native';
 
 import { resolveBootSkin } from './bootSkin';
-import { OrcaNativeAppearance, SKIN_BUNDLES, useOrcaSkinTheme } from './labSkins';
+import { OrcaNativeAppearance, SKIN_BUNDLES, labRoot, useOrcaSkinTheme } from './labSkins';
 import { withLeading } from './leadingUi';
 import { RenderSkinContext, useRenderSkin } from './renderSkin';
 
@@ -16,8 +16,8 @@ export const skinName = resolveBootSkin();
 export const skin = bundles[skinName].skin;
 export const debugStores = tamagui.ui.debugStores;
 export const RootProvider = tamagui.Root;
-export const PlacedText = tamagui.ui.PlacedText;
-export const PlacedInput = tamagui.ui.PlacedInput;
+export const PlacedText = labRoot('PlacedText', tamagui.ui.PlacedText);
+export const PlacedInput = labRoot('PlacedInput', tamagui.ui.PlacedInput);
 
 function ThemeSelection({ children }: { children: ReactNode }) {
   const skinId = useRenderSkin();

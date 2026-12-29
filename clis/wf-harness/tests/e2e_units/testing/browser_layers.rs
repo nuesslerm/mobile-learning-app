@@ -74,3 +74,26 @@ fn given_a_page_when_layers_are_written_to_a_file_or_asked_for_a_missing_id_then
     assert_eq!(line(&missing)["error"], "no element with the test id absent");
     assert_eq!(unnamed.exit_code, 2, "{}", unnamed.stdout);
 }
+
+const MARKED_PAGE: &str = r#"<!doctype html><title>marked</title><body style="margin:0">
+<div data-testid="screen" style="display:flex;flex-direction:column;width:200px">
+<div data-ds-root="Row" style="display:contents"><div data-ds-root="Button" style="display:contents"><div style="height:40px;background:rgb(28,28,30)"></div></div></div>
+<div style="height:20px;background:rgb(1,2,3)"></div>
+</div>"#;
+
+#[test]
+fn given_components_marked_at_their_root_when_layers_are_read_then_each_drawn_root_names_its_components() {
+    // Given a screen whose first box is the root of a Button inside a Row, both marked on boxless wrappers.
+    let s = browser_session("wf-browser-layers-marked-", &serve_page(MARKED_PAGE));
+    s.open("marked", json!({}));
+    s.result(&["open-link", &s.base, "--device", "marked"]);
+
+    // When the screen's layers are read.
+    let read = s.result(&["layers", "--id", "screen", "--device", "marked"]);
+
+    // Then the wrappers are not layers: the box sits under the screen and names its components, outermost first.
+    let children = read["root"]["children"].as_array().unwrap();
+    assert_eq!(children.len(), 2, "{read}");
+    assert_eq!((&children[0]["components"], &children[0]["y"], &children[0]["width"], &children[0]["height"]), (&json!(["Row", "Button"]), &json!(0), &json!(200), &json!(40)));
+    assert_eq!((&children[1]["components"], &children[1]["y"]), (&Value::Null, &json!(40)), "an unmarked box names none");
+}

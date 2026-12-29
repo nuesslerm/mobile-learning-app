@@ -696,6 +696,8 @@ element's top left corner (the last opaque box there in document order, else the
             placeholder   a text layer (one per text node, or a field's value or placeholder)
   svg       an svg's markup with its computed paints written as attributes
   src       an image's address
+  components  the design system components this layer is the root of, outermost first: each marks its root with a
+            `display: contents` wrapper carrying data-ds-root; such a wrapper has no box and is never a layer itself
   children  the layers inside, in document order
 
 --out writes the result to the file as JSON and answers {path, screen, backdrop, layers}. The page script is TypeScript: Node 22.13 or later

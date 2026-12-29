@@ -6386,3 +6386,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - Each connector call re-sends the 6 KB builder with the data, so a full redraw of four skins costs about 74,000 characters of agent output. That is the price of the connector-only path; it is paid per stale skin, not per commit.
 - Found by the run: a set that gains variants grows and covered the set below it. The builder now restacks every set on the page after each run.
 - Keep constraints (pins) derived from the captured flex data instead of auto-layout for now; revisit when the pilot screen's box check (4 px) reports.
+
+### 2026-12-29 — Root markers on design system components (#137)
+
+- In the device lab's web export every skin member renders inside a boxless (`display: contents`) wrapper carrying `data-ds-root`; `wf browser layers` passes such wrappers through and names them on the drawn root as `components`.
+- One run (n=1): the 84 showcase captures (21 states x four skins) came back identical to the captures taken before the markers, apart from the new field. The LeetCode problem list answered 122 marked boxes in each of the four skins, 385 or 386 layers, in about 100 ms per read.
+- Keep the markers out of production and native builds: they exist only where `EXPO_PUBLIC_DEVICE_LAB=1`, so the flow tests and release exports render as before.
