@@ -1,0 +1,18 @@
+Usage: wf figma fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]
+
+How far each state of the Figma library is from the web render, in changed pixels. A state's web picture is its
+element cut from the screen shot taken beside its capture; its Figma picture is its tile cut from the sheet's
+screenshot. A pixel counts as changed the way the visual gate counts it (pixelmatch, 0.1 colour tolerance). A state
+fails above the recorded threshold; the check passes when none fails and none is missing, and exits 1 when it does not.
+
+  --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
+                  layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
+                  take-screenshot`)
+  --sheet         the screenshot of the sheet `wf figma sheet` laid out, at its full size
+  --boxes         what the sheet script answered, saved as it is
+  --fingerprints  the record that holds `threshold` (default: frontend/libraries/skin/figma/fingerprints.json in the
+                  repository; 0.01 when there is none)
+  --out           a directory for each state's two crops, <item>.<state>.web.png and <item>.<state>.figma.png
+
+Result: {threshold, states: [{state, width, height, changed, share}], failed, missing, pass}: failed and missing list
+<item>.<state>; a state is missing when it has no screen shot or no tile on the sheet.

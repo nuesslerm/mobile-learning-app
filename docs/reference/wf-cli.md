@@ -682,7 +682,8 @@ One element as a tree of drawn layers, so a design tool can redraw it: the eleme
 visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
-Result: {screen: {width, height, dpr}, backdrop, layers, root}: backdrop is the opaque colour {hex, alpha} behind the
+Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
+corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the
 element's top left corner (the last opaque box there in document order, else the page's own colour), or null. A layer is {type, name, x, y, width, height} and, where they apply:
   type      frame | text | svg | image | canvas | video | iframe
   id, role  the element's own test id and ARIA role
@@ -1031,6 +1032,10 @@ Commands:
   stale --layers <dir> --skin <id> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
+  sheet --layers <dir> --skin <id> --out <file>
+                         writes the script that lays one skin's drawn states out for a single screenshot
+  fidelity --layers <dir> --sheet <png> --boxes <file>
+                         how many pixels each drawn state differs from its web render, against the threshold
 ```
 
 </details>
@@ -1060,6 +1065,43 @@ as `skin.<Member>`. It reports and never fails on a finding.
   --showcase  the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
 
 Result: {members, shown, missing}: the counts, and the names of the members without an item in contract order.
+```
+
+</details>
+
+### `wf figma fidelity`
+
+How far each state of the Figma library is from the web render, in changed pixels, against the recorded threshold. It exits 1 when a state is over it or missing.
+
+Usage: `wf figma fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]`
+
+Examples:
+
+```sh
+wf figma fidelity --layers .context/tmp/shots/tamagui-dark --sheet .context/tmp/figma/sheet/tamagui.png --boxes .context/tmp/figma/sheet/tamagui.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]
+
+How far each state of the Figma library is from the web render, in changed pixels. A state's web picture is its
+element cut from the screen shot taken beside its capture; its Figma picture is its tile cut from the sheet's
+screenshot. A pixel counts as changed the way the visual gate counts it (pixelmatch, 0.1 colour tolerance). A state
+fails above the recorded threshold; the check passes when none fails and none is missing, and exits 1 when it does not.
+
+  --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
+                  layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
+                  take-screenshot`)
+  --sheet         the screenshot of the sheet `wf figma sheet` laid out, at its full size
+  --boxes         what the sheet script answered, saved as it is
+  --fingerprints  the record that holds `threshold` (default: frontend/libraries/skin/figma/fingerprints.json in the
+                  repository; 0.01 when there is none)
+  --out           a directory for each state's two crops, <item>.<state>.web.png and <item>.<state>.figma.png
+
+Result: {threshold, states: [{state, width, height, changed, share}], failed, missing, pass}: failed and missing list
+<item>.<state>; a state is missing when it has no screen shot or no tile on the sheet.
 ```
 
 </details>
@@ -1107,6 +1149,40 @@ Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A s
 created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and
 each text's width in the web render beside its width in Figma. The builder is TypeScript: Node 22.13 or later (WF_NODE,
 else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf figma sheet`
+
+Writes the script that lays one skin's drawn states out in Figma for a single screenshot, at the scale the captures were taken at.
+
+Usage: `wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>]`
+
+Examples:
+
+```sh
+wf figma sheet --layers .context/tmp/shots/tamagui-dark --skin tamagui --out .context/tmp/figma/sheet/tamagui.js
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>]
+
+Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: an instance of each
+variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on. The
+sheet goes on the page `Fidelity sheet (generated)`, which every run replaces.
+
+  --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --skin    the skin the captures show
+  --out     the file the script goes to
+  --page    the Figma page the library is on (default: Library (generated))
+
+Result: {script, chars, states, skin, page, sheet, scale}. An agent runs the script through the Figma connector's
+use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>: [x, y, width,
+height]}, missing}. `sheet` is the node to screenshot at `width` by `height`; `missing` lists the states Figma does not
+hold. The script is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>

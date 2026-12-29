@@ -1,0 +1,15 @@
+Usage: wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>]
+
+Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: an instance of each
+variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on. The
+sheet goes on the page `Fidelity sheet (generated)`, which every run replaces.
+
+  --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --skin    the skin the captures show
+  --out     the file the script goes to
+  --page    the Figma page the library is on (default: Library (generated))
+
+Result: {script, chars, states, skin, page, sheet, scale}. An agent runs the script through the Figma connector's
+use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>: [x, y, width,
+height]}, missing}. `sheet` is the node to screenshot at `width` by `height`; `missing` lists the states Figma does not
+hold. The script is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.

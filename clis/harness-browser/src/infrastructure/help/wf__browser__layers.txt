@@ -4,7 +4,8 @@ One element as a tree of drawn layers, so a design tool can redraw it: the eleme
 visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
-Result: {screen: {width, height, dpr}, backdrop, layers, root}: backdrop is the opaque colour {hex, alpha} behind the
+Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
+corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the
 element's top left corner (the last opaque box there in document order, else the page's own colour), or null. A layer is {type, name, x, y, width, height} and, where they apply:
   type      frame | text | svg | image | canvas | video | iframe
   id, role  the element's own test id and ARIA role

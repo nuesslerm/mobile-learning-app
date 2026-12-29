@@ -4,6 +4,7 @@ pub mod browser_launch;
 pub mod browser_tunnel;
 pub mod driver;
 pub mod figma;
+mod figma_fidelity;
 pub mod help_table;
 pub mod slot;
 pub mod tailnet_forward;

@@ -7,7 +7,7 @@ use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const BUILD: &str = include_str!("figma_build.mts");
-const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
 const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
 const STALE_SPEC: Spec = Spec { values: &["layers", "skin", "fingerprints"], flags: &["write"], positional: Positional::None, ..Spec::NONE };
 
@@ -20,17 +20,17 @@ const FINGERPRINTS: &str = "frontend/libraries/skin/figma/fingerprints.json";
 /// The Figma connector takes 50,000 characters of code a call; the rest is headroom.
 const MAX_CHARS: usize = 45_000;
 
-struct Failure {
-    error: String,
-    next: &'static str,
+pub(super) struct Failure {
+    pub(super) error: String,
+    pub(super) next: &'static str,
 }
 
-fn failed(error: impl Into<String>, next: &'static str) -> Failure {
+pub(super) fn failed(error: impl Into<String>, next: &'static str) -> Failure {
     Failure { error: error.into(), next }
 }
 
 /// `compact-icon-button.default.json` as its item and state.
-fn states(dir: &Path) -> Result<Vec<State>, Failure> {
+pub(super) fn states(dir: &Path) -> Result<Vec<State>, Failure> {
     let listing = std::fs::read_dir(dir).map_err(|e| failed(format!("cannot read {}: {e}", dir.display()), "give --layers the directory wf browser layers --out wrote to"))?;
     let mut files: Vec<_> = listing.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|x| x == "json")).collect();
     files.sort();
@@ -53,9 +53,9 @@ fn states(dir: &Path) -> Result<Vec<State>, Failure> {
     Ok(out)
 }
 
-/// The builder as the JavaScript Figma runs: types blanked out, then the blank lines and comments that leaves dropped.
-fn builder() -> Result<String, Failure> {
-    let js = super::driver::page_script(BUILD).map_err(|e| failed(e, "put Node 22.13 or later on the PATH, or name it in WF_NODE"))?;
+/// A script as the JavaScript Figma runs: types blanked out, then the blank lines and comments that leaves dropped.
+pub(super) fn runnable(source: &str) -> Result<String, Failure> {
+    let js = super::driver::page_script(source).map_err(|e| failed(e, "put Node 22.13 or later on the PATH, or name it in WF_NODE"))?;
     Ok(js.lines().map(str::trim_end).filter(|line| !line.is_empty() && !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n"))
 }
 
@@ -73,7 +73,7 @@ fn family(all: &[State]) -> String {
     }
 }
 
-fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
+pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     let usage = "wf figma script --layers <dir> --skin <id> --out <dir>";
     let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
         return Err(failed("want --layers <dir>, --skin <id> and --out <dir>", usage));
@@ -86,7 +86,7 @@ fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     };
     let all = states(Path::new(layers))?;
     let font = p.val("font").map_or_else(|| family(&all), str::to_string);
-    let js = builder()?;
+    let js = runnable(BUILD)?;
     let call = |data: &Value| format!("{js}\nreturn await buildLibrary({data});\n");
     let room = max.checked_sub(call(&json!({ "page": page, "font": font })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
     let parts = batches(&all, skin, room).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
@@ -109,17 +109,23 @@ fn fingerprint(state: &State, skin: &str) -> String {
     Sha256::digest(drawn(state, skin).as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// The record of what Figma was drawn from, or an empty one at the default threshold when there is none yet.
+pub(super) fn record(p: &wf_kit::args::Parsed, usage: &'static str) -> Result<(std::path::PathBuf, Value), Failure> {
+    let file = p.val("fingerprints").map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
+    let stored = match std::fs::read_to_string(&file) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| failed(format!("{} is not JSON: {e}", file.display()), "restore the file from git"))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({ "threshold": 0.01, "skins": {} }),
+        Err(e) => return Err(failed(format!("cannot read {}: {e}", file.display()), usage)),
+    };
+    Ok((file, stored))
+}
+
 fn stale(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     let usage = "wf figma stale --layers <dir> --skin <id>";
     let (Some(layers), Some(skin)) = (p.val("layers"), p.val("skin")) else {
         return Err(failed("want --layers <dir> and --skin <id>", usage));
     };
-    let file = p.val("fingerprints").map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
-    let mut stored: Value = match std::fs::read_to_string(&file) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| failed(format!("{} is not JSON: {e}", file.display()), "restore the file from git"))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({ "threshold": 0.01, "skins": {} }),
-        Err(e) => return Err(failed(format!("cannot read {}: {e}", file.display()), usage)),
-    };
+    let (file, mut stored) = record(p, usage)?;
     let all = states(Path::new(layers))?;
     let now: Map<String, Value> = all.iter().map(|s| (format!("{}.{}", s.item, s.state), json!(fingerprint(s, skin)))).collect();
     let before = stored["skins"][skin].as_object().cloned().unwrap_or_default();
@@ -164,12 +170,15 @@ pub fn run(args: &[String]) -> Option<i32> {
         "script" => ("figma script", script(&parse_spec(rest, &SPEC)?), "run each script in order through the Figma connector's use_figma"),
         "coverage" => ("figma coverage", coverage(&parse_spec(rest, &COVERAGE_SPEC)?), "give a missing member a showcase item with declared states before a screen that uses it is drawn"),
         "stale" => ("figma stale", stale(&parse_spec(rest, &STALE_SPEC)?), "redraw the stale and new states in Figma (wf figma script), then record them with --write"),
+        "sheet" => ("figma sheet", super::figma_fidelity::sheet(&parse_spec(rest, &super::figma_fidelity::SHEET_SPEC)?), "run the script through use_figma and save its answer, screenshot the node it names as `sheet` at its full size, then wf figma fidelity"),
+        "fidelity" => ("figma fidelity", super::figma_fidelity::fidelity(&parse_spec(rest, &super::figma_fidelity::FIDELITY_SPEC)?), "look at a failed state's two crops (--out) before changing the builder"),
         _ => return None,
     };
     Some(match outcome {
         Ok(result) => {
+            let code = i32::from(result["pass"] == json!(false));
             println!("{}", json!({ "ok": true, "command": command, "result": result, "next": next }));
-            0
+            code
         }
         Err(Failure { error, next }) => {
             println!("{}", json!({ "ok": false, "command": command, "error": error, "next": next }));

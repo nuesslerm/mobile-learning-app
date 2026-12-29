@@ -1,0 +1,119 @@
+// The script `wf figma sheet` writes: every drawn state of one skin as an instance at the web render's scale, each on
+// its backdrop at a whole pixel, on a page of its own. One screenshot of the sheet then holds them all.
+
+type Colour = string | [string, number];
+
+interface Tile {
+  key: string;
+  set: string;
+  variant: string;
+  backdrop: Colour | null;
+}
+
+interface SheetData {
+  page: string;
+  sheet: string;
+  scale: number;
+  tiles: Tile[];
+}
+
+interface Paint {
+  type: 'SOLID';
+  color: { r: number; g: number; b: number };
+  opacity: number;
+}
+
+interface SheetNode {
+  id: string;
+  type: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  children: SheetNode[];
+  fills: Paint[];
+  clipsContent: boolean;
+  appendChild(child: SheetNode): void;
+  remove(): void;
+  resize(width: number, height: number): void;
+  rescale(scale: number): void;
+  createInstance(): SheetNode;
+}
+
+interface SheetFigma {
+  root: { children: SheetNode[] };
+  createPage(): SheetNode;
+  createFrame(): SheetNode;
+  setCurrentPageAsync(page: SheetNode): Promise<void>;
+}
+
+interface Sheet {
+  page: string;
+  sheet: string;
+  scale: number;
+  width: number;
+  height: number;
+  boxes: Record<string, [number, number, number, number]>;
+  missing: string[];
+}
+
+declare const figma: SheetFigma;
+
+const TILE_GAP = 16;
+const SHEET_WIDTH = 4096;
+
+function solid(colour: Colour): Paint {
+  const [hex, alpha] = typeof colour === 'string' ? [colour, 1] : colour;
+  const n = Number.parseInt(hex.slice(1), 16);
+  return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
+}
+
+export async function buildSheet(data: SheetData): Promise<Sheet> {
+  const library = figma.root.children.find((page) => page.name === data.page);
+  if (!library) throw new Error(`no page named ${data.page}: draw the library first`);
+  await figma.setCurrentPageAsync(library);
+  figma.root.children.find((page) => page.name === data.sheet)?.remove();
+  const page = figma.createPage();
+  page.name = data.sheet;
+  const sheet = figma.createFrame();
+  sheet.name = data.sheet;
+  sheet.fills = [];
+  page.appendChild(sheet);
+  const built: Sheet = { page: page.id, sheet: sheet.id, scale: data.scale, width: 1, height: 1, boxes: {}, missing: [] };
+  let [x, y, row] = [0, 0, 0];
+  for (const tile of data.tiles) {
+    const set = library.children.find((node) => node.type === 'COMPONENT_SET' && node.name === tile.set);
+    const variant = set?.children.find((node) => node.name === tile.variant);
+    if (!variant) {
+      built.missing.push(tile.key);
+      continue;
+    }
+    const [width, height] = [Math.round(variant.width * data.scale), Math.round(variant.height * data.scale)];
+    if (x > 0 && x + width > SHEET_WIDTH) {
+      x = 0;
+      y += row + TILE_GAP;
+      row = 0;
+    }
+    const backdrop = figma.createFrame();
+    backdrop.name = tile.key;
+    backdrop.resize(width, height);
+    backdrop.fills = tile.backdrop ? [solid(tile.backdrop)] : [];
+    backdrop.clipsContent = true;
+    sheet.appendChild(backdrop);
+    backdrop.x = x;
+    backdrop.y = y;
+    const instance = variant.createInstance();
+    backdrop.appendChild(instance);
+    instance.rescale(data.scale);
+    instance.x = 0;
+    instance.y = 0;
+    built.boxes[tile.key] = [x, y, width, height];
+    built.width = Math.max(built.width, x + width);
+    built.height = Math.max(built.height, y + height);
+    x += width + TILE_GAP;
+    row = Math.max(row, height);
+  }
+  sheet.resize(built.width, built.height);
+  return built;
+}

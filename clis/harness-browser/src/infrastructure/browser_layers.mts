@@ -67,7 +67,7 @@ interface Edges {
   width: number;
   height: number;
 }
-type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; backdrop: Paint | null; layers: number; root: Layer | null };
+type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; origin: { x: number; y: number }; backdrop: Paint | null; layers: number; root: Layer | null };
 
 export function readLayers(spec: LayersSpec): LayersRead {
   const root = Array.from(document.querySelectorAll('[data-testid]')).find((e) => e.getAttribute('data-testid') === spec.id);
@@ -265,5 +265,5 @@ export function readLayers(spec: LayersSpec): LayersRead {
   }
   // The body's colour paints the whole canvas even where the body's own box does not reach.
   backdrop ??= [document.body, document.documentElement].map((e) => color(getComputedStyle(e).backgroundColor)).find((paint) => paint?.alpha === 1) ?? null;
-  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, backdrop, layers: count, root: tree };
+  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, origin: { x: round(edge.left), y: round(edge.top) }, backdrop, layers: count, root: tree };
 }

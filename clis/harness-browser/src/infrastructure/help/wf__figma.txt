@@ -8,3 +8,7 @@ Commands:
   stale --layers <dir> --skin <id> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
+  sheet --layers <dir> --skin <id> --out <file>
+                         writes the script that lays one skin's drawn states out for a single screenshot
+  fidelity --layers <dir> --sheet <png> --boxes <file>
+                         how many pixels each drawn state differs from its web render, against the threshold

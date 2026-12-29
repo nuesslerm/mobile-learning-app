@@ -191,13 +191,27 @@ pub(crate) fn set_name(item: &str) -> String {
         .collect()
 }
 
+/// A state's variant in its component set, by the two properties an instance picks it with.
+fn variant_name(skin: &str, state: &str) -> String {
+    format!("Skin={skin}, State={state}")
+}
+
+/// Where each state's variant is found on the library page, and the backdrop its render stood on.
+pub(crate) fn tiles(states: &[State], skin: &str) -> Vec<Value> {
+    let tile = |s: &State| {
+        let backdrop = s.capture["backdrop"].as_object().map(|_| colour(&s.capture["backdrop"]));
+        json!({ "key": format!("{}.{}", s.item, s.state), "set": set_name(&s.item), "variant": variant_name(skin, &s.state), "backdrop": backdrop })
+    };
+    states.iter().map(tile).collect()
+}
+
 fn batch_of(states: &[&State], skin: &str) -> Batch {
     let (mut icons, mut skipped, mut sets) = (Vec::new(), Vec::new(), Vec::<(String, Option<Value>, Vec<Value>)>::new());
     for s in states {
         let dpr = s.capture["screen"]["dpr"].as_f64().unwrap_or(1.0);
         let path = format!("{}.{}", s.item, s.state);
         let tree = Packer { dpr, icons: &mut icons, skipped: &mut skipped, path }.pack(&s.capture["root"], None);
-        let variant = json!({ "name": format!("Skin={skin}, State={}", s.state), "tree": tree });
+        let variant = json!({ "name": variant_name(skin, &s.state), "tree": tree });
         let name = set_name(&s.item);
         match sets.iter_mut().find(|(n, _, _)| *n == name) {
             Some((_, _, variants)) => variants.push(variant),

@@ -19,6 +19,8 @@ interface DoubleNode {
   appendChild(child: DoubleNode): void;
   remove(): void;
   resize(width: number, height: number): void;
+  rescale(scale: number): void;
+  createInstance(): DoubleNode;
 }
 
 // The spelling of semibold each family lacks, so the builder has to find the one it has.
@@ -51,6 +53,15 @@ function node(type: string): DoubleNode {
       self.width = width;
       self.height = height;
     },
+    rescale(scale) {
+      self.resize(self.width * scale, self.height * scale);
+    },
+    createInstance() {
+      const instance = node('INSTANCE');
+      instance.name = self.name;
+      instance.resize(self.width, self.height);
+      return instance;
+    },
   };
   return self;
 }
@@ -62,7 +73,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, children, ...own } = from;
   return { ...own, width: from.width, children: children.map(drawn) };
 }
 

@@ -27,6 +27,7 @@ fn given_a_drawn_card_when_its_layers_are_read_then_boxes_paints_text_and_layout
     // Then the card is the origin and carries its paint and its flex layout.
     let root = &read["root"];
     assert_eq!((&root["name"], &root["x"], &root["y"], &root["width"]), (&json!("card"), &json!(0), &json!(0), &json!(240)), "{read}");
+    assert_eq!(read["origin"], json!({ "x": 20, "y": 20 }), "where the card stood on the screen, inside its margin");
     assert_eq!(root["fill"], json!({ "hex": "#1c1c1e", "alpha": 1 }));
     assert_eq!(read["backdrop"], json!({ "hex": "#0a0a0b", "alpha": 1 }), "the page colour behind the card");
     assert_eq!(root["border"]["top"], json!({ "width": 1, "color": { "hex": "#ffffff", "alpha": 0.5 } }));
