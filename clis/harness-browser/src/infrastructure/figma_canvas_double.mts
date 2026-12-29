@@ -1,5 +1,5 @@
-// A Figma canvas double for the builder's test: nodes keep what the script sets, text is 0.5 em a character wide, and
-// only Inter's own style names load.
+// A Figma canvas double for the builder's test: nodes keep what the script sets, text is 0.5 em a character wide plus
+// its letter spacing, and only Inter's and SF Pro's own style names load.
 
 interface DoubleNode {
   id: string;
@@ -14,11 +14,15 @@ interface DoubleNode {
   constraints?: { horizontal: string; vertical: string };
   characters?: string;
   fontSize?: number;
+  letterSpacing?: { unit: string; value: number };
   textAutoResize?: string;
   appendChild(child: DoubleNode): void;
   remove(): void;
   resize(width: number, height: number): void;
 }
+
+// The spelling of semibold each family lacks, so the builder has to find the one it has.
+const MISSING_STYLE: Record<string, string> = { Inter: 'Semibold', 'SF Pro': 'Semi Bold' };
 
 let made = 0;
 
@@ -53,7 +57,7 @@ function node(type: string): DoubleNode {
 
 function text(): DoubleNode {
   const self = node('TEXT');
-  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'HEIGHT' ? 0 : (self.characters ?? '').length * (self.fontSize ?? 0) * 0.5), set: () => undefined });
+  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'HEIGHT' ? 0 : (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0))), set: () => undefined });
   return self;
 }
 
@@ -73,7 +77,8 @@ export function canvasDouble() {
     },
     setCurrentPageAsync: async () => undefined,
     loadFontAsync: async (font: { family: string; style: string }) => {
-      if (font.family !== 'Inter' || font.style === 'Semibold') throw new Error('no such font');
+      const missing = MISSING_STYLE[font.family];
+      if (!missing || font.style === missing) throw new Error('no such font');
     },
     createFrame: () => node('FRAME'),
     createComponent: () => node('COMPONENT'),

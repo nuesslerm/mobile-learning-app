@@ -6398,3 +6398,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - `wf figma stale` answers in about 40 ms for 21 states of one skin. The 84 fingerprints recorded from the captures with root markers match the captures Figma was drawn from: 0 stale, 0 new, 0 gone.
 - Pilot screen 1 (the LeetCode problem list) was composed once from library instances and shown four times, one per mode of a `Skin` variable. Box check against the real screen, n=1, same in all four skins: `CompactHeader` and `SearchPill` 0 px, `DenseActionRow` the right size but 59 px too high, `FloatingBar` 32 px off.
 - The misses are not drawing errors: the hero, the problem row's content and the dock are compositions in the LeetCode feature, and no showcase state shows a component the way this screen uses it. Decide where such compositions enter the showcase before drawing more.
+
+### 2026-12-29 — SF Pro in the Figma library, spaced as the system font spaces it (#137)
+
+- The web render sets text in the system font; the Figma library was in Inter. After the Apple font licence was accepted in the Figma account, `wf figma script` takes the font from the captures (the system font as SF Pro) and gives each text the letter spacing of the system font's `trak` table for its size, which Figma's SF Pro leaves out.
+- One run (n=1) on the live library, text width in px, web render / Inter / SF Pro / SF Pro with the spacing: `Algorithms` 15 px semibold 78.67 / 80 / 81 / 79; `1. Two Sum` 16 px semibold 85.67 / 87 / 89 / 86; `Practice` 16 px bold 64.33 / 65 / 67 / 65; the 49-character title 16 px semibold 390 / 399 / 405 / 390. Figma rounds a text box up to a whole pixel, so the last column is the web width rounded up in every row.
+- Keep the table in the builder (19 sizes, read from `/System/Library/Fonts/SFNS.ttf`); a capture taken where the system font is not San Francisco would still be drawn as SF Pro, so captures for Figma come from a Mac.

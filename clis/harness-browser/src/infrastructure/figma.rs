@@ -59,19 +59,33 @@ fn builder() -> Result<String, Failure> {
     Ok(js.lines().map(str::trim_end).filter(|line| !line.is_empty() && !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n"))
 }
 
+/// The first text of a layer tree, as the font family the page set it in.
+fn text_family(layer: &Value) -> Option<&str> {
+    layer["font"]["family"].as_str().or_else(|| layer["children"].as_array()?.iter().find_map(text_family))
+}
+
+/// The Figma font for what the captures were set in: the system font is SF Pro there, and no text at all is Inter.
+fn family(all: &[State]) -> String {
+    match all.iter().find_map(|state| text_family(&state.capture["root"])) {
+        Some("-apple-system" | "system-ui" | "BlinkMacSystemFont") => "SF Pro".into(),
+        Some(named) => named.into(),
+        None => "Inter".into(),
+    }
+}
+
 fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     let usage = "wf figma script --layers <dir> --skin <id> --out <dir>";
     let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
         return Err(failed("want --layers <dir>, --skin <id> and --out <dir>", usage));
     };
     let page = p.val("page").unwrap_or("Library (generated)");
-    let font = p.val("font").unwrap_or("Inter");
     let max: usize = match p.val("max-chars").map(str::parse) {
         None => MAX_CHARS,
         Some(Ok(n)) => n,
         Some(Err(_)) => return Err(failed("--max-chars wants a whole number", usage)),
     };
     let all = states(Path::new(layers))?;
+    let font = p.val("font").map_or_else(|| family(&all), str::to_string);
     let js = builder()?;
     let call = |data: &Value| format!("{js}\nreturn await buildLibrary({data});\n");
     let room = max.checked_sub(call(&json!({ "page": page, "font": font })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
@@ -235,6 +249,36 @@ mod tests {
         assert_eq!(first["sets"][0]["variants"][1]["id"], second["sets"][0]["variants"][1]["id"]);
         assert_eq!(second["sets"][0]["variants"][1]["created"], json!(false));
         assert_eq!((ran[2].as_array().unwrap().len(), page["children"].as_array().unwrap().len(), pill["children"].as_array().unwrap().len()), (1, 1, 2));
+    }
+
+    #[test]
+    fn given_states_set_in_the_system_font_when_their_script_runs_then_the_text_is_sf_pro_spaced_as_the_system_spaces_it() {
+        // Given a state whose two texts the page set in the system font, at 16 px and at 18 px
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-font-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let text = |y: u32, size: u32| json!({ "type": "text", "name": "Go", "x": 0, "y": y, "width": 60, "height": 20, "characters": "Go", "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "family": "-apple-system", "size": size, "weight": 600 } });
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 60, "height": 40, "children": [text(0, 16), text(20, 18)] } });
+        std::fs::write(layers.join("placed-text.default.json"), capture.to_string()).unwrap();
+
+        // When the script is written with no font named, and run
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        let answer = script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the texts are SF Pro, in its own name for the weight
+        let texts = &ran[2][0]["children"][0]["children"][0]["children"];
+        assert_eq!(answer["font"], json!("SF Pro"));
+        assert_eq!(texts[0]["fontName"], json!({ "family": "SF Pro", "style": "Semibold" }));
+
+        // And each is spaced by the system's table for its size: 16 px is in it, 18 px lies a third of the way from 17 to 20
+        assert_eq!(texts[0]["letterSpacing"], json!({ "unit": "PIXELS", "value": -40.0 * 16.0 / 2048.0 }));
+        assert_eq!(texts[1]["letterSpacing"], json!({ "unit": "PIXELS", "value": -50.0 * 18.0 / 2048.0 }));
+        assert_eq!(ran[0]["texts"][0]["figma"], json!(15.38), "two characters, each 8 wide less 0.3125");
     }
 
     #[test]

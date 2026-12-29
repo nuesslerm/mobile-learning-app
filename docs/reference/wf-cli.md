@@ -1090,7 +1090,8 @@ the page is redrawn in place, so its instances keep pointing at it.
   --skin       the skin the captures show; every variant is named `Skin=<id>, State=<state>`
   --out        where the scripts go: <skin>-01.js, <skin>-02.js, ...
   --page       the Figma page the sets go on (default: Library (generated))
-  --font       the font family every text is set in (default: Inter); the file must be able to load it
+  --font       the font family every text is set in; the file must be able to load it (default: the family the
+               captures were set in, the system font as SF Pro, or Inter when they hold no text)
   --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
 
 An item's states stay in one script. Its set is filled with the backdrop of the skin drawn last, and after every run
@@ -1098,8 +1099,9 @@ the sets on the page are stacked top to bottom, so a set that gained variants pu
 snapped to device pixels the way the browser paints them and are placed, not auto-laid-out: each holds on to its
 parent's edges (both when it fills the parent inside its padding or grows along a flex row or column, the middle when
 centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the flex
-layout would. A paint the script cannot carry yet (shadow, backdrop filter, background image, and a canvas, image,
-video or iframe) is named in `skipped`.
+layout would. SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. A
+paint the script cannot carry yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is
+named in `skipped`.
 
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A script returns {page, sets: [{name, id,
 created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and

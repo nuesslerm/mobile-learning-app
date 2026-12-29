@@ -88,6 +88,7 @@ interface Text extends CanvasNode {
   fontSize: number;
   characters: string;
   lineHeight: { unit: 'PIXELS'; value: number };
+  letterSpacing: { unit: 'PIXELS'; value: number };
   fills: Paint[];
   textAutoResize: string;
   resize(width: number, height: number): void;
@@ -137,6 +138,10 @@ const STYLES: Record<number, string[]> = {
   900: ['Black'],
 };
 
+// The system font spaces its letters by size (its `trak` table, in 1/2048 em); Figma's SF Pro does not.
+const TRACKING: Record<string, [number, number][]> = {
+  'SF Pro': [[6, 82], [9, 38], [10, 24], [11, 12], [12, 0], [13, -12], [14, -22], [15, -32], [16, -40], [17, -52], [20, -46], [22, -24], [24, 6], [28, 28], [32, 26], [36, 21], [50, 14], [64, 7], [80, 0]],
+};
 const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH' };
 const SET_GAP = 64;
 const SET_WIDTH = 1248;
@@ -147,6 +152,14 @@ function paint(colour: Colour): Paint {
   return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
 }
 
+function tracking(family: string, size: number): number {
+  const table = TRACKING[family] ?? [[0, 0]];
+  const above = table.findIndex(([at]) => at >= size);
+  const [high, units] = table[above < 0 ? table.length - 1 : above];
+  const [low, before] = above > 0 ? table[above - 1] : [high, units];
+  const between = high === low ? units : before + ((units - before) * (size - low)) / (high - low);
+  return (between * size) / 2048;
+}
 function weights(tree: Tree, into: Set<number>): Set<number> {
   if (tree.fs) into.add(tree.fs[1]);
   for (const child of tree.k ?? []) weights(child, into);
@@ -207,6 +220,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       const text = figma.createText();
       text.fontName = fonts.get(tree.fs[1]) ?? { family: data.font, style: 'Regular' };
       text.fontSize = tree.fs[0];
+      text.letterSpacing = { unit: 'PIXELS', value: tracking(data.font, tree.fs[0]) };
       text.characters = tree.tx;
       text.lineHeight = { unit: 'PIXELS', value: height / (tree.ln ?? 1) };
       text.fills = tree.f ? [paint(tree.f)] : [];
