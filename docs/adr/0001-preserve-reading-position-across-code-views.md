@@ -6,6 +6,12 @@ A learner may compare two implementations of one problem or follow a single impl
 
 Apply a reading adjustment to the current solution as soon as the learner selects it. A separate confirmation would leave two possible answers to “which view should I return to?” if the learner switches problems or opens an answer mid-adjustment. Dismissing a menu changes only the visibility of the controls. Personal defaults remain a separate choice for unseen solutions.
 
+## Separate the reading mode from the answer
+
+Focus is a reader choice. The operations to emphasize belong to the selected entry. Storing both on each entry made stepping back from Word Ladder II entry 4 unexpectedly expand the code at 3. Carry the mode through Previous, Next, forks, incoming results and reopening Explanation until the learner switches it. The naive baseline temporarily shows every step without changing the saved mode.
+
+Keep the generated Python source intact. Folding imports, shortening comments and focusing code are independent presentation choices. Expanding one must leave the others alone. Otherwise a learner trying to inspect one dependency would also lose their place in the algorithm. Recalculate wrapping, anchors and the minimap from the visible presentation.
+
 ## Navigation within a solution
 
 Use the minimap for jumps within the current code. Paging arrows looked like the Previous and Next controls in [Explanation](0003-number-explanations-within-a-problem.md), even though one pair moved through code and the other selected a different answer. A minimap jump changes the reading position while preserving the answer, its highlighted steps and its read status.

@@ -1,18 +1,15 @@
-# Make path choices explicit in Explanation
+# Keep each problem and its forks in one conversation history
 
-A learner who asks a different question from an earlier answer should be able to return to either continuation. Keep one root RCA conversation per problem. Fork at the selected completed turn with its solution version and algorithm steps. Later turns on the original path cannot influence the new answer.
+Each problem owns one root RCA conversation. **New problem** starts with an empty capture context. **New question** branches from the selected completed turn, even at the last entry. Inherit the evidence, solution version and algorithm steps through that turn. A later answer on Original cannot influence the fork.
 
-Keep the original path available in both RCA and the reader. Pending, failed or cancelled requests leave history unchanged. On success, share the generated approaches and common follow-ups, then append the new answer on its own path. Preserve the current reading position when it arrives.
+## Process captures as they arrive
 
-## Where to switch paths
+Bind work to its capture context before processing begins. Publish the inferred problem, code and explanation independently as each becomes useful. Waiting for a quiet period to combine screenshots delayed the first readable result. Processing concurrently means an older result may finish last. Keep capture order and source identity so a late result cannot overwrite a newer correction or appear on another path.
 
-- **History** lists each problem once. Keep Explanation open. Start a new problem at entry 1. Expand the active problem by default. Inactive problems with forks start collapsed. The first tap reveals their paths while the current code stays visible. Collapse with the chevron or dismiss History to clear the preview. Unbranched problems open in one tap. The expanded problem title restores the last active path, entry, focus and reading position. Each branch card separately resumes its last distinct entry, or opens its first distinct answer when no distinct entry is saved.
-- Only a shared entry with multiple direct continuations offers a fork picker. Use a split button with the usual Next chevron and next question number on the left and the branch icon on the right. The shared outline ties both actions to the next question. The arrow continues the original discussion even after returning from a fork. Keep each tap target at least 44 pt.
-- Label the root Original and give each fork a stable number within its problem. Pair each label with the first question on that path. Wrap text and allow scrolling to distinguish questions with similar beginnings. Selecting a continuation opens its first distinct answer.
-- Show only the [entry number](0003-number-explanations-within-a-problem.md) for shared entries. Later answers use their own path total. On a fork the History button shows a single fork icon in place of the clock. History groups Original and each fork under the problem title. Mark the active problem on the left and tint the current branch. Leave position counts in the reader. Identify the selected path in the picker with a tint and checkmark. Float the same circular × at the bottom right of both menus so dismissal stays within reach and content can use the full height. Allow direct switching through History from any entry.
+A pending, failed or cancelled question leaves the existing sequence intact. Publish a fork only with its first successful answer. Preserve Original and each numbered fork in RCA and in the reader, with independent saved positions. Switching paths never resubmits a question. Shared entries retain one read status.
 
-Switching paths never creates a problem, copies a conversation or sends another request. A shared answer has one read status. Opening the picker marks nothing read.
+## One place to switch paths
 
-## Trade-off
+Use History for both browsing problems and choosing continuations. A fork belongs to the entry where the paths diverge. Marking every later answer with a fork implied another choice existed there. At a branch point History opens on its direct continuations. Everywhere else it opens the problem list. The [entry arrows](0003-number-explanations-within-a-problem.md) keep their meaning throughout. Next at the split follows Original.
 
-The split picker starts a continuation from the question that created it. History lets readers resume a later answer without stepping back through the shared questions. Keep the title and branch cards as separate tap targets so selecting a branch never triggers the problem’s default resume action.
+The [reader plan](../plans/landscape-reader/spec.md#choosing-a-continuation) specifies the controls, shared prefix and resume behavior.

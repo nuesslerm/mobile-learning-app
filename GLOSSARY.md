@@ -24,7 +24,15 @@ The original discussion of one **problem** and all its **conversation forks**.
 
 **Conversation fork**
 
-A continuation of a **problem conversation** from an earlier turn. The two paths share that turn and everything before it. Each keeps its own later answers and reading position under the same **problem**. Original and numbered forks such as Fork 1 have stable labels within that problem. The initiating question describes the fork and the number identifies it.
+An alternative continuation of a **problem conversation** from a **branch point**. Original and each numbered fork share the preceding discussion and keep their own later answers and reading positions.
+
+**Branch point**
+
+The **explanation entry** from which a **conversation fork** starts. The first distinct answer comes one position later.
+
+**Capture context**
+
+The **problem**, conversation path and selected **explanation entry** to which incoming screenshots belong. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
 
 ### Solutions and explanations
 
@@ -55,8 +63,12 @@ A learner’s question or requested change about an existing **problem**, **solu
 
 **Unread answer**
 
-A completed response to a **follow-up question** whose **explanation entry** the learner has yet to open.
-_Avoid_ waiting answer
+A completed answer to a **follow-up question** that the learner has yet to open.
+
+**Follow-up capture count**
+
+The number of distinct follow-up screenshots successfully processed on the current path since its start. Opening an **explanation entry** changes its read status but leaves this count intact.
+_Avoid_ unread count, entry total
 
 **Problem history**
 
@@ -66,11 +78,11 @@ The collection of **problems** a learner can revisit in **Explanation**. Each pr
 
 **Reader state**
 
-The selected **explanation entry**, **solution version**, **code view**, choice of **Focus** or **Full code**, layout and **reading anchor** a learner can return to together.
+The learner’s current **explanation entry**, **solution version**, **reading preferences**, **reading anchor** and choice of **Focus** or **Full code**.
 
 **Reading preferences**
 
-The learner’s choices for the **code view**, typography, **visual indentation**, **comment density** and **column layout** of a **solution**.
+The learner’s choices for the **code view**, typography, **visual indentation**, **comment density**, **comment length**, **import visibility** and **column layout** of a **solution**.
 
 **Code view**
 
@@ -78,7 +90,15 @@ A presentation of a **solution version** in Python 3 or **structured pseudocode*
 
 **Comment density**
 
-The amount of explanation accompanying the operations of a **solution version**. A **follow-up question** can add context to an **algorithm step** while the underlying solution stays the same.
+How frequently the **code view** explains **algorithm steps** with comments.
+
+**Comment length**
+
+How much explanation each visible comment gives about an **algorithm step**.
+
+**Import visibility**
+
+Whether a Python **code view** displays the import block or folds it into an omission marker. The underlying **solution version** stays the same.
 
 **Code focus**
 
@@ -86,11 +106,11 @@ The **algorithm steps** that support the answer in one **explanation entry**. Tw
 
 **Focus**
 
-A reading mode that shows the **code focus** with enough surrounding code to interpret it.
+A reading mode that shows the selected entry’s **code focus** with enough context to interpret it. The learner’s choice persists as the relevant **algorithm steps** change.
 
 **Full code**
 
-A reading mode that shows the complete **code view** of the selected **solution version**, with the **code focus** still highlighted.
+A reading mode that shows all **algorithm steps** with the selected entry’s **code focus** highlighted. **Import visibility** remains independent.
 
 **Structured pseudocode**
 
