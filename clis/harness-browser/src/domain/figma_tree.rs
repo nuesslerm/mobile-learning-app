@@ -59,6 +59,28 @@ fn border(b: &Value) -> Option<Value> {
     Some(Value::Array(sides.into_iter().map(side).collect()))
 }
 
+/// How a box holds on to its parent along one axis when the parent is resized: `s` both edges (`stretches`: it fills the
+/// parent's content box or grows along it), `c` the middle (equal room either side), `r` the far edge (less room there),
+/// else `l` the near one.
+fn pin(near: f64, far: f64, stretches: bool) -> char {
+    if stretches {
+        's'
+    } else if (near - far).abs() < 1.0 {
+        'c'
+    } else if far < near {
+        'r'
+    } else {
+        'l'
+    }
+}
+
+/// What a child's pins are read against: the parent's edges, its padding `[top, right, bottom, left]` and whether it is a flex row.
+struct Around {
+    edges: [f64; 4],
+    padding: [f64; 4],
+    row: bool,
+}
+
 struct Packer<'a> {
     dpr: f64,
     icons: &'a mut Vec<String>,
@@ -71,12 +93,33 @@ impl Packer<'_> {
         (v * self.dpr + 0.5).floor() / self.dpr
     }
 
-    fn pack(&mut self, layer: &Value) -> Value {
+    fn edges(&self, layer: &Value) -> [f64; 4] {
         let (x, y) = (number(&layer["x"]), number(&layer["y"]));
-        let (left, top) = (self.snap(x), self.snap(y));
-        let (right, bottom) = (self.snap(x + number(&layer["width"])), self.snap(y + number(&layer["height"])));
+        [self.snap(x), self.snap(y), self.snap(x + number(&layer["width"])), self.snap(y + number(&layer["height"]))]
+    }
+
+    /// The root has no parent and takes no pins. Text and icons keep their size, so they never stretch.
+    fn pack(&mut self, layer: &Value, parent: Option<&Around>) -> Value {
+        let [left, top, right, bottom] = self.edges(layer);
+        let kind = layer["type"].as_str().unwrap_or("frame");
         let mut out = Map::new();
         out.insert("b".into(), json!([short(left), short(top), short(right - left), short(bottom - top)]));
+        if let Some(Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row }) = parent {
+            let grows = kind == "frame" && layer["grow"].as_f64().unwrap_or_default() > 0.0;
+            let fills = |near: f64, far: f64, pad_near: f64, pad_far: f64| kind == "frame" && (near - pad_near).abs() < 1.0 && (far - pad_far).abs() < 1.0;
+            let (near_x, far_x, near_y, far_y) = (left - pl, pr - right, top - pt, pb - bottom);
+            // A text is drawn at its own width inside the element's box, so its alignment says which edge it keeps.
+            let across = match (kind, layer["align"].as_str()) {
+                ("text", Some("center")) => 'c',
+                ("text", Some("right" | "end")) => 'r',
+                ("text", _) => 'l',
+                _ => pin(near_x, far_x, fills(near_x, far_x, *pad_left, *pad_right) || (grows && *row)),
+            };
+            let down = pin(near_y, far_y, fills(near_y, far_y, *pad_top, *pad_bottom) || (grows && !*row));
+            if (across, down) != ('l', 'l') {
+                out.insert("p".into(), json!(format!("{across}{down}")));
+            }
+        }
         let name = layer["name"].as_str().unwrap_or_default();
         if !matches!(name, "" | "div" | "svg") {
             out.insert("n".into(), json!(name));
@@ -86,7 +129,6 @@ impl Packer<'_> {
                 self.skipped.push(format!("{}: {key}", self.path));
             }
         }
-        let kind = layer["type"].as_str().unwrap_or("frame");
         if kind == "svg" {
             let markup = icon(layer["svg"].as_str().unwrap_or_default());
             let at = self.icons.iter().position(|i| *i == markup).unwrap_or_else(|| {
@@ -126,8 +168,14 @@ impl Packer<'_> {
         if layer["clip"].as_bool() == Some(true) {
             out.insert("c".into(), json!(1));
         }
+        let padding: Vec<f64> = layer["layout"]["padding"].as_array().map(|p| p.iter().map(number).collect()).unwrap_or_default();
+        let around = Around {
+            edges: [left, top, right, bottom],
+            padding: [0, 1, 2, 3].map(|side| padding.get(side).copied().unwrap_or_default()),
+            row: layer["layout"]["direction"].as_str().is_some_and(|d| d.starts_with("row")),
+        };
         if let Some(children) = layer["children"].as_array().filter(|c| !c.is_empty()) {
-            out.insert("k".into(), Value::Array(children.iter().map(|c| self.pack(c)).collect()));
+            out.insert("k".into(), Value::Array(children.iter().map(|c| self.pack(c, Some(&around))).collect()));
         }
         Value::Object(out)
     }
@@ -148,7 +196,7 @@ fn batch_of(states: &[&State], skin: &str) -> Batch {
     for s in states {
         let dpr = s.capture["screen"]["dpr"].as_f64().unwrap_or(1.0);
         let path = format!("{}.{}", s.item, s.state);
-        let tree = Packer { dpr, icons: &mut icons, skipped: &mut skipped, path }.pack(&s.capture["root"]);
+        let tree = Packer { dpr, icons: &mut icons, skipped: &mut skipped, path }.pack(&s.capture["root"], None);
         let variant = json!({ "name": format!("Skin={skin}, State={}", s.state), "tree": tree });
         let name = set_name(&s.item);
         match sets.iter_mut().find(|(n, _, _)| *n == name) {
@@ -215,6 +263,7 @@ mod tests {
         assert_eq!(variant["name"], "Skin=tamagui, State=emphasis");
         assert_eq!(batch.data["sets"][0]["backdrop"], "#0a0a0b");
         assert_eq!(variant["tree"]["k"][0]["b"], json!([17.67, 17.67, 21, 21]));
+        assert_eq!(variant["tree"]["k"][0]["p"], "cc", "equal room either side: it holds the middle");
         assert_eq!(batch.data["icons"][0], "<svg width=\"21\" fill=\"none\" stroke=\"rgb(1, 2, 3)\"><path d=\"M5 5\"/></svg>");
         assert_eq!(batch.sets, ["CompactIconButton"]);
     }
@@ -223,10 +272,10 @@ mod tests {
     fn given_paints_borders_and_text_when_packed_then_each_keeps_its_value_in_short_form() {
         // Given a row with a bottom border only, a pill with one border all round and a translucent fill, and a label
         let side = json!({ "width": 1, "color": { "hex": "#242426", "alpha": 1 } });
-        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 370, "height": 82,
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 370, "height": 82, "layout": { "direction": "row", "padding": [0, 0, 0, 0] },
             "border": { "top": null, "right": null, "bottom": side, "left": null }, "shadow": "0 1px 2px #000",
             "children": [
-                { "type": "frame", "name": "Pill", "x": 0, "y": 0, "width": 320, "height": 41, "clip": true, "opacity": 0.4,
+                { "type": "frame", "name": "Pill", "x": 0, "y": 0, "width": 320, "height": 41, "clip": true, "opacity": 0.4, "grow": 1,
                   "fill": { "hex": "#101012", "alpha": 0.82 }, "radius": [20.5, 20.5, 20.5, 20.5],
                   "border": { "top": side, "right": side, "bottom": side, "left": side } },
                 { "type": "text", "name": "Easy", "x": 0, "y": 45, "width": 28, "height": 15, "characters": "Easy", "lines": 1,
@@ -237,8 +286,8 @@ mod tests {
         // Then every value is there, and the shadow it cannot carry is named
         let tree = &batch.data["sets"][0]["variants"][0]["tree"];
         assert_eq!(tree["s"], json!([0, 0, [1, "#242426"], 0]));
-        assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"], "r": 20.5, "o": 0.4, "c": 1 }));
-        assert_eq!(tree["k"][1], json!({ "b": [0, 45, 28, 15], "n": "Easy", "f": "#929297", "tx": "Easy", "fs": [13, 400], "a": "c" }));
+        assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "p": "sl", "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"], "r": 20.5, "o": 0.4, "c": 1 }), "it grows along the row: it stretches");
+        assert_eq!(tree["k"][1], json!({ "b": [0, 45, 28, 15], "p": "cr", "n": "Easy", "f": "#929297", "tx": "Easy", "fs": [13, 400], "a": "c" }), "centred text nearer the bottom: it holds the middle and the bottom");
         assert_eq!(batch.skipped, ["dense-action-row.comfortable: shadow"]);
     }
 

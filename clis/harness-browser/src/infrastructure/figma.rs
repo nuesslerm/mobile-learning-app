@@ -105,11 +105,11 @@ mod tests {
     use super::*;
     const CANVAS: &str = include_str!("figma_canvas_double.mts");
 
-    /// The script run twice on one canvas double: `[first answer, second answer, the pages as drawn]`.
-    fn run_twice(script: &str, dir: &Path) -> Value {
+    /// The script run twice on one canvas double, `between` run in the middle: `[first answer, second answer, the pages as drawn]`.
+    fn run_twice(script: &str, dir: &Path, between: &str) -> Value {
         let double = super::super::driver::page_script(CANVAS).unwrap();
         let program = dir.join("run.mjs");
-        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nconst run = async () => {{ {script} }};\nconst first = await run(); const second = await run();\nconsole.log(JSON.stringify([first, second, canvas.pages()]));")).unwrap();
+        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nconst run = async () => {{ {script} }};\nconst first = await run(); {between}; const second = await run();\nconsole.log(JSON.stringify([first, second, canvas.pages()]));")).unwrap();
         let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
         let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
         assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
@@ -125,7 +125,7 @@ mod tests {
         std::fs::create_dir_all(&layers).unwrap();
         let side = json!({ "width": 1, "color": { "hex": "#242426", "alpha": 1 } });
         let pill = |children: Value| json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": { "hex": "#0a0a0b", "alpha": 1 }, "root": {
-            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 120, "height": 42, "children": [
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 120, "height": 42, "layout": { "direction": "row", "padding": [4, 10, 4, 10] }, "children": [
                 { "type": "frame", "name": "div", "x": 10, "y": 4, "width": 100, "height": 34, "fill": { "hex": "#1c1c1e", "alpha": 1 }, "radius": [17, 17, 17, 17], "clip": true,
                   "border": { "top": side, "right": side, "bottom": side, "left": side }, "children": children }] } });
         let icon = json!({ "type": "svg", "name": "svg", "x": 20, "y": 12, "width": 18, "height": 18, "svg": "<svg width=\"18\" height=\"18\"><path d=\"M1 1\"/></svg>" });
@@ -138,7 +138,7 @@ mod tests {
         let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
         let answer = script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
         let text = std::fs::read_to_string(out.join("orca-01.js")).unwrap();
-        let ran = run_twice(&text, &dir);
+        let ran = run_twice(&text, &dir, "");
         std::fs::remove_dir_all(&dir).unwrap();
 
         // Then one script carries both states, under the connector's limit
@@ -159,6 +159,8 @@ mod tests {
         assert_eq!((&pill["x"], &pill["y"], &pill["width"], &pill["height"]), (&json!(10), &json!(4), &json!(100), &json!(34)));
         assert_eq!((&pill["topLeftRadius"], &pill["strokeTopWeight"], &pill["clipsContent"]), (&json!(17), &json!(1), &json!(true)));
         assert_eq!((&pill["children"][0]["x"], &pill["children"][0]["width"]), (&json!(10), &json!(18)));
+        assert_eq!(pill["constraints"], json!({ "horizontal": "STRETCH", "vertical": "STRETCH" }), "it fills its parent inside the padding, so it follows a resize");
+        assert_eq!(pill["children"][0]["constraints"], json!({ "horizontal": "MIN", "vertical": "CENTER" }));
         let label = &pill["children"][1];
         assert_eq!((&label["characters"], &label["fontName"]["style"], &label["x"]), (&json!("Go"), &json!("Semi Bold"), &json!(52)), "30 in, plus half the 44 its box has to spare");
         assert_eq!(first["texts"][0], json!({ "variant": "SearchPill/Skin=orca, State=filled", "text": "Go", "web": 60, "figma": 16 }));
@@ -169,5 +171,30 @@ mod tests {
         assert_eq!(first["sets"][0]["variants"][1]["id"], second["sets"][0]["variants"][1]["id"]);
         assert_eq!(second["sets"][0]["variants"][1]["created"], json!(false));
         assert_eq!((ran[2].as_array().unwrap().len(), page["children"].as_array().unwrap().len(), pill["children"].as_array().unwrap().len()), (1, 1, 2));
+    }
+
+    #[test]
+    fn given_a_set_that_grew_when_the_script_runs_again_then_the_sets_below_it_move_down() {
+        // Given two items of one box each, drawn once as two sets
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-stack-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 24, "height": 24 } });
+        for item in ["icon", "search-pill"] {
+            std::fs::write(layers.join(format!("{item}.default.json")), capture.to_string()).unwrap();
+        }
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let text = std::fs::read_to_string(out.join("orca-01.js")).unwrap();
+
+        // When the first set has grown to 400 tall, as it does when another skin adds variants, and the script runs again
+        let ran = run_twice(&text, &dir, "const grown = canvas.figma.root.children[0].children[0]; grown.resize(grown.width, 400)");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the second set sits one gap below the first, instead of under it
+        let sets = ran[2][0]["children"].as_array().unwrap();
+        let placed: Vec<(&str, f64, f64)> = sets.iter().map(|set| (set["name"].as_str().unwrap(), set["y"].as_f64().unwrap(), set["height"].as_f64().unwrap())).collect();
+        assert_eq!(placed, [("Icon", 0.0, 400.0), ("SearchPill", 464.0, 100.0)]);
     }
 }

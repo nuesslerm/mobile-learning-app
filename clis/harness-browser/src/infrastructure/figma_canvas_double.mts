@@ -11,6 +11,7 @@ interface DoubleNode {
   height: number;
   children: DoubleNode[];
   parent: DoubleNode | null;
+  constraints?: { horizontal: string; vertical: string };
   characters?: string;
   fontSize?: number;
   textAutoResize?: string;

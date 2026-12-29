@@ -6,6 +6,7 @@ type Side = 0 | [number, Colour];
 
 interface Tree {
   b: [number, number, number, number];
+  p?: string;
   n?: string;
   v?: number;
   f?: Colour;
@@ -47,6 +48,7 @@ interface CanvasNode {
   width: number;
   height: number;
   opacity: number;
+  constraints: { horizontal: string; vertical: string };
   remove(): void;
 }
 
@@ -135,6 +137,7 @@ const STYLES: Record<number, string[]> = {
   900: ['Black'],
 };
 
+const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH' };
 const SET_GAP = 64;
 const SET_WIDTH = 1248;
 
@@ -227,10 +230,12 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     const spare = tree.tx !== undefined ? width - node.width : 0;
     node.x = x - originX + (tree.a === 'c' ? spare / 2 : tree.a === 'r' ? spare : 0);
     node.y = y - originY;
+    const pins = tree.p ?? 'll';
+    node.constraints = { horizontal: PINS[pins[0] ?? 'l'] ?? 'MIN', vertical: PINS[pins[1] ?? 'l'] ?? 'MIN' };
   }
 
   const built: Built = { page: page.id, sets: [], texts };
-  let floor = page.children.reduce((lowest, node) => Math.max(lowest, node.y + node.height + SET_GAP), 0);
+  const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   for (const spec of data.sets) {
     const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
     const fresh: Frame[] = [];
@@ -252,8 +257,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       for (const component of fresh) page.appendChild(component);
       set = figma.combineAsVariants(fresh, page);
       set.name = spec.name;
-      set.x = 0;
-      set.y = floor;
+      stack.push(set);
     }
     set.fills = spec.backdrop ? [paint(spec.backdrop)] : [];
     set.layoutMode = 'HORIZONTAL';
@@ -264,8 +268,13 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     set.counterAxisSizingMode = 'AUTO';
     const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
     set.resize(Math.min(row, SET_WIDTH), set.height);
-    if (!found) floor = set.y + set.height + SET_GAP;
     built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
+  }
+  let top = 0;
+  for (const set of stack) {
+    set.x = 0;
+    set.y = top;
+    top += set.height + SET_GAP;
   }
   return built;
 }

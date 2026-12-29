@@ -6379,3 +6379,10 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - One run (n=1) over the 21 showcase states of the problem list's ten components, tamagui skin, dark: `wf browser layers` wrote 41 KB of trees, and `wf figma script` packed them into one script of 17,853 characters (the connector takes 50,000). One connector call drew ten component sets with 21 variants.
 - Against the web render at 3x, six states of the first hand-run script differed in 0.0 % to 2.0 % of pixels at a 0.1 colour tolerance. The differences were the font (Inter in Figma, the system font in the web render) and half-pixel positions; the packer now snaps boxes to device pixels. The measurement was not repeated after that change.
 - Keep the two halves split at the JSON tree, with the Figma half emitted as a script. Pin one font on both sides before the 1 % gate is enforced.
+
+### 2026-12-29 — Four skins in the Figma library, with resize pins (#137)
+
+- One run (n=1) per skin over the same 21 states: the scripts came to 18,994 (tamagui), 18,395 (orca), 18,248 (rn) and 18,350 (shadcn) characters, one connector call each. The library page now holds ten component sets of 84 variants (`Skin` x `State`); the tamagui redraw kept all 21 variant ids.
+- Each connector call re-sends the 6 KB builder with the data, so a full redraw of four skins costs about 74,000 characters of agent output. That is the price of the connector-only path; it is paid per stale skin, not per commit.
+- Found by the run: a set that gains variants grows and covered the set below it. The builder now restacks every set on the page after each run.
+- Keep constraints (pins) derived from the captured flex data instead of auto-layout for now; revisit when the pilot screen's box check (4 px) reports.

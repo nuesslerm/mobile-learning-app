@@ -1059,9 +1059,13 @@ the page is redrawn in place, so its instances keep pointing at it.
   --font       the font family every text is set in (default: Inter); the file must be able to load it
   --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
 
-An item's states stay in one script, and its set is filled with the capture's backdrop. Boxes are snapped to device pixels the way the browser paints them. A paint the
-script cannot carry yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is named in
-`skipped`.
+An item's states stay in one script. Its set is filled with the backdrop of the skin drawn last, and after every run
+the sets on the page are stacked top to bottom, so a set that gained variants pushes the ones below it down. Boxes are
+snapped to device pixels the way the browser paints them and are placed, not auto-laid-out: each holds on to its
+parent's edges (both when it fills the parent inside its padding or grows along a flex row or column, the middle when
+centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the flex
+layout would. A paint the script cannot carry yet (shadow, backdrop filter, background image, and a canvas, image,
+video or iframe) is named in `skipped`.
 
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A script returns {page, sets: [{name, id,
 created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and
