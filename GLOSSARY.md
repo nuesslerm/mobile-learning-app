@@ -48,11 +48,11 @@ The original discussion of one **problem** and all its **conversation forks**.
 
 **Conversation fork**
 
-An alternative continuation of a **problem conversation** from a **branch point**. Original and each numbered fork share the preceding discussion and keep their own later answers and reading positions.
+A discussion that continues from a selected **explanation entry** with a different question. It inherits the discussion through the **branch point** and keeps its own later answers. A fork can itself have forks.
 
 **Branch point**
 
-The **explanation entry** from which a **conversation fork** starts. The first distinct answer comes one position later.
+The **explanation entry** where a **problem conversation** branches. A new question continues from this entry. An **optimization fork** offers another way to answer it.
 
 **Capture context**
 
@@ -71,11 +71,19 @@ _Avoid_ separate solution brief, answer history
 
 **Explanation entry**
 
-One numbered position in **Explanation** on the active path. It connects the **problem**, an optimization question or a **follow-up question** to an answer, a **worked example** and the **code focus** of a **solution version**.
+One question and its answer on a path through **Explanation**. It connects the initial **problem** or a **follow-up question** to a **worked example** and the **code focus** of a **solution version**.
 
 **Naive solution**
 
-The first generated **solution** to a **problem**. Its straightforward approach provides the baseline for comparing the work saved by later **solutions**.
+The straightforward first **solution** to a **problem**. It establishes a baseline for comparing the work saved by other approaches.
+
+**Optimization fork**
+
+An alternative **solution** to the same question at the same position in **Explanation**. Saving parent links instead of copying entire paths is an optimization fork for Word Ladder II.
+
+**Base answer**
+
+The first answer to a question using the approach the learner started from. A new **problem** starts with the **naive solution**. A follow-up can start from an already optimized solution.
 
 **Worked example**
 
@@ -87,16 +95,20 @@ A learner’s question or requested change about an existing **problem**, **solu
 
 **Unread answer**
 
-A completed answer to a **follow-up question** that the learner has yet to open.
+A completed answer to a **follow-up question** the learner has yet to open in any of its approaches. Reading an **optimization fork** also counts as reading that answer.
 
 **Follow-up capture count**
 
-The number of distinct follow-up screenshots successfully processed on the current path since its start. Opening an **explanation entry** changes its read status but leaves this count intact.
+The number of distinct follow-up screenshots successfully processed on a path. Several screenshots can supply evidence for one answer. A spoken question can yield an answer without any screenshot.
 _Avoid_ unread count, entry total
 
 **Problem history**
 
-The collection of **problems** a learner can revisit in **Explanation**. Each problem groups its original discussion and **conversation forks**, each with its own saved place.
+The **problems** the learner can revisit, with each discussion organized by question and its **conversation forks** and **optimization forks**. Each path retains its own place.
+
+**Sources**
+
+The evidence behind an **explanation entry**, including the initial capture and any follow-up captures used to answer it.
 
 ### Reading state
 
@@ -162,7 +174,7 @@ The visible spacing between levels of nesting. Changing it leaves the underlying
 
 **Minimap**
 
-A miniature overview of the selected **solution version** in its current **code view**. It locates the visible region within the code and provides a way to move the **reading anchor**.
+A miniature overview of the code available in the current **code view** and reading mode. Its viewport marks the portion already on screen. Folded steps occupy no navigable space.
 
 **Minimap jump**
 

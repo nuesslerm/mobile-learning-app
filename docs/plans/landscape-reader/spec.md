@@ -10,7 +10,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. Code and Explanation extend under the floating controls to the right and bottom edges. Keep the compact action rail at the right edge and the minimap on by default.
 
-Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. Previous and Next move through entries. History switches problems and paths. New results leave the current selection and layout alone.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive answer establishes the problem. Previous and Next move between questions on the selected path. History changes the problem, discussion or approach. New results leave the selection and layout alone.
 
 ## User stories
 
@@ -27,9 +27,11 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 11. As a learner, I want AI to interpret a screenshot of a problem and any visible code so I can study the task and compare solutions.
 12. As a learner, I want to ask a follow-up through a change in a subsequent screenshot, audio or RCA chat and read the answer alongside the relevant code.
 13. As a learner, I want the same generated material available as context in regular RCA chat so I can continue the discussion there.
-14. As a learner, I want to see exactly which question an explanation answers, identify the relevant code at a glance and move between versions without opening a menu.
+14. As a learner, I want to recognize the question at a glance and step through answers on my path without opening a menu.
 15. As a learner, I want to put the explanation away and still see the lines that answer my question.
 16. As a reader, I want to scroll the code and use a dimmed control on the first press without having to bring the controls back.
+17. As a learner, I want to see a usable answer while better approaches are still being prepared.
+18. As a returning learner, I want to know what I have yet to read and inspect the evidence behind the current answer separately.
 
 ## Implementation decisions
 
@@ -43,23 +45,24 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 - Keep the original screenshot, detected changes and detailed assumptions in RCA chat. Include any assumption that affects the result directly in the answer.
 - Treat questions from screenshots, audio and RCA chat identically. Associate each with the problem, solution version and relevant algorithm steps at the time of asking. Opening an answer restores the context in which the learner asked, even if they have since changed views.
 - Generate the content once. The reader and regular RCA chat each present it in their own layout, including the problem, code, complexity analysis, questions, answers, changes and traces.
-- Break down the problem statement, including the inputs, expected output and constraints visible in the capture. Offer up to three distinct solutions, from brute force through standard and advanced optimizations where applicable. Explain what each optimization changes and why.
+- Extract the visible inputs, expected output and constraints. For a new problem, show the naive solution first. RCA works on the base answer and applicable standard and advanced optimizations concurrently. Publish the base first even if another result finishes earlier. Never hold it back for an optimization.
+- Repeat this for each distinct follow-up in the capture context. Keep the requested behavior the same across approaches. If the learner asks from an optimized version, continue from that version without generating another automatic set of optimization forks. Offer up to three meaningful approaches in total. Skip equivalent alternatives and explain what work each improvement saves.
 - Provide plain Python 3 and structured pseudocode for each solution. Defer typed Python. Give each solution its own time and space complexity analysis in Big O and explain the contributing operations.
 
-### One numbered sequence
+### Numbering questions on a path
 
-Each path through a problem has its own numbered Explanation. Start with the available generated approaches in increasing order of optimization. Give the naive solution position 1, then include standard and advanced optimizations only where they are distinct. Append one entry per completed follow-up in order. With two approaches the first answer is 3. With three it is 4. A captured attempt stays distinct from the generated approaches.
+Each new problem starts at **1/1**. Standard and advanced solutions are optimization forks of question 1. Each opens at **1/1** before follow-ups arrive. A completed follow-up adds one entry to the path that received it. Its optimization forks occupy that same position. A captured attempt remains separate from generated solutions.
 
-The position answers “where am I on this path?” A trace can add a position without changing the code. A clarity rewrite creates a revision that preserves behavior. A requested change such as adding a cache can change behavior. Keep the corresponding Python, pseudocode, comment levels and complexity analysis together. Changing the presentation never adds a position. See [ADR 0003](../../adr/0003-number-explanations-within-a-problem.md).
+The position answers “where am I on this path?” A trace can add a position without changing the code. A clarity rewrite creates a revision that preserves behavior. A requested change such as adding a cache can change behavior. Keep the corresponding Python, pseudocode, comment levels and complexity analysis together. Changing the presentation never adds a position. See [ADR 0006](../../adr/0006-number-questions-on-each-reader-path.md).
 
-Always display **current / total**, including steps 1 and 2 and the shared prefix. Count only available entries on this path. At 6/6, one completed answer makes the counter 6/7 and enables Next. Reading it moves the selection to 7/7. Rendering another part of an existing answer leaves both numbers unchanged.
+Always display **current / total**, including steps 1 and 2 and shared questions. Count only available entries on this path. At 6/6, one completed answer makes the counter 6/7 and enables Next. Reading it moves the selection to 7/7. Rendering another part of an existing answer leaves both numbers unchanged.
 
 ### Opening and navigating Explanation
 
 1. In code, tap **?** to open Explanation at the saved entry, or at 1 on a first visit. The initial capture can open it automatically. Minimize replaces **?** in the same slot. Do not duplicate **?** in Explanation.
 2. Split the phone into two flush, equal panes. Show one code column on the left and Explanation on the right by default. Allow the preferred side in User Settings. Scroll independently. Keep the enabled minimap over the code. Avoid inner corners, gutters and reserved control bars.
-3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep the same right-edge alignment and 44 × 44 pt targets for reading options, History, Focus when available and Minimize. Keep Previous, current / total and Next horizontally beside the bottom of the rail. Disable unavailable directions. Each press advances one entry and starts its explanation at the top. Next at a branch point continues Original.
+3. Start the naive solution at the condensed problem and every other answer at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
+4. Keep the same right-edge alignment and 44 × 44 pt targets for reading options, Sources, History, Focus when available and Minimize. Keep Previous, current / total and Next horizontally beside the bottom of the rail. Disable unavailable directions. Each press advances one entry and starts its explanation at the top. Next follows the selected path. At the end it stays disabled even when another approach is available.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Switching between two columns and Explanation
@@ -74,14 +77,14 @@ If the learner scrolls only the explanation, minimizing restores the identical s
 
 Use the same reading order in either pane position. Give the first glance to the question and answer. Keep them together above the example. Flow the example, takeaway and supporting detail directly after the answer. Size each section to its content so the next paragraph can use any space above the fixed controls. Let longer content scroll naturally.
 
-1. **Question.** Start directly with compact, distinct text in the accent color. For the naive solution, use a condensed problem statement covering the inputs, task, rules and expected output, including any no-result case. For entry 2, label the improvement **Optimized**. Use **Further optimized** for a distinct third approach. Ask what work each saves. For a follow-up, show the complete question, wrapping as needed. Omit the breadcrumb, problem title, version heading and repeated prompt.
+1. **Question.** Start directly with compact, distinct text in the accent color. For the naive solution, use a condensed problem statement covering the inputs, task, rules and expected output, including any no-result case. Label a standard improvement **Optimized** regardless of position. Use **Further optimized** for a distinct third approach. Ask what work each saves. For a follow-up, show the complete question, wrapping as needed. Omit the breadcrumb, problem title, version heading and repeated prompt.
 2. **Direct answer.** Give the result and the reason in one or two short sentences. Use high contrast and ordinary reading size. State any assumption that changes the result here.
 3. **Worked example.** Show the decisive change in the data. Use aligned values for successive events or a branching diagram for alternative paths. Keep labels consistent with the code. Someone glancing back should be able to see what happened without tracing a paragraph.
 4. **Takeaway.** Name the operation that explains the result. Use relevant counts for a trace.
-5. **Code walkthrough.** Explain the relevant operations in execution order and how each optimization changes them. Keep the original capture in RCA. Omit external problem links and placeholder actions. A future source action would need to open the actual capture.
+5. **Code walkthrough.** Explain the relevant operations in execution order and how each optimization changes them. Keep the original capture in RCA. Omit external problem links and placeholder actions. Use Sources to inspect the evidence for this answer.
 6. **Time and space.** Finish the walkthrough before analyzing costs. Define the variables, identify the contributing operations and distinguish search, storage and output costs. Avoid duplicating the cost summary above the walkthrough.
 
-| Part | [Friendship](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=145-25727&scaling=scale-down&hide-ui=1), entry 2 after Next | Word Ladder II, entry 4 |
+| Part | Friendship, optimized fork | Word Ladder II, follow-up on the advanced fork |
 | --- | --- | --- |
 | Question | Optimized · Can we avoid relabeling everyone? | Why can’t I remove a word from unused as soon as I find it? If dog already found cog, what would I lose by skipping it when I get to log? |
 | Answer | Merge smaller trees into larger ones. At time 9 the last two groups join. | You’d lose the path through log. Keep cog available until the entire round ends. |
@@ -118,42 +121,44 @@ An explanatory answer can attach comments to those operations without changing t
 
 ### Answer arrival and conversation history
 
-- The badge counts distinct follow-up screenshots successfully processed on the active path. Start at zero for a fresh problem or fork. Exclude the initial problem capture, generated approaches, duplicate uploads, failed attempts and audio or chat questions. Hide zero. Keep read status separately. Reading an answer never decrements the capture count.
-- Put the badge on **?** in code and on the single History control in Explanation. A completed answer updates the total once without moving the current selection, either scroll position or an open menu. A retry of the same capture cannot add a second answer or badge increment.
-- **New question** creates an alternative continuation on success. Preserve the shared prefix through the selected entry and keep later answers on Original accessible. Keep failed, pending and cancelled work out of the numbered sequence. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
+- Count unread completed follow-up answers on the active path. Hide zero. Put the badge on **?** in code and on the single History control in Explanation, whether it shows a clock or a fork. Keep the badge independent of **current / total** and screenshot count.
+- A new answer from a screenshot, audio or RCA chat increments the unread count once. Opening its base answer or any optimization marks that question read. Opening History, previewing a problem, inspecting Sources or jumping with the map leaves the other answers unread. Reopening a question never clears a different one.
+- An arrival updates the path total once without moving the selection, either scroll position or an open menu. Evidence alone, partial renders, optimizations, duplicate delivery, failed work and retries of a published result add no question or notification.
+- **Sources** opens the selected answer’s evidence in the explanation pane. Show the relevant screenshot excerpts with the question each informed. Keep the originals in RCA. Return to the same entry and scroll positions. Keep capture counts here, off the navigation controls.
+- **New question** branches from the selected turn, even at the end of a path. Inherit context through that turn and publish the fork on its first successful answer. Preserve later answers on the original path. Keep failed, pending and cancelled work out of the sequence. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
 
 ### One reader for every problem
 
-Word Ladder II, LRU Cache, Sudoku Solver and Earliest full connection share the same controls and the same History list. Only the content, available entries, saved reading state and layout choices vary. Even a long Sudoku solution uses the regular Columns menu. A problem never introduces its own toolbar.
+Word Ladder II, LRU Cache, Sudoku Solver Earliest full connection and Word Search II share the same controls and the same History list. Only the content, available entries, saved reading state and layout choices vary. Even a long Sudoku solution uses the regular Columns menu. A problem never introduces its own toolbar.
 
-History stays in Explanation when changing problems. Start an unseen problem at 1. After expansion, the main problem row resumes Original. Each fork resumes its own saved entry, starting at its first distinct answer on a first visit.
+Stay in Explanation when changing problems. Start an unseen problem at 1. The main problem row resumes Original. Opening a saved branch restores its own last entry and reading position. Selecting a specific question opens that question directly.
 
 ### Choosing a continuation
 
-- The History button shows a clock except at an entry with a direct fork. There, replace the clock with one fork icon in the same slot. Both open History. The fork icon opens it focused on the continuations from this entry, including Original and the selected path. Keep the horizontal arrows free of fork controls.
-- History replaces the explanation pane and keeps the code visible. Expand the active problem by default. A first tap on an inactive branched problem previews its paths without selecting one. Unbranched problems open directly. Collapse with the chevron or dismiss to clear the preview.
-- Group Original and numbered forks beneath the problem. Wrap each initiating question in full, size rows to the text and mark selection with tint and a check. Make the whole row tappable. Omit revision lists, ranges and redundant labels. Open the selected path at its saved distinct entry or the first distinct answer.
-- Let the list scroll behind a floating × in the Minimize slot (44 × 44 pt at x 791, y 324 on the reference phone). Allow the last row to scroll clear. Dismiss without changing entry or moving either pane.
+- Use one scrollable tree for problems, questions, optimization forks and further questions. Nest each choice under the question it answers or branches from, including forks of forks. Omit revision numbers, a separate fork picker and duplicate lists of choices.
+- Show a fork in place of the clock only when the current entry has direct alternatives. Both icons open the same History pane. At a split, bring that question and its choices into view. Keep the arrows horizontal and independent of History.
+- Expand the active problem, the ancestors of the selection and its immediate choices. Keep sibling questions visible and unrelated deeper branches collapsed. For the first answer, expose both available optimizations. At a nested question show its own alternatives without also opening every earlier branch.
+- Start inactive problems collapsed. A first tap on a branched problem previews the choices without changing the answer. Select its main row to resume Original or choose a branch below it. An unbranched problem opens directly. Dismissal clears the preview.
+- Let long question text wrap. Use a short description of the change for each approach. Tint and check only the selection. Keep the code visible. Place disclosures for inactive problems at the leading edge and stop their hit areas before the floating × in the Minimize slot (44 × 44 pt at x 791, y 324). Leave enough scroll clearance for the last row. Closing restores both panes without selecting anything.
 
 ### Word Ladder II prototype
 
-The initial statement asks for all shortest dictionary chains from `hit` to `cog`, changing one letter per move. Return an empty list if no chain exists. With three approaches ready and entry 3 selected, successive screenshot answers change 3/3 to 3/4, 3/5 and 3/6. The badge goes from hidden to 1, 2 and 3.
+The initial task is to return every shortest chain from `hit` to `cog`, changing one letter at a time through dictionary words. Return an empty list if no chain exists. Keep this statement in place as the first code and explanation appear.
 
-| Original | What to look for |
-| --- | --- |
-| 1/6 | Copy complete paths and scan remaining words. |
-| 2/6 | Save parent links and reconstruct the paths at the end. |
-| 3/6 | Generate one-letter neighbors and check membership. History offers the prepared fork from 3. |
-| 4/6 | Removing `cog` when `dog` finds it would discard the route through `log`. |
-| 5/6 | A clarity rewrite separates candidate generation from the skip condition. |
-| 6/6 | One queued word retains two parents. Show a clock until a fork starts here. |
-| 6/7 → 7/7 | A fourth screenshot answer counts paths. The trace stays selected until Next. |
+[Storyboard D](https://www.figma.com/design/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?node-id=404-24971) shows the first question expanded in History. Choose **Store parents instead of copying paths** to compare reconstruction with copying whole paths. **Look up one-letter edits in a set** changes neighbor discovery. Each alternative starts at 1/1. Use History to return to the base path for the following example.
 
-Fork 1 shares entries 1–3. Its 4/5 counts the two routes without constructing them. Its 5/5 also returns one example. Separately, choose **New question** at 6/6 to keep a count and one example on a fork from 6. Previous from that answer returns to 6 with the fork icon. Entry 5 still shows a clock.
+| Event on the base path | Position | Unread | What the learner sees |
+| --- | --- | --- | --- |
+| First answer appears | 1/1 | Hidden | Copy complete paths and stop after the first successful depth. |
+| Two optimization forks become available | 1/1 | Hidden | History offers both. Next remains disabled. |
+| A screenshot asks for the number of shortest ladders | 1/2 | 1 | The first answer remains selected. |
+| Another asks for one example alongside the count | 1/3 | 2 | Both follow-ups are available. |
+| Open the count with Next | 2/3 | 1 | Two routes reach `cog`. The alternative sums counts without copying paths. |
+| Open the example with Next | 3/3 | Hidden | Return 2 and one valid route. Its alternative records one parent per word. |
 
-The Figma walkthrough uses fixed questions, timed arrivals and prepared branches. Live analysis, audio, inference, delivery, arbitrary forks and RCA synchronization remain implementation work.
+Opening the example first through History leaves the count unread. Revisiting the example through its optimization still leaves one unread answer. Opening the count through either approach clears the badge. If the learner reads the count before the example arrives, the badge clears and reappears as 1 on arrival.
 
-The Word Ladder II prototype supports four tap destinations on its horizontal minimap. In the Figma player, selecting the last section in a single column brought `return build(end)` into view. Selecting the first returned to the start. Changing the font size updated the code while the menu stayed open. Continuous minimap scrubbing remains planned. The four sections describe this example only.
+The [comparison frames](https://www.figma.com/design/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?node-id=446-30425) and [Focus, History and Sources](https://www.figma.com/design/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?node-id=451-140305) use prepared content. Figma simulates arrivals and map destinations. Live RCA processing, arbitrary forks, audio delivery and continuous scrubbing require implementation and device checks.
 
 ### Reading and navigation
 
@@ -164,13 +169,15 @@ The Word Ladder II prototype supports four tap destinations on its horizontal mi
 | Action | What changes | What stays the same |
 | --- | --- | --- |
 | Adjust language, font, indentation, comment density, comment length, imports or columns | Reflow the code and update the minimap | The anchored step, selected answer and personal defaults |
-| Jump with the minimap | Locate the target in the current code | The solution version, answer, mode, highlights and capture count |
+| Jump with the minimap | Locate the target in the current code | The solution version, answer, mode, highlights and read status |
 | Choose Previous or Next in Explanation | Select the adjacent entry and its code focus | The current problem and chosen reading mode |
 | Choose a problem in History | Resume Original or the chosen fork at its saved entry and scroll positions | The state of the path just left |
 
 ### Minimap navigation
 - A single column scrolls vertically. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
 - Float the translucent minimap in the lower right without reserving space in the code layout. Bottom shows miniature columns of upright code in reading order. Left and Right use vertical maps. Off leaves direct scrolling and swiping available. Omit paging arrows and a separate progress indicator in every placement.
+- In the default split, anchor the map to the bottom-right of the code pane. At 844 × 390 pt its right edge is 8 pt inside the split and its center aligns with the horizontal controls at y = 346. Keep that position through Focus, History and Sources. Leave enough scroll clearance to lift the final line above it. Keep the initial path check readable even at full opacity.
+- Derive the map and viewport from the rendered lines after wrapping, folding, comment changes and column layout. If the focused excerpt fits, show one viewport spanning the map with no second destination. On expansion, restore the actual scroll range. At the final position the viewport reaches the end exactly.
 - A tap locates a region in the selected code. Scroll to it in a single column or bring the corresponding column into view in a multi-column layout. If the region is already visible, indicate it in place. Keep the destination cue distinct from the explanation’s highlights. Map interaction restarts the same visibility timer as the rail.
 - For continuous scrubbing, enlarge the map slightly during contact and track the destination as the finger moves. Verify this on a device separately from the prototype’s tap destinations.
 - Restore the first fully visible line through the corresponding step and briefly indicate the relocated block. When that cue fades, retain the selected entry’s highlights. See the [reading-state decision](../../adr/0001-preserve-reading-position-across-code-views.md).
@@ -207,7 +214,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Word Ladder II entry 2 | Switch from two columns to Auto | The same lines occupy the same positions and the same text stays reachable under the toolbar |
 | A minimized follow-up | Tap the final section of the bottom map | The reader locates the last part of the selected code without changing versions. No paging arrows appear |
 | The current solution at 11 pt | Select 12 pt and Dense, tap outside, then reopen Code options | Both changes appear immediately and remain selected. Dismissal leaves the toolbar opaque and personal defaults unchanged |
-| A minimap jump followed by a change of language and column count | Locate the same algorithm step | The map matches the reflowed code and the answer number and capture count are unchanged |
+| A minimap jump followed by a change of language and column count | Locate the same algorithm step | The map matches the reflowed code and the answer number and unread count are unchanged |
 | All code already visible | Tap a map section | A destination cue appears without pushing other lines off screen or clearing the code focus |
 | Minimap set to Off | Scroll or swipe, then open Explanation | Direct navigation still works. Only Explanation has Previous and Next arrows |
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map stays visible and the map dims with the rail |
@@ -216,8 +223,10 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | An empty reader | Start a problem and deliver the explanation first, then repeat with code first | Each part appears as ready. Neither order closes Explanation or requires Analyze |
 | Two captures being processed | Switch contexts before the older one returns | The old result stays with its original path and cannot displace newer evidence |
 | A dimmed rail with badge 3 | Press **?** once | Explanation opens with bright controls. Only History carries the badge there |
-| Friendship entry 2 and Word Ladder entry 4 | Inspect each at 844 × 390 pt | Both start with the question, answer, example and takeaway in that order. No heading precedes the question. The decisive merge or both paths are visible above the controls |
-| Two generated approaches | Receive the first follow-up | It becomes entry 3 and the current position stays unchanged |
+| An optimized Friendship answer and a Word Ladder follow-up | Inspect each at 844 × 390 pt | Both start with the question, answer, example and takeaway in that order. No heading precedes the question. The decisive merge or both paths are visible above the controls |
+| The base answer at 1/1 | Two improvements arrive before the first follow-up | Each is reachable through History at 1/1. The follow-up changes the selected base path to 1/2 |
+| An optimization completes before its base | Deliver the base, then the remaining improvement | The base appears first. No optimization changes the selection or increments the total |
+| An already optimized answer | Ask a follow-up | Continue from that implementation without another automatic set of forks |
 | The naive entry | Open Explanation | The problem, rules and expected output precede the approach. Full code is visible and there is no Focus button |
 | Entry 2 in Focus | Go back to 1, then forward to 2 | Entry 1 shows all code. Entry 2 resumes Focus |
 | An optimized entry | Open Code options, switch to pseudocode and tap outside | The picker returns to Code options. Only the language changes. The toolbar returns opaque and the entry stays selected |
@@ -225,37 +234,37 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A customized rail | Reset order | One Code options control returns. **+** sits above **?** |
 | Focused step 5 | Open the comment menu, change a value, dismiss and change versions | The menu replaces the trigger and covers the map. The rail remains available on dismissal, including after fading |
 | A short answer | Inspect the area above navigation | Supporting detail follows the example without a fixed-height blank spacer |
-| Word Ladder entry 2 through 6 | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
+| A Word Ladder follow-up or optimization | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
 | Focus on step 4 | Go back through 3 to 2, expand, then advance to 3 | Each answer initially focuses its own steps. Entry 3 returns in Full code with its highlights |
 | 12 pt, four spaces, pseudocode and hidden comments | Open Explanation and switch versions | Both modes preserve those settings and keep the last line reachable |
-| Word Ladder II entry 3, Full code, two columns, Python 3, 12 pt, four spaces, Medium comments | Minimize and reopen twice from the same spot | The comment wraps before “advancing.” in both views. The first column ends at `return next_level`. Neither the text nor its highlights move. There is no dark strip between panes |
+| Word Ladder II advanced fork, Full code, two columns, Python 3, 12 pt, four spaces, Medium comments | Minimize and reopen twice from the same spot | The comment wraps before “advancing.” in both views. The first column ends at `return next_level`. Neither the text nor its highlights move. There is no dark strip between panes |
 | The same entry with Explanation open | Scroll the code past `return next_level` | `def build` follows in reading order. Scrolling reaches the final return while the answer stays put |
-| A shared entry with a fork | Inspect the controls and choose Next | History alone shows the fork icon. The horizontal Next chevron continues Original |
+| A shared entry with a fork | Inspect the controls and choose Next | History alone shows the fork icon. The horizontal Next chevron stays on the current path |
 | A question spanning several lines | Scroll the answer, then the code | Neither pane moves the other. The controls stay reachable and the whole question is readable |
 | Entry 4 scrolled to its end | Advance to 5 | The next explanation starts at the first line of the new question |
-| Entry 4 in Full code | Minimize, change columns and wait for the anchor cue to fade | The removal and parent-recording lines remain highlighted in the full implementation. Reopening restores entry 4 and its mode |
+| The removal question in Full code | Minimize, change columns and wait for the anchor cue to fade | The removal and parent-recording lines remain highlighted in the full implementation. Reopening restores the same question and mode |
 | Two entries that use identical code but address different steps | Change entries and minimize | The visible highlights belong to the selected answer even though the solution version is unchanged |
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
-| Three processed follow-up screenshots | Revisit entries and receive an audio answer | Badge stays at 3. Only the new answer increases the entry total |
+| Two unseen follow-ups | Open the later one, revisit it through its fork, then open the earlier one | The badge changes from 2 to 1, stays at 1, then disappears |
+| An answer supported by three screenshots | Open Sources, return, then receive a spoken follow-up | Sources shows the relevant evidence. The spoken answer adds one unread item without adding a screenshot |
+| A focused excerpt that fits | Expand to long code and scrub to the end | One full viewport becomes a scrollable map whose final edge matches the end of the code |
+| The first solution at default settings | Open History and Sources, then close | The map stays aligned, the matching expression stays legible and the last line can scroll clear |
 | Both panes scrolled at 6/6 | Another screenshot answer arrives | The counter becomes 6/7 without moving either pane. Next opens 7/7 |
 | Two long questions that differ only at the end | Open History at the branch point | Both questions wrap fully. Only the selected row has a check |
-| Entry 3 with two continuations | Choose Fork 1 in History, then Previous, then Next | Go from 4/5 to shared 3 and then Original 4/6. Every step has a total |
-| Counting fork at 5 | Minimize and reopen Explanation | The code still returns a count and one sample path. The original remains available at 3 |
-| Original 5 / 6, fork unseen | Tap the question text in Fork 1 in History, advance to 5, then tap Original in History | Open Fork 1 at 4 / 5 and restore Original at 5 / 6. Selecting Fork 1 again restores 5 / 5 |
-| Original 6/6 with no fork here | Minimize, select **+ → New question**, receive the answer and return to 6 | History switches from clock to fork at 6 only. Steps 5 and 7 show clocks unless independently branched |
-| Forks at 3 and 6 | Open History at each split | Show the corresponding alternatives and Original. Unrelated continuations stay out of the focused choices |
+| The count answer at 2/3 | Open its optimization and then the original question through History | The optimization occupies position 2. Original still has three questions |
+| A fork with a nested fork | Open History from the nested question | One tree reveals its ancestors and direct alternatives, with a single check on the selection |
+| A selected answer with no alternatives | Start a new question and let it succeed | Only the branch point gains a fork icon. The parent total stays unchanged |
 | A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
 | Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, expand Word Ladder and tap its title, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
-| Fork 1 at 5 | Open Sudoku, reopen History and expand Word Ladder II | All five problems fit before expansion. Sudoku stays selected and visible until a path is chosen |
+| A saved fork | Open Sudoku, preview Word Ladder II, then dismiss | Sudoku remains selected throughout. Word Ladder II starts collapsed next time |
 | History scrolled to the bottom | Reach the last row, then tap × | The row scrolls clear of the floating button. Close occupies the exact Minimize position and restores both panes |
-| Sudoku active, Word Ladder II expanded | Close and reopen History | Word Ladder II is collapsed. Expand it and choose Fork 1 to resume its saved entry |
+| LRU Cache beside the floating × | Tap its leading disclosure and then close | The first tap previews the problem. Only the second dismisses History |
 | Sudoku at 3 | Minimize, select three columns and reopen Explanation | The regular rail and Columns menu work. Entry 3 returns |
-| Two problems with different capture counts | Switch through History | Each problem restores its own position, code, reading anchor and capture count |
+| Two problems with different unread counts | Switch through History | Each problem restores its own position, code, reading anchor and unread count |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |
 | Word Search II statement, overlapping example and constraints | Upload out of order, then repeat one | One problem includes all three sections once. No follow-up is invented |
 | A cropped screenshot | Open its answer | The answer qualifies uncertain conclusions. RCA retains the source |
-| Three approaches and answers 4–6 | Ask again from 4 and receive a successful answer | Entries 1–4 remain. The new answer occupies 5. Original 5–6 remain available in both RCA and History |
-| The same request pending, failed or cancelled | Revisit the later entries | The original 5–6 are still reachable |
+| A question with later answers on Original | Branch from that question, first cancelling and then succeeding | Only success creates a branch. Both RCA and History retain the original answers and the new continuation |
 | A question asked about Python before switching solutions | Open its answer | The answer refers to the solution version and steps at the time of asking |
 
 On a propped-up iPhone, count presses from idle, check reach and contrast, and record menu opening and dismissal. Compare native motion with Apple Notes [view choices](https://mobbin.com/flows/818e7fc8-d1ce-4a4d-a255-5c5e6639b825?tab=screens) and [recent notes](https://mobbin.com/flows/202f37ab-e3b4-4351-955f-e6a1f4bce6b8?tab=screens).
@@ -266,9 +275,9 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-The December 28–29 reviews settled progressive rendering, explicit capture contexts, path totals, step-specific History icons, the shared Focus choice and independent import visibility. Earlier proposals for a capture pause, separate fork picker, unread badge and toolbar-only dimming are retired.
+The December 29 review replaced the linear list of approaches with question positions and nested alternatives. It also replaced the processed-screenshot badge with unread answers. Evidence remains accessible through Sources. The first question, its optimizations and the two follow-ups above are the reference case.
 
-The Word Ladder II playback demonstrated 6/6 → 6/7 → 7/7 and a fork from 6. The later Focus and import changes were checked through Figma bindings and visual exports. Repeat those checks in interactive playback and on device. The prepared prototype does not establish that live RCA processing handles concurrent arrivals.
+The final Figma review checked exported frames and replayed the stored actions for sequential, early and out-of-order reads. The replay covered revisiting an answer through a fork. Repeat those checks in the interactive player and on device. The exports do not verify touch accuracy, animation, continuous scrubbing or live RCA concurrency.
 
 The December 27 review settled the right rail, horizontal entry controls and stationary first column. In the Figma player the 12 pt Word Ladder II example kept its wrap and column break, and scrolling exposed the continuation. A separate comparison checked 1,104 paired layouts for matching text, first-column origin and line height, and a scrollable continuation. Native animation and scroll restoration still need device verification.
 
