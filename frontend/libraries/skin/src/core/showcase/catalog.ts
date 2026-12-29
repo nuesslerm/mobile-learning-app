@@ -16,10 +16,20 @@ export type ShowcaseItemMeta = {
   title: string;
   /** `screen`: the example is a whole screen, shown at a phone's height in a frame inside the list instead of squeezed to its content. */
   frame?: 'screen';
+  /** The showcase states the item declares; isolated mode shows one of them alone on the page. */
+  states?: readonly string[];
 };
 
-export type ShowcaseItem = ShowcaseItemMeta & {
+export type ShowcaseState = {
+  id: string;
   Component: ComponentType;
+  /** `fill`: the component takes the width it is given, so isolated mode gives it the page's. */
+  width?: 'fill';
+};
+
+export type ShowcaseItem = Omit<ShowcaseItemMeta, 'states'> & {
+  Component: ComponentType;
+  states?: readonly ShowcaseState[];
 };
 
 export const SHOWCASE_GROUPS: { id: ShowcaseGroupId; title: string }[] = [
@@ -38,7 +48,8 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'badge', group: 'basics', title: 'Badge' },
   { id: 'button', group: 'basics', title: 'Button' },
   { id: 'icon-button', group: 'basics', title: 'IconButton' },
-  { id: 'icon', group: 'basics', title: 'Icon' },
+  { id: 'icon', group: 'basics', title: 'Icon', states: ['default', 'filled'] },
+  { id: 'placed-text', group: 'basics', title: 'PlacedText', states: ['default'] },
   { id: 'separator', group: 'basics', title: 'Separator' },
   { id: 'spinner', group: 'basics', title: 'Spinner' },
   { id: 'text-field', group: 'inputs', title: 'TextField' },
@@ -54,6 +65,14 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'sheet', group: 'overlays', title: 'Bottom sheet' },
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker' },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation' },
+  { id: 'compact-header', group: 'navigation', title: 'CompactHeader', states: ['title', 'back-with-actions'] },
+  { id: 'compact-icon-button', group: 'navigation', title: 'CompactIconButton', states: ['default', 'filled', 'emphasis', 'disabled'] },
+  { id: 'dense-action-row', group: 'navigation', title: 'DenseActionRow', states: ['compact', 'comfortable'] },
+  { id: 'floating-surface', group: 'navigation', title: 'FloatingSurface', states: ['regular', 'subtle', 'overlay'] },
+  { id: 'floating-bar', group: 'navigation', title: 'FloatingBar', states: ['default'] },
+  { id: 'search-pill', group: 'navigation', title: 'SearchPill', states: ['empty', 'filled', 'with-cancel'] },
+  { id: 'marquee-label', group: 'navigation', title: 'MarqueeLabel', states: ['fits', 'overflows'] },
+  { id: 'menu-panel', group: 'navigation', title: 'MenuPanel', states: ['closed'] },
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer' },
   { id: 'tabs', group: 'navigation', title: 'Tabs' },
   { id: 'line-chart', group: 'charts', title: 'LineChart' },

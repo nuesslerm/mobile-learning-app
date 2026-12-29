@@ -26,6 +26,18 @@ import {
   TextFieldItem,
 } from './inputs';
 import { DrawerItem } from './navigation';
+import {
+  CompactHeaderItem,
+  CompactIconButtonItem,
+  DenseActionRowItem,
+  FloatingBarItem,
+  FloatingSurfaceItem,
+  ICON_STATES,
+  MarqueeLabelItem,
+  MenuPanelItem,
+  PlacedTextItem,
+  SearchPillItem,
+} from './pilotStates';
 import { AlertDialogItem, PromptDialogItem } from './overlays';
 import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
@@ -35,7 +47,8 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'badge', group: 'basics', title: 'Badge', Component: BadgeItem },
   { id: 'button', group: 'basics', title: 'Button', Component: ButtonItem },
   { id: 'icon-button', group: 'basics', title: 'IconButton', Component: IconButtonItem },
-  { id: 'icon', group: 'basics', title: 'Icon', Component: IconItem },
+  { id: 'icon', group: 'basics', title: 'Icon', Component: IconItem, states: ICON_STATES },
+  PlacedTextItem,
   { id: 'separator', group: 'basics', title: 'Separator', Component: SeparatorItem },
   { id: 'spinner', group: 'basics', title: 'Spinner', Component: SpinnerItem },
   { id: 'text-field', group: 'inputs', title: 'TextField', Component: TextFieldItem },
@@ -51,6 +64,14 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'sheet', group: 'overlays', title: 'Bottom sheet', frame: 'screen', Component: SheetExamples },
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker', Component: GlassPickerItem },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation', frame: 'screen', Component: CompactNavigationItem },
+  CompactHeaderItem,
+  CompactIconButtonItem,
+  DenseActionRowItem,
+  FloatingSurfaceItem,
+  FloatingBarItem,
+  SearchPillItem,
+  MarqueeLabelItem,
+  MenuPanelItem,
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
   { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem },
   { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem },

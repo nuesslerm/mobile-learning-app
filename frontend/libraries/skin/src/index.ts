@@ -73,9 +73,11 @@ export type { FileTreeRow, SessionFileEntry, SessionFileSource, SessionMenuPage 
 export { ADD_CHOICES, fileToken, suggestionTrigger, useComposerEditing, useComposerSuggestionRows } from './core/composer';
 export { GALLERY_ENTRIES, GALLERY_SECTIONS, SkinGallery } from './core/gallery';
 export type { GallerySection } from './core/gallery';
-export type { ShowcaseGroupId, ShowcaseItem } from './core/showcase/catalog';
-export { SHOWCASE_GROUPS } from './core/showcase/catalog';
+export type { ShowcaseGroupId, ShowcaseItem, ShowcaseState } from './core/showcase/catalog';
+export { SHOWCASE_CATALOG, SHOWCASE_GROUPS } from './core/showcase/catalog';
 export { SHOWCASE_ITEMS } from './core/showcase/items';
+export type { IsolatedShowcaseStateProps } from './core/showcase/IsolatedShowcaseState';
+export { IsolatedShowcaseState } from './core/showcase/IsolatedShowcaseState';
 export { ScreenFrame } from './core/showcase/ScreenFrame';
 export { ShowcaseSheetBody, ShowcaseSheetRows } from './core/showcase/items/sheets';
 export type { SkinShowcaseProps } from './core/showcase/SkinShowcase';

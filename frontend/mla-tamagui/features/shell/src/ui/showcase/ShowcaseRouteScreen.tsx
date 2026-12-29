@@ -3,6 +3,7 @@ import {
   ALL_SKINS,
   availableSkinsForBuild,
   defaultSkinForEnv,
+  IsolatedShowcaseState,
   SHOWCASE_ITEMS,
   SkinProvider,
   SkinShowcase,
@@ -41,7 +42,7 @@ export function ShowcaseSkin({ name, children }: { name: SkinId; children: React
 }
 
 export function ShowcaseRouteScreen() {
-  const params = useLocalSearchParams<{ item?: string; skin?: string }>();
+  const params = useLocalSearchParams<{ item?: string; skin?: string; state?: string }>();
   const openMenu = useDrawerOpener();
 
   const buildSkin = defaultSkinForEnv(process.env.EXPO_PUBLIC_SKIN);
@@ -58,6 +59,10 @@ export function ShowcaseRouteScreen() {
   if (seenAppSkin !== appSkin) {
     setSeenAppSkin(appSkin);
     if (availableSkins.includes(appSkin)) setPreviewSkin(appSkin);
+  }
+
+  if (params.state !== undefined) {
+    return <IsolatedShowcaseState itemId={params.item} stateId={params.state} skinName={previewSkin} SkinWrap={ShowcaseSkin} />;
   }
 
   const initialItemId = SHOWCASE_ITEMS.find((item) => item.id === params.item)?.id ?? SHOWCASE_ITEMS[0].id;
