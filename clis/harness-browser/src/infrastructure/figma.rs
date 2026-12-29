@@ -8,7 +8,11 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const BUILD: &str = include_str!("figma_build.mts");
 const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
+const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
 const STALE_SPEC: Spec = Spec { values: &["layers", "skin", "fingerprints"], flags: &["write"], positional: Positional::None, ..Spec::NONE };
+
+const CONTRACT: &str = "frontend/libraries/skin/src/ports/Skin.ts";
+const SHOWCASE: &str = "frontend/libraries/skin/src/core/showcase/items";
 
 /// Where the fingerprints of what Figma was last drawn from are kept, with the fidelity threshold beside them.
 const FINGERPRINTS: &str = "frontend/libraries/skin/figma/fingerprints.json";
@@ -118,10 +122,33 @@ fn stale(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     Ok(result)
 }
 
+/// A member is shown when a showcase item's source names it as `skin.<Member>`, the one way the items reach the skin.
+fn coverage(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
+    let usage = "wf figma coverage";
+    let root = wf_kit::root::repo_root();
+    let contract = p.val("contract").map(std::path::PathBuf::from).unwrap_or_else(|| root.join(CONTRACT));
+    let showcase = p.val("showcase").map(std::path::PathBuf::from).unwrap_or_else(|| root.join(SHOWCASE));
+    let text = std::fs::read_to_string(&contract).map_err(|e| failed(format!("cannot read {}: {e}", contract.display()), usage))?;
+    let body = text.split_once("export interface Skin {").and_then(|(_, rest)| rest.split_once("\n}")).map(|(body, _)| body);
+    let body = body.ok_or_else(|| failed(format!("{} declares no `export interface Skin`", contract.display()), usage))?;
+    let member = regex::Regex::new(r"(?m)^\s+([A-Z]\w*)\??:").expect("a fixed pattern");
+    let members: Vec<&str> = member.captures_iter(body).map(|found| found.get(1).map_or("", |name| name.as_str())).collect();
+    let used = regex::Regex::new(r"\bskin\.([A-Z]\w*)").expect("a fixed pattern");
+    let listing = std::fs::read_dir(&showcase).map_err(|e| failed(format!("cannot read {}: {e}", showcase.display()), usage))?;
+    let mut shown = std::collections::BTreeSet::new();
+    for file in listing.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|x| x == "tsx")) {
+        let source = std::fs::read_to_string(&file).map_err(|e| failed(format!("cannot read {}: {e}", file.display()), usage))?;
+        shown.extend(used.captures_iter(&source).filter_map(|found| found.get(1)).map(|name| name.as_str().to_string()));
+    }
+    let missing: Vec<&str> = members.iter().copied().filter(|name| !shown.contains(*name)).collect();
+    Ok(json!({ "members": members.len(), "shown": members.len() - missing.len(), "missing": missing }))
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     let (command, outcome, next) = match verb.as_str() {
         "script" => ("figma script", script(&parse_spec(rest, &SPEC)?), "run each script in order through the Figma connector's use_figma"),
+        "coverage" => ("figma coverage", coverage(&parse_spec(rest, &COVERAGE_SPEC)?), "give a missing member a showcase item with declared states before a screen that uses it is drawn"),
         "stale" => ("figma stale", stale(&parse_spec(rest, &STALE_SPEC)?), "redraw the stale and new states in Figma (wf figma script), then record them with --write"),
         _ => return None,
     };
@@ -269,5 +296,25 @@ mod tests {
         assert_eq!((&unchanged["new"], &unchanged["stale"], &unchanged["gone"]), (&json!([]), &json!([]), &json!([])));
         assert_eq!((&moved["stale"], &moved["new"], &moved["gone"]), (&json!(["icon.default"]), &json!(["badge.default"]), &json!(["icon.filled"])));
         assert_eq!((&stored["threshold"], stored["skins"]["orca"].as_object().unwrap().len()), (&json!(0.01), 2), "a look without --write leaves the record as it was");
+    }
+
+    #[test]
+    fn given_a_contract_and_showcase_items_when_coverage_is_asked_then_the_members_no_item_shows_are_listed() {
+        // Given a contract of three members and one showcase item that draws two of them
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-coverage-{}", std::process::id()));
+        let items = dir.join("items");
+        std::fs::create_dir_all(&items).unwrap();
+        let contract = dir.join("Skin.ts");
+        std::fs::write(&contract, "export interface Other {\n  Hidden: ComponentType<object>;\n}\nexport interface Skin {\n  /** A label. */\n  Badge: ComponentType<BadgeProps>;\n  Chip?: ComponentType<ChipProps>;\n  Spinner: ComponentType<object>;\n}\n").unwrap();
+        std::fs::write(items.join("basics.tsx"), "function A() { const skin = useSkin(); return <skin.Badge><skin.Chip /></skin.Badge>; }").unwrap();
+
+        // When coverage is asked
+        let args: Vec<String> = ["--contract", contract.to_str().unwrap(), "--showcase", items.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        let answer = coverage(&parse_spec(&args, &COVERAGE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then only the member no item draws is missing
+        assert_eq!(answer, json!({ "members": 3, "shown": 2, "missing": ["Spinner"] }));
     }
 }

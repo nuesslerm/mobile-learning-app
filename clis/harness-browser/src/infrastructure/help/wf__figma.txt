@@ -7,3 +7,4 @@ Commands:
                          packs captured layer trees into the scripts that draw them as component sets
   stale --layers <dir> --skin <id> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
+  coverage               which members of the skin contract no showcase item shows

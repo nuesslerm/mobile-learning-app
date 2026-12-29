@@ -1030,6 +1030,36 @@ Commands:
                          packs captured layer trees into the scripts that draw them as component sets
   stale --layers <dir> --skin <id> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
+  coverage               which members of the skin contract no showcase item shows
+```
+
+</details>
+
+### `wf figma coverage`
+
+Which members of the skin contract no showcase item shows, so they cannot be used in a Figma screen yet. It reports and never fails on a finding.
+
+Usage: `wf figma coverage [--contract <file>] [--showcase <dir>]`
+
+Examples:
+
+```sh
+wf figma coverage
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma coverage [--contract <file>] [--showcase <dir>]
+
+Which members of the skin contract no showcase item shows. A component enters the Figma library only through a showcase
+item, so a missing member cannot be used in a Figma screen yet. A member counts as shown when an item's source names it
+as `skin.<Member>`. It reports and never fails on a finding.
+
+  --contract  the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
+  --showcase  the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+
+Result: {members, shown, missing}: the counts, and the names of the members without an item in contract order.
 ```
 
 </details>
