@@ -4,6 +4,30 @@ The landscape reader lets learners follow an algorithm through different present
 
 ## Language
 
+**Design system**
+
+The contract every **skin** fulfils for the components in the **showcase**. There is one design system and several skins.
+
+**Showcase**
+
+The catalogue that presents each **design system** component on its own, in every **skin**.
+
+**Showcase state**
+
+One named appearance of a **showcase** item (for example default, pressed, disabled). Each item declares a finite list of them.
+
+**Figma library**
+
+The Figma components generated from the **showcase**: one component per item, with a variant per **skin** and **showcase state**. Code is its source; nobody edits it by hand.
+
+**Exploration area**
+
+The part of the Figma file where screens are composed from **Figma library** components and token-bound layout frames, rather than generated from code.
+
+**Web render**
+
+The app's web export showing one **showcase** item in one **showcase state**, alone on a bare page at its natural size. It is the reference a **Figma library** component is compared with.
+
 ### Problems and conversations
 
 **Problem**
