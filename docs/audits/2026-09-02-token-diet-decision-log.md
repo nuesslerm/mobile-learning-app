@@ -6363,3 +6363,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - One clean restore with the repository's skills installer reproduced 54 of 54 files from [Jakub Krehel’s skills](https://github.com/jakubkrehel/skills/tree/0c1a63218beb7600046ab5e8b5bd6b6518468a36). Keep Better Interface and all seven domain dependencies together. The MIT notice lives in `.agents/licenses/jakubkrehel-skills.txt`.
 - Keep Superfuture Design Review and Desktop to Mobile as local adaptations. The former omits the upstream usage ping. The latter uses the Community preview and reader requirements.
 - Codex skill discovery found all ten additions. All 56 generated Claude files matched the sources byte for byte and sync:check passed. This checks distribution and discovery only.
+
+### 2026-12-29 — Narrow the reader review set
+
+- Remove Desktop to Mobile. The reader already targets landscape phones. Keep Superfuture Design Review and the eight Better skills.
+- One sync check passed. All 55 generated files across the nine retained skills matched their sources byte for byte, down from 56 files across ten skills.
