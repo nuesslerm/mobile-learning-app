@@ -25,6 +25,7 @@ browser                      The browser harness: Chromium framed as a phone, dr
   debug-resume               Releases the paused page, or cancels a pending pause. Browser only, as set-break
   debug-step                 One step from the pause (default over). Browser only, as set-breakpoint. Result:
   hierarchy                  The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can w
+  layers                     One element as a tree of drawn layers, so a design tool can redraw it
   list-devices               What a verb can drive, without starting anything: the daemon, its open sessions 
   test                       Runs one Lua script against the browser harness (Chromium framed as the phone pr
   set-breakpoint             Arms a pausing breakpoint on an original source line, resolved through the page'
@@ -459,6 +460,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
+  layers --id T [--out F] [--device N] one element as a tree of drawn layers
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -652,6 +654,49 @@ Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
 Use --markup for a bounded HTML fragment on each visible DOM element. The
 fragment contains the opening tag and selector attributes. The visible DOM
 view with markup omits form field values.
+```
+
+</details>
+
+### `wf browser layers`
+
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
+
+Usage: `wf browser layers --id <test id> [--out <file>] [--device N]`
+
+Examples:
+
+```sh
+wf browser layers --id ShowcaseSpecimen
+wf browser layers --id ShowcaseSpecimen --out .context/tmp/layers/compact-icon-button.default.json --device showcase
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf browser layers --id <test id> [--out <file>] [--device N]
+
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything
+visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner.
+An element that paints nothing and holds nothing is left out; at most 2000 layers.
+
+Result: {screen: {width, height, dpr}, layers, root}. A layer is {type, name, x, y, width, height} and, where they apply:
+  type      frame | text | svg | image | canvas | video | iframe
+  id, role  the element's own test id and ARIA role
+  fill      {hex, alpha}: the background colour, or a text's colour
+  border    {top, right, bottom, left}: each {width, color} or null
+  radius    [top left, top right, bottom right, bottom left]
+  opacity, shadow (CSS box-shadow), backdropFilter (CSS), backgroundImage (CSS), clip (it hides what overflows)
+  layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
+  absolute, grow, alignSelf   how the element sits in its parent
+  characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing}, align, decoration, truncated,
+            placeholder   a text layer (one per text node, or a field's value or placeholder)
+  svg       an svg's markup with its computed paints written as attributes
+  src       an image's address
+  children  the layers inside, in document order
+
+--out writes the result to the file as JSON and answers {path, screen, layers}. The page script is TypeScript: Node 22.13 or later
+(WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>

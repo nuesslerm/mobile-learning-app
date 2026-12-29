@@ -13,6 +13,9 @@ mod recording_validation;
 #[path = "e2e_units/testing/browser_observation.rs"]
 mod browser_observation;
 
+#[path = "e2e_units/testing/browser_layers.rs"]
+mod browser_layers;
+
 #[path = "e2e_units/testing/device_viewport.rs"]
 mod device_viewport;
 

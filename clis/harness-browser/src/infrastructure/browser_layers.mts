@@ -1,0 +1,243 @@
+// A page script: `wf browser layers` strips its types with Node and calls readLayers in the app's page.
+interface LayersSpec {
+  id: string;
+}
+interface Paint {
+  hex: string;
+  alpha: number;
+}
+interface Side {
+  width: number;
+  color: Paint;
+}
+interface Font {
+  family: string;
+  size: number;
+  weight: number;
+  italic: boolean;
+  lineHeight: number | null;
+  letterSpacing: number;
+}
+interface FlexLayout {
+  direction: string;
+  gap: number;
+  padding: number[];
+  justify: string;
+  align: string;
+  wrap: boolean;
+}
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+interface Layer extends Box {
+  type: string;
+  name: string;
+  id?: string;
+  role?: string;
+  fill?: Paint;
+  backgroundImage?: string;
+  border?: Record<'top' | 'right' | 'bottom' | 'left', Side | null>;
+  radius?: number[];
+  opacity?: number;
+  shadow?: string;
+  backdropFilter?: string;
+  clip?: boolean;
+  absolute?: boolean;
+  grow?: number;
+  alignSelf?: string;
+  layout?: FlexLayout;
+  characters?: string;
+  lines?: number;
+  font?: Font;
+  align?: string;
+  decoration?: string;
+  truncated?: boolean;
+  placeholder?: boolean;
+  svg?: string;
+  src?: string;
+  children?: Layer[];
+}
+interface Edges {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; layers: number; root: Layer | null };
+
+export function readLayers(spec: LayersSpec): LayersRead {
+  const root = Array.from(document.querySelectorAll('[data-testid]')).find((e) => e.getAttribute('data-testid') === spec.id);
+  if (!root) return { error: `no element with the test id ${spec.id}` };
+  const LIMIT = 2000;
+  let count = 0;
+  const origin = root.getBoundingClientRect();
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const px = (value: string) => round(parseFloat(value) || 0);
+  const box = (r: Edges): Box => ({ x: round(r.left - origin.left), y: round(r.top - origin.top), width: round(r.width), height: round(r.height) });
+  const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  // Colors come back as rgb() in the common case; any other notation is painted once and read back.
+  const color = (value: string): Paint | null => {
+    if (!value || value === 'transparent') return null;
+    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(value);
+    let rgba: number[];
+    if (m) {
+      const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      rgba = [parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]), a];
+    } else if (probe) {
+      probe.clearRect(0, 0, 1, 1);
+      probe.fillStyle = '#000';
+      probe.fillStyle = value;
+      probe.fillRect(0, 0, 1, 1);
+      const d = probe.getImageData(0, 0, 1, 1).data;
+      rgba = [d[0], d[1], d[2], d[3] / 255];
+    } else {
+      return null;
+    }
+    if (rgba[3] === 0) return null;
+    return { hex: `#${hex(rgba[0])}${hex(rgba[1])}${hex(rgba[2])}`, alpha: round(rgba[3]) };
+  };
+  const side = (cs: CSSStyleDeclaration, name: string): Side | null => {
+    const width = px(cs.getPropertyValue(`border-${name}-width`));
+    const paint = color(cs.getPropertyValue(`border-${name}-color`));
+    return width > 0 && cs.getPropertyValue(`border-${name}-style`) !== 'none' && paint ? { width, color: paint } : null;
+  };
+  const clips = (overflow: string) => ['hidden', 'clip', 'scroll', 'auto'].includes(overflow);
+  const paint = (cs: CSSStyleDeclaration, out: Layer) => {
+    const fill = color(cs.backgroundColor);
+    if (fill) out.fill = fill;
+    if (cs.backgroundImage !== 'none') out.backgroundImage = cs.backgroundImage;
+    const border = { top: side(cs, 'top'), right: side(cs, 'right'), bottom: side(cs, 'bottom'), left: side(cs, 'left') };
+    if (border.top || border.right || border.bottom || border.left) out.border = border;
+    const limit = Math.min(out.width, out.height) / 2;
+    const radius = ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((corner) =>
+      round(Math.min(px(cs.getPropertyValue(`border-${corner}-radius`)), limit))
+    );
+    if (radius.some((r) => r > 0)) out.radius = radius;
+    if (Number(cs.opacity) < 1) out.opacity = round(Number(cs.opacity));
+    if (cs.boxShadow !== 'none') out.shadow = cs.boxShadow;
+    const blur = cs.getPropertyValue('backdrop-filter') || cs.getPropertyValue('-webkit-backdrop-filter');
+    if (blur && blur !== 'none') out.backdropFilter = blur;
+    if (clips(cs.overflowX) || clips(cs.overflowY)) out.clip = true;
+  };
+  const layout = (cs: CSSStyleDeclaration, out: Layer) => {
+    if (cs.position === 'absolute' || cs.position === 'fixed') out.absolute = true;
+    if (Number(cs.flexGrow) > 0) out.grow = Number(cs.flexGrow);
+    if (cs.alignSelf !== 'auto') out.alignSelf = cs.alignSelf;
+    if (!cs.display.includes('flex')) return;
+    const row = cs.flexDirection.startsWith('row');
+    out.layout = {
+      direction: cs.flexDirection,
+      gap: px(row ? cs.columnGap : cs.rowGap),
+      padding: [px(cs.paddingTop), px(cs.paddingRight), px(cs.paddingBottom), px(cs.paddingLeft)],
+      justify: cs.justifyContent,
+      align: cs.alignItems,
+      wrap: cs.flexWrap !== 'nowrap',
+    };
+  };
+  const font = (cs: CSSStyleDeclaration): Font => ({
+    family: cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
+    size: px(cs.fontSize),
+    weight: Number(cs.fontWeight) || 400,
+    italic: cs.fontStyle === 'italic',
+    lineHeight: cs.lineHeight === 'normal' ? null : px(cs.lineHeight),
+    letterSpacing: cs.letterSpacing === 'normal' ? 0 : px(cs.letterSpacing),
+  });
+  const transform = (text: string, cs: CSSStyleDeclaration) =>
+    cs.textTransform === 'uppercase' ? text.toUpperCase() : cs.textTransform === 'lowercase' ? text.toLowerCase() : text;
+  const textLayer = (characters: string, rect: Edges, lines: number, cs: CSSStyleDeclaration, paintColor: string, el: Element): Layer => {
+    count += 1;
+    const out: Layer = { type: 'text', name: characters.slice(0, 40), ...box(rect), characters, lines, font: font(cs), align: cs.textAlign };
+    const fill = color(paintColor);
+    if (fill) out.fill = fill;
+    if (cs.textDecorationLine && cs.textDecorationLine !== 'none') out.decoration = cs.textDecorationLine;
+    if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) out.truncated = true;
+    return out;
+  };
+  const textOf = (node: Node, el: Element, cs: CSSStyleDeclaration): Layer | null => {
+    const characters = transform((node.nodeValue ?? '').replace(/\s+/g, ' ').trim(), cs);
+    if (!characters) return null;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const tops = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top)));
+    return textLayer(characters, rect, tops.size, cs, cs.color, el);
+  };
+  const fieldText = (el: HTMLInputElement | HTMLTextAreaElement, cs: CSSStyleDeclaration): Layer | null => {
+    const placeholder = !el.value && Boolean(el.placeholder);
+    const characters = el.value || el.placeholder;
+    if (!characters) return null;
+    const r = el.getBoundingClientRect();
+    const inner = {
+      left: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft),
+      top: r.top + px(cs.borderTopWidth) + px(cs.paddingTop),
+      width: r.width - px(cs.borderLeftWidth) - px(cs.borderRightWidth) - px(cs.paddingLeft) - px(cs.paddingRight),
+      height: r.height - px(cs.borderTopWidth) - px(cs.borderBottomWidth) - px(cs.paddingTop) - px(cs.paddingBottom),
+    };
+    const out = textLayer(characters, inner, 1, cs, placeholder ? getComputedStyle(el, '::placeholder').color : cs.color, el);
+    if (placeholder) out.placeholder = true;
+    return out;
+  };
+  const SVG_PAINT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'stroke-opacity'];
+  const svgMarkup = (el: Element) => {
+    const copy = el.cloneNode(true) as Element;
+    const from = [el, ...Array.from(el.querySelectorAll('*'))];
+    const to = [copy, ...Array.from(copy.querySelectorAll('*'))];
+    from.forEach((node, i) => {
+      const cs = getComputedStyle(node);
+      for (const name of SVG_PAINT) to[i].setAttribute(name, cs.getPropertyValue(name));
+      to[i].removeAttribute('class');
+      to[i].removeAttribute('style');
+    });
+    return new XMLSerializer().serializeToString(copy);
+  };
+  const layer = (el: Element, isRoot: boolean): Layer | null => {
+    if (count >= LIMIT) return null;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return null;
+    const tag = el.tagName.toLowerCase();
+    const rect = el.getBoundingClientRect();
+    const testId = el.getAttribute('data-testid');
+    const out: Layer = { type: 'frame', name: isRoot ? spec.id : testId || el.getAttribute('aria-label') || tag, ...box(rect) };
+    if (testId && !isRoot) out.id = testId;
+    const role = el.getAttribute('role');
+    if (role) out.role = role;
+    if (tag === 'svg') {
+      if (rect.width === 0 || rect.height === 0) return null;
+      count += 1;
+      return { ...out, type: 'svg', svg: svgMarkup(el) };
+    }
+    paint(cs, out);
+    layout(cs, out);
+    if (el instanceof HTMLImageElement) {
+      count += 1;
+      return { ...out, type: 'image', src: el.currentSrc || el.src };
+    }
+    if (tag === 'canvas' || tag === 'video' || tag === 'iframe') {
+      count += 1;
+      return { ...out, type: tag };
+    }
+    const children: Layer[] = [];
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const text = fieldText(el, cs);
+      if (text) children.push(text);
+    } else {
+      for (const node of Array.from(el.childNodes)) {
+        const child = node instanceof Element ? layer(node, false) : node.nodeType === Node.TEXT_NODE ? textOf(node, el, cs) : null;
+        if (child) children.push(child);
+      }
+    }
+    const painted = out.fill || out.backgroundImage || out.border || out.shadow || out.backdropFilter;
+    if (!isRoot && !painted && children.length === 0) return null;
+    count += 1;
+    if (children.length) out.children = children;
+    return out;
+  };
+  const tree = layer(root, true);
+  if (count >= LIMIT) return { error: `the element with the test id ${spec.id} holds more than ${LIMIT} layers` };
+  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, layers: count, root: tree };
+}

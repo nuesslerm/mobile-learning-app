@@ -496,6 +496,17 @@ fn set_camera_input(name: &str, p: &Args) -> Result<Value, Out> {
     Ok(result)
 }
 
+fn layers(name: &str, p: &Args) -> Result<Value, Out> {
+    let Some(id) = p.val("id") else { return Err(Out::Usage("want --id <test id>".into())) };
+    let read = crate::infrastructure::driver::BrowserDevice::attach(name.to_string())
+        .layers(id)
+        .map_err(|e| failed(e, "wf browser hierarchy lists the test ids on screen"))?;
+    let Some(path) = p.val("out") else { return Ok(read) };
+    let text = serde_json::to_string_pretty(&read).map_err(|e| failed(e.to_string(), "read it without --out"))?;
+    std::fs::write(path, text + "\n").map_err(|e| failed(format!("cannot write {path}: {e}"), "give --out a path in a directory that exists"))?;
+    Ok(json!({ "path": path, "screen": read["screen"], "layers": read["layers"] }))
+}
+
 fn check_taps(p: &Args) -> Result<Value, Out> {
     let video = p.positional.first().map(String::as_str).unwrap_or_default();
     let inputs = p.val("inputs").map_or_else(|| harness_core::video_check::input_log_path_for(video), str::to_string);
@@ -566,6 +577,7 @@ fn spec(verb: &str) -> Spec {
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),
         "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
+        "layers" => (&["device", "id", "out"], &[], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),
@@ -598,7 +610,7 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         return usage_error(verb, "--paired cannot be combined with --markup, --interactive or --diff");
     }
     // the verbs on one session resolve it first: --device, else the only open one that no running test owns
-    let on_session = matches!(verb, "hierarchy" | "set-camera-input" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
+    let on_session = matches!(verb, "hierarchy" | "layers" | "set-camera-input" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
     let device = match on_session.then(|| crate::infrastructure::driver::browser_session(p.val("device"))) {
         Some(Ok(name)) => Some(name),
         Some(Err((2, e))) => return usage_error(verb, &e),
@@ -627,6 +639,7 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
             }
             .map_err(|e| failed(e, "wf browser list-devices"))
         }
+        "layers" => layers(&name, &p),
         "check-taps" => check_taps(&p),
         "set-breakpoint" => set_breakpoint(&name, &p),
         "tailnet-forward" => tailnet_forward(&p),

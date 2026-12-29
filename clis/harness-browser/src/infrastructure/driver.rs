@@ -7,6 +7,9 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::time::{Duration, Instant};
 
 const FIND: &str = include_str!("browser_find.js");
+const LAYERS: &str = include_str!("browser_layers.mts");
+/// Node prints a TypeScript source from its stdin with the types blanked out.
+const STRIP_TYPES: &str = "import { stripTypeScriptTypes } from 'node:module'; let source = ''; process.stdin.setEncoding('utf8'); for await (const chunk of process.stdin) source += chunk; process.stdout.write(stripTypeScriptTypes(source).replace(/^export /gm, ''));";
 
 /// The longest one page observer waits before the run's stop flag is read again.
 const WAIT_SLICE_MS: u64 = 1000;
@@ -25,6 +28,29 @@ pub(crate) fn visible_hierarchy() -> String {
 
 pub(crate) fn visible_hierarchy_with_markup() -> String {
     format!("({}).tree", finder(&json!({ "mode": "tree", "markup": true })))
+}
+
+/// A TypeScript page script as the JavaScript a page runs: Node (`WF_NODE`, else `node`) blanks its types out.
+fn page_script(source: &str) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let node = std::env::var_os("WF_NODE").unwrap_or_else(|| "node".into());
+    let mut child = Command::new(node)
+        .args(["--input-type=module", "--disable-warning=ExperimentalWarning", "-e", STRIP_TYPES])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot start node to read the page script: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(source.as_bytes());
+    }
+    let out = child.wait_with_output().map_err(|e| format!("node: {e}"))?;
+    if !out.status.success() {
+        let said = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("node could not read the page script (it needs Node 22.13 or later): {}", said.lines().last().unwrap_or_default()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// The page finder as a function of its spec.
@@ -199,6 +225,16 @@ impl BrowserDevice {
     /// A session someone else opened (a CLI verb's): it is driven as it is and never closed here.
     pub(crate) fn attach(session: String) -> Self {
         BrowserDevice { client: DaemonClient::new(session, false), owned: false, opened: Cell::new(true), video: RefCell::default(), points: RefCell::default(), stubs: RefCell::default(), screen: RefCell::default() }
+    }
+
+    /// The element with this test id as a tree of drawn layers: boxes relative to it, paints, text and layout.
+    pub(crate) fn layers(&self, id: &str) -> Result<Value, String> {
+        let expression = format!("(() => {{ {}\nreturn readLayers({}); }})()", page_script(LAYERS)?, json!({ "id": id }));
+        let read = self.client.eval(true, &expression)?;
+        match read["error"].as_str() {
+            Some(error) => Err(error.to_string()),
+            None => Ok(read),
+        }
     }
 
     fn debug_set(&self, p: &Logpoint) -> Result<Value, String> {

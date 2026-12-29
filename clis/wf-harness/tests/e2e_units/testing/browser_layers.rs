@@ -1,0 +1,75 @@
+use crate::browser_support::{browser_session, line, serve_page};
+use serde_json::{json, Value};
+
+const CARD_PAGE: &str = r#"<!doctype html><title>card</title><body style="margin:0">
+<div data-testid="card" style="display:flex;flex-direction:row;align-items:center;gap:8px;padding:12px 16px;width:240px;box-sizing:border-box;margin:20px;background:rgb(28,28,30);border:1px solid rgba(255,255,255,0.5);border-radius:12px">
+<svg width="16" height="16" viewBox="0 0 16 16" style="color:rgb(38,208,70);flex-shrink:0"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>
+<span style="color:#f5f5f7;font:600 16px/20px Arial;text-transform:uppercase">Two Sum</span>
+<div style="display:none">hidden</div>
+<div></div>
+<input data-testid="query" placeholder="Search" style="width:60px;border:0;padding:0;font:13px Arial;background:transparent">
+</div>"#;
+
+fn child<'a>(layer: &'a Value, kind: &str) -> &'a Value {
+    layer["children"].as_array().unwrap().iter().find(|c| c["type"] == kind).unwrap_or_else(|| panic!("no {kind} in {layer}"))
+}
+
+#[test]
+fn given_a_drawn_card_when_its_layers_are_read_then_boxes_paints_text_and_layout_come_back_relative_to_it() {
+    // Given a card with a border, an icon, uppercased text, a hidden and an empty element, and an empty field.
+    let s = browser_session("wf-browser-layers-", &serve_page(CARD_PAGE));
+    s.open("card", json!({}));
+    s.result(&["open-link", &s.base, "--device", "card"]);
+
+    // When the card's layers are read.
+    let read = s.result(&["layers", "--id", "card", "--device", "card"]);
+
+    // Then the card is the origin and carries its paint and its flex layout.
+    let root = &read["root"];
+    assert_eq!((&root["name"], &root["x"], &root["y"], &root["width"]), (&json!("card"), &json!(0), &json!(0), &json!(240)), "{read}");
+    assert_eq!(root["fill"], json!({ "hex": "#1c1c1e", "alpha": 1 }));
+    assert_eq!(root["border"]["top"], json!({ "width": 1, "color": { "hex": "#ffffff", "alpha": 0.5 } }));
+    assert_eq!(root["radius"], json!([12, 12, 12, 12]));
+    assert_eq!(root["layout"], json!({ "direction": "row", "gap": 8, "padding": [12, 16, 12, 16], "justify": "normal", "align": "center", "wrap": false }));
+
+    // And the hidden and the empty element are left out: an icon, the text's element and the field remain.
+    let children = root["children"].as_array().unwrap();
+    assert_eq!(children.iter().map(|c| c["type"].as_str().unwrap()).collect::<Vec<_>>(), ["svg", "frame", "frame"], "{read}");
+    let icon = child(root, "svg");
+    assert_eq!((&icon["x"], &icon["width"]), (&json!(17), &json!(16)), "{icon}");
+    assert!(icon["svg"].as_str().unwrap().contains(r#"fill="rgb(38, 208, 70)""#), "{icon}");
+
+    // And text comes back as drawn, with its font, and a field's placeholder is marked as one.
+    let text = child(&children[1], "text");
+    assert_eq!(text["characters"], "TWO SUM");
+    assert_eq!(text["fill"], json!({ "hex": "#f5f5f7", "alpha": 1 }));
+    assert_eq!(text["font"], json!({ "family": "Arial", "size": 16, "weight": 600, "italic": false, "lineHeight": 20, "letterSpacing": 0 }));
+    assert_eq!(text["lines"], 1);
+    assert_eq!(children[2]["id"], "query");
+    let placeholder = child(&children[2], "text");
+    assert_eq!((&placeholder["characters"], &placeholder["placeholder"]), (&json!("Search"), &json!(true)), "{placeholder}");
+    assert_eq!(read["layers"], 6);
+}
+
+#[test]
+fn given_a_page_when_layers_are_written_to_a_file_or_asked_for_a_missing_id_then_the_answer_says_where_or_why() {
+    // Given the card page on a device.
+    let s = browser_session("wf-browser-layers-out-", &serve_page(CARD_PAGE));
+    s.open("card", json!({}));
+    s.result(&["open-link", &s.base, "--device", "card"]);
+    let out = s.root.path().join("card.layers.json");
+    let path = out.display().to_string();
+
+    // When the layers go to a file, and a test id that is not on the page is asked for.
+    let written = s.result(&["layers", "--id", "card", "--out", &path, "--device", "card"]);
+    let missing = s.wf(&["layers", "--id", "absent", "--device", "card"]);
+    let unnamed = s.wf(&["layers", "--device", "card"]);
+
+    // Then the file holds the same tree the verb prints, and the misses fail with the reason.
+    let direct = s.result(&["layers", "--id", "card", "--device", "card"]);
+    assert_eq!(written, json!({ "path": path, "screen": direct["screen"], "layers": 6 }));
+    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&out).unwrap()).unwrap(), direct);
+    assert_eq!(missing.exit_code, 1, "{}", missing.stdout);
+    assert_eq!(line(&missing)["error"], "no element with the test id absent");
+    assert_eq!(unnamed.exit_code, 2, "{}", unnamed.stdout);
+}
