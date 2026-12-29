@@ -6392,3 +6392,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - In the device lab's web export every skin member renders inside a boxless (`display: contents`) wrapper carrying `data-ds-root`; `wf browser layers` passes such wrappers through and names them on the drawn root as `components`.
 - One run (n=1): the 84 showcase captures (21 states x four skins) came back identical to the captures taken before the markers, apart from the new field. The LeetCode problem list answered 122 marked boxes in each of the four skins, 385 or 386 layers, in about 100 ms per read.
 - Keep the markers out of production and native builds: they exist only where `EXPO_PUBLIC_DEVICE_LAB=1`, so the flow tests and release exports render as before.
+
+### 2026-12-29 — Fingerprints for the Figma library and the first pilot screen (#137)
+
+- `wf figma stale` answers in about 40 ms for 21 states of one skin. The 84 fingerprints recorded from the captures with root markers match the captures Figma was drawn from: 0 stale, 0 new, 0 gone.
+- Pilot screen 1 (the LeetCode problem list) was composed once from library instances and shown four times, one per mode of a `Skin` variable. Box check against the real screen, n=1, same in all four skins: `CompactHeader` and `SearchPill` 0 px, `DenseActionRow` the right size but 59 px too high, `FloatingBar` 32 px off.
+- The misses are not drawing errors: the hero, the problem row's content and the dock are compositions in the LeetCode feature, and no showcase state shows a component the way this screen uses it. Decide where such compositions enter the showcase before drawing more.

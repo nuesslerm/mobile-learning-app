@@ -1,12 +1,17 @@
 //! `wf figma`: the Figma half of the library generator. `script` packs captured layer trees (`wf browser layers --out`)
 //! into Plugin API scripts for the Figma connector to run; nothing here talks to Figma.
-use crate::domain::figma_tree::{batches, State};
-use serde_json::{json, Value};
+use crate::domain::figma_tree::{batches, drawn, State};
+use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const BUILD: &str = include_str!("figma_build.mts");
 const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
+const STALE_SPEC: Spec = Spec { values: &["layers", "skin", "fingerprints"], flags: &["write"], positional: Positional::None, ..Spec::NONE };
+
+/// Where the fingerprints of what Figma was last drawn from are kept, with the fidelity threshold beside them.
+const FINGERPRINTS: &str = "frontend/libraries/skin/figma/fingerprints.json";
 
 /// The Figma connector takes 50,000 characters of code a call; the rest is headroom.
 const MAX_CHARS: usize = 45_000;
@@ -82,19 +87,51 @@ fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     Ok(json!({ "scripts": scripts, "states": all.len(), "skin": skin, "page": page, "font": font, "skipped": skipped }))
 }
 
+fn fingerprint(state: &State, skin: &str) -> String {
+    Sha256::digest(drawn(state, skin).as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn stale(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
+    let usage = "wf figma stale --layers <dir> --skin <id>";
+    let (Some(layers), Some(skin)) = (p.val("layers"), p.val("skin")) else {
+        return Err(failed("want --layers <dir> and --skin <id>", usage));
+    };
+    let file = p.val("fingerprints").map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
+    let mut stored: Value = match std::fs::read_to_string(&file) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| failed(format!("{} is not JSON: {e}", file.display()), "restore the file from git"))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({ "threshold": 0.01, "skins": {} }),
+        Err(e) => return Err(failed(format!("cannot read {}: {e}", file.display()), usage)),
+    };
+    let all = states(Path::new(layers))?;
+    let now: Map<String, Value> = all.iter().map(|s| (format!("{}.{}", s.item, s.state), json!(fingerprint(s, skin)))).collect();
+    let before = stored["skins"][skin].as_object().cloned().unwrap_or_default();
+    let changed: Vec<&String> = now.iter().filter(|(name, print)| before.get(*name).is_some_and(|old| old != *print)).map(|(name, _)| name).collect();
+    let new: Vec<&String> = now.keys().filter(|name| !before.contains_key(*name)).collect();
+    let gone: Vec<&String> = before.keys().filter(|name| !now.contains_key(*name)).collect();
+    let result = json!({ "skin": skin, "states": all.len(), "stale": changed, "new": new, "gone": gone, "fingerprints": file, "written": p.flag("write") });
+    if p.flag("write") {
+        stored["skins"][skin] = Value::Object(now);
+        let text = serde_json::to_string_pretty(&stored).map_err(|e| failed(e.to_string(), usage))?;
+        let write = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, text + "\n"));
+        write.map_err(|e| failed(format!("cannot write {}: {e}", file.display()), "give --fingerprints a file that can be written"))?;
+    }
+    Ok(result)
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
-    if verb != "script" {
-        return None;
-    }
-    let p = parse_spec(rest, &SPEC)?;
-    Some(match script(&p) {
+    let (command, outcome, next) = match verb.as_str() {
+        "script" => ("figma script", script(&parse_spec(rest, &SPEC)?), "run each script in order through the Figma connector's use_figma"),
+        "stale" => ("figma stale", stale(&parse_spec(rest, &STALE_SPEC)?), "redraw the stale and new states in Figma (wf figma script), then record them with --write"),
+        _ => return None,
+    };
+    Some(match outcome {
         Ok(result) => {
-            println!("{}", json!({ "ok": true, "command": "figma script", "result": result, "next": "run each script in order through the Figma connector's use_figma" }));
+            println!("{}", json!({ "ok": true, "command": command, "result": result, "next": next }));
             0
         }
         Err(Failure { error, next }) => {
-            println!("{}", json!({ "ok": false, "command": "figma script", "error": error, "next": next }));
+            println!("{}", json!({ "ok": false, "command": command, "error": error, "next": next }));
             1
         }
     })
@@ -196,5 +233,41 @@ mod tests {
         let sets = ran[2][0]["children"].as_array().unwrap();
         let placed: Vec<(&str, f64, f64)> = sets.iter().map(|set| (set["name"].as_str().unwrap(), set["y"].as_f64().unwrap(), set["height"].as_f64().unwrap())).collect();
         assert_eq!(placed, [("Icon", 0.0, 400.0), ("SearchPill", 464.0, 100.0)]);
+    }
+
+    #[test]
+    fn given_recorded_fingerprints_when_a_capture_changes_appears_or_goes_then_stale_names_each() {
+        // Given two captured states recorded as drawn
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-stale-{}", std::process::id()));
+        let layers = dir.join("layers");
+        std::fs::create_dir_all(&layers).unwrap();
+        let capture = |width: u32| json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": width, "height": 24 } }).to_string();
+        std::fs::write(layers.join("icon.default.json"), capture(24)).unwrap();
+        std::fs::write(layers.join("icon.filled.json"), capture(24)).unwrap();
+        let file = dir.join("fingerprints.json");
+        let ask = |write: bool| {
+            let mut args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--fingerprints", file.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+            if write {
+                args.push("--write".into());
+            }
+            stale(&parse_spec(&args, &STALE_SPEC).unwrap()).map_err(|f| f.error).unwrap()
+        };
+        let first = ask(true);
+        let unchanged = ask(false);
+
+        // When one state is drawn differently, one is new and one is no longer captured
+        std::fs::write(layers.join("icon.default.json"), capture(32)).unwrap();
+        std::fs::write(layers.join("badge.default.json"), capture(24)).unwrap();
+        std::fs::remove_file(layers.join("icon.filled.json")).unwrap();
+        let moved = ask(false);
+        let stored: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the first run records both as new, a second look finds nothing, and the change names each state once
+        assert_eq!((&first["new"], &first["stale"], &first["written"]), (&json!(["icon.default", "icon.filled"]), &json!([]), &json!(true)));
+        assert_eq!((&unchanged["new"], &unchanged["stale"], &unchanged["gone"]), (&json!([]), &json!([]), &json!([])));
+        assert_eq!((&moved["stale"], &moved["new"], &moved["gone"]), (&json!(["icon.default"]), &json!(["badge.default"]), &json!(["icon.filled"])));
+        assert_eq!((&stored["threshold"], stored["skins"]["orca"].as_object().unwrap().len()), (&json!(0.01), 2), "a look without --write leaves the record as it was");
     }
 }

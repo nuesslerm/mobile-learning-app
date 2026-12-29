@@ -209,6 +209,11 @@ fn batch_of(states: &[&State], skin: &str) -> Batch {
     Batch { data: json!({ "icons": icons, "sets": sets }), sets: names, skipped }
 }
 
+/// Everything one state draws, as one string: its Figma variant is stale once this differs from what it was drawn from.
+pub(crate) fn drawn(state: &State, skin: &str) -> String {
+    batch_of(&[state], skin).data.to_string()
+}
+
 /// The states as batches no longer than `budget` characters each, an item's states kept together. An item that alone is
 /// over the budget is an error naming it.
 pub(crate) fn batches(states: &[State], skin: &str, budget: usize) -> Result<Vec<Batch>, String> {

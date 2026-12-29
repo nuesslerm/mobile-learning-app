@@ -1028,6 +1028,8 @@ The Figma library, generated from the showcase: code is the source, nothing here
 Commands:
   script --layers <dir> --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets
+  stale --layers <dir> --skin <id> [--write]
+                         which showcase states were drawn in Figma from something the app no longer renders
 ```
 
 </details>
@@ -1073,6 +1075,39 @@ Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A s
 created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and
 each text's width in the web render beside its width in Figma. The builder is TypeScript: Node 22.13 or later (WF_NODE,
 else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf figma stale`
+
+Which showcase states the Figma library is behind on: a fingerprint per captured state, compared with the recorded one. It reports and never fails on a finding.
+
+Usage: `wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]`
+
+Examples:
+
+```sh
+wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui
+wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
+
+Which showcase states the Figma library is behind on. Each captured state gets a fingerprint of everything it would
+draw; a state is stale when its fingerprint differs from the recorded one, new when none is recorded, gone when it is
+recorded but no longer captured. It reports and never fails on a finding.
+
+  --layers        a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --skin          the skin the captures show
+  --fingerprints  the record (default: frontend/libraries/skin/figma/fingerprints.json in the repository); it also
+                  holds `threshold`, the share of pixels a Figma component may differ from the web render
+  --write         record the captures as drawn, after their states were redrawn in Figma
+
+Result: {skin, states, stale, new, gone, fingerprints, written}: stale, new and gone list <item>.<state>.
 ```
 
 </details>
