@@ -248,7 +248,7 @@ it('Given a new capture, When cancelled before its first answer, Then a late res
   await app.tap('ReaderMode-new');
   await cancel();
   await act(async () => release());
-  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given a start word, an end word');
   await app.tap('ReaderHistory');
   expect(screen.queryByText('New task')).toBeNull();
 });

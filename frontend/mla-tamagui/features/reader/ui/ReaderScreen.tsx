@@ -20,6 +20,7 @@ import type { ReaderAnswer } from '../domain/answer';
 import { rowsFor, layout } from '../domain/reading';
 import { useReading } from '../state/useReading';
 import { Settings } from './Settings';
+import { Examples } from './Examples';
 import { Spread } from './Spread';
 
 import { Glass, GlassMenu } from './GlassMenu';
@@ -29,10 +30,12 @@ import { History } from './History';
 
 function ExplanationPane({
   answer,
+  besideRail,
   position,
   remember,
 }: {
   answer: ReaderAnswer;
+  besideRail: boolean;
   position: number;
   remember: (offset: number) => void;
 }) {
@@ -50,20 +53,16 @@ function ExplanationPane({
       {explanation && (
         <>
           <PlacedText style={styles.answer}>{explanation.answer}</PlacedText>
-          <View style={styles.examples}>
-            {explanation.examples.map((example) => (
-              <PlacedText key={example} style={styles.example}>
-                {example}
+          <Examples lines={explanation.examples} />
+          <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
+          <View style={[styles.walkthrough, besideRail && styles.nearActions]}>
+            {explanation.walkthrough.map((step) => (
+              <PlacedText key={step} style={styles.detail}>
+                {step}
               </PlacedText>
             ))}
+            <PlacedText style={styles.detail}>{explanation.cost}</PlacedText>
           </View>
-          <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
-          {explanation.walkthrough.map((step) => (
-            <PlacedText key={step} style={styles.detail}>
-              {step}
-            </PlacedText>
-          ))}
-          <PlacedText style={styles.detail}>{explanation.cost}</PlacedText>
         </>
       )}
     </ScrollView>
@@ -346,6 +345,7 @@ function Workspace({
             <ExplanationPane
               key={active}
               answer={answer}
+              besideRail={options.side === 'Right'}
               position={anchor?.explanation ?? 0}
               remember={(explanation) => reading.remember({ explanation })}
             />
@@ -550,16 +550,10 @@ const styles = StyleSheet.create({
   question: {
     color: '#84e6d1',
     fontWeight: '600',
-    fontSize: 15,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 18,
   },
   answer: { color: '#f1f5fc', fontSize: 15, lineHeight: 20 },
-  examples: {
-    backgroundColor: '#202d40',
-    padding: 10,
-    borderRadius: 9,
-    gap: 6,
-  },
   example: {
     color: '#ffd390',
     fontSize: 15,
@@ -567,7 +561,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   takeaway: { color: '#eef3fa', fontSize: 15, fontWeight: '600' },
-  detail: { color: '#b7c8df', fontSize: 14, lineHeight: 19 },
+  walkthrough: { gap: 8 },
+  nearActions: { paddingRight: 48 },
+  detail: { color: '#d9e3f2', fontSize: 14, lineHeight: 19 },
   actions: {
     position: 'absolute',
     flexDirection: 'row',
@@ -575,7 +571,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   hidden: { display: 'none' },
-  hint: { lineHeight: 44, color: '#b4c3d7', fontSize: 16, marginRight: 12 },
+  hint: { lineHeight: 44, color: '#b4c3d7', fontSize: 16, fontWeight: '500', marginRight: 12 },
   navigation: { flexDirection: 'row', alignItems: 'center' },
   position: {
     color: '#e3eaf6',

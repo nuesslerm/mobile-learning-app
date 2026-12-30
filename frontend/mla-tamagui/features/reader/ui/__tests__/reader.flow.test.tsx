@@ -20,16 +20,19 @@ it.each([
 ] as const)('Given %s, When opening /reader, Then the learner starts a blank problem', async (_, app) => {
   const session = await app.render('/reader');
   expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Tap +');
+  expect(screen.queryByTestId('ReaderExplanation')).toBeNull();
   await session.tap('ReaderStart');
+  expect(screen.getByTestId('ReaderPair')).toBeTruthy();
+  expect(screen.queryByTestId('ReaderCode')).toBeNull();
   await session.tap('ReaderDemo');
-  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given a start word, an end word');
   expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
-  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two paths reach cog');
   await session.tap('ReaderToggle');
   expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
   await session.tap('ReaderToggle');
-  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two paths reach cog');
 });
 
 it('Given two improvements, When switching between them, Then the answer stays at 1/1 and Focus survives the original', async () => {
@@ -157,7 +160,7 @@ it('Given the demo, When cancelling a new problem, Then nothing is added and the
   expect(screen.queryByTestId('ReaderBranch')).toBeNull();
   await app.tap('ReaderCaptureBack');
   await app.tap('ReaderToggle');
-  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given a start word, an end word');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
 });
 
@@ -171,6 +174,9 @@ it('Given Word Ladder, When starting Two Sum and branching, Then each problem ke
   await app.tap('ReaderMode-new');
   await app.tap('ReaderDemo');
   expect(screen.getByTestId('ReaderCode-pairs').textContent).toContain('def two_sum');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Return the indices');
+  expect(screen.queryByText(/Pick a number/)).toBeNull();
+  expect(await screen.findByText(/Pick a number/)).toBeTruthy();
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
   await app.tap('ReaderSources');
   expect(screen.queryByText(/Word Ladder/)).toBeNull();
@@ -189,7 +195,7 @@ it('Given Word Ladder, When starting Two Sum and branching, Then each problem ke
   expect(history()).toContain('Two Sum');
   expect(history()).toContain('Word Ladder II');
   expect(history().indexOf('Two Sum')).toBeLessThan(history().indexOf('Word Ladder II'));
-  expect(history()).not.toContain('Given hit, cog');
+  expect(history()).not.toContain('Given a start word, an end word');
   expect(history()).not.toContain('Copy each path');
   async function choose(label: string) {
     const target = screen.getByText(label).closest('[data-testid]')!;

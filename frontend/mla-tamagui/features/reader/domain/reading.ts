@@ -179,7 +179,7 @@ export function layout(
   font: number,
   left: number
 ) {
-  const lineHeight = Math.ceil(font * 1.2);
+  const lineHeight = Math.ceil(font * 1.3);
   const capacity = Math.max(3, Math.floor((height - 12) / lineHeight));
   function choice(n: number) {
     const inset = n === 3 ? Math.ceil(left / 3) : left;

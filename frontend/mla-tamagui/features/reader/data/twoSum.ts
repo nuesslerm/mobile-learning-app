@@ -100,10 +100,13 @@ export const twoSum: Demo = {
           'Return the indices of two different positions whose values add up to the target. Return an empty list if no pair exists.',
         title: pairs.title,
         code: pairs.code,
-        explanation: pairs.explanation,
-        alternatives: [lookup],
       });
-      return () => {};
+      const description = setTimeout(() => publish({ explanation: pairs.explanation }), 520);
+      const choices = setTimeout(() => publish({ alternatives: [lookup] }), 660);
+      return () => {
+        clearTimeout(description);
+        clearTimeout(choices);
+      };
     },
   },
   followup(turn, missing) {
