@@ -227,6 +227,17 @@ impl BrowserDevice {
         BrowserDevice { client: DaemonClient::new(session, false), owned: false, opened: Cell::new(true), video: RefCell::default(), points: RefCell::default(), stubs: RefCell::default(), screen: RefCell::default() }
     }
 
+    /// The screen as a PNG at `path`; with `height`, a screen grown to that many CSS pixels for the shot.
+    pub(crate) fn picture(&self, path: &str, height: Option<f64>) -> Result<(u32, u32), String> {
+        let r = self.client.call("screenshot", height.map_or(json!({}), |height| json!({ "height": height })))?;
+        let src = r["path"].as_str().ok_or("screenshot: the daemon named no file")?;
+        if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        std::fs::copy(src, path).map_err(|e| format!("screenshot: cannot copy {src} to {path}: {e}"))?;
+        harness_core::device::png_size(path)
+    }
+
     /// The element with this test id as a tree of drawn layers: boxes relative to it, paints, text and layout.
     pub(crate) fn layers(&self, id: &str) -> Result<Value, String> {
         let expression = format!("(() => {{ {}\nreturn readLayers({}); }})()", page_script(LAYERS)?, json!({ "id": id }));
@@ -487,13 +498,7 @@ impl Device for BrowserDevice {
     }
 
     fn take_screenshot(&self, path: &str) -> Result<(u32, u32), String> {
-        let r = self.client.call("screenshot", json!({}))?;
-        let src = r["path"].as_str().ok_or("screenshot: the daemon named no file")?;
-        if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        std::fs::copy(src, path).map_err(|e| format!("screenshot: cannot copy {src} to {path}: {e}"))?;
-        harness_core::device::png_size(path)
+        self.picture(path, None)
     }
 
     /// Before the test's session exists the recording starts with it, so the video holds the first page.

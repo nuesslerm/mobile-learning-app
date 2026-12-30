@@ -62,6 +62,8 @@ pub struct Attached {
     /// Console lines and uncaught errors of every frame since the page was attached, oldest first (bounded).
     console: Vec<ConsoleLine>,
     console_position: u64,
+    /// The viewport `set_metrics` pinned last: width, height, pixel ratio and the mobile flag.
+    metrics: Option<(i64, i64, f64, bool)>,
 }
 
 /// One `Runtime.consoleAPICalled` or `Runtime.exceptionThrown` of the page: `debug`, `info`, `warn` or `error`, the text as
@@ -307,7 +309,7 @@ impl Attached {
             None => cdp.call("Target.createTarget", json!({ "url": "about:blank" }))?["targetId"].as_str().ok_or("Target.createTarget returned no targetId")?.to_string(),
         };
         let session = cdp.call("Target.attachToTarget", json!({ "targetId": target_id, "flatten": true }))?["sessionId"].as_str().ok_or("Target.attachToTarget returned no sessionId")?.to_string();
-        let mut attached = Attached { cdp, target_id, session, contexts: Default::default(), bindings: Vec::new(), target: None, parsed: None, heap_out: None, armed_files: None, open_chooser: None, delivered: Vec::new(), proxied: Default::default(), credentials: Default::default(), stubs: Default::default(), stub_hits: Default::default(), indicator_color: None, indicators_off: false, step: 0, marked: None, console: Vec::new(), console_position: 0 };
+        let mut attached = Attached { cdp, target_id, session, contexts: Default::default(), bindings: Vec::new(), target: None, parsed: None, heap_out: None, armed_files: None, open_chooser: None, delivered: Vec::new(), proxied: Default::default(), credentials: Default::default(), stubs: Default::default(), stub_hits: Default::default(), indicator_color: None, indicators_off: false, step: 0, marked: None, console: Vec::new(), console_position: 0, metrics: None };
         for domain in ["Page", "Runtime", "Network"] {
             attached.page_call(&format!("{domain}.enable"), json!({}))?;
         }
@@ -445,6 +447,18 @@ impl Attached {
             .as_array()
             .map(|all| all.iter().map(|c| json!({ "name": c["name"], "value": c["value"], "domain": c["domain"], "path": c["path"] })).collect())
             .unwrap_or_default())
+    }
+
+    /// The page as a PNG with its viewport grown to `height` CSS pixels for the shot and put back after it: a page that
+    /// clips at its screen (an app's) shows a taller element whole only this way.
+    pub fn screenshot_png_tall(&mut self, height: i64) -> Result<Vec<u8>, String> {
+        let Some((width, usual, dpr, mobile)) = self.metrics.filter(|pinned| pinned.1 < height) else {
+            return self.screenshot_png(false);
+        };
+        self.set_metrics(width, height, dpr, mobile)?;
+        let png = self.screenshot_png(false);
+        self.set_metrics(width, usual, dpr, mobile)?;
+        png
     }
 
     /// The page as a PNG; `full_page` captures the whole document, beyond the viewport.
@@ -1211,6 +1225,7 @@ impl Attached {
     /// Pins the viewport: size, pixel ratio and the mobile flag (what a context's `viewport` and `isMobile` become).
     pub fn set_metrics(&mut self, width: i64, height: i64, dpr: f64, mobile: bool) -> Result<(), String> {
         self.page_call("Emulation.setDeviceMetricsOverride", json!({ "width": width, "height": height, "deviceScaleFactor": dpr, "mobile": mobile, "screenWidth": width, "screenHeight": height }))?;
+        self.metrics = Some((width, height, dpr, mobile));
         // a browser that cannot resize its window (an attached remote one) still emulates the viewport
         let _ = self.cover_window(width, height);
         Ok(())

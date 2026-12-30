@@ -1,13 +1,13 @@
 //! `wf figma`: the Figma half of the library generator. `script` packs captured layer trees (`wf browser layers --out`)
 //! into Plugin API scripts for the Figma connector to run; nothing here talks to Figma.
-use crate::domain::figma_tree::{batches, drawn, State};
+use crate::domain::figma_tree::{batches, drawn, pairs, State};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const BUILD: &str = include_str!("figma_build.mts");
-pub(super) const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page", "font", "out", "max-chars", "fingerprints"], flags: &["bind"], positional: Positional::None, ..Spec::NONE };
 const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
 const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
@@ -74,7 +74,7 @@ fn family(all: &[State]) -> String {
 }
 
 pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
-    let usage = "wf figma script --layers <dir> --skin <id> --out <dir>";
+    let usage = "wf figma script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>";
     let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
         return Err(failed("want --layers <dir>, --skin <id> and --out <dir>", usage));
     };
@@ -85,15 +85,26 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
         Some(Err(_)) => return Err(failed("--max-chars wants a whole number", usage)),
     };
     let all = states(Path::new(layers))?;
+    let mut both = match p.val("light") {
+        Some(dir) => Some(pairs(&all, states(Path::new(dir))?).map_err(|e| failed(e, "capture both appearances from one export: wf figma capture --scheme dark, then --scheme light"))?),
+        None if p.flag("bind") => return Err(failed("--bind wants --light <dir>: it binds paints to the pairs of both appearances", usage)),
+        None => None,
+    };
+    if let (Some(both), true) = (both.as_mut(), p.flag("bind")) {
+        let recorded = record(p, usage)?.1;
+        let drawn = |s: &&State| recorded["skins"][skin][format!("{}.{}", s.item, s.state)] == json!(fingerprint(s, skin));
+        both.bound = all.iter().filter(drawn).map(|s| format!("{}.{}", s.item, s.state)).collect();
+    }
     let font = p.val("font").map_or_else(|| family(&all), str::to_string);
     let js = runnable(BUILD)?;
     let call = |data: &Value| format!("{js}\nreturn await buildLibrary({data});\n");
     let room = max.checked_sub(call(&json!({ "page": page, "font": font, "skin": skin })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
-    let parts = batches(&all, skin, room).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
+    let parts = batches(&all, skin, room, both.as_ref()).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
     std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {out}: {e}"), "give --out a directory that can be written"))?;
-    let (mut scripts, mut skipped) = (Vec::new(), Vec::new());
+    let (mut scripts, mut skipped, mut colours) = (Vec::new(), Vec::new(), std::collections::BTreeSet::new());
     for (i, part) in parts.into_iter().enumerate() {
         let mut data = part.data;
+        colours.extend(data["colours"].as_array().into_iter().flatten().filter_map(|pair| pair[0].as_str().map(str::to_string)));
         data["page"] = json!(page);
         data["font"] = json!(font);
         data["skin"] = json!(skin);
@@ -103,7 +114,12 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
         scripts.push(json!({ "path": path, "chars": text.chars().count(), "sets": part.sets }));
         skipped.extend(part.skipped);
     }
-    Ok(json!({ "scripts": scripts, "states": all.len(), "skin": skin, "page": page, "font": font, "skipped": skipped }))
+    let mut result = json!({ "scripts": scripts, "states": all.len(), "skin": skin, "page": page, "font": font, "skipped": skipped });
+    if let Some(both) = both {
+        result["colours"] = json!(colours);
+        result["bound"] = json!(all.iter().map(|s| format!("{}.{}", s.item, s.state)).filter(|key| both.bound.contains(key)).collect::<Vec<_>>());
+    }
+    Ok(result)
 }
 
 fn fingerprint(state: &State, skin: &str) -> String {
@@ -328,6 +344,115 @@ mod tests {
         // And the set, with a variant of each skin, has its fill bound to that backdrop: the skin drawn last does not decide it
         assert_eq!(set["children"].as_array().unwrap().len(), 2, "{set}");
         assert_eq!(set["fills"][0]["boundVariables"]["color"], json!({ "type": "VARIABLE_ALIAS", "id": held("backdrop")["id"] }));
+    }
+
+    #[test]
+    fn given_a_state_captured_dark_and_light_when_its_script_runs_then_each_paint_follows_a_colour_valued_in_both_modes() {
+        // Given a badge with a border, a label and an icon, and the swatch that names its fill, captured dark and light
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-scheme-{}", std::process::id()));
+        let captured = |scheme: &str, fill: &str, line: &str, ink: &str, drawn: &str, backdrop: &str| {
+            let layers = dir.join(scheme);
+            std::fs::create_dir_all(&layers).unwrap();
+            let side = json!({ "width": 1, "color": { "hex": line, "alpha": 0.5 } });
+            let capture = |root: Value| json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": { "hex": backdrop, "alpha": 1 }, "root": root }).to_string();
+            let badge = json!({ "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 60, "height": 24, "fill": { "hex": fill, "alpha": 1 },
+                "border": { "top": side, "right": side, "bottom": side, "left": side }, "children": [
+                    { "type": "text", "name": "New", "x": 4, "y": 4, "width": 30, "height": 16, "characters": "New", "lines": 1, "fill": { "hex": ink, "alpha": 1 }, "font": { "size": 13, "weight": 400 } },
+                    { "type": "svg", "name": "svg", "x": 40, "y": 4, "width": 16, "height": 16, "svg": format!("<svg width=\"16\" height=\"16\" fill=\"none\" stroke=\"{drawn}\"><path fill=\"none\" stroke=\"{drawn}\" d=\"M5 5\"/></svg>") }] });
+            let swatches = json!({ "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 40, "height": 40, "children": [
+                { "type": "frame", "name": "Color-colors.bgRaised", "x": 0, "y": 0, "width": 40, "height": 40, "fill": { "hex": fill, "alpha": 1 } }] });
+            std::fs::write(layers.join("badge.default.json"), capture(badge)).unwrap();
+            std::fs::write(layers.join("colors.theme.json"), capture(swatches)).unwrap();
+            layers
+        };
+        let dark = captured("dark", "#1c1c1e", "#ffffff", "#f5f5f7", "rgb(255, 255, 255)", "#0a0a0b");
+        let light = captured("light", "#ffffff", "#000000", "#171719", "rgb(23, 23, 25)", "#f2f2f7");
+        // When the script is written from both and run twice
+        let out = dir.join("out");
+        let args: Vec<String> = ["--layers", dark.to_str().unwrap(), "--light", light.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        let answer = script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the file holds one Scheme collection with a Dark and a Light mode, and a colour of the skin for each pair
+        let collection = |name: &str| ran[3].as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap_or_default();
+        let scheme = collection("Scheme");
+        let held = |name: &str| scheme["variables"].as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap_or_default();
+        // A whole number reads back from the canvas as an integer.
+        let part = |v: f64| if v.fract() == 0.0 { json!(v as i64) } else { json!(v) };
+        let shade = |n: f64, a: f64| json!({ "r": part(n / 255.0), "g": part(n / 255.0), "b": part(n / 255.0), "a": part(a) });
+        assert_eq!(answer["colours"], json!(["colors/bgRaised", "unnamed/0a0a0b_f2f2f7", "unnamed/f5f5f7_171719", "unnamed/ffffff-50_000000-50", "unnamed/ffffff_171719"]));
+        assert_eq!((&scheme["modes"], scheme["variables"].as_array().unwrap().len()), (&json!(["Dark", "Light"]), 5), "the second run adds nothing: {scheme}");
+        assert_eq!(held("orca/colors/bgRaised")["values"], json!({ "Dark": { "r": 28.0 / 255.0, "g": 28.0 / 255.0, "b": 30.0 / 255.0, "a": 1 }, "Light": shade(255.0, 1.0) }));
+        assert_eq!(held("orca/unnamed/ffffff-50_000000-50")["values"], json!({ "Dark": shade(255.0, 0.5), "Light": shade(0.0, 0.5) }));
+
+        // And each paint is bound to its colour, opaque itself: the fill, the border, the label and the icon's line
+        let badge = ran[2][0]["children"].as_array().unwrap().iter().find(|set| set["name"] == "Badge").cloned().unwrap_or_default()["children"][0].clone();
+        let bound = |paint: &Value| (paint["boundVariables"]["color"]["id"].clone(), paint["opacity"].clone());
+        assert_eq!(bound(&badge["fills"][0]), (held("orca/colors/bgRaised")["id"].clone(), json!(1)));
+        assert_eq!(bound(&badge["strokes"][0]), (held("orca/unnamed/ffffff-50_000000-50")["id"].clone(), json!(1)));
+        assert_eq!(bound(&badge["children"][0]["fills"][0]), (held("orca/unnamed/f5f5f7_171719")["id"].clone(), json!(1)));
+        assert_eq!(bound(&badge["children"][1]["children"][0]["strokes"][0]), (held("orca/unnamed/ffffff_171719")["id"].clone(), json!(1)));
+        // while the white fill the canvas keeps switched off on an icon's frame stays off, though the line is white too
+        let off = &badge["children"][1]["fills"][0];
+        assert_eq!((&off["visible"], &off["boundVariables"]), (&json!(false), &Value::Null), "{off}");
+
+        // And the skin's backdrop is the pair's colour, so a set follows the mode it stands in
+        let backdrop = collection("Skin")["variables"].as_array().unwrap().iter().find(|one| one["name"] == "backdrop").cloned().unwrap_or_default();
+        assert_eq!(backdrop["values"], json!({ "orca": { "type": "VARIABLE_ALIAS", "id": held("orca/unnamed/0a0a0b_f2f2f7")["id"] } }));
+    }
+
+    #[test]
+    fn given_a_state_drawn_as_recorded_when_the_binding_script_runs_then_its_paints_are_bound_and_nothing_is_redrawn() {
+        // Given a badge captured dark and light, drawn from the dark capture and recorded so, and a swatch never drawn
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-bind-{}", std::process::id()));
+        let captured = |scheme: &str, fill: &str, ink: &str, with_swatch: bool| {
+            let layers = dir.join(scheme);
+            std::fs::create_dir_all(&layers).unwrap();
+            let capture = |root: Value| json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": root }).to_string();
+            let badge = json!({ "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 60, "height": 24, "fill": { "hex": fill, "alpha": 1 }, "children": [
+                { "type": "text", "name": "New", "x": 4, "y": 4, "width": 30, "height": 16, "characters": "New", "lines": 1, "fill": { "hex": ink, "alpha": 1 }, "font": { "size": 13, "weight": 400 } }] });
+            let swatch = json!({ "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 40, "height": 40, "children": [
+                { "type": "frame", "name": "Color-colors.bgRaised", "x": 0, "y": 0, "width": 40, "height": 40, "fill": { "hex": fill, "alpha": 1 } }] });
+            std::fs::write(layers.join("badge.default.json"), capture(badge)).unwrap();
+            if with_swatch {
+                std::fs::write(layers.join("colors.theme.json"), capture(swatch)).unwrap();
+            }
+            layers
+        };
+        let args = |list: &[&str]| -> Vec<String> { list.iter().map(|s| s.to_string()).collect() };
+        let (first, record, out) = (captured("first", "#1c1c1e", "#f5f5f7", false), dir.join("fingerprints.json"), dir.join("out"));
+        script(&parse_spec(&args(&["--layers", first.to_str().unwrap(), "--skin", "orca", "--out", out.join("draw").to_str().unwrap()]), &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        stale(&parse_spec(&args(&["--layers", first.to_str().unwrap(), "--skin", "orca", "--fingerprints", record.to_str().unwrap(), "--write"]), &STALE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(out.join("draw").join("orca-01.js")).unwrap();
+        let (dark, light) = (captured("dark", "#1c1c1e", "#f5f5f7", true), captured("light", "#ffffff", "#171719", true));
+
+        // When the binding script is written from both captures, and run before the badge is drawn and after
+        let asked = args(&["--layers", dark.to_str().unwrap(), "--light", light.to_str().unwrap(), "--bind", "--fingerprints", record.to_str().unwrap(), "--skin", "orca", "--out", out.join("bind").to_str().unwrap()]);
+        let answer = script(&parse_spec(&asked, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let bind = std::fs::read_to_string(out.join("bind").join("orca-01.js")).unwrap();
+        let ran = run_twice(&bind, &dir, &format!("await (async () => {{ {draw} }})()"));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the script says which state it only binds, and carries no text or box of it
+        assert_eq!(answer["bound"], json!(["badge.default"]));
+        assert!(!bind.contains("\"New\""), "a bound state's layers are not in the script");
+
+        // And run on a file without the badge it names it, drawing only the swatch nobody recorded
+        assert_eq!(ran[0]["unbound"], json!(["Badge/Skin=orca, State=default"]));
+        assert_eq!(ran[0]["sets"].as_array().unwrap().iter().map(|set| (set["name"].clone(), set["created"].clone())).collect::<Vec<_>>(), [(json!("Colors"), json!(true))]);
+
+        // And run on the file with the badge, the badge keeps its layers and each paint follows its pair's colour
+        let sets = ran[2][0]["children"].as_array().unwrap();
+        let badge = sets.iter().find(|set| set["name"] == "Badge").cloned().unwrap_or_default()["children"][0].clone();
+        let scheme = ran[3].as_array().unwrap().iter().find(|one| one["name"] == "Scheme").cloned().unwrap_or_default();
+        let held = |name: &str| scheme["variables"].as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap_or_default()["id"].clone();
+        assert_eq!(ran[1]["unbound"], json!([]));
+        assert_eq!((&badge["width"], &badge["children"][0]["characters"], sets.len()), (&json!(60), &json!("New"), 2));
+        assert_eq!(badge["fills"][0]["boundVariables"]["color"]["id"], held("orca/colors/bgRaised"));
+        assert_eq!(badge["children"][0]["fills"][0]["boundVariables"]["color"]["id"], held("orca/unnamed/f5f5f7_171719"));
     }
 
     #[test]

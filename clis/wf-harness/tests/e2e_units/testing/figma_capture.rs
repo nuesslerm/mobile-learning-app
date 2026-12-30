@@ -2,13 +2,16 @@ use crate::browser_support::{browser_session, line, serve_page};
 use serde_json::{json, Value};
 
 // A showcase of one specimen per page: 10 wide at first, at its real width a moment later, absent for the state `absent`,
-// and light where the link says scheme=light.
+// light where the link says scheme=light, and 3000 high on a page that does not scroll for the state `tall`.
 const SHOWCASE_PAGE: &str = r#"<!doctype html><title>showcase</title><body style="margin:0;background:rgb(10,10,11)"><script>
 const asked = new URLSearchParams(location.search);
 if (asked.get('state') !== 'absent') {
   const box = document.createElement('div');
   box.dataset.testid = 'ShowcaseSpecimen';
-  box.style.cssText = `width:10px;height:24px;background:${asked.get('scheme') === 'light' ? 'rgb(240,240,242)' : 'rgb(28,28,30)'}`;
+  const tall = asked.get('state') === 'tall';
+  if (tall) document.documentElement.style.height = document.body.style.height = '100%';
+  if (tall) document.body.style.overflow = 'hidden';
+  box.style.cssText = `width:10px;height:${tall ? 3000 : 24}px;background:${asked.get('scheme') === 'light' ? 'rgb(240,240,242)' : 'rgb(28,28,30)'}`;
   document.body.appendChild(box);
   setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
 }
@@ -36,6 +39,29 @@ fn given_a_showcase_and_its_catalog_when_a_skin_is_captured_then_each_declared_s
         assert_eq!((&tree["root"]["name"], &tree["root"]["width"]), (&json!("ShowcaseSpecimen"), &json!(width)), "{state}: the width it had once it stopped changing");
         assert!(std::fs::read(out.join(format!("icon.{state}.png"))).unwrap().starts_with(b"\x89PNG"), "{state}: a screen shot");
     }
+}
+
+#[test]
+fn given_a_state_taller_than_the_screen_when_captured_then_its_picture_holds_the_whole_state() {
+    // Given a showcase on a device, and a catalog whose one state is 3000 high on a page that does not scroll.
+    let s = browser_session("wf-figma-capture-tall-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({}));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'colors', group: 'basics', title: 'Colors', states: ['tall'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("figma", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the picture reaches the state's last row, at the screen's pixel density.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("colors.tall.json")).unwrap()).unwrap();
+    let png = std::fs::read(out.join("colors.tall.png")).unwrap();
+    let rows = u32::from_be_bytes(png[20..24].try_into().unwrap());
+    let needed = (tree["origin"]["y"].as_f64().unwrap() + 3000.0) * tree["screen"]["dpr"].as_f64().unwrap();
+    assert!(tree["screen"]["height"].as_f64().unwrap() < 3000.0, "the state is taller than the screen: {}", tree["screen"]);
+    assert!(f64::from(rows) >= needed, "the picture is {rows} rows high, the state ends at row {needed}");
 }
 
 #[test]

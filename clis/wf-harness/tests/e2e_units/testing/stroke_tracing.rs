@@ -38,6 +38,27 @@ fn a_traced_letter_goes_on_to_its_next_stroke_as_soon_as_that_strokes_guide_show
 }
 
 #[test]
+fn given_a_template_painted_a_moment_after_its_pad_stands_still_when_traced_then_the_trace_waits_for_it() {
+    // Given a pad that stands still from the start and gets its template 400 ms later, as a glyph does once its font loads
+    let page = r##"<!doctype html><svg id="pad" data-testid="pad" width="180" height="100" style="display:block;margin:100px 24px;background:white;touch-action:none"></svg>
+      <output id="drawn" data-testid="drawn"></output><script>
+      setTimeout(() => { pad.innerHTML = '<polyline points="20,50 160,50" fill="none" stroke="#999" stroke-width="3"/>'; }, 400);
+      addEventListener('pointerup', () => { drawn.textContent = 'drawn'; });
+    </script>"##;
+    let browser = browser_session("wf-browser-template-late-", &serve_page(page));
+    browser.wf(&["start-device", "--headless", "--device", "template"]);
+    browser.wf(&["open-link", &browser.base, "--device", "template"]);
+
+    // When the browser traces the template right away
+    let run = browser.wf(&["draw-strokes-on", "--id", "pad", "--source", "template", "--human=false", "--device", "template"]);
+
+    // Then the stroke is drawn once the template shows
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let drawn = browser.wf(&["get-element", "--id", "drawn", "--device", "template"]);
+    assert_eq!(line(&drawn)["result"]["text"], json!("drawn"), "{}{}", drawn.stdout, drawn.stderr);
+}
+
+#[test]
 fn given_a_dense_template_when_traced_then_short_turns_do_not_oversample() {
     // Given a template below the device frame's simulated status bar
     let vertices: Vec<_> = (0..19).map(|i| (f64::from(12 + i * 8), if i % 2 == 0 { 25.0 } else { 33.0 })).collect();

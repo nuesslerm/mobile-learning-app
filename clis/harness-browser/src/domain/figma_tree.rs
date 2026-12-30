@@ -47,16 +47,101 @@ fn icon(svg: &str) -> String {
     [" opacity=\"1\"", " fill-opacity=\"1\"", " stroke-opacity=\"1\""].iter().fold(format!("{root}{body}"), |svg, default| svg.replace(default, ""))
 }
 
-fn border(b: &Value) -> Option<Value> {
-    let sides: Vec<&Value> = ["top", "right", "bottom", "left"].iter().map(|s| &b[*s]).collect();
-    if sides.iter().all(|s| s.is_null()) {
+/// The four sides of a border, as one where they are alike; `ink` gives a side's paint from its name and colour.
+fn border(b: &Value, mut ink: impl FnMut(&str, &Value) -> Value) -> Option<Value> {
+    let names = ["top", "right", "bottom", "left"];
+    if names.iter().all(|s| b[*s].is_null()) {
         return None;
     }
-    let side = |s: &Value| if s.is_null() { json!(0) } else { json!([s["width"], colour(&s["color"])]) };
+    let sides: Vec<Value> = names.iter().map(|s| if b[*s].is_null() { json!(0) } else { json!([b[*s]["width"], ink(s, &b[*s]["color"])]) }).collect();
     if sides.iter().all(|s| *s == sides[0]) {
-        return Some(side(sides[0]));
+        return sides.into_iter().next();
     }
-    Some(Value::Array(sides.into_iter().map(side).collect()))
+    Some(Value::Array(sides))
+}
+
+/// The light captures of the states beside their dark ones, and the pairs of colours a swatch (a layer named
+/// `Color-<name>`, the showcase's colors item) gives a name to.
+pub(crate) struct Pairs {
+    named: Vec<(String, Value, Value)>,
+    light: std::collections::HashMap<String, Value>,
+    /// The states (`<item>.<state>`) that are in Figma as captured: a script binds their paints and draws nothing of them.
+    pub bound: std::collections::HashSet<String>,
+}
+
+/// A packed tree as only what paints it: each layer's fill, border and icon, in the tree's order.
+fn paints(tree: &Value) -> Value {
+    let mut out: Map<String, Value> = ["f", "s", "v"].iter().filter(|key| !tree[**key].is_null()).map(|key| (key.to_string(), tree[*key].clone())).collect();
+    if let Some(children) = tree["k"].as_array() {
+        out.insert("k".into(), Value::Array(children.iter().map(paints).collect()));
+    }
+    Value::Object(out)
+}
+
+fn shape(layer: &Value) -> Value {
+    json!([layer["type"], layer["children"].as_array().map(|all| all.iter().map(shape).collect::<Vec<_>>())])
+}
+
+/// `colors/bgBase` for a swatch, a layer named `Color-colors.bgBase`.
+fn swatch(layer: &Value) -> Option<String> {
+    Some(layer["name"].as_str()?.strip_prefix("Color-")?.replace('.', "/"))
+}
+
+fn swatches(dark: &Value, light: &Value, into: &mut Vec<(String, Value, Value)>) {
+    if let (Some(name), false, false) = (swatch(dark), dark["fill"].is_null(), light["fill"].is_null()) {
+        into.push((name, colour(&dark["fill"]), colour(&light["fill"])));
+    }
+    for (at, child) in dark["children"].as_array().into_iter().flatten().enumerate() {
+        swatches(child, &light["children"][at], into);
+    }
+}
+
+/// Every dark state with its light capture, or the first state that has none or is drawn with other layers there.
+pub(crate) fn pairs(dark: &[State], light: Vec<State>) -> Result<Pairs, String> {
+    let mut found = Pairs { named: Vec::new(), light: light.into_iter().map(|s| (format!("{}.{}", s.item, s.state), s.capture)).collect(), bound: Default::default() };
+    for s in dark {
+        let key = format!("{}.{}", s.item, s.state);
+        let other = found.light.get(&key).ok_or_else(|| format!("{key} has no light capture"))?;
+        if shape(&s.capture["root"]) != shape(&other["root"]) {
+            return Err(format!("{key} is drawn with other layers in the light capture than in the dark one"));
+        }
+        swatches(&s.capture["root"], &other["root"], &mut found.named);
+    }
+    Ok(found)
+}
+
+/// The pairs one script's paints stand for, each `[name, dark, light]`; a paint is its pair's place here.
+struct Palette<'a> {
+    named: &'a [(String, Value, Value)],
+    used: Vec<Value>,
+}
+
+impl Palette<'_> {
+    /// A swatch is the place of its `own` name; any other paint that of the first name that shows its pair.
+    fn place(&mut self, own: Option<String>, dark: Value, light: Value) -> usize {
+        let bare = |c: &Value| match c {
+            Value::Array(parts) => format!("{}-{}", parts[0].as_str().unwrap_or_default().trim_start_matches('#'), (number(&parts[1]) * 100.0).round()),
+            hex => hex.as_str().unwrap_or_default().trim_start_matches('#').to_string(),
+        };
+        let first = || self.named.iter().find(|(_, d, l)| *d == dark && *l == light).map(|(name, _, _)| name.clone());
+        let name = own.or_else(first).unwrap_or_else(|| format!("unnamed/{}_{}", bare(&dark), bare(&light)));
+        if let Some(at) = self.used.iter().position(|one| one[0] == json!(name)) {
+            return at;
+        }
+        self.used.push(json!([name, dark, light]));
+        self.used.len() - 1
+    }
+}
+
+/// Each `rgb()` or `rgba()` an icon's markup paints with, as a layer's paint is given.
+fn icon_colours(svg: &str) -> Vec<Value> {
+    let one = |rest: &str| {
+        let inner = rest.trim_start_matches('a').strip_prefix('(')?.split(')').next()?;
+        let parts: Vec<f64> = inner.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+        let [r, g, b] = [*parts.first()?, *parts.get(1)?, *parts.get(2)?].map(|v| v as u8);
+        Some(json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "alpha": parts.get(3).copied().unwrap_or(1.0) }))
+    };
+    svg.split("rgb").skip(1).filter_map(one).collect()
 }
 
 /// How a box holds on to its parent along one axis when the parent is resized: `s` both edges (`stretches`: it fills the
@@ -95,14 +180,48 @@ struct Around {
     shared: bool,
 }
 
-struct Packer<'a> {
+struct Packer<'a, 'p> {
     dpr: f64,
-    icons: &'a mut Vec<String>,
+    /// With a palette a paint is the place of its dark and light pair; without one it is the dark colour itself.
+    palette: Option<&'a mut Palette<'p>>,
+    /// A state that is only bound needs no markup of its icons.
+    bind: bool,
+    icons: &'a mut Vec<Value>,
     skipped: &'a mut Vec<String>,
     path: String,
 }
 
-impl Packer<'_> {
+impl Packer<'_, '_> {
+    fn ink(&mut self, dark: &Value, light: &Value) -> Value {
+        self.named_ink(None, dark, light)
+    }
+
+    fn named_ink(&mut self, own: Option<String>, dark: &Value, light: &Value) -> Value {
+        match self.palette.as_mut() {
+            Some(palette) => json!(palette.place(own, colour(dark), colour(light))),
+            None => colour(dark),
+        }
+    }
+
+    /// An icon's markup, and with a palette the pair each of its colours is.
+    fn icon(&mut self, dark: &str, light: &str) -> Value {
+        let markup = if self.bind { String::new() } else { icon(dark) };
+        if self.palette.is_none() {
+            return json!(markup);
+        }
+        let mut inks = Map::new();
+        for (d, l) in icon_colours(dark).iter().zip(icon_colours(light)) {
+            let place = self.ink(d, &l);
+            let hex = d["hex"].as_str().unwrap_or_default().to_string();
+            if inks.get(&hex).is_some_and(|held| *held != place) {
+                self.skipped.push(format!("{}: an icon paints {hex} with two light colours, the first is kept", self.path));
+            } else {
+                inks.insert(hex, place);
+            }
+        }
+        json!([markup, inks])
+    }
+
     fn snap(&self, v: f64) -> f64 {
         (v * self.dpr + 0.5).floor() / self.dpr
     }
@@ -113,7 +232,7 @@ impl Packer<'_> {
     }
 
     /// The root has no parent and takes no pins. Text and icons keep their size, so they never stretch.
-    fn pack(&mut self, layer: &Value, parent: Option<&Around>) -> Value {
+    fn pack(&mut self, layer: &Value, light: &Value, parent: Option<&Around>) -> Value {
         let [left, top, right, bottom] = self.edges(layer);
         let kind = layer["type"].as_str().unwrap_or("frame");
         let mut out = Map::new();
@@ -146,7 +265,7 @@ impl Packer<'_> {
             }
         }
         if kind == "svg" {
-            let markup = icon(layer["svg"].as_str().unwrap_or_default());
+            let markup = self.icon(layer["svg"].as_str().unwrap_or_default(), light["svg"].as_str().unwrap_or_default());
             let at = self.icons.iter().position(|i| *i == markup).unwrap_or_else(|| {
                 self.icons.push(markup);
                 self.icons.len() - 1
@@ -155,7 +274,7 @@ impl Packer<'_> {
             return Value::Object(out);
         }
         if !layer["fill"].is_null() {
-            out.insert("f".into(), colour(&layer["fill"]));
+            out.insert("f".into(), self.named_ink(swatch(layer), &layer["fill"], &light["fill"]));
         }
         if kind == "text" {
             out.insert("tx".into(), layer["characters"].clone());
@@ -174,7 +293,7 @@ impl Packer<'_> {
         if !matches!(kind, "frame") {
             self.skipped.push(format!("{}: {kind} drawn as an empty box", self.path));
         }
-        if let Some(sides) = border(&layer["border"]) {
+        if let Some(sides) = border(&layer["border"], |side, dark| self.ink(dark, &light["border"][side]["color"])) {
             out.insert("s".into(), sides);
         }
         if let Some(radii) = layer["radius"].as_array().filter(|r| r.iter().any(|v| number(v) != 0.0)) {
@@ -195,7 +314,7 @@ impl Packer<'_> {
             shared: layer["children"].as_array().is_some_and(|all| all.iter().filter(|c| c["type"] == "frame" && c["grow"].as_f64().unwrap_or_default() > 0.0).count() > 1),
         };
         if let Some(children) = layer["children"].as_array().filter(|c| !c.is_empty()) {
-            out.insert("k".into(), Value::Array(children.iter().map(|c| self.pack(c, Some(&around))).collect()));
+            out.insert("k".into(), Value::Array(children.iter().enumerate().map(|(at, c)| self.pack(c, &light["children"][at], Some(&around))).collect()));
         }
         Value::Object(out)
     }
@@ -225,32 +344,43 @@ pub(crate) fn tiles(states: &[State], skin: &str) -> Vec<Value> {
     states.iter().map(tile).collect()
 }
 
-fn batch_of(states: &[&State], skin: &str) -> Batch {
+fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>) -> Batch {
     let (mut icons, mut skipped, mut sets) = (Vec::new(), Vec::new(), Vec::<(String, Option<Value>, Vec<Value>)>::new());
+    let mut palette = both.map(|pairs| Palette { named: &pairs.named, used: Vec::new() });
     for s in states {
         let dpr = s.capture["screen"]["dpr"].as_f64().unwrap_or(1.0);
         let path = format!("{}.{}", s.item, s.state);
-        let tree = Packer { dpr, icons: &mut icons, skipped: &mut skipped, path }.pack(&s.capture["root"], None);
-        let variant = json!({ "name": variant_name(skin, &s.state), "tree": tree });
+        let light = both.and_then(|pairs| pairs.light.get(&path)).unwrap_or(&Value::Null);
+        let bind = both.is_some_and(|pairs| pairs.bound.contains(&path));
+        let mut packer = Packer { dpr, palette: palette.as_mut(), bind, icons: &mut icons, skipped: &mut skipped, path };
+        let tree = packer.pack(&s.capture["root"], &light["root"], None);
+        let mut variant = json!({ "name": variant_name(skin, &s.state), "tree": if bind { paints(&tree) } else { tree } });
+        if bind {
+            variant["bind"] = json!(1);
+        }
         let name = set_name(&s.item);
         match sets.iter_mut().find(|(n, _, _)| *n == name) {
             Some((_, _, variants)) => variants.push(variant),
-            None => sets.push((name, s.capture["backdrop"].as_object().map(|_| colour(&s.capture["backdrop"])), vec![variant])),
+            None => sets.push((name, s.capture["backdrop"].as_object().map(|_| packer.ink(&s.capture["backdrop"], &light["backdrop"])), vec![variant])),
         }
     }
     let names = sets.iter().map(|(n, _, _)| n.clone()).collect();
     let sets: Vec<Value> = sets.into_iter().map(|(name, backdrop, variants)| json!({ "name": name, "backdrop": backdrop, "variants": variants })).collect();
-    Batch { data: json!({ "icons": icons, "sets": sets }), sets: names, skipped }
+    let mut data = json!({ "icons": icons, "sets": sets });
+    if let Some(palette) = palette {
+        data["colours"] = Value::Array(palette.used);
+    }
+    Batch { data, sets: names, skipped }
 }
 
 /// Everything one state draws, as one string: its Figma variant is stale once this differs from what it was drawn from.
 pub(crate) fn drawn(state: &State, skin: &str) -> String {
-    batch_of(&[state], skin).data.to_string()
+    batch_of(&[state], skin, None).data.to_string()
 }
 
 /// The states as batches no longer than `budget` characters each, an item's states kept together. An item that alone is
-/// over the budget is an error naming it.
-pub(crate) fn batches(states: &[State], skin: &str, budget: usize) -> Result<Vec<Batch>, String> {
+/// over the budget is an error naming it. With `both`, a paint is the place of its dark and light pair in the batch.
+pub(crate) fn batches(states: &[State], skin: &str, budget: usize, both: Option<&Pairs>) -> Result<Vec<Batch>, String> {
     let mut items: Vec<Vec<&State>> = Vec::new();
     for s in states {
         match items.iter_mut().find(|group| group[0].item == s.item) {
@@ -258,7 +388,7 @@ pub(crate) fn batches(states: &[State], skin: &str, budget: usize) -> Result<Vec
             None => items.push(vec![s]),
         }
     }
-    let size = |group: &[&State]| batch_of(group, skin).data.to_string().len();
+    let size = |group: &[&State]| batch_of(group, skin, both).data.to_string().len();
     let (mut out, mut open): (Vec<Batch>, Vec<&State>) = (Vec::new(), Vec::new());
     for item in items {
         if size(&item) > budget {
@@ -266,14 +396,14 @@ pub(crate) fn batches(states: &[State], skin: &str, budget: usize) -> Result<Vec
         }
         let with: Vec<&State> = open.iter().copied().chain(item.iter().copied()).collect();
         if !open.is_empty() && size(&with) > budget {
-            out.push(batch_of(&open, skin));
+            out.push(batch_of(&open, skin, both));
             open = item;
         } else {
             open = with;
         }
     }
     if !open.is_empty() {
-        out.push(batch_of(&open, skin));
+        out.push(batch_of(&open, skin, both));
     }
     Ok(out)
 }
@@ -296,7 +426,7 @@ mod tests {
         // Given an icon at 17.5 CSS px on a 3x screen: the browser paints it at device pixel 53
         let root = json!({ "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 56, "height": 56, "children": [icon_layer(17.5)] });
         // When the tree is packed
-        let batch = &batches(&[state("compact-icon-button", "emphasis", root)], "tamagui", 45_000).unwrap()[0];
+        let batch = &batches(&[state("compact-icon-button", "emphasis", root)], "tamagui", 45_000, None).unwrap()[0];
         // Then the box is 53/3 px in, and the icon's repeated paints are gone from its children
         let variant = &batch.data["sets"][0]["variants"][0];
         assert_eq!(variant["name"], "Skin=tamagui, State=emphasis");
@@ -321,7 +451,7 @@ mod tests {
                   "align": "center", "fill": { "hex": "#929297", "alpha": 1 }, "font": { "size": 13, "weight": 400 } }
             ] });
         // When the tree is packed
-        let batch = &batches(&[state("dense-action-row", "comfortable", root)], "orca", 45_000).unwrap()[0];
+        let batch = &batches(&[state("dense-action-row", "comfortable", root)], "orca", 45_000, None).unwrap()[0];
         // Then every value is there, and the shadow it cannot carry is named
         let tree = &batch.data["sets"][0]["variants"][0]["tree"];
         assert_eq!(tree["s"], json!([0, 0, [1, "#242426"], 0]));
@@ -343,7 +473,7 @@ mod tests {
         };
         let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 40, "children": [text("Search", true), text("Cancel", false)] });
         // When the tree is packed
-        let batch = &batches(&[state("search-pill", "empty", root)], "orca", 45_000).unwrap()[0];
+        let batch = &batches(&[state("search-pill", "empty", root)], "orca", 45_000, None).unwrap()[0];
         // Then only the field's text carries the mark
         let texts = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&texts[0]["bx"], &texts[1]["bx"]), (&json!(1), &Value::Null));
@@ -361,7 +491,7 @@ mod tests {
         };
         let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 370, "height": 88, "children": [placed("Bar", Some("rbl")), placed("Badge", None)] });
         // When the tree is packed
-        let batch = &batches(&[state("tab-dock", "five-tabs", root)], "orca", 45_000).unwrap()[0];
+        let batch = &batches(&[state("tab-dock", "five-tabs", root)], "orca", 45_000, None).unwrap()[0];
         // Then the bar stretches between its sides and keeps the bottom, and the badge is read from its room as before
         let boxes = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&boxes[0]["p"], &boxes[1]["p"]), (&json!("sr"), &json!("cc")));
@@ -374,7 +504,7 @@ mod tests {
         let bar = |cells: Vec<Value>| json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 300, "height": 52, "layout": { "direction": "row", "padding": [0, 0, 0, 0] }, "children": cells });
         // When both are packed
         let states = [state("tab-dock", "three-tabs", bar(vec![cell(0.0, 100.0), cell(100.0, 100.0), cell(200.0, 100.0)])), state("tab-dock", "one-tab", bar(vec![cell(0.0, 300.0)]))];
-        let batch = &batches(&states, "orca", 45_000).unwrap()[0];
+        let batch = &batches(&states, "orca", 45_000, None).unwrap()[0];
         // Then the shared cells scale, since stretching would lay each over its neighbours, and the lone cell stretches
         let pins = |variant: usize| -> Vec<Value> { batch.data["sets"][0]["variants"][variant]["tree"]["k"].as_array().unwrap().iter().map(|cell| cell["p"].clone()).collect() };
         assert_eq!((pins(0), pins(1)), (vec![json!("xs"), json!("xs"), json!("xs")], vec![json!("ss")]));
@@ -385,16 +515,78 @@ mod tests {
         // Given two items of two states each, the same icon in all four
         let root = |x: f64| json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 42, "height": 42, "children": [icon_layer(x)] });
         let states = [state("icon", "default", root(12.0)), state("icon", "filled", root(12.0)), state("search-pill", "empty", root(13.0)), state("search-pill", "filled", root(13.0))];
-        let one = batches(&states, "tamagui", 45_000).unwrap();
+        let one = batches(&states, "tamagui", 45_000, None).unwrap();
         // When the budget holds one item but not two
         let budget = one[0].data.to_string().len() - 1;
-        let split = batches(&states, "tamagui", budget).unwrap();
+        let split = batches(&states, "tamagui", budget, None).unwrap();
         // Then one script becomes two, each with one whole item and the icon once
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].data["icons"].as_array().unwrap().len(), 1);
         assert_eq!(split.iter().map(|b| b.sets.clone()).collect::<Vec<_>>(), [["Icon"], ["SearchPill"]]);
         assert_eq!(split[1].data["sets"][0]["variants"].as_array().unwrap().len(), 2);
         // And a budget below one item says which item is too big
-        assert!(batches(&states, "tamagui", 50).unwrap_err().starts_with("icon alone needs "));
+        assert!(batches(&states, "tamagui", 50, None).unwrap_err().starts_with("icon alone needs "));
+    }
+
+    /// A badge with a border, a label and an icon, and the colors item that names the badge's fill, in the given paints.
+    fn two_states(fill: &str, line: &str, ink: &str, backdrop: &str) -> Vec<State> {
+        let side = json!({ "width": 1, "color": { "hex": line, "alpha": 0.5 } });
+        let badge = json!({ "type": "frame", "name": "Badge", "x": 0, "y": 0, "width": 60, "height": 24, "fill": { "hex": fill, "alpha": 1 },
+            "border": { "top": side, "right": side, "bottom": side, "left": side }, "children": [
+                { "type": "text", "name": "New", "x": 4, "y": 4, "width": 30, "height": 16, "characters": "New", "lines": 1, "fill": { "hex": ink, "alpha": 1 }, "font": { "size": 13, "weight": 400 } },
+                { "type": "svg", "name": "svg", "x": 40, "y": 4, "width": 16, "height": 16, "svg": format!("<svg width=\"16\" fill=\"none\" stroke=\"{0}\"><path stroke=\"{0}\" d=\"M5 5\"/></svg>", rgb(ink)) }] });
+        let swatches = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 40, "children": [
+            { "type": "frame", "name": "Color-colors.bgRaised", "x": 0, "y": 0, "width": 40, "height": 40, "fill": { "hex": fill, "alpha": 1 } },
+            { "type": "frame", "name": "Color-colors.sheetSurface", "x": 50, "y": 0, "width": 40, "height": 40, "fill": { "hex": fill, "alpha": 1 } },
+            { "type": "frame", "name": "Color-tabs.terminal.cursor", "x": 100, "y": 0, "width": 40, "height": 40, "fill": { "hex": ink, "alpha": 1 } }] });
+        [("badge", "default", badge), ("colors", "theme", swatches)].into_iter().map(|(item, name, root)| {
+            State { item: item.into(), state: name.into(), capture: json!({ "screen": { "dpr": 3 }, "backdrop": { "hex": backdrop, "alpha": 1 }, "root": root }) }
+        }).collect()
+    }
+
+    fn rgb(hex: &str) -> String {
+        let n = u32::from_str_radix(&hex[1..], 16).unwrap();
+        format!("rgb({}, {}, {})", n >> 16, (n >> 8) & 255, n & 255)
+    }
+
+    #[test]
+    fn given_states_captured_dark_and_light_when_packed_with_both_then_each_paint_is_a_place_among_the_pairs_named_after_its_swatch() {
+        // Given a badge and the colors item, captured in the dark and in the light appearance
+        let dark = two_states("#1c1c1e", "#ffffff", "#f5f5f7", "#0a0a0b");
+        let both = pairs(&dark, two_states("#ffffff", "#000000", "#171719", "#f2f2f7")).unwrap();
+        // When the dark states are packed with the light ones beside them
+        let batch = &batches(&dark, "orca", 45_000, Some(&both)).unwrap()[0];
+        // Then every paint is a place among the pairs: a pair a swatch shows has the swatch's name, another its two colours
+        let pairs = batch.data["colours"].as_array().unwrap();
+        let place = |name: &str| json!(pairs.iter().position(|pair| pair[0] == name).unwrap_or(usize::MAX));
+        assert_eq!(pairs[place("colors/bgRaised").as_u64().unwrap() as usize], json!(["colors/bgRaised", "#1c1c1e", "#ffffff"]));
+        assert_eq!(pairs[place("unnamed/ffffff-50_000000-50").as_u64().unwrap() as usize], json!(["unnamed/ffffff-50_000000-50", ["#ffffff", 0.5], ["#000000", 0.5]]));
+        let badge = &batch.data["sets"][0];
+        let tree = &badge["variants"][0]["tree"];
+        assert_eq!((&tree["f"], &tree["s"]), (&place("colors/bgRaised"), &json!([1, place("unnamed/ffffff-50_000000-50")])));
+        assert_eq!((&tree["k"][0]["f"], &badge["backdrop"]), (&place("tabs/terminal/cursor"), &place("unnamed/0a0a0b_f2f2f7")));
+        // And a swatch is its own name's place, also where an earlier name shows the same pair
+        let swatches = &batch.data["sets"][1]["variants"][0]["tree"]["k"];
+        assert_eq!((&swatches[0]["f"], &swatches[1]["f"]), (&place("colors/bgRaised"), &place("colors/sheetSurface")));
+        assert_eq!(pairs[place("colors/sheetSurface").as_u64().unwrap() as usize], json!(["colors/sheetSurface", "#1c1c1e", "#ffffff"]));
+        // And the icon carries which pair each of its colours is
+        assert_eq!(batch.data["icons"][0], json!(["<svg width=\"16\" fill=\"none\" stroke=\"rgb(245, 245, 247)\"><path d=\"M5 5\"/></svg>", { "#f5f5f7": place("tabs/terminal/cursor") }]));
+        // And packed without the light ones, the same states carry their dark colours as before
+        let alone = &batches(&dark, "orca", 45_000, None).unwrap()[0];
+        assert_eq!((&alone.data["sets"][0]["variants"][0]["tree"]["f"], &alone.data["colours"]), (&json!("#1c1c1e"), &Value::Null));
+    }
+
+    #[test]
+    fn given_a_light_capture_drawn_differently_when_paired_then_the_state_is_named() {
+        // Given a light capture whose badge lost its icon, and one with no light capture at all
+        let dark = two_states("#1c1c1e", "#ffffff", "#f5f5f7", "#0a0a0b");
+        let mut light = two_states("#ffffff", "#000000", "#171719", "#f2f2f7");
+        light[0].capture["root"]["children"].as_array_mut().unwrap().pop();
+        // When they are paired
+        let reshaped = pairs(&dark, light).err();
+        let missing = pairs(&dark, Vec::new()).err();
+        // Then each failure names its state
+        assert_eq!(reshaped.as_deref(), Some("badge.default is drawn with other layers in the light capture than in the dark one"));
+        assert_eq!(missing.as_deref(), Some("badge.default has no light capture"));
     }
 }

@@ -44,6 +44,7 @@ export const SHOWCASE_GROUPS: { id: ShowcaseGroupId; title: string }[] = [
 ];
 
 export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
+  { id: 'colors', group: 'basics', title: 'Colors', states: ['theme'] },
   { id: 'text', group: 'basics', title: 'Text' },
   { id: 'badge', group: 'basics', title: 'Badge' },
   { id: 'button', group: 'basics', title: 'Button' },

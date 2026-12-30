@@ -1033,8 +1033,9 @@ The Figma library, generated from the showcase: code is the source, nothing here
 Commands:
   capture --export <dir> --skin <id> --out <dir>
                          captures every declared showcase state of one skin: its layers and a screen shot
-  script --layers <dir> --skin <id> --out <dir>
-                         packs captured layer trees into the scripts that draw them as component sets
+  script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
+                         packs captured layer trees into the scripts that draw them as component sets, their
+                         paints bound to Light and Dark colours when both appearances were captured
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
@@ -1081,7 +1082,8 @@ The first state that never shows, or never settles within 10 seconds, ends the r
              under parallel requests leaves the page as it was rendered ahead of time, with no specimen on it.
   --skin     the skin to show the states in
   --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
-             <item>.<state>.png, the screen shot of the same page
+             <item>.<state>.png, the screen shot of the same page; for a state taller than the screen the screen is
+             grown to the state's last row for the shot, since an app page cuts off what its screen does not show
   --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>). Without it a state
              shows in the appearance the app prefers, which is dark; the browser's own colour scheme does not decide it.
   --device   the browser session (default: the only open one)
@@ -1276,19 +1278,25 @@ wf figma script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma script --layers <dir> --skin <id> --out <dir> [--page <name>] [--font <family>] [--max-chars <n>]
+Usage: wf figma script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir> [--page <name>]
+                       [--font <family>] [--max-chars <n>] [--fingerprints <file>]
 
 Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase
 state. An agent runs each script, in order, through the Figma connector's use_figma. A set or variant that is already on
 the page is redrawn in place, so its instances keep pointing at it.
 
   --layers     a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --light      the same states captured in the light appearance (`wf figma capture --scheme light`), --layers then
+               being the dark ones: each paint becomes a pair of colours and is bound to a variable (below)
+  --bind       with --light: a state Figma already holds as captured (its fingerprint is the recorded one) is not
+               redrawn, only its paints are bound, layer for layer; the other states are drawn
   --skin       the skin the captures show; every variant is named `Skin=<id>, State=<state>`
   --out        where the scripts go: <skin>-01.js, <skin>-02.js, ...
   --page       the Figma page the sets go on (default: Library (generated))
   --font       the font family every text is set in; the file must be able to load it (default: the family the
                captures were set in, the system font as SF Pro, or Inter when they hold no text)
   --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
+  --fingerprints  the record --bind reads (default: the repository's, which `wf figma stale --write` keeps)
 
 An item's states stay in one script. Its set's fill is bound to the colour variable `backdrop` of the variable
 collection `Skin`, which the run creates if the file lacks it: a mode per skin, holding the skin's name (`skin`) and the
@@ -1302,9 +1310,19 @@ layout would. SF Pro text gets the letter spacing the system font gives its size
 field's text keeps the box of its field, as text on more than one line keeps its own. A paint the script cannot carry
 yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is named in `skipped`.
 
-Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A script returns {page, sets: [{name, id,
-created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and
-each text's width in the web render beside its width in Figma. The builder is TypeScript: Node 22.13 or later (WF_NODE,
+With --light the run keeps a variable collection `Scheme` with the modes `Dark` and `Light`, and in it one colour
+variable `<skin>/<name>` per pair of a dark and a light colour, alpha included. A pair takes the name of the swatch
+of the showcase item `colors` that shows it (`Color-colors.bgBase` gives `colors/bgBase`), else
+`unnamed/<dark hex>_<light hex>` with `-<alpha %>` after a hex that is not opaque. Every fill, border, text and icon
+line is bound to its pair's variable, and the skin's `backdrop` becomes an alias of its pair, so a frame set to the
+Light mode shows the light appearance. Both captures must hold the same states drawn with the same layers; the first
+that differs ends the run with its name. Fingerprints are of the dark capture alone.
+
+Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, and with --light {colours, bound}: the
+names of the pairs, and the states that are only bound. A script returns {page, sets: [{name, id, created, variants:
+[{name, id, created, width, height}]}], texts: [{variant, text, web, figma}], unbound}: the ids to keep, each text's
+width in the web render beside its width in Figma, and the variants --bind could not bind because Figma holds other
+layers than the capture (draw those without --bind). The builder is TypeScript: Node 22.13 or later (WF_NODE,
 else node on the PATH) reads it.
 ```
 
@@ -1325,7 +1343,7 @@ wf figma sheet --layers .context/tmp/shots/tamagui-dark --skin tamagui --out .co
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>]
+Usage: wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>] [--scheme light|dark]
 
 Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: a detached copy of
 each variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on.
@@ -1336,14 +1354,17 @@ page `Fidelity sheet (generated)`, which every run replaces.
   --skin    the skin the captures show
   --out     the file the script goes to
   --page    the Figma page the library is on (default: Library (generated))
+  --scheme  the mode of the collection `Scheme` the sheet stands in, so paints bound by `wf figma script --light`
+            show that appearance; --layers is then the capture of the same appearance. Without it the sheet is
+            set to no mode, and a bound paint shows the mode its page gives it.
 
-Result: {script, chars, states, skin, page, sheet, scale}. An agent runs the script through the Figma connector's
-use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>: [x, y, width,
-height]}, texts: {<item>.<state>: [[x, y, width, height, colour]]}, missing}. `sheet` is the node to screenshot at
-`width` by `height`; `texts` gives each visible text's box from its tile's corner and its colour, which `wf figma
-fidelity` judges text by: the box the text has in the library, times the scale, since Figma lays a scaled text out
-again and narrower; `missing` lists the states Figma does not hold. The script is TypeScript: Node 22.13 or later
-(WF_NODE, else node on the PATH) reads it.
+Result: {script, chars, states, skin, page, sheet, scale, scheme}. An agent runs the script through the Figma
+connector's use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>:
+[x, y, width, height]}, texts: {<item>.<state>: [[x, y, width, height, colour]]}, missing}. `sheet` is the node to
+screenshot at `width` by `height`; `texts` gives each visible text's box from its tile's corner and its colour,
+which `wf figma fidelity` judges text by: the box the text has in the library, times the scale, since Figma lays a
+scaled text out again and narrower; `missing` lists the states Figma does not hold. The script is TypeScript: Node
+22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>

@@ -11,22 +11,28 @@ use wf_kit::args::{Parsed, Positional, Spec};
 
 const SHEET: &str = include_str!("figma_sheet.mts");
 const SHEET_PAGE: &str = "Fidelity sheet (generated)";
-pub(super) const SHEET_SPEC: Spec = Spec { values: &["layers", "skin", "out", "page"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SHEET_SPEC: Spec = Spec { values: &["layers", "skin", "out", "page", "scheme"], positional: Positional::None, ..Spec::NONE };
 pub(super) const FIDELITY_SPEC: Spec = Spec { values: &["layers", "sheet", "boxes", "fingerprints", "out"], positional: Positional::None, ..Spec::NONE };
 
 pub(super) fn sheet(p: &Parsed) -> Result<Value, Failure> {
-    let usage = "wf figma sheet --layers <dir> --skin <id> --out <file>";
+    let usage = "wf figma sheet --layers <dir> --skin <id> --out <file> [--scheme light|dark]";
     let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
         return Err(failed("want --layers <dir>, --skin <id> and --out <file>", usage));
     };
     let page = p.val("page").unwrap_or("Library (generated)");
     let all = states(Path::new(layers))?;
     let scale = all[0].capture["screen"]["dpr"].as_f64().unwrap_or(1.0);
-    let data = json!({ "page": page, "sheet": SHEET_PAGE, "scale": scale, "tiles": tiles(&all, skin) });
+    let scheme = match p.val("scheme") {
+        Some("light") => Some("Light"),
+        Some("dark") => Some("Dark"),
+        Some(_) => return Err(failed("--scheme wants light or dark", usage)),
+        None => None,
+    };
+    let data = json!({ "page": page, "sheet": SHEET_PAGE, "scale": scale, "scheme": scheme, "tiles": tiles(&all, skin) });
     let text = format!("{}\nreturn await buildSheet({data});\n", runnable(SHEET)?);
     let write = Path::new(out).parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(out, &text));
     write.map_err(|e| failed(format!("cannot write {out}: {e}"), "give --out a file that can be written"))?;
-    Ok(json!({ "script": out, "chars": text.chars().count(), "states": all.len(), "skin": skin, "page": page, "sheet": SHEET_PAGE, "scale": scale }))
+    Ok(json!({ "script": out, "chars": text.chars().count(), "states": all.len(), "skin": skin, "page": page, "sheet": SHEET_PAGE, "scale": scale, "scheme": scheme }))
 }
 
 pub(super) fn picture(path: &Path, next: &'static str) -> Result<Image, Failure> {
@@ -220,6 +226,51 @@ mod tests {
         assert_eq!((&tile["name"], &tile["x"], &tile["clipsContent"]), (&json!("icon.filled"), &json!(88), &json!(true)));
         assert_eq!(tile["fills"][0]["color"], json!({ "r": 10.0 / 255.0, "g": 10.0 / 255.0, "b": 11.0 / 255.0 }));
         assert_eq!((&tile["children"][0]["type"], &tile["children"][0]["width"]), (&json!("FRAME"), &json!(72)));
+    }
+
+    #[test]
+    fn given_a_library_drawn_from_both_appearances_when_the_light_sheet_runs_then_the_sheet_stands_in_the_light_mode() {
+        // Given one state captured dark and light, and a library drawn from both and one drawn from the dark capture alone
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-sheet-scheme-{}", std::process::id()));
+        let at = |path: &Path| path.to_str().unwrap().to_string();
+        let captured = |scheme: &str, fill: &str| {
+            let layers = dir.join(scheme);
+            std::fs::create_dir_all(&layers).unwrap();
+            let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 24, "height": 24, "fill": { "hex": fill, "alpha": 1 } } });
+            std::fs::write(layers.join("icon.default.json"), capture.to_string()).unwrap();
+            layers
+        };
+        let (dark, light) = (captured("dark", "#1c1c1e"), captured("light", "#fafafa"));
+        let drawn = |name: &str, more: &[&str]| {
+            let out = dir.join(name);
+            let asked = args(&[&["--layers", &at(&dark), "--skin", "orca", "--out", &at(&out)], more].concat());
+            super::super::figma::script(&parse_spec(&asked, &super::super::figma::SPEC).unwrap()).map_err(|f| f.error).unwrap();
+            std::fs::read_to_string(out.join("orca-01.js")).unwrap()
+        };
+        let (both, dark_only) = (drawn("both", &["--light", &at(&light)]), drawn("dark-only", &[]));
+
+        // When the sheet script for the light appearance runs on each
+        let script = dir.join("sheet.js");
+        let answer = sheet(&parse_spec(&args(&["--layers", &at(&light), "--skin", "orca", "--scheme", "light", "--out", &at(&script)]), &SHEET_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let lay = std::fs::read_to_string(&script).unwrap();
+        let double = super::super::driver::page_script(CANVAS).unwrap();
+        let run = |name: &str, draw: &str| {
+            let program = dir.join(format!("{name}.mjs"));
+            std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nawait (async () => {{ {draw} }})();\nawait (async () => {{ {lay} }})();\nconsole.log(JSON.stringify(canvas.pages()));")).unwrap();
+            wf_kit::proc::capture(&std::env::var("WF_NODE").unwrap_or_else(|_| "node".into()), &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)))
+        };
+        let (stood, refused) = (run("both", &both), run("dark-only", &dark_only));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the sheet of the library with both stands in the Light mode of the Scheme collection, its second
+        assert_eq!((&answer["scheme"], stood.code), (&json!("Light"), 0), "{}", stood.stderr);
+        let pages: Value = serde_json::from_str(&stood.stdout).unwrap();
+        assert_eq!(pages[1]["children"][0]["explicitVariableModes"], json!({ "VariableCollectionId:1": "1:1" }));
+
+        // And on the library that holds no light colours the script fails and says what to draw first
+        assert_ne!(refused.code, 0);
+        assert!(refused.stderr.contains("the file has no Light mode in a Scheme collection"), "{}", refused.stderr);
     }
 
     fn filled(width: usize, height: usize, colour: [u8; 4]) -> Image {
