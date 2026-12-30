@@ -33,8 +33,3 @@ pub fn open_raw(path: &Path) -> Result<Connection, String> {
     migrate(path)?;
     Connection::open(path)
 }
-
-/// Runs `job` over a raw connection to the ledger file at `path`, for the statements no store port covers (the caller's own SQL, the merge); the connection is closed after.
-pub fn with_raw<T>(path: &Path, job: impl FnOnce(&Connection) -> Result<T, String>) -> Result<T, String> {
-    job(&open_raw(path)?)
-}

@@ -91,8 +91,8 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
     let group_runs: Vec<String> = shards.values().map(|(run, _, _)| run.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
     let steps = if group_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, step, duration_s FROM steps WHERE run_id IN ({})", quoted(&group_runs)))? };
     let events = if group_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, stage, layer, outcome FROM cache_events WHERE run_id IN ({}) AND phase = 'restore'", quoted(&group_runs)))? };
-    let tasks = if group_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, outcome, COUNT(*) AS n FROM nx_tasks WHERE run_id IN ({}) GROUP BY run_id, job, outcome", quoted(&group_runs)))? };
-    let units = read(&format!("SELECT run_id, job, unit, ms FROM shard_units WHERE outcome = 'ran' AND run_id IN ({})", quoted(&run_ids)))?;
+    let tasks = if group_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, outcome, COUNT(*) AS n FROM tasks WHERE run_id IN ({}) GROUP BY run_id, job, outcome", quoted(&group_runs)))? };
+    let units = read(&format!("SELECT run_id, job, unit, ms FROM units WHERE outcome = 'ran' AND run_id IN ({})", quoted(&run_ids)))?;
     let group_of = |row: &Value| group_of_job(text(row, "job")).map(|(group, _)| group);
 
     // unit seconds per group and unit, newest run first
@@ -203,7 +203,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let reader = |select: &str| {
         debug_assert!(select.trim_start().starts_with("SELECT"), "the observatory only reads");
-        wf_bucket::ci_store::rows_in(&work, select)
+        wf_bucket::ci_db::query_file(&work.path, select)
     };
     let snapshot = match snapshot(&reader, now) {
         Ok(s) => s,
@@ -233,7 +233,7 @@ mod tests {
     /// A fake database: each table answers the rows of a recent push (three tests shards, one slow, and a browser shard of the older name).
     fn postgres(select: &str) -> Result<Vec<Value>, String> {
         let has = |t: &str| select.contains(t);
-        let table = if has("FROM shard_units") { "units" } else if has("FROM steps") { "steps" } else if has("FROM cache_events") { "events" } else if has("FROM nx_tasks") { "tasks" } else if has("MAX(ts) AS ts") { "runs" } else { "jobs" };
+        let table = if has("FROM units") { "units" } else if has("FROM steps") { "steps" } else if has("FROM cache_events") { "events" } else if has("FROM tasks") { "tasks" } else if has("MAX(ts) AS ts") { "runs" } else { "jobs" };
         Ok(match table {
             "runs" => vec![json!({"run_id": "200", "ts": 2000}), json!({"run_id": "100", "ts": 1000})],
             "jobs" => vec![

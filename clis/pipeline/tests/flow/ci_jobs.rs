@@ -51,6 +51,35 @@ fn given_targets_that_passed_with_the_same_inputs_when_a_run_is_planned_then_onl
 }
 
 #[test]
+fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_database_says_which_file_made_it_run_again() {
+    // Given a target that passed at the first commit, a file it reads that changed after it, and one that has a saved pass
+    let mut flow = target("app:test:flow", json!({"hash": "22"}));
+    flow["files"] = json!([0]);
+    let w = Workspace::new("wf-ci-plan-why-", vec![flow, target("app:typecheck", json!({"hash": "11"}))]);
+    let first = w.git(&["rev-parse", "HEAD"]);
+    w.write("repo/graph.json", &w.read("repo/graph.json").replace(r#""files":[],"targets""#, r#""files":["src/app.ts"],"targets""#));
+    w.write("repo/src/app.ts", "export const changed = true;\n");
+    w.commit("second");
+    let (history, local) = (w.path("history.sqlite"), w.path("rows.sqlite"));
+    let task = wf_bucket::ci_db::LedgerTask { run: "1".into(), sha: first.clone(), ts: 1, job: "tests 1/1".into(), task: "app:test:flow".into(), hash: "21".into(), outcome: "ran".into(), ms: 90_000, passed: true, ..Default::default() };
+    wf_bucket::ci_db::record_tasks_at(std::path::Path::new(&history), &[task]).unwrap();
+    let store = MockServer::start(None);
+    store.routes(&[("HEAD /nx/g0/11", MockReply::text(200, ""))]);
+    // When a hosted job plans the run and the report job merges what it kept
+    let env = [("WF_CACHE_DEFAULT", "blob".to_string()), ("BUILD_CACHE_READ_PAR_URL", format!("http://127.0.0.1:{}/", store.port)), ("WF_CI_DB", local.clone()), ("GITHUB_RUN_ID", "777".to_string())];
+    let planned = w.wf(&["ci", "plan", "jobs", "--db-file", &history], &env);
+    let merged = w.wf(&["ci", "db", "merge", "--db-file", &history, &local], &env);
+    assert_eq!((planned.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", planned.stdout, planned.stderr, merged.stdout, merged.stderr);
+    // Then a person can ask for the decisions by their readable name: the changed file for the one that runs, the earlier pass for the other
+    let asked = w.wf(&["ci", "db", "query", "--db-file", &history, "SELECT target, decision, why, changed, job, seconds FROM plan_targets WHERE run_id = '777' ORDER BY target"], &env);
+    let why = format!("1 file it reads changed since {}", &first[..9]);
+    assert_eq!(last_json(&asked)["rows"], json!([
+        {"target": "app:test:flow", "decision": "run", "why": why, "changed": "src/app.ts", "job": "tests 1/1", "seconds": 90},
+        {"target": "app:typecheck", "decision": "saved", "why": "an earlier pass had the same inputs", "changed": "", "job": null, "seconds": null},
+    ]), "{}{}", asked.stdout, asked.stderr);
+}
+
+#[test]
 fn given_a_store_that_is_down_when_a_run_is_planned_then_planning_fails_and_no_plan_is_left() {
     // Given a shared store that answers every question with an error
     let w = Workspace::new("wf-ci-plan-down-", vec![target("app:typecheck", json!({}))]);

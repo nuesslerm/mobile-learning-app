@@ -6,6 +6,11 @@ on:
     branches: [dev]
   workflow_dispatch:
 
+# a newer push takes over: what the older run finished is saved and not run again
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   actions: read
   contents: read
@@ -313,7 +318,7 @@ jobs:
   ci-report:
     name: ci-report
     needs: [setup, tests, web-export, browser, eas-android, android]
-    if: always()
+    if: '!cancelled()'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

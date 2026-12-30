@@ -9,6 +9,7 @@ use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
 use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
 use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTask, CiTaskResources, CiTest, CiUnit};
+pub use ci_store::domain::plan::{CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget};
 pub use ci_store::domain::records::{CiSample, CiTestStep, CiTestTotal};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -949,39 +950,28 @@ pub fn record_concurrency_local(rows: &[ConcurrencyRow]) -> Result<bool, String>
     ledger_store::with_store(&path, async |store| store.record_concurrency(&rows).await).map(|()| true)
 }
 
-/// Copies the rows of every table of the stores (`ci-store`, `perf-store`: `CI_SAMPLE` and the perf runs too) from the job database at `from` into the
-/// database `into` is open on, skipping rows `into` already holds (by primary key): the first row stored wins, so merging a file twice adds nothing.
-/// `into` gets the stores' current tables first; a job file from an older `wf` lends the columns it has. Returns the rows added.
-pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
-    ensure_ledger(into)?;
-    super::frame_history::migrate(into.path())?;
-    // raw-sql: ci-store 0.6 has no port that reads every row of a file (TEST_RESULTS, WF_USAGE, HEALTH_REPORTS have no reader), so ATTACH copies it
-    into.execute("ATTACH DATABASE ?1 AS other", &[Value::from(from.to_string_lossy().into_owned())])?;
-    let result = (|| {
-        // raw-sql: the job file's tables; each store keeps its own migration ledger
-        let tables = into.query("SELECT name FROM other.sqlite_master WHERE type = 'table' AND name NOT LIKE '%seaql_migrations'")?;
-        let mut copied = 0;
-        for name in tables.iter().filter_map(|t| t["name"].as_str()) {
-            let columns = |schema: &str| -> Result<Vec<String>, String> {
-                // raw-sql: the columns both files have, as ATTACH sees them
-                let rows = into.query_with("SELECT name FROM pragma_table_info(?1, ?2)", &[Value::from(name), Value::from(schema)])?;
-                Ok(rows.iter().filter_map(|r| r["name"].as_str().map(str::to_string)).collect())
-            };
-            let (theirs, ours) = (columns("other")?, columns("main")?);
-            // SQLite column names are case-insensitive: a table made as `RUN_ID` and one made as `run_id` are the same column
-            let shared: Vec<String> = theirs.into_iter().filter(|c| ours.iter().any(|o| o.eq_ignore_ascii_case(c))).map(|c| format!("\"{c}\"")).collect();
-            if shared.is_empty() {
-                continue;
-            }
-            let list = shared.join(", ");
-            // raw-sql: the row copy between the attached files
-            copied += into.execute(&format!("INSERT OR IGNORE INTO main.\"{name}\" ({list}) SELECT {list} FROM other.\"{name}\""), &[])? as usize;
-        }
-        Ok(copied)
-    })();
-    // raw-sql: ends the ATTACH above
-    into.execute("DETACH DATABASE other", &[])?;
-    result
+/// Adds the rows of the job database at `from` (the CI rows and the perf runs) to the database at `into`, leaving a row already there as it is, so merging a file twice adds
+/// nothing. Returns the rows and perf runs added.
+pub fn merge(into: &Path, from: &Path) -> Result<usize, String> {
+    let rows = ledger_store::with_store(into, async |store| store.import(from).await)?;
+    let perf_runs = super::frame_history::copy(into, from, false)?;
+    Ok(usize::try_from(rows).unwrap_or(usize::MAX).saturating_add(perf_runs))
+}
+
+/// How many rows each table of the database at `path` holds.
+pub fn row_counts(path: &Path) -> Result<BTreeMap<String, u64>, String> {
+    ledger_store::with_store(path, async |store| store.row_counts().await)
+}
+
+/// Stores the plan of a run in the job's local database (the report job merges it); `false`, and nothing written, without one.
+pub fn record_plan_local(plan: &CiPlanRows) -> Result<bool, String> {
+    let Some(path) = local_path() else { return Ok(false) };
+    ledger_store::with_store(&path, async |store| store.record_plan(plan).await).map(|()| true)
+}
+
+/// The plan of one run in the database at `path`; `None` for a run whose plan was not kept.
+pub fn plan_at(path: &Path, run: &str) -> Result<Option<CiPlanRows>, String> {
+    ledger_store::with_store(path, async |store| store.plan(run).await)
 }
 
 /// The key `CI_DB_KEY` holds: 32 bytes as 64 hex characters, from the environment or the vault.
@@ -1043,9 +1033,10 @@ pub fn query(conn: &Connection, statement: &str) -> Result<Vec<Value>, String> {
     conn.query(statement)
 }
 
-/// Rows of a query over the ledger file at `path`, whose tables are made first, so the caller's SQL can name any table of the store.
+/// The rows of one statement a person wrote, over the database at `path`: it names a table as it is or by its readable name (`jobs`, `tasks`, `plan_targets`), and cannot write.
 pub fn query_file(path: &Path, statement: &str) -> Result<Vec<Value>, String> {
-    ledger_store::with_raw(path, |conn| conn.query(statement))
+    super::frame_history::migrate(path)?;
+    ledger_store::with_store(path, async |store| store.ask(statement).await)
 }
 
 #[cfg(test)]
@@ -1057,23 +1048,6 @@ mod tests {
 
     /// `WF_CI_DB` is the process's: the tests that set it run one at a time.
     static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    #[test]
-    fn given_a_stored_table_with_upper_case_columns_when_a_job_database_with_lower_case_ones_is_merged_then_its_rows_are_kept() {
-        // Given the stored database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id (files of before ci-store, so no port makes them)
-        let dir = tempfile::tempdir().unwrap();
-        let stored = Connection::open(&dir.path().join("stored.sqlite")).unwrap();
-        stored.execute_batch("CREATE TABLE CI_CONCURRENCY (RUN_ID TEXT, BUSY INTEGER);").unwrap();
-        let job = dir.path().join("rows.sqlite");
-        let theirs = Connection::open(&job).unwrap();
-        theirs.execute_batch("CREATE TABLE CI_CONCURRENCY (run_id TEXT, busy INTEGER); INSERT INTO CI_CONCURRENCY VALUES ('7', 3);").unwrap();
-        drop(theirs);
-        // When the job database is merged
-        let merged = merge(&stored, &job).unwrap();
-        // Then its row is in the stored table instead of the merge failing on an empty column list
-        assert_eq!(merged, 1);
-        assert_eq!(stored.scalar("SELECT BUSY FROM CI_CONCURRENCY WHERE RUN_ID = '7'", &[]).unwrap(), json!(3));
-    }
 
     fn task(hash: &str) -> LedgerTask {
         LedgerTask { run: "1".into(), sha: "abc".into(), ts: 10, job: "flow-tests (1/6)".into(), task: "app:test".into(), hash: hash.into(), outcome: "ran".into(), ms: 4200, passed: true, started_ms: 1_000, ended_ms: 5_200, cpu_s: 3.5, ..Default::default() }
@@ -1121,16 +1095,13 @@ mod tests {
         insert_at(&b, "TEST_RESULTS", &other).unwrap();
         insert_at(&b, "HEALTH_REPORTS", &other).unwrap();
 
-        let into = open_at(&stored).unwrap();
-        merge(&into, &a).unwrap();
-        merge(&into, &b).unwrap();
+        merge(&stored, &a).unwrap();
+        merge(&stored, &b).unwrap();
 
-        // the row tables have no reader port in ci-store 0.6, so the rows are read back with SQL
-        let merged = into.scalar("SELECT COUNT(*) FROM TEST_RESULTS", &[]).unwrap();
-        let reports = into.scalar("SELECT COUNT(*) FROM HEALTH_REPORTS", &[]).unwrap();
-        let row = into.query("SELECT VERDICT, DURATION_S, EXTRA FROM TEST_RESULTS WHERE RUN_ID = 'r1'").unwrap();
-        assert_eq!((merged, reports), (json!(2), json!(1)));
-        assert_eq!(row, [json!({"VERDICT": "fail", "DURATION_S": 1.5, "EXTRA": "{\"custom\":\"x\"}"})]);
+        let counts = row_counts(&stored).unwrap();
+        assert_eq!((counts["TEST_RESULTS"], counts["HEALTH_REPORTS"]), (2, 1));
+        let row = query_file(&stored, "SELECT verdict AS v, duration_s AS s, extra AS e FROM harness_results WHERE run_id = 'r1'").unwrap();
+        assert_eq!(row, [json!({"v": "fail", "s": 1.5, "e": "{\"custom\":\"x\"}"})]);
     }
 
     #[test]
@@ -1150,8 +1121,7 @@ mod tests {
         frame_history::write_new(&job, &[PerfReport { run, frames: None, profile: vec![], resources: None, spans: vec![] }]).unwrap();
 
         // When it is merged into the stored database, and merged again
-        let into = open_at(&stored).unwrap();
-        let added = (merge(&into, &job).unwrap(), merge(&into, &job).unwrap());
+        let added = (merge(&stored, &job).unwrap(), merge(&stored, &job).unwrap());
 
         // Then the reading and the perf run are stored, and the second merge added nothing
         let samples = ledger_store::with_store(&stored, async |s| s.samples_of_run("9").await).unwrap();
@@ -1203,8 +1173,7 @@ mod tests {
         record_jobs_local(&[JobRow { conclusion: Some("failure".into()), started: Some(9), group_key: Some("g".into()), step: Some("Flow tests".into()), excerpt: Some("boom".into()), ..job("2", "j", 7) }]).unwrap();
         std::env::remove_var("WF_CI_DB");
 
-        let into = open_at(&stored).unwrap();
-        merge(&into, &local).unwrap();
+        merge(&stored, &local).unwrap();
 
         let jobs: Vec<(String, Option<String>, Option<String>)> = jobs_at(&stored, None).unwrap().into_iter().map(|j| (j.run, j.conclusion, j.excerpt)).collect();
         assert_eq!(jobs, [("1".into(), Some("success".into()), None), ("2".into(), Some("failure".into()), Some("boom".into()))]);
@@ -1219,9 +1188,7 @@ mod tests {
         insert_at(&db, "WF_USAGE", &row).unwrap();
         insert_at(&db, "WF_USAGE", &row).unwrap();
 
-        // the row tables have no reader port in ci-store 0.6, so the row is read back with SQL
-        let conn = Connection::open(&db).unwrap();
-        let row = conn.query("SELECT COUNT(*) AS n, MAX(COMMAND) AS command, MAX(DURATION_MS) AS ms, MAX(EXTRA) AS extra FROM WF_USAGE").unwrap();
+        let row = query_file(&db, "SELECT COUNT(*) AS n, MAX(COMMAND) AS command, MAX(DURATION_MS) AS ms, MAX(EXTRA) AS extra FROM WF_USAGE").unwrap();
         assert_eq!(row, [json!({"n": 1, "command": "ci comment", "ms": 19927, "extra": "{\"new_field\":true}"})]);
     }
 
@@ -1253,8 +1220,7 @@ mod tests {
         assert_eq!(steps_local("9").unwrap().iter().map(|s| (s.job.as_str(), s.step_no, s.duration_s)).collect::<Vec<_>>(), [("core-tests", 3, Some(4))]);
 
         std::env::remove_var("WF_CI_DB");
-        let into = open_at(&stored).unwrap();
-        merge(&into, &db).unwrap();
+        merge(&stored, &db).unwrap();
         let (jobs, tasks, steps, runs) = ledger_store::with_store(&stored, async |s| Ok((s.jobs(None).await?, s.tasks(None, None).await?, s.steps("9").await?, s.runs().await?))).unwrap();
         let concurrency = concurrency_of(&stored).unwrap();
         assert!(matches!(first, (Ok(true), Ok(()), Ok(true), Ok(true), Ok(true))));
@@ -1277,9 +1243,7 @@ mod tests {
         record_tasks_at(&local, &[LedgerTask { run: "2".into(), sha: "b".into(), ts: 2, job: "j".into(), task: "t".into(), hash: "h2".into(), outcome: "ran".into(), ms: 9000, passed: true, started_ms: 1000, ended_ms: 10000, cpu_s: 18.0, ..Default::default() }]).unwrap();
         std::env::remove_var("WF_CI_DB");
 
-        let conn = open_at(&old).unwrap();
-        merge(&conn, &local).unwrap();
-        drop(conn);
+        merge(&old, &local).unwrap();
 
         let jobs: Vec<(Option<i64>, Option<String>)> = jobs_at(&old, None).unwrap().into_iter().map(|j| (j.queued_s, j.runner)).collect();
         let tasks = tasks_of(&old).unwrap();
@@ -1311,8 +1275,7 @@ mod tests {
         assert_eq!(record_commands_local(&[cmd]), Ok(true));
         std::env::remove_var("WF_CI_DB");
 
-        let into = open_at(&stored).unwrap();
-        merge(&into, &db).unwrap();
+        merge(&stored, &db).unwrap();
         let commands = ledger_store::with_store(&stored, async |s| s.commands("12").await).unwrap();
         let kept: Vec<(&str, &str, &str, i64)> = commands.iter().map(|c| (c.command.as_str(), c.category.as_str(), c.subcategory.as_str(), c.duration_ms)).collect();
         assert_eq!(kept, [("rustup toolchain install", "setup", "toolchain-rust", 8500)]);
