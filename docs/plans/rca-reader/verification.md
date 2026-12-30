@@ -1,18 +1,24 @@
 # Reader verification on 30 December 2026
 
-[Issue 139](https://github.com/nuesslerm/mobile-learning-app/issues/139) · [Plan](spec.md) · [iOS preview](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/6f5f8a0f-1540-4815-a008-fddbae3af473)
+[Issue 139](https://github.com/nuesslerm/mobile-learning-app/issues/139) · [Plan](spec.md) · [iOS preview](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/c1364bb1-75bd-4ecd-8191-837d9e028184)
 
 **Keep independent answers as the provisional default.** Each strategy delivered two of the original four corrections and both subsequent corrections within budget. The sample cannot establish a winner. Both missed the responsiveness targets. The preview needs a paired RCA service built with the reader changes. The test service ran on the Mac with a local executor and synthetic images. No shared backend was deployed.
 
 ## Release check
 
-The [iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/6f5f8a0f-1540-4815-a008-fddbae3af473) opens `/reader` on the isolated `reader-139` branch. It needs a paired RCA service and executor. The simulator used the local development bundle. No shared backend was deployed.
+The [latest iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/c1364bb1-75bd-4ecd-8191-837d9e028184) opens `/reader` on the isolated `reader-139` branch. It includes the [capture queue fix](https://github.com/nuesslerm/mobile-learning-app/commit/ba56d0f040da2dc8306a37f51e6a2ea6730e8bdc). It needs a paired RCA service and executor. The simulator used the local development bundle. No shared backend was deployed.
 
-The export used an archive of [the verified dev revision](https://github.com/nuesslerm/mobile-learning-app/commit/47b73b8854be54980f9606cc149b300b3d423f9a) to keep concurrent edits out of the bundle. All 4,139 tracked frontend files matched Git. The app type check, 32 reader unit tests and all 23 mounted reader flows passed against these inputs. The metrics receiver accepted the mounted report `flow-7fa370ed0c696be0`. All 12 linked videos and ten other linked files or revisions matched their hosted Git objects.
+All 4,126 tracked frontend files in the release archive matched the source commit. The app type check, 36 reader unit tests and 24 mounted reader flows passed against this archive. The metrics receiver accepted `flow-248afbb7d7751a81`. The [queue tests](#reopening-during-a-voice-capture) cover both a live connection and reopening during an audio save. All 24 file links checked on the issue matched their GitHub objects, including 12 recordings. All 14 linked commits were on `dev`.
 
-Expo printed a Git discovery warning before its JSON, so the publish summary missed the group. The raw Expo result identified iOS update `01a2c7ad-836e-75fd-85b3-323c60dc9590` on runtime `exposdk:58.0.0`. Requesting the group manifest as iOS returned that ID and HTTP 200. Downloading its launch asset with the manifest headers returned HTTP 200. All 18,901,804 bytes matched the local export and the manifest hash. The SHA-256 digest was `ba5ea46a37d74f28e6aa37b95071d495efd5000d1b8dfcb8c3a311a051b592d4`. None of the three local test addresses appeared in the bundle.
+The iOS manifest identified update `01a2c7bf-53cb-7b66-9683-6cfb0a78373a` on runtime `exposdk:58.0.0`. The manifest and launch bundle both returned HTTP 200. All 18,907,052 bytes matched the local export and the manifest hash. The SHA-256 digest was `3bb469a3030dd066768a1caeba33f6c7978db7e450f05c45e47bd2cf09abab8f`. The bundle contained none of the local test addresses.
 
 Physical dictation and on-device timings remain open. Buoy, USB and Wi-Fi discovery each returned zero phones. Run a spoken follow-up from the selected answer, disconnect after acknowledgement, then reopen both clients. Check for one transcript and one matching answer on the original path. Measure phone paint from submission and cached changes from the tap. Report sample counts, median and p95 by warm and cold runs, including model, load and offline time separately.
+
+### Earlier replay preview
+
+The [earlier iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/6f5f8a0f-1540-4815-a008-fddbae3af473) included the chat replay fix. The export used an archive of [the verified dev revision](https://github.com/nuesslerm/mobile-learning-app/commit/47b73b8854be54980f9606cc149b300b3d423f9a) to keep concurrent edits out of the bundle. All 4,139 tracked frontend files matched Git. The app type check, 32 reader unit tests and all 23 mounted reader flows passed against these inputs. The metrics receiver accepted the mounted report `flow-7fa370ed0c696be0`. All 12 linked videos and ten other linked files or revisions matched their hosted Git objects.
+
+Expo printed a Git discovery warning before its JSON, so the publish summary missed the group. The raw Expo result identified iOS update `01a2c7ad-836e-75fd-85b3-323c60dc9590` on runtime `exposdk:58.0.0`. Requesting the group manifest as iOS returned that ID and HTTP 200. Downloading its launch asset with the manifest headers returned HTTP 200. All 18,901,804 bytes matched the local export and the manifest hash. The SHA-256 digest was `ba5ea46a37d74f28e6aa37b95071d495efd5000d1b8dfcb8c3a311a051b592d4`. None of the three local test addresses appeared in the bundle.
 
 ## What was recorded
 

@@ -119,7 +119,6 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
   }
   function connect() {
     if (!live) return;
-    if (!live) return;
     const NativeSocket = WebSocket as unknown as new (
       url: string,
       protocols: string[],
