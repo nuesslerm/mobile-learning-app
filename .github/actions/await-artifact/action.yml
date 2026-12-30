@@ -21,11 +21,10 @@ runs:
       run: |
         source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
         run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        listed() { gh api "$run/artifacts?name=$ARTIFACT" --jq .total_count | grep -qx '[1-9][0-9]*'; }
-        # One sighting stands: a second read of the list can miss an artifact the first one showed (run 52814193292).
-        seen=
-        uploaded() { [ -n "$seen" ] || { listed && seen=1; }; }
+        uploaded() { gh api "$run/artifacts?name=$ARTIFACT" --jq .total_count | grep -qx '[1-9][0-9]*'; }
         ended() { gh api --paginate "$run/jobs?per_page=100" --jq '.jobs[] | select(.name == env.FROM) | .status' | grep -qx completed; }
-        settled() { uploaded || ended; }
+        # GitHub's lists lag behind each other: one that named the artifact can leave it out a second later, so it is never asked again
+        found=""
+        settled() { if uploaded; then found=yes; else ended; fi; }
         waits_until "the artifact $ARTIFACT of the job $FROM" --within 25m --every 5s -- settled
-        uploaded || { echo "::error::the job $FROM ended without the artifact $ARTIFACT"; exit 1; }
+        [ -n "$found" ] || waits_until "the artifact of the ended job" --within 30s --every 5s -- uploaded || { echo "::error::the job $FROM ended without the artifact $ARTIFACT"; exit 1; }
