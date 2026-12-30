@@ -98,8 +98,18 @@ export function useJournal({
         remote.current = state;
         const next = project(state, switched ? { ...current.current, active: '' } : current.current);
         change(next);
+        const superseded = new Set(
+          state.answers.filter((a) => a.status !== 'unavailable').map((a) => a.previous)
+        );
         const tasks = state.answers
-          .filter((a) => !a.archived && a.status !== 'complete' && a.status !== 'unavailable' && !a.base)
+          .filter(
+            (a) =>
+              !superseded.has(a.id) &&
+              !a.archived &&
+              a.status !== 'complete' &&
+              a.status !== 'unavailable' &&
+              !a.base
+          )
           .map((a) => ({
             id: a.id,
             problem: a.problem,

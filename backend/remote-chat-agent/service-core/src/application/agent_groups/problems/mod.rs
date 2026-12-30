@@ -1,4 +1,6 @@
 mod approaches;
+mod mobile;
+pub use mobile::MobileChat;
 mod generation;
 mod turns;
 use crate::domain::problem::{Answer, Capture, Mode, Source};

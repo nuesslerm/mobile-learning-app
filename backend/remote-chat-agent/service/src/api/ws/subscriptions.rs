@@ -93,6 +93,38 @@ impl Subscriptions {
     }
 
     fn thread(self: &Arc<Self>, id: &str, thread_id: &str, after: Option<i64>) -> Result<Active, String> {
+        if let Some(chat) = self.ctx.reader.as_ref().filter(|chat| chat.contains(thread_id)) {
+            chat.select(thread_id)?;
+            let mut events = chat.subscribe();
+            let initial = chat.thread(thread_id)?.ok_or("Reader thread is not published")?;
+            let (generation, cancel) = self.start();
+            let (me, chat, id, key, token) = (self.clone(),chat.clone(),id.to_owned(),thread_id.to_owned(),cancel.clone());
+            tokio::spawn(async move {
+                let snapshot = |value| me.deliver(&token, &me.socket, &event(&id, ThreadItem::Snapshot(Box::new(value)).to_json()));
+                if !snapshot(initial) || !me.deliver(&token, &me.socket, &event(&id, ThreadItem::Synchronized.to_json())) { return; }
+                loop {
+                    tokio::select! {
+                        biased;
+                        () = token.cancelled() => return,
+                        next = events.recv() => match next {
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                            Ok(e) if e.kind == "problem.delta" && e.data.get("thread").and_then(Value::as_str) != Some(&key) => continue,
+                            _ => {}
+                        }
+                    }
+                    match chat.thread(&key) {
+                        Ok(Some(thread)) => if !snapshot(thread) { return; },
+                        other => {
+                            if let Err(error) = other { tracing::warn!(event="reader.chat_read_failed", %error); }
+                            me.deliver(&token, &me.socket, &json!({ "kind": "complete", "id": id }));
+                            me.forget(&id, generation);
+                            return;
+                        }
+                    }
+                }
+            });
+            return Ok(Active { generation, cancel });
+        }
         let (tx, mut rx) = unbounded_channel::<ThreadItem>();
         self.ctx.orch.engine.subscribe_thread_with(thread_id, after, tx)?;
         let (generation, cancel) = self.start();
@@ -122,19 +154,31 @@ impl Subscriptions {
 
     fn shell(self: &Arc<Self>, id: &str) -> Active {
         let (tx, mut rx) = unbounded_channel::<ShellItem>();
+        let mut reader = self.ctx.reader.as_ref().map(|chat| chat.subscribe());
         self.ctx.orch.engine.subscribe_shell_with(tx);
         let (generation, cancel) = self.start();
         let (me, socket, id, token) = (Arc::clone(self), self.socket.clone(), id.to_string(), cancel.clone());
         tokio::spawn(async move {
             loop {
-                let item = tokio::select! {
+                let mut item = tokio::select! {
                     biased;
                     () = token.cancelled() => return,
                     item = rx.recv() => match item {
                         Some(item) => item,
                         None => return,
                     },
+                    next = async {match &mut reader { Some(rx) => rx.recv().await, None => std::future::pending().await }} => {
+                        match next {
+                            Ok(e) if e.kind != "problem.answer" && e.kind != "problem.lifecycle" => continue,
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => {reader=None;continue;},
+                            _ => ShellItem::Snapshot(me.ctx.orch.engine.list_threads()),
+                        }
+                    }
                 };
+                if let (ShellItem::Snapshot(list),Some(chat)) = (&mut item,&me.ctx.reader) {
+                    list.extend(chat.summaries());
+                    list.sort_by(|a,b| b.updated_at.cmp(&a.updated_at));
+                }
                 if !me.deliver(&token, &socket, &event(&id, item.to_json())) {
                     return;
                 }

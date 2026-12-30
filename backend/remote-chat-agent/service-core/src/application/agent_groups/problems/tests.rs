@@ -193,22 +193,32 @@ async fn given_a_chat_reply_when_reopened_then_both_clients_recover_one_answer_p
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
 }
 fn real_threads(script: &Arc<Script>) -> Arc<Problems> {
+    chat_engine(script).0
+}
+
+fn chat_engine(
+    script: &Arc<Script>,
+) -> (
+    Arc<Problems>,
+    Arc<remote_chat_agent_core::application::engine::Engine>,
+) {
     use crate::application::agent_groups::EngineThreads;
     use remote_chat_agent_core::application::{engine::Engine, store};
     use remote_chat_agent_core::testing::{CountingIds, FixedClock};
-    let engine = EngineThreads::new(Arc::new(Engine::new(
+    let engine = Arc::new(Engine::new(
         Box::new(Arc::new(store::MemoryStore::default())),
         "/work".into(),
         Arc::new(FixedClock(1_700_000_000_000)),
         Arc::new(CountingIds::default()),
-    )));
-    Problems::new(
-        Arc::new(engine),
+    ));
+    let problems = Problems::new(
+        Arc::new(EngineThreads::new(engine.clone())),
         Arc::new(MemoryStore::default()),
         models(script, "primary", None),
         "/work".into(),
     )
-    .unwrap()
+    .unwrap();
+    (problems, engine)
 }
 
 async fn settle(owner: &Arc<Problems>) {
@@ -404,4 +414,74 @@ async fn given_shared_inference_when_a_task_arrives_then_optimizations_overlap_w
     assert!(tasks[1..]
         .iter()
         .all(|t| t.prompt.ends_with("early") && t.sources[0].image.is_none()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_reader_fork_when_mobile_chat_continues_then_reconnect_preserves_a_frozen_prefix_and_one_reply(
+) {
+    use remote_chat_agent_core::domain::types::{Body, Command};
+    let (owner, engine) = chat_engine(&Arc::new(Script::default()));
+    let chat = super::MobileChat::new(owner.clone(), engine);
+    let initial = owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+    let optimized = owner.lock().answers[1].clone();
+    let fork = owner
+        .capture(input("count", Some(&optimized.id), Mode::Fork))
+        .unwrap();
+    settle(&owner).await;
+    let key = fork["thread"].as_str().unwrap();
+    let command = Command {
+        command_id: "once".into(),
+        thread_id: key.into(),
+        body: Body::TurnStart {
+            message_id: "trace".into(),
+            text: "Trace the count".into(),
+            attachments: None,
+            model_selection: None,
+            runtime_mode: "full-access".into(),
+            interaction_mode: "default".into(),
+            source_proposed_plan: None,
+            bootstrap: None,
+        },
+    };
+    assert_eq!(
+        chat.dispatch(&command).unwrap().unwrap()["status"],
+        "accepted"
+    );
+    chat.dispatch(&command).unwrap().unwrap();
+    settle(&owner).await;
+    owner
+        .capture(input("sibling", Some("root"), Mode::Continue))
+        .unwrap();
+    settle(&owner).await;
+    let restored = chat.thread(key).unwrap().unwrap();
+    assert_eq!(restored.messages.len(), 6);
+    assert_eq!(restored.messages[1].text, optimized.text);
+    assert_eq!(restored.messages[4].text, "Trace the count");
+    assert!(restored.title.contains("Fork from Q1"));
+    assert_eq!(chat.summaries().len(), 4);
+    chat.select(key).unwrap();
+    assert_eq!(owner.lock().selected.as_deref(), Some("trace"));
+    assert_eq!(
+        chat.thread(initial["thread"].as_str().unwrap())
+            .unwrap()
+            .unwrap()
+            .messages
+            .len(),
+        4
+    );
+    let archive = Command {
+        body: Body::Archive,
+        ..command.clone()
+    };
+    chat.dispatch(&archive).unwrap().unwrap();
+    assert!(owner.lock().answers.iter().all(|a| a.archived));
+    chat.dispatch(&Command {
+        body: Body::Delete,
+        ..command
+    })
+    .unwrap()
+    .unwrap();
+    assert!(chat.summaries().is_empty());
+    assert!(chat.thread(key).unwrap().is_none());
 }
