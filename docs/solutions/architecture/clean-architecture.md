@@ -38,7 +38,7 @@ Every package type uses the same six folders. A package has only the ones it nee
 └─ testing/                 doubles, contract tests, builders
 ```
 
-A capability (lanes, editor, run) is a sub-folder inside each layer it touches: `domain/lanes/`, `api/lanes/`. It is never a top folder with layers of its own. `application/ports/` is the one fixed sub-folder.
+A capability (jobs, editor, run) is a sub-folder inside each layer it touches: `domain/jobs/`, `api/jobs/`. It is never a top folder with layers of its own. `application/ports/` is the one fixed sub-folder.
 
 What each layer means, in plain words:
 
@@ -65,7 +65,7 @@ The shard planning of `wf ci plan` (which test tasks go into which CI shard) is 
               CiPlanVerb          PlanShardsHandler      (ports)          NxTaskGraph
               JsonLinePresenter ◀──ShardPlan──┘  │                        SqliteCostStore
                                                  ▼
-                                         domain: Task, Lane, Shard, pack(), LaneError
+                                         domain: Task, Job, Shard, pack(), JobError
  di: builds NxTaskGraph and SqliteCostStore, binds CiPlanVerb → PlanShardsHandler → JsonLinePresenter, once
 ```
 
@@ -77,7 +77,7 @@ The shard planning of `wf ci plan` (which test tasks go into which CI shard) is 
 | 4. the use case runs | application | `PlanShardsHandler::handle` asks `TaskGraph` for the test tasks and `CostStore` for their measured seconds | handler |
 | 5. what it needs from outside | application/ports | `TaskGraph`, `CostStore`, `Clock` | driven ports |
 | 6. how that is fetched | infrastructure | `NxTaskGraph` runs `nx graph`; `SqliteCostStore` reads the CI database (the `ci-store` package) | adapters |
-| 7. the rule | domain | `pack(tasks)` puts tasks into lanes of about equal seconds; `LaneError::NoCost` when a task was never measured | domain service, value objects, domain error |
+| 7. the rule | domain | `pack(tasks)` puts tasks into jobs of about equal seconds; `JobError::NoCost` when a task was never measured | domain service, value objects, domain error |
 | 8. the answer | application | `ShardPlan` | read model |
 | 9. the answer leaves | api | `JsonLinePresenter` prints one JSON line and returns exit code 0, or 2 on an error | presenter |
 | tests | testing | `MemoryTaskGraph`, `MemoryCostStore`; `CostStoreContract` passes on `SqliteCostStore` over a temp file and on `MemoryCostStore`; `TaskBuilder` | doubles, contract, builder |
@@ -125,10 +125,10 @@ Python is the fuzzer under `clis/fuzzer` today (`wf fuzzer check-code` checks it
 | value object | equal by value, immutable, valid by construction | struct deriving `Clone, Eq`, `impl ValueObject`, built with `TryFrom` | `ValueObject<T, 'Name'>` (a branded type) built only by `parseX(raw): Result<X, XError>`, or a Zod schema with `.brand()` | `@dataclass(frozen=True)` that checks itself in `__post_init__` | a noun of what it is: `Seconds`, `StageName` |
 | identifier | the typed id of one aggregate; ids of two aggregates cannot be mixed | `struct TaskId(String)`, `impl Identifier` | `Identifier<'Task'>` | `TaskId = NewType("TaskId", str)` | aggregate + `Id`: `TaskId` |
 | entity | equal by identity; belongs to one aggregate | `impl Entity { type Aggregate; type Id; fn id() }` | `Entity<TaskId>` | frozen dataclass with an `id` field | a noun: `Task` |
-| aggregate root | the consistency boundary; the only thing a repository loads and saves; refers to another aggregate by id only | `impl AggregateRoot` (an `Entity` whose aggregate is itself); `Association<A>` for a reference | `AggregateRoot<LaneId>`, changed by pure functions that return a new one; `Association<A>` | frozen dataclass changed with `dataclasses.replace` | a noun: `Lane` |
+| aggregate root | the consistency boundary; the only thing a repository loads and saves; refers to another aggregate by id only | `impl AggregateRoot` (an `Entity` whose aggregate is itself); `Association<A>` for a reference | `AggregateRoot<LaneId>`, changed by pure functions that return a new one; `Association<A>` | frozen dataclass changed with `dataclasses.replace` | a noun: `Job` |
 | domain event | a fact that happened; immutable | `impl DomainEvent` | `DomainEvent<'ShardsPlanned'>` (a `kind` literal) | frozen dataclass | noun + past participle: `ShardsPlanned` |
-| domain error | a broken invariant of one aggregate or value object, never an I/O failure | one enum per aggregate, `impl DomainError` | `DomainError<'NoCost'>`, a union returned in a `Result` | an exception class raised by the domain | aggregate + `Error`; a variant names the rule: `LaneError::NoCost` |
-| factory | builds a valid aggregate when one parse is not enough | `impl Factory { Input, Output, Error, create }` | `Factory<Input, Lane, LaneError>`: `createLane(input)` | `Lane.create(...)` classmethod | `LaneFactory` (Rust), `createLane`, `create_lane` |
+| domain error | a broken invariant of one aggregate or value object, never an I/O failure | one enum per aggregate, `impl DomainError` | `DomainError<'NoCost'>`, a union returned in a `Result` | an exception class raised by the domain | aggregate + `Error`; a variant names the rule: `JobError::NoCost` |
+| factory | builds a valid aggregate when one parse is not enough | `impl Factory { Input, Output, Error, create }` | `Factory<Input, Job, JobError>`: `createJob(input)` | `Job.create(...)` classmethod | `LaneFactory` (Rust), `createJob`, `create_lane` |
 | specification | a business rule over one subject; composes with and, or, not | `impl Specification<T>` | `Specification<T>`, combined with `and(a, b)` | `Callable[[T], bool]` | an adjective: `Measured` (Rust), `isMeasured`, `is_measured` |
 | domain service | a pure function over several values that belongs to none of them | free `pub fn` (no trait) | exported pure function | module-level function | a verb: `pack` |
 
@@ -142,7 +142,7 @@ Python is the fuzzer under `clis/fuzzer` today (`wf fuzzer check-code` checks it
 | handler (use case) | the one use case of one message; the primary port; it can return only the message's answer | `impl Handler<M> for PlanShardsHandler<G, C>` (its ports are generic parameters, never borrowed fields) | `Handler<M>` built by `createPlanShardsHandler(ports)`; in the app a hook `usePlanShards()` calls it | a class with the ports in `__init__` and `__call__(message) -> Output` | message + `Handler`: `PlanShardsHandler`; hook `use` + message |
 | event handler (policy) | reacts to a domain event; the other way a use case starts | `impl EventHandler<E>` | `EventHandler<E>` | a callable class | event + `Policy`: `ShardsPlannedPolicy` |
 | store (TypeScript app only) | client state one or more screens share | none | a zustand store; when it persists, through a storage port that `di/` passes in | none | `use` + noun + `Store`: `useEditorSettingsStore` |
-| repository (driven port) | loads and saves one aggregate, in domain words | `trait LaneRepository: Repository<Lane>` | `type LaneRepository = Repository<Lane>` | `Protocol` | aggregate + `Repository` |
+| repository (driven port) | loads and saves one aggregate, in domain words | `trait JobRepository: Repository<Job>` | `type JobRepository = Repository<Job>` | `Protocol` | aggregate + `Repository` |
 | gateway (driven port) | a request to a system we do not own | a trait in `application/ports/` (`Gateway { Request, Response }` when it is one call) | `Gateway<Request, Response>` or a named port type | `Protocol` | what it provides, no technology: `TaskGraph`, `LeetCodeGateway` |
 | publisher, clock, id generator (driven ports) | hand events on; give the time and new ids so the core never reads them | `EventPublisher<E>`, `Clock`, `IdGenerator<I>` | `EventPublisher<E>`, `Clock`, `IdGenerator<I>` | `Protocol` | `Clock`, `IdGenerator`, noun + `Publisher` |
 | other driven port | anything else the use cases need from outside | a trait in `application/ports/` | a type in `application/ports/` | `Protocol` in `application/ports/` | what it provides, no `Port` suffix: `CostStore`, `CodeRunner` (today `CodeRunnerPort`) |
@@ -354,7 +354,7 @@ Each type is defined by what the package **is**; the third column decides member
 | reading an environment variable or `process.env.EXPO_PUBLIC_*` | `di/` only | config | `PipelineConfig` |
 | context provider, the feature's container, the layout that mounts it | `di/` | module | `LeetCodeContainer`, `LeetCodeLayout` |
 | double, contract test, builder, fake server, fixture | `testing/` | double, contract, builder | `MemoryCostStore`, `CostStoreContract`, `aTask` |
-| unit test | beside the code it tests, in its layer (`__tests__/`, `#[cfg(test)]`) | none | `domain/lanes/__tests__/pack.test.ts` |
+| unit test | beside the code it tests, in its layer (`__tests__/`, `#[cfg(test)]`) | none | `domain/jobs/__tests__/pack.test.ts` |
 | flow test | `api/__tests__/` (TypeScript); the crate's `tests/flow/` (Rust) | none | one flow per route |
 | contract test run | `infrastructure/__tests__/`; the crate's `tests/contract/` | none | `CostStoreContract` over both adapters |
 | e2e case (Lua) | the repo root's `e2e/` folder; not part of a package | test case | `editor-typing.lua` |
@@ -385,7 +385,7 @@ backend/<service>/
 
 ```text
 clis/<crate>/src/
-├─ domain/<capability>/            Task, Lane, Shard, pack(), LaneError
+├─ domain/<capability>/            Task, Job, Shard, pack(), JobError
 ├─ application/<capability>/       PlanShards, ShardPlan, PlanShardsHandler
 ├─ application/ports/              TaskGraph, CostStore, Clock
 ├─ api/<capability>/               CiPlanVerb (ROUTE "ci plan"), JsonLinePresenter, the verb's help text

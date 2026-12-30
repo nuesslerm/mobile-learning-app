@@ -219,11 +219,11 @@ pub(crate) fn list_jobs_of(env: &Env, run: &str) -> Result<Vec<Value>, String> {
             // a matrix job that was skipped before it expanded keeps its template as its name
             let name = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services"));
             if let Some(name) = name {
-                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem, or the lane a whole-name expression falls back to
-                let lane = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
-                let unexpanded = lane.is_some() || name.contains("${{");
-                let name = match (lane, name.split_once("${{")) {
-                    (Some(lane), _) => lane,
+                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem, or the word a whole-name expression falls back to
+                let fallback = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
+                let unexpanded = fallback.is_some() || name.contains("${{");
+                let name = match (fallback, name.split_once("${{")) {
+                    (Some(fallback), _) => fallback,
                     (None, Some((stem, _))) => stem.trim().to_string(),
                     (None, None) => name,
                 };

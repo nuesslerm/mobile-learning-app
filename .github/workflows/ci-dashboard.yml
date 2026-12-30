@@ -82,10 +82,10 @@ jobs:
             > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
           jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
             frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
-      - name: Export the lane snapshot
+      - name: Export the job group snapshot
         run: |
-          wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
-          jq -e '.ok and .schema == "ci-lanes/1" and (.lanes | length > 0)' frontend/ci-dashboard/dist/ci-lanes.v1.json
+          wf ci observatory --out frontend/ci-dashboard/dist/ci-job-groups.v1.json
+          jq -e '.ok and .schema == "ci-job-groups/1" and (.groups | length > 0)' frontend/ci-dashboard/dist/ci-job-groups.v1.json
       - name: Export the latest ledger
         run: |
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }

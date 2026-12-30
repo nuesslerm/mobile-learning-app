@@ -13,7 +13,7 @@ const optional = (key: Nullable, header: string, format: (v: number) => string) 
 
 const columns = [
   column.accessor("job", { header: "Job", cell: ({ getValue }) => <strong>{getValue()}</strong> }),
-  column.accessor("lane", { header: "Lane" }),
+  column.accessor("group", { header: "Group" }),
   column.accessor("secs", { header: "Secs", cell: ({ getValue }) => seconds(getValue()) }),
   column.accessor("setupS", { header: "Setup", cell: ({ getValue }) => seconds(getValue()) }),
   column.accessor("testS", { header: "Tests", cell: ({ getValue }) => seconds(getValue()) }),
@@ -27,16 +27,16 @@ const columns = [
   column.accessor((r) => r.units.length, { id: "units", header: "Units" }),
 ];
 
-export function RunnersTable({ runners, lanes, selected, onSelect }: { runners: Runner[]; lanes: string[]; selected: string | null; onSelect: (job: string) => void }) {
+export function RunnersTable({ runners, groups, selected, onSelect }: { runners: Runner[]; groups: string[]; selected: string | null; onSelect: (job: string) => void }) {
   const [text, setText] = useState("");
-  const [lane, setLane] = useState<string | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
   const [sorting, setSorting] = useState<SortingState>([{ id: "secs", desc: true }]);
   const data = useMemo(() => {
     const needle = text.trim().toLowerCase();
     return runners
-      .filter((r) => (!lane || r.lane === lane) && (!needle || `${r.job} ${r.lane} ${r.runner}`.toLowerCase().includes(needle)))
+      .filter((r) => (!group || r.group === group) && (!needle || `${r.job} ${r.group} ${r.runner}`.toLowerCase().includes(needle)))
       .map((r): Row => ({ ...r, ...runnerSplit(r) }));
-  }, [runners, text, lane]);
+  }, [runners, text, group]);
   const table = useReactTable({ data, columns, state: { sorting }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
   return (
     <section className="panel" aria-label="Every runner">
@@ -44,11 +44,11 @@ export function RunnersTable({ runners, lanes, selected, onSelect }: { runners: 
         <div><h2>Every runner</h2><p>Click a row to inspect that runner above. Setup counts install; tests counts only the test steps.</p></div>
         <input className="filter-box" type="search" placeholder="Filter jobs" aria-label="Filter jobs" value={text} onChange={(e) => setText(e.target.value)} />
       </div>
-      <div className="pill-row" role="group" aria-label="Lanes">
-        <button type="button" className={lane == null ? "pill active" : "pill"} aria-pressed={lane == null} onClick={() => setLane(null)}>All {runners.length}</button>
-        {lanes.map((l) => (
-          <button key={l} type="button" className={lane === l ? "pill active" : "pill"} aria-pressed={lane === l} onClick={() => setLane(lane === l ? null : l)}>
-            {l} {runners.filter((r) => r.lane === l).length}
+      <div className="pill-row" role="group" aria-label="Groups">
+        <button type="button" className={group == null ? "pill active" : "pill"} aria-pressed={group == null} onClick={() => setGroup(null)}>All {runners.length}</button>
+        {groups.map((l) => (
+          <button key={l} type="button" className={group === l ? "pill active" : "pill"} aria-pressed={group === l} onClick={() => setGroup(group === l ? null : l)}>
+            {l} {runners.filter((r) => r.group === l).length}
           </button>
         ))}
       </div>

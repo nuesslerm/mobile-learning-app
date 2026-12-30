@@ -29,7 +29,7 @@ export function Legend({ thresholds }: { thresholds: RunnersDetail["thresholds"]
   );
 }
 
-function LaneHeader({ row }: { row: Extract<WaterfallRow, { kind: "lane" }> }) {
+function GroupHeader({ row }: { row: Extract<WaterfallRow, { kind: "group" }> }) {
   const facts = [
     `${row.runners} runner${row.runners === 1 ? "" : "s"}`,
     `slowest ${seconds(row.slowestS)}`,
@@ -38,8 +38,8 @@ function LaneHeader({ row }: { row: Extract<WaterfallRow, { kind: "lane" }> }) {
     ...(row.ceilingS == null ? [] : [`ceiling ${formatValue(row.ceilingS, "s")}`]),
   ];
   return (
-    <div className="wf-lane">
-      <span className="wf-label"><strong>{row.lane}</strong> <small>{facts.join(" · ")}</small></span>
+    <div className="wf-group">
+      <span className="wf-label"><strong>{row.group}</strong> <small>{facts.join(" · ")}</small></span>
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function RunnerWaterfall({ layout, selected, onSelect }: { layout: Waterf
         <div className="wf-grid" aria-hidden>
           {layout.ticks.map((t) => <i key={t.s} style={{ left: `${t.pct}%` }} />)}
         </div>
-        {layout.rows.map((row) => row.kind === "lane" ? <LaneHeader key={`lane-${row.lane}`} row={row} /> : (
+        {layout.rows.map((row) => row.kind === "group" ? <GroupHeader key={`group-${row.group}`} row={row} /> : (
           <button
             type="button"
             key={row.runner.job}

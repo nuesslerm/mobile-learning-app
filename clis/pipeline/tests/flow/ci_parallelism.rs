@@ -288,7 +288,7 @@ fn recorded(name: &str) -> std::path::PathBuf {
 
 #[test]
 fn given_a_recorded_run_when_the_report_keeps_its_timings_and_then_its_resources_then_each_job_is_one_row_its_steps_carry_the_machine_and_every_reading_is_a_sample() {
-    // Given run 50567644107 as the API listed it (setup, two lane shards named `<lane> i/n`, and a lane skipped before its matrix expanded), and the samples
+    // Given run 50567644107 as the API listed it (setup, two group shards named `<group> i/n`, and a group skipped before its matrix expanded), and the samples
     // of its three jobs: setup and rust-flow 16/29 name their job on the first line, node-checks 1/1 only its runner (a sampler from before the name)
     let read = |name: &str| serde_json::from_str::<Value>(&std::fs::read_to_string(recorded(name)).unwrap()).unwrap();
     let server = served(&[("/repos/o/r/actions/runs/50567644107", read("run.json")), ("/repos/o/r/actions/runs/50567644107/jobs?per_page=100&page=1", read("jobs.json"))]);
@@ -306,7 +306,7 @@ fn given_a_recorded_run_when_the_report_keeps_its_timings_and_then_its_resources
         line(&resources)["joined"],
         json!([{"file": "node-checks-1", "job": "node-checks 1/1", "by": "runner"}, {"file": "rust-flow-16", "job": "rust-flow 16/29", "by": "name"}, {"file": "setup", "job": "setup", "by": "name"}])
     );
-    // And CI_JOB holds one row per job, its kind the lane, the skipped lane under its name and never its expression, the samplers' columns on the API's row
+    // And CI_JOB holds one row per job, its kind the group, the skipped group under its name and never its expression, the samplers' columns on the API's row
     assert_eq!(
         query(&local, "SELECT JOB AS job, KIND AS kind, COUNT(*) AS n, MIN(SHA) AS sha, MAX(SAMPLES) AS samples FROM CI_JOB GROUP BY JOB ORDER BY JOB"),
         json!([

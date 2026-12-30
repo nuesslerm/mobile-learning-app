@@ -55,8 +55,8 @@ Example (the `wf ci plan` slice of the layer migration, as proposed; the names a
 
 ```
 clis/pipeline/src/                  (proposed; first slice of the layer migration)
-├─ domain/lanes/            (new) Task · Lane · Shard · pack() · LaneError
-├─ application/lanes/       (new) PlanShards · ShardPlan · PlanShardsHandler
+├─ domain/jobs/            (new) Task · Job · Shard · pack() · JobError
+├─ application/jobs/       (new) PlanShards · ShardPlan · PlanShardsHandler
 ├─ application/ports/       (new) TaskGraph · CostStore · Clock
 ├─ api/ci_plan/             (moved from infrastructure/ci_plan.rs: argv parsing, the JSON line) CiPlanVerb · JsonLinePresenter
 ├─ infrastructure/ci_plan/  (moved from infrastructure/{ci_plan,shard_weights}.rs: the nx and database reads) NxTaskGraph · SqliteCostStore · CostRowMapper
@@ -299,7 +299,7 @@ At pre-commit a change runs lint and unit tests of the layer it touched, plus th
 
 ### Which ring change triggers which check (TypeScript features)
 
-Nx targets of an in-app feature are scoped by ring, so a change reruns only the checks that can see it. Each ring-scoped target carries a `ring:<name>` tag beside its lane tags (`on:node`, `run:checks` or `run:flow`); a lane is the set of `on:*` and `run:*` tags only, so the ring tag never changes a lane. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says and what `wf check --layout` enforces (`triggers` and `flowPlacement` passes).
+Nx targets of an in-app feature are scoped by ring, so a change reruns only the checks that can see it. Each ring-scoped target carries a `ring:<name>` tag; tags only filter and report, so they never decide where a target runs. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says and what `wf check --layout` enforces (`triggers` and `flowPlacement` passes).
 
 | Change in | lint | unit (`test:unit:<ring>`) | flow (`test:flow:<ring>`) | e2e (browser, Android, iOS) | typecheck |
 | --- | --- | --- | --- | --- | --- |
@@ -313,9 +313,9 @@ Nx targets of an in-app feature are scoped by ring, so a change reruns only the 
 
 What each unit target reads: `domain` reads domain; `data` reads data, domain, testing; `state` reads state, domain; `ui` reads ui, state, domain; `di` reads di, data, state, domain; `routes` reads routes, ui, di. A flow target reads outer rings only (ui, di, routes, and the doubles in `testing/`), never domain, data or state. The e2e targets read the feature through the named input `outerRings`, which each feature project defines as its production files minus its inner rings. Every target keeps `^production`, `^outerRings` or `^native` for dependency packages, so a library change still triggers it. `check:imports` reads every ring, and the typecheck (the app's `tsc`, a package feature's own) stays unsplit because types cross rings.
 
-A `*.flow.test.*` file in an inner ring is a `flowPlacement` finding. Put rendering flows under `ui/` and keep pure tests under their own ring with the `*.test.*` suffix. Nx infers feature flow targets from the architecture manifest and test paths. It names each target `test:flow:<ring>[:<subfeature>][:<capability>]` and adds `ring:`, `package:`, and `language:typescript` tags alongside the lane tags. A feature with its own Vitest flow config gets one target per skin package in `devDependencies`, with the skin as the final target segment. Each file has one module owner per skin and the target declares its own report output. The checks reject hand-authored feature flow targets.
+A `*.flow.test.*` file in an inner ring is a `flowPlacement` finding. Put rendering flows under `ui/` and keep pure tests under their own ring with the `*.test.*` suffix. Nx infers feature flow targets from the architecture manifest and test paths. It names each target `test:flow:<ring>[:<subfeature>][:<capability>]` and adds `ring:`, `package:`, and `language:typescript` tags. A feature with its own Vitest flow config gets one target per skin package in `devDependencies`, with the skin as the final target segment. Each file has one module owner per skin and the target declares its own report output. The checks reject hand-authored feature flow targets.
 
-App-level flows live in `tests/flow/<layer>/<capability>/`. The app runs every root flow on Tamagui. For each other skin, Nx reads the skin package's public exports and uses Vitest's dependency selector to find the affected app and feature flows. Every selected file belongs to one target per skin. The pinned lane plan uses those target IDs directly.
+App-level flows live in `tests/flow/<layer>/<capability>/`. The app runs every root flow on Tamagui. For each other skin, Nx reads the skin package's public exports and uses Vitest's dependency selector to find the affected app and feature flows. Every selected file belongs to one target per skin. The CI plan uses those target IDs directly.
 
 ## Which rings still lack their tests, and the check that holds the line
 

@@ -33,7 +33,7 @@ it("Given the recorded run 50445268937, when its runner file is read, then every
   const detail = await readRunners("50445268937", signal);
 
   expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/ci\/runners\/50445268937\.json$/), { signal, cache: "no-cache" });
-  expect(detail.runners.find((r) => r.job === "rust-flow 16/29")).toMatchObject({ lane: "rust-flow", shard: 16, of: 29, cores: 4 });
+  expect(detail.runners.find((r) => r.job === "rust-flow 16/29")).toMatchObject({ group: "rust-flow", shard: 16, of: 29, cores: 4 });
   expect(detail.runners.filter((r) => r.samples).every((r) => r.samples!.cpu.length === r.samples!.t.length)).toBe(true);
   const groups = groupBudgets(detail.budgets);
   expect(groups.attention.length + groups.within.length + groups.unmeasured.length).toBe(detail.budgets.length);
@@ -41,14 +41,14 @@ it("Given the recorded run 50445268937, when its runner file is read, then every
 });
 
 it("Given a document of another schema or a path-like id, when read, then the runner file is refused", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true, schema: "ci-runners/2", runners: [] })));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true, schema: "ci-runners/1", runners: [] })));
   const { signal } = new AbortController();
 
-  await expect(readRunners("50445268937", signal)).rejects.toThrow("ci-runners/1");
+  await expect(readRunners("50445268937", signal)).rejects.toThrow("ci-runners/2");
   await expect(readRunners("../metrics.v1", signal)).rejects.toThrow("not a run id");
 });
 
-it("Given the golden output of `wf ci db runners`, when the index and every run file are read, then each parses with its budgets, lanes, tasks and samples", async () => {
+it("Given the golden output of `wf ci db runners`, when the index and every run file are read, then each parses with its budgets, groups, tasks and samples", async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(readFileSync(join(golden, url.split("/").at(-1)!), "utf8"))));
   const { signal } = new AbortController();
 
@@ -63,7 +63,7 @@ it("Given the golden output of `wf ci db runners`, when the index and every run 
     expect(detail.runners.filter((r) => r.samples).every((r) => r.samples!.cpu.length === r.samples!.t.length)).toBe(true);
   }
   const [newer, older] = details as [RunnersDetail, RunnersDetail];
-  expect(newer.runners.find((r) => r.job === "rust-flow 1/2")!.tasks.map((t) => t.name)).toEqual(["crate-pipeline:cargo-flow-ci_runners"]);
-  expect(newer.lanes.find((l) => l.lane === "rust-flow")).toMatchObject({ ceilingS: 600, slowestS: 155, previousSlowestS: 125 });
+  expect(newer.runners.find((r) => r.job === "tests 1/2")!.tasks.map((t) => t.name)).toEqual(["crate-pipeline:cargo-flow-ci_runners"]);
+  expect(newer.groups.find((l) => l.group === "tests")).toMatchObject({ ceilingS: 600, slowestS: 155, previousSlowestS: 125 });
   expect(older.budgets.every((b) => b.previous === null)).toBe(true);
 });

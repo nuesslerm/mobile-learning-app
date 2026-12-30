@@ -52,8 +52,8 @@ export type Budget = {
   verdict: Verdict;
 };
 
-export type LaneStat = {
-  lane: string;
+export type GroupStat = {
+  group: string;
   shards: number;
   targetS: number;
   ceilingS: number;
@@ -98,7 +98,7 @@ export type Samples = {
 
 export type Runner = {
   job: string;
-  lane: string;
+  group: string;
   shard: number | null;
   of: number | null;
   runner: string;
@@ -131,7 +131,7 @@ export type RunnersDetail = {
   run: RunTotals;
   thresholds: Thresholds;
   budgets: Budget[];
-  lanes: LaneStat[];
+  groups: GroupStat[];
   runners: Runner[];
 };
 
@@ -195,7 +195,7 @@ function parseSamples(v: unknown): Samples | null {
 function parseRunner(r: Raw): Runner {
   const startedAt = num(r.startedAt) ?? 0;
   return {
-    job: String(r.job ?? ""), lane: String(r.lane ?? ""), shard: num(r.shard), of: num(r.of), runner: String(r.runner ?? ""),
+    job: String(r.job ?? ""), group: String(r.group ?? ""), shard: num(r.shard), of: num(r.of), runner: String(r.runner ?? ""),
     conclusion: str(r.conclusion), queuedS: num(r.queuedS), startedAt, endedAt: num(r.endedAt) ?? startedAt + (num(r.secs) ?? 0),
     secs: num(r.secs) ?? 0, cores: num(r.cores), cpuAvg: num(r.cpuAvg), cpuP95: num(r.cpuP95), iowaitAvg: num(r.iowaitAvg),
     memPeakMb: num(r.memPeakMb), memTotalMb: num(r.memTotalMb), swapPeakMb: num(r.swapPeakMb), load1Max: num(r.load1Max),
@@ -213,7 +213,7 @@ function parseRunner(r: Raw): Runner {
 
 export function parseRunners(raw: unknown): RunnersDetail {
   const doc = record(raw);
-  if (doc.ok !== true || doc.schema !== "ci-runners/1" || !Array.isArray(doc.runners)) throw new Error("the runner file is not a ci-runners/1 document");
+  if (doc.ok !== true || doc.schema !== "ci-runners/2" || !Array.isArray(doc.runners)) throw new Error("the runner file is not a ci-runners/2 document");
   const run = record(doc.run);
   const t = record(doc.thresholds);
   const total = (key: string) => num(run[key]) ?? 0;
@@ -233,8 +233,8 @@ export function parseRunners(raw: unknown): RunnersDetail {
       unit: oneOf(b.unit, ["s", "%", "MB"] as const, "s"), value: num(b.value), previous: num(b.previous), limit: num(b.limit),
       better: b.better === "higher" ? "higher" : "lower", verdict: oneOf(b.verdict, ["within", "over", "no-data"] as const, "no-data"),
     })),
-    lanes: list(doc.lanes).map((l): LaneStat => ({
-      lane: String(l.lane ?? ""), shards: num(l.shards) ?? 1, targetS: num(l.targetS) ?? 300, ceilingS: num(l.ceilingS) ?? 300,
+    groups: list(doc.groups).map((l): GroupStat => ({
+      group: String(l.group ?? ""), shards: num(l.shards) ?? 1, targetS: num(l.targetS) ?? 300, ceilingS: num(l.ceilingS) ?? 300,
       slowestJob: String(l.slowestJob ?? ""), slowestS: num(l.slowestS) ?? 0, previousSlowestS: num(l.previousSlowestS),
       runnerS: num(l.runnerS) ?? 0, setupS: num(l.setupS) ?? 0, testS: num(l.testS) ?? 0, idleS: num(l.idleS) ?? 0,
       saturatedS: num(l.saturatedS) ?? 0, cpuAvg: num(l.cpuAvg), memPeakMb: num(l.memPeakMb),
@@ -360,7 +360,7 @@ export function timeTicks(spanS: number, target = 8): Tick[] {
 
 export type Segment = { phase: Phase; name: string; left: number; width: number; secs: number };
 export type WaterfallRow =
-  | { kind: "lane"; lane: string; runners: number; slowestS: number; targetS: number | null; ceilingS: number | null; previousSlowestS: number | null }
+  | { kind: "group"; group: string; runners: number; slowestS: number; targetS: number | null; ceilingS: number | null; previousSlowestS: number | null }
   | { kind: "runner"; runner: Runner; left: number; width: number; segments: Segment[]; cells: Cell[] };
 export type Waterfall = { spanS: number; ticks: Tick[]; rows: WaterfallRow[] };
 
@@ -369,21 +369,21 @@ export type AxisStart = "run" | "first-job";
 const clip = <T extends { left: number; width: number }>(items: T[]): T[] =>
   items.filter((i) => i.left + i.width > 0).map((i) => (i.left < 0 ? { ...i, left: 0, width: i.width + i.left } : i));
 
-/** One header row per lane in order of its first start, then its runners by shard; `first-job` drops the wait before the first runner started. */
+/** One header row per group in order of its first start, then its runners by shard; `first-job` drops the wait before the first runner started. */
 export function waterfall(detail: RunnersDetail, from: AxisStart = "run"): Waterfall {
   const origin = from === "run" || !detail.runners.length ? detail.run.startedAt : Math.min(...detail.runners.map((r) => r.startedAt));
   const ends = detail.runners.map((r) => r.endedAt);
   const wall = from === "run" ? detail.run.wallS ?? 0 : 0;
   const spanS = Math.max(wall, ...ends.map((e) => e - origin), 1);
   const pct = (at: number) => ((at - origin) * 100) / spanS;
-  const lanes = new Map<string, Runner[]>();
+  const groups = new Map<string, Runner[]>();
   const firstStart = (r: Runner) => r.startedAt - (r.queuedS ?? 0);
-  for (const r of [...detail.runners].sort((a, b) => firstStart(a) - firstStart(b))) lanes.set(r.lane, [...(lanes.get(r.lane) ?? []), r]);
+  for (const r of [...detail.runners].sort((a, b) => firstStart(a) - firstStart(b))) groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
   const rows: WaterfallRow[] = [];
-  for (const [lane, runners] of lanes) {
-    const stat = detail.lanes.find((l) => l.lane === lane);
+  for (const [group, runners] of groups) {
+    const stat = detail.groups.find((l) => l.group === group);
     rows.push({
-      kind: "lane", lane, runners: runners.length, slowestS: Math.max(...runners.map((r) => r.secs)),
+      kind: "group", group, runners: runners.length, slowestS: Math.max(...runners.map((r) => r.secs)),
       targetS: stat?.targetS ?? null, ceilingS: stat?.ceilingS ?? null, previousSlowestS: stat?.previousSlowestS ?? null,
     });
     for (const runner of [...runners].sort((a, b) => (a.shard ?? 0) - (b.shard ?? 0) || a.job.localeCompare(b.job))) {
@@ -425,4 +425,4 @@ export function sampleSeries(runner: Runner, column: keyof Omit<Samples, "t0" | 
   return s.t.map((offset, i) => [s.t0 + offset - runner.startedAt, s[column][i] ?? null]);
 }
 
-export const lanesOf = (detail: RunnersDetail): string[] => [...new Set(detail.runners.map((r) => r.lane))];
+export const groupsOf = (detail: RunnersDetail): string[] => [...new Set(detail.runners.map((r) => r.group))];

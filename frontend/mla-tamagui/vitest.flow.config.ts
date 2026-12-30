@@ -1,6 +1,6 @@
 // Screen-level flow tests (`{src,tests}/**/*.flow.test.{ts,tsx}`): whole
 // screens rendered through react-native-web in jsdom by @lib/flow-test-harness.
-// Run through the node-flow lane or select cases directly with `wf flow run`.
+// Run with `wf run mla-tamagui test`, or select cases directly with `wf flow run`.
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 

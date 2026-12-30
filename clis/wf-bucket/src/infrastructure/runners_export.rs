@@ -1,7 +1,7 @@
 //! `wf ci db runners`: the Runners page's files from a CI database file. The newest runs that kept sampler readings are read through `RunnerReport`,
 //! `runners_page` turns them into documents, and each `<run>.json` is written before `index.json`, every file replaced atomically.
 use super::ledger_store;
-use crate::domain::runners_page::{self, LaneLimit, RunRows, Thresholds};
+use crate::domain::runners_page::{self, GroupLimit, RunRows, Thresholds};
 use ci_store::application::ports::StoreError;
 use ci_store::application::ports_runners::RunnerRows;
 use ci_store::application::store::CiStore;
@@ -14,7 +14,7 @@ pub struct Options<'a> {
     pub runs: usize,
     pub generated_at: i64,
     pub thresholds: Thresholds,
-    pub limit_of: &'a dyn Fn(&str) -> LaneLimit,
+    pub limit_of: &'a dyn Fn(&str) -> GroupLimit,
     /// The subject line of a commit, empty when it cannot be found.
     pub title_of: &'a dyn Fn(&str) -> String,
 }
@@ -83,10 +83,10 @@ mod tests {
     const THRESHOLDS: Thresholds = Thresholds { idle_cpu_pct: 25.0, saturated_cpu_pct: 90.0, saturated_psi_pct: 20.0, sample_s: 5 };
     const GENERATED_AT: i64 = 1_797_800_000;
 
-    fn limits(lane: &str) -> LaneLimit {
-        match lane {
-            "rust-flow" => LaneLimit { target_s: 300, ceiling_s: 600 },
-            _ => LaneLimit { target_s: 300, ceiling_s: 300 },
+    fn limits(group: &str) -> GroupLimit {
+        match group {
+            "tests" => GroupLimit { target_s: 300, ceiling_s: 600 },
+            _ => GroupLimit { target_s: 300, ceiling_s: 300 },
         }
     }
 
@@ -112,7 +112,7 @@ mod tests {
     fn cpu_at(step: &str, i: i64) -> (f64, f64) {
         let wobble = (i * 7 % 11) as f64;
         match step {
-            "rust-flow" | "node-checks" => (88.0 + wobble, 12.0 + wobble * 2.0),
+            "tests" | "browser" => (88.0 + wobble, 12.0 + wobble * 2.0),
             "Run ./.github/actions/setup-job" | "Run ./.github/actions/install-test-deps" | "pnpm install, beside runner preparation" => (10.0 + wobble, 1.5),
             _ => (40.0 + wobble, 4.0),
         }
@@ -148,7 +148,7 @@ mod tests {
             .enumerate()
             .map(|(i, (name, from, to))| {
                 let inside: Vec<&CiSample> = samples.iter().filter(|s| at(*from) <= s.t && s.t < at(*to)).collect();
-                let failed = *name == "node-checks" && shape.conclusion == "failure";
+                let failed = *name == "browser" && shape.conclusion == "failure";
                 CiStep {
                     run_id: run.into(), job: shape.name.into(), step_no: i as i64 + 1, step: Some(name.to_string()), started: Some(at(*from)), completed: Some(at(*to)), duration_s: Some((to - from) as f64),
                     conclusion: Some(if failed { "failure" } else { "success" }.into()), idle_s: level(at(*from), at(*to), &idle), saturated_s: level(at(*from), at(*to), &saturated),
@@ -173,21 +173,21 @@ mod tests {
         Built { job, steps, samples }
     }
 
-    fn lane_steps(lane: &'static str, test: (i64, i64)) -> Vec<(&'static str, i64, i64)> {
+    fn test_steps(test: (i64, i64)) -> Vec<(&'static str, i64, i64)> {
         vec![
             ("Set up job", 0, 2),
             ("Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262", 2, 7),
             ("Run ./.github/actions/setup-job", 7, 40),
             ("Run ./.github/actions/install-test-deps", 40, 55),
-            (lane, test.0, test.1),
+            ("Run the targets of this job", test.0, test.1),
             ("Run ./.github/actions/hosted-stats", test.1, test.1 + 2),
             ("Post Run ./.github/actions/install-test-deps", test.1 + 2, test.1 + 3),
             ("Complete job", test.1 + 3, test.1 + 3),
         ]
     }
 
-    /// One push's run and its readings: the setup job, two rust-flow shards, node-checks, a skipped browser lane and the gate; `slow` makes the second shard slower
-    /// and node-checks fail.
+    /// One push's run and its readings: the setup job, two test jobs, a browser job, a skipped android job and the gate; `slow` makes the second shard slower
+    /// and browser fail.
     fn run_rows(run: &str, sha: &str, base: i64, slow: bool) -> (CiReport, Vec<CiSample>) {
         let shard_two = if slow { 150 } else { 110 };
         let shapes = [
@@ -199,18 +199,18 @@ mod tests {
                     ("Run pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1", 9, 10),
                     ("pnpm install, beside runner preparation", 10, 25),
                     ("Run ./.github/actions/setup-job", 25, 45),
-                    ("The affected lanes, the test plan and the shards per lane", 45, 75),
+                    ("The targets without an earlier pass, grouped into jobs", 45, 75),
                     ("Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262", 75, 76),
                     ("Complete job", 76, 76),
                 ],
             },
-            Shape { name: "rust-flow 1/2", queued: 3, start: base + 123, secs: 125, conclusion: "success", sampled: true, steps: lane_steps("rust-flow", (55, 120)) },
-            Shape { name: "rust-flow 2/2", queued: 2, start: base + 122, secs: shard_two + 5, conclusion: "success", sampled: true, steps: lane_steps("rust-flow", (55, shard_two)) },
+            Shape { name: "tests 1/2", queued: 3, start: base + 123, secs: 125, conclusion: "success", sampled: true, steps: test_steps((55, 120)) },
+            Shape { name: "tests 2/2", queued: 2, start: base + 122, secs: shard_two + 5, conclusion: "success", sampled: true, steps: test_steps((55, shard_two)) },
             Shape {
-                name: "node-checks 1/1", queued: 3, start: base + 123, secs: 100, conclusion: if slow { "failure" } else { "success" }, sampled: true,
-                steps: lane_steps("node-checks", (55, 95)),
+                name: "browser 1/1", queued: 3, start: base + 123, secs: 100, conclusion: if slow { "failure" } else { "success" }, sampled: true,
+                steps: test_steps((55, 95)),
             },
-            Shape { name: "browser 1/1", queued: 0, start: base + 120, secs: 0, conclusion: "skipped", sampled: false, steps: vec![] },
+            Shape { name: "android 1/1", queued: 0, start: base + 120, secs: 0, conclusion: "skipped", sampled: false, steps: vec![] },
             Shape {
                 name: "ci-gate", queued: 12, start: base + 300, secs: 4, conclusion: if slow { "failure" } else { "success" }, sampled: false,
                 steps: vec![("Set up job", 0, 1), ("Fail when any job failed or was cancelled", 1, 3), ("Complete job", 3, 4)],
@@ -219,7 +219,7 @@ mod tests {
         let jobs: Vec<Built> = shapes.iter().map(|s| built(run, sha, s)).collect();
         let ms = |s: i64| s * 1000;
         let unit = |job: &str, name: &str, from: i64, to: i64, outcome: &str| CiUnit {
-            run_id: run.into(), job: job.into(), stage: "rust-flow".into(), unit: name.into(), started_ms: ms(from), ended_ms: Some(ms(to)), ms: Some(if outcome == "hit" { 0 } else { ms(to - from) }), outcome: outcome.into(),
+            run_id: run.into(), job: job.into(), stage: "tests".into(), unit: name.into(), started_ms: ms(from), ended_ms: Some(ms(to)), ms: Some(if outcome == "hit" { 0 } else { ms(to - from) }), outcome: outcome.into(),
         };
         let task = |job: &str, name: &str, from: i64, to: i64, outcome: &str, shard: Option<&str>| CiTask {
             run_id: run.into(), area: String::new(), task: name.into(), hash: format!("h-{name}"), sha: sha.into(), ts: ms(to), job: job.into(), outcome: outcome.into(), ms: ms(to - from), passed: 1,
@@ -232,15 +232,15 @@ mod tests {
             steps: jobs.iter().flat_map(|b| b.steps.clone()).collect(),
             units: vec![
                 unit("setup", "crate-proc-macro2", base + 90, base + 110, "ran"),
-                unit("rust-flow 1/2", "crate-pipeline/ci_runners", one + 56, one + 118, "ran"),
-                unit("rust-flow 2/2", "crate-wf-bucket/flow", two + 56, two + shard_two - 2, "ran"),
-                unit("node-checks 1/1", "@tooling/ci-dashboard", node + 56, node + 94, "hit"),
+                unit("tests 1/2", "crate-pipeline/ci_runners", one + 56, one + 118, "ran"),
+                unit("tests 2/2", "crate-wf-bucket/flow", two + 56, two + shard_two - 2, "ran"),
+                unit("browser 1/1", "@tooling/ci-dashboard", node + 56, node + 94, "hit"),
             ],
             tasks: vec![
-                task("rust-flow", "crate-pipeline:cargo-flow-ci_runners", one + 58, one + 118, "ran", Some("rust-flow 1/2")),
-                task("rust-flow", "crate-wf-bucket:cargo-flow", two + 58, two + shard_two - 2, "ran", None),
-                task("node-checks", "@tooling/ci-dashboard:lint", node + 60, node + 61, "hit", None),
-                task("node-checks", "@tooling/ci-dashboard:test:unit", node + 61, node + 62, "hit", None),
+                task("tests", "crate-pipeline:cargo-flow-ci_runners", one + 58, one + 118, "ran", Some("tests 1/2")),
+                task("tests", "crate-wf-bucket:cargo-flow", two + 58, two + shard_two - 2, "ran", None),
+                task("browser", "@tooling/ci-dashboard:lint", node + 60, node + 61, "hit", None),
+                task("browser", "@tooling/ci-dashboard:test:unit", node + 61, node + 62, "hit", None),
             ],
             ..CiReport::default()
         };

@@ -218,7 +218,7 @@ mod tests {
             feature.flow_files.insert(target.into(), vec![path.into()]);
         }
 
-        // When the editor test changes, Then only its owner enters the flow lane.
+        // When the editor test changes, Then only its owner enters the flow tests.
         let projects = [feature];
         let tasks = select(Some(&[changed.into()]), &[], &projects);
         assert_eq!(tasks.iter().filter(|task| task.script == "test:flow").map(|task| task.target).collect::<Vec<_>>(), ["test:flow:ui:editor"]);

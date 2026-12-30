@@ -12,7 +12,7 @@ Local `wf` cache commands default to the same blob drivers. To select Azure Blob
 
 Setup downloads a checksum-pinned cache bootstrap. Nx restores `wf` and one executable for each package named by the external dispatch table. On a miss, the affected executable builds through blob-backed sccache. `wf check --build-cache` gates planning and publication of the `clis` artifact that downstream jobs consume. GitHub Actions caches the pnpm store and Cargo registry downloads under exact keys. Nx stores the declared Web, EAS and Vite outputs and stages the two RCA executables as separate build artifacts.
 
-The manual deployment-verification lane restores or prepares a probe executable for each crate with `tests/deployed_verification.rs`. `wf` runs the executable against the live service on every invocation, using the expected revision for the service that owns the crate. Only the executable is an Nx cache entry.
+`wf test deployed` restores or prepares a probe executable for each crate with `tests/deployed_verification.rs`. `wf` runs the executable against the live service on every invocation, using the expected revision for the service that owns the crate. Only the executable is an Nx cache entry.
 
 `wf ci cost` reports blob observations separately from billed totals and estimates. Its separate placement snapshot reserves unknown free allowances; assumptions are not billing evidence. Setup collects one placement snapshot before compilation, then passes that unchanged snapshot beside the tools to every downstream job.
 
@@ -154,7 +154,7 @@ The hosted core, integration, CLI, browser, Android, and iOS E2E jobs on `dev` a
 
 Local pnpm uses the disk store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI restores the store before the frozen install. Cargo restores `registry/index` and `registry/cache` using a key derived from tracked lockfiles, Cargo configuration, toolchain and the public registry revision. Setup fetches all tracked Cargo lockfiles before saving a cold key. Rust compiler results use blob-backed sccache. Setup uploads this run’s CLI binaries as the `clis` artifact.
 
-Nx derives app-runtime TypeScript flow targets from each feature's architecture layers and capabilities. Each module declares its own test files and report directory, which the blob cache restores with the task result. The lane planner reads the task graph's tags and dependencies.
+Nx derives app-runtime TypeScript flow targets from each feature's architecture layers and capabilities. Each module declares its own test files and report directory, which the blob cache restores with the task result. CI plans each target by its input hash.
 
 ## The tenancy cap
 

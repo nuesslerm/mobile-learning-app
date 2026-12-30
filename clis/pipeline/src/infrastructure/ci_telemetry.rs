@@ -119,11 +119,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
             continue;
         }
         let name = text(j, "name");
-        let key = crate::infrastructure::ci_timings::group_of(&crate::infrastructure::ci_timings::stage_name(&name), &crate::infrastructure::ci_timings::shard_of(&name));
-        t.waits.push(match key {
-            Some(key) => format!("{} queued {}; its concurrency group is `{key}`, so it waits while the same shard with identical inputs of another run holds it", cell(&name), span(queued)),
-            None => format!("{} waited {} for a runner", cell(&name), span(queued)),
-        });
+        t.waits.push(format!("{} waited {} for a runner", cell(&name), span(queued)));
     }
     let mut start = None;
     let mut spans: Vec<wf_bucket::ci_db::UnitSpan> = Vec::new();

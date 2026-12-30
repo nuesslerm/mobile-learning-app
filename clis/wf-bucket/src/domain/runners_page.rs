@@ -1,4 +1,4 @@
-//! The documents the CI Observatory's Runners page reads (`ci/runners/index.json`, schema `ci-runners-index/1`, and `ci/runners/<run>.json`, `ci-runners/1`;
+//! The documents the CI Observatory's Runners page reads (`ci/runners/index.json`, schema `ci-runners-index/1`, and `ci/runners/<run>.json`, `ci-runners/2`;
 //! the parser is `frontend/ci-dashboard/src/core/runners.ts`): one run's jobs, steps, units, Nx tasks and sampler readings turned into runners with their
 //! phases and the run's budgets against the run exported before it. Pure: the adapter reads the rows through `RunnerReport` and writes the files.
 use super::job_name;
@@ -8,7 +8,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 
 pub const INDEX_SCHEMA: &str = "ci-runners-index/1";
-pub const RUN_SCHEMA: &str = "ci-runners/1";
+pub const RUN_SCHEMA: &str = "ci-runners/2";
 
 const WALL_S: f64 = 900.0;
 const QUEUE_S: f64 = 120.0;
@@ -27,9 +27,9 @@ pub struct Thresholds {
     pub sample_s: i64,
 }
 
-/// The seconds a lane's slowest shard should stay under, and the most it may take.
+/// The seconds a group's slowest shard should stay under, and the most it may take.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LaneLimit {
+pub struct GroupLimit {
     pub target_s: i64,
     pub ceiling_s: i64,
 }
@@ -111,7 +111,7 @@ pub struct RunDocument {
     pub run: RunTotals,
     pub thresholds: Thresholds,
     pub budgets: Vec<Budget>,
-    pub lanes: Vec<LaneStat>,
+    pub groups: Vec<GroupStat>,
     pub runners: Vec<Runner>,
 }
 
@@ -150,8 +150,8 @@ pub struct Budget {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LaneStat {
-    pub lane: String,
+pub struct GroupStat {
+    pub group: String,
     pub shards: i64,
     pub target_s: i64,
     pub ceiling_s: i64,
@@ -171,7 +171,7 @@ pub struct LaneStat {
 #[serde(rename_all = "camelCase")]
 pub struct Runner {
     pub job: String,
-    pub lane: String,
+    pub group: String,
     pub shard: Option<i64>,
     pub of: Option<i64>,
     pub runner: String,
@@ -256,15 +256,15 @@ pub struct Export {
     pub runs: Vec<RunDocument>,
 }
 
-/// What a step is for: runner start and stop, the setup and install actions, the lane's own test step, or the rest.
-pub fn phase(step: &str, lane: &str) -> Phase {
+/// What a step is for: runner start and stop, the setup and install actions, the step that runs the tests, or the rest.
+pub fn phase(step: &str) -> Phase {
     if step.starts_with("Post ") || step == "Complete job" {
         Phase::Post
     } else if step.contains("install-test-deps") || step.starts_with("pnpm install") {
         Phase::Install
     } else if step == "Set up job" || step.starts_with("Run actions/") || step.starts_with("Run ./.github/actions/") {
         Phase::Setup
-    } else if step == lane || step == "Run the e2e tests" {
+    } else if matches!(step, "Run the targets of this job" | "Run the e2e tests") {
         Phase::Tests
     } else {
         Phase::Other
@@ -288,7 +288,7 @@ fn same_job(a: &str, b: &str) -> bool {
     job_name::job_name(a) == job_name::job_name(b)
 }
 
-/// A shard job's place in its lane: `rust-flow 16/29` is 16 of 29.
+/// A shard job's place in its group: `tests 16/29` is 16 of 29.
 fn shard_of(job: &str) -> Option<(i64, i64)> {
     let (_, params) = job_name::split(job);
     let (n, of) = params?.split_once('/')?;
@@ -311,11 +311,11 @@ struct Built {
     test_cpu: Vec<f64>,
 }
 
-fn step_of(step: &CiStep, lane: &str) -> Step {
+fn step_of(step: &CiStep) -> Step {
     let name = step.step.clone().unwrap_or_default();
     Step {
         no: step.step_no,
-        phase: phase(&name, lane),
+        phase: phase(&name),
         name,
         started_at: step.started,
         ended_at: step.completed,
@@ -348,8 +348,8 @@ fn unit_of(unit: &CiUnit) -> UnitSpan {
 }
 
 fn build(job: &CiJob, started: i64, rows: &RunnerRows, thresholds: &Thresholds) -> Built {
-    let lane = job_name::stage(&job.job).to_string();
-    let mut steps: Vec<Step> = rows.steps.iter().filter(|s| same_job(&s.job, &job.job)).map(|s| step_of(s, &lane)).collect();
+    let group = job_name::stage(&job.job).to_string();
+    let mut steps: Vec<Step> = rows.steps.iter().filter(|s| same_job(&s.job, &job.job)).map(step_of).collect();
     let mut seconds = PhaseSeconds::default();
     for step in &steps {
         let (Some(from), Some(to)) = (step.started_at, step.ended_at) else { continue };
@@ -376,7 +376,7 @@ fn build(job: &CiJob, started: i64, rows: &RunnerRows, thresholds: &Thresholds) 
     let shard = shard_of(&job.job);
     let runner = Runner {
         job: job.job.clone(),
-        lane,
+        group,
         shard: shard.map(|s| s.0),
         of: shard.map(|s| s.1),
         runner: job.runner.clone().unwrap_or_default(),
@@ -406,15 +406,15 @@ fn build(job: &CiJob, started: i64, rows: &RunnerRows, thresholds: &Thresholds) 
     Built { runner, seconds, sampled_s, test_cpu }
 }
 
-/// The runner a task ran on: the shard job it names, else the one runner of its lane whose unit ended with it, else whose unit was running when it ended.
+/// The runner a task ran on: the shard job it names, else the one runner of its group whose unit ended with it, else whose unit was running when it ended.
 fn owner(task: &CiTask, runners: &[Built]) -> Option<usize> {
     if let Some(at) = task.shard.as_deref().and_then(|shard| runners.iter().position(|b| same_job(&b.runner.job, shard))) {
         return Some(at);
     }
     let end = task.ended_ms?;
-    let lane = job_name::stage(&task.job);
-    let in_lane: Vec<usize> = (0..runners.len()).filter(|i| runners[*i].runner.lane == lane).collect();
-    let candidates = if in_lane.is_empty() { (0..runners.len()).collect() } else { in_lane };
+    let group = job_name::stage(&task.job);
+    let in_group: Vec<usize> = (0..runners.len()).filter(|i| runners[*i].runner.group == group).collect();
+    let candidates = if in_group.is_empty() { (0..runners.len()).collect() } else { in_group };
     let only = |hit: &dyn Fn(&UnitSpan) -> bool| {
         let found: Vec<usize> = candidates.iter().copied().filter(|i| runners[*i].runner.units.iter().any(hit)).collect();
         (found.len() == 1).then(|| found[0])
@@ -444,20 +444,20 @@ fn conclusion_of(runners: &[Built]) -> Option<String> {
     }
 }
 
-fn lanes_of(runners: &[Built], limit_of: &dyn Fn(&str) -> LaneLimit) -> Vec<LaneStat> {
-    let mut by_lane: BTreeMap<&str, Vec<&Built>> = BTreeMap::new();
+fn groups_of(runners: &[Built], limit_of: &dyn Fn(&str) -> GroupLimit) -> Vec<GroupStat> {
+    let mut by_group: BTreeMap<&str, Vec<&Built>> = BTreeMap::new();
     for b in runners.iter().filter(|b| b.runner.shard.is_some()) {
-        by_lane.entry(b.runner.lane.as_str()).or_default().push(b);
+        by_group.entry(b.runner.group.as_str()).or_default().push(b);
     }
-    by_lane
+    by_group
         .into_iter()
-        .map(|(lane, list)| {
+        .map(|(group, list)| {
             let slowest = list.iter().fold(list[0], |worst, b| if b.runner.secs > worst.runner.secs { b } else { worst });
             let weighted: Vec<(f64, f64)> = list.iter().filter_map(|b| Some((b.runner.cpu_avg?, b.runner.secs as f64))).collect();
             let weight: f64 = weighted.iter().map(|w| w.1).sum();
-            let limit = limit_of(lane);
-            LaneStat {
-                lane: lane.to_string(),
+            let limit = limit_of(group);
+            GroupStat {
+                group: group.to_string(),
                 shards: list.iter().filter_map(|b| b.runner.of).max().unwrap_or(0).max(list.len() as i64),
                 target_s: limit.target_s,
                 ceiling_s: limit.ceiling_s,
@@ -476,7 +476,7 @@ fn lanes_of(runners: &[Built], limit_of: &dyn Fn(&str) -> LaneLimit) -> Vec<Lane
         .collect()
 }
 
-fn budgets_of(runners: &[Built], lanes: &[LaneStat], totals: &RunTotals, thresholds: &Thresholds) -> Vec<Budget> {
+fn budgets_of(runners: &[Built], groups: &[GroupStat], totals: &RunTotals, thresholds: &Thresholds) -> Vec<Budget> {
     let sampled: Vec<&Built> = runners.iter().filter(|b| b.runner.samples.is_some()).collect();
     let sampled_s: f64 = sampled.iter().map(|b| b.sampled_s).sum();
     let idle_s: f64 = sampled.iter().filter_map(|b| b.runner.idle_s).sum();
@@ -505,15 +505,15 @@ fn budgets_of(runners: &[Built], lanes: &[LaneStat], totals: &RunTotals, thresho
         ),
         budget("mem-peak", "Memory peak", "The most memory any one runner used.".into(), Unit::Megabytes, runners.iter().filter_map(|b| b.runner.mem_peak_mb).reduce(f64::max), MEM_PEAK_MB, Better::Lower),
     ];
-    for lane in lanes {
-        let shards = format!("{} shard{}", lane.shards, if lane.shards == 1 { "" } else { "s" });
-        let description = format!("The slowest of {shards}, setup included, against the lane ceiling.");
-        budgets.push(budget(&format!("lane:{}", lane.lane), &format!("{} slowest shard", lane.lane), description, Unit::Seconds, Some(lane.slowest_s as f64), lane.ceiling_s as f64, Better::Lower));
+    for group in groups {
+        let shards = format!("{} shard{}", group.shards, if group.shards == 1 { "" } else { "s" });
+        let description = format!("The slowest of {shards}, setup included, against the group ceiling.");
+        budgets.push(budget(&format!("group:{}", group.group), &format!("{} slowest shard", group.group), description, Unit::Seconds, Some(group.slowest_s as f64), group.ceiling_s as f64, Better::Lower));
     }
     budgets
 }
 
-fn document(run: RunRows, generated_at: i64, thresholds: &Thresholds, limit_of: &dyn Fn(&str) -> LaneLimit) -> RunDocument {
+fn document(run: RunRows, generated_at: i64, thresholds: &Thresholds, limit_of: &dyn Fn(&str) -> GroupLimit) -> RunDocument {
     let rows = &run.rows;
     let mut runners: Vec<Built> = rows
         .jobs
@@ -522,7 +522,7 @@ fn document(run: RunRows, generated_at: i64, thresholds: &Thresholds, limit_of: 
         .filter_map(|j| Some(build(j, j.started?, rows, thresholds)))
         .collect();
     let first_queued = |b: &Built| b.runner.started_at - b.runner.queued_s.unwrap_or(0);
-    runners.sort_by(|a, b| (first_queued(a), &a.runner.lane, a.runner.shard.unwrap_or(0), &a.runner.job).cmp(&(first_queued(b), &b.runner.lane, b.runner.shard.unwrap_or(0), &b.runner.job)));
+    runners.sort_by(|a, b| (first_queued(a), &a.runner.group, a.runner.shard.unwrap_or(0), &a.runner.job).cmp(&(first_queued(b), &b.runner.group, b.runner.shard.unwrap_or(0), &b.runner.job)));
     for task in &rows.tasks {
         let Some(started_ms) = task.started_ms else { continue };
         if let Some(at) = owner(task, &runners) {
@@ -548,18 +548,18 @@ fn document(run: RunRows, generated_at: i64, thresholds: &Thresholds, limit_of: 
         idle_s: runners.iter().filter_map(|b| b.runner.idle_s).sum(),
         saturated_s: runners.iter().filter_map(|b| b.runner.saturated_s).sum(),
     };
-    let lanes = lanes_of(&runners, limit_of);
-    let budgets = budgets_of(&runners, &lanes, &totals, thresholds);
-    RunDocument { ok: true, schema: RUN_SCHEMA, generated_at, run: totals, thresholds: *thresholds, budgets, lanes, runners: runners.into_iter().map(|b| b.runner).collect() }
+    let groups = groups_of(&runners, limit_of);
+    let budgets = budgets_of(&runners, &groups, &totals, thresholds);
+    RunDocument { ok: true, schema: RUN_SCHEMA, generated_at, run: totals, thresholds: *thresholds, budgets, groups, runners: runners.into_iter().map(|b| b.runner).collect() }
 }
 
-/// Fills each budget and lane with what the same key measured in the run exported before.
+/// Fills each budget and group with what the same key measured in the run exported before.
 fn compare(current: &mut RunDocument, before: &RunDocument) {
     for b in &mut current.budgets {
         b.previous = before.budgets.iter().find(|p| p.key == b.key).and_then(|p| p.value);
     }
-    for lane in &mut current.lanes {
-        lane.previous_slowest_s = before.lanes.iter().find(|p| p.lane == lane.lane).map(|p| p.slowest_s);
+    for group in &mut current.groups {
+        group.previous_slowest_s = before.groups.iter().find(|p| p.group == group.group).map(|p| p.slowest_s);
     }
 }
 
@@ -581,7 +581,7 @@ fn summary(doc: &RunDocument) -> RunSummary {
 }
 
 /// The index and the run documents for `runs`, newest first; each run's budgets are compared with the run exported before it.
-pub fn export(runs: Vec<RunRows>, generated_at: i64, thresholds: Thresholds, limit_of: &dyn Fn(&str) -> LaneLimit) -> Export {
+pub fn export(runs: Vec<RunRows>, generated_at: i64, thresholds: Thresholds, limit_of: &dyn Fn(&str) -> GroupLimit) -> Export {
     let mut docs: Vec<RunDocument> = runs.into_iter().map(|run| document(run, generated_at, &thresholds, limit_of)).collect();
     docs.sort_by(|a, b| (b.run.started_at, &b.run.run_id).cmp(&(a.run.started_at, &a.run.run_id)));
     for i in 1..docs.len() {
@@ -598,8 +598,8 @@ mod tests {
 
     const THRESHOLDS: Thresholds = Thresholds { idle_cpu_pct: 25.0, saturated_cpu_pct: 90.0, saturated_psi_pct: 20.0, sample_s: 5 };
 
-    fn limits(lane: &str) -> LaneLimit {
-        if lane == "rust-flow" { LaneLimit { target_s: 300, ceiling_s: 600 } } else { LaneLimit { target_s: 300, ceiling_s: 300 } }
+    fn limits(group: &str) -> GroupLimit {
+        if group == "tests" { GroupLimit { target_s: 300, ceiling_s: 600 } } else { GroupLimit { target_s: 300, ceiling_s: 300 } }
     }
 
     fn job(name: &str, started: i64, secs: i64, queued: i64) -> CiJob {
@@ -620,12 +620,12 @@ mod tests {
     }
 
     fn unit(job: &str, name: &str, from: i64, to: i64) -> CiUnit {
-        CiUnit { run_id: "1".into(), job: job.into(), stage: "rust-flow".into(), unit: name.into(), started_ms: from, ended_ms: Some(to), ms: Some(to - from), outcome: "ran".into() }
+        CiUnit { run_id: "1".into(), job: job.into(), stage: "tests".into(), unit: name.into(), started_ms: from, ended_ms: Some(to), ms: Some(to - from), outcome: "ran".into() }
     }
 
     fn task(name: &str, from: i64, to: i64, shard: Option<&str>) -> CiTask {
         CiTask {
-            run_id: "1".into(), area: String::new(), task: name.into(), hash: "h".into(), sha: "abc".into(), ts: 0, job: "rust-flow".into(), outcome: "ran".into(), ms: to - from, passed: 1, started_ms: Some(from),
+            run_id: "1".into(), area: String::new(), task: name.into(), hash: "h".into(), sha: "abc".into(), ts: 0, job: "tests".into(), outcome: "ran".into(), ms: to - from, passed: 1, started_ms: Some(from),
             ended_ms: Some(to), cpu_s: None, workflow: None, gh_job: None, cache_stage: None, attempt: None, restored_key: None, dir_has_hash: None, db_has_hash: None, miss_reason: None, miss_detail: None,
             cores_used: None, concurrent: None, cpu_avg: None, mem_peak_mb: None, shard: shard.map(String::from),
         }
@@ -636,34 +636,34 @@ mod tests {
     }
 
     #[test]
-    fn given_the_step_names_of_a_lane_job_when_classified_then_each_lands_in_the_phase_the_page_colours() {
-        // Given the steps a rust-flow shard and the setup job run
-        // When each is classified for its lane
-        let of = |name: &str| phase(name, "rust-flow");
-        // Then runner start, checkout and the local actions are setup, the deps install is install, the lane's step is tests and teardown is post
+    fn given_the_step_names_of_a_group_job_when_classified_then_each_lands_in_the_phase_the_page_colours() {
+        // Given the steps a tests shard and the setup job run
+        // When each is classified
+        let of = phase;
+        // Then runner start, checkout and the local actions are setup, the deps install is install, the step that runs the targets is tests and teardown is post
         assert_eq!([of("Set up job"), of("Run actions/checkout@11d5"), of("Run ./.github/actions/setup-job"), of("Run ./.github/actions/hosted-stats")], [Phase::Setup; 4]);
         assert_eq!([of("Run ./.github/actions/install-test-deps"), of("pnpm install, joined")], [Phase::Install; 2]);
-        assert_eq!([of("rust-flow"), of("Run the e2e tests")], [Phase::Tests; 2]);
+        assert_eq!([of("Run the targets of this job"), of("Run the e2e tests")], [Phase::Tests; 2]);
         assert_eq!([of("Post Run ./.github/actions/install-test-deps"), of("Complete job")], [Phase::Post; 2]);
         // And a third-party action or a plain step is other
-        assert_eq!([of("Run pnpm/action-setup@b906"), of("The test plan"), of("node-checks")], [Phase::Other; 3]);
+        assert_eq!([of("Run pnpm/action-setup@b906"), of("The test plan")], [Phase::Other; 2]);
     }
 
     #[test]
     fn given_a_queued_shard_with_steps_and_samples_when_exported_then_its_runner_has_a_queue_step_its_phases_and_its_readings() {
         // Given a shard that waited 3 s, set up for 10 s, tested for 20 s and tore down, with readings every 5 s
-        let shard = "rust-flow 1/2";
+        let shard = "tests 1/2";
         let rows = RunnerRows {
             jobs: vec![job(shard, 100, 40, 3)],
-            steps: vec![step(shard, 1, "Set up job", 100, 110), step(shard, 2, "rust-flow", 110, 130), step(shard, 3, "Complete job", 130, 131)],
+            steps: vec![step(shard, 1, "Set up job", 100, 110), step(shard, 2, "Run the targets of this job", 110, 130), step(shard, 3, "Complete job", 130, 131)],
             samples: vec![sample(shard, 105, 10.0), sample(shard, 115, 80.0), sample(shard, 125, 60.0), sample(shard, 130, 99.0)],
             ..RunnerRows::default()
         };
         // When the run is exported
         let doc = &export(vec![run("7", rows)], 9, THRESHOLDS, &limits).runs[0];
-        // Then the runner is shard 1 of 2 of its lane, queued from 97 to 100, its steps in their phases
+        // Then the runner is shard 1 of 2 of its group, queued from 97 to 100, its steps in their phases
         let r = &doc.runners[0];
-        assert_eq!((r.lane.as_str(), r.shard, r.of, r.started_at, r.ended_at), ("rust-flow", Some(1), Some(2), 100, 140));
+        assert_eq!((r.group.as_str(), r.shard, r.of, r.started_at, r.ended_at), ("tests", Some(1), Some(2), 100, 140));
         assert_eq!(r.steps.iter().map(|s| (s.no, s.phase, s.started_at)).collect::<Vec<_>>(), [(0, Phase::Queue, Some(97)), (1, Phase::Setup, Some(100)), (2, Phase::Tests, Some(110)), (3, Phase::Post, Some(130))]);
         // And its readings are offsets from the first
         let samples = r.samples.as_ref().unwrap();
@@ -676,9 +676,9 @@ mod tests {
 
     #[test]
     fn given_tasks_with_and_without_a_shard_when_exported_then_each_lands_on_the_runner_that_ran_it() {
-        // Given two shards of a lane running units side by side, a task naming its shard, one ending with a unit, one ending while only crate-a's unit ran,
+        // Given two shards of a group running units side by side, a task naming its shard, one ending with a unit, one ending while only crate-a's unit ran,
         // one ending while both ran and one outside every unit
-        let (a, b) = ("rust-flow 1/2", "rust-flow 2/2");
+        let (a, b) = ("tests 1/2", "tests 2/2");
         let rows = RunnerRows {
             jobs: vec![job(a, 100, 60, 1), job(b, 100, 60, 1)],
             units: vec![unit(a, "crate-a", 110_000, 150_000), unit(b, "crate-b", 110_000, 140_000)],
@@ -699,29 +699,29 @@ mod tests {
     }
 
     #[test]
-    fn given_two_runs_when_exported_then_the_newer_is_first_and_its_budgets_and_lanes_compare_with_the_older() {
+    fn given_two_runs_when_exported_then_the_newer_is_first_and_its_budgets_and_groups_compare_with_the_older() {
         // Given an older run whose shard took 700 s against the 600 s ceiling and a newer one whose shard took 400 s
-        let older = RunnerRows { jobs: vec![job("rust-flow 1/1", 1000, 700, 0)], ..RunnerRows::default() };
-        let newer = RunnerRows { jobs: vec![job("rust-flow 1/1", 5000, 400, 200), job("ci-gate", 5500, 5, 0)], ..RunnerRows::default() };
+        let older = RunnerRows { jobs: vec![job("tests 1/1", 1000, 700, 0)], ..RunnerRows::default() };
+        let newer = RunnerRows { jobs: vec![job("tests 1/1", 5000, 400, 200), job("ci-gate", 5500, 5, 0)], ..RunnerRows::default() };
         // When both are exported
         let out = export(vec![run("1", older), run("2", newer)], 9, THRESHOLDS, &limits);
         // Then the index lists the newer run first with its budget counts
         assert_eq!(out.index.runs.iter().map(|r| r.run_id.as_str()).collect::<Vec<_>>(), ["2", "1"]);
-        let lane = |doc: &RunDocument| doc.budgets.iter().find(|b| b.key == "lane:rust-flow").cloned().unwrap();
-        assert_eq!((lane(&out.runs[0]).value, lane(&out.runs[0]).previous, lane(&out.runs[0]).verdict), (Some(400.0), Some(700.0), Verdict::Within));
-        assert_eq!((lane(&out.runs[1]).previous, lane(&out.runs[1]).verdict), (None, Verdict::Over));
-        assert_eq!(out.runs[0].lanes[0].previous_slowest_s, Some(700));
-        // And the queue of 200 s is over its 120 s budget, the gate is no lane, and a run with no sampled runner has no idle share
+        let group = |doc: &RunDocument| doc.budgets.iter().find(|b| b.key == "group:tests").cloned().unwrap();
+        assert_eq!((group(&out.runs[0]).value, group(&out.runs[0]).previous, group(&out.runs[0]).verdict), (Some(400.0), Some(700.0), Verdict::Within));
+        assert_eq!((group(&out.runs[1]).previous, group(&out.runs[1]).verdict), (None, Verdict::Over));
+        assert_eq!(out.runs[0].groups[0].previous_slowest_s, Some(700));
+        // And the queue of 200 s is over its 120 s budget, the gate is no group, and a run with no sampled runner has no idle share
         let newest = &out.index.runs[0];
         assert_eq!((newest.budgets_total, newest.budgets_over, newest.runners), (7, 1, 2));
-        assert_eq!(out.runs[0].lanes.iter().map(|l| l.lane.as_str()).collect::<Vec<_>>(), ["rust-flow"]);
+        assert_eq!(out.runs[0].groups.iter().map(|l| l.group.as_str()).collect::<Vec<_>>(), ["tests"]);
         let idle = out.runs[0].budgets.iter().find(|b| b.key == "idle-share").unwrap();
         assert_eq!((idle.value, idle.verdict), (None, Verdict::NoData));
     }
 
     #[test]
     fn given_a_skipped_job_and_one_that_never_started_when_exported_then_neither_is_a_runner() {
-        // Given a lane job GitHub skipped and a row the sampler made before the job's timings arrived
+        // Given a group job GitHub skipped and a row the sampler made before the job's timings arrived
         let mut skipped = job("browser 1/1", 100, 0, 0);
         skipped.conclusion = Some("skipped".into());
         let mut unstarted = job("core-tests-1", 100, 0, 0);

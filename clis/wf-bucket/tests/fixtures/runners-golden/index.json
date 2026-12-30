@@ -13,7 +13,7 @@
       "conclusion": "failure",
       "runnerS": 464,
       "runners": 5,
-      "budgetsOver": 2,
+      "budgetsOver": 3,
       "budgetsTotal": 8
     },
     {
@@ -26,7 +26,7 @@
       "conclusion": "success",
       "runnerS": 424,
       "runners": 5,
-      "budgetsOver": 2,
+      "budgetsOver": 3,
       "budgetsTotal": 8
     }
   ]

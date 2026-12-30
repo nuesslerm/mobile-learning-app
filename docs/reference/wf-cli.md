@@ -2390,7 +2390,7 @@ What a workflow decides and tells people about its own run: `wf ci plan` plans t
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
 everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
-keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-lane snapshot of the CI Observatory.
+keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-group snapshot of the CI Observatory.
 
 Options:
   -h, --help           display help for command
@@ -2429,7 +2429,7 @@ Commands:
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
   observatory [options]
-                       The per-lane snapshot of the CI Observatory, read from the shared
+                       The per-group snapshot of the CI Observatory, read from the shared
                        CI database.
   db <merge|record|query>
                        The CI database; its shared copy is a sealed SQLite file on the state ref.
@@ -3106,14 +3106,14 @@ stops nothing. The CI Observatory workflow publishes it, because only it can rea
 
 ### `wf ci observatory`
 
-The per-lane snapshot of the CI Observatory, read from the shared CI database.
+The CI Observatory snapshot per group of jobs, read from the shared CI database.
 
-Usage: `wf ci observatory [--out <file>] [--from <SECRET>]`
+Usage: `wf ci observatory [--out <file>] [--from <state|file>]`
 
 Examples:
 
 ```sh
-wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
+wf ci observatory --out frontend/ci-dashboard/dist/ci-job-groups.v1.json
 ```
 
 <details><summary>Full help</summary>
@@ -3121,14 +3121,14 @@ wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
 ```text
 Usage: wf ci observatory [--out <file>] [--from <state|file>]
 
-The snapshot the CI Observatory shows per lane, read from the shared CI database
+The snapshot the CI Observatory shows per group of jobs (tests, browser, android), read from the shared CI database
 (`state`, the state ref, or --from <file>; read only, one
 narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
-document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
-  lanes[]  lane (named from its Nx tags), run (the newest run that ran it),
-           shards, slowestJob and slowestS against targetS (300 s), overTarget,
-           setupS and workS of the slowest shard, avgSetupS and avgWorkS over
-           its shards, sccacheHitRate and nxHitRate (null when no row),
+document, schema ci-job-groups/1, written to --out (replaced atomically) or printed:
+  groups[] group (from the job name, `tests 3/12`), run (the newest run that ran it),
+           shards (its jobs), slowestJob and slowestS against targetS (300 s), overTarget,
+           setupS and workS of the slowest job, avgSetupS and avgWorkS over
+           its jobs, sccacheHitRate and nxHitRate (null when no row),
            oversizedUnits (weight over unitLimitS, 150 s), disagreeingUnits
            (the weight, a median over the runs, is off by 20 s and by half from
            the unit's last real run) and unitsRun
@@ -3353,10 +3353,10 @@ days dropped.
                            flaky lists
   runners --out <dir> [--runs N]
                            write the Runners page files of the CI Observatory: index.json
-                           (ci-runners-index/1) and one <run>.json (ci-runners/1) for each of the
+                           (ci-runners-index/1) and one <run>.json (ci-runners/2) for each of the
                            newest N runs with runner samples (default 20): every runner's steps by
                            phase, its samples, units and tasks, the run's budgets against the run
-                           before, and each lane's slowest shard against its ceiling
+                           before, and each group's slowest job against its ceiling
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 

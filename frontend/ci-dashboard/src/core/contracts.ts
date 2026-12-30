@@ -123,7 +123,7 @@ export type TestSummary = {
 export type Frame = {
   runId: string | null;
   recordedAt: string;
-  lane: "android" | "ios-simulator";
+  platform: "android" | "ios-simulator";
   journey: string;
   journeyVersion: number;
   metric: string;

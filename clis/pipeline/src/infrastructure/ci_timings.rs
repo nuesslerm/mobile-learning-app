@@ -20,7 +20,7 @@ pub(crate) fn stamp(job: &Value, key: &str) -> Option<i64> {
     job[key].as_str().and_then(epoch_of)
 }
 
-/// The stage of a job: `flow-tests` for `run / flow-tests (3/6)` and `rust-flow` for `rust-flow 16/29`; a job with no matrix parameters is its own stage.
+/// The stage of a job: `flow-tests` for `run / flow-tests (3/6)` and `tests` for `tests 16/29`; a job with no matrix parameters is its own stage.
 pub(crate) fn stage_name(name: &str) -> String {
     wf_bucket::job_name::split(name).0.to_string()
 }
@@ -133,24 +133,8 @@ fn fail(message: &str, next: &str) -> i32 {
     1
 }
 
-/// The concurrency group of a job when it is a shard with a key, as the generated workflow spells it: caller workflow, the shard's own number (so shards of one run never share a group, whatever their keys), the shard's input key and `-fresh` for a run with the
-/// caches off, so the same shard of runs with the same inputs shares a group. Each `WF_CI_*_SHARD_KEYS` is the plan's JSON array with a leading empty key, which makes the 1-based shard
-/// number its index.
-pub(crate) fn group_of(stage: &str, shard: &str) -> Option<String> {
-    let (var_name, prefix) = match stage {
-        "integration-tests" => ("WF_CI_SHARD_KEYS", "hosted-integration"),
-        "core-tests" => ("WF_CI_CORE_SHARD_KEYS", "hosted-core-tests"),
-        "cli-e2e-tests" => ("WF_CI_CLI_E2E_SHARD_KEYS", "hosted-cli-e2e-tests"),
-        _ => return None,
-    };
-    let keys: Vec<String> = serde_json::from_str(&var(var_name)?).ok()?;
-    let index = shard.split('/').next()?.parse::<usize>().ok().filter(|n| *n >= 1)?;
-    let fresh = if stage != "integration-tests" && var("WF_CI_FRESH").as_deref() == Some("true") { "-fresh" } else { "" };
-    Some(format!("{prefix}-{}-{index}-{}{fresh}", var("GITHUB_WORKFLOW").unwrap_or_default(), keys.get(index)?))
-}
-
 /// Each finished job into the CI database's `CI_JOB` (the job-local file the report job merges): how it ended, how long it ran, how long it waited
-/// (a job cancelled while pending ran 0 s, never started, and waited until it was replaced), and the concurrency group it queued in. Best effort like the gauges.
+/// (a job cancelled while pending ran 0 s, never started, and waited until it was replaced). Best effort like the gauges.
 fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
     let sha = run["head_sha"].as_str().unwrap_or_default().to_string();
     let ts = now();
@@ -165,7 +149,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
         .filter_map(|j| {
             let conclusion = j["conclusion"].as_str()?.to_string();
             let name = j["name"].as_str()?;
-            let (stage, shard) = (stage_name(name), shard_of(name));
+            let stage = stage_name(name);
             let (created, started, completed) = (stamp(j, "created_at"), stamp(j, "started_at").unwrap_or(0), stamp(j, "completed_at").unwrap_or(0));
             let secs = if started > 0 && completed > 0 { (completed - started).max(0) } else { 0 };
             let queued = match (created, started, completed) {
@@ -186,7 +170,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
                 run: run_id.to_string(),
                 sha: sha.clone(),
                 ts,
-                group_key: group_of(&stage, &shard),
+                group_key: None,
                 kind: stage,
                 job: name.to_string(),
                 secs,
@@ -356,7 +340,7 @@ pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static st
         };
         return ("deploy", sub);
     }
-    if combined.contains("flow") || combined.contains("test") || combined.contains("typecheck") || combined.contains("lint") || combined.contains("e2e") || combined.contains("perf") || combined.contains("benchmark") || combined.contains("verify") {
+    if combined.contains("targets of this job") || combined.contains("flow") || combined.contains("test") || combined.contains("typecheck") || combined.contains("lint") || combined.contains("e2e") || combined.contains("perf") || combined.contains("benchmark") || combined.contains("verify") {
         let sub = if combined.contains("flow") {
             "flow-tests"
         } else if combined.contains("integration") {

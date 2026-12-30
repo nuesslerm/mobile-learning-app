@@ -1764,7 +1764,7 @@ fn the_report_has_a_headline_with_wall_runner_seconds_peak_jobs_efficiency_the_c
     ]);
 
     // When the report is built
-    let body = dry_body(&github, &[("WF_CI_CORE_SHARD_KEYS", "[\"\",\"k1\",\"k2\"]"), ("GITHUB_WORKFLOW", "CI core")]);
+    let body = dry_body(&github, &[]);
 
     // Then the headline carries the profile's numbers, and the verdict names the critical path, the wait and the fixed cost
     assert!(body.contains("wall 10m 00s · runner time 23m 20s"), "{body}");
@@ -1772,7 +1772,7 @@ fn the_report_has_a_headline_with_wall_runner_seconds_peak_jobs_efficiency_the_c
     assert!(body.contains("The critical path is plan &gt; core-tests (1/2) (10m 00s, 100% of the wall time)"), "{body}");
     assert!(body.contains("Jobs waited 3m 00s for a runner in total, 45s at worst"), "{body}");
     assert!(body.contains("| setup-job | 2m 40s | 4 | 40s |"), "{body}");
-    assert!(body.contains("core-tests (1/2) queued 45s; its concurrency group is `hosted-core-tests-CI core-1-k1`") && body.contains("plan waited 45s for a runner"), "{body}");
+    assert!(body.contains("core-tests (1/2) waited 45s for a runner") && body.contains("plan waited 45s for a runner"), "{body}");
 }
 
 #[test]

@@ -62,9 +62,9 @@ const MESSAGE_CHARS: usize = 600;
 const STACK_LINES: usize = 5;
 
 #[derive(Default)]
-struct Lane {
+struct Stream {
     suite: String,
-    /// When the previous result (or the binary's start) came; none when this lane has not seen one, so the first gap is unknown rather than since the epoch.
+    /// When the previous result (or the binary's start) came; none when this stream has not seen one, so the first gap is unknown rather than since the epoch.
     last_ms: Option<i64>,
     /// Inside a failed test's captured output, whose `test x ... ok` lines are the test's own prints.
     in_failure: bool,
@@ -75,7 +75,7 @@ struct Lane {
 /// The state of a stream: per project, the binary it is in and when its last result came (lines of parallel projects interleave).
 #[derive(Default)]
 pub(crate) struct Capture {
-    lanes: BTreeMap<String, Lane>,
+    streams: BTreeMap<String, Stream>,
     tasks: BTreeMap<String, String>,
     pub seen: Vec<Seen>,
     pub totals: Vec<SeenTotal>,
@@ -245,7 +245,7 @@ impl Capture {
     }
 
     fn end_failure(&mut self, project: &str, vitest: bool) {
-        let Some((name, lines)) = self.lanes.get_mut(project).and_then(|l| l.failing.take()) else { return };
+        let Some((name, lines)) = self.streams.get_mut(project).and_then(|l| l.failing.take()) else { return };
         let failure = if vitest { vitest_failure(&lines) } else { libtest_failure(&lines) };
         self.attach(project, &name, failure);
     }
@@ -269,7 +269,7 @@ impl Capture {
         let rest = rest.trim();
         let task = self.tasks.get(&project).cloned().unwrap_or_default();
         // vitest: ` FAIL  file > describe > test`, its error lines, then `⎯⎯⎯` closes the block
-        let vitest_open = self.lanes.get(&project).is_some_and(|l| !l.in_failure && l.failing.is_some());
+        let vitest_open = self.streams.get(&project).is_some_and(|l| !l.in_failure && l.failing.is_some());
         if let Some(header) = rest.strip_prefix("FAIL ").filter(|h| h.contains(" > ")) {
             if vitest_open {
                 self.end_failure(&project, true);
@@ -279,14 +279,14 @@ impl Capture {
             if parts.len() > 1 && (parts[0].contains('/') || parts[0].contains(".test.") || parts[0].ends_with(".ts") || parts[0].ends_with(".tsx")) {
                 parts.remove(0);
             }
-            self.lanes.entry(project.clone()).or_default().failing = Some((parts.join(" > "), Vec::new()));
+            self.streams.entry(project.clone()).or_default().failing = Some((parts.join(" > "), Vec::new()));
             return None;
         }
         if vitest_open {
             if rest.starts_with('⎯') || rest.starts_with("Test Files ") || rest.starts_with("FAIL ") {
                 self.end_failure(&project, true);
             } else {
-                if let Some((_, lines)) = self.lanes.get_mut(&project).and_then(|l| l.failing.as_mut()) {
+                if let Some((_, lines)) = self.streams.get_mut(&project).and_then(|l| l.failing.as_mut()) {
                     lines.push(rest.to_string());
                 }
                 return None;
@@ -305,38 +305,38 @@ impl Capture {
         if rest.starts_with("---- ") && rest.ends_with(" stdout ----") {
             self.end_failure(&project, false);
             let name = rest.trim_start_matches("---- ").trim_end_matches(" stdout ----").to_string();
-            let lane = self.lanes.entry(project.clone()).or_default();
-            lane.in_failure = true;
-            lane.failing = Some((name, Vec::new()));
+            let stream = self.streams.entry(project.clone()).or_default();
+            stream.in_failure = true;
+            stream.failing = Some((name, Vec::new()));
             return None;
         }
         if rest == "failures:" || rest.starts_with("test result:") {
             self.end_failure(&project, false);
         }
         if let Some(counts) = rest.strip_prefix("test result:").and_then(|r| libtest_counts(r.trim())) {
-            let suite = self.lanes.get(&project).map(|l| l.suite.clone()).unwrap_or_default();
+            let suite = self.streams.get(&project).map(|l| l.suite.clone()).unwrap_or_default();
             self.totals.push(SeenTotal { project: project.clone(), task: task.clone(), suite, passed: counts.0, failed: counts.1, skipped: counts.2, ms: counts.3 });
         }
-        let lane = self.lanes.entry(project.clone()).or_default();
-        if lane.in_failure && rest != "failures:" && !rest.starts_with("test result:") {
-            if let Some((_, lines)) = lane.failing.as_mut() {
+        let stream = self.streams.entry(project.clone()).or_default();
+        if stream.in_failure && rest != "failures:" && !rest.starts_with("test result:") {
+            if let Some((_, lines)) = stream.failing.as_mut() {
                 lines.push(rest.to_string());
             }
         }
         if rest.starts_with("Running ") || rest.starts_with("Doc-tests ") {
-            *lane = Lane { suite: suite_of(rest), last_ms: Some(now_ms), in_failure: false, failing: None };
+            *stream = Stream { suite: suite_of(rest), last_ms: Some(now_ms), in_failure: false, failing: None };
             return None;
         }
         if rest.starts_with("running ") && (rest.ends_with(" tests") || rest.ends_with(" test")) {
-            lane.last_ms = Some(now_ms);
+            stream.last_ms = Some(now_ms);
             return None;
         }
         if rest == "failures:" || rest.starts_with("test result:") {
-            lane.in_failure = false;
+            stream.in_failure = false;
             return None;
         }
         if let Some(body) = rest.strip_prefix("test ") {
-            if lane.in_failure {
+            if stream.in_failure {
                 return None;
             }
             let (name, result) = body.rsplit_once(" ... ")?;
@@ -344,14 +344,14 @@ impl Capture {
                 (Some(t), _) => (true, t),
                 (_, Some(t)) => (false, t),
                 _ => {
-                    lane.last_ms = Some(now_ms);
+                    stream.last_ms = Some(now_ms);
                     return None;
                 }
             };
             let exact = reported_ms(tail);
-            let ms = exact.unwrap_or_else(|| lane.last_ms.map_or(0, |last| (now_ms - last).max(0)));
-            lane.last_ms = Some(now_ms);
-            self.seen.push(Seen { project, task, suite: lane.suite.clone(), test: name.trim().to_string(), ms, passed, reported: exact.is_some(), failure: None });
+            let ms = exact.unwrap_or_else(|| stream.last_ms.map_or(0, |last| (now_ms - last).max(0)));
+            stream.last_ms = Some(now_ms);
+            self.seen.push(Seen { project, task, suite: stream.suite.clone(), test: name.trim().to_string(), ms, passed, reported: exact.is_some(), failure: None });
             return None;
         }
         if let Some((passed, body)) = vitest_mark(rest) {
@@ -487,7 +487,7 @@ pub(crate) fn persist(job: &JobRows, captured: &Captured, replayed: &[&str]) -> 
 /// What the capture has seen so far; a failure block the stream ended inside is closed.
 pub(crate) fn snapshot(capture: &Mutex<Capture>) -> Captured {
     let mut c = capture.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let open: Vec<(String, bool)> = c.lanes.iter().filter(|(_, l)| l.failing.is_some()).map(|(p, l)| (p.clone(), !l.in_failure)).collect();
+    let open: Vec<(String, bool)> = c.streams.iter().filter(|(_, l)| l.failing.is_some()).map(|(p, l)| (p.clone(), !l.in_failure)).collect();
     for (project, vitest) in open {
         c.end_failure(&project, vitest);
     }

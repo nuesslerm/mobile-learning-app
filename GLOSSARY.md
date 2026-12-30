@@ -211,6 +211,11 @@ A named part of a package's source code, such as a Rust `mod` or a folder inside
 One command that runs for a package, or for one **module** of it, with its own inputs and its own cached result. It is the smallest unit CI selects.
 _Avoid_: lane, stage, unit
 
+**Job group**
+
+The CI jobs that wait for the same build: `tests` for none, `browser` for the web export, `android` for the EAS update. Each **target** goes to the group whose build it needs.
+_Avoid_: lane, stage, shard type
+
 **Runner setup**
 
 The operating system and tools a CI machine must have before a **target** can run. Each **target** declares its own.

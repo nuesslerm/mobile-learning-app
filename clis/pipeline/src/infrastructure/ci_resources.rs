@@ -358,12 +358,12 @@ mod tests {
 
     #[test]
     fn given_sampler_files_when_each_is_joined_then_the_name_it_carries_wins_the_runner_comes_next_and_the_file_name_last() {
-        // Given the API's jobs: a lane shard, a called workflow's shard and a job on a known runner
-        let jobs = [("rust-flow 16/29", Some("GitHub Actions 3")), ("android-e2e-tests (1/2)", None), ("setup", Some("GitHub Actions 9"))];
+        // Given the API's jobs: one of a group, a called workflow's shard and a job on a known runner
+        let jobs = [("tests 16/29", Some("GitHub Actions 3")), ("android-e2e-tests (1/2)", None), ("setup", Some("GitHub Actions 9"))];
         let carrying = |job: &str, runner: &str| vec![json!({"t": 1, "cpu": 5, "job": job, "runner": runner}), json!({"t": 6, "cpu": 7})];
         // When files that name their job, name it behind a caller, name only their runner, or name neither are joined
         let joined = [
-            job_of(&carrying("rust-flow 16/29", "GitHub Actions 9"), "rust-flow-16", &jobs),
+            job_of(&carrying("tests 16/29", "GitHub Actions 9"), "tests-16", &jobs),
             job_of(&carrying("android 1/2 / android-e2e-tests (1/2)", ""), "android-e2e-tests-1", &jobs),
             job_of(&carrying("", "GitHub Actions 9"), "setup-x", &jobs),
             job_of(&carrying("ci-report", ""), "report", &jobs),
@@ -371,7 +371,7 @@ mod tests {
         ];
         // Then each is the API's job, a named job the API has not listed keeps its own name, and only the last falls back to its file
         let names: Vec<(&str, &str)> = joined.iter().map(|(job, by)| (job.as_str(), *by)).collect();
-        assert_eq!(names, [("rust-flow 16/29", "name"), ("android-e2e-tests (1/2)", "name"), ("setup", "runner"), ("ci-report", "name"), ("web-export", "file")]);
+        assert_eq!(names, [("tests 16/29", "name"), ("android-e2e-tests (1/2)", "name"), ("setup", "runner"), ("ci-report", "name"), ("web-export", "file")]);
     }
 
     #[test]
@@ -383,10 +383,10 @@ mod tests {
             json!({"t": 1015, "cpu": 90}),
         ];
         // When they are kept
-        let rows = sample_rows("7", "rust-flow 1/2", &readings);
+        let rows = sample_rows("7", "tests 1/2", &readings);
         // Then two rows name the run, the job and the second, the bytes are KiB, and a reading without a value keeps none
         assert_eq!(rows.len(), 2);
-        assert_eq!((rows[0].run_id.as_str(), rows[0].job.as_str(), rows[0].t, rows[0].read_kb, rows[0].write_kb, rows[0].psi_mem, rows[0].procs_running), ("7", "rust-flow 1/2", 1005, Some(1024), Some(2), None, Some(3)));
+        assert_eq!((rows[0].run_id.as_str(), rows[0].job.as_str(), rows[0].t, rows[0].read_kb, rows[0].write_kb, rows[0].psi_mem, rows[0].procs_running), ("7", "tests 1/2", 1005, Some(1024), Some(2), None, Some(3)));
         assert_eq!((rows[1].t, rows[1].cpu, rows[1].mem_used_mb, rows[1].mem_total_mb, rows[1].read_kb), (1010, 90.0, 2500.0, None, None));
     }
 
