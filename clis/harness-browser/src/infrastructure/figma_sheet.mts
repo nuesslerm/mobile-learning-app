@@ -119,15 +119,16 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
     backdrop.appendChild(instance);
     // Figma moves the layers of a rescaled instance by up to a pixel; a detached copy scales as drawn.
     const copy = instance.detachInstance();
+    // Read before scaling: Figma lays a scaled text out again, narrower, and its box in the library is the one to judge.
+    const corner = copy.absoluteBoundingBox;
+    built.texts[tile.key] = copy.findAll((node) => node.type === 'TEXT' && node.visible).map((text) => {
+      const at = text.absoluteBoundingBox;
+      return [(at.x - corner.x) * data.scale, (at.y - corner.y) * data.scale, at.width * data.scale, at.height * data.scale, hex(text)];
+    });
     copy.rescale(data.scale);
     copy.x = 0;
     copy.y = 0;
     built.boxes[tile.key] = [x, y, width, height];
-    const corner = backdrop.absoluteBoundingBox;
-    built.texts[tile.key] = copy.findAll((node) => node.type === 'TEXT' && node.visible).map((text) => {
-      const at = text.absoluteBoundingBox;
-      return [at.x - corner.x, at.y - corner.y, at.width, at.height, hex(text)];
-    });
     built.width = Math.max(built.width, x + width);
     built.height = Math.max(built.height, y + height);
     x += width + TILE_GAP;

@@ -26,7 +26,8 @@ export function TabDock({ items, value, onSelect, bottom, style, testID }: TabDo
               onPress={() => onSelect(item.id)}
             >
               {selected && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.selected, { backgroundColor: colors.background }]} />}
-              {item.glyph ?? <Icon name={item.icon} size={23} color={color} />}
+              {/* On web an unpositioned svg paints under the selected fill; a View keeps the glyph above it. */}
+              <View>{item.glyph ?? <Icon name={item.icon} size={23} color={color} />}</View>
               <PlacedText style={[styles.label, { color }]}>{item.label}</PlacedText>
             </Pressable>
           );

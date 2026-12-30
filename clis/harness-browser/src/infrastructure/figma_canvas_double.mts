@@ -65,7 +65,9 @@ function node(type: string): DoubleNode {
       self.height = height;
     },
     rescale(scale) {
-      self.resize(self.width * scale, self.height * scale);
+      // Figma lays auto-width text out again at its new size, in a narrower cut of the system font.
+      const relaid = self.type === 'TEXT' && self.textAutoResize === 'WIDTH_AND_HEIGHT' ? 0.875 : 1;
+      self.resize(self.width * scale * relaid, self.height * scale);
       for (const child of self.children) {
         [child.x, child.y] = [child.x * scale, child.y * scale];
         child.rescale(scale);
@@ -88,7 +90,7 @@ function node(type: string): DoubleNode {
 // A copy with plain sizes, the way an instance stands apart from the component it shows.
 function copy(from: DoubleNode, type: string): DoubleNode {
   const made = node(type);
-  [made.name, made.x, made.y, made.fills] = [from.name, from.x, from.y, from.fills];
+  [made.name, made.x, made.y, made.fills, made.textAutoResize] = [from.name, from.x, from.y, from.fills, from.textAutoResize];
   made.resize(from.width, from.height);
   for (const child of from.children) made.appendChild(copy(child, child.type));
   return made;

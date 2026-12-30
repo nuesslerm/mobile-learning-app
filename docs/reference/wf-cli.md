@@ -1196,8 +1196,9 @@ Result: {script, chars, states, skin, page, sheet, scale}. An agent runs the scr
 use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>: [x, y, width,
 height]}, texts: {<item>.<state>: [[x, y, width, height, colour]]}, missing}. `sheet` is the node to screenshot at
 `width` by `height`; `texts` gives each visible text's box from its tile's corner and its colour, which `wf figma
-fidelity` judges text by; `missing` lists the states Figma does not hold. The script is TypeScript: Node 22.13 or
-later (WF_NODE, else node on the PATH) reads it.
+fidelity` judges text by: the box the text has in the library, times the scale, since Figma lays a scaled text out
+again and narrower; `missing` lists the states Figma does not hold. The script is TypeScript: Node 22.13 or later
+(WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
