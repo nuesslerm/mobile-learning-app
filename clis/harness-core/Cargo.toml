@@ -9,6 +9,7 @@ description = "What every device harness shares: the command table and Lua scrip
 doctest = false
 
 [dependencies]
+wf-fixtures = { path = "../fixtures" }
 wf-kit = { path = "../wf-kit" }
 device-api = { path = "../device-api" }
 wf-tailnet = { path = "../wf-tailnet" }

@@ -50,6 +50,7 @@ ci                           What a CI run says about itself: `ci comment` posts
   comment                    Comment on the pushed commit what failed in this CI run, so whoever watches the commit
 exec                         The executor of an rca workspace: attaches a directory to the rca service and performs a model's actions there (the separate binary rca-exec)
   serve                      Attach to rca and serve a workspace until the channel closes
+fixtures                     Prepare device inputs and manage test sessions
 flow                         The flow harness: vitest over the app's *.flow.test.tsx (harness doubles, jsdom)
   goldens                    The flow harness's golden pass, with no device (`wf flow run` calls it after vite
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
@@ -3346,6 +3347,97 @@ and exits 1. A missing option exits 2.
 ```
 
 </details>
+
+## fixtures
+
+### `wf fixtures`
+
+Supply device inputs independently of a driver. Set `WF_FIXTURES_DIR` to a private, dedicated directory.
+Run `wf fixtures serve` in one terminal. The service binds to a random loopback port and writes
+`service.json` with its address and owner token. A second service cannot use the same directory.
+In another terminal with the same environment, select a unique `WF_FIXTURES_SESSION` per run.
+This name selects local credentials. The HTTP session ID is random.
+
+```sh
+export WF_FIXTURES_SESSION=reader
+wf fixtures create 600
+wf fixtures launch
+clip=$(wf fixtures speech "Why do we need a queue?" | jq -r .path)
+wf fixtures upload microphone "$clip"
+wf fixtures queue microphone first.m4a second.m4a
+wf fixtures upload photos page1.png page2.jpg
+wf fixtures clipboard "Include duplicates"
+wf fixtures error camera denied
+wf fixtures report
+# After the app finishes
+wf fixtures end
+# Only when all sessions are done
+wf fixtures shutdown
+```
+
+Speech uses macOS `say` or Linux `espeak` and FFmpeg. Supply a voice after the text.
+`image` renders text with Swift/AppKit or ImageMagick and DejaVu Sans Mono. `video` uses that PNG
+and FFmpeg to make a two-second MP4. Each command returns a path, SHA-256, byte count and cache flag.
+The host can reuse generated files across runs. Only explicit uploads are available to an app.
+Uploaded bytes live in memory until consumed, replaced, ended or expired. Ending returns the report
+and removes the client files. Shutdown removes the service credentials. Preserve reports before expiry.
+Keep this directory private. Never publish credentials, launch files or clipboard contents.
+
+Run Lua with `wf fixtures lua path.lua` or use the same namespace in a device test.
+Uploads return unique occurrence IDs. A queue returns IDs in delivery order.
+
+```lua
+local clip = fixtures:speech("Why do we need a queue?")
+local id = fixtures:upload("microphone", {path=clip, speed=2})
+local page = fixtures:image("First page")
+fixtures:upload("photos", {paths={page, "second.png"}})
+fixtures:queue("clipboard", {{text="revise"}, {error="empty", delayMs=250}})
+-- Start recording in the app before waiting.
+fixtures:wait(id, "consumed", 3000)
+fixtures:wait(id, "finished", 10000)
+fixtures:assert_queue_empty("microphone")
+assert(#fixtures:report().pending == 3)
+```
+
+`wait_until_consumed(source, ms)` and `wait_until_finished(source, ms)` follow occurrences queued
+by the script. Prefer `wait(id, event, ms)` for interleaved operations. The default is ten seconds.
+`wf fixtures wait <id> <event> <ms>` reads the same history, including events that already happened.
+
+#### HTTP contract
+
+POST JSON to the local address from `service.json` with `Authorization: Bearer <credential>`.
+Include `session` in the body except for owner operations. Success returns HTTP 200 and `ok: true`.
+Errors return `ok: false` and `error` with HTTP 400 for invalid input, 401 for invalid access,
+409 for a missing input or 413 for a request over 32 MiB.
+
+| Path | Credential | Request and result |
+|---|---|---|
+| `/v1/sessions` | Owner | Optional `ttlSeconds` from 1 to 86400, default 3600. Returns session, control token and expiresAt. |
+| `/v1/code` | Control | Issue a single-use code for 60 seconds. `launch` writes it to a private file with url and session. |
+| `/v1/pair` | Code | Return an app token, invalidating the previous app token. Independent of RCA. |
+| `/v1/inputs` | Control | Supply a batch. Return items with id, source, ordered hashes and queuedAt. |
+| `/v1/take` | App | Supply source. Consume and return the next item and its input. |
+| `/v1/finish` | App | Supply id and outcome (finished, failed or cancelled). Repeating the same receipt is safe. |
+| `/v1/report` | Control | Read pending and history. Each history entry includes consumedAt, outcome, error and endedAt. Times are Unix milliseconds. |
+| `/v1/end` | Control | Return a final report and erase this session. |
+| `/v1/shutdown` | Owner | End all sessions and stop the process. |
+
+For example, append two microphone inputs with this request, replacing the placeholders locally.
+
+```json
+{"session":"<session>","batch":{"source":"microphone","replace":false,"items":[
+  {"files":[{"mime":"audio/mp4","data":"<base64>"}],"speed":1,"delayMs":0},
+  {"error":"unavailable"}
+]}}
+```
+
+Set `replace` to true to replace pending inputs for this source only. A batch contains 1–128 items.
+Pending media and text total at most 128 MiB per session. Use one file per input except for an ordered
+`photos` selection. Use MP4 audio, WAV, MPEG or WebM audio for `microphone`, MP4 or WebM video for
+`video`, PNG, JPEG or WebP for `camera`, `photos`, `clipboard` or `screenshot`. A clipboard input
+can also contain only `text`. Supply `error` alone to simulate denied, unavailable, cancelled, empty or
+corrupt input. Optional delayMs is 0–120000 and speed is 0.1–64. The app applies these at capture.
+The screenshot file is for the desktop sender. The reader's shortcut hint takes no input.
 
 ## flow
 

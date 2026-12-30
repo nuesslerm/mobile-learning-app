@@ -351,6 +351,7 @@ pub fn run(device: Rc<dyn Device>, s: Script) -> Result<(), ScriptError> {
              xpcall = function(f, h, ...) return pass(raw_xpcall(f, h, ...)) end",
         )
         .call::<()>(check)?;
+        wf_fixtures::install(&lua)?;
         bind_device(&lua, LuaDevice { dev: device.clone(), goldens: s.goldens.clone(), trail: s.trail.clone(), out_dir: Some(s.out_dir.clone()), in_condition: Rc::new(Cell::new(false)), read_only: false })?;
         g.set("log", lua.create_function(|_, vals: Variadic<Value>| {
             println!("{}", vals.iter().map(show).collect::<Vec<_>>().join("\t"));

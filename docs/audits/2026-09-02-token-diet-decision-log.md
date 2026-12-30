@@ -6628,3 +6628,8 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Benchmark (n=3, no model): the whole scan of `clis/sgconfig.yml` takes 0.55 s.
 - Found on the way: the span of a command itself ended after its exporter and never arrived, and `git status` could wait forever for the build it was part of (`wf-lazy` as git's filter).
 - Decision: keep.
+
+### 2026-12-30 — reuse generated media across device input sessions (#142)
+
+- One macOS CLI run per case with a fresh cache, a debug build and no model. Generating “Why do we need a queue?” took 1,194 ms. Repeating it took 53 ms with the same 12,861 bytes. Changing the sentence took 1,072 ms and produced a different digest. A PNG took 689 ms and a two-second video using that frame took 166 ms.
+- Keep the generation cache keyed by platform, generator version, content, format and voice. Keep uploaded input bytes out of the cache. [Run and measurements](../plans/device-inputs/verification.md).

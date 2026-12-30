@@ -1824,6 +1824,7 @@ dependencies = [
  "tempfile",
  "waits",
  "wf-bucket",
+ "wf-fixtures",
  "wf-kit",
  "wf-tailnet",
 ]
@@ -5370,6 +5371,7 @@ dependencies = [
  "waits",
  "wf-bench",
  "wf-bucket",
+ "wf-fixtures",
  "wf-harness",
  "wf-kit",
  "wf-lib",
@@ -5429,6 +5431,23 @@ dependencies = [
  "waits",
  "wf-kit",
  "wf-testkit",
+]
+
+[[package]]
+name = "wf-fixtures"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "cli-http",
+ "mlua",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tiny_http",
+ "uuid",
+ "waits",
+ "wf-kit",
 ]
 
 [[package]]
