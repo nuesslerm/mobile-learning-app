@@ -1,5 +1,6 @@
 import {
   Button,
+  Divider,
   GlassEffectContainer,
   Host,
   HStack,
@@ -34,7 +35,7 @@ import {
   isGlassEffectAPIAvailable,
   isLiquidGlassAvailable,
 } from 'expo-glass-effect';
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -129,29 +130,39 @@ export function Rail(props: RailProps) {
   const entries = rows(props);
   const scale = Math.max(1, fontScale);
   const rowHeight = Math.max(44, Math.ceil(32 * scale));
+  const add = quick?.menu === 'add';
+  const menuInset = add ? 8 : 4;
+  const idealWidth = (add ? 280 : 298) * scale;
   const panelWidth = Math.min(
     width - insets.left - insets.right - 20,
-    Math.ceil(298 * scale)
+    Math.ceil(idealWidth)
   );
   const available = height - Math.max(22, insets.bottom) - insets.top - 8;
-  const overflow =
-    rowHeight * entries.length + 8 > available || panelWidth < 298 * scale;
+  const menuHeight = rowHeight * entries.length + menuInset * 2 + (add ? 1 : 0);
+  const overflow = menuHeight > available || panelWidth < idealWidth;
   // Keep the glass canvas anchored during morphs. Only the visible controls should intercept touches.
   const hostSize = quick
     ? {
         width: panelWidth,
-        height: overflow ? available : rowHeight * entries.length + 8,
+        height: overflow ? available : menuHeight,
       }
     : {
-        width: 44,
-        height: groups.flat().length * 44 + (groups.length - 1) * 8,
+        width: 46,
+        height:
+          groups.flat().length * 44 +
+          groups.length * 4 +
+          (groups.length - 1) * 8,
       };
   const state = quick?.field ? 2 : quick ? 1 : 0;
   const surface = (id: string) =>
     glass
       ? [
           glassEffect({
-            glass: { variant: 'regular', interactive: true },
+            glass: {
+              variant: 'regular',
+              interactive: true,
+              tint: quick ? '#11192570' : '#11192538',
+            },
             shape: 'roundedRectangle',
             cornerRadius: 23,
           }),
@@ -160,63 +171,74 @@ export function Rail(props: RailProps) {
       : [background('#222C3C', shapes.roundedRectangle({ cornerRadius: 23 }))];
   const list = (
     <VStack spacing={0}>
-      {entries.map(({ id, title, symbol, press, value, selected }) => (
-        <Button
-          key={id}
-          onPress={press}
-          modifiers={[
-            buttonStyle('plain'),
-            accessibilityIdentifier(id),
-            accessibilityLabel(value ? title + ', ' + value : title),
-            ...(selected ? [accessibilityAddTraits(['isSelected'])] : []),
-          ]}
-        >
-          <HStack
-            spacing={10}
+      {entries.map(({ id, title, symbol, press, value, selected }, index) => (
+        <Fragment key={id}>
+          {add && index === 1 && (
+            <Divider
+              modifiers={[
+                padding({ leading: 54, trailing: 10 }),
+                frame({ width: panelWidth, height: 1 }),
+              ]}
+            />
+          )}
+          <Button
+            onPress={press}
             modifiers={[
-              padding({ horizontal: 16 }),
-              frame({ width: panelWidth }),
-              frame({ minHeight: rowHeight }),
-              contentShape(shapes.rectangle()),
+              buttonStyle('plain'),
+              accessibilityIdentifier(id),
+              accessibilityLabel(value ? title + ', ' + value : title),
+              ...(selected ? [accessibilityAddTraits(['isSelected'])] : []),
             ]}
           >
-            <Image
-              systemName={symbol ?? 'checkmark'}
-              size={16 * scale}
-              color={symbol ? secondary : selected ? mint : '#00000000'}
-              modifiers={[frame({ width: 20 * scale })]}
-            />
-            <Text
+            <HStack
+              spacing={10}
               modifiers={[
-                font({
-                  size: 16 * scale,
-                  weight: symbol === 'chevron.left' ? 'semibold' : 'regular',
-                }),
-                foregroundStyle(selected ? mint : ink),
+                padding({ horizontal: 16 }),
+                frame({ width: panelWidth }),
+                frame({ minHeight: rowHeight }),
+                contentShape(shapes.rectangle()),
               ]}
             >
-              {title}
-            </Text>
-            <Spacer minLength={0} />
-            {value && (
+              <Image
+                systemName={symbol ?? 'checkmark'}
+                size={16 * scale}
+                color={
+                  add || selected ? mint : symbol ? secondary : '#00000000'
+                }
+                modifiers={[frame({ width: 20 * scale })]}
+              />
               <Text
                 modifiers={[
-                  font({ size: 14 * scale }),
-                  foregroundStyle(secondary),
+                  font({
+                    size: 16 * scale,
+                    weight: symbol === 'chevron.left' ? 'semibold' : 'regular',
+                  }),
+                  foregroundStyle(selected ? mint : ink),
                 ]}
               >
-                {value}
+                {title}
               </Text>
-            )}
-            {value && (
-              <Image
-                systemName="chevron.right"
-                size={12 * scale}
-                color={secondary}
-              />
-            )}
-          </HStack>
-        </Button>
+              <Spacer minLength={0} />
+              {value && (
+                <Text
+                  modifiers={[
+                    font({ size: 14 * scale }),
+                    foregroundStyle(secondary),
+                  ]}
+                >
+                  {value}
+                </Text>
+              )}
+              {value && (
+                <Image
+                  systemName="chevron.right"
+                  size={12 * scale}
+                  color={secondary}
+                />
+              )}
+            </HStack>
+          </Button>
+        </Fragment>
       ))}
     </VStack>
   );
@@ -273,14 +295,17 @@ export function Rail(props: RailProps) {
                   key="panel"
                   spacing={0}
                   modifiers={[
-                    padding({ vertical: 4 }),
+                    padding({ vertical: menuInset }),
                     ...surface(quick.menu === 'add' ? '1' : '0'),
                   ]}
                 >
                   {overflow ? (
                     <ScrollView
                       modifiers={[
-                        frame({ width: panelWidth, height: available - 8 }),
+                        frame({
+                          width: panelWidth,
+                          height: available - menuInset * 2,
+                        }),
                       ]}
                     >
                       {list}
@@ -295,7 +320,10 @@ export function Rail(props: RailProps) {
                     <VStack
                       key={items[0]?.id}
                       spacing={0}
-                      modifiers={surface(String(index))}
+                      modifiers={[
+                        padding({ horizontal: 1, vertical: 2 }),
+                        ...surface(String(index)),
+                      ]}
                     >
                       {items.map((item) => (
                         <Button
