@@ -25,6 +25,16 @@ Verification covered 97 service-core unit tests, 321 T3 mapper flows and 43 moun
 
 These are two clips from the same conversation. Loading SecureStore took 34 seconds during the cold development bundle load and exceeded the initial 25-second navigation check. The next 9-second check timed out with the correct 1 of 2 already in the saved screenshot and accessibility tree. The second clip starts after loading. Expo Go opened the library on relaunch, so the reader deep link was opened again. The device harness recorded a pass for the resume run (`run-817999fc1890889f`). Its metrics upload returned HTTP 400. The recordings here are the evidence. A React list-key warning appeared when opening chat in development.
 
+### Replaying repaired answers in native chat
+
+[Open the corrected question in chat](chat-repair.mp4) shows the iPhone 14 Pro simulator switching from the reader to T3, followed by a separate view of the corrected example in the same thread. The recordings used the local development bundle (runs `run-e9eeac7d827a7924` and `run-5198482c70e758e8`). The simulator cutout obscures a few characters on the left of the chat in landscape. The opening reader view shows the complete paths.
+
+Before the fix, the paired T3 API returned four messages for one question and its manual retry. Reconciliation now uses the settled reader path at the end of replay and keeps streaming the active answer. T3 updates both the message and the corresponding transcript item. The mobile subscription removes the obsolete rows. One user message and one assistant message remained after reopening. The 3,725-character reply matched the reader exactly and the invalid step was gone.
+
+The first cross-check covered 88 of 97 published chats. Six had a successful revision after an initially unavailable approach. Three had a failed revision after a successful one. RCA now chooses the latest usable answer at the tip in both cases. After restarting RCA, all 250 messages in all 97 chats matched the settled path in order and text in both T3 messages and transcript items. Restarting T3 against its existing store and repeating the comparison produced the same result.
+
+All 110 service-core tests, 16 RCA integration flows, 322 T3 flows, six mobile socket tests and 43 mounted chat flows passed. The mounted report was published as `flow-d5af5018af97f942`. Both Rust checks with Clippy and the app type check passed. A development warning about list keys remains in native chat. The iOS run metrics endpoint returned HTTP 400.
+
 ## Capture routing
 
 [Voice routing on iPhone 14 Pro Simulator](speech-routing.mp4) uses a synthetic M4A clip, injected at the authenticated speech endpoint. The audio track plays that same clip at submission. The simulator is displaying the live result. The physical iPhone microphone remains untested.
@@ -144,7 +154,7 @@ The service used a controlled provider and clock. The mounted reader accepted a 
 
 [Live error and manual retry](example-repair.mp4) joins two iPhone 14 Pro simulator recordings. MiniMax M3.1 Flash produced code and an impossible step, `lot → dog`, in the second path. The desktop received its acknowledgement at 131 ms. First solution content arrived at 21.88 s and code at 22.13 s. The validator rejected the example. Neither the provider repair nor either optional improvement finished in budget.
 
-After a service restart with the deterministic repair installed, tapping **Retry** on the saved answer produced `lot → log → cog`. A fresh RCA read returned both shortest paths, one original source, the same answer ID, generation 2 and no missing sections. Removing the Example section from each version yielded identical text. A new T3 read also returned the corrected text, but replay included the previous attempt as an additional question. That duplication requires a separate conversation fix.
+After a service restart with the deterministic repair installed, tapping **Retry** on the saved answer produced `lot → log → cog`. A fresh RCA read returned both shortest paths, one original source, the same answer ID, generation 2 and no missing sections. Removing the Example section from each version yielded identical text. A new T3 read also returned the corrected text, but replay included the previous attempt as an additional question. The [chat replay check](#replaying-repaired-answers-in-native-chat) covers the fix.
 
 For explicit one-letter transformations the checker compares every recognized transition, path length and number of unique paths against a breadth-first search of at most 64 supplied words. It reconstructs at most 16 tied paths of at most 24 words for unambiguous lists. Unknown results stay distinct from contradictions. No captured program runs. A controlled optimization test verified three generation calls with no extra model repair. All 109 service-core tests and 16 RCA integration flows passed, along with Clippy. The metrics receiver rejected the iOS run rows with HTTP 400. The video combines runs `run-9b602fcf396414a2` and `run-80aec3c698add478`.
 

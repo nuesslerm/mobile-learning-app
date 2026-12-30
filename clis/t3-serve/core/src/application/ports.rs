@@ -201,6 +201,7 @@ pub struct AgentEvent {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct History {
+    pub reader_turns: Option<Vec<[String; 2]>>,
     pub events: Vec<AgentEvent>,
     pub last_seq: u64,
     pub more: bool,

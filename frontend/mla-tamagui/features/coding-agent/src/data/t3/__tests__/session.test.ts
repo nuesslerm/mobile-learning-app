@@ -2,6 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { openConversation } from '../session';
 
 describe('T3 subscription and image requests', () => {
+  it('Given two attempts, when RCA withdraws the obsolete message, then replay also drops its transcript row', () => {
+    const update = vi.fn();
+    const ws = { send: vi.fn(), close: vi.fn() } as unknown as WebSocket;
+    const chat = openConversation(ws, 'https://fixture.test', 'thread', update, vi.fn());
+    const send = (value: unknown) =>
+      ws.onmessage?.call(ws, { data: JSON.stringify({ _tag: 'Chunk', requestId: '1', values: [value] }) } as MessageEvent);
+    const messages = ['invalid', 'corrected'].map((id) => ({ id, role: 'assistant', text: id }));
+    const turnItems = messages.map(({ id }) => ({ id: 'item-' + id, type: 'assistant_message', messageId: id }));
+    send({
+      kind: 'snapshot', snapshotSequence: 4, projection: {
+        thread: { id: 'thread', projectId: 'repo', title: 'Review' }, messages, turnItems,
+      },
+    });
+    const removed = { kind: 'event', sequence: 5, event: { type: 'message.removed', payload: { id: 'invalid' } } };
+    send(removed);
+    send(removed);
+    expect(update.mock.lastCall?.[0]).toMatchObject({ messages: [messages[1]], turnItems: [turnItems[1]] });
+    chat.close();
+  });
+
   it('Given a held queue, when mobile moves a turn and resumes, then the conversation sends both commands and reflects the subsequent run events', async () => {
     const outgoing = vi.fn();
     const update = vi.fn();

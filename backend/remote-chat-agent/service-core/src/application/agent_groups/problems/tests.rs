@@ -487,6 +487,15 @@ async fn given_a_reader_fork_when_mobile_chat_continues_then_reconnect_preserves
         .unwrap();
     settle(&owner).await;
     let restored = chat.thread(key).unwrap().unwrap();
+    let turns = super::mobile::settled_turns(&owner.lock(), key).unwrap();
+    assert_eq!(
+        turns.into_iter().flatten().collect::<Vec<_>>(),
+        restored
+            .messages
+            .iter()
+            .map(|m| m.text.clone())
+            .collect::<Vec<_>>()
+    );
     assert_eq!(restored.messages.len(), 6);
     assert_eq!(restored.messages[1].text, optimized.text);
     assert_eq!(restored.messages[4].text, "Trace the count");
@@ -903,4 +912,35 @@ async fn given_an_optimization_omits_a_tied_path_when_repaired_then_keep_the_cod
     assert!(answer.text.contains("return 2"));
     assert!(answer.text.contains("aa → ba → bb"));
     assert_eq!(provider.calls.lock().unwrap().len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_unavailable_first_approach_when_a_revision_succeeds_then_a_later_failure_preserves_the_published_turn(
+) {
+    let owner = real_threads(&Arc::new(Script::default()));
+    let receipt = owner.capture(input("root", None, Mode::New)).unwrap();
+    settle(&owner).await;
+    let thread = receipt["thread"].as_str().unwrap();
+    let mut library = owner.lock();
+    let mut revision = library.tip(thread).unwrap().clone();
+    library
+        .answers
+        .iter_mut()
+        .find(|a| a.thread == thread)
+        .unwrap()
+        .status = "unavailable".into();
+    revision.previous = Some(revision.id.clone());
+    revision.id = "published".into();
+    library.answers.push(revision.clone());
+    assert_eq!(library.tip(thread).unwrap().id, "published");
+    revision.id = "later".into();
+    revision.status = "failed".into();
+    library.answers.push(revision);
+    assert_eq!(library.tip(thread).unwrap().id, "published");
+    assert_eq!(
+        super::mobile::settled_turns(&library, thread)
+            .unwrap()
+            .len(),
+        1
+    );
 }

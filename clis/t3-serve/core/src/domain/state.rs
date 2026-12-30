@@ -301,6 +301,16 @@ impl State {
             "message.removed" => {
                 if let Some(entities) = e.thread_id.as_ref().and_then(|id| self.entities.get_mut(id)) {
                     entities.messages.retain(|m| m["id"] != e.payload["id"]);
+                    let before = entities.turn_items.len();
+                    entities.turn_items.retain(|item| item["messageId"] != e.payload["id"]);
+                    if before != entities.turn_items.len() {
+                        if let Some(shell) = e.thread_id.as_ref().and_then(|id| self.threads.get_mut(id)) {
+                            let count = entities.turn_items.len();
+                            shell.insert("itemCount".into(), count.into());
+                            shell.insert("visibleItemCount".into(), count.into());
+                            applied.shell_changed = true;
+                        }
+                    }
                 }
             }
             "provider-turn.updated" => {

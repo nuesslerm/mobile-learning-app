@@ -440,3 +440,29 @@ fn an_orca_bounded_snapshot_places_tools_between_the_original_assistant_fragment
     assert_eq!(orca.body["rcaToolTextOffsets"][tool], "Hi 👋".encode_utf16().count());
     assert_eq!(ordinary.body["projection"], orca.body["projection"]);
 }
+
+#[test]
+fn given_a_repaired_reader_example_when_chat_replays_both_attempts_then_only_the_corrected_question_remains() {
+    // Given one screenshot and two attempts in the underlying event stream
+    let (h, mut rpc) = seeded();
+    let bearer = bearer_of(h.addr, &h.pair(PairingRequest::default()).code);
+    for (turn, text) in [("first", "invalid step"), ("repair", "both paths")] {
+        h.agent.append("t1", Some(turn), AgentEventKind::TurnStarted);
+        h.agent.append("t1", Some(turn), AgentEventKind::UserMessage { text: "Screenshot".into(), attachments: vec![] });
+        h.agent.append("t1", Some(turn), AgentEventKind::Text(text.into()));
+        h.agent.append("t1", Some(turn), AgentEventKind::TurnFinished(Finish::Completed));
+    }
+    // When the reader supplies its current path after chat has already seen both attempts
+    assert_eq!(transcript(&h, &bearer).body["items"].as_array().unwrap().len(), 4);
+    h.agent.reader_turns.lock().unwrap().insert("t1".into(), vec![["Screenshot".into(), "both paths".into()]]);
+    let repaired = transcript(&h, &bearer);
+    // Then reconnect, transcript and chat show a single corrected answer and no new events
+    assert_eq!(repaired.body["items"].as_array().unwrap().len(), 2);
+    let read = |rpc: &mut Rpc| success(&rpc.call("orchestration.getThreadProjection", json!({"threadId":"t1"}))).clone();
+    let projection = read(&mut rpc);
+    assert_eq!(projection["messages"][0]["text"], "Screenshot");
+    assert_eq!(projection["messages"][1]["text"], "both paths");
+    assert_eq!(projection["messages"].as_array().unwrap().len(), 2);
+    assert_eq!(transcript(&h, &bearer).body, repaired.body);
+    assert_eq!(read(&mut rpc), projection);
+}

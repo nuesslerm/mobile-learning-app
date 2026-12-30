@@ -50,6 +50,22 @@ fn path<'a>(library: &'a Library, tip: &'a Answer) -> Vec<&'a Answer> {
     result
 }
 
+pub(super) fn settled_turns(library: &Library, thread: &str) -> Option<Vec<[String; 2]>> {
+    let tip = library.tip(thread)?;
+    if tip.status != "complete"
+        || library
+            .answers
+            .iter()
+            .any(|a| a.thread == thread && a.status == "working")
+    {
+        return None;
+    }
+    path(library, tip)
+        .into_iter()
+        .map(|a| Some([a.sources.last()?.text.clone(), a.text.clone()]))
+        .collect()
+}
+
 fn label(library: &Library, first: &Answer) -> String {
     let source = first
         .base
