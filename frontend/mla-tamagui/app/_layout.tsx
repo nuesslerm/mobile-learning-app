@@ -18,19 +18,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLinkingURL } from 'expo-linking';
 import { Stack, ThemeProvider, router, usePathname, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import { useRef, type ReactNode } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import type { ReactNode } from 'react';
+import { Linking, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
+import { Logger } from '@lib/logging';
 import { buoyEnabled, ContextBoundary, FailureNotice, ReportingBoundary, reportRenderCrash } from '@lib/app-platform';
 import { AgentDock } from '@feature/coding-agent/AgentDock';
 import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
-import { isBareLaunch } from '../lib/launch';
+import { isBareLaunch, launchDestination } from '../lib/launch';
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 import { recordRoute, startPerfRecorder } from '@/features/perf-recorder';
 
@@ -140,7 +141,6 @@ export default function RootLayout() {
   const navigation = useNavigationContainerRef();
   const routeTree = useBuoyRouteTree();
   const buoyRouteTree = PreviewTools ? routeTree : null;
-  const initialPathHandled = useRef(false);
   // The route tree is the build's own and the navigation ref never changes: both are read once, as the root appears.
   useLifetime(() => {
     let tamagui = getBootSkin() === 'tamagui';
@@ -153,6 +153,7 @@ export default function RootLayout() {
       stopChrome = observeAppChrome(tamagui);
     });
     const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
+    let active = true;
     const stopLogging = observeRouteChanges(
       () => {
         const state = navigation.isReady() ? navigation.getRootState() : undefined;
@@ -169,16 +170,26 @@ export default function RootLayout() {
         };
       },
       (pathname) => {
-        if (initialPathHandled.current) return;
-        initialPathHandled.current = true;
-        const route = appConfig.initialRoute;
-        // A bare Expo Go update link can start at / without reaching +native-intent.
-        if (Platform.OS === 'web' || pathname !== '/' || !route || route === '/') return;
-        router.replace(route as Href);
+        if (Platform.OS === 'web') return;
+        const open = (url: string | null = null) => {
+          const target = launchDestination(pathname, appConfig.initialRoute, url);
+          if (!active || !target || !navigation.isReady()) return;
+          if (getRouteInfoFromState(navigation.getRootState()).pathname === pathname) {
+            router.replace(target as Href);
+          }
+        };
+        // On cold iOS Expo Go launches the Expo URL can be empty while React Native retains the intent.
+        if (Platform.OS === 'ios' && !getLinkingURL()) {
+          void Linking.getInitialURL().then(open, () => {
+            Logger.warn('navigation.initial_url_unavailable');
+            open(null);
+          });
+        } else open(null);
       },
       recordRoute,
     );
     return () => {
+      active = false;
       stopLogging();
       stopBuoy?.();
       stopSkin();
