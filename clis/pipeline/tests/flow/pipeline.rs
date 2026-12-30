@@ -279,29 +279,18 @@ fn given_the_groups_the_planner_writes_when_the_workflow_is_read_then_each_has_a
 }
 
 #[test]
-fn given_older_runs_of_the_branch_when_a_push_starts_a_run_then_it_cancels_those_still_testing_and_leaves_the_one_that_publishes() {
-    // Given the step that takes over, and a GitHub with a finished run 1, a run 2 whose gate has closed, a run 3 still testing and a newer run 9
+fn given_a_run_that_is_still_testing_when_newer_pushes_arrive_then_they_wait_for_it_and_nothing_cancels_it() {
+    // Given the workflow of a push
     let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/ci-compiled-graph.yml")).unwrap();
     let workflow = yaml_rust2::YamlLoader::load_from_str(&text).unwrap().remove(0);
-    let step = &workflow["jobs"]["setup"]["steps"][0];
-    assert_eq!(step["name"].as_str(), Some("Take over from the older runs of this branch"));
-    let dir = tempfile::tempdir().unwrap();
-    let write = |name: &str, body: &str| std::fs::write(dir.path().join(name), body).unwrap();
-    write("runs", r#"{"workflow_runs":[{"id":9,"status":"queued"},{"id":5,"status":"in_progress"},{"id":3,"status":"in_progress"},{"id":2,"status":"in_progress"},{"id":1,"status":"completed"}]}"#);
-    write("jobs-2", r#"{"jobs":[{"id":21,"name":"ci-gate","status":"completed"},{"id":22,"name":"ci-report","status":"in_progress"}]}"#);
-    write("jobs-3", r#"{"jobs":[{"id":31,"name":"tests 1/2","status":"in_progress"}]}"#);
-    write("gh", "#!/bin/bash\ncd \"$(dirname \"$0\")\"\nfor last; do :; done\ncase \"$*\" in\n  *cancel*) echo \"$last\" >> cancelled ;;\n  *jobs?*) jq -r \"$last\" \"jobs-$(grep -oE 'runs/[0-9]+' <<<\"$*\" | grep -oE '[0-9]+')\" ;;\n  *branch=dev*) jq -r \"$last\" runs ;;\nesac\n");
-    std::fs::set_permissions(dir.path().join("gh"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
 
-    // When run 5 starts
-    let path = format!("{}:{}", dir.path().display(), std::env::var("PATH").unwrap());
-    let ran = std::process::Command::new("bash").args(["-e", "-c", step["run"].as_str().unwrap()]).envs([("PATH", path.as_str()), ("GITHUB_REPOSITORY", "o/r"), ("GITHUB_REF_NAME", "dev"), ("GITHUB_RUN_ID", "5")]).output().unwrap();
-    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    // When GitHub is told what to do with a second run of the branch, then it queues it
+    let queue = &workflow["concurrency"];
+    assert_eq!((queue["group"].as_str(), queue["cancel-in-progress"].as_bool()), (Some("ci-${{ github.ref }}"), Some(false)));
+    // And no step cancels a run itself
+    assert!(!text.contains("/cancel"));
 
-    // Then only run 3 is cancelled
-    assert_eq!(std::fs::read_to_string(dir.path().join("cancelled")).unwrap(), "repos/o/r/actions/runs/3/cancel\n");
-
-    // And a cancelled run still closes its gate and keeps what it measured
+    // And a run cancelled by hand still closes its gate and keeps what it measured
     let unstoppable: Vec<&str> = workflow["jobs"].as_hash().unwrap().iter().filter(|(_, job)| job["if"].as_str().is_some_and(|when| when.contains("always()"))).filter_map(|(name, _)| name.as_str()).collect();
     assert_eq!(unstoppable, ["ci-report", "ci-gate"]);
 }
