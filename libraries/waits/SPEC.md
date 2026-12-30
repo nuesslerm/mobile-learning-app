@@ -15,12 +15,15 @@ Issue 128 has the history; `docs/solutions/architecture/spec-plus-one-implementa
 - **retry** (`retry`, `retry`, `waits_retry`): run an operation until it succeeds, at most `attempts` times (at least one), pausing `first`, doubling up to `longest`. When the attempts are spent the failure says `<what> failed <n> times, last: <last>` and keeps the last failure (the shell returns the last exit code).
 - **output** (`output`, `output`, `waits_output`): run a child program to completion with its stdin closed (or, when the caller gives an `input`, fed that input and then closed) and hand back its exit code with what it wrote to stdout and stderr (the shell leaves stdin and both streams to the caller: `< /dev/null` closes stdin, a pipe feeds it, `$(...)` captures the streams). Both streams are read while the child runs, so a large output never stalls it. At the deadline the child is killed and the miss says `<what> did not happen within <deadline in ms> ms`; callers name the wait `the child to exit`.
 - **status** (`status`, `status`, `waits_status`): the same for a child that keeps the caller's stdin, stdout and stderr; it hands back the exit code, and a miss kills the child and reads the same.
+- **spawn** (Rust `spawn`): start a child the caller follows and ends itself, such as a server.
+- **connect** (Rust `connect`): open a TCP connection to the first address that answers, with one deadline for all of them.
 - **pace** (`pace`, `pace`): let a duration pass because the duration is the behaviour itself (input timing, a frame rate, a simulated latency). Never a stand-in for an event. Rust and TypeScript only; shell has no use for it.
 - **within a deadline** (TypeScript `withinDeadline`, Rust `tokio::time::timeout`, shell `timeout`): race a promise against a named deadline; a miss is `Missed`, and the timer never outlives the promise. A language idiom, not a conformance case.
 
 - **duration** (`parse_duration`, `parseDuration`, `waits_ms`): the text `500ms`, `30s`, `2m`, `1h` or a bare number of seconds, as milliseconds; anything else (empty, a negative or fractional number, an unknown unit) is refused. Every tool that takes a duration on its command line uses it, so no tool carries its own parser.
 
 Polling is the library's business: Rust and TypeScript poll from 1 ms up to 50 ms; the shell runs its probe, a process, at most once per `--every` (default 1 s).
+In Rust, every child process and connection is a `tracing` span: `process.run.<program>`, `process.start.<program>` and `socket.connect`, with the caller and whether it worked. A span names the program, never its arguments.
 Every wait names what it waits for. These libraries hold the only timers `wf check --waits` lets stand in for an event.
 
 ## Conformance

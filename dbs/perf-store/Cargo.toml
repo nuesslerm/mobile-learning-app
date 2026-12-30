@@ -7,7 +7,7 @@ publish = false
 include = ["src/**", "bindings/**", "Cargo.toml"]
 
 [dependencies]
-sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio", "macros"] }
+sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio", "macros", "tracing-spans"] }
 sea-orm-migration = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio"] }
 async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }

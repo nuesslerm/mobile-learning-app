@@ -15,12 +15,14 @@ include = ["src/**", "Cargo.toml"]
 tokio = ["dep:tokio"]
 
 [dependencies]
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 tokio = { version = "1", default-features = false, features = ["time"], optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", default-features = false, features = ["time", "rt", "macros"] }
 waits = { path = ".", features = ["tokio"] }
 serde_json = "1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [package.metadata.arch]
 type = "rust-lib"
