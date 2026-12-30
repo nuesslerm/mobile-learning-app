@@ -23,9 +23,9 @@ export function useReaderSource(): ReaderPorts {
     saved,
     save,
     photos,
-    clipboard: async (kind) => {
-      const value = await clipboard();
-      return kind === 'address' ? connectionUrl(value) : value;
+    clipboard: async (kind, pasted) => {
+      const value = pasted ?? (await clipboard());
+      return kind === 'address' && value.trim() ? connectionUrl(value.trim()) : value;
     },
     ...overrides,
   };

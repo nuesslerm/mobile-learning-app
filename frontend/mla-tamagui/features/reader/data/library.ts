@@ -1,3 +1,4 @@
+import { fileSystem, photoPicker, cryptoModule, pasteboard } from './deviceModules';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logger } from '@lib/logging';
 import type { Journal, Evidence } from '../domain/journal';
@@ -18,11 +19,11 @@ export function save(pair: Connection, book: Journal) {
     });
 }
 export async function clipboard() {
-  const { getStringAsync } = await import('expo-clipboard');
+  const { getStringAsync } = await pasteboard();
   return getStringAsync();
 }
 export async function photos(scope: string): Promise<Evidence[]> {
-  const picker = await import('expo-image-picker');
+  const picker = await photoPicker();
   const result = await picker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: true,
@@ -30,8 +31,8 @@ export async function photos(scope: string): Promise<Evidence[]> {
     quality: 0.82,
   });
   if (result.canceled) return [];
-  const { File, Paths, Directory } = await import('expo-file-system');
-  const { digestStringAsync, CryptoDigestAlgorithm } = await import('expo-crypto');
+  const { File, Paths, Directory } = await fileSystem();
+  const { digestStringAsync, CryptoDigestAlgorithm } = await cryptoModule();
   const folder = new Directory(Paths.document, 'reader', scope);
   folder.create({ intermediates: true, idempotent: true });
   const now = Date.now();

@@ -366,6 +366,27 @@ impl Service {
         }))
     }
 
+    // A reader deep link can precede the first checkout listing on a freshly paired device.
+    pub(super) fn discover_reader_thread(&self, id: &str) -> Result<(), Refusal> {
+        if self.engine().thread_exists(id) || !self.agent().configured() {
+            return Ok(());
+        }
+        let listed = self.agent().run(&Op::ThreadList).map_err(upstream)?;
+        let Some(thread) = listed["threads"].as_array().and_then(|rows| {
+            rows.iter().find(|row| row["id"] == id && row["reader"].is_object() && row["workspace"].is_string())
+        }) else {
+            return Ok(());
+        };
+        let catalog = self.agent().run(&Op::MobileWorktrees).map_err(upstream)?;
+        if let Some(checkout) = catalog["checkouts"].as_array().and_then(|rows| {
+            rows.iter().find(|row| row["workspace"] == thread["workspace"] && row["missing"] != true && row["main"] == true)
+        }) {
+            self.engine().reader_sessions(checkout, std::slice::from_ref(thread))
+                .map_err(|error| upstream(AgentError::Failed(error)))?;
+        }
+        Ok(())
+    }
+
     pub fn mobile_workspaces_http(
         &self,
         auth: Option<&str>,

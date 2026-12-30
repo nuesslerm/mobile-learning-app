@@ -110,6 +110,9 @@ it('Given paired captures, When an upload fails and is retried, Then the previou
   await screen.findByText(/Could not finish/);
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Compute the sum');
   await app.tap('ReaderStatus');
+  await app.tap('ReaderKeep');
+  expect(screen.getByTestId('ReaderCode-sum').textContent).toContain('return a + b');
+  await app.tap('ReaderStatus');
   await app.tap('ReaderRetry');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
   await app.tap('ReaderHistory');

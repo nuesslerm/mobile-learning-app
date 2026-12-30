@@ -271,3 +271,44 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
   expect(screen.queryByTestId('ReaderStatus')).toBeNull();
   expect(selected.at(-1)).toBe(revised.id);
 });
+
+it('Given an open demo, When pairing with an empty server, Then the answer stays visible and a question sends its code without a local parent', async () => {
+  const submitted: Parameters<ReturnType<OpenProblems>['submit']>[0][] = [];
+  const openProblems: OpenProblems = (_pair, receive) => {
+    receive({ seq: 1, selected: null, answers: [] });
+    return {
+      close() {},
+      select() {},
+      retry() {},
+      async submit(input) {
+        submitted.push(input);
+      },
+    };
+  };
+  const clipboard = ['https://fixture.invalid', 'test-invite', 'Why is this shortest?'];
+  const reader = {
+    restore: async () => undefined,
+    connect: async () => ({ url: 'https://fixture.invalid', token: 'fixture', scope: 'test' }),
+    save: () => undefined,
+    clipboard: async () => clipboard.shift(),
+    openProblems,
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await session.tap('ReaderStart');
+  await session.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  await session.tap('ReaderSources');
+  await session.tap('ReaderContinue');
+  await session.tap('ReaderPair');
+  await session.tap('ReaderAddress');
+  await session.tap('ReaderInvite');
+  await session.tap('ReaderConnect');
+  await screen.findByTestId('ReaderPick');
+  expect(screen.getByTestId('ReaderCode-find').textContent).toContain('def find');
+  await session.tap('ReaderPaste');
+  await session.tap('ReaderSend');
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0].parent).toBeUndefined();
+  expect(submitted[0].sources[0].text).toContain('def find');
+  expect(submitted[0].sources[1].text).toBe('Why is this shortest?');
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CodeSection } from './answer';
 import {
   append,
   empty,
@@ -168,7 +169,13 @@ export function parseStream(text: string) {
     if (!section || /^#{1,2}(?: [A-Za-z]*)?$/.test(line)) continue;
     fields.set(section, (fields.get(section) ?? '') + line + '\n');
   }
-  const value = (key: string) => fields.get(key)?.trim() ?? '';
+  const value = (key: string) =>
+    (fields.get(key)?.trim() ?? '')
+      .replace(/`([^`\n]+)`/g, '$1')
+      .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+      .replace(/^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/gm, '')
+      .replace(/^\|(.+)\|[ \t]*$/gm, (_, row: string) => row.split('|').map((cell) => cell.trim()).join('  ·  '))
+      .replace(/\n{3,}/g, '\n\n');
   const lines = blocks.get('python');
   while (lines?.length && !lines.at(-1)?.trim()) lines.pop();
   const pseudo = blocks.get('pseudocode');
@@ -219,6 +226,11 @@ function sections(answer: Pick<RemoteAnswer, 'steps'>, code: ReturnType<typeof p
     highlighted: emphasis.map((line) => line - start),
     pseudo: i === 0 ? block.pseudo : [],
   }));
+}
+
+function focusedSections(code?: readonly CodeSection[]) {
+  const relevant = code?.filter((s) => s.highlighted.length);
+  return relevant && relevant.length < (code?.length ?? 0) ? relevant.map((s) => s.step) : [];
 }
 
 export function destination(state: Snapshot, turn: Turn, option?: string) {
@@ -276,7 +288,8 @@ export function project(state: Snapshot, local: Journal): Journal {
       seen: a.read,
       sources,
       question,
-      problemTitle: roots.get(a.problem),
+      focusSteps: prior && !a.previous ? focusedSections(code) : [],
+      problemTitle: roots.get(a.problem)?.split('\n')[0],
       title: part.explanation?.answer,
       code,
       explanation: part.explanation,
@@ -289,7 +302,7 @@ export function project(state: Snapshot, local: Journal): Journal {
           title: turn.title ?? 'Optimized',
           code: turn.code,
           explanation: turn.explanation,
-          focusSteps: [],
+          focusSteps: focusedSections(turn.code),
         };
         book = update(book, id, {
           revisions,
@@ -314,6 +327,12 @@ export function project(state: Snapshot, local: Journal): Journal {
         turn
       );
     } else book = start(book, turn);
+  }
+  // The initial server snapshot cannot contain a demo opened before pairing.
+  for (const path of local.paths) {
+    if (local.turns[path.local[0]]?.sources[0]?.kind !== 'example' || book.turns[path.local[0]]) continue;
+    const turns = Object.fromEntries(path.local.map((id) => [id, local.turns[id]]));
+    book = { ...book, paths: [...book.paths, path], turns: { ...book.turns, ...turns } };
   }
   const requested = state.selected ? records.get(state.selected) : undefined;
   const target = requested ? book.turns[requested.question] : undefined;
