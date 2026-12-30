@@ -2,28 +2,9 @@ use serde_json::Value;
 
 use crate::application::ports::StoreError;
 
-/// What the CI dashboard shows of the newest runs: each section is rows keyed by the names the dashboard document uses.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct CiDashboard {
-    pub runs: Vec<Value>,
-    pub jobs: Vec<Value>,
-    pub cache_layers: Vec<Value>,
-    pub nx_misses: Vec<Value>,
-    pub slow_steps: Vec<Value>,
-    pub commands: Vec<Value>,
-    pub nx_tasks: Vec<Value>,
-    pub tests: Vec<Value>,
-    pub suggestions: Vec<Value>,
-}
-
-/// Reads shaped for one consumer each (the dashboard, the CI comment, the shard weights): aggregates and joins over the CI tables, as JSON rows keyed by their aliases.
+/// Reads shaped for one consumer each (the CI comment, the planner): aggregates and joins over the CI tables, as JSON rows keyed by their aliases.
 #[async_trait::async_trait]
 pub trait CiInsightReader: Send + Sync {
-    async fn dashboard(&self) -> Result<CiDashboard, StoreError>;
-    /// The newest 300 runs' timings, newest first, as `runId`, `workflow`, `wallSeconds`, `runnerSeconds`, `queueSeconds`.
-    async fn run_evidence(&self) -> Result<Vec<Value>, StoreError>;
-    /// Whether the run has a suggestion stored.
-    async fn run_has_suggestion(&self, run_id: &str) -> Result<bool, StoreError>;
     /// Runs of a merged workflow in which no job failed, was cancelled or lacks a conclusion, newest first: `run`, `workflow`, `wall`, `critical`, `queue`, `ts`.
     async fn successful_runs(&self) -> Result<Vec<Value>, StoreError>;
     /// The jobs of these runs that took time and were not skipped: `run`, `job`, `secs`.

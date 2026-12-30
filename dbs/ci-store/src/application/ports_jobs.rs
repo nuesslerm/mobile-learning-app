@@ -17,8 +17,6 @@ pub trait CiJobWriter: Send + Sync {
     async fn record_commands(&self, commands: &[CiCommand]) -> Result<(), StoreError>;
     /// Stores a run's parallelism; a stored run keeps the values it has and gains those it lacked.
     async fn record_run(&self, run: &CiRun) -> Result<(), StoreError>;
-    /// Sets the suggestion of a stored run and the baseline run it compares to; a run that has one keeps it.
-    async fn set_run_suggestion(&self, run_id: &str, baseline_run_id: &str, suggestion: &str) -> Result<(), StoreError>;
 }
 
 #[async_trait::async_trait]

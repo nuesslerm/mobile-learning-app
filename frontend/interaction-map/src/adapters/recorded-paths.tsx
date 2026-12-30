@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { words } from '../../core/interaction-map';
-import type { RecordedPath, RecordedStep, ReplayLinks, Screen } from '../../core/recorded-paths';
+import { words } from '../core/interaction-map';
+import type { RecordedPath, RecordedStep, ReplayLinks, Screen } from '../core/recorded-paths';
 
 export function stepLabel(step: RecordedStep): string {
   return step.control?.selector ?? step.action.split(':')[0];

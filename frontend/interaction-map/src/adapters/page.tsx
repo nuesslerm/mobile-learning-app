@@ -1,12 +1,12 @@
 import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, ExternalLink, GitBranch, Layers, Search } from 'lucide-react';
 import { tracedFetch } from '@lib/tracing';
 import { Suspense, use, useState, useSyncExternalStore } from 'react';
-import { actionName, groupKey, outcome, readMap, sourceUrl, words } from '../../core/interaction-map';
-import type { Action, ActionPriority, Condition, Location, MapIndex, RankingEvidence, Resolution, RouteGroup } from '../../core/interaction-map';
-import { readObservedManifest } from '../../core/observed-paths';
-import type { ObservedManifest } from '../../core/observed-paths';
-import { readReplayLinks } from '../../core/recorded-paths';
-import type { RecordedStep, ReplayLinks } from '../../core/recorded-paths';
+import { actionName, groupKey, outcome, readMap, sourceUrl, words } from '../core/interaction-map';
+import type { Action, ActionPriority, Condition, Location, MapIndex, RankingEvidence, Resolution, RouteGroup } from '../core/interaction-map';
+import { readObservedManifest } from '../core/observed-paths';
+import type { ObservedManifest } from '../core/observed-paths';
+import { readReplayLinks } from '../core/recorded-paths';
+import type { RecordedStep, ReplayLinks } from '../core/recorded-paths';
 import { InteractionCanvas } from './canvas';
 import { ObservedInspector } from './observed-paths';
 import { ActionReplays, ReplayInspector } from './recorded-paths';

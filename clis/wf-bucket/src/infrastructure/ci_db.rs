@@ -206,27 +206,11 @@ pub fn tasks_in(path: &Path, run: Option<&str>, outcome: Option<&str>) -> Result
     ledger_store::with_store(path, async |store| store.tasks(run, outcome).await).map(tasks_into)
 }
 
-pub use ci_store::application::ports_insight::CiDashboard;
 pub use ci_store::application::report::CiReportDocument;
 
 /// The report document (newest runs with jobs and every step, the per-step aggregate, per-job hit rate) of the ledger file at `path`.
 pub fn report_at(path: &Path, generated_at: i64, source: &str) -> Result<CiReportDocument, String> {
     ledger_store::with_store(path, async |store| ci_store::application::report::document(store, generated_at, source).await)
-}
-
-/// What the dashboard shows of the newest runs in the ledger file at `path`.
-pub fn dashboard_at(path: &Path) -> Result<CiDashboard, String> {
-    ledger_store::with_store(path, async |store| store.dashboard().await)
-}
-
-/// The timings of the newest runs, newest first, in the ledger file at `path`.
-pub fn run_evidence_at(path: &Path) -> Result<Vec<Value>, String> {
-    ledger_store::with_store(path, async |store| store.run_evidence().await)
-}
-
-/// Whether the run has a suggestion stored in the ledger file at `path`.
-pub fn run_has_suggestion_at(path: &Path, run: &str) -> Result<bool, String> {
-    ledger_store::with_store(path, async |store| store.run_has_suggestion(run).await)
 }
 
 /// The runs in which no job failed, newest first (`run`, `workflow`, `wall`, `critical`, `queue`, `ts`).
@@ -916,11 +900,6 @@ pub fn record_run_profile_local(row: &RunProfile) -> Result<bool, String> {
 pub fn record_run_profile_at(path: &Path, row: &RunProfile) -> Result<(), String> {
     let run = CiRun::from(row);
     ledger_store::with_store(path, async |store| store.record_run(&run).await)
-}
-
-/// Sets the suggestion of a stored run (`CI_RUN.suggestion`) in the ledger file at `path`; a run that has one keeps it.
-pub fn record_run_suggestion_at(path: &Path, run: &str, baseline_run: &str, suggestion: &str) -> Result<(), String> {
-    ledger_store::with_store(path, async |store| store.set_run_suggestion(run, baseline_run, suggestion).await)
 }
 
 /// One reading of the account's runners (`CI_CONCURRENCY`): jobs in progress (`busy`) and queued of one workflow, or of all (`workflow` = `all`), against the cap.

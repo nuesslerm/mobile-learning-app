@@ -12,13 +12,6 @@ use std::path::{Path, PathBuf};
 /// The one local database of every measurement: the span receiver of `wf --performance` and the frame history write the same file.
 pub const DATABASE: &str = "clis/app-bench/history.sqlite";
 
-/// The database a reader of the committed history opens (the dashboard): `WF_PERFORMANCE_DB` when it names a file, else the one in the repository.
-/// Unlike [`database_path`] it is the same file in a hosted job.
-pub fn committed_database() -> PathBuf {
-    std::env::var_os("WF_PERFORMANCE_DB").filter(|p| !p.is_empty() && p != "off").map(PathBuf::from)
-        .unwrap_or_else(|| wf_kit::root::repo_root().join(DATABASE))
-}
-
 pub fn database_path() -> Option<PathBuf> {
     if std::env::var("WF_PERFORMANCE_DB").as_deref() == Ok("off") {
         return None;
@@ -213,16 +206,6 @@ pub fn report(path: &Path, run_id: &str) -> Result<Option<PerfReport>, String> {
     with_store(path, async |store| store.report(run_id).await)
 }
 
-/// Adds `samples` to the profile of `run`, a row with the same screen, interaction and component being replaced; the run is made when it is new.
-pub fn merge_profile(path: &Path, run: PerfRun, samples: Vec<ProfileSample>) -> Result<(), String> {
-    with_store(path, async |store| {
-        let mut report = store.report(&run.id).await?.unwrap_or(PerfReport { run: run.clone(), frames: None, profile: vec![], resources: None, spans: vec![] });
-        report.profile.retain(|old| !samples.iter().any(|new| (&new.screen, &new.interaction, &new.component) == (&old.screen, &old.interaction, &old.component)));
-        report.profile.extend(samples.iter().cloned());
-        store.write(&report).await
-    })
-}
-
 /// Builds the reports `request` selects and stores the regressions they found, so the dashboard reads them.
 pub fn build_reports(path: &Path, request: &ReportRequest) -> Result<Vec<JourneyReport>, String> {
     with_store(path, async |store| {
@@ -235,10 +218,6 @@ pub fn build_reports(path: &Path, request: &ReportRequest) -> Result<Vec<Journey
 
 pub fn regressions(path: &Path, run_id: &str) -> Result<Vec<Regression>, String> {
     with_store(path, async |store| store.regressions(run_id).await)
-}
-
-pub fn profile_summaries(path: &Path, platform: &str, limit: u64) -> Result<Vec<ProfilePoint>, String> {
-    with_store(path, async |store| store.profile_summaries(platform, limit).await)
 }
 
 pub fn series_counts(path: &Path) -> Result<Vec<SeriesCount>, String> {

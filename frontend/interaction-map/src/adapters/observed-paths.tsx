@@ -1,10 +1,10 @@
 import { tracedFetch } from '@lib/tracing';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Suspense, use, useMemo } from 'react';
-import { words } from '../../core/interaction-map';
-import { readObservedShard } from '../../core/observed-paths';
-import type { ObservedManifest, ObservedShard } from '../../core/observed-paths';
-import type { RecordedStep } from '../../core/recorded-paths';
+import { words } from '../core/interaction-map';
+import { readObservedShard } from '../core/observed-paths';
+import type { ObservedManifest, ObservedShard } from '../core/observed-paths';
+import type { RecordedStep } from '../core/recorded-paths';
 import { Fingerprint, stepLabel } from './recorded-paths';
 
 type ShardLoad = { shard: ObservedShard } | { error: string };

@@ -1409,7 +1409,6 @@ pub fn run(args: &[String]) -> Option<i32> {
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
         "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),
         "db" => return crate::infrastructure::ci_db_verb::run(rest),
-        "observatory" => return crate::infrastructure::ci_observatory::run(rest),
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),

@@ -3,7 +3,7 @@ import { configureTracer, createTracer } from "@lib/tracing";
 type UserTiming = Pick<Performance, "timeOrigin" | "now" | "measure" | "clearMeasures" | "mark" | "clearMarks">;
 const traceSlots = 64;
 
-export function installDashboardTracing(timing: UserTiming = performance) {
+export function installTracing(timing: UserTiming = performance) {
   let slot = 0;
   configureTracer(createTracer({
     nowMs: () => timing.timeOrigin + timing.now(),
@@ -12,7 +12,7 @@ export function installDashboardTracing(timing: UserTiming = performance) {
       export(spans) {
         for (const span of spans) {
           if (span.kind !== "client") continue;
-          const entry = `ci-dashboard.http.${slot}`;
+          const entry = `interaction-map.http.${slot}`;
           slot = (slot + 1) % traceSlots;
           const start = Math.max(0, Number(span.startUnixNano) / 1e6 - timing.timeOrigin);
           const end = Math.max(start, Number(span.endUnixNano) / 1e6 - timing.timeOrigin);
@@ -24,8 +24,8 @@ export function installDashboardTracing(timing: UserTiming = performance) {
       },
     },
     onExportError: () => {
-      timing.clearMarks("ci-dashboard.trace.export_failed");
-      timing.mark("ci-dashboard.trace.export_failed");
+      timing.clearMarks("interaction-map.trace.export_failed");
+      timing.mark("interaction-map.trace.export_failed");
     },
   }));
 }

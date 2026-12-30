@@ -1,8 +1,8 @@
 import { Crosshair, GitBranch, Layers, Minus, Plus } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { actionName, groupKey, outcome } from '../../core/interaction-map';
-import type { Action, RouteGroup } from '../../core/interaction-map';
+import { actionName, groupKey, outcome } from '../core/interaction-map';
+import type { Action, RouteGroup } from '../core/interaction-map';
 
 type Selection = { route?: string; action?: string; branch?: string };
 type Tile = {

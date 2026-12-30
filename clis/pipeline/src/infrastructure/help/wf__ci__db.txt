@@ -1,4 +1,4 @@
-Usage: wf ci db <merge|record|query|dashboard|report|runs|record-react|suggest> [--db-file <path>] ...
+Usage: wf ci db <merge|record|query|report|runs> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
@@ -17,7 +17,6 @@ days dropped.
                            HEALTH_REPORTS
   query <sql>              run one statement on the working copy and print its
                            rows as JSON
-  dashboard                emit the curated versioned dashboard snapshot
   report [--out <file>] [--baseline <file>]
                            emit the report document the app dashboards read (the newest 70 runs with their
                            jobs and every step, commands for the newest 10 runs, a per-step aggregate
@@ -38,11 +37,9 @@ days dropped.
                            waiting, queue, setup, build, tests and upload, the jobs that decided when the
                            run finished, the machines' CPU and memory, and what the caches answered
                            (`CiRunIndex` and `CiRunPage` in @db/ci-store)
-  record-react <report>    record Tamil Review commits in this job’s local database
-  suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
 Tables of `query` (plain SQL, read only; every column is a real one):
-  runs                 one per CI run: its parallelism and its dashboard suggestion
+  runs                 one per CI run: its wall-clock time and parallelism
   jobs                 one per job: secs, queued_s, runner, cores, cpu_avg, mem_peak_mb, idle_s, saturated_s
   steps, commands      each step of a job, and each categorized command in it
   tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, miss_reason,

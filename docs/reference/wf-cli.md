@@ -2392,7 +2392,7 @@ Checks that Cargo uses sccache, Nx targets keep caching enabled, CI jobs install
 
 ### `wf ci`
 
-What a workflow decides and tells people about its own run: `wf ci plan` plans its jobs, `wf ci run` runs one of them, `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the CI database and `wf ci observatory` writes the snapshot of the CI Observatory.
+What a workflow decides and tells people about its own run: `wf ci plan` plans its jobs, `wf ci run` runs one of them, `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the CI database.
 
 Usage: `wf ci [options] [command]`
 
@@ -2411,7 +2411,7 @@ What a workflow decides and tells people about its own run: `wf ci plan` plans t
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
 everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
-keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-group snapshot of the CI Observatory.
+keeps the CI database (test runs, usage of the commands, health reports, the ledger).
 
 Options:
   -h, --help           display help for command
@@ -2449,9 +2449,6 @@ Commands:
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
-  observatory [options]
-                       The per-group snapshot of the CI Observatory, read from the shared
-                       CI database.
   db <merge|record|query>
                        The CI database; its shared copy is a sealed SQLite file on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
@@ -3124,41 +3121,6 @@ stops nothing. The CI Observatory workflow publishes it, because only it can rea
 
 </details>
 
-### `wf ci observatory`
-
-The CI Observatory snapshot per group of jobs, read from the shared CI database.
-
-Usage: `wf ci observatory [--out <file>] [--from <state|file>]`
-
-Examples:
-
-```sh
-wf ci observatory --out frontend/ci-dashboard/dist/ci-job-groups.v1.json
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci observatory [--out <file>] [--from <state|file>]
-
-The snapshot the CI Observatory shows per group of jobs (tests, browser, android), read from the shared CI database
-(`state`, the state ref, or --from <file>; read only, one
-narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
-document, schema ci-job-groups/1, written to --out (replaced atomically) or printed:
-  groups[] group (from the job name, `tests 3/12`), run (the newest run that ran it),
-           shards (its jobs), slowestJob and slowestS against targetS (300 s), overTarget,
-           setupS and workS of the slowest job, avgSetupS and avgWorkS over
-           its jobs, sccacheHitRate and nxHitRate (null when no row),
-           oversizedUnits (weight over unitLimitS, 150 s), disagreeingUnits
-           (the weight, a median over the runs, is off by 20 s and by half from
-           the unit's last real run) and unitsRun
-  cache    the newest run's sccache restore hit rate and Nx replay rate
-  window   runs read, newestRun, newestAt
-Fails with ok false when the shared CI database holds no job in the last 14 days.
-```
-
-</details>
-
 ### `wf ci cache-health`
 
 Fail the run when a cache layer degraded, lost or refused a write.
@@ -3324,20 +3286,20 @@ Example:
 
 The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|dashboard|report|runs|record-react|suggest> [--db-file <path>] ...`
+Usage: `wf ci db <merge|record|query|report|runs> [--db-file <path>] ...`
 
 Examples:
 
 ```sh
 wf ci db query "SELECT job, AVG(secs) FROM jobs GROUP BY job"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
-wf ci db runs --out frontend/ci-dashboard/dist/ci/runs --runs 50
+wf ci db runs --out pages-site/ci/runs --runs 50
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|dashboard|report|runs|record-react|suggest> [--db-file <path>] ...
+Usage: wf ci db <merge|record|query|report|runs> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
@@ -3356,7 +3318,6 @@ days dropped.
                            HEALTH_REPORTS
   query <sql>              run one statement on the working copy and print its
                            rows as JSON
-  dashboard                emit the curated versioned dashboard snapshot
   report [--out <file>] [--baseline <file>]
                            emit the report document the app dashboards read (the newest 70 runs with their
                            jobs and every step, commands for the newest 10 runs, a per-step aggregate
@@ -3377,11 +3338,9 @@ days dropped.
                            waiting, queue, setup, build, tests and upload, the jobs that decided when the
                            run finished, the machines' CPU and memory, and what the caches answered
                            (`CiRunIndex` and `CiRunPage` in @db/ci-store)
-  record-react <report>    record Tamil Review commits in this job’s local database
-  suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
 Tables of `query` (plain SQL, read only; every column is a real one):
-  runs                 one per CI run: its parallelism and its dashboard suggestion
+  runs                 one per CI run: its wall-clock time and parallelism
   jobs                 one per job: secs, queued_s, runner, cores, cpu_avg, mem_peak_mb, idle_s, saturated_s
   steps, commands      each step of a job, and each categorized command in it
   tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, miss_reason,
