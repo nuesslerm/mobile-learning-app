@@ -396,6 +396,31 @@ fn the_staged_gate_measures_the_repo_budget_only_when_a_change_can_move_it() {
 }
 
 #[test]
+fn a_staged_typescript_file_no_package_owns_is_typechecked_by_the_root_project() {
+    let w = Workspace::new();
+    let module = "clis/crate/src/infrastructure/build.mts";
+
+    // Given a module in a Rust crate's folder, which only the root's tsconfig takes, when the gate runs
+    w.put("tsconfig.json", &json!({ "include": ["*.ts", "clis/**/src/infrastructure/*.mts"], "exclude": ["node_modules", "frontend/**"] }).to_string());
+    w.put(module, "export const x: number = 1;\n");
+    let r = w.staged(&["--files", module], json!([]), &[]);
+
+    // Then the root's project lints and typechecks it
+    assert_eq!(r.exit_code, 0, "{}", r.stderr);
+    assert_eq!(w.calls(), [LS.to_string(), lint(&["root-ws"]), gate(&["root-ws"])]);
+
+    // And a type error there fails the gate
+    let r = w.staged(&["--files", module], json!([{ "match": "typecheck", "code": 2, "stderr": "TS2320 broke\n" }]), &[]);
+    assert_eq!(r.exit_code, 2);
+    assert!(r.stderr.contains("TS2320 broke"), "{}", r.stderr);
+
+    // And a file the root's tsconfig leaves out is linted only
+    w.put("frontend/app/loose.ts", "export {};\n");
+    assert_eq!(w.staged(&["--files", "frontend/app/loose.ts"], json!([]), &[]).exit_code, 0);
+    assert_eq!(w.calls(), [LS.to_string(), lint(&["root-ws"])]);
+}
+
+#[test]
 fn the_staged_gate_runs_through_nx() {
     let w = Workspace::new();
 

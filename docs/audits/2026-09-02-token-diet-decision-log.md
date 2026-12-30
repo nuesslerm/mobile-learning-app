@@ -6509,6 +6509,13 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - Also in this batch: `trace` waited for a still pad but read the template once, so a glyph painted a moment later failed the Tamil writing e2e unit in CI run 52688744090 (3 of 3 local runs had passed). It now waits until the pad is still and shows a template, within the same 3 s.
 - Limits: fingerprints are of the dark capture alone, so a change only the light appearance shows is not reported stale. A browser daemon started by an older build ignores the new screen-shot height without an error (seen once here; `wf browser stop` and start again).
 
+### 2026-12-30 — The pre-commit gate typechecks a file no package owns when the root tsconfig takes it (#137)
+
+- Why: `c70bc905d` passed the hook and failed CI's root typecheck (run 52696637254). The staged gate typechecked only what a pnpm package owns; `clis/harness-browser/src/infrastructure/figma_build.mts` sits in a Rust crate's folder, so it was linted by the root project and typechecked by nobody. The root `tsconfig.json` is what takes it (`clis/**/src/infrastructure/*.mts`).
+- Change: a staged file no package owns that the root tsconfig's `include` globs take, less its `exclude` ones, adds the root project to the gate's `typecheck,test:unit` call. A file the tsconfig leaves out (all of `frontend/**`) is linted only, as before.
+- Proof (n=1, this Mac): the flow test was red first (lint ran, no typecheck) and passes, 23 of 23 gate flow tests pass. `wf check --staged --files` on the broken module of `c70bc905d`: exit 1 with the same 6 errors CI printed, in 41 s; on the fixed module: exit 0 in 63 s, 3 s over the gate's 60 s budget. The root typecheck alone is 33 s (`tsc --noEmit` and the budget), and Nx never replays it: its inputs are the whole workspace.
+- Cost: that 33 s lands only on a commit that stages one of these modules (six files today under `clis/**/src/infrastructure/*.mts`, plus the root's own `*.ts` and `*.mjs`). Not done: narrower inputs for the root `typecheck` target, so an unchanged run replays.
+
 ### 2026-12-30 — #131 hosted timings after selection by hash, setup without six binaries, and a newer push taking over
 
 Three hosted runs in a row, with different amounts of work: [everything](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52691373114), [268 targets](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52694128519), [38 targets](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52695440590).
