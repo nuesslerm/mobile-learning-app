@@ -1,8 +1,6 @@
-//! What the repository's own `e2e` scripts, workflows and `mise.toml` say, read as they are, and `wf test drift`, which compares the pinned tools and the
-//! input hashes of two machines.
-use crate::support::otlp::gauges;
+//! What the repository's own `e2e` scripts, workflows and `mise.toml` say, read as they are.
 use crate::support::workspace::Workspace;
-use crate::support::{create_stub, last_json, MockServer, SlotSandbox};
+use crate::support::{create_stub, SlotSandbox};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -45,43 +43,6 @@ fn no_e2e_script_names_the_dev_metro_or_a_host_that_served_it() {
     }
     // Then none does: a script that needs a link is handed one
     assert!(named.is_empty(), "{named:#?}");
-}
-
-#[test]
-fn the_pins_check_names_each_workflow_that_sets_up_a_node_other_than_the_one_mise_toml_pins() {
-    // Given the repository's own mise.toml, and node and pnpm tools that print exactly the versions it pins
-    let s = SlotSandbox::new("wf-flow-pins-");
-    let repo = crate::support::repo_root();
-    let mise = std::fs::read_to_string(repo.join("mise.toml")).unwrap();
-    let pin = |tool: &str| mise.lines().find_map(|l| l.strip_prefix(&format!("{tool} = \"")).and_then(|r| r.strip_suffix('"'))).unwrap_or_else(|| panic!("mise.toml pins no {tool}")).to_string();
-    s.stub("node", &format!("echo v{}", pin("node")));
-    s.stub("pnpm", &format!("echo {}", pin("pnpm")));
-
-    // When the pins are checked in the repository, whose workflows and root package.json declare their own
-    let r = s.run(&["test", "drift", "--pins"], &[("WF_TEST_REPO", repo.display().to_string().as_str())]);
-    // Then the sandbox's tools and every declared version agree with mise.toml
-    let report = last_json(&r);
-    assert_eq!((r.exit_code, report["ok"].clone(), report["declared"]["off"].clone()), (0, json!(true), json!([])), "{report}");
-    assert!(report["declared"]["checked"].as_u64().unwrap() >= 3, "the workflows' setup-node steps and packageManager were not all read: {report}");
-
-    // When a workflow of a checkout sets up the floating `22` while the tools are right
-    s.file("mise.toml", format!("[tools]\nnode = \"{}\"\npnpm = \"{}\"\n", pin("node"), pin("pnpm")));
-    s.file("package.json", format!("{{\n  \"packageManager\": \"pnpm@{}\"\n}}\n", pin("pnpm")));
-    s.file(".github/workflows/ci.yml", format!("jobs:\n  a:\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: {}\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 22 # floating\n", pin("node")));
-    let r = s.run(&["test", "drift", "--pins"], &[("WF_TEST_REPO", s.repo.display().to_string().as_str())]);
-    // Then the check fails naming the file and line, and what to do
-    let report = last_json(&r);
-    assert_eq!((r.exit_code, report["ok"].clone(), report["declared"]["checked"].clone()), (1, json!(false), json!(3)), "{report}");
-    assert_eq!(report["declared"]["off"], json!([{ "file": ".github/workflows/ci.yml", "line": 9, "tool": "node", "version": "22", "pinned": pin("node") }]), "{report}");
-    assert!(report["next"].as_str().unwrap().contains("mise.toml pins"), "{report}");
-
-    // When a workflow sets up another node for a reference server and says why on the line, and another says nothing
-    s.file(".github/workflows/ci.yml", format!("jobs:\n  a:\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: {}\n", pin("node")));
-    s.file(".github/workflows/record.yml", "jobs:\n  a:\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: ${{ matrix.node }} # pins-exempt: the reference server's toolchain, no Nx task runs on it\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 24 # pins-exempt:\n");
-    let r = s.run(&["test", "drift", "--pins"], &[("WF_TEST_REPO", s.repo.display().to_string().as_str())]);
-    // Then only the line without a reason is reported
-    let report = last_json(&r);
-    assert_eq!(report["declared"]["off"], json!([{ "file": ".github/workflows/record.yml", "line": 9, "tool": "node", "version": "24", "pinned": pin("node") }]), "{report}");
 }
 
 #[test]
@@ -135,29 +96,6 @@ fn cache_authentication_follows_the_enabled_store_profile() {
     assert_eq!(resolve(profile("azure://account/container")), (true, "azure=true\n".into()));
     assert_eq!(resolve(json!([])), (false, String::new()));
     assert_eq!(resolve(profile("-azure://account/container")), (false, String::new()));
-}
-
-#[test]
-fn drift_against_another_environment_reports_how_many_tasks_hash_differently() {
-    // Given this environment's hash table (two tasks, from a node stub) and another's in which one of the two hashes differently
-    let w = SlotSandbox::new("wf-flow-drift-metrics-");
-    let node = w.bin_dir.join("node-hasher");
-    create_stub(&node, r#"echo '{"runtime":{},"tasks":{"a:lint":{"hash":"1","inputs":{"files":"1"}},"b:lint":{"hash":"2","inputs":{"files":"2"}}}}'"#);
-    let theirs = w.repo.join("theirs.json").display().to_string();
-    std::fs::write(&theirs, r#"{"runtime":{},"tasks":{"a:lint":{"hash":"1","inputs":{"files":"1"}},"b:lint":{"hash":"3","inputs":{"files":"3"}}}}"#).unwrap();
-    let source = MockServer::start(None);
-
-    // When the two are compared
-    let (node, metrics) = (node.display().to_string(), format!("http://127.0.0.1:{}", source.port));
-    let r = w.run(&["test", "drift", "--against", &theirs], &[("WF_NODE", &node), ("WF_CI_METRICS_BASE", &metrics)]);
-
-    // Then the report says one task drifted, an event names the count and its cause, and the source received the count
-    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    assert_eq!(last_json(&r)["drifted"].as_array().map(Vec::len), Some(1), "{}", r.stdout);
-    let event = r.stderr.lines().find(|l| l.contains("msg=\"drift.report\"")).unwrap_or_else(|| panic!("no drift event: {}", r.stderr));
-    assert!(event.contains("level=warn") && event.contains("drifted=1") && event.contains("causes=files"), "{event}");
-    let seen = gauges(&source.requests());
-    assert_eq!(seen.iter().find(|g| g.metric == "ci.drift.tasks_drifted").map(|g| g.value), Some(1.0), "{seen:?}");
 }
 
 #[test]

@@ -56,18 +56,15 @@ runs:
         # shellcheck disable=SC2086
         mb=$(du -smc $paths 2>/dev/null | tail -1 | cut -f1 || true)
         echo "- **$LAYER** ($GITHUB_JOB): $result, restored ${mb:-0} MB" | tee -a "$GITHUB_STEP_SUMMARY"
-        # the layer's nx restore is recorded by its own action (it snapshots Nx's cache); every other layer is recorded here
-        if [ "$LAYER" != nx ]; then
-          args=("$LAYER" restore --outcome "$event" --hit "$HIT" --matched-key "$MATCHED")
-          [ -n "$KEY" ] && args+=(--key "$KEY")
-          [ -n "$STAGE" ] && args+=(--stage "$STAGE")
-          [ -n "$STARTED_MS" ] && args+=(--started-ms "$STARTED_MS")
-          [ -n "$reason" ] && args+=(--reason "$reason")
-          # shellcheck disable=SC2086
-          [ -n "$paths" ] && args+=(--path $paths)
-          if command -v wf >/dev/null 2>&1; then
-            wf cache event "${args[@]}" || true
-          elif [ "$event" = error ] || [ "$event" = timeout ]; then
-            echo "::error title=cache restore failed::layer=$LAYER key=${KEY:-none} reason=$reason"
-          fi
+        args=("$LAYER" restore --outcome "$event" --hit "$HIT" --matched-key "$MATCHED")
+        [ -n "$KEY" ] && args+=(--key "$KEY")
+        [ -n "$STAGE" ] && args+=(--stage "$STAGE")
+        [ -n "$STARTED_MS" ] && args+=(--started-ms "$STARTED_MS")
+        [ -n "$reason" ] && args+=(--reason "$reason")
+        # shellcheck disable=SC2086
+        [ -n "$paths" ] && args+=(--path $paths)
+        if command -v wf >/dev/null 2>&1; then
+          wf cache event "${args[@]}" || true
+        elif [ "$event" = error ] || [ "$event" = timeout ]; then
+          echo "::error title=cache restore failed::layer=$LAYER key=${KEY:-none} reason=$reason"
         fi

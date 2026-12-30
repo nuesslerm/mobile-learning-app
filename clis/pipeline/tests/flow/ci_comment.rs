@@ -987,13 +987,12 @@ const COLD_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn so
 2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=3.0 error_class=rejected error_status=503
 2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=4 replayed=0 replay_ratio=0.00
 2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=test:flow ran=0 replayed=6 replay_ratio=1.00
-2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg=\"drift.report\" compared=10 drifted=2 causes=\"env\"
 wf: build cache {\"degraded\":\"budget\",\"droppedPuts\":0}
 ";
 
 #[test]
-fn the_cache_health_verb_names_a_cold_layer_and_drift_and_judges_a_stage_by_all_its_kinds_and_a_save_by_what_it_stored() {
-    // Given a push to dev whose logs hold a cold sccache, a budget-degraded shim line, a drift report, a pnpm save that stored fine
+fn the_cache_health_verb_names_a_cold_layer_and_judges_a_stage_by_all_its_kinds_and_a_save_by_what_it_stored() {
+    // Given a push to dev whose logs hold a cold sccache, a budget-degraded shim line, a pnpm save that stored fine
     // after a 503 on an earlier lookup, and a stage whose cargo kind replayed nothing while its other kind replayed everything
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
@@ -1002,13 +1001,12 @@ fn the_cache_health_verb_names_a_cold_layer_and_drift_and_judges_a_stage_by_all_
     // When the health is asked
     let r = health_wf(&github, "push");
 
-    // Then the cold layer and the drift are findings, and neither the stored save nor the half-replayed stage is
+    // Then the cold layer is a finding, and neither the stored save nor the half-replayed stage is
     let out = last_json(&r);
     let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!((r.exit_code, kinds), (1, vec!["degraded", "drift"]), "{out}");
+    assert_eq!((r.exit_code, kinds), (1, vec!["degraded"]), "{out}");
     let degraded = out["findings"][0]["detail"].as_str().unwrap();
     assert!(degraded.contains("unreachable"), "{out}");
-    assert!(out["findings"][1]["detail"].as_str().unwrap().contains("2 of 10"), "{out}");
     assert_eq!(out["stages"][0], json!({ "job": "flow-tests", "stage": "flow-tests", "replayed": 6, "tasks": 10 }));
 }
 
@@ -1093,33 +1091,19 @@ fn a_cache_restore_that_failed_turns_the_cache_health_check_red_and_names_the_la
 }
 
 #[test]
-fn the_comment_lists_each_failed_restore_under_cache_problems_the_reasons_tasks_ran_and_the_replay_rate_per_stage() {
-    // Given a finished run whose job log holds a failed restore and a skipped save, the jobs' databases of this run, and a sealed history of an earlier run
+fn the_comment_lists_each_failed_restore_once_under_cache_problems() {
+    // Given a finished run whose job log holds a failed restore
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), RESTORE_FAILED_LOG);
-    let f = crate::ci_cache_misses::Fixture::new("70", "77");
-    let ledgers = f.ledgers().display().to_string();
-    let sealed = f.sealed().display().to_string();
 
     // When the report job builds the comment
-    let body = dry_body(&github, &[("CI_DB_KEY", crate::ci_cache_misses::KEY), ("WF_CI_DB_FILE", sealed.as_str()), ("WF_CI_LEDGERS", ledgers.as_str())]);
+    let body = dry_body(&github, &[]);
 
-    // Then the Cache problems block has the failed restore with its layer, job, key and reason (once, though the database holds it too), and the skipped save
+    // Then the Cache problems block has the restore with its layer, job, key and reason
     let block = under(&body, "### Cache problems");
     assert!(block.contains("🔴 **1 cache restore or save failed**"), "{block}");
-    assert!(block.contains("| nx | flow-tests | restore failed | `nx-integration-tests-3of4-Linux-X64-Pipeline-77-1` | Failed to restore: HTTP 503 |"), "{block}");
-    assert!(block.contains("| nx | flow-tests | save skipped, results left behind |") && block.contains("3 task(s) ran and passed, and their results are not saved"), "{block}");
-    assert_eq!(block.matches("| restore failed |").count(), 1, "{block}");
-
-    // And it breaks down why tasks ran, with the seconds each reason cost and the never-stored ones unmarked
-    assert!(block.contains("🔴 **6 of 8 task(s) that ran had their hash executed before (60 s lost)**"), "{block}");
-    assert!(block.contains("| 🔴 earlier-save-skipped | 1 | 10 s |") && block.contains("| 🔴 restore-failed | 1 | 10 s |") && block.contains("| never-stored | 1 | 10 s |"), "{block}");
-
-    // And the cache section shows, per stage, the replay over the last runs split into inputs changed and exact hash seen before
-    let cache = under(&body, "### 🗄️ Cache");
-    assert!(cache.contains("**Nx replay per stage over the last 20 runs**"), "{cache}");
-    assert!(cache.contains("| core-tests | 11 | 9% | 6 | 🔴 20% (1 of 5) |"), "{cache}");
+    assert_eq!(block.matches("| nx | flow-tests | restore failed | `nx-integration-tests-3of4-Linux-X64-Pipeline-77-1` | Failed to restore: HTTP 503 |").count(), 1, "{block}");
 }
 
 #[test]
@@ -2152,11 +2136,9 @@ fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_commen
         trend_body(&other, &sealed, DB_KEY)
     };
 
-    // Then the trend is missing, the cache problems block says the reasons are unavailable and why, and the rest is the body a run outside the hosted workflows gets
+    // Then the trend is missing and the rest is the body a run outside the hosted workflows gets
     assert!(!unreadable.contains("Trend") && unreadable.contains("### Jobs"), "{unreadable}");
-    let notice = "\n\n_why tasks ran is unavailable: ci database: error returned from database: (code: 26) file is not a database_";
-    assert!(unreadable.contains(notice), "{unreadable}");
-    assert_eq!(unreadable.replace(notice, ""), not_hosted);
+    assert_eq!(unreadable, not_hosted);
 }
 
 /// A sealed database of five successful earlier runs of backend_core (wall 400 s, no wait; setup 10 s, install 10 s and tests 80 s per job, so 20% overhead; shard

@@ -559,7 +559,6 @@ pub fn run(args: &[String]) -> Option<i32> {
         "restore" => pnpm::restore(&parse_spec(rest, &pnpm::SPEC)?),
         "save" => pnpm::save(&parse_spec(rest, &pnpm::SPEC)?),
         "event" => crate::infrastructure::cache_events::run(rest),
-        "gate" => crate::infrastructure::nx_gate::run(rest),
         "nx" => wrap::run("nx", rest, Layers { nx: true, sccache: false }),
         "sccache" => wrap::run("sccache", rest, Layers { nx: false, sccache: true }),
         _ => None,

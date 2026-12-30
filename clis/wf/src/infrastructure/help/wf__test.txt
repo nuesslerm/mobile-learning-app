@@ -1,4 +1,4 @@
-Usage: wf test [options] <run|deployed|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]
+Usage: wf test [options] <run|deployed|prepare|backends|publish|results|goldens|ios-visual|prepare-ios> [args]
 
 The browser and device tests are Lua scripts in e2e/<name>.lua. To test a package, use `wf run <package> test`.
 
@@ -85,20 +85,6 @@ Actions:
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,
                          SIGKILL after 5 s) and prints {ok, dir, stopped:[{name, pid, how: term|kill|gone}]}; with nothing running it is ok and stops none
-  drift [--save <file> | --against <file> [--blocking] | --pins] [--targets t,t] [--projects p,p]
-                         the Nx task hashes of this checkout, which decide whether a sandbox pass replays on CI; runs nothing.
-                         Bare: {ok, tasks, runtime, hashes}. --save writes this side's table ({runtime, tasks: {<project>:<target>:
-                         {hash, inputs}}}); --against compares it with a table the other side saved and prints {ok, compared, same,
-                         drifted:[{task, inputs[]}], causes: {<input>: {kind: runtime|platform|files|env|config|dependencies, mine, theirs,
-                         tasks}}, onlyHere[], onlyThere[], blocking[], next}, exit 1 on any difference; --blocking exits 1 only
-                         when a cause other than the platform is named in blocking[] (a task only one side hashes is reported, not blocking). Checkout path, HOME, PATH and the browsers'
-                         directory never enter a hash; the platform only the tasks of a crate in the platform tier (below), the Node, pnpm and
-                         Rust versions only the tasks that run them, the Chromium build only a browser test. A platform tier crate
-                         (`[package.metadata.flow] platform = true`, or CPU-dependent code found by the scan; `platform = false` overrides it) hashes
-                         its own cargo tasks on the platform alone, a dependent never inherits it. --pins checks node,
-                         pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
-                         .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
-                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; a CI step can run it
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir

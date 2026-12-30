@@ -8,7 +8,7 @@ use ci_store::domain::jobs::{CiJobResources, CiStepResources};
 use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
 use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
-use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTask, CiTaskResources, CiTest, CiUnit};
+use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiTask, CiTaskResources, CiTest, CiUnit};
 pub use ci_store::domain::plan::{CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget};
 pub use ci_store::domain::records::{CiSample, CiTestStep, CiTestTotal};
 use serde_json::{Map, Value};
@@ -89,15 +89,9 @@ pub struct LedgerTask {
     pub started_ms: i64,
     pub ended_ms: i64,
     pub cpu_s: f64,
-    /// Where the job's Nx cache came from, to explain a miss: the workflow, the job, the cache stage with its shard (`core-tests-1of3`), the attempt, the key the
-    /// restore matched, and whether the restored `cache/` directory and Nx's own `cache_outputs` table held this task's hash (`None`: not checked).
     pub workflow: Option<String>,
     pub gh_job: Option<String>,
-    pub cache_stage: Option<String>,
     pub attempt: Option<String>,
-    pub restored_key: Option<String>,
-    pub dir_has_hash: Option<bool>,
-    pub db_has_hash: Option<bool>,
     /// The shard job that ran the task as the API names it (`tests 16/29`); `gh_job` stays the group.
     pub shard: Option<String>,
 }
@@ -125,11 +119,11 @@ impl From<&LedgerTask> for CiTask {
             cpu_s: Some(t.cpu_s),
             workflow: t.workflow.clone(),
             gh_job: t.gh_job.clone(),
-            cache_stage: t.cache_stage.clone(),
+            cache_stage: None,
             attempt: t.attempt.clone(),
-            restored_key: t.restored_key.clone(),
-            dir_has_hash: t.dir_has_hash.map(i64::from),
-            db_has_hash: t.db_has_hash.map(i64::from),
+            restored_key: None,
+            dir_has_hash: None,
+            db_has_hash: None,
             miss_reason: None,
             miss_detail: None,
             cores_used: None,
@@ -159,11 +153,7 @@ impl From<CiTask> for LedgerTask {
             cpu_s: t.cpu_s.unwrap_or(0.0),
             workflow: t.workflow,
             gh_job: t.gh_job,
-            cache_stage: t.cache_stage,
             attempt: t.attempt,
-            restored_key: t.restored_key,
-            dir_has_hash: t.dir_has_hash.map(|v| v != 0),
-            db_has_hash: t.db_has_hash.map(|v| v != 0),
             shard: t.shard,
         }
     }
@@ -766,11 +756,6 @@ pub fn record_task_resources_at(path: &Path, rows: &[TaskResources]) -> Result<(
     let rows: Vec<CiTaskResources> =
         rows.iter().map(|r| CiTaskResources { run_id: r.run.clone(), task: r.task.clone(), hash: r.hash.clone(), cores_used: r.cores_used, concurrent: r.concurrent, cpu_avg: r.cpu_avg, mem_peak_mb: r.mem_peak_mb }).collect();
     ledger_store::with_store(path, async |store| store.set_task_resources(&rows).await)
-}
-
-/// Stores the reasons the tasks of the ledger file at `path` ran instead of replaying.
-pub fn record_miss_reasons_at(path: &Path, rows: &[CiMissReason]) -> Result<(), String> {
-    ledger_store::with_store(path, async |store| store.set_miss_reasons(rows).await)
 }
 
 /// One step of one job (`CI_STEP`): the fixed per-runner overhead (checkout, toolchain, cache restore) is the sum of the setup steps.

@@ -100,9 +100,6 @@ fn record(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64) {
     let var = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
     let Some(sha) = var("GITHUB_SHA") else { return };
     let ts = wf_kit::time::now_ms() as i64;
-    // where this job's cached results came from (set by `wf cache event nx restore`), so a miss can be told apart by workflow, job and what the restore held
-    let restored = wf_bucket::nx_store::restored();
-    let (stage_key, restored_key) = (var(wf_bucket::nx_store::STAGE_ENV), var(wf_bucket::nx_store::KEY_ENV));
     let (workflow, gh_job, attempt) = (var("GITHUB_WORKFLOW"), var("GITHUB_JOB"), var("GITHUB_RUN_ATTEMPT"));
     // A CI job writes to its own local database and the report job merges it and sends it to the shared database: a job holds no database credential.
     let local: Vec<wf_bucket::ci_db::LedgerTask> = tasks
@@ -122,11 +119,7 @@ fn record(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64) {
             cpu_s: cpu_share(tasks, t, cpu_seconds),
             workflow: workflow.clone(),
             gh_job: gh_job.clone(),
-            cache_stage: stage_key.clone(),
             attempt: attempt.clone(),
-            restored_key: restored_key.clone(),
-            dir_has_hash: restored.as_ref().and_then(|r| r.has_dir(&t.hash)),
-            db_has_hash: restored.as_ref().and_then(|r| r.has_db(&t.hash)),
             shard: Some(rows.job.clone()),
         })
         .collect();

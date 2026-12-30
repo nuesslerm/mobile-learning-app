@@ -5,8 +5,7 @@ use super::{Layers, Scope, Shim};
 use std::process::{Command, Stdio};
 
 pub fn run(verb: &str, rest: &[String], layers: Layers) -> Option<i32> {
-    let why = verb == "nx" && rest.first().is_some_and(|a| a == "--why");
-    let argv: Vec<&String> = rest.iter().skip(usize::from(why)).skip_while(|a| a.as_str() == "--").collect();
+    let argv: Vec<&String> = rest.iter().skip_while(|a| a.as_str() == "--").collect();
     let Some((program, args)) = argv.split_first() else {
         wf_kit::wf_err!("wf cache {verb}: a command to run, e.g. `wf cache {verb} -- cargo test`");
         return Some(2);
@@ -16,11 +15,7 @@ pub fn run(verb: &str, rest: &[String], layers: Layers) -> Option<i32> {
         Ok(shim) => shim,
         Err(why) => { wf_kit::wf_err!("wf cache {verb}: {why}"); return Some(1); }
     };
-    let since = std::time::SystemTime::now();
     let status = waits::status(Command::new(program.as_str()).args(args.iter().map(|a| a.as_str())).envs(super::env_of(&shim)).stdin(Stdio::inherit()), std::time::Duration::from_secs(1800));
-    if why {
-        explain_misses(&root, since);
-    }
     let code = match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -29,15 +24,4 @@ pub fn run(verb: &str, rest: &[String], layers: Layers) -> Option<i32> {
         }
     };
     Some(super::finish(shim, code))
-}
-
-/// `--why`: each task Nx ran in the command is explained against the bucket's history and recorded, on one stderr line `wf: nx why {...}`.
-fn explain_misses(root: &std::path::Path, since: std::time::SystemTime) {
-    let Some(home) = std::env::var_os("HOME") else { return };
-    let tasks = crate::infrastructure::nx_why::run_tasks(std::path::Path::new(&home), since);
-    if tasks.is_empty() {
-        wf_kit::wf_err!("wf cache nx --why: the command left no Nx run summary, so there is nothing to explain");
-        return;
-    }
-    eprintln!("wf: nx why {}", crate::infrastructure::nx_why::report(root, &tasks, true));
 }

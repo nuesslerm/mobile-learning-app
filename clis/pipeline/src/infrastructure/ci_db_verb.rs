@@ -100,23 +100,14 @@ pub fn run(args: &[String]) -> Option<i32> {
                         Err(e) => skipped.push(json!({ "file": file, "error": e })),
                     }
                 }
-                // each task that ran in the merged runs gets its reason now, with the whole history in the database
-                let mut runs: Vec<String> = rest.iter().flat_map(|f| crate::infrastructure::ci_cache_misses::runs_of(std::path::Path::new(f))).collect();
+                let mut runs: Vec<String> = rest.iter().flat_map(|f| runs_of(std::path::Path::new(f))).collect();
                 // a run whose jobs kept no Nx task row (nothing ran) is still the run being reported: an empty list would send the whole window
                 runs.extend(std::env::var("GITHUB_RUN_ID").ok().filter(|r| !r.is_empty()));
                 runs.sort();
                 runs.dedup();
-                let mut classified = 0;
-                let mut unclassified = Vec::new();
-                for run in &runs {
-                    match wf_bucket::miss_reason::classify_db(&work.path, Some(run), true) {
-                        Ok(rows) => classified += rows.len(),
-                        Err(e) => unclassified.push(json!({ "run": run, "error": e })),
-                    }
-                }
                 let after = ci_db::row_counts(&work.path)?;
                 let published = save(&work, &db_file, &merge_message(merged, &runs, &before, &after))?;
-                Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
+                Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "published": published }))
             });
             match merge() {
                 Ok(out) => {
@@ -205,4 +196,12 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         _ => return None,
     })
+}
+
+/// The runs whose rows a job database holds.
+fn runs_of(file: &std::path::Path) -> Vec<String> {
+    let mut runs: Vec<String> = ci_db::tasks_of(file).unwrap_or_default().into_iter().map(|t| t.run).collect();
+    runs.sort();
+    runs.dedup();
+    runs
 }

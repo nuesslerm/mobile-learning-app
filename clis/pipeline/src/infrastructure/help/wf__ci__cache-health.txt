@@ -12,9 +12,6 @@ these happened, so the report job that runs it goes red:
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  drift             a drift report in the logs found tasks hashed differently
-                    (judged only when a job log carries a `drift.report` event:
-                    no CI job runs `wf test drift` yet).
   pnpm-save-slow    the pnpm save took longer than 60 seconds.
 
 A disabled shared cache is a note, not a problem. The same verdict is the "Cache

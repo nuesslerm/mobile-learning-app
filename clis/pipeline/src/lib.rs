@@ -1,12 +1,11 @@
 //! The pipeline: which tests and gates a change needs (`wf ci plan jobs` and `wf ci run` through the build engine,
-//! `wf test drift`, `wf check --staged` and `--budget`, the pnpm workspace graph tier 3 plans by),
+//! `wf check --staged` and `--budget`, the pnpm workspace graph tier 3 plans by),
 //! and what a run leaves for people to read (`wf ci comment` on the pushed commit, the run bundles `wf test publish` uploads with the
 //! metrics row it posts, which `wf test results` reads back).
 //! A change here reruns the crates that plan or ship from it.
 mod domain;
 mod infrastructure;
 
-use infrastructure::nx_drift;
 use pipeline_reporting::{insights as ci_insights, sections as ci_skeleton};
 
 pub use pipeline_architecture::arch_rules;
@@ -36,12 +35,11 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("check", check), ("ci",
 /// What `wf test publish` takes.
 const PUBLISH: Spec = Spec { values: &["ran-on", "out"], flags: &["no-record"], positional: Positional::Any, ..Spec::NONE };
 
-/// `wf test deployed`, `wf test drift` and `wf test publish <dir>`: the words after `test`, for the router of `wf`
+/// `wf test deployed` and `wf test publish <dir>`: the words after `test`, for the router of `wf`
 /// and the thin binary.
 pub fn run_test(rest: &[String]) -> Option<i32> {
     match rest.first().map(String::as_str)? {
         "publish" => publish_verb(rest),
-        "drift" => nx_drift::run(&rest[1..]),
         "prepare-deployment-probe" => infrastructure::deployment_probe::prepare(&rest[1..]),
         "backends" => Some(e2e_backends::run(&rest[1..])),
         "deployed" => infrastructure::deployed::run(&rest[1..]),

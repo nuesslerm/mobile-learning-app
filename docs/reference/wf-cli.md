@@ -1830,15 +1830,14 @@ Each operation also leaves one structured event on stderr (logfmt, source `ci-ca
 the store failed), `cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
-`gate.seeding`, `nx.stage.summary`, `drift.report`, and `cache.event` (`wf cache event`: every restore and
+`gate.seeding`, `nx.stage.summary` and `cache.event` (`wf cache event`: every restore and
 save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
 ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
 ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
-ci.gate.seeded{stage}, ci.drift.tasks_drifted, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
-(`wf cache event`), and, from the report job, ci.nx.miss_tasks{stage,reason}, ci.nx.miss_s{stage,reason},
-ci.nx.exact_replay_ratio{stage} (`wf ci cache-misses`). Best effort: at most 6 seconds, never
+ci.gate.seeded{stage}, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+(`wf cache event`). Best effort: at most 6 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
@@ -1865,8 +1864,6 @@ Commands:
   event <layer> <phase>       Record one restore or save of a CI cache layer in
                               CI_CACHE_EVENT; loud (an ::error annotation) when
                               it failed, never a failed job
-  gate <layer>                Decide whether a CI job's Nx cache is saved:
-                              a task ran, or Nx's table or entries changed
   help [command]              display help for command
 ```
 
@@ -1881,7 +1878,7 @@ Usage: `wf cache nx [options] <command...>`
 Examples:
 
 ```sh
-wf cache nx -- pnpm exec nx run mla-tamagui:typecheck
+wf cache nx -- wf run mla-tamagui:typecheck
 ```
 
 <details><summary>Full help</summary>
@@ -1897,25 +1894,12 @@ the build cache stores (BUILD_CACHE_READ_STORES and BUILD_CACHE_WRITE_STORES, or
 legacy BUILD_CACHE_*_PAR_URL; the environment, then the vault); without them the command runs on Nx's local cache alone. A run writes only
 from a clean tree on origin/dev with pinned tools (see `wf cache --help`).
 
-With --why (first, before the command), every task Nx ran in the command is
-explained against the history of that task kept in WF_NX_WHY_DIR (default ~/.cache/wf-nx-why; CI carries it with the Actions cache):
-the nearest earlier run and the inputs that differ (a file, an env var by name and
-never by value, a runtime tool), `expired` (an earlier run stored this very hash),
-or `never-stored` (no earlier run, or the run that computed the hash failed and
-stored nothing); this run's own inputs are recorded for the next miss. A task that
-failed says it stored nothing.
-
-Output: the command's own, then one stderr line `wf: build cache {...}` and, with
---why, one `wf: nx why {schema, ok, run, source, misses: [{task, hash, verdict,
-because, against: {run, sha, ts, source, hash, outcome, passed}, changed: [{input,
-kind, change, name|files|was|now}], changedCount, stored, thisRun?}], recorded,
-problems}`.
+Output: the command's own, then one stderr JSON event `cache.session.finished`.
 
 Arguments:
   command     the command to run, after an optional --
 
 Options:
-  --why       explain each task the command ran against its earlier runs
   -h, --help  display help for command
 ```
 
@@ -1930,7 +1914,7 @@ Usage: `wf cache event [options] <layer> <phase>`
 Examples:
 
 ```sh
-wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/restore failed"
+wf cache event pnpm restore --outcome error --key "$KEY" --reason "actions/cache/restore failed"
 ```
 
 <details><summary>Full help</summary>
@@ -1939,7 +1923,7 @@ wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/r
 Usage: wf cache event [options] <layer> <phase>
 
 Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENT in
-the job's database (the report job merges it into the shared database), a `cache.event`
+the job's database (the report job merges it into the sealed one), a `cache.event`
 line on stderr, the gauges ci.cache.events{layer,phase-outcome} and, for a problem,
 ci.cache.problems{layer,reason}. The cache actions call it right after
 actions/cache, whose step is continue-on-error so that a failed restore never fails
@@ -1950,39 +1934,22 @@ RUNNER_TEMP) it records nothing.
 Loud, not red: for outcome error or timeout it prints a workflow annotation on
 stdout, before its JSON, and a red line in the job's step summary:
 
-  ::error title=cache restore failed::layer=nx key=<key> reason=<text>
+  ::error title=cache restore failed::layer=<layer> key=<key> reason=<text>
   ::error title=cache save failed::layer=<layer> key=<key> reason=<text>
 
-A restore of the nx layer that matched a key and left 0 entries in ~/.nx/*/cache is an
-error too ("matched <key> and restored 0 entries"). A save of the nx layer that was
-skipped while the job ran and passed tasks is an error, because those results are
-lost to the next run (`wf cache gate nx` decides saves and never skips one while a task ran,
-so it only happens over the size limit):
-
-  ::error title=cache save skipped::layer=nx key=<key> reason=<why>; <n> task(s) ran and passed, and their results are not saved
-
-Layers: nx, sccache, pnpm, metro, playwright, references; a name with a stage after
+Layers: sccache, pnpm, metro, playwright, references; a name with a stage after
 the layer (`sccache-flow-tests`) is that layer with that stage, any other name is the
 layer `other`. The lineage columns come from the job (GITHUB_WORKFLOW, GITHUB_JOB,
 GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT) and --stage: a stage ending in `-<n>of<m>` is the
 stage and its shard (`core-tests-1of3`).
 
-For the nx layer a restore also takes a snapshot of Nx's local cache (the entries of
-~/.nx/*/cache, the hashes in the cache_outputs table of ~/.nx/*/databases/*.db, the
-size of the -wal file) into $RUNNER_TEMP/nx-cache.restore.json and exports
-WF_CACHE_RESTORE_FILE, WF_CACHE_STAGE and WF_CACHE_RESTORED_KEY to the job. A task
-that ran later is recorded (CI_TASK) with whether its hash was in the restored
-directory and in the table, which is what tells "the entry was there and Nx ran the
-task anyway" from "the entry was never there".
-
 Output: one JSON object {ok, recorded, layer, phase, outcome, reason, problem,
 annotation, event: {run, attempt, workflow, job, stage, shard, layer, phase,
-keyRequested, keyMatched, matchKind, sizeBytes, durationMs, outcome, reason, entries,
-dbRows, walBytes}}. problem is null, or restore-error, restore-timeout, restore-empty,
-save-error, save-timeout or save-skipped-tasks-ran.
+keyRequested, keyMatched, matchKind, sizeBytes, durationMs, outcome, reason}}.
+problem is null, or restore-error, restore-timeout, save-error or save-timeout.
 
 Arguments:
-  layer       the cache layer, or layer-stage (nx, sccache-flow-tests, pnpm, ...)
+  layer       the cache layer, or layer-stage (sccache-flow-tests, pnpm, ...)
   phase       restore or save
 
 Options:
@@ -1999,77 +1966,8 @@ Options:
   --duration-ms <n>    how long the step took
   --started-ms <n>     when the step started (epoch ms): the duration is measured from it
   --reason <text>      what a failure, a timeout or a skipped save says for itself
-  --entries <n>        entries in the cache directory (default for nx: counted)
-  --entries-before <n> entries when the restore ended, for the save's decision
-  --snapshot-file <p>  where the nx snapshot goes (default $RUNNER_TEMP/nx-cache.restore.json)
   --path <p>...        the directories the layer moves, to measure their size
   -h, --help           display help for command
-```
-
-</details>
-
-#### `wf cache gate`
-
-Decide whether a CI job's Nx cache is saved: a task ran, or Nx's table or entries changed
-
-Usage: `wf cache gate [options] <layer>`
-
-Examples:
-
-```sh
-wf cache gate nx --max-mb "$MAX_MB" --key "$KEY" --stage "$STAGE"
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache gate [options] <layer>
-
-Decide whether a CI job's Nx cache (layer nx, the only one) is saved after its test
-stage. The nx-cache action calls it in save mode and saves when the step output it
-writes says save=true. It always exits 0 (1 only for a command line it cannot read).
-
-Why not count entries: a task that re-runs over an entry the restore already held
-rewrites the same directory, so the count stays equal, and the row Nx wrote to the
-cache_outputs table (Nx serves a hit from that table, in
-~/.nx/<id>/databases/*.db, WAL mode) was never uploaded; the next run restored the
-same state and ran the same task again.
-
-The verb flushes the WAL first (PRAGMA wal_checkpoint(TRUNCATE) on every
-~/.nx/*/databases/*.db, so the archive's database file holds the rows), then saves
-when any of these holds, against the snapshot the restore left
-($WF_CACHE_RESTORE_FILE, else $RUNNER_TEMP/nx-cache.restore.json, else an empty
-restore):
-  - a task of this job's ledger ran (was not a hit) and passed
-  - the row count of cache_outputs changed
-  - the newest created_at of cache_outputs moved
-  - the listing of ~/.nx/*/cache changed
-It does not save when ~/.nx/*/cache and ~/.nx/*/databases together exceed --max-mb
-(a warning; and an error annotation when tasks ran, see `wf cache event`), or when
-nothing changed.
-
-Every skip is recorded as a row of CI_CACHE_EVENT (phase save, outcome skipped,
-the reason); a save carries its reason through the action's `Record the save` step
-(the step output `why`). A skip while tasks ran and passed prints
-`::error title=cache save skipped::` (problem save-skipped-tasks-ran).
-
-Writes to $GITHUB_OUTPUT: save=true|false and why=<reason>; one line to
-$GITHUB_STEP_SUMMARY.
-
-Output: one JSON object {ok, save, reason, mb, maxMb, tasksRan, restoreSnapshot,
-entries: {before, now, added, removed}, dbRows: {before, now}, dbCreated: {before,
-now}, checkpoint: [{db, frames, error}], event}. event is the recorded skip (see
-`wf cache event`) or null.
-
-Arguments:
-  layer       nx
-
-Options:
-  --max-mb <n>           the size above which nothing is saved (default 3072)
-  --key <key>            the key the save would use, for the recorded skip
-  --stage <name>         the stage and shard (default $WF_CACHE_STAGE)
-  --snapshot-file <p>    the restore's snapshot (default as above)
-  -h, --help             display help for command
 ```
 
 </details>
@@ -2424,7 +2322,9 @@ Options:
                      that checks out installs sccache (setup-job does); a
                      Dockerfile stage runs cargo through the wrapper; a
                      workflow, an action or a git hook builds, tests and
-                     checks only through wf run. Each
+                     checks only through wf run; a workflow or an action
+                     sets up the Node, and package.json the package manager,
+                     that mise.toml pins. Each
                      finding names file:line and the fix. Fails on one not in
                      clis/pipeline/data/build-cache-known.json (each entry has a
                      reason; the list only shrinks; --write-known rewrites it).
@@ -2500,7 +2400,7 @@ Usage: wf ci [options] [command]
 What a workflow decides and tells people about its own run: `wf ci plan` plans the jobs, deploy legs and capture jobs of a push, `wf ci run` runs one of those jobs, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
 keeps the CI database (test runs, usage of the commands, health reports, the ledger).
 
 Options:
@@ -2530,9 +2430,6 @@ Commands:
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
-  cache-misses [options]
-                       Why each task of this run ran instead of replaying, and
-                       the replay rate per stage.
   cargo-timings <cargo-timing.html> --started-ms <ms>
                        The crates a cargo build compiled, one CI unit each, so
                        the report breaks the build step down.
@@ -3166,9 +3063,6 @@ these happened, so the report job that runs it goes red:
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  drift             a drift report in the logs found tasks hashed differently
-                    (judged only when a job log carries a `drift.report` event:
-                    no CI job runs `wf test drift` yet).
   pnpm-save-slow    the pnpm save took longer than 60 seconds.
 
 A disabled shared cache is a note, not a problem. The same verdict is the "Cache
@@ -3185,67 +3079,6 @@ reports source "job-ledgers". A partial report without findings has "ok": null.
 When neither source has evidence, "ok": null includes the reason.
 
 Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-### `wf ci cache-misses`
-
-Why each task of this run ran instead of replaying, and the replay rate per stage.
-
-Usage: `wf ci cache-misses [options]`
-
-Examples:
-
-```sh
-wf ci cache-misses --send
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci cache-misses [options]
-
-Give every Nx task of this CI run that ran instead of replaying one reason, and
-say how often a hash that had already been executed replayed. Run it in the
-report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
-the shared CI database (WF_CI_DB_FILE names a SQLite file instead), merges this run's job
-files over it in a private copy, and decides each reason from what the jobs
-recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
-and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
-saves). `wf ci db merge` stores the same reasons in CI_TASK.miss_reason and
-MISS_DETAIL.
-
-Reasons (one per task that ran):
-  never-stored             no earlier run executed this hash: the inputs changed
-  restore-failed           the job's Nx cache restore failed; it ran on an empty cache
-  restore-timeout          the restore timed out
-  earlier-save-skipped     an earlier run of this workflow and shard executed the hash
-                           and its save gate skipped the save
-  earlier-save-failed      the same, and the save failed or the job ended before it
-  restored-but-reran       the restored directory and Nx's table held the hash, and
-                           the task ran anyway
-  restored-without-db-row  the directory held it, Nx's table had no row for it
-  restored-older-entry     the restore matched an entry older than the run that stored it
-  stored-entry-missing     the save landed, the restore is not older, the hash is gone
-  stored-by-other-shard    only another shard of the cache partition executed it
-  stored-by-other-workflow only another workflow executed it
-  uncacheable-by-design    the target is declared cache: false
-  unknown                  the lineage or the saves of the earlier run were not recorded
-
-Everything but never-stored and uncacheable-by-design is cache work that went to
-waste. Prints one JSON object {ok, run, ran, breakdown: [{reason, tasks, seconds,
-avoidable}], misses: [{run, job, cacheStage, task, hash, ms, reason, detail}],
-problems: [{job, layer, phase, outcome, key, reason}], rates: [{stage, tasks, replayed,
-inputsChanged, seenBefore, exactReplayPercent}]}, and for an avoidable miss one line
-`::warning title=cache misses under a hash that ran before::<n> task(s), <time> lost:
-<reason> x<n> (<time>), ...`. A run it cannot read says so ({ok: null, reason}); it
-always exits 0.
-
-Options:
-  --send      send the gauges ci.nx.miss_tasks{stage,reason}, ci.nx.miss_s{stage,reason}
-              and ci.nx.exact_replay_ratio{stage}
   -h, --help  display help for command
 ```
 
@@ -3325,9 +3158,7 @@ days dropped.
 
   merge <rows.sqlite>...   fold the jobs' local databases into the working copy
                            and put the file back on the state ref (the report
-                           job); a row already held is kept once;
-                           each task that ran in the merged runs is given its
-                           reason (tasks.miss_reason, miss_detail)
+                           job); a row already held is kept once
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -3359,8 +3190,7 @@ Tables of `query` (plain SQL, read only; every column is a real one):
   runs                 one per CI run: its wall-clock time and parallelism
   jobs                 one per job: secs, queued_s, runner, cores, cpu_avg, mem_peak_mb, idle_s, saturated_s
   steps, commands      each step of a job, and each categorized command in it
-  tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, miss_reason,
-                       miss_detail (`wf ci cache-misses --help`), cores_used, concurrent
+  tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, cores_used, concurrent
   units                one per unit a target runs: stage, unit, ms, outcome running|ran|hit|failed
   plans                one per planned run: the seconds of work aimed at per job, jobs at once, cache_off
   plan_jobs            the jobs the plan asked for: job_group, tools, seconds, install_s
@@ -9017,7 +8847,7 @@ Options:
 The browser and device tests: scripted Lua tests in e2e/<name>.lua. `wf run` runs every other test.
 `wf test deployed` checks deployed services and their expected revisions.
 
-Usage: `wf test [options] <run|deployed|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]`
+Usage: `wf test [options] <run|deployed|prepare|backends|publish|results|goldens|ios-visual|prepare-ios> [args]`
 
 Examples:
 
@@ -9033,7 +8863,7 @@ wf test backends up
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf test [options] <run|deployed|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]
+Usage: wf test [options] <run|deployed|prepare|backends|publish|results|goldens|ios-visual|prepare-ios> [args]
 
 The browser and device tests are Lua scripts in e2e/<name>.lua. To test a package, use `wf run <package> test`.
 
@@ -9120,20 +8950,6 @@ Actions:
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,
                          SIGKILL after 5 s) and prints {ok, dir, stopped:[{name, pid, how: term|kill|gone}]}; with nothing running it is ok and stops none
-  drift [--save <file> | --against <file> [--blocking] | --pins] [--targets t,t] [--projects p,p]
-                         the Nx task hashes of this checkout, which decide whether a sandbox pass replays on CI; runs nothing.
-                         Bare: {ok, tasks, runtime, hashes}. --save writes this side's table ({runtime, tasks: {<project>:<target>:
-                         {hash, inputs}}}); --against compares it with a table the other side saved and prints {ok, compared, same,
-                         drifted:[{task, inputs[]}], causes: {<input>: {kind: runtime|platform|files|env|config|dependencies, mine, theirs,
-                         tasks}}, onlyHere[], onlyThere[], blocking[], next}, exit 1 on any difference; --blocking exits 1 only
-                         when a cause other than the platform is named in blocking[] (a task only one side hashes is reported, not blocking). Checkout path, HOME, PATH and the browsers'
-                         directory never enter a hash; the platform only the tasks of a crate in the platform tier (below), the Node, pnpm and
-                         Rust versions only the tasks that run them, the Chromium build only a browser test. A platform tier crate
-                         (`[package.metadata.flow] platform = true`, or CPU-dependent code found by the scan; `platform = false` overrides it) hashes
-                         its own cargo tasks on the platform alone, a dependent never inherits it. --pins checks node,
-                         pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
-                         .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
-                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; a CI step can run it
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir

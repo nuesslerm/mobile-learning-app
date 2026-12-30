@@ -373,7 +373,6 @@ jobs:
           failed=0
           start timings wf ci timings --send
           start concurrency wf ci concurrency --phase end
-          start cache-misses wf ci cache-misses --send
           finish
           # resources joins each sampler file to the job and steps timings kept in CI_JOB and CI_STEP, so it runs once they are written
           start resources wf ci resources --send

@@ -10,7 +10,6 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("cache restore", false, include_str!("help/wf__cache__restore.txt")),
     ("cache save", false, include_str!("help/wf__cache__save.txt")),
     ("cache event", false, include_str!("help/wf__cache__event.txt")),
-    ("cache gate", false, include_str!("help/wf__cache__gate.txt")),
     ("bucket", true, include_str!("help/wf__bucket.txt")),
     ("bucket serve", false, include_str!("help/wf__bucket__serve.txt")),
     ("bucket state", true, include_str!("help/wf__bucket__state.txt")),

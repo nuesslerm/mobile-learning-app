@@ -64,7 +64,9 @@ Options:
                      that checks out installs sccache (setup-job does); a
                      Dockerfile stage runs cargo through the wrapper; a
                      workflow, an action or a git hook builds, tests and
-                     checks only through wf run. Each
+                     checks only through wf run; a workflow or an action
+                     sets up the Node, and package.json the package manager,
+                     that mise.toml pins. Each
                      finding names file:line and the fix. Fails on one not in
                      clis/pipeline/data/build-cache-known.json (each entry has a
                      reason; the list only shrinks; --write-known rewrites it).

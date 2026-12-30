@@ -31,6 +31,9 @@ fn clean_tree() -> tempfile::TempDir {
     put(root, SETUP_JOB, SETUP);
     put(root, ".github/workflows/ci.yml", WORKFLOW);
     put(root, "svc/Dockerfile", DOCKERFILE);
+    put(root, "mise.toml", "[tools]\nnode = \"22.22.0\"\npnpm = \"11.5.2\"\n");
+    put(root, "package.json", "{\n  \"packageManager\": \"pnpm@11.5.2+sha512.abc\"\n}\n");
+    put(root, ".github/actions/node/action.yml", "runs:\n  steps:\n    - uses: actions/setup-node@abc\n      with:\n        node-version: 22.22.0\n");
     put(root, "nx.json", "{\n  \"targetDefaults\": {\n    \"lint\": { \"cache\": true }\n  }\n}\n");
     put(root, "scripts/build.sh", "#!/bin/sh\ncargo build --release\n");
     dir
@@ -72,6 +75,8 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: cd clis && cargo +stable clippy --all-targets\n", "direct-tool", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: node_modules/.bin/vitest run\n", "direct-tool", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: npx expo export --platform web\n", "direct-tool", 3),
+        (".github/actions/node/action.yml", "runs:\n  steps:\n    - uses: actions/setup-node@abc\n      with:\n        node-version: 22 # floating\n", "tool-version", 5),
+        ("package.json", "{\n  \"packageManager\": \"pnpm@11.6.0\"\n}\n", "tool-version", 2),
         ("lefthook.yml", "pre-commit:\n  jobs:\n    - name: tests\n      run: cargo test -p tool\n", "direct-tool", 4),
         (".lefthook/check.sh", "#!/bin/sh\ntsc --noEmit\n", "direct-tool", 2),
         ("libs/a/project.json", "{\n  \"targets\": {\n    \"build\": { \"cache\": false }\n  }\n}\n", "nx-cache-off", 3),
