@@ -5111,6 +5111,51 @@ Exit 0 when the selected processes are gone, including if none were running.
 Exit 1 if shutdown is incomplete.
 ```
 
+### `wf rca capture`
+
+Send a screenshot to the selected RCA problem, or start a new one.
+
+Usage: `wf rca capture --url <ws://host:port> [options] [file]`
+
+| Option | Meaning |
+|---|---|
+| `--new` | start another problem |
+| `--at <answer>` | target one answer for this capture only |
+| `--flush` | submit saved captures in order |
+| `--watch` | deliver queued captures on reconnect |
+
+Examples:
+
+```sh
+wf rca capture --url ws://127.0.0.1:8787 --new screenshot.png
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca capture --url <ws://host:port> [options] [file]
+
+Send a PNG, JPEG or WebP screenshot to the selected RCA problem. The first
+capture starts a problem. Later captures revise the same question. Call this
+command from a desktop shortcut with the screenshot path as its argument.
+Use loopback or the private tailnet and a paired device bearer.
+
+Options:
+  --new                  Start another problem
+  --at <answer>          Target one answer for this capture only
+  --secret-env <name>    Environment variable holding the bearer (RCA_BEARER)
+  --directory <path>     Private queue directory for this endpoint
+  --flush                Submit saved captures in order
+  --watch                Keep the shared destination current and deliver queued
+                         captures automatically on reconnect
+  -h, --help             display help for command
+
+Run one watcher for automatic reconnect. Keep the queue directory on this
+device. It contains original screenshots until RCA acknowledges receipt.
+```
+
+</details>
+
 ### `wf rca ask`
 
 Run one prompt on the cheap-model ladder (rca): an argument, --prompt, --prompt-file, or - for stdin.
