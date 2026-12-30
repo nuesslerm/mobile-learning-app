@@ -1,6 +1,6 @@
 import { useJournal } from '../state/useJournal';
 import { sequence, hasFork } from '../domain/journal';
-import { Capture, Sources } from './Capture';
+import { Capture, Recovery, Sources } from './Capture';
 import { useLifetime, useOnUnmount } from '@lib/effects';
 import { Icon, PlacedText, useReducedMotion } from '@lib/skin/ui';
 import { useState } from 'react';
@@ -55,7 +55,7 @@ function ExplanationPane({
       {explanation && (
         <>
           <PlacedText style={styles.answer}>{explanation.answer}</PlacedText>
-          <Examples lines={explanation.examples} inset={inset} />
+          {!!explanation.examples.length && <Examples lines={explanation.examples} inset={inset} />}
           <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
           <View style={[styles.walkthrough, besideRail && styles.nearActions]}>
             {explanation.walkthrough.map((step) => (
@@ -129,7 +129,7 @@ function Workspace({
 }) {
   const { book, path, cursor } = session;
   const [panel, setPanel] = useState<
-    'sources' | 'capture' | 'add' | 'history' | 'code' | 'columns' | 'defaults' | 'comments'
+    'sources' | 'capture' | 'retry' | 'add' | 'history' | 'code' | 'columns' | 'defaults' | 'comments'
   >();
   const [quick, setQuick] = useState<QuickMenu>();
   function showQuick(next?: QuickMenu) {
@@ -229,7 +229,8 @@ function Workspace({
   const insets = useSafeAreaInsets();
   const bottom = Math.max(22, insets.bottom);
   const right = Math.max(8, insets.right - insets.left);
-  const focusable = !!answer.focusSteps?.length;
+  const focusable = !!answer.focusSteps?.length &&
+    !(reading.options.language === 'Pseudocode' && answer.code?.some((part) => !part.pseudo?.length));
 
   const sections = answer?.code ?? [];
   const { options, anchor } = reading;
@@ -238,7 +239,7 @@ function Workspace({
   const rows = rowsFor(
     sections,
     options,
-    focused && answer?.focusSteps?.length ? answer.focusSteps : undefined
+    focused && focusable ? answer.focusSteps : undefined
   );
   const plan = layout(
     rows,
@@ -367,7 +368,7 @@ function Workspace({
       {!panel && !quick && !!(session.showUpdate || session.failed.length || session.jobs.length) && (
         <Pressable
           testID="ReaderStatus"
-          onPress={session.showUpdate ?? (() => openCapture())}
+          onPress={session.showUpdate ?? (() => session.failed.length ? setPanel('retry') : openCapture())}
           accessibilityRole="button"
           style={styles.status}
         >
@@ -518,6 +519,7 @@ function Workspace({
           </View>
         </GlassMenu>
       )}
+      {panel === 'retry' && <Recovery session={session} close={close} />}
       {panel === 'capture' && (
         <Capture
           session={session}

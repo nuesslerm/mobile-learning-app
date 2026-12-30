@@ -42,6 +42,6 @@ export type ReaderPorts = {
   ) => Promise<ReturnType<typeof parseAnswer>>;
   saved: (pair: Connection) => Promise<Journal | undefined>;
   save: (pair: Connection, book: Journal) => void;
-  clipboard: (kind: 'address' | 'text') => Promise<string>;
+  clipboard: (kind: 'address' | 'text', pasted?: string) => Promise<string>;
   photos: (scope: string) => Promise<Evidence[]>;
 };

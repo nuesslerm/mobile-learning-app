@@ -578,6 +578,9 @@ fn given_fresh_mobile_pairing_when_opening_a_checkout_then_only_its_published_re
     let headers = [("Authorization", reader.as_str()), ("x-t3-orchestration-protocol", "2")];
     let get = |path| http(h.addr, "GET", path, &headers, "");
     // When the phone lists the same checkout twice, then the original IDs are usable through the usual chat endpoint
+    // When the reader opens a chat before the checkout list, then the original thread is already reachable.
+    let direct = get("/api/orchestration/threads/links/bounded");
+    assert_eq!(direct.body["projection"]["thread"]["id"], "links", "{}", direct.body);
     let path = "/api/mobile/workspaces?checkout=desk%3A%3A%2Ffixture";
     let first = get(path);
     assert_eq!(first.status, 200, "{}", first.body);

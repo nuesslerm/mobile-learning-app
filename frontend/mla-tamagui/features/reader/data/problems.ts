@@ -1,3 +1,4 @@
+import { fileSystem } from './deviceModules';
 import type { OpenProblems } from '../domain/ports';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logger } from '@lib/logging';
@@ -21,7 +22,7 @@ async function prepare(input: Submission) {
   const sources = await Promise.all(
     input.sources.map(async ({ uri, ...source }) => {
       if (source.kind === 'speech' || !uri) return source;
-      const { File } = await import('expo-file-system');
+      const { File } = await fileSystem();
       const bytes = await new File(uri).base64();
       const mime = bytes.startsWith('iVBOR') ? 'png' : bytes.startsWith('UklG') ? 'webp' : 'jpeg';
       return { ...source, image: 'data:image/' + mime + ';base64,' + bytes };
@@ -63,7 +64,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     }
   }
   async function saveImage(source: string, image: string) {
-    const { File, Paths, Directory } = await import('expo-file-system');
+    const { File, Paths, Directory } = await fileSystem();
     if (!live || !state?.answers.some((a) => a.sources.some((s) => s.id === source))) return;
     if (!/^[a-zA-Z0-9_-]+$/.test(source) || !image.startsWith('data:image/'))
       throw new Error('Invalid screenshot');
@@ -99,7 +100,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     try {
       const recording = item.sources.find((source) => source.kind === 'speech' && source.uri);
       if (recording?.uri) {
-        const { File } = await import('expo-file-system');
+        const { File } = await fileSystem();
         const audio = await new File(recording.uri).base64();
         if (live && state && current === socket) {
           transcribing = true;
@@ -195,7 +196,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
               .then(async () => {
                 void drain();
                 if (uri) {
-                  const { File } = await import('expo-file-system');
+                  const { File } = await fileSystem();
                   const file = new File(uri);
                   if (file.exists) file.delete();
                 }
@@ -251,7 +252,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
       if (!queue.some((item) => item.id === input.id)) {
         const recording = input.sources.find((source) => source.kind === 'speech');
         if (recording?.uri) {
-          const { File, Paths, Directory } = await import('expo-file-system');
+          const { File, Paths, Directory } = await fileSystem();
           const folder = new Directory(Paths.document, 'reader', pair.scope);
           folder.create({ intermediates: true, idempotent: true });
           const target = new File(folder, recording.id + '.m4a');

@@ -11,6 +11,7 @@ import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
 import {
+  contextText,
   orderedSources,
   amend,
   append,
@@ -366,15 +367,18 @@ export function useJournal({
     if (root) change(start(current.current, blank(root, order, fresh)));
     if (feed.current) {
       const target = prior && remote.current && destination(remote.current, prior, cursor?.option);
-      const parent = target?.id ?? prior?.revision;
+      const fromExample = prior?.sources[0]?.kind === 'example';
+      const parent = fromExample ? undefined : target?.id ?? prior?.revision;
       const revise = mode === 'continue' && fresh.every((s) => s.kind === 'image');
       void feed.current
         .submit({
           id,
           parent,
           pseudo,
-          mode: !prior ? 'new' : revise ? 'revise' : mode,
-          sources: fresh,
+          mode: !prior || fromExample ? 'new' : revise ? 'revise' : mode,
+          sources: fromExample
+            ? [{ id: 'example-' + order, kind: 'chat', at: order - 1, text: contextText(prior) }, ...fresh]
+            : fresh,
         })
         .catch((error) => {
           Logger.withError(error).warn('reader.capture_failed');
@@ -422,17 +426,17 @@ export function useJournal({
     const at = serial();
     if (value.trim()) submit([{ id: 'text-' + at, text: value, kind, at }], mode, pseudo);
   }
-  async function paste(kind: 'address' | 'text') {
+  async function paste(kind: 'address' | 'text', pasted?: string) {
     setMessage('');
     try {
-      const value = (await clipboard(kind)).trim();
+      const value = (await clipboard(kind, pasted)).trim();
       if (value) return value;
       setMessage('Copy some text first.');
     } catch {
       Logger.warn('reader.paste_failed');
       setMessage(
         kind === 'address'
-          ? 'Copy the HTTPS address of your RCA server.'
+          ? 'Use an HTTPS address or a local RCA server.'
           : 'Could not paste. Check clipboard access.'
       );
     }

@@ -286,6 +286,7 @@ impl Service {
     /// `GET /api/orchestration/threads/:threadId/bounded`: the thread's projection whole, which is no bigger than a window of it here.
     pub fn thread_bounded_snapshot(&self, request: &EnvironmentRequest, thread: &str, include_layout: bool) -> Result<Value, Refusal> {
         self.environment_gate("threadBoundedSnapshot", request)?;
+        self.discover_reader_thread(thread)?;
         self.sync_thread(thread);
         self.engine().read(|state| {
             let projection = state.thread_projection(thread)?;

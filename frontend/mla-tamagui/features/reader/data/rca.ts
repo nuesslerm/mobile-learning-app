@@ -1,3 +1,4 @@
+import { fileSystem, secureStore, cryptoModule } from './deviceModules';
 import { Logger } from '@lib/logging';
 import { Platform } from 'react-native';
 import { tracedFetchInternal } from '@lib/tracing';
@@ -10,7 +11,7 @@ import type { Connection } from '../domain/ports';
 const key = 'mla.reader.rca.v1';
 export async function restore() {
   if (Platform.OS === 'web') return;
-  const value = await (await import('expo-secure-store')).getItemAsync(key);
+  const value = await (await secureStore()).getItemAsync(key);
   if (value) return connection.parse(JSON.parse(value));
 }
 export function connectionUrl(host: string) {
@@ -33,9 +34,9 @@ export async function connect(host: string, code: string) {
     body: JSON.stringify({ code: code.trim() }),
   });
   if (!response.ok) throw new Error('Pairing refused');
-  const { randomUUID } = await import('expo-crypto');
+  const { randomUUID } = await cryptoModule();
   const pair = connection.parse({ url, token: (await response.json()).token, scope: randomUUID() });
-  const secure = await import('expo-secure-store');
+  const secure = await secureStore();
   await secure.setItemAsync(key, JSON.stringify(pair), {
     keychainAccessible: secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
@@ -122,7 +123,7 @@ export async function infer(
   const images = sources.filter((s) => s.uri);
   const files = await Promise.all(
     images.map(async (s, i) => {
-      const { File } = await import('expo-file-system');
+      const { File } = await fileSystem();
       return { path: 'capture' + i + '.jpg', content_base64: await new File(s.uri!).base64() };
     })
   );

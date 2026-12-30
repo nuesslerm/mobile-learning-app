@@ -1,3 +1,4 @@
+import { PasteField } from './PasteField';
 import { Dictation } from './Dictation';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
@@ -116,19 +117,19 @@ export function Capture({
         ))}
       {pairing ? (
         <View style={styles.pair}>
-          <Item
+          <PasteField
             id="ReaderAddress"
             label={host || 'Paste RCA address'}
-            press={() => {
+            paste={(value) => {
               setCode('');
-              void s.paste('address').then(setHost);
+              void s.paste('address', value).then(setHost);
             }}
           />
           {!!host && (
-            <Item
+            <PasteField
               id="ReaderInvite"
               label={code ? 'Replace pairing code' : 'Paste pairing code'}
-              press={() => void s.paste('text').then(setCode)}
+              paste={(value) => void s.paste('text', value).then(setCode)}
             />
           )}
           {!!host && !!code && (
@@ -168,12 +169,12 @@ export function Capture({
                   }}
                 />
               )}
-              <Item
+              <PasteField
                 id="ReaderPaste"
                 label={
                   mode === 'new' ? 'Paste problem' : mode === 'fork' ? 'Paste question' : 'Paste context'
                 }
-                press={() => void s.paste('text').then(setQuestion)}
+                paste={(value) => void s.paste('text', value).then(setQuestion)}
               />
               {!!question && <PlacedText style={styles.hint}>{question}</PlacedText>}
               {!!question.trim() && (
@@ -188,7 +189,7 @@ export function Capture({
                   }}
                 />
               )}
-              {mode === 'continue' && chat && s.answer?.code && (
+              {mode === 'continue' && chat && !s.demo && s.answer?.code && (
                 <Item
                   label="Discuss this answer in chat"
                   press={() => {
@@ -265,6 +266,46 @@ export function Capture({
     </View>
   );
 }
+export function Recovery({ session, close }: { session: Session; close: () => void }) {
+  const job = session.failed[0];
+  return (
+    <View accessibilityViewIsModal style={styles.pane}>
+      <ScrollView contentContainerStyle={styles.recovery}>
+        <PlacedText style={styles.sourceLabel}>
+          {job?.inputs.at(-1)?.text || session.answer?.question}
+        </PlacedText>
+        <PlacedText accessibilityRole="header" style={styles.failure}>
+          {job ? 'Could not finish' : 'Answer updated'}
+        </PlacedText>
+        {!!job && (
+          <PlacedText style={styles.sourceText}>
+            Your question and sources are saved. Retry when you’re ready.
+          </PlacedText>
+        )}
+        {!!session.message && <PlacedText style={styles.warning}>{session.message}</PlacedText>}
+      </ScrollView>
+      <View style={styles.choices}>
+        <Pressable testID="ReaderKeep" accessibilityRole="button" onPress={close} style={styles.choice}>
+          <PlacedText style={styles.sourceText}>Keep reading</PlacedText>
+        </Pressable>
+        {!!job && (
+          <Pressable
+            testID="ReaderRetry"
+            accessibilityRole="button"
+            onPress={() => {
+              void session.retry(job);
+              close();
+            }}
+            style={[styles.choice, styles.retry]}
+          >
+            <PlacedText style={styles.retryLabel}>Retry</PlacedText>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
 export function Sources({ session, add }: { session: Session; add: () => void }) {
   const [selected, setSelected] = useState('');
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
@@ -327,6 +368,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: '#101826fa',
   },
+  recovery: { paddingHorizontal: 18, paddingVertical: 26, gap: 18 },
+  failure: { marginTop: 16, color: '#ffa98c', fontSize: 17, fontWeight: '600' },
+  choices: { flexDirection: 'row', gap: 10, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 26 },
+  choice: { flex: 1, minHeight: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#283749' },
+  retry: { backgroundColor: '#84e6d1' },
+  retryLabel: { color: '#102129', fontWeight: '600', fontSize: 15 },
   sources: { paddingHorizontal: 10, paddingBottom: 86, gap: 9 },
   sourceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6 },
   sourceHeading: { color: '#edf3fe', fontSize: 16, fontWeight: '600' },

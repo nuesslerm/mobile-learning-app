@@ -180,3 +180,26 @@ it('Given a held optimization, when a new revision arrives during relaunch, then
   expect(readingVersion(project(state, local), pos).answer.revision).toBe(updated.id);
   expect(project({ ...state, answers: [] }, restored).held).toBeUndefined();
 });
+
+it('Given a live answer with a table, when projected, then the numbers stay readable and code retains its syntax', () => {
+  const live = parseStream('## Answer\nCheck `seen`\n## Example\n| Value | Seen |\n|---:|:---|\n| `7` | Yes |\n## Code\n~~~python\nx = 2 ** 3\n~~~');
+  expect(live.explanation?.answer).toBe('Check seen');
+  expect(live.explanation?.examples[0]).toContain('7  ·  Yes');
+  expect(live.explanation?.examples[0]).not.toContain('|');
+  expect(live.code?.[0].lines).toEqual(['x = 2 ** 3']);
+});
+
+it('Given a real improvement with section metadata, when focusing, then only its emphasized sections qualify and the base remains whole', () => {
+  const faster = {
+    ...answer('faster', 'q1', 'fast', null, 1),
+    base: first.id,
+    text: first.text.replace('return paths', 'paths = []\nreturn paths'),
+    steps: [
+      { id: 'init', start: 0, end: 0, emphasis: [] },
+      { id: 'result', start: 1, end: 1, emphasis: [1] },
+    ],
+  };
+  const book = project({ ...initial, answers: [first, faster] }, empty);
+  expect(solution(book, { turn: 'q1' }).focusSteps).toEqual([]);
+  expect(solution(book, { turn: 'q1', option: 'fast' }).focusSteps).toEqual(['result']);
+});
