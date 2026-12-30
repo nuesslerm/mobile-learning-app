@@ -97,10 +97,11 @@ fn report(args: &[String]) -> Option<i32> {
             return Err(format!("no performance database at {}; record a run with `wf perf frames --journey tamil-review` or import one with `wf perf history --import <frames.json>`", path.display()));
         }
         let reports = frame_history::build_reports(&path, &request)?;
-        if reports.is_empty() {
-            let filters = [("run", &request.ci_run), ("journey", &request.journey), ("platform", &request.platform)].iter()
-                .filter_map(|(name, value)| value.as_ref().map(|v| format!(" --{name} {v}"))).collect::<String>();
-            return Err(format!("no performance runs{} in {}; list what it holds with `wf perf history`, then record a run with `wf perf frames --journey tamil-review`", if filters.is_empty() { String::new() } else { format!(" for{filters}") }, path.display()));
+        let filters = [("run", &request.ci_run), ("journey", &request.journey), ("platform", &request.platform)].iter()
+            .filter_map(|(name, value)| value.as_ref().map(|v| format!(" --{name} {v}"))).collect::<String>();
+        // a database without runs is a valid report of none; a filter that matches nothing is a mistake
+        if reports.is_empty() && !filters.is_empty() {
+            return Err(format!("no performance runs for{filters} in {}; list what it holds with `wf perf history`, then record a run with `wf perf frames --journey tamil-review`", path.display()));
         }
         let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let document = frame_history::report_model::document(&path.display().to_string(), generated_at, reports);
@@ -141,6 +142,9 @@ fn write_atomically(path: &std::path::Path, text: &str) -> Result<(), String> {
 fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocument) -> String {
     use std::fmt::Write;
     let mut out = String::new();
+    if document.reports.is_empty() {
+        out.push_str("no performance runs yet; record one with `wf perf frames --journey tamil-review`\n");
+    }
     for report in &document.reports {
         let run = &report.run;
         let _ = writeln!(out, "{} {} run {} (sha {}, {}, ci run {})", report.platform, report.journey, run.id, run.app_sha, wf_bucket::frame_history::iso(run.recorded_at), run.ci_run_id);

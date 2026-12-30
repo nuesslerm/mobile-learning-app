@@ -31,7 +31,8 @@ const withCleartextLabTraffic = (config: ExpoConfig) =>
   });
 
 function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
-  const readerOnly = process.env.MLA_READER_ONLY === '1';
+  const onlyFeature = process.env.MLA_ONLY_FEATURE;
+  const site = onlyFeature === 'dashboards';
   return {
     expo: {
       name: 'mla-tamagui',
@@ -53,11 +54,11 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
       },
       web: {
         bundler: 'metro',
-        output: 'static',
+        output: site ? 'single' : 'static',
         favicon: './assets/images/favicon.png',
       },
       plugins: [
-        readerOnly ? ['expo-router', { root: './reader-app' }] : 'expo-router',
+        onlyFeature ? ['expo-router', { root: `./${onlyFeature}-app` }] : 'expo-router',
         'expo-font',
         'expo-secure-store',
         ['expo-image-picker', { photosPermission: 'Select a problem screenshot to share with your paired RCA server.' }],
@@ -79,17 +80,17 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
         ],
       ],
       experiments: {
-        typedRoutes: !readerOnly,
-        baseUrl: '/mla-tamagui',
+        typedRoutes: !onlyFeature,
+        baseUrl: site ? '/mobile-learning-app' : '/mla-tamagui',
       },
       extra: {
         router: {},
-        eas: readerOnly ? undefined : {
+        eas: onlyFeature ? undefined : {
           projectId: '5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57',
         },
       },
       owner: 'nuesslerm',
-      updates: readerOnly ? { enabled: false } : {
+      updates: onlyFeature ? { enabled: false } : {
         url: 'https://u.expo.dev/5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57',
       },
       // Matches the SDK of Expo Go (58), and it is what makes an update loadable in Expo Go

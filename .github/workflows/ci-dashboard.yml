@@ -20,8 +20,7 @@ jobs:
       name: github-pages
     env:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
-      VITE_CI_DASHBOARD_ENTRA_CLIENT_ID: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID }}
-      VITE_CI_DASHBOARD_ENTRA_TENANT_ID: ${{ vars.CI_DASHBOARD_ENTRA_TENANT_ID }}
+      SITE: pages-site
       WF_USAGE: 'off'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -41,10 +40,17 @@ jobs:
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
-      - name: Build the dashboard
+      - name: Build the dashboards and the interaction map
+        env:
+          EXPO_PUBLIC_SITE_URL: ${{ vars.CI_DASHBOARD_URL }}
+          EXPO_PUBLIC_ENTRA_CLIENT_ID: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID }}
+          EXPO_PUBLIC_ENTRA_TENANT_ID: ${{ vars.CI_DASHBOARD_ENTRA_TENANT_ID }}
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           pnpm --filter . --filter @tooling/ci-dashboard... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts
-          wf cache nx -- pnpm exec nx run @tooling/ci-dashboard:build
+          wf cache nx -- pnpm exec nx run-many -t build export:dashboards -p @tooling/ci-dashboard mla-tamagui
+          cp -R frontend/mla-tamagui/dist-dashboards "$SITE"
+          cp -R frontend/ci-dashboard/dist/interaction-map frontend/ci-dashboard/dist/assets "$SITE/"
       - name: Export the app interaction map
         run: |
           wf fuzzer interaction-map --out "$RUNNER_TEMP/interaction-map.json"
@@ -55,41 +61,31 @@ jobs:
             | .rankingEvidence = ($sample[0] | del(.priorities, .schema))
             | (.interactions | map({key: .id, value: true}) | from_entries) as $ids
             | .priorities = [$sample[0].priorities[] | select($ids[.candidate])]
-          ' "$RUNNER_TEMP/interaction-map.json" > frontend/ci-dashboard/dist/interaction-map/map.json
+          ' "$RUNNER_TEMP/interaction-map.json" > "$SITE/interaction-map/map.json"
           gzip -dc clis/fuzzer/analysis/testing/fixtures/baselines/checkpoint-34-replays.json.gz \
-            > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
+            > "$SITE/interaction-map/replay-evidence.json"
           jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
-            frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
-      - name: Export the job group snapshot
-        run: |
-          wf ci observatory --out frontend/ci-dashboard/dist/ci-job-groups.v1.json
-          jq -e '.ok and .schema == "ci-job-groups/1" and (.groups | length > 0)' frontend/ci-dashboard/dist/ci-job-groups.v1.json
-      - name: Export the latest ledger
-        run: |
-          wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }
-          jq -e '.ok and .schemaVersion == 1 and (has("commands") | not) and .suggestions == []' "$RUNNER_TEMP/metrics.v1.json"
-          jq -e --arg run "$GITHUB_RUN_ID" 'any(.runs[]; .runId == $run) and any(.jobs[]; .runId == $run)' "$RUNNER_TEMP/metrics.v1.json" > /dev/null \
-            || { echo "::error::the CI database has no rows of this run: its ci-report did not store them"; exit 1; }
-          cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
+            "$SITE/interaction-map/replay-evidence.json"
       - name: Export the run pages
         run: |
-          wf ci db runs --out frontend/ci-dashboard/dist/ci/runs --runs 50
-          jq -e --arg run "$GITHUB_RUN_ID" '.schema == 1 and .run.runId == $run and (.jobs | length > 0)' "frontend/ci-dashboard/dist/ci/runs/$GITHUB_RUN_ID.json" > /dev/null
+          wf ci db runs --out "$SITE/ci/runs" --runs 50
+          jq -e --arg run "$GITHUB_RUN_ID" '.schema == 1 and .run.runId == $run and (.jobs | length > 0)' "$SITE/ci/runs/$GITHUB_RUN_ID.json" > /dev/null \
+            || { echo "::error::the CI database has no rows of this run: its ci-report did not store them"; exit 1; }
       - name: Export the perf report
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           wf perf history --sync
-          wf perf report --trend 60 --out frontend/ci-dashboard/dist/perf/report.json --json > /dev/null
-          jq -e '.ok and .schema == 1' frontend/ci-dashboard/dist/perf/report.json
+          wf perf report --trend 60 --out "$SITE/perf/report.json" --json > /dev/null
+          jq -e '.ok and .schema == 1' "$SITE/perf/report.json"
       - name: Export the CI report
         id: ci_report
         continue-on-error: true
         run: |
-          wf ci db report --out frontend/ci-dashboard/dist/ci/report.json --baseline clis/pipeline/data/ci-uncovered-steps.json > "$RUNNER_TEMP/ci-report-summary.json" || true
+          wf ci db report --out "$SITE/ci/report.json" --baseline clis/pipeline/data/ci-uncovered-steps.json > "$RUNNER_TEMP/ci-report-summary.json" || true
           cat "$RUNNER_TEMP/ci-report-summary.json"
-          jq -e '.ok and .schema == 2 and (.runs | length > 0) and (.stepAggregates | length > 0)' frontend/ci-dashboard/dist/ci/report.json
+          jq -e '.ok and .schema == 2 and (.runs | length > 0) and (.stepAggregates | length > 0)' "$SITE/ci/report.json"
       # a long step (p50 >= 2 min) without a breakdown that the baseline does not list is reported on the run; it does not hold the publish back
       - name: Every long step has a breakdown
         if: ${{ !cancelled() }}
@@ -115,10 +111,10 @@ jobs:
         run: |
           wf ci cost --publish > "$RUNNER_TEMP/costs.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
-          cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
+          cp "$RUNNER_TEMP/costs.v1.json" "$SITE/"
       - name: Include the DFS crawl dashboard
         run: |
-          mkdir -p frontend/ci-dashboard/dist/dfs-crawl
+          mkdir -p "$SITE/dfs-crawl"
           for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz dfs-replay-previews-c34-v1.tar.gz dfs-observed-paths-tamil-v3.tar.gz; do
             curl --fail --silent --show-error --location --max-time 120 \
               "https://github.com/$GITHUB_REPOSITORY/releases/download/dfs-crawl-130-2026-12-13/$bundle" \
@@ -130,9 +126,9 @@ jobs:
             57665f0cf26571dbfcceb970c73e78c3a94074ef7034210059f6eae93c9e4052 "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" \
             ff560d7286156558ede0d0a930f4651363c64c4e4de19fb26b17d6cac7a52fb6 "$RUNNER_TEMP/dfs-observed-paths-tamil-v3.tar.gz" \
             | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
-          tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
-          replay=frontend/ci-dashboard/dist/interaction-map
+          tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" -C "$SITE/dfs-crawl"
+          tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" -C "$SITE/dfs-crawl"
+          replay="$SITE/interaction-map"
           mkdir -p "$replay/replay-previews"
           tar -xzf "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" -C "$replay/replay-previews"
           jq --slurpfile images "$replay/replay-previews/manifest.json" '.previews = $images[0]' \
@@ -142,10 +138,10 @@ jobs:
           tar -xzf "$RUNNER_TEMP/dfs-observed-paths-tamil-v3.tar.gz" -C "$replay/observed-paths"
           jq -e '.schema == "fuzzer-observed-paths/1" and .counts.paths > 0' "$replay/observed-paths/index.json"
           jq -n --argjson run "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
-            '{run: $run, commit: $commit}' > frontend/ci-dashboard/dist/dfs-crawl/deployment.json
+            '{run: $run, commit: $commit}' > "$SITE/dfs-crawl/deployment.json"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
-          path: frontend/ci-dashboard/dist
+          path: pages-site
 
   # A separate job: deploy-pages lists the run's artifacts through an API that lags a just
   # finalized upload by about a second, so a same-job deploy intermittently found none.

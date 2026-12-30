@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cacheCosts, jobOf, runPage, targetOf } from '../../testing/runPages';
 import { costLines } from '../ci/costs';
-import { cacheOf, newestRun, whereOf, whyOf } from '../ci/runAnswers';
+import { cacheOf, failuresOf, newestRun, whereOf, whyOf } from '../ci/runAnswers';
 
 const page = runPage('1');
 
@@ -67,5 +67,25 @@ describe('the run to open with', () => {
     expect(newestRun({ schema: 1, generatedAt: 0, runs })?.runId).toBe('8');
     expect(newestRun({ schema: 1, generatedAt: 0, runs: runs.slice(0, 1) })?.runId).toBe('9');
     expect(newestRun({ schema: 1, generatedAt: 0, runs: [] })).toBeNull();
+  });
+});
+
+describe('why a run failed', () => {
+  it('given two failed jobs and the gate that began after them, when asked why, then the two answer with the lines of their logs and the gate is left out', () => {
+    const failure = (excerpt: string) => ({ conclusion: 'failure', failure: { step: 'Run the targets', excerpt } });
+    const jobs = [
+      jobOf('tests 1/2', [['tests', 0, 90]], failure('error: a is missing\n\nFailed tasks: app:lint')),
+      jobOf('tests 2/2', [['tests', 10, 100]], failure('')),
+      jobOf('gate', [['tests', 101, 103]], failure('exit code 1')),
+    ];
+
+    expect(failuresOf({ jobs })).toEqual([
+      { job: 'tests 1/2', step: 'Run the targets', lines: ['error: a is missing', 'Failed tasks: app:lint'] },
+      { job: 'tests 2/2', step: 'Run the targets', lines: [] },
+    ]);
+  });
+
+  it('given a run whose jobs passed, when asked why it failed, then there is nothing to say', () => {
+    expect(failuresOf(page)).toEqual([]);
   });
 });

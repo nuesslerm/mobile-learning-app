@@ -19,18 +19,18 @@ config.transformer.assetPlugins = [
 
 // The transform cache does not key on inlined EXPO_PUBLIC_* values: an export reused modules folded with the
 // last build's values (the lab flag, the backend token). Hashed, as some values are credentials.
-const readerOnly = process.env.MLA_READER_ONLY === '1';
+const onlyFeature = process.env.MLA_ONLY_FEATURE;
 const publicEnv = Object.keys(process.env)
   .filter((key) => key.startsWith('EXPO_PUBLIC_'))
   .sort()
   .map((key) => `${key}=${process.env[key]}`)
   .join('\n');
-config.cacheVersion = `${config.cacheVersion ?? ''}|reader:${readerOnly}|public-env:${crypto.createHash('sha256').update(publicEnv).digest('hex')}|tamagui-compiler:${process.env.TAMAGUI_COMPILER ?? 'on'}`;
+config.cacheVersion = `${config.cacheVersion ?? ''}|only:${onlyFeature ?? ''}|public-env:${crypto.createHash('sha256').update(publicEnv).digest('hex')}|tamagui-compiler:${process.env.TAMAGUI_COMPILER ?? 'on'}`;
 
 // Metro's default store is os.tmpdir(), which is gone on a container recreate; under node_modules a kept checkout
 // starts warm.
 const { FileStore } = require('@expo/metro-config/build/binary-file-store');
-config.cacheStores = [new FileStore({ root: path.join(__dirname, 'node_modules', '.cache', 'app-build', readerOnly ? 'metro-reader' : 'metro') })];
+config.cacheStores = [new FileStore({ root: path.join(__dirname, 'node_modules', '.cache', 'app-build', onlyFeature ? `metro-${onlyFeature}` : 'metro') })];
 
 // pnpm links workspace packages as symlinks; Metro must follow them.
 config.resolver.unstable_enableSymlinks = true;
@@ -134,7 +134,7 @@ config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string
   const stagingPreview = (platform === 'ios' || platform === 'android') && process.env.EXPO_PUBLIC_APP_ENV === 'staging';
   // EXPO_PUBLIC_SINGLE_SKIN=1 keeps a dev build on its one EXPO_PUBLIC_SKIN, so the compiler sees the screens (no skin picker).
   const singleSkinDev = process.env.EXPO_PUBLIC_SINGLE_SKIN === '1' && process.env.EXPO_PUBLIC_DEVICE_LAB !== '1';
-  const multiSkin = !readerOnly && !singleSkinDev && (process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1' || stagingPreview);
+  const multiSkin = !onlyFeature && !singleSkinDev && (process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1' || stagingPreview);
   const labSkinsPath = path.join(__dirname, 'features/shell/src/ui/skin/labSkins.ts');
   const isLabSkinsImport =
     moduleName === '@feature/shell/labSkins' ||
@@ -148,8 +148,8 @@ config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string
   }
   if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout') {
     const buildSkin = ['orca', 'rn', 'shadcn'].find((skin) => skin === process.env.EXPO_PUBLIC_SKIN) ?? 'tamagui';
-    // The full shell wraps headers with drawer destinations. The reader has no drawer.
-    if (readerOnly) {
+    // The full shell wraps headers with drawer destinations. A build of one feature has no drawer.
+    if (onlyFeature) {
       return context.resolveRequest(
         { ...context, originModulePath: path.join(__dirname, 'package.json') },
         moduleName.replace('@lib/skin', `@lib/${buildSkin}-skin`),
@@ -225,7 +225,7 @@ const compilerCacheKey = crypto.createHash('sha256')
   .digest('hex')
   .slice(0, 12);
 // Tamagui scans every project source before Metro resolves routes. Keep the restricted build on plain Expo.
-const compiled = readerOnly ? config : withTamagui(config, {
+const compiled = onlyFeature ? config : withTamagui(config, {
   compilerCacheRoot: path.join(__dirname, 'node_modules', '.cache', 'tamagui', compilerCacheKey),
   // The compiler flattens an element only when it knows where its component comes from. The design system takes its stacks from
   // `@tamagui/stacks` through its own `primitives` entry, so both are named: without them 146 stacks stayed on the runtime
@@ -250,13 +250,13 @@ compiled.transformer.babelTransformerPath = bridgePath;
 
 // Inspect the whole graph, including dependencies restored from the transform cache.
 const graphFile = process.env.MLA_METRO_GRAPH;
-if (readerOnly || graphFile) {
+if (onlyFeature || graphFile) {
   const prior = compiled.serializer.experimentalSerializerHook;
   compiled.serializer.experimentalSerializerHook = (graph: { dependencies: Map<string, unknown> }, delta: unknown) => {
     prior?.(graph, delta);
     const files = Array.from(graph.dependencies.keys(), (file) => path.relative(__dirname, file)).sort();
     if (graphFile) fs.appendFileSync(graphFile, JSON.stringify(files) + '\n');
-    if (readerOnly) require('./readerBundle.ts').assertReaderBundle(files);
+    if (onlyFeature) require('./featureBundle.ts').assertFeatureBundle(files, onlyFeature);
   };
 }
 

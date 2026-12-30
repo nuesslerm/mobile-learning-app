@@ -122,6 +122,17 @@ pub struct CiRunJob {
     pub mem_total_mb: Option<f64>,
     /// `null` when the machine kept no readings.
     pub readings: Option<CiRunReadings>,
+    /// `null` for a job that did not fail.
+    pub failure: Option<CiRunFailure>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct CiRunFailure {
+    pub step: String,
+    /// The lines of the job's log that say why; empty when none could be told.
+    pub excerpt: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -307,6 +318,14 @@ fn readings_of(job: &str, rows: &RunRows, clock: &Clock) -> Option<CiRunReadings
     })
 }
 
+fn failure_of(job: &CiJob) -> Option<CiRunFailure> {
+    failed(job.conclusion.as_deref().unwrap_or_default()).then(|| CiRunFailure { step: job.step.clone().unwrap_or_default(), excerpt: job.excerpt.clone().unwrap_or_default() })
+}
+
+fn failed(conclusion: &str) -> bool {
+    matches!(conclusion, "failure" | "timed_out")
+}
+
 fn caches_of(metrics: &[CiMetric]) -> Vec<CiRunCache> {
     CACHES
         .iter()
@@ -326,7 +345,7 @@ fn caches_of(metrics: &[CiMetric]) -> Vec<CiRunCache> {
 
 fn conclusion_of(jobs: &[&CiJob]) -> &'static str {
     let any = |ends: &[&str]| jobs.iter().any(|j| j.conclusion.as_deref().is_some_and(|c| ends.contains(&c)));
-    if any(&["failure", "timed_out"]) {
+    if jobs.iter().any(|j| j.conclusion.as_deref().is_some_and(failed)) {
         "failure"
     } else if any(&["cancelled"]) {
         "cancelled"
@@ -365,6 +384,7 @@ pub fn page(rows: &RunRows, title: String, levels: CiRunLevels, generated_at: i6
                 cores: j.cores,
                 mem_total_mb: j.mem_total_mb,
                 readings: readings_of(&j.job, rows, &clock),
+                failure: failure_of(j),
             })
         })
         .collect();
@@ -378,7 +398,7 @@ pub fn page(rows: &RunRows, title: String, levels: CiRunLevels, generated_at: i6
         runner_s: jobs.iter().filter(|j| !never_started(j)).map(|j| j.to_s - j.from_s).sum(),
         conclusion: conclusion_of(&ran).into(),
         jobs: jobs.len() as i64,
-        failed_jobs: jobs.iter().filter(|j| matches!(j.conclusion.as_str(), "failure" | "timed_out")).map(|j| j.job.clone()).collect(),
+        failed_jobs: jobs.iter().filter(|j| failed(&j.conclusion)).map(|j| j.job.clone()).collect(),
         targets: counts_of(rows),
     };
     let chain = rows.run.as_ref().and_then(|r| r.critical_path_job.as_deref()).unwrap_or_default();

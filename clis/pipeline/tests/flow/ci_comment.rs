@@ -753,9 +753,6 @@ fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_re
     ]);
     github.server.routes(&[
         ("GET /repos/o/r/pulls?head=o:dev&state=open&per_page=1", MockReply::json(200, json!([{ "number": 7, "head": { "sha": SHA } }]))),
-        (&format!("GET /repos/o/r/actions/runs?head_sha={SHA}&per_page=100"), MockReply::json(200, json!({ "workflow_runs": [
-            { "id": 77, "name": "mobile_core+lint+pre-release-testing", "status": "in_progress" }
-        ] }))),
         (&format!("GET {PR_COMMENTS}?per_page=100&page=1"), MockReply::json(200, comments)),
         ("PATCH /repos/o/r/issues/comments/9001", MockReply::json(200, json!({ "id": 9001 }))),
         ("DELETE /repos/o/r/issues/comments/8000", MockReply::json(204, json!({}))),
@@ -767,12 +764,12 @@ fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_re
     assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 1));
     let body = posted_body(&github.sent("PATCH")[0]);
     assert!(body.starts_with("<!-- ci-live:ci-observatory run:77 -->"));
-    assert!(body.contains("1 active") && body.contains(&format!("#/commit/{SHA}")));
+    assert!(body.contains(&SHA[..7]) && body.contains("(https://nuesslerm.github.io/mobile-learning-app/dashboards/ci)"), "{body}");
 }
 
 #[test]
 fn given_the_dashboard_comment_when_a_job_of_a_running_run_starts_then_it_spends_no_api_call() {
-    // Given a run whose pull request carries the dashboard comment (its counts change only when a run starts or ends)
+    // Given a run whose pull request carries the dashboard comment (a link that changes only when a run starts or ends)
     let github = Github::start();
 
     // When a job in the middle of the run refreshes the live comment

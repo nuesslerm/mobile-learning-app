@@ -131,6 +131,19 @@ fn given_no_data_when_reported_then_it_says_what_is_missing_and_the_next_step_an
 }
 
 #[test]
+fn given_a_database_without_runs_when_reported_then_the_report_is_written_with_none() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (db, out) = (tmp.path().join("history.sqlite"), tmp.path().join("report.json"));
+    assert_eq!(run_wf(&["perf", "history"], &opts(&db)).exit_code, 0);
+
+    let run = run_wf(&["perf", "report", "--out", out.to_str().unwrap(), "--json"], &opts(&db));
+
+    assert_eq!(run.exit_code, 0, "{}", run.stderr);
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    assert_eq!((&written["ok"], &written["reports"]), (&json!(true), &json!([])));
+}
+
+#[test]
 fn given_an_unknown_baseline_when_reported_then_it_names_the_run_and_exits_two() {
     let tmp = tempfile::tempdir().unwrap();
     let db = tmp.path().join("history.sqlite");

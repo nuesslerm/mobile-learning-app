@@ -292,7 +292,7 @@ fn is_statistics(line: &str) -> bool {
 /// are written for the tools' own lines.
 fn untagged(line: &str) -> &str {
     static TAG: OnceLock<Regex> = OnceLock::new();
-    match re(&TAG, r"^(?:crate-[A-Za-z0-9_-]+|@[A-Za-z0-9_/-]+):\s*").find(line) {
+    match re(&TAG, r"^(?:[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+|@[A-Za-z0-9_/-]+):\s*").find(line) {
         Some(tag) => &line[tag.end()..],
         None => line,
     }
@@ -1345,36 +1345,16 @@ pub(crate) fn dashboard_url() -> Option<String> {
     (url == "https://nuesslerm.github.io/mobile-learning-app/").then_some(url)
 }
 
-fn dashboard_comment(mut env: Env, url: &str) -> Result<(Env, String), String> {
-    let api = format!("{}/repos/{}/actions/runs?head_sha={}&per_page=100", env.api, env.repo, env.sha);
-    let response = json_of(send(&env, "GET", &api, None)?, "reading workflow status")?;
-    let mut latest = std::collections::BTreeMap::new();
-    for run in response["workflow_runs"].as_array().into_iter().flatten() {
-        let name = run["name"].as_str().unwrap_or_default();
-        let kind = name.split('+').next().unwrap_or_default();
-        if matches!(kind, "mobile_core" | "mobile_build" | "cli_core" | "cli_build" | "backend_core" | "backend_build") {
-            latest.entry(kind).or_insert(run);
-        }
-    }
-    if let Some(id) = latest.values().filter_map(|run| run["id"].as_u64()).max() {
-        env.run = id.to_string();
-    }
+fn dashboard_comment(mut env: Env, url: &str) -> (Env, String) {
     env.label = Some("CI Observatory".to_string());
-    let count = |pred: &dyn Fn(&Value) -> bool| latest.values().filter(|run| pred(run)).count();
-    let failed = count(&|run| matches!(run["conclusion"].as_str(), Some("failure" | "timed_out" | "action_required")));
-    let active = count(&|run| run["status"] != "completed");
-    let passed = count(&|run| run["conclusion"] == "success");
     let short: String = env.sha.chars().take(7).collect();
-    let body = format!(
-        "{}\n**CI for `{short}`** · {passed} passed · {failed} failed · {active} active\n\n[Open CI Observatory]({url}#/commit/{})",
-        live_marker(&env), env.sha
-    );
-    Ok((env, body))
+    let body = format!("{}\n**CI for `{short}`**\n\n[Open the CI dashboard]({url}dashboards/ci)", live_marker(&env));
+    (env, body)
 }
 
 pub(crate) fn update_dashboard_comment(env: &Env, pr: u64, head: Option<&str>, fallback: impl FnOnce(&Env) -> Result<String, String>) -> Result<(&'static str, Value), String> {
     if let Some(url) = dashboard_url() {
-        let (env, body) = dashboard_comment(env.clone(), &url)?;
+        let (env, body) = dashboard_comment(env.clone(), &url);
         return sync_live(&env, pr, head, &body);
     }
     let body = fallback(env)?;
@@ -1384,7 +1364,7 @@ pub(crate) fn update_dashboard_comment(env: &Env, pr: u64, head: Option<&str>, f
 fn attempt(dry_run: bool, names: &mut Vec<String>) -> Result<Value, String> {
     let env = Env::read()?;
     if let Some(url) = dashboard_url().filter(|_| dry_run) {
-        let (_, body) = dashboard_comment(env, &url)?;
+        let (_, body) = dashboard_comment(env, &url);
         return Ok(json!({ "ok": true, "posted": false, "dryRun": true, "body": body }));
     }
     let Report { body, failed } = report(&env)?;
@@ -1486,6 +1466,21 @@ mod tests {
         assert!(!excerpt.contains("nx why"), "{excerpt}");
         assert!(!excerpt.contains("failed_steps"), "{excerpt}");
         assert!(!excerpt.contains("react-performance (tamagui): Measure screen commits"), "{excerpt}");
+    }
+
+    #[test]
+    fn given_a_failure_printed_under_the_name_of_a_package_when_the_excerpt_is_built_then_it_comes_before_the_failed_tasks() {
+        let job = json!({ "name": "tests 4/5", "steps": [{"name": "Run the targets of this job", "conclusion": "failure"}] });
+        let log = concat!(
+            "2026-12-30T08:07:11.0Z expo-hello-world-app-2-workspace: wf: simplicity budget exceeded: library-version-violations 1>0\n",
+            "2026-12-30T08:07:58.0Z Failed tasks:\n",
+            "2026-12-30T08:07:58.1Z - expo-hello-world-app-2-workspace:typecheck\n",
+            "2026-12-30T08:08:02.0Z ##[error]Process completed with exit code 1.\n"
+        );
+
+        let (_, excerpt) = excerpt_of_log("tok", &job, log);
+
+        assert_eq!(excerpt, "wf: simplicity budget exceeded: library-version-violations 1>0\nFailed tasks: expo-hello-world-app-2-workspace:typecheck");
     }
 
     #[test]

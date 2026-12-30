@@ -106,3 +106,14 @@ export function cacheOf(page: CiRunPage): CacheAnswer {
     off: page.plan?.cacheOff ?? null,
   };
 }
+
+export type JobFailure = { job: string; step: string; lines: string[] };
+
+/** Why the run failed, by job. A job that began after another one had failed, as the gate does, failed because of it and is left out. */
+export function failuresOf({ jobs }: Pick<CiRunPage, 'jobs'>): JobFailure[] {
+  const failed = jobs.flatMap((job) => (job.failure ? [{ ...job.failure, job: job.job, fromS: job.fromS, toS: job.toS }] : []));
+  const firstEnd = Math.min(...failed.map((f) => f.toS));
+  return failed.filter((f) => f.fromS < firstEnd).map(({ job, step, excerpt }) => ({ job, step, lines: excerpt.split('\n').filter((line) => line.trim() !== '') }));
+}
+
+export const runLogsUrl = (runId: string) => `https://github.com/nuesslerm/mobile-learning-app/actions/runs/${runId}`;

@@ -11,8 +11,8 @@ const SPEC: Spec = Spec { flags: &[], positional: Positional::AtMost(1), ..Spec:
 
 fn attempt(start: bool) -> Result<Value, String> {
     if !start && dashboard_url().is_some() {
-        // the dashboard comment only counts runs: `start` and the run's end (`wf ci comment`) are the moments it changes, so a job saves the 4 API calls
-        return Ok(json!({ "ok": true, "posted": false, "reason": "the dashboard comment changes only when a run starts or ends" }));
+        // the comment only links to the dashboard for this commit, so a job in the middle of the run has nothing to change
+        return Ok(json!({ "ok": true, "posted": false, "reason": "the comment links to the dashboard and changes only when a run starts or ends" }));
     }
     let env = Env::read()?;
     let Some((pr, head)) = open_pr(&env)? else { return Ok(json!({ "ok": true, "posted": false, "reason": "no open pull request for the branch" })) };

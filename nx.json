@@ -139,6 +139,17 @@
         "{projectRoot}/dist"
       ]
     },
+    "export:dashboards": {
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        "expoExport"
+      ],
+      "outputs": [
+        "{projectRoot}/dist-dashboards"
+      ]
+    },
     "export:eas": {
       "cache": true,
       "inputs": [

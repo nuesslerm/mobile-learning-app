@@ -99,15 +99,16 @@ describe('the newest CI run on a desktop (fixture gateway, no network)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('RunTimeline-Search'));
   });
 
-  it('given a failed run beside the newest, when it is picked, then its failed jobs and the cancelled ones are named', async () => {
+  it('given a failed run beside the newest, when it is picked, then its failed jobs and the cancelled ones are named with what the log said', async () => {
     viewport(1280);
-    const failedJobs = [jobOf('tests 1/2', [['setup', 0, 40], ['tests', 40, 90]], { conclusion: 'failure' }), jobOf('tests 2/2', [['waiting', 0, 50]], { conclusion: 'cancelled' })];
+    const failedJobs = [jobOf('tests 1/2', [['setup', 0, 40], ['tests', 40, 90]], { conclusion: 'failure', failure: { step: 'Run the targets', excerpt: 'error: a is missing\nFailed tasks: app:lint' } }), jobOf('tests 2/2', [['waiting', 0, 50]], { conclusion: 'cancelled' })];
     await open([runPage('9'), runPage('8', { conclusion: 'failure', failedJobs: ['tests 1/2'] }, { jobs: failedJobs, chain: ['tests 1/2'] })]);
 
     await userEvent.click(await screen.findByTestId('RunPicker-8'));
 
     await waitFor(() => expect(text('RunHeadline-Title')).toBe('Commit of run 8'));
     expect(text('RunHeadline-Failed')).toBe('Failed: tests 1/2 · 1 cancelled');
+    expect(text('RunFailure-tests 1/2')).toBe('tests 1/2 · Run the targetserror: a is missingFailed tasks: app:lint');
     expect(text('RunJob-tests 2/2')).toContain('never started');
   });
 

@@ -26,6 +26,7 @@ export * from './CiReportStep';
 export * from './CiRun';
 export * from './CiRunCache';
 export * from './CiRunCounts';
+export * from './CiRunFailure';
 export * from './CiRunHead';
 export * from './CiRunIndex';
 export * from './CiRunJob';

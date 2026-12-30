@@ -17,7 +17,7 @@ const stepOf = ([phase, fromS, toS, name]: Span): CiRunStep => ({ name: name ?? 
 export function jobOf(job: string, spans: readonly Span[], rest: Partial<CiRunJob> = {}): CiRunJob {
   const steps = spans.map(stepOf);
   const start = steps.find((s) => s.phase !== 'waiting' && s.phase !== 'queue') ?? steps.at(-1);
-  return { job, jobGroup: job.split(' ')[0] ?? job, conclusion: 'success', fromS: start?.fromS ?? 0, toS: steps.at(-1)?.toS ?? 0, steps, targets: [], cores: 4, memTotalMb: null, readings: null, ...rest };
+  return { job, jobGroup: job.split(' ')[0] ?? job, conclusion: 'success', fromS: start?.fromS ?? 0, toS: steps.at(-1)?.toS ?? 0, steps, targets: [], cores: 4, memTotalMb: null, readings: null, failure: null, ...rest };
 }
 
 export function targetOf(target: string, fromS: number | null, toS: number | null, rest: Partial<CiRunTarget> = {}): CiRunTarget {

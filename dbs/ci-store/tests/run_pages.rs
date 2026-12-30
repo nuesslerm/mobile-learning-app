@@ -226,3 +226,19 @@ async fn given_a_job_cancelled_before_a_machine_took_it_when_its_page_is_read_th
     // Then only the job that had a machine counts as machine time
     assert_eq!((read[0].run.jobs, read[0].run.runner_s), (2, 98.0));
 }
+
+#[tokio::test]
+async fn given_a_failed_job_when_its_page_is_read_then_it_has_the_failed_step_and_what_its_log_said_and_a_passed_one_has_neither() {
+    // Given a run with a job that passed and one whose log was read when it failed
+    let (_dir, store) = empty_store().await;
+    let mut red = job("8", "tests 1/2", 0, 2, 98, "failure");
+    (red.step, red.excerpt) = (Some("Run the targets of this job".into()), Some("error: a is missing".into()));
+    store.write(&CiReport { jobs: vec![red, job("8", "tests 2/2", 0, 2, 50, "success")], ..CiReport::default() }).await.unwrap();
+
+    // When its page is read
+    let (_, read) = pages(&*store, 1).await;
+
+    // Then only the failed job says why
+    let said: Vec<_> = read[0].jobs.iter().map(|j| (j.job.as_str(), j.failure.as_ref().map(|f| (f.step.as_str(), f.excerpt.as_str())))).collect();
+    assert_eq!(said, [("tests 1/2", Some(("Run the targets of this job", "error: a is missing"))), ("tests 2/2", None)]);
+}

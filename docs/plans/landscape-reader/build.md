@@ -7,10 +7,10 @@ The normal application exposes `/reader`. The reader-only configuration starts o
 From `frontend/mla-tamagui` with the workspace toolchain installed, start a separate local Metro for a simulator. Use a free port and leave any full-app server running.
 
 ```sh
-MLA_READER_ONLY=1 EXPO_NO_TYPESCRIPT_SETUP=1 node_modules/.bin/expo start --localhost --port 8128
+MLA_ONLY_FEATURE=reader EXPO_NO_TYPESCRIPT_SETUP=1 node_modules/.bin/expo start --localhost --port 8128
 ```
 
-Omit MLA_READER_ONLY for ordinary MLA. The restricted configuration disables updates and omits the EAS project ID. Use the normal MLA update with initial route `/reader` for phone testing. Do not publish the restricted graph to a full-app channel.
+Omit MLA_ONLY_FEATURE for ordinary MLA. The restricted configuration disables updates and omits the EAS project ID. Use the normal MLA update with initial route `/reader` for phone testing. Do not publish the restricted graph to a full-app channel.
 
 ## Verify the app export includes reader changes
 
@@ -29,13 +29,13 @@ Run from the same directory. Use a new output directory per experiment. Run cold
 ```sh
 set -e
 out=$(mktemp -d "$PWD/../../.context/tmp/reader-build.XXXXXX")
-for mode in 0 1; do
+for mode in "" reader; do
   for stage in prod dev; do
-    dest="$out/$mode-$stage"
+    dest="$out/${mode:-full}-$stage"
     mkdir -p "$dest"
     flags=""
     if [ "$stage" = dev ]; then flags="--dev"; fi
-    MLA_READER_ONLY=$mode MLA_METRO_GRAPH="$dest/graphs.jsonl" \
+    MLA_ONLY_FEATURE=$mode MLA_METRO_GRAPH="$dest/graphs.jsonl" \
       MLA_METRO_TRANSFORMS="$dest/transforms" CI=1 \
       /usr/bin/time -p node_modules/.bin/expo export --platform ios --clear \
         --max-workers 4 --source-maps --output-dir "$dest/dist" ${flags:+--dev}
