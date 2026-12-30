@@ -9,8 +9,8 @@ runs:
   steps:
     - uses: ./.github/actions/install-cache-bootstrap
       with:
-        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-c5f822ad7/wf-cache-linux-x64.tar.gz
-        sha256: 6ca1045f104f8801bd449712befccea9abe4ace2cc1858945390112d3ce7c772
+        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-78c634982/wf-cache-linux-x64.tar.gz
+        sha256: 85a8ed25b7a231e7f061857d1e55126c6535f4451ee4eccc21490aaa05ee46df
     - name: Prepare tools and pin provider usage before compiling
       shell: bash
       env:
