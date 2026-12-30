@@ -13,6 +13,7 @@ interface Tree {
   tx?: string;
   fs?: [number, number];
   ln?: number;
+  bx?: 1;
   a?: 'c' | 'r';
   s?: Side | Side[];
   r?: number | number[];
@@ -225,7 +226,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       text.lineHeight = { unit: 'PIXELS', value: height / (tree.ln ?? 1) };
       text.fills = tree.f ? [paint(tree.f)] : [];
       text.name = tree.n ?? tree.tx;
-      if ((tree.ln ?? 1) > 1) {
+      if ((tree.ln ?? 1) > 1 || tree.bx) {
         text.textAutoResize = 'HEIGHT';
         text.resize(width, height);
       } else {

@@ -1,5 +1,6 @@
-// The script `wf figma sheet` writes: every drawn state of one skin as an instance at the web render's scale, each on
-// its backdrop at a whole pixel, on a page of its own. One screenshot of the sheet then holds them all.
+// The script `wf figma sheet` writes: every drawn state of one skin as a detached copy at the web render's scale, each on
+// its backdrop at a whole pixel, on a page of its own. One screenshot of the sheet then holds them all, and the answer
+// says where each text sits in its tile, so the comparison can judge text by its box instead of its glyphs.
 
 type Colour = string | [string, number];
 
@@ -32,13 +33,17 @@ interface SheetNode {
   width: number;
   height: number;
   children: SheetNode[];
-  fills: Paint[];
+  fills: Paint[] | symbol;
+  visible: boolean;
+  absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   clipsContent: boolean;
   appendChild(child: SheetNode): void;
   remove(): void;
   resize(width: number, height: number): void;
   rescale(scale: number): void;
   createInstance(): SheetNode;
+  detachInstance(): SheetNode;
+  findAll(wanted: (node: SheetNode) => boolean): SheetNode[];
 }
 
 interface SheetFigma {
@@ -55,6 +60,7 @@ interface Sheet {
   width: number;
   height: number;
   boxes: Record<string, [number, number, number, number]>;
+  texts: Record<string, [number, number, number, number, string][]>;
   missing: string[];
 }
 
@@ -69,6 +75,12 @@ function solid(colour: Colour): Paint {
   return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
 }
 
+function hex(text: SheetNode): string {
+  const paint = Array.isArray(text.fills) ? text.fills.find((fill) => fill.type === 'SOLID') : undefined;
+  const parts = paint ? [paint.color.r, paint.color.g, paint.color.b] : [0, 0, 0];
+  return `#${parts.map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export async function buildSheet(data: SheetData): Promise<Sheet> {
   const library = figma.root.children.find((page) => page.name === data.page);
   if (!library) throw new Error(`no page named ${data.page}: draw the library first`);
@@ -80,7 +92,7 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
   sheet.name = data.sheet;
   sheet.fills = [];
   page.appendChild(sheet);
-  const built: Sheet = { page: page.id, sheet: sheet.id, scale: data.scale, width: 1, height: 1, boxes: {}, missing: [] };
+  const built: Sheet = { page: page.id, sheet: sheet.id, scale: data.scale, width: 1, height: 1, boxes: {}, texts: {}, missing: [] };
   let [x, y, row] = [0, 0, 0];
   for (const tile of data.tiles) {
     const set = library.children.find((node) => node.type === 'COMPONENT_SET' && node.name === tile.set);
@@ -105,10 +117,17 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
     backdrop.y = y;
     const instance = variant.createInstance();
     backdrop.appendChild(instance);
-    instance.rescale(data.scale);
-    instance.x = 0;
-    instance.y = 0;
+    // Figma moves the layers of a rescaled instance by up to a pixel; a detached copy scales as drawn.
+    const copy = instance.detachInstance();
+    copy.rescale(data.scale);
+    copy.x = 0;
+    copy.y = 0;
     built.boxes[tile.key] = [x, y, width, height];
+    const corner = backdrop.absoluteBoundingBox;
+    built.texts[tile.key] = copy.findAll((node) => node.type === 'TEXT' && node.visible).map((text) => {
+      const at = text.absoluteBoundingBox;
+      return [at.x - corner.x, at.y - corner.y, at.width, at.height, hex(text)];
+    });
     built.width = Math.max(built.width, x + width);
     built.height = Math.max(built.height, y + height);
     x += width + TILE_GAP;

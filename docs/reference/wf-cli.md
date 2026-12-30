@@ -683,8 +683,9 @@ visible inside it, read from the page's computed styles. Boxes are CSS px relati
 An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
 Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
-corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the
-element's top left corner (the last opaque box there in document order, else the page's own colour), or null. A layer is {type, name, x, y, width, height} and, where they apply:
+corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the element's top left corner
+(the last opaque box there in document order, else the page's own colour), or null. A layer is {type, name, x, y,
+width, height} and, where they apply:
   type      frame | text | svg | image | canvas | video | iframe
   id, role  the element's own test id and ARIA role
   fill      {hex, alpha}: the background colour, or a text's colour
@@ -694,15 +695,16 @@ element's top left corner (the last opaque box there in document order, else the
   layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
   absolute, grow, alignSelf   how the element sits in its parent
   characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing}, align, decoration, truncated,
-            placeholder   a text layer (one per text node, or a field's value or placeholder)
+            placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
+            either of those, whose box is the field's own and not the drawn text's)
   svg       an svg's markup with its computed paints written as attributes
   src       an image's address
   components  the design system components this layer is the root of, outermost first: each marks its root with a
             `display: contents` wrapper carrying data-ds-root; such a wrapper has no box and is never a layer itself
   children  the layers inside, in document order
 
---out writes the result to the file as JSON and answers {path, screen, backdrop, layers}. The page script is TypeScript: Node 22.13 or later
-(WF_NODE, else node on the PATH) reads it.
+--out writes the result to the file as JSON and answers {path, screen, backdrop, layers}. The page script is
+TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
@@ -1091,6 +1093,12 @@ element cut from the screen shot taken beside its capture; its Figma picture is 
 screenshot. A pixel counts as changed the way the visual gate counts it (pixelmatch, 0.1 colour tolerance). A state
 fails above the recorded threshold; the check passes when none fails and none is missing, and exits 1 when it does not.
 
+Text is judged by its box, not its glyphs, as a golden test with a block font judges it: two renderers never draw the
+same glyphs alike. Before the count, every text is painted over as a block of its own colour on both pictures: the
+capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a text's box on whole
+points, so the web's box grows to whole points the same way. So a text that moved, changed size or colour, or wrapped
+differently counts, and how its letters were drawn does not.
+
   --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
                   layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
                   take-screenshot`)
@@ -1098,9 +1106,13 @@ fails above the recorded threshold; the check passes when none fails and none is
   --boxes         what the sheet script answered, saved as it is
   --fingerprints  the record that holds `threshold` (default: frontend/libraries/skin/figma/fingerprints.json in the
                   repository; 0.01 when there is none)
-  --out           a directory for each state's two crops, <item>.<state>.web.png and <item>.<state>.figma.png
+  --out           a directory for each state's crops: <item>.<state>.web.png and <item>.<state>.figma.png as they were
+                  compared, text as blocks, and .web.drawn.png and .figma.drawn.png with the glyphs as drawn
 
-Result: {threshold, states: [{state, width, height, changed, share}], failed, missing, pass}: failed and missing list
+Result: {threshold, states: [{state, width, height, texts, changed, share, glyphs}], failed, missing, pass}: `share` is
+the changed share with text as blocks, which the threshold judges; `glyphs` is the share with the glyphs as drawn, for
+the record only: a font with optical sizes (SF Pro) draws the sheet's enlarged text in its display cut, so it reads
+higher than the library looks at its own size. `texts` counts the capture's texts. failed and missing list
 <item>.<state>; a state is missing when it has no screen shot or no tile on the sheet.
 ```
 
@@ -1142,8 +1154,8 @@ snapped to device pixels the way the browser paints them and are placed, not aut
 parent's edges (both when it fills the parent inside its padding or grows along a flex row or column, the middle when
 centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the flex
 layout would. SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. A
-paint the script cannot carry yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is
-named in `skipped`.
+field's text keeps the box of its field, as text on more than one line keeps its own. A paint the script cannot carry
+yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is named in `skipped`.
 
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}. A script returns {page, sets: [{name, id,
 created, variants: [{name, id, created, width, height}]}], texts: [{variant, text, web, figma}]}: the ids to keep, and
@@ -1170,9 +1182,10 @@ wf figma sheet --layers .context/tmp/shots/tamagui-dark --skin tamagui --out .co
 ```text
 Usage: wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>]
 
-Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: an instance of each
-variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on. The
-sheet goes on the page `Fidelity sheet (generated)`, which every run replaces.
+Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: a detached copy of
+each variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on.
+A copy and not an instance, since Figma moves the layers of a rescaled instance by up to a pixel. The sheet goes on the
+page `Fidelity sheet (generated)`, which every run replaces.
 
   --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
   --skin    the skin the captures show
@@ -1181,8 +1194,10 @@ sheet goes on the page `Fidelity sheet (generated)`, which every run replaces.
 
 Result: {script, chars, states, skin, page, sheet, scale}. An agent runs the script through the Figma connector's
 use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>: [x, y, width,
-height]}, missing}. `sheet` is the node to screenshot at `width` by `height`; `missing` lists the states Figma does not
-hold. The script is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
+height]}, texts: {<item>.<state>: [[x, y, width, height, colour]]}, missing}. `sheet` is the node to screenshot at
+`width` by `height`; `texts` gives each visible text's box from its tile's corner and its colour, which `wf figma
+fidelity` judges text by; `missing` lists the states Figma does not hold. The script is TypeScript: Node 22.13 or
+later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>

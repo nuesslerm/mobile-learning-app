@@ -147,6 +147,9 @@ impl Packer<'_> {
             if layer["lines"].as_u64().unwrap_or(1) > 1 {
                 out.insert("ln".into(), layer["lines"].clone());
             }
+            if layer["field"] == json!(true) {
+                out.insert("bx".into(), json!(1));
+            }
             if let Some(align @ ("center" | "right" | "end")) = layer["align"].as_str() {
                 out.insert("a".into(), json!(if align == "center" { "c" } else { "r" }));
             }
@@ -308,6 +311,25 @@ mod tests {
         assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "p": "sl", "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"], "r": 20.5, "o": 0.4, "c": 1 }), "it grows along the row: it stretches");
         assert_eq!(tree["k"][1], json!({ "b": [0, 45, 28, 15], "p": "cr", "n": "Easy", "f": "#929297", "tx": "Easy", "fs": [13, 400], "a": "c" }), "centred text nearer the bottom: it holds the middle and the bottom");
         assert_eq!(batch.skipped, ["dense-action-row.comfortable: shadow"]);
+    }
+
+    #[test]
+    fn given_a_fields_text_when_packed_then_it_is_marked_to_keep_its_box() {
+        // Given a field whose placeholder was captured with the field's own box, beside a label
+        let text = |name: &str, field: bool| {
+            let mut layer = json!({ "type": "text", "name": name, "x": 0, "y": 0, "width": 200, "height": 20, "characters": name, "lines": 1,
+                "fill": { "hex": "#929297", "alpha": 1 }, "font": { "size": 16, "weight": 400 } });
+            if field {
+                layer["field"] = json!(true);
+            }
+            layer
+        };
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 40, "children": [text("Search", true), text("Cancel", false)] });
+        // When the tree is packed
+        let batch = &batches(&[state("search-pill", "empty", root)], "orca", 45_000).unwrap()[0];
+        // Then only the field's text carries the mark
+        let texts = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
+        assert_eq!((&texts[0]["bx"], &texts[1]["bx"]), (&json!(1), &Value::Null));
     }
 
     #[test]

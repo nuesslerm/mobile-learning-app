@@ -20,9 +20,9 @@
       "marquee-label.overflows": "823e75c4abec3c5b",
       "menu-panel.closed": "fde45c31501b5afd",
       "placed-text.default": "75b92848676fbac3",
-      "search-pill.empty": "64d1d027b8b31a84",
-      "search-pill.filled": "77bf4a91d6b9cbe4",
-      "search-pill.with-cancel": "da65f5647f120253"
+      "search-pill.empty": "2de566ea8a1d8935",
+      "search-pill.filled": "41ed6c4b99cb40a3",
+      "search-pill.with-cancel": "d756d481d2c31aab"
     },
     "orca": {
       "compact-header.back-with-actions": "21517c4a9733d8e2",
@@ -43,9 +43,9 @@
       "marquee-label.overflows": "16c48917ed50fa75",
       "menu-panel.closed": "72310bedaaffa5d8",
       "placed-text.default": "83e9f15e0be85f18",
-      "search-pill.empty": "12f2cbaa8a50ebbf",
-      "search-pill.filled": "9255936a1562deda",
-      "search-pill.with-cancel": "0e427d4021a58cb6"
+      "search-pill.empty": "6d201856cea10ffb",
+      "search-pill.filled": "c3b5b7da6f1533c8",
+      "search-pill.with-cancel": "ff94c3c28f791b2d"
     },
     "rn": {
       "compact-header.back-with-actions": "79d4dbc10ff47e87",
@@ -66,9 +66,9 @@
       "marquee-label.overflows": "32638fca0386c5c2",
       "menu-panel.closed": "8d44ef635b0970c1",
       "placed-text.default": "659ef4f8fc07ac11",
-      "search-pill.empty": "d0491f59731a60c4",
-      "search-pill.filled": "32955e5f91fd994c",
-      "search-pill.with-cancel": "2147bdb6650bf2cf"
+      "search-pill.empty": "8751895d6f64ef82",
+      "search-pill.filled": "840d747a5ea8b2c1",
+      "search-pill.with-cancel": "7870d921696a080e"
     },
     "shadcn": {
       "compact-header.back-with-actions": "25ee4336440f6a7a",
@@ -89,9 +89,9 @@
       "marquee-label.overflows": "7f3b0c772540bfd9",
       "menu-panel.closed": "cefdb9651a80fc38",
       "placed-text.default": "1ccc70178b66ad9f",
-      "search-pill.empty": "db9744a3028701d8",
-      "search-pill.filled": "9e854ecf57f80322",
-      "search-pill.with-cancel": "ea38e76615700268"
+      "search-pill.empty": "859a4bff40d07bb0",
+      "search-pill.filled": "2cbff50c6ff983f5",
+      "search-pill.with-cancel": "1c2a94e48831a283"
     }
   }
 }

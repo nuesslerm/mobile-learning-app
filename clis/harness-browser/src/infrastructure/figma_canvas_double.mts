@@ -1,5 +1,5 @@
 // A Figma canvas double for the builder's test: nodes keep what the script sets, text is 0.5 em a character wide plus
-// its letter spacing, and only Inter's and SF Pro's own style names load.
+// its letter spacing and one line height tall, and only Inter's and SF Pro's own style names load.
 
 interface DoubleNode {
   id: string;
@@ -15,12 +15,18 @@ interface DoubleNode {
   characters?: string;
   fontSize?: number;
   letterSpacing?: { unit: string; value: number };
+  lineHeight?: { unit: string; value: number };
   textAutoResize?: string;
+  visible: boolean;
+  fills?: unknown;
+  absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   appendChild(child: DoubleNode): void;
   remove(): void;
   resize(width: number, height: number): void;
   rescale(scale: number): void;
   createInstance(): DoubleNode;
+  detachInstance(): DoubleNode;
+  findAll(wanted: (node: DoubleNode) => boolean): DoubleNode[];
 }
 
 // The spelling of semibold each family lacks, so the builder has to find the one it has.
@@ -40,6 +46,11 @@ function node(type: string): DoubleNode {
     height: 100,
     children: [],
     parent: null,
+    visible: true,
+    get absoluteBoundingBox() {
+      const from = self.parent && self.parent.type !== 'PAGE' ? self.parent.absoluteBoundingBox : { x: 0, y: 0 };
+      return { x: from.x + self.x, y: from.y + self.y, width: self.width, height: self.height };
+    },
     appendChild(child) {
       child.remove();
       child.parent = self;
@@ -55,26 +66,48 @@ function node(type: string): DoubleNode {
     },
     rescale(scale) {
       self.resize(self.width * scale, self.height * scale);
+      for (const child of self.children) {
+        [child.x, child.y] = [child.x * scale, child.y * scale];
+        child.rescale(scale);
+      }
     },
     createInstance() {
-      const instance = node('INSTANCE');
-      instance.name = self.name;
-      instance.resize(self.width, self.height);
-      return instance;
+      return copy(self, 'INSTANCE');
+    },
+    detachInstance() {
+      self.type = 'FRAME';
+      return self;
+    },
+    findAll(wanted) {
+      return self.children.flatMap((child) => [...(wanted(child) ? [child] : []), ...child.findAll(wanted)]);
     },
   };
   return self;
 }
 
+// A copy with plain sizes, the way an instance stands apart from the component it shows.
+function copy(from: DoubleNode, type: string): DoubleNode {
+  const made = node(type);
+  [made.name, made.x, made.y, made.fills] = [from.name, from.x, from.y, from.fills];
+  made.resize(from.width, from.height);
+  for (const child of from.children) made.appendChild(copy(child, child.type));
+  return made;
+}
+
 function text(): DoubleNode {
   const self = node('TEXT');
-  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'HEIGHT' ? 0 : (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0))), set: () => undefined });
+  let fixed = 0;
+  self.resize = (width) => {
+    fixed = width;
+  };
+  Object.defineProperty(self, 'height', { get: () => self.lineHeight?.value ?? 0, set: () => undefined });
+  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'HEIGHT' ? fixed : (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0))), set: () => undefined });
   return self;
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, children, ...own } = from;
-  return { ...own, width: from.width, children: children.map(drawn) };
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, absoluteBoundingBox: _box, children, ...own } = from;
+  return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
 export function canvasDouble() {

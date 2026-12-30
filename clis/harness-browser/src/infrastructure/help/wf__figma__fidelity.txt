@@ -5,6 +5,12 @@ element cut from the screen shot taken beside its capture; its Figma picture is 
 screenshot. A pixel counts as changed the way the visual gate counts it (pixelmatch, 0.1 colour tolerance). A state
 fails above the recorded threshold; the check passes when none fails and none is missing, and exits 1 when it does not.
 
+Text is judged by its box, not its glyphs, as a golden test with a block font judges it: two renderers never draw the
+same glyphs alike. Before the count, every text is painted over as a block of its own colour on both pictures: the
+capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a text's box on whole
+points, so the web's box grows to whole points the same way. So a text that moved, changed size or colour, or wrapped
+differently counts, and how its letters were drawn does not.
+
   --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
                   layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
                   take-screenshot`)
@@ -12,7 +18,11 @@ fails above the recorded threshold; the check passes when none fails and none is
   --boxes         what the sheet script answered, saved as it is
   --fingerprints  the record that holds `threshold` (default: frontend/libraries/skin/figma/fingerprints.json in the
                   repository; 0.01 when there is none)
-  --out           a directory for each state's two crops, <item>.<state>.web.png and <item>.<state>.figma.png
+  --out           a directory for each state's crops: <item>.<state>.web.png and <item>.<state>.figma.png as they were
+                  compared, text as blocks, and .web.drawn.png and .figma.drawn.png with the glyphs as drawn
 
-Result: {threshold, states: [{state, width, height, changed, share}], failed, missing, pass}: failed and missing list
+Result: {threshold, states: [{state, width, height, texts, changed, share, glyphs}], failed, missing, pass}: `share` is
+the changed share with text as blocks, which the threshold judges; `glyphs` is the share with the glyphs as drawn, for
+the record only: a font with optical sizes (SF Pro) draws the sheet's enlarged text in its display cut, so it reads
+higher than the library looks at its own size. `texts` counts the capture's texts. failed and missing list
 <item>.<state>; a state is missing when it has no screen shot or no tile on the sheet.

@@ -56,6 +56,7 @@ interface Layer extends Box {
   decoration?: string;
   truncated?: boolean;
   placeholder?: boolean;
+  field?: boolean;
   svg?: string;
   src?: string;
   components?: string[];
@@ -180,6 +181,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
       height: r.height - px(cs.borderTopWidth) - px(cs.borderBottomWidth) - px(cs.paddingTop) - px(cs.paddingBottom),
     };
     const out = textLayer(characters, inner, 1, cs, placeholder ? getComputedStyle(el, '::placeholder').color : cs.color, el);
+    out.field = true;
     if (placeholder) out.placeholder = true;
     return out;
   };

@@ -49,7 +49,7 @@ fn given_a_drawn_card_when_its_layers_are_read_then_boxes_paints_text_and_layout
     assert_eq!(text["lines"], 1);
     assert_eq!(children[2]["id"], "query");
     let placeholder = child(&children[2], "text");
-    assert_eq!((&placeholder["characters"], &placeholder["placeholder"]), (&json!("Search"), &json!(true)), "{placeholder}");
+    assert_eq!((&placeholder["characters"], &placeholder["placeholder"], &placeholder["field"]), (&json!("Search"), &json!(true), &json!(true)), "{placeholder}");
     assert_eq!(read["layers"], 6);
 }
 
