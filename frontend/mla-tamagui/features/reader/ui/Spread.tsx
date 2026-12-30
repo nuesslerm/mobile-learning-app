@@ -1,4 +1,4 @@
-import { PlacedText } from '@lib/skin/ui';
+import { PlacedText, useReducedMotion } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
 import {
   Animated,
@@ -9,7 +9,7 @@ import {
   View,
   type GestureResponderEvent,
 } from 'react-native';
-import { readingRow, type Options, type Row, type layout } from '../domain/reading';
+import { mapViewport, readingRow, type Options, type Row, type layout } from '../domain/reading';
 
 type Anchor = { step: string; line: number };
 type Props = {
@@ -23,6 +23,7 @@ type Props = {
   bottom: number;
   opacity: Animated.Value;
   brighten: () => void;
+  hold: () => void;
   show: (fold: Row['fold']) => void;
   remember: (p: Anchor) => void;
   anchor?: Anchor;
@@ -177,19 +178,28 @@ export function Spread(s: Props) {
   const { pages, lineHeight, wrapped, capacity } = plan;
   const count = split ? 1 : plan.n;
   const vertical = count === 1;
-  const wide = (width - (count === 3 ? s.left : 0)) / count;
+  const inset = count === 3 || (!vertical && pages.length > count) ? s.left : 0;
+  const wide = (width - inset) / count;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [tracking, track] = useState(false);
   const [position, setPosition] = useState(0);
   const total = vertical ? wrapped.length : pages.length;
-  const shown = vertical ? capacity : count;
-  const limit = Math.max(0, total - shown);
-  const range = vertical ? Math.max(0, total * lineHeight + 12 - height) : wide * limit;
-  const at = range ? Math.min(limit, Math.max(0, (position / range) * limit)) : 0;
-  function move(unit: number, animate = false) {
-    const offset = limit ? range * Math.min(1, Math.max(0, unit / limit)) : 0;
-    scroll.current?.scrollTo({ x: vertical ? 0 : offset, y: vertical ? offset : 0, animated: animate });
+  const reduced = useReducedMotion();
+  const shown = vertical ? (height - 12) / lineHeight : count;
+  const clearance = vertical ? s.bottom + 48 : 0;
+  const stride = vertical ? lineHeight : wide;
+  const lens = mapViewport(total, shown, stride, clearance, position);
+  const { range, at, viewport, percent } = lens;
+  function scrollTo(offset: number) {
+    scroll.current?.scrollTo({
+      x: vertical ? 0 : offset,
+      y: vertical ? offset : 0,
+      animated: false,
+    });
     setPosition(offset);
+  }
+  function move(unit: number) {
+    scrollTo(lens.scrollTo(unit));
   }
   const restored = useRef(false);
   function restore() {
@@ -211,14 +221,18 @@ export function Spread(s: Props) {
         width: 44,
         height: length,
       };
+  const target = useRef(0);
   function seek(e: GestureResponderEvent) {
     const ratio = (horizontal ? e.nativeEvent.locationX : e.nativeEvent.locationY) / length;
-    const next = Math.max(0, Math.min(total - 1, Math.floor(ratio * total)));
-    if (next < at || next >= at + shown || tracking) move(next - Math.floor(shown / 2));
+    target.current = lens.seek(ratio);
+    scrollTo(target.current);
+  }
+  function release() {
+    track(false);
+    brighten();
+    if (!vertical) move(Math.round(target.current / wide));
   }
   const palette = colors[o.theme as keyof typeof colors] ?? colors.Dark;
-  const viewport = 100 * Math.min(1, shown / Math.max(1, total));
-  const percent = (100 * at) / Math.max(1, total);
   const bars =
     vertical && !horizontal
       ? [wrapped]
@@ -236,6 +250,8 @@ export function Spread(s: Props) {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         horizontal={!vertical}
+        bounces={false}
+        scrollEnabled={range > 0}
         snapToInterval={vertical ? undefined : wide}
         decelerationRate="fast"
         disableIntervalMomentum={!vertical}
@@ -249,23 +265,20 @@ export function Spread(s: Props) {
             : pages[Math.round(offset / wide)]?.[0];
           if (row) s.remember({ line: row.line, step: row.step });
         }}
-        contentContainerStyle={
-          vertical
-            ? { paddingBottom: 76 }
-            : { paddingRight: s.left + 50, paddingLeft: count === 3 ? s.left : 0 }
-        }
+        style={{ marginLeft: inset }}
+        contentContainerStyle={vertical ? { paddingBottom: 6 + (range ? clearance : 0) } : undefined}
       >
         {vertical ? (
           <Sheet rows={wrapped} settings={s} />
         ) : (
           pages.map((page, i) => (
             <View key={i} style={{ width: wide }}>
-              <Sheet rows={page} settings={i === 0 && count !== 3 ? s : { ...s, left: 6 }} />
+              <Sheet rows={page} settings={i === 0 && !inset ? s : { ...s, left: 6 }} />
             </View>
           ))
         )}
       </ScrollView>
-      {position > lineHeight && o.sticky === 'On' && label && (
+      {vertical && position > lineHeight && o.sticky === 'On' && label && (
         <View pointerEvents="none" style={[styles.caption, { left: s.left }]}>
           <PlacedText style={styles.captionText}>{label}</PlacedText>
         </View>
@@ -276,6 +289,12 @@ export function Spread(s: Props) {
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel="Code minimap"
+          accessibilityValue={{
+            min: 0,
+            max: Math.ceil(range),
+            now: Math.max(0, Math.min(Math.round(position), Math.ceil(range))),
+            text: label,
+          }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => {
             brighten();
@@ -284,24 +303,31 @@ export function Spread(s: Props) {
           onStartShouldSetResponder={() => true}
           onResponderGrant={(e) => {
             track(true);
-            brighten();
+            s.hold();
             seek(e);
           }}
           onResponderMove={seek}
-          onResponderRelease={() => {
-            track(false);
-            brighten();
-          }}
-          onResponderTerminate={() => track(false)}
+          onResponderRelease={release}
+          onResponderTerminate={release}
           style={[
             styles.map,
             edge,
-            { opacity: tracking ? 1 : opacity, transform: [{ scale: tracking ? 1.06 : 1 }] },
+            {
+              opacity: tracking ? 1 : opacity,
+              transform: [{ scale: tracking && !reduced ? 1.06 : 1 }],
+            },
           ]}
         >
           <View pointerEvents="none" style={[styles.fill, { flexDirection: horizontal ? 'row' : 'column' }]}>
             {bars.map((bar, i) => (
-              <View key={i} style={{ flex: 1, padding: 3, overflow: 'hidden' }}>
+              <View
+                key={i}
+                style={{
+                  flex: vertical && horizontal ? bar.length : 1,
+                  padding: 3,
+                  overflow: 'hidden',
+                }}
+              >
                 {bar
                   .filter((_, j) => j % Math.ceil(bar.length / 100) === 0)
                   .map((r, j) => (
@@ -322,8 +348,18 @@ export function Spread(s: Props) {
               style={[
                 styles.lens,
                 horizontal
-                  ? { left: `${percent}%`, width: `${viewport}%`, top: 0, bottom: 0 }
-                  : { top: `${percent}%`, height: `${viewport}%`, left: 0, right: 0 },
+                  ? {
+                      left: `${percent}%`,
+                      width: `${viewport}%`,
+                      top: 0,
+                      bottom: 0,
+                    }
+                  : {
+                      top: `${percent}%`,
+                      height: `${viewport}%`,
+                      left: 0,
+                      right: 0,
+                    },
               ]}
             />
           </View>
@@ -334,7 +370,12 @@ export function Spread(s: Props) {
 }
 const styles = StyleSheet.create({
   muted: { opacity: 0.75 },
-  map: { position: 'absolute', overflow: 'hidden', borderRadius: 9, backgroundColor: '#192532df' },
+  map: {
+    position: 'absolute',
+    overflow: 'hidden',
+    borderRadius: 9,
+    backgroundColor: '#192532df',
+  },
   fill: { flex: 1 },
   lens: {
     position: 'absolute',

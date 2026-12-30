@@ -1,6 +1,6 @@
 import { branchingExample } from '../answer';
 import { it, expect } from 'vitest';
-import { layout, readingRow, rowsFor, defaults } from '../reading';
+import { mapViewport, layout, readingRow, rowsFor, defaults } from '../reading';
 import { amend, orderedSources, start, empty, type Turn } from '../journal';
 import { discussionAnswer } from '../discussion';
 import { parseAnswer } from '../response';
@@ -35,9 +35,17 @@ it('Given a short excerpt and a long answer, When switching Auto and manual colu
   expect(auto.pages.every((p) => p.length > 0 && p.length <= auto.capacity)).toBe(true);
 });
 it('Given a reflow, When the saved line or step disappears, Then reading resumes in that step or at the next visible line and clamps at the end', () => {
-  const rows = rowsFor([sample, { ...sample, step: 'result' }], { ...defaults, density: 'Hidden' });
-  expect(readingRow(rows, { step: 'search', line: 5 })).toMatchObject({ step: 'search', line: 3 });
-  expect(readingRow(rows, { step: 'missing', line: 2 })).toMatchObject({ line: 3 });
+  const rows = rowsFor([sample, { ...sample, step: 'result' }], {
+    ...defaults,
+    density: 'Hidden',
+  });
+  expect(readingRow(rows, { step: 'search', line: 5 })).toMatchObject({
+    step: 'search',
+    line: 3,
+  });
+  expect(readingRow(rows, { step: 'missing', line: 2 })).toMatchObject({
+    line: 3,
+  });
   expect(readingRow(rows, { step: 'missing', line: 20 })).toBe(rows.at(-1));
   expect(readingRow([], { step: 'missing', line: 2 })).toBeUndefined();
 });
@@ -126,7 +134,11 @@ it('Given an explanation with a Python snippet, When the final reply lands, Then
 
 it('Given two complete helpers filling one column, When two columns fit, Then separate the helpers and offer no empty third column', () => {
   const rows = rowsFor(
-    ['scan', 'join'].map((step) => ({ ...sample, step, lines: Array<string>(12).fill('pass') })),
+    ['scan', 'join'].map((step) => ({
+      ...sample,
+      step,
+      lines: Array<string>(12).fill('pass'),
+    })),
     defaults
   );
   const plan = layout(rows, defaults, 852, 393, 11, 59);
@@ -154,4 +166,34 @@ it('Given unrelated, uneven or long examples, When explaining the solution, Then
     ['1 + 2 → 3', '1 + 3 → 4'],
   ])
     expect(branchingExample(lines)).toBeUndefined();
+});
+
+it('Given a short excerpt, When tapping either end of the map, Then every line stays visible', () => {
+  const view = mapViewport(8, 24, 15, 70, 50);
+  expect([view.percent, view.viewport, view.seek(0), view.seek(1)]).toEqual([0, 100, 0, 0]);
+});
+it('Given a long answer, When scrubbing to the last line, Then the lens ends at the edge including clearance', () => {
+  const at = (y: number) => mapViewport(120, 25.4, 15, 70, y);
+  expect(at(0).seek(0)).toBe(0);
+  expect(at(at(0).seek(0.5)).at).toBeCloseTo(47.3);
+  const last = at(at(0).seek(1));
+  expect(last.percent + last.viewport).toBeCloseTo(100);
+  expect(last.range).toBe(1489);
+  expect(last.scrollTo(120)).toBe(last.range);
+});
+it('Given three visible columns, When dragging across a long spread, Then movement is continuous and stops at the last page', () => {
+  const view = mapViewport(8, 3, 260, 100, 520);
+  expect([view.percent, view.viewport]).toEqual([25, 37.5]);
+  expect(view.seek(0.5)).toBe(650);
+  expect(view.seek(1)).toBe(1400);
+  expect(view.scrollTo(5)).toBe(1400);
+});
+
+it('Given full columns, When reaching the end of a long spread, Then the answer clears the controls without losing lines', () => {
+  const options = { ...defaults, columns: '3', split: 'Flow', density: 'Hidden' };
+  const rows = rowsFor([{ ...sample, lines: Array(90).fill('pass') }], options);
+  const plan = layout(rows, options, 852, 393, 18, 59);
+  expect(plan.n).toBe(3);
+  expect(plan.pages.flat()).toEqual(rows);
+  expect(plan.pages.at(-1)!.length * plan.lineHeight).toBeLessThan(393 - 76);
 });

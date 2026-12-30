@@ -183,8 +183,12 @@ function Workspace({
   const reduced = useReducedMotion();
   const [opacity] = useState(() => new Animated.Value(1));
   const [reveal] = useState(() => new Animated.Value(0));
-  function brighten() {
+  function hold() {
+    opacity.stopAnimation();
     opacity.setValue(1);
+  }
+  function brighten() {
+    hold();
     Animated.timing(opacity, {
       toValue: 0.1,
       delay: 2000,
@@ -333,6 +337,7 @@ function Workspace({
             bottom={bottom}
             opacity={opacity}
             brighten={brighten}
+            hold={hold}
             show={(fold) =>
               fold === 'imports' ? reading.change({ ...options, imports: 'Shown' }) : setFocused(false)
             }
@@ -376,7 +381,9 @@ function Workspace({
         />
       )}
       <Animated.View
-        onTouchStart={brighten}
+        onTouchStart={hold}
+        onTouchEnd={brighten}
+        onTouchCancel={brighten}
         accessibilityElementsHidden={!!panel}
         importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}
         pointerEvents={panel ? 'none' : 'auto'}
