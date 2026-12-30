@@ -29,6 +29,7 @@ type Job = {
   inputs: Evidence[];
   order: number;
   root?: string;
+  previousPath?: string;
 };
 let clock = 0;
 function serial() {
@@ -277,8 +278,32 @@ export function useJournal({
     const origin = prior && path && cursor ? { path: path.id, at: cursor, fork: mode === 'fork' } : undefined;
     const root = origin ? undefined : id;
     if (root) change(start(current.current, blank(root, order, fresh)));
-    void run({ id, inputs: orderedSources(inFlight, fresh), order, origin, prior, root, pair: auth });
+    void run({
+      id,
+      inputs: orderedSources(inFlight, fresh),
+      order,
+      origin,
+      prior,
+      root,
+      previousPath: path?.id,
+      pair: auth,
+    });
     return true;
+  }
+  function cancel(id: string) {
+    const job = jobs.find((item) => item.id === id);
+    controllers.current.get(id)?.abort();
+    setJobs((list) => list.filter((item) => item.id !== id));
+    const book = current.current;
+    if (!job?.root || book.turns[id]?.code || book.turns[id]?.revision !== id) return;
+    if (jobs.some((item) => item.origin?.at.turn === id)) return;
+    if (book.paths.some((p) => p.parent?.turn === id || (p.id === id && p.local.length > 1))) return;
+    const paths = book.paths.filter((p) => p.id !== id);
+    const previous = paths.find((p) => p.id === job.previousPath) ?? paths.at(-1);
+    const turns = { ...book.turns };
+    delete turns[id];
+    setFailed((list) => list.filter((item) => item.origin?.at.turn !== id));
+    change({ paths, turns, active: book.active === id ? previous?.id ?? '' : book.active });
   }
   function text(value: string, mode: 'new' | 'fork' | 'continue', kind: 'chat' | 'speech' = 'chat') {
     const at = serial();
@@ -336,6 +361,6 @@ export function useJournal({
     failed,
     jobs,
     retry: run,
-    cancel: (id: string) => controllers.current.get(id)?.abort(),
+    cancel,
   };
 }

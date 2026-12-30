@@ -12,6 +12,16 @@ MLA_READER_ONLY=1 EXPO_NO_TYPESCRIPT_SETUP=1 node_modules/.bin/expo start --loca
 
 Omit MLA_READER_ONLY for ordinary MLA. The restricted configuration disables updates and omits the EAS project ID. Use the normal MLA update with initial route `/reader` for phone testing. Do not publish the restricted graph to a full-app channel.
 
+## Verify the app export includes reader changes
+
+The app declares its dependency on `feature-reader` explicitly. Nx can miss the aliased route import and reuse an older app export when only the reader changes. Check a production input from the repository root before publishing.
+
+```sh
+pnpm exec nx show target inputs mla-tamagui:export:eas --check frontend/mla-tamagui/features/reader/state/useJournal.ts
+```
+
+Confirm that the emitted iOS source map contains the changed reader code and open the exact published group on a simulator. A new group ID alone does not establish that the JavaScript changed.
+
 ## Compare exports
 
 Run from the same directory. Use a new output directory per experiment. Run cold comparisons sequentially with other writers to the corresponding Metro cache stopped. Concurrent clearing and writing can make Metro fail with ENOTEMPTY.

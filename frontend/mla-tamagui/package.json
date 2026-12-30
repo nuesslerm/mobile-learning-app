@@ -159,6 +159,7 @@
     "typescript": "catalog:"
   },
   "nx": {
+    "implicitDependencies": ["feature-reader"],
     "targets": {
       "lint:affected": {
         "cache": true,

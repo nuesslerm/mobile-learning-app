@@ -52,7 +52,15 @@ export function Capture({
         />
       ))}
       {s.jobs.map((job) => (
-        <Item key={job.id} label={'Cancel · ' + job.inputs[0].text} press={() => s.cancel(job.id)} />
+        <Item
+          key={job.id}
+          id={'ReaderCancel-' + job.id}
+          label={'Cancel · ' + job.inputs[0].text}
+          press={() => {
+            s.cancel(job.id);
+            close();
+          }}
+        />
       ))}
       {pairing ? (
         <View>
@@ -174,6 +182,7 @@ export function Capture({
             press={() => setPairing(true)}
           />
           <Item
+            id="ReaderDemo"
             label="New problem · Word Ladder II demo"
             press={() => {
               reset();

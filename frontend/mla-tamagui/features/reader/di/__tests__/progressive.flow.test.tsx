@@ -180,3 +180,41 @@ it('Given overlapping screenshots, When a correction completes first, Then the a
   await app.tap('ReaderCloseHistory');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
 });
+
+it('Given a new capture, When cancelled before its first answer, Then a late response cannot leave an empty problem or replace the previous solution', async () => {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reader = {
+    restore: async () => ({ url: 'https://fixture.invalid', token: 'fixture', scope: 'test' }),
+    saved: async () => undefined,
+    save: () => undefined,
+    photos: async () => [{ id: 'later', kind: 'image', at: 1, text: 'New task' }],
+    infer: async () => {
+      await waiting;
+      return { kind: 'problem', question: 'New task', assumptions: [], strategies: ['scan'] };
+    },
+  };
+  const app = await isolated.render('/reader', { overrides: { reader } });
+  await screen.findByText(/Tap \+ to start a problem/);
+  const cancel = async () => {
+    await app.tap('ReaderPick');
+    await app.tap('ReaderAdd');
+    const button = await screen.findByTestId(/^ReaderCancel-/);
+    await app.tap(button.getAttribute('data-testid')!);
+  };
+  await app.tap('ReaderStart');
+  await cancel();
+  await screen.findByText(/Tap \+ to start a problem/);
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderAdd');
+  await app.tap('ReaderMode-new');
+  await cancel();
+  await act(async () => release());
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
+  await app.tap('ReaderHistory');
+  expect(screen.queryByText('New task')).toBeNull();
+});
