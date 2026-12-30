@@ -1,6 +1,6 @@
 # RCA support for the landscape reader
 
-Design interview in progress. This plan covers the backend for [issue 138](https://github.com/nuesslerm/mobile-learning-app/issues/138). The [reader specification](../landscape-reader/spec.md) defines the interactions. [Conversation history](../../adr/0002-linear-reader-history-and-rca-forks.md), [question numbering](../../adr/0006-number-questions-on-each-reader-path.md) and [RCA ownership](../../adr/0008-keep-reader-conversations-in-rca.md) govern both surfaces.
+Implementation plan. The reader deadline is proposed for review. This plan covers the backend for [issue 138](https://github.com/nuesslerm/mobile-learning-app/issues/138). The [reader specification](../landscape-reader/spec.md) defines the interactions. [Conversation history](../../adr/0002-linear-reader-history-and-rca-forks.md), [question numbering](../../adr/0006-number-questions-on-each-reader-path.md) and [RCA ownership](../../adr/0008-keep-reader-conversations-in-rca.md) govern both surfaces.
 
 ## What the learner should be able to do
 
@@ -9,7 +9,7 @@ Send a Word Ladder II screenshot from a desktop to a chosen problem and path. Wa
 ## Agreed scope
 
 - Give the reader typed operations that reuse RCA authentication, attachments, model execution and events. Every problem must be available as a persistent discussion in ordinary RCA chat.
-- Accept captures from multiple clients from the first release. Bind each submission to its intended context before processing. A later selection change cannot redirect it.
+- Support desktop and phone input with one active capture device at a time. Cross-device ordering is outside the MVP. Bind each submission to its intended context before processing. A later selection change cannot redirect it.
 - Keep processing through disconnection. Persist results and replay missed updates. The reader never cancels generation. Cache material on the phone for immediate and offline reading.
 - Run applicable optimizations alongside the base answer. Publish the base first. Measure elapsed time from capture acceptance to inferred task, first usable code, first usable explanation and each available optimization separately.
 
@@ -34,7 +34,7 @@ Start the RCA-backed reader with fresh history. Leave legacy local records untou
 
 ## Work after the reader leaves
 
-Switching paths or problems, closing the reader and disconnecting only affect what the client follows. Offer no reader cancellation action. RCA lets work finish in the background or expire under service limits. Superseded output cannot replace a newer revision. Independent workers in experiment B can still finish. If RCA interrupts work before a new branch has a successful answer, keep that empty branch out of History. Preserve completed answers and unrelated work.
+Switching paths or problems, closing the reader and disconnecting only affect what the client follows. Offer no reader cancellation action. RCA lets work finish in the background or expire under a short reader-specific deadline. Superseded output cannot replace a newer revision. Independent workers in experiment B can still finish. If RCA interrupts work before a new branch has a successful answer, keep that empty branch out of History. Preserve completed answers and unrelated work.
 
 Test by starting a question, switching problems, disconnecting and returning. Verify the answer remains on its original path. Repeat with a service interruption and with permanent deletion before a late result arrives.
 
@@ -42,7 +42,15 @@ Test by starting a question, switching problems, disconnecting and returning. Ve
 
 Every learner message in a problem thread produces a reader-compatible answer. For “Why use a set here?”, reference the current solution version and focus the explanation on the relevant operations. Generate new code only when needed. Optimize the structured response for early delivery. Both clients parse it and handle layout and readability locally. Keep internal prompts, retries and model work out of the visible discussion.
 
-Use the shared active capture context for desktop shortcuts. An explicit destination overrides it for that submission. Capture the selected question, path and solution version when the screenshot is taken. Verify that switching paths before upload completes cannot redirect it.
+Selecting a problem, question or optimization changes the shared destination for desktop shortcuts. Previewing History, inspecting Sources and scrolling leave it unchanged. An explicit destination overrides it for one submission. If a new request targets an older question with later answers, fork there automatically. Extra evidence alone revises that question without disturbing its descendants.
+
+### Offline capture
+
+At capture time, persist a stable capture ID, device-local sequence, timestamp, evidence and the last known destination including path, question and solution version. If there is no active problem, assign a provisional problem ID shared by subsequent captures until an explicit switch. Bind queued work to that destination even when the learner navigates elsewhere. No cross-device timestamp reconciliation is needed.
+
+Submit automatically on reconnect in capture order. Retain each item until RCA acknowledges durable receipt. Deduplicate by capture ID on retry. Process concurrently and reconcile by source sequence even when extraction completes out of order. Never redirect a capture whose destination was permanently deleted.
+
+Test by queuing two screenshots offline on Q1 while Q2 exists, selecting a different problem, relaunching and reconnecting. Lose the first acknowledgement and finish extraction in reverse. Expect exactly two sources on the original path, the newer correction to win and no duplicate question. Repeat with an explicit new request and verify a fork at Q1 with Q2 intact.
 
 ## Interpreting successive captures
 
@@ -172,14 +180,22 @@ The [reader adapter](../../../frontend/mla-tamagui/features/reader/data/rca.ts) 
 
 Start with one synthetic capture and one chat follow-up. Close the submitting client before completion. Reopen chat and restore the reader without its local cache. Compare question identity, source references, code, worked example and complexity in both surfaces. Verify that reopening adds no generation requests and replay creates no duplicate answers.
 
-## Implementation order
+## Delivery milestones
 
-1. Prove the existing thread stream reaches both clients with one capture and a chat follow-up. Instrument receipt and first paint before adding fan-out.
-2. Add structured incremental parts, snapshots, replay and partial recovery. Test corrections during streaming and equivalent rendering from cached data.
-3. Add nested persistent forks, shared question identity, Sources and read state. Replay the Word Ladder II acceptance sequence.
-4. Compare steering with independent workers on identical inputs. Choose scheduling from measurements. Verify the selected behavior with desktop capture, phone dictation and chat.
+| Order | Depends on | Deliver and verify |
+| --- | --- | --- |
+| 1. First visible answer | Existing RCA socket and model routing | Run the synthetic capture and chat proof above. Verify first text appears before completion in both clients. Measure first paint from submission. |
+| 2. Streaming and recovery | 1 | Add structured parts, snapshots, replay, validation and one repair attempt. Inject an interrupted diagram and malformed Focus reference. Recover without duplicate text or regenerating working parts. Verify the deadline with a controlled clock. |
+| 3. Persistent conversations | 2 | Add nested threads, readable Sources, shared question read status and independent resume. Replay the Word Ladder II sequence and verify archival, permanent deletion and late completions. |
+| 4. Capture routing | 3 | Connect desktop screenshots, phone dictation and chat. Pass the offline, duplicate and older-question cases above. Verify navigation never cancels generation. |
+| 5. Generation experiments | 2 for initial tests, 4 for end-to-end comparison | Compare model routing, combined versus overlapping requests, steering versus independent answers and secondary language scheduling separately. Verify equal updates from the selected level upwards. Record latency, quality, cost and the chosen defaults. |
+| 6. Release evidence | 1–5 | Run mounted reader flows, live RCA integration and the landscape iPhone 14 Pro walkthrough. Verify dictation on a physical phone. Publish the report, recordings and route-specific EAS Update. Keep visual approval under issue 138 separate. |
 
-## Open decisions
+## Proposed reader deadline
 
-- Define which interactions change the shared destination and how concurrent inputs from different devices are ordered.
-- Define how long background work can run and what happens to a capture taken while disconnected.
+The existing four-minute reader request timer and ten-minute OpenCode default are unsuitable for interactive capture. Keep unrelated RCA workloads unchanged. Benchmark these initial limits before release.
+
+- At five seconds after RCA accepts the capture, if no usable solution text or code has arrived, try one alternate model for the base answer. A title, acknowledgement or heartbeat does not count. Keep the first useful result and discard late competing output. Skip fallback if no alternative is available.
+- At thirty seconds from acceptance, stop unfinished work for that capture revision on the service, including optional optimizations and repairs. Preserve completed parts and the last usable answer. Mark missing parts retryable. Neither fallback nor partial output restarts the clock.
+- Offline queue time does not consume the server budget. Report upload and queue delays separately. A genuinely new capture gets its own budget. A duplicate cannot extend one.
+- Test no output, title only, an early solution with a stalled diagram, an optimization completing at 25 seconds, and a late reply after expiry. Verify no remaining generation for the expired revision and no interruption of other requests.
