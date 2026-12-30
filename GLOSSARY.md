@@ -58,9 +58,13 @@ A discussion that continues from a selected **explanation entry** with a differe
 
 The **explanation entry** where a **problem conversation** branches. A new question continues from this entry. An **optimization fork** offers another way to answer it.
 
+**Capture source**
+
+Where a learner gets material for a **problem** or **follow-up question**. A desktop screenshot comes from the paired computer. The microphone, camera and clipboard belong to the device running the reader.
+
 **Capture context**
 
-The **problem**, conversation path, selected **explanation entry** and **solution version** to which incoming screenshots belong. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
+The **problem**, conversation path, selected **explanation entry** and **solution version** to which an incoming capture belongs. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
 
 **Active capture context**
 
@@ -199,6 +203,12 @@ A choice of **column layout** based on how much code fits with the current **rea
 **Personal defaults**
 
 The **reading preferences** a learner chooses as the starting point for each unseen **solution**.
+
+### Device lab
+
+**Device input fixture**
+
+A prepared sample of what a device supplies during a test. For example, a recording of “Why does this need a queue?” supplies the microphone input. The transcript and the answer are results of the test.
 
 ### Continuous integration
 
