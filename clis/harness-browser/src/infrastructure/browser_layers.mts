@@ -1,7 +1,5 @@
 // A page script: `wf browser layers` strips its types with Node and calls readLayers in the app's page.
-interface LayersSpec {
-  id: string;
-}
+type LayersSpec = { id: string } | { member: string };
 interface Paint {
   hex: string;
   alpha: number;
@@ -17,6 +15,7 @@ interface Font {
   italic: boolean;
   lineHeight: number | null;
   letterSpacing: number;
+  tabular?: boolean;
 }
 interface FlexLayout {
   direction: string;
@@ -72,8 +71,11 @@ interface Edges {
 type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; origin: { x: number; y: number }; backdrop: Paint | null; layers: number; root: Layer | null };
 
 export function readLayers(spec: LayersSpec): LayersRead {
-  const root = Array.from(document.querySelectorAll('[data-testid]')).find((e) => e.getAttribute('data-testid') === spec.id);
-  if (!root) return { error: `no element with the test id ${spec.id}` };
+  const marked = (name: string, value: string) => Array.from(document.querySelectorAll(`[${name}]`)).find((e) => e.getAttribute(name) === value);
+  const drawn = (e: Element | undefined): Element | undefined => (e && getComputedStyle(e).display === 'contents' ? drawn(e.firstElementChild ?? undefined) : e);
+  const root = 'id' in spec ? marked('data-testid', spec.id) : drawn(marked('data-ds-root', spec.member));
+  if (!root) return { error: 'id' in spec ? `no element with the test id ${spec.id}` : `no drawn root of the member ${spec.member}` };
+  const [asked, called] = 'id' in spec ? [spec.id, `the element with the test id ${spec.id}`] : [spec.member, `the member ${spec.member}`];
   const LIMIT = 2000;
   let count = 0;
   const origin = root.getBoundingClientRect();
@@ -154,6 +156,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     italic: cs.fontStyle === 'italic',
     lineHeight: cs.lineHeight === 'normal' ? null : px(cs.lineHeight),
     letterSpacing: cs.letterSpacing === 'normal' ? 0 : px(cs.letterSpacing),
+    ...(cs.fontVariantNumeric.includes('tabular-nums') ? { tabular: true } : {}),
   });
   const transform = (text: string, cs: CSSStyleDeclaration) =>
     cs.textTransform === 'uppercase' ? text.toUpperCase() : cs.textTransform === 'lowercase' ? text.toLowerCase() : text;
@@ -187,7 +190,9 @@ export function readLayers(spec: LayersSpec): LayersRead {
       width: r.width - px(cs.borderLeftWidth) - px(cs.borderRightWidth) - px(cs.paddingLeft) - px(cs.paddingRight),
       height: r.height - px(cs.borderTopWidth) - px(cs.borderBottomWidth) - px(cs.paddingTop) - px(cs.paddingBottom),
     };
-    const out = textLayer(characters, inner, 1, cs, placeholder ? getComputedStyle(el, '::placeholder').color : cs.color, el);
+    // A text area starts its text at the top on its own line height; a one-line field centres one line in its box.
+    const held = el.tagName === 'TEXTAREA' && cs.lineHeight !== 'normal' ? Math.max(1, Math.round(inner.height / px(cs.lineHeight))) : 1;
+    const out = textLayer(characters, inner, held, cs, placeholder ? getComputedStyle(el, '::placeholder').color : cs.color, el);
     out.field = true;
     if (placeholder) out.placeholder = true;
     return out;
@@ -227,7 +232,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     const tag = el.tagName.toLowerCase();
     const rect = el.getBoundingClientRect();
     const testId = el.getAttribute('data-testid');
-    const out: Layer = { type: 'frame', name: isRoot ? spec.id : testId || el.getAttribute('aria-label') || tag, ...box(rect) };
+    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || el.getAttribute('aria-label') || tag, ...box(rect) };
     if (testId && !isRoot) out.id = testId;
     const role = el.getAttribute('role');
     if (role) out.role = role;
@@ -260,7 +265,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     return out;
   };
   const tree = layer(root, true);
-  if (count >= LIMIT) return { error: `the element with the test id ${spec.id} holds more than ${LIMIT} layers` };
+  if (count >= LIMIT) return { error: `${called} holds more than ${LIMIT} layers` };
   const edge = root.getBoundingClientRect();
   // elementsFromPoint skips what takes no pointer events, so the search is by box: the last opaque one in document order.
   const corner = { x: Math.max(edge.left - 1, 0), y: Math.max(edge.top - 1, 0) };

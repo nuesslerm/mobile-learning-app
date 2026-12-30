@@ -171,8 +171,8 @@ fn held(layer: &Value, kind: &str, near: char, far: char) -> Option<char> {
     }
 }
 
-/// What a child's pins are read against: the parent's edges, its padding `[top, right, bottom, left]`, whether it is a
-/// flex row, and whether more than one of its boxes grows along it (`shared`).
+/// What a child's pins are read against: the parent's edges, its padding and border `[top, right, bottom, left]`,
+/// whether it is a flex row, and whether more than one of its boxes grows along it (`shared`).
 struct Around {
     edges: [f64; 4],
     padding: [f64; 4],
@@ -243,8 +243,10 @@ impl Packer<'_, '_> {
             let (near_x, far_x, near_y, far_y) = (left - pl, pr - right, top - pt, pb - bottom);
             // Boxes that share their parent's growth scale with it: stretched, each would lie over its neighbours.
             let scales = |along: bool| (grows && along && *shared).then_some('x');
-            // A text is drawn at its own width inside the element's box, so its alignment says which edge it keeps.
+            // A text is drawn at its own width inside the element's box, so its alignment says which edge it keeps;
+            // a field's text has the field's box, which widens with it.
             let across = match (kind, layer["align"].as_str()) {
+                ("text", _) if layer["field"] == json!(true) => 's',
                 ("text", Some("center")) => 'c',
                 ("text", Some("right" | "end")) => 'r',
                 ("text", _) => 'l',
@@ -285,6 +287,9 @@ impl Packer<'_, '_> {
             if layer["field"] == json!(true) {
                 out.insert("bx".into(), json!(1));
             }
+            if layer["font"]["tabular"] == json!(true) {
+                out.insert("tn".into(), json!(1));
+            }
             if let Some(align @ ("center" | "right" | "end")) = layer["align"].as_str() {
                 out.insert("a".into(), json!(if align == "center" { "c" } else { "r" }));
             }
@@ -294,6 +299,14 @@ impl Packer<'_, '_> {
             self.skipped.push(format!("{}: {kind} drawn as an empty box", self.path));
         }
         if let Some(sides) = border(&layer["border"], |side, dark| self.ink(dark, &light["border"][side]["color"])) {
+            // One stroke has one colour: the canvas draws another side's as an inner shadow, which shows on a fill only.
+            let colours: Vec<&Value> = match sides.as_array() {
+                Some(four) if four.len() == 4 => four.iter().filter(|side| side.is_array()).map(|side| &side[1]).collect(),
+                _ => Vec::new(),
+            };
+            if layer["fill"].is_null() && colours.iter().any(|colour| *colour != colours[0]) {
+                self.skipped.push(format!("{}: a border in two colours on a box with no fill", self.path));
+            }
             out.insert("s".into(), sides);
         }
         if let Some(radii) = layer["radius"].as_array().filter(|r| r.iter().any(|v| number(v) != 0.0)) {
@@ -307,9 +320,11 @@ impl Packer<'_, '_> {
             out.insert("c".into(), json!(1));
         }
         let padding: Vec<f64> = layer["layout"]["padding"].as_array().map(|p| p.iter().map(number).collect()).unwrap_or_default();
+        // A box's content starts inside its border, so a side's border is room its content never has.
+        let inset = |side: usize| padding.get(side).copied().unwrap_or_default() + number(&layer["border"][["top", "right", "bottom", "left"][side]]["width"]);
         let around = Around {
             edges: [left, top, right, bottom],
-            padding: [0, 1, 2, 3].map(|side| padding.get(side).copied().unwrap_or_default()),
+            padding: [0, 1, 2, 3].map(inset),
             row: layer["layout"]["direction"].as_str().is_some_and(|d| d.starts_with("row")),
             shared: layer["children"].as_array().is_some_and(|all| all.iter().filter(|c| c["type"] == "frame" && c["grow"].as_f64().unwrap_or_default() > 0.0).count() > 1),
         };
@@ -461,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn given_a_fields_text_when_packed_then_it_is_marked_to_keep_its_box() {
+    fn given_a_fields_text_when_packed_then_it_is_marked_to_keep_its_box_and_holds_both_sides_of_it() {
         // Given a field whose placeholder was captured with the field's own box, beside a label
         let text = |name: &str, field: bool| {
             let mut layer = json!({ "type": "text", "name": name, "x": 0, "y": 0, "width": 200, "height": 20, "characters": name, "lines": 1,
@@ -474,9 +489,29 @@ mod tests {
         let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 40, "children": [text("Search", true), text("Cancel", false)] });
         // When the tree is packed
         let batch = &batches(&[state("search-pill", "empty", root)], "orca", 45_000, None).unwrap()[0];
-        // Then only the field's text carries the mark
+        // Then only the field's text carries the mark, and it alone widens with its parent: its box is the field's
         let texts = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&texts[0]["bx"], &texts[1]["bx"]), (&json!(1), &Value::Null));
+        assert_eq!((&texts[0]["p"], &texts[1]["p"]), (&json!("sl"), &Value::Null));
+    }
+
+    #[test]
+    fn given_tabular_numerals_and_a_border_in_two_colours_when_packed_then_the_text_is_marked_and_an_unfilled_box_is_named() {
+        // Given a time set in tabular numerals, and two tabs with a grey right edge and a light underline, one filled and one not
+        let time = json!({ "type": "text", "name": "09:41", "x": 0, "y": 0, "width": 34, "height": 15, "characters": "09:41", "lines": 1,
+            "fill": { "hex": "#929297", "alpha": 1 }, "font": { "size": 12, "weight": 400, "tabular": true } });
+        let side = |hex: &str, width: u32| json!({ "width": width, "color": { "hex": hex, "alpha": 1 } });
+        let tab = |y: u32, fill: Value| json!({ "type": "frame", "name": "tab", "x": 0, "y": y, "width": 200, "height": 44, "fill": fill,
+            "border": { "top": null, "right": side("#333333", 1), "bottom": side("#acacac", 2), "left": null } });
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 120,
+            "children": [time, tab(20, json!({ "hex": "#262626", "alpha": 1 })), tab(70, Value::Null)] });
+        // When the tree is packed
+        let batch = &batches(&[state("session-header", "connected", root)], "orca", 45_000, None).unwrap()[0];
+        // Then the text carries the mark, both tabs keep each side's own colour, and the one no fill backs is named
+        let layers = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
+        assert_eq!(layers[0]["tn"], json!(1));
+        assert_eq!((&layers[1]["s"], &layers[2]["s"]), (&json!([0, [1, "#333333"], [2, "#acacac"], 0]), &json!([0, [1, "#333333"], [2, "#acacac"], 0])));
+        assert_eq!(batch.skipped, ["session-header.connected: a border in two colours on a box with no fill"]);
     }
 
     #[test]
@@ -495,6 +530,21 @@ mod tests {
         // Then the bar stretches between its sides and keeps the bottom, and the badge is read from its room as before
         let boxes = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&boxes[0]["p"], &boxes[1]["p"]), (&json!("sr"), &json!("cc")));
+    }
+
+    #[test]
+    fn given_a_bordered_card_whose_content_fills_it_when_packed_then_the_content_stretches_with_the_card() {
+        // Given a card with a 1 px border and 12 px of padding, a field that fills what is left, and a badge that does not
+        let side = json!({ "width": 1, "color": { "hex": "#333333", "alpha": 1 } });
+        let inside = |name: &str, x: f64, width: f64| json!({ "type": "frame", "name": name, "x": x, "y": 13, "width": width, "height": 48 });
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 346, "height": 74,
+            "border": { "top": side, "right": side, "bottom": side, "left": side }, "layout": { "direction": "column", "padding": [12, 12, 12, 12] },
+            "children": [inside("Field", 13.0, 320.0), inside("Badge", 113.0, 120.0)] });
+        // When the tree is packed
+        let batch = &batches(&[state("composer", "empty", root)], "orca", 45_000, None).unwrap()[0];
+        // Then the field holds both sides, so a wider card widens it, and the badge keeps the middle
+        let boxes = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
+        assert_eq!((&boxes[0]["p"], &boxes[1]["p"]), (&json!("ss"), &json!("cs")));
     }
 
     #[test]

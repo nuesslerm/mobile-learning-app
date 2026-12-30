@@ -24,11 +24,15 @@ backdrop its states were captured on. A set so shows the backdrop of the skin wh
 was drawn last. After every run
 the sets on the page are stacked top to bottom, so a set that gained variants pushes the ones below it down. Boxes are
 snapped to device pixels the way the browser paints them and are placed, not auto-laid-out: each holds on to its
-parent's edges (both when it fills the parent inside its padding or grows along a flex row or column, the middle when
-centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the flex
-layout would. SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. A
-field's text keeps the box of its field, as text on more than one line keeps its own. A paint the script cannot carry
-yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is named in `skipped`.
+parent's edges (both when it fills the parent inside its padding and border or grows along a flex row or column, the
+middle when centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the
+flex layout would. SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out.
+A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
+it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
+switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
+another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A paint the
+script cannot carry yet (shadow, backdrop filter, background image, a border in two colours on a box with no fill, and a
+canvas, image, video or iframe) is named in `skipped`.
 
 With --light the run keeps a variable collection `Scheme` with the modes `Dark` and `Light`, and in it one colour
 variable `<skin>/<name>` per pair of a dark and a light colour, alpha included. A pair takes the name of the swatch

@@ -20,6 +20,7 @@ interface DoubleNode {
   visible: boolean;
   fills?: unknown;
   strokes?: unknown;
+  effects?: unknown;
   explicitVariableModes?: Record<string, string>;
   absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   appendChild(child: DoubleNode): void;
@@ -107,12 +108,12 @@ function copy(from: DoubleNode, type: string): DoubleNode {
 
 function text(): DoubleNode {
   const self = node('TEXT');
-  let fixed = 0;
-  self.resize = (width) => {
-    fixed = width;
+  let [fixed, tall] = [0, 0];
+  self.resize = (width, height) => {
+    [fixed, tall] = [width, height];
   };
-  Object.defineProperty(self, 'height', { get: () => self.lineHeight?.value ?? 0, set: () => undefined });
-  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'HEIGHT' ? fixed : (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0))), set: () => undefined });
+  Object.defineProperty(self, 'height', { get: () => (self.textAutoResize === 'NONE' ? tall : (self.lineHeight?.value ?? 0)), set: () => undefined });
+  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'WIDTH_AND_HEIGHT' ? (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0)) : fixed), set: () => undefined });
   return self;
 }
 
@@ -142,6 +143,7 @@ interface DoubleCollection {
 function variableStore() {
   const collections: DoubleCollection[] = [];
   const held: DoubleVariable[] = [];
+  const bound = (paint: object, field: string, variable: DoubleVariable) => ({ ...paint, boundVariables: { [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } });
   const api = {
     getLocalVariableCollectionsAsync: async () => collections,
     getLocalVariablesAsync: async () => held,
@@ -167,7 +169,8 @@ function variableStore() {
       held.push(self);
       return self;
     },
-    setBoundVariableForPaint: (paint: object, field: string, variable: DoubleVariable) => ({ ...paint, boundVariables: { [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } }),
+    setBoundVariableForPaint: bound,
+    setBoundVariableForEffect: bound,
     createVariableAlias: (variable: DoubleVariable) => ({ type: 'VARIABLE_ALIAS', id: variable.id }),
   };
   // Each collection with its values by mode name, the way a reader of the file sees them.

@@ -9,6 +9,10 @@ type Dismiss = (after?: () => void) => void;
 /** A panel that slides up over a dimmed screen; a tap outside, or the system back, slides it away. */
 export function BottomSheet({ visible = true, onDismiss, ...props }: BottomSheetProps) {
   const close = useRef<() => void>(props.onClose);
+  // A sheet that has not opened yet draws no modal: on the web each one is a portal, which a pre-rendered page cannot hold.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  if (!opened) return null;
   return (
     <Modal visible={visible} transparent animationType="none" onDismiss={onDismiss} onRequestClose={() => close.current()}>
       {visible && <SheetSurface {...props} backHandler={close} />}
