@@ -123,17 +123,10 @@ export function useJournal({
     const order = serial(),
       id = 'example-' + order;
     change(
-      start(
-        current.current,
-        blank(id, order, [
-          {
-            id,
-            kind: 'example',
-            at: order,
-            text: nextDemo.evidence,
-          },
-        ])
-      )
+      start(current.current, {
+        ...blank(id, order, [{ id, kind: 'example', at: order, text: nextDemo.evidence }]),
+        problemTitle: nextDemo.title,
+      })
     );
     disposers.current.add(nextDemo.source.start((part) => change(update(current.current, id, part))));
   }
@@ -171,7 +164,7 @@ export function useJournal({
         ...task.assumptions.filter((a) => !task.question.toLowerCase().includes(a.toLowerCase())).slice(0, 2),
       ].join('\n');
       if (root && current.current.turns[root]?.order === order)
-        change(update(current.current, root, { question, attempt: task.attempt }));
+        change(update(current.current, root, { question, problemTitle: task.problemTitle, attempt: task.attempt }));
       const improvements = origin?.at.option
         ? []
         : [1, 2].filter((i) => !task.strategies.length || task.strategies[i]);
@@ -202,6 +195,8 @@ export function useJournal({
       const turn = {
         ...blank(turnId, order, sources),
         attempt: task.attempt,
+        problemTitle: task.problemTitle || prior?.problemTitle,
+        title: result.title,
         question,
         code: result.code,
         explanation: result.explanation,

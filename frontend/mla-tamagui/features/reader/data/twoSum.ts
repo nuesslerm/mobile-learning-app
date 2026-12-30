@@ -98,6 +98,7 @@ export const twoSum: Demo = {
       publish({
         question:
           'Return the indices of two different positions whose values add up to the target. Return an empty list if no pair exists.',
+        title: pairs.title,
         code: pairs.code,
         explanation: pairs.explanation,
         alternatives: [lookup],

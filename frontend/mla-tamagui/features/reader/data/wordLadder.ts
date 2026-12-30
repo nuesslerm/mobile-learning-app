@@ -253,6 +253,7 @@ export const wordLadder: ReaderSource = {
   prompt: 'Tap + to try Word Ladder II  →',
   start(publish) {
     publish({
+      title: 'Copy each path as it grows',
       question:
         'Given hit, cog and a dictionary of equal-length words, return every shortest chain from hit to cog. Change one letter per move. Each new word must be in the dictionary. Return [] if no chain exists.',
     });

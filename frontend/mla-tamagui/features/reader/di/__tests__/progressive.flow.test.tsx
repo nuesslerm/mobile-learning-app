@@ -73,6 +73,7 @@ it('Given paired captures, When an upload fails and is retried, Then the previou
     photos: async () => [{ ...input, id: 'source-' + count, at: count }],
     infer: async () => ({
       kind: 'followup',
+      problemTitle: 'Sum two integers',
       question: count ? 'Show a faster solution' : 'Compute the sum',
       assumptions: [],
       strategies: ['addition'],
@@ -113,6 +114,10 @@ it('Given paired captures, When an upload fails and is retried, Then the previou
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
   await app.tap('ReaderHistory');
   expect((await screen.findAllByText('Show a faster solution')).length).toBe(1);
+  const history = screen.getByTestId('ReaderHistoryPane').textContent;
+  expect(history).toContain('Sum two integers');
+  expect(history).toContain('addition');
+  expect(history).not.toContain('Compute the sum');
 });
 
 it('Given overlapping screenshots, When a correction completes first, Then the answer keeps the correction and each source once', async () => {

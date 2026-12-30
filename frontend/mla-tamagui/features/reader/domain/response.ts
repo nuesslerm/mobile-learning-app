@@ -36,6 +36,7 @@ export function interpret(raw: string, fromPhotos = false) {
   const value = payload(raw);
   const task = z
     .object({
+      problemTitle: z.string().trim().min(1).max(100).optional().catch(undefined),
       question: text,
       attempt: z.string().optional(),
       alternates: z.array(text).max(2).optional(),

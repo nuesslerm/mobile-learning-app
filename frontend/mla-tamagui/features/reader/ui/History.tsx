@@ -1,135 +1,219 @@
 import { Icon, PlacedText } from '@lib/skin/ui';
-import { Glass } from './GlassMenu';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Journal, Path, Position } from '../domain/journal';
+import { Glass } from './GlassMenu';
+
+function Disclosure({ title, open, toggle }: { title: string; open: boolean; toggle: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={(open ? 'Collapse ' : 'Expand ') + title}
+      accessibilityState={{ expanded: open }}
+      onPress={toggle}
+      style={styles.disclose}
+    >
+      <Icon name={open ? 'chevron-down' : 'chevron-right'} color="#b4c7da" size={18} />
+    </Pressable>
+  );
+}
+
+function Branch({ last, depth, children }: { last: boolean; depth: number; children: ReactNode }) {
+  return (
+    <View style={depth < 4 ? styles.indent : undefined}>
+      {depth < 4 && (
+        <>
+          <View pointerEvents="none" style={[styles.stem, last && styles.end]} />
+          <View pointerEvents="none" style={styles.arm} />
+        </>
+      )}
+      {children}
+    </View>
+  );
+}
 
 export function History({ book, select }: { book: Journal; select: (id: string, at?: Position) => void }) {
   const active = book.paths.find((p) => p.id === book.active)!;
-  const ancestry = new Set([active.id, ...active.prefix.map((p) => book.turns[p.turn].path)]);
-  const [open, setOpen] = useState(ancestry);
-  function expand(id: string) {
-    const next = new Set(open);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setOpen(next);
+  const root = active.prefix.length ? book.turns[active.prefix[0].turn].path : active.id;
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const selectedRow = useRef<React.ComponentRef<typeof View>>(null);
+  const positioned = useRef(false);
+  const { height } = useWindowDimensions();
+  function revealSelection() {
+    if (positioned.current) return;
+    positioned.current = true;
+    selectedRow.current?.measureInWindow((_x, y, _w, h) => {
+      if (y + h > height - 12) {
+        const offset = Math.min(y - 44, y + h - height + 24);
+        list.current?.scrollTo({ y: Math.max(0, offset), animated: false });
+      }
+    });
   }
-  function branch(path: Path, depth: number) {
-    const expanded = open.has(path.id);
-    const first = book.turns[path.local[0]];
-    const title = first.question ?? 'Reading the problem…';
-    const children = book.paths.filter((p) => p.parent && book.turns[p.parent.turn].path === path.id);
-    return (
-      <View key={path.id} style={depth > 0 && depth < 4 ? styles.indent : undefined}>
-        <View style={styles.headingRow}>
+  const [open, setOpen] = useState(
+    () =>
+      new Set([
+        'problem-' + root,
+        ...active.prefix.map((p) => p.turn),
+        ...[...active.prefix, active.cursor].filter((p) => p.option).map((p) => p.turn + '/' + p.option),
+        active.cursor.turn,
+      ])
+  );
+  function toggle(key: string) {
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function question(path: Path, key: string, depth: number): ReactNode {
+    const turn = book.turns[key];
+    const first = key === path.local[0];
+    const initial = first && !path.parent;
+    const expanded = open.has(key);
+    const forks = book.paths.filter((p) => p.parent?.turn === key);
+    const choices = turn.alternatives ?? [];
+    const direct = forks.some((p) => !p.parent?.option);
+    const prefix = active.cursor.turn === key ? 'ReaderApproach-' : 'ReaderEntry-' + key + '-';
+    function row(title: string, option?: string) {
+      const selected = active.cursor.turn === key && active.cursor.option === option;
+      const followup = first && !!path.parent && !option;
+      const disclosure = option ? key + '/' + option : key;
+      const collapsible = option
+        ? forks.some((p) => p.parent?.option === option)
+        : choices.length > 0 || direct;
+      return (
+        <View
+          ref={selected ? selectedRow : undefined}
+          collapsable={!selected}
+          onLayout={selected ? revealSelection : undefined}
+          style={[styles.row, selected && styles.selected]}
+        >
           <Pressable
-            testID={'ReaderPath-' + path.id}
-            style={styles.disclose}
-            accessibilityLabel={(expanded ? 'Collapse ' : 'Expand ') + title}
+            testID={prefix + (option ?? 'base')}
             accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            onPress={() => expand(path.id)}
+            accessibilityState={{ selected }}
+            accessibilityLabel={(!turn.seen ? 'Unread. ' : '') + (followup ? 'Follow-up. ' : '') + title}
+            onPress={() => select(path.id, { turn: key, option })}
+            style={({ pressed }) => [styles.target, pressed && styles.pressed]}
           >
-            <Icon name={expanded ? 'chevron-down' : 'chevron-right'} color="#84e6d1" size={17} />
+            {!turn.seen && !option && <PlacedText style={styles.unread}>New</PlacedText>}
+            <View style={styles.copy}>
+              {followup && <PlacedText style={styles.tag}>Follow-up</PlacedText>}
+              <PlacedText
+                lineBreakStrategyIOS="standard"
+                style={[styles.label, !option && styles.question, selected && styles.current]}
+              >
+                {title}
+              </PlacedText>
+            </View>
+            {selected && <Icon name="check" size={18} color="#84e6d1" />}
           </Pressable>
-          <Pressable
-            style={[styles.row, { flex: 1 }]}
-            accessibilityRole="button"
-            accessibilityLabel={'Resume ' + title}
-            onPress={() =>
-              !expanded && (children.length || first.alternatives?.length || path.local.length > 1)
-                ? expand(path.id)
-                : select(path.id)
-            }
-          >
-            {!first.seen && <View style={styles.dot} />}
-            <PlacedText style={styles.heading}>{title}</PlacedText>
-          </Pressable>
+          {collapsible && (
+            <Disclosure title={title} open={open.has(disclosure)} toggle={() => toggle(disclosure)} />
+          )}
         </View>
+      );
+    }
+    function replies(option?: string) {
+      return forks
+        .filter((p) => p.parent?.option === option)
+        .map((child, i, list) => (
+          <Branch key={child.id} last={i === list.length - 1} depth={depth + (option ? 1 : 0)}>
+            {child.local.map((id) => question(child, id, depth + (option ? 2 : 1)))}
+          </Branch>
+        ));
+    }
+    const label = initial ? turn.title || 'Original solution' : turn.question;
+    return (
+      <View key={key}>
+        {row(label || 'Reading the question…')}
         {expanded &&
-          path.local.map((key, i) => {
-            const turn = book.turns[key];
-            const showChoices =
-              active.cursor.turn === key ||
-              active.prefix.some((p) => p.turn === key && p.option) ||
-              (path.id !== active.id && i === 0) ||
-              open.has('turn-' + key);
-            const options = [
-              { id: undefined, title: i === 0 ? 'Original' : turn.question },
-              ...(showChoices ? (turn.alternatives ?? []) : []),
-            ];
-            return (
-              <View key={key}>
-                {options.map((option) => {
-                  const selected = active.cursor.turn === key && active.cursor.option === option.id;
-                  const prefix =
-                    active.id === path.id && key === active.cursor.turn
-                      ? 'ReaderApproach-'
-                      : 'ReaderEntry-' + key + '-';
-                  return (
-                    <View key={option.id ?? 'base'}>
-                      <View style={styles.headingRow}>
-                        {!showChoices && !!turn.alternatives?.length && (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={'Show alternatives for ' + turn.question}
-                            style={styles.disclose}
-                            onPress={() => expand('turn-' + key)}
-                          >
-                            <Icon name="chevron-right" size={17} color="#84e6d1" />
-                          </Pressable>
-                        )}
-                        <Pressable
-                          testID={prefix + (option.id ?? 'base')}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          onPress={() => select(path.id, { turn: key, option: option.id })}
-                          style={[
-                            styles.row,
-                            { flex: 1 },
-                            option.id !== undefined && styles.indent,
-                            selected && styles.selected,
-                          ]}
-                        >
-                          {!turn.seen && !option.id && <View style={styles.dot} />}
-                          <PlacedText style={styles.title}>{option.title}</PlacedText>
-                          {selected && <Icon name="check" size={18} color="#84e6d1" />}
-                        </Pressable>
-                      </View>
-                      {children
-                        .filter((p) => p.parent?.turn === key && p.parent?.option === option.id)
-                        .map((p) => branch(p, depth + 1))}
-                    </View>
-                  );
-                })}
-              </View>
-            );
-          })}
+          choices.map((choice, i) => (
+            <Branch key={choice.id} depth={depth} last={i === choices.length - 1 && !direct}>
+              {row(choice.title, choice.id)}
+              {open.has(key + '/' + choice.id) && replies(choice.id)}
+            </Branch>
+          ))}
+        {expanded && replies()}
       </View>
     );
   }
+
+  function problem(path: Path) {
+    const first = book.turns[path.local[0]];
+    const title = first.problemTitle || first.question?.split('\n')[0] || 'Reading the problem…';
+    const id = 'problem-' + path.id;
+    const expanded = open.has(id);
+    function preview() {
+      if (!expanded) setOpen((prev) => new Set([...prev, id, first.id]));
+      else toggle(id);
+    }
+    return (
+      <View key={path.id} style={styles.problem}>
+        <View style={styles.header}>
+          <Pressable
+            testID={'ReaderPath-' + path.id}
+            accessibilityRole="button"
+            accessibilityLabel={(expanded ? 'Resume ' : 'Preview ') + title}
+            onPress={() => (expanded ? select(path.id) : preview())}
+            style={({ pressed }) => [styles.target, pressed && styles.pressed]}
+          >
+            <PlacedText style={styles.title} numberOfLines={expanded ? undefined : 2}>
+              {title}
+            </PlacedText>
+          </Pressable>
+          <Disclosure title={title} open={expanded} toggle={preview} />
+        </View>
+        {expanded && path.local.map((key) => question(path, key, 0))}
+      </View>
+    );
+  }
+  const roots = book.paths.filter((p) => !p.parent).reverse();
   return (
     <View style={styles.pane}>
       <Glass sheet>
-        <ScrollView testID="ReaderHistoryPane" contentContainerStyle={styles.list}>
-          {book.paths
-            .filter((p) => !p.parent)
-            .reverse()
-            .map((p) => branch(p, 0))}
+        <ScrollView ref={list} testID="ReaderHistoryPane" contentContainerStyle={styles.list}>
+          <PlacedText accessibilityRole="header" style={styles.heading}>
+            History
+          </PlacedText>
+          {roots.filter((p) => p.id === root).map(problem)}
+          {roots.filter((p) => p.id !== root).map(problem)}
         </ScrollView>
       </Glass>
     </View>
   );
 }
+
 const styles = StyleSheet.create({
-  headingRow: { flexDirection: 'row', alignItems: 'center' },
-  disclose: { height: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
   pane: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '50%' },
-  list: { padding: 10, paddingBottom: 86 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 46, padding: 9, gap: 8, borderRadius: 10 },
-  heading: { color: '#84e6d1', fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  title: { color: '#edf3fe', flexShrink: 1, fontSize: 15, lineHeight: 20 },
-  indent: { marginLeft: 14, borderLeftWidth: 1, borderLeftColor: '#435065', paddingLeft: 5 },
-  selected: { backgroundColor: '#213f49' },
-  dot: { backgroundColor: '#84e6d1', width: 7, height: 7, borderRadius: 4 },
+  list: { paddingLeft: 9, paddingRight: 60, paddingTop: 10, paddingBottom: 78, gap: 7 },
+  heading: { marginLeft: 12, fontSize: 15, lineHeight: 21, color: '#dce6f4', fontWeight: '600' },
+  problem: { gap: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#243145', borderRadius: 12 },
+  title: { flex: 1, color: '#f1f5fc', fontSize: 17, fontWeight: '600', lineHeight: 22 },
+  row: { flexDirection: 'row', alignItems: 'center', borderRadius: 10 },
+  disclose: { height: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
+  target: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  pressed: { opacity: 0.65 },
+  copy: { flex: 1, gap: 2 },
+  label: { color: '#cfdbed', fontSize: 15, lineHeight: 20 },
+  question: { fontWeight: '500', color: '#edf3fe' },
+  current: { fontWeight: '600', color: '#f1f5fc' },
+  tag: { color: '#9eb6cd', fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  indent: { paddingLeft: 23 },
+  stem: { position: 'absolute', top: 0, left: 12, bottom: 0, width: 1, backgroundColor: '#536984' },
+  end: { height: 22, bottom: undefined },
+  arm: { position: 'absolute', top: 22, left: 12, width: 10, height: 1, backgroundColor: '#536984' },
+  selected: { backgroundColor: '#203d46', borderLeftColor: '#84e6d1', borderLeftWidth: 3 },
+  unread: { color: '#84e6d1', fontSize: 13, fontWeight: '600' },
 });

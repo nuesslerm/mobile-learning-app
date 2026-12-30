@@ -24,6 +24,8 @@ export type Approach = {
 };
 
 export type ReaderAnswer = {
+  problemTitle?: string;
+  title?: string;
   alternatives?: readonly Approach[];
   question?: string;
   code?: readonly CodeSection[];

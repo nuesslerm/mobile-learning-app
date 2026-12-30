@@ -185,5 +185,20 @@ it('Given Word Ladder, When starting Two Sum and branching, Then each problem ke
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('two different indices');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('2 / 2');
   await app.tap('ReaderHistory');
-  expect(screen.getByText(/Given hit, cog/)).toBeTruthy();
+  const history = () => screen.getByTestId('ReaderHistoryPane').textContent!;
+  expect(history()).toContain('Two Sum');
+  expect(history()).toContain('Word Ladder II');
+  expect(history().indexOf('Two Sum')).toBeLessThan(history().indexOf('Word Ladder II'));
+  expect(history()).not.toContain('Given hit, cog');
+  expect(history()).not.toContain('Copy each path');
+  async function choose(label: string) {
+    const target = screen.getByText(label).closest('[data-testid]')!;
+    await app.tap(target.getAttribute('data-testid')!);
+  }
+  await choose('Word Ladder II');
+  expect(history()).toContain('Copy each path');
+  expect(screen.getByTestId('ReaderCode-pairs').textContent).toContain('def two_sum');
+  await choose('Store parents instead of copying paths');
+  expect(screen.getByTestId('ReaderCode-reconstruct').textContent).toContain('rebuild');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
 });
