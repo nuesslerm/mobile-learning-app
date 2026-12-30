@@ -15,6 +15,7 @@ use tokio::time::{Duration, Instant};
 pub struct Task {
     pub(super) attempt: Attempt,
     pub prompt: String,
+    pub(super) question: Option<String>,
     pub sources: Vec<Source>,
     pub(super) steering: Option<Binding>,
 }
@@ -176,6 +177,14 @@ impl Generation for Client {
     }
 }
 
+fn response_body(raw: &str) -> Option<&str> {
+    let raw = raw.trim_start();
+    if let Some(question) = raw.strip_prefix("## Question") {
+        return question.find("\n## ").map(|i| &question[i + 1..]);
+    }
+    (!"## Question".starts_with(raw)).then_some(raw)
+}
+
 pub struct Models {
     pub share_task: bool,
     pub now: fn() -> Instant,
@@ -209,6 +218,15 @@ impl Models {
     ) -> Result<(), String> {
         if (self.now)().saturating_duration_since(start) >= Duration::from_secs(30) {
             return Err("reader deadline".into());
+        }
+        let question = task.question.as_deref().map(|question| {
+            format!(
+                "## Question\n{}\n",
+                question.split_whitespace().collect::<Vec<_>>().join(" ")
+            )
+        });
+        if let Some(prefix) = &question {
+            emit(prefix)?;
         }
         let (tx, mut rx) = mpsc::channel(64);
         let mut workers = tokio::task::JoinSet::new();
@@ -268,7 +286,15 @@ impl Models {
                                 winner=Some(attempt);
                                 if attempt==1 {primary.abort();} else if let Some(other)=&alternate {other.abort();}
                             }
-                            if attempt==0 || winner==Some(attempt) {emit(buffer)?;}
+                            if attempt==0 || winner==Some(attempt) {
+                                if let Some(prefix) = &question {
+                                    if let Some(answer) = response_body(buffer) {
+                                        emit(&format!("{prefix}{answer}"))?;
+                                    }
+                                } else {
+                                    emit(buffer)?;
+                                }
+                            }
                         }
                         done=>{
                             finished[attempt]=true;

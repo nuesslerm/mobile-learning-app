@@ -56,6 +56,7 @@ impl Problems {
             );
             task.prompt.push_str(&question);
         }
+        let follow_up = task.question.is_some();
         let mut draft = String::new();
         let result = self
             .models
@@ -104,7 +105,14 @@ impl Problems {
             .iter()
             .any(|a| a.thread == entry.thread && a.question == entry.question);
         let invalid = parts::problems(&draft, true);
-        let status = if newer || duplicate || draft.contains("NO_DISTINCT_APPROACH") {
+        let reused = follow_up
+            && result.is_ok()
+            && invalid == ["Code"]
+            && !draft.contains("## Code")
+            && ready
+                .as_ref()
+                .is_some_and(|a| a.status == "complete" && !a.text.contains("## Code"));
+        let status = if newer || duplicate || reused || draft.contains("NO_DISTINCT_APPROACH") {
             "unavailable"
         } else if result.is_err()
             || !invalid.is_empty()

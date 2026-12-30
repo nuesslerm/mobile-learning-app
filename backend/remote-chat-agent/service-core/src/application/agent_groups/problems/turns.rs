@@ -218,8 +218,20 @@ impl Problems {
             prompt.push_str("\nPreviously selected answer:\n");
             prompt.push_str(&previous.text);
         }
+        let question = entry
+            .sources
+            .last()
+            .filter(|s| {
+                prior.is_some()
+                    && entry.previous.is_none()
+                    && matches!(s.kind.as_str(), "chat" | "speech")
+            })
+            .map(|s| s.text.clone());
         let mut sources = entry.sources.clone();
         for source in &mut sources {
+            if question.is_some() && entry.sources.last().is_some_and(|s| s.id == source.id) {
+                continue;
+            }
             prompt.push_str("\nEvidence: ");
             prompt.push_str(&source.text);
             if source.kind == "image"
@@ -233,6 +245,10 @@ impl Problems {
                     .get(&entry.problem, &source.id)
                     .and_then(|v| v.as_str().map(str::to_owned));
             }
+        }
+        if let Some(request) = &question {
+            prompt.push_str("\nThe previous turns above are context. The reader already displays the latest question. Start with ## Answer and directly address only this new question, without repeating the old one:\n");
+            prompt.push_str(request);
         }
         let steering = steer.then(|| {
             let previous = entry.previous.as_deref().filter(|id| {
@@ -256,6 +272,7 @@ impl Problems {
             let task = Task {
                 attempt: super::measurement::Attempt::new(&entry, false, start, owner.models.now),
                 prompt,
+                question,
                 sources,
                 steering,
             };
@@ -381,6 +398,7 @@ impl Problems {
                             self.models.now,
                         ),
                         prompt,
+                        question: None,
                         sources: Vec::new(),
                         steering: None,
                     },

@@ -25,6 +25,16 @@ Verification covered 97 service-core unit tests, 321 T3 mapper flows and 43 moun
 
 These are two clips from the same conversation. Loading SecureStore took 34 seconds during the cold development bundle load and exceeded the initial 25-second navigation check. The next 9-second check timed out with the correct 1 of 2 already in the saved screenshot and accessibility tree. The second clip starts after loading. Expo Go opened the library on relaunch, so the reader deep link was opened again. The device harness recorded a pass for the resume run (`run-817999fc1890889f`). Its metrics upload returned HTTP 400. The recordings here are the evidence. A React list-key warning appeared when opening chat in development.
 
+## Capture routing
+
+[Voice routing on iPhone 14 Pro Simulator](speech-routing.mp4) uses a synthetic M4A clip, injected at the authenticated speech endpoint. The audio track plays that same clip at submission. The simulator is displaying the live result. The physical iPhone microphone remains untested.
+
+- The desktop sender repeated the Word Ladder II screenshot while the native chat had its first improvement open. RCA acknowledged the existing improvement. Sending a duplicate pair-sum screenshot with a one-time destination returned the existing pair-sum answer. The next default destination was still the Word Ladder improvement.
+- In the first speech trial the transcript was correct but the model restated the previous question. RCA now supplies the typed or spoken heading directly and filters out a repeated model heading. The model still writes the answer.
+- In the recording the sender captured Q3 as the parent. Whisper.cpp base.en transcribed “What happens if the array is empty?” in 4.34 seconds. The client submitted it twice with one ID and disconnected. Both receipts matched. The reader stayed on Q2 with one unread answer until the learner advanced. The MiniMax M3 alternate started 5.001 seconds after acceptance and finished in 10.46 seconds from acceptance. Both clients stored the same 629-character reply exactly once. The empty input correctly returns an empty list.
+- A second post-fix question about constant space reached the same path. The primary won in 9.78 seconds. One optional explanation had no example and failed validation. A valid explanation without a new algorithm is now hidden as a redundant approach. The service tests reproduce both the incorrect heading and the erroneous retry for an unchanged solution.
+- The recording covers the reply and navigation. The sender and the speech step ran outside the simulator. The iOS run `run-10eb7634f4a0d0c9` saved its bundle locally and the metrics API returned HTTP 400. The voice changes passed 99 service-core unit tests and Clippy.
+
 ## Capture comparison
 
 Each run submitted the same first-pair screenshot, overlapping example and final correction to return every matching index pair. The client also resent the middle ID and sent the same bytes with a different ID. All eight final snapshots contained three distinct sources on one question. Each completed correction gave `[[0, 1], [0, 2], [1, 2]]` for `[1, 1, 1]` and target `2`. This was checked against the expected result without running generated code.

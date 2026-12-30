@@ -55,6 +55,10 @@ impl Generation for Script {
         if model == "early" {
             waits::pace_async("scripted model latency", Duration::from_secs(3)).await;
         }
+        if task.question.as_deref() == Some("What happens if the array is empty?") {
+            output.send("\n## Example\n[]\n## Takeaway\nNo pair\n## Walkthrough\nNo iterations\n## Cost\nO(1)".into()).await.unwrap();
+            return Ok(());
+        }
         let value = if task.prompt.contains("distinct further optimization") {
             3
         } else if task.prompt.contains("meaningful standard optimization") {
@@ -89,6 +93,7 @@ fn task() -> Task {
             TEST_CLOCK,
         ),
         prompt: String::new(),
+        question: None,
         sources: vec![],
         steering: None,
     }
@@ -624,4 +629,74 @@ async fn given_a_chat_list_when_publishing_approaches_then_only_ready_threads_ar
     assert_eq!(matches[1]["source"], "assistant");
     owner.act("problem.archive", &json!({"id":"root"})).unwrap();
     assert_eq!(list(), [json!({"id":"unrelated"})]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_queued_voice_question_when_selection_moves_then_each_reply_keeps_the_transcript_on_the_original_path(
+) {
+    use crate::domain::problem::heading;
+    use serde_json::json;
+    let provider = Arc::new(Script::default());
+    let owner = real_threads(&provider);
+    let initial = owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+    let mut follow = input("spoken", Some("root"), Mode::Continue);
+    let transcript = "Can the same index be used twice?";
+    follow.sources[0].kind = "speech".into();
+    follow.sources[0].text = transcript.into();
+
+    owner.capture(input("other", None, Mode::New)).unwrap();
+    let receipt = owner.capture(follow.clone()).unwrap();
+    assert_eq!(owner.capture(follow).unwrap(), receipt);
+    settle(&owner).await;
+
+    assert_eq!(receipt["thread"], initial["thread"]);
+    let state = owner.lock();
+    assert_eq!(state.selected.as_deref(), Some("other"));
+    let replies: Vec<_> = state
+        .answers
+        .iter()
+        .filter(|a| a.question == "spoken")
+        .collect();
+    assert_eq!(replies.len(), 3);
+    for a in replies {
+        assert_eq!(a.status, "complete");
+        assert_eq!(heading(&a.text, "Question").as_deref(), Some(transcript));
+        assert_eq!(a.text.matches("## Question").count(), 1);
+        assert!(a
+            .sources
+            .iter()
+            .any(|s| s.text == transcript && s.kind == "speech"));
+    }
+    drop(state);
+    owner
+        .act("problem.select", &json!({"id":"spoken"}))
+        .unwrap();
+    assert!(owner
+        .lock()
+        .answers
+        .iter()
+        .filter(|a| a.question == "spoken")
+        .all(|a| a.read));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_explanation_only_follow_up_when_all_workers_reuse_code_then_no_retry_is_needed() {
+    let owner = real_threads(&Arc::new(Script::default()));
+    owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+
+    let mut follow = input("explain", Some("root"), Mode::Continue);
+    follow.sources[0].text = "What happens if the array is empty?".into();
+    owner.capture(follow).unwrap();
+    settle(&owner).await;
+
+    let state = owner.lock();
+    let statuses: Vec<_> = state
+        .answers
+        .iter()
+        .filter(|a| a.question == "explain")
+        .map(|a| a.status.as_str())
+        .collect();
+    assert_eq!(statuses, ["complete", "unavailable", "unavailable"]);
 }
