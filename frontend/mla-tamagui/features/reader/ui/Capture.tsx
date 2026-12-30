@@ -269,10 +269,17 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   const [selected, setSelected] = useState('');
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
+  const sources = previous?.sources ?? session.answer?.sources ?? [];
+  const labels = { image: 'Screenshot', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
   return (
-    <ScrollView style={styles.pane} contentContainerStyle={[styles.content, { paddingBottom: 86 }]}>
-      <Item id="ReaderContinue" label="Add context" press={add} />
-      {!!session.answer?.attempt && (
+    <ScrollView testID="ReaderSourceList" style={styles.pane} contentContainerStyle={styles.sources}>
+      <View style={styles.sourceHeader}>
+        <PlacedText accessibilityRole="header" style={styles.sourceHeading}>Sources</PlacedText>
+        <Pressable testID="ReaderContinue" accessibilityRole="button" onPress={add} style={styles.add}>
+          <PlacedText style={styles.sourceLabel}>Add context</PlacedText>
+        </Pressable>
+      </View>
+      {!previous && !!session.answer?.attempt && (
         <View>
           <PlacedText style={styles.warning}>Captured attempt</PlacedText>
           <PlacedText style={styles.text}>{session.answer.attempt}</PlacedText>
@@ -288,10 +295,15 @@ export function Sources({ session, add }: { session: Session; add: () => void })
         />
       ))}
       {previous && <PlacedText style={styles.text}>{previous.text}</PlacedText>}
-      {(previous?.sources ?? session.answer?.sources)?.map((s) => (
-        <View key={s.id}>
-          <PlacedText style={styles.text}>{s.text}</PlacedText>
-          {s.uri && (
+      {sources.slice().reverse().map((s) => (
+        <View key={s.id} style={styles.sourceCard}>
+          <PlacedText style={styles.sourceLabel}>
+            {s.kind === 'example' && s.id === sources[0]?.id
+              ? session.demo?.title ?? session.answer?.problemTitle ?? 'Problem'
+              : labels[s.kind]}
+          </PlacedText>
+          <PlacedText style={styles.sourceText}>{s.text}</PlacedText>
+          {s.kind === 'image' && s.uri && (
             <ScrollView maximumZoomScale={5} minimumZoomScale={1}>
               <Image
                 source={{ uri: s.uri }}
@@ -315,6 +327,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: '#101826fa',
   },
+  sources: { paddingHorizontal: 10, paddingBottom: 86, gap: 9 },
+  sourceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6 },
+  sourceHeading: { color: '#edf3fe', fontSize: 16, fontWeight: '600' },
+  add: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },
+  sourceCard: { borderRadius: 13, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: '#202c3e', gap: 6 },
+  sourceLabel: { fontSize: 14, color: '#84e6d1', fontWeight: '600' },
+  sourceText: { color: '#eef3fa', fontSize: 15, lineHeight: 19 },
   form: { flex: 1 },
   capture: {
     position: 'absolute',

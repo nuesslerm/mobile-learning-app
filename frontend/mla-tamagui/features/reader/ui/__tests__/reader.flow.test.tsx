@@ -251,3 +251,24 @@ it('Given custom reading defaults, When resetting one tab, Then the other tabs a
   await app.tap('ReaderDemo');
   expect(screen.getByTestId('ReaderCode-pairs').textContent).toContain('ALGORITHM TwoSum');
 });
+
+it('Given two related questions, When inspecting Sources, Then only the current answer and its inputs appear, newest first', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  for (const prompt of ['ReaderCount', 'ReaderOne']) {
+    await app.tap('ReaderSources');
+    await app.tap('ReaderContinue');
+    await app.tap(prompt);
+    await app.tap('ReaderNext');
+  }
+  await app.tap('ReaderSources');
+  const list = () => screen.getByTestId('ReaderSourceList').textContent ?? '';
+  expect(list()).toMatch(/Can you show just one.*How many shortest chains.*Change hit into cog/);
+  await app.tap('ReaderCloseHistory');
+  await app.tap('ReaderPrevious');
+  await app.tap('ReaderSources');
+  expect(list()).toContain('How many shortest chains');
+  expect(list()).not.toContain('Can you show just one');
+});

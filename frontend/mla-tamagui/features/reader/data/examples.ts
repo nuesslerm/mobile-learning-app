@@ -175,7 +175,8 @@ export function followup(base: Turn, single: boolean) {
 
 export const ladders: Demo = {
   title: 'Word Ladder II',
-  evidence: 'Word Ladder II · hit → cog · hot, dot, dog, lot, log, cog',
+  evidence:
+    'Change hit into cog one letter at a time. Each new word must come from hot, dot, dog, lot, log or cog. Return every shortest chain, or an empty list if no chain exists.',
   prompts: ['How many shortest chains are there?', 'Can I get the count and one path?'],
   source: wordLadder,
   followup,
