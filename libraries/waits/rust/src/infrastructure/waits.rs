@@ -8,6 +8,11 @@ use std::time::{Duration, Instant};
 const FIRST_POLL: Duration = Duration::from_millis(1);
 const LONGEST_POLL: Duration = Duration::from_millis(50);
 
+/// Ample for a program that answers and ends, such as `git` or `lsof`: only one that hangs reaches it. A caller whose program works longer names its own deadline.
+pub const TOOL_DEADLINE: Duration = Duration::from_secs(600);
+/// Ample for a service that is there to accept a connection.
+pub const CONNECT_DEADLINE: Duration = Duration::from_secs(30);
+
 /// An event that did not happen by its deadline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Missed {

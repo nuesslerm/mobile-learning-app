@@ -17,6 +17,7 @@ Issue 128 has the history; `docs/solutions/architecture/spec-plus-one-implementa
 - **status** (`status`, `status`, `waits_status`): the same for a child that keeps the caller's stdin, stdout and stderr; it hands back the exit code, and a miss kills the child and reads the same.
 - **spawn** (Rust `spawn`): start a child the caller follows and ends itself, such as a server.
 - **connect** (Rust `connect`): open a TCP connection to the first address that answers, with one deadline for all of them.
+- **ample deadlines** (Rust `TOOL_DEADLINE`, 600 s, and `CONNECT_DEADLINE`, 30 s): for a program or service that normally answers at once, where only a hang reaches the deadline.
 - **pace** (`pace`, `pace`): let a duration pass because the duration is the behaviour itself (input timing, a frame rate, a simulated latency). Never a stand-in for an event. Rust and TypeScript only; shell has no use for it.
 - **within a deadline** (TypeScript `withinDeadline`, Rust `tokio::time::timeout`, shell `timeout`): race a promise against a named deadline; a miss is `Missed`, and the timer never outlives the promise. A language idiom, not a conformance case.
 
