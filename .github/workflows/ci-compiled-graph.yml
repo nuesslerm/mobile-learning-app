@@ -6,11 +6,6 @@ on:
     branches: [dev]
   workflow_dispatch:
 
-# a newer push takes over: what the older run finished is saved and not run again
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   actions: read
   contents: read
@@ -27,6 +22,11 @@ jobs:
     timeout-minutes: 30
     env:
       WF_CI_JOB_NAME: setup
+    permissions:
+      actions: write
+      contents: read
+      id-token: write
+      checks: write
     outputs:
       tests: ${{ steps.plan.outputs.tests }}
       tests_matrix: ${{ steps.plan.outputs.tests_matrix }}
@@ -35,6 +35,18 @@ jobs:
       android: ${{ steps.plan.outputs.android }}
       android_matrix: ${{ steps.plan.outputs.android_matrix }}
     steps:
+      # what an older run finished is saved and not run again; one whose gate has closed is left to publish its report
+      - name: Take over from the older runs of this branch
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions"
+          for run in $(gh api "$runs/workflows/ci-compiled-graph.yml/runs?branch=$GITHUB_REF_NAME&per_page=20" --jq ".workflow_runs[] | select(.id < $GITHUB_RUN_ID and .status != \"completed\") | .id"); do
+            gate=$(gh api --paginate "$runs/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == "ci-gate" and .status == "completed") | .id')
+            [ -n "$gate" ] || gh api -X POST "$runs/runs/$run/cancel"
+          done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
@@ -318,7 +330,8 @@ jobs:
   ci-report:
     name: ci-report
     needs: [setup, tests, web-export, browser, eas-android, android]
-    if: '!cancelled()'
+    # a cancelled run too: what it finished is a result
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
