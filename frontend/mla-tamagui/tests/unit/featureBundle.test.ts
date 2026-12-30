@@ -15,6 +15,8 @@ it.each(['reader', 'dashboards'])('Given only %s and its providers, When Metro s
 
 it.each([
   'app?ctx=123',
+  'dashboards-app?ctx=123',
+  'dashboards-app/_layout.tsx',
   'app/leetcode/[id].tsx',
   'features/leetcode/ui/Editor.tsx',
   'features/coding-agent/src/ui/AgentDock.tsx',

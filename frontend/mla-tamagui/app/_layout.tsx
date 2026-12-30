@@ -15,6 +15,7 @@ import { getBootSkin, subscribeSkinSelection } from '@lib/skin';
 import { RootProvider } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLinkingURL } from 'expo-linking';
 import { Stack, ThemeProvider, router, usePathname, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef, type ReactNode } from 'react';
@@ -29,6 +30,7 @@ import { AgentDock } from '@feature/coding-agent/AgentDock';
 import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
+import { isBareLaunch } from '../lib/launch';
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 import { recordRoute, startPerfRecorder } from '@/features/perf-recorder';
 
@@ -39,6 +41,13 @@ import {
   SkinRoot,
   useNavigationTheme,
 } from '@feature/shell';
+
+// Expo Go can normalize a bare update URL to an empty string, skipping +native-intent.
+// Seed the landscape screen before the portrait drawer mounts, only for a bare reader preview.
+export const unstable_settings =
+  Platform.OS === 'ios' && appConfig.initialRoute === '/reader' && isBareLaunch(getLinkingURL() ?? '')
+    ? { anchor: 'reader' }
+    : {};
 
 // A require, not an import: production inlines the flag and Platform.OS, so a flagless or native build (the CI's EAS
 // Update bakes the flag in for its seed) folds this branch away and the lab's web-only Alert never reaches the bundle.
@@ -165,16 +174,7 @@ export default function RootLayout() {
         const route = appConfig.initialRoute;
         // A bare Expo Go update link can start at / without reaching +native-intent.
         if (Platform.OS === 'web' || pathname !== '/' || !route || route === '/') return;
-        if (route !== '/reader') {
-          router.replace(route as Href);
-          return;
-        }
-        // Let the Library drawer finish its initial close before replacing its navigator.
-        requestAnimationFrame(() => {
-          if (!navigation.isReady()) return;
-          const current = getRouteInfoFromState(navigation.getRootState());
-          if (current.pathname === '/') router.replace('/reader');
-        });
+        router.replace(route as Href);
       },
       recordRoute,
     );
