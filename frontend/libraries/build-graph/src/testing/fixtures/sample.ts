@@ -178,7 +178,7 @@ export function createSample(): Sample {
     writeFileSync(join(root, file), text);
   };
   for (const [file, text] of Object.entries(FILES)) put(file, text);
-  const definitions = ['nx.json', 'clis/arch-rules/nx-contract-module-owns-only-its-tests.yml', 'clis/pipeline/data/package-types.json', ...readdirSync(join(REPO, 'tooling/nx')).map((file) => `tooling/nx/${file}`)];
+  const definitions = ['nx.json', 'clis/arch-rules/cached-test-module-owns-only-its-tests.yml', 'clis/pipeline/data/package-types.json', ...readdirSync(join(REPO, 'tooling/nx')).map((file) => `tooling/nx/${file}`)];
   for (const file of definitions) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     copyFileSync(join(REPO, file), join(root, file));

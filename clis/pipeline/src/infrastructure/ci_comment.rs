@@ -1045,7 +1045,7 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     };
     out.push_str(&crate::ci_skeleton::summary_table(&mut held, CACHE, prev(&|l| &l.cache), &cache, "**Whole run:**", wait("the first finished job", "no job reported a cache")));
     let finished: Vec<(String, String)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), l.as_ref().ok()?.clone()))).collect();
-    let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess(&finished, crate::infrastructure::ci_cache_health::seeded(env)));
+    let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess(&finished));
     out.push_str(&crate::ci_skeleton::blocks(&mut held, CACHE_HEALTH, prev(&|l| &l.health), &health, wait("the first finished job log", "no job log held a cache event")));
     let mut cache_problems = crate::infrastructure::ci_cache_misses::problems_in_logs(&finished);
     if let Some(Ok(found)) = &database {
@@ -1433,13 +1433,12 @@ pub fn run(args: &[String]) -> Option<i32> {
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),
+        "run" => return crate::infrastructure::ci_run::run(rest),
         "tidy" => return crate::infrastructure::ci_tidy::run(rest),
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
         "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
-        "generate" => return crate::infrastructure::ci_emit::run(verb, rest),
-        "layout" => return crate::infrastructure::ci_nx_layout::run(verb, rest),
         _ => {}
     }
     if verb != "comment" {

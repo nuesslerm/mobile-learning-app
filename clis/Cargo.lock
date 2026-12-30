@@ -3174,6 +3174,7 @@ dependencies = [
  "rca-core",
  "regex",
  "secrets",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "sourcemap",

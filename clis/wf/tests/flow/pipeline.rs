@@ -294,22 +294,6 @@ fn focused_e2e_tests_run_unit_by_unit_through_their_harness() {
 }
 
 #[test]
-fn a_lane_without_a_stage_reaches_the_pipeline_instead_of_the_e2e_runner() {
-    // Given a pinned lane with no work
-    let w = Workspace::new("wf-flow-lane-route-");
-    let plan = serde_json::json!({"lanes": {"rust-checks": ["on:rust", "run:checks"]}, "tests": [],
-        "shards": {"rust-checks": {"units": [], "oversized": [], "unmeasured": []}}});
-    w.write("plan.json", &plan.to_string());
-    // When the lane is counted through the main CLI
-    let r = w.wf(&["test", "run", "--lane", "rust-checks", "--plan", &w.path("plan.json"), "--count"], &[]);
-    // Then the pipeline answers with the lane's pinned count
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    let summary = Workspace::summary(&r);
-    assert_eq!(summary["lane"], "rust-checks");
-    assert_eq!(summary["count"], 0);
-}
-
-#[test]
 fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_current() {
     // Given a workspace whose browser tests run against an export, a harness that opens the base it is given, and the update this
     // push published for its Android test

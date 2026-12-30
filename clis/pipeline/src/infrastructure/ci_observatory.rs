@@ -1,15 +1,14 @@
 //! `wf ci observatory [--out <file>] [--from <state|file>]`: the one JSON snapshot the CI Observatory shows per lane, read from the shared CI database of the CI
 //! database (`wf_bucket::ci_store`) and never written to it. One narrow SELECT per table over the newest runs.
-use crate::infrastructure::test_plan::SHARD_TARGET_S;
 use serde_json::{json, Map, Value};
-
-use crate::infrastructure::ci_lanes::lane_label;
 use std::collections::BTreeMap;
 
 pub const SCHEMA: &str = "ci-lanes/1";
 /// The time a lane's slowest shard job should stay under.
 pub const TARGET_S: i64 = 300;
 const EXTENDED_CEILING_S: i64 = 600;
+/// A target that takes longer than this leaves its job little room for another.
+const UNIT_LIMIT_S: u64 = 150;
 const RUNS: usize = 12;
 /// A unit whose weight moved less than this many seconds, or less than half, does not disagree with its last run.
 const DISAGREE_S: f64 = 20.0;
@@ -31,6 +30,7 @@ fn quoted(runs: &[String]) -> String {
 /// The lane a job belongs to and its shard count: `rust-flow 3/5` or `rust-flow (3/5)` is a shard of a lane; a job with no shard suffix is no lane.
 fn lane_of_job(job: &str) -> Option<(String, i64)> {
     let job = job.split_once(" / ").map_or(job, |(caller, _)| caller);
+    let lane_label = |label: &str| (!label.ends_with("-tests")).then(|| label.to_string());
     let tail = |s: &str| s.split_once('/').and_then(|(n, of)| Some((n.trim().parse::<i64>().ok()?, of.trim().parse::<i64>().ok()?)));
     if let Some((head, inner)) = job.strip_suffix(')').and_then(|j| j.rsplit_once(" (")) {
         return tail(inner).and_then(|(_, of)| lane_label(head).map(|lane| (lane, of)));
@@ -104,19 +104,19 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
     let steps = if lane_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, step, duration_s FROM steps WHERE run_id IN ({})", quoted(&lane_runs)))? };
     let events = if lane_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, stage, layer, outcome FROM cache_events WHERE run_id IN ({}) AND phase = 'restore'", quoted(&lane_runs)))? };
     let tasks = if lane_runs.is_empty() { vec![] } else { read(&format!("SELECT run_id, job, outcome, COUNT(*) AS n FROM nx_tasks WHERE run_id IN ({}) GROUP BY run_id, job, outcome", quoted(&lane_runs)))? };
-    let units = read("SELECT run_id, stage, unit, ms FROM (SELECT run_id, stage, unit, ms, DENSE_RANK() OVER (PARTITION BY stage ORDER BY run_id DESC) AS newest FROM shard_units WHERE outcome = 'ran') t WHERE newest <= 8")?;
+    let units = read(&format!("SELECT run_id, job, unit, ms FROM shard_units WHERE outcome = 'ran' AND run_id IN ({})", quoted(&run_ids)))?;
+    let lane_of = |row: &Value| lane_of_job(text(row, "job")).map(|(lane, _)| lane);
 
     // unit seconds per lane and unit, newest run first
     let mut unit_runs: BTreeMap<String, BTreeMap<String, Vec<(i64, f64)>>> = BTreeMap::new();
     for row in &units {
         let unit = text(row, "unit");
-        let Some(lane) = lane_label(text(row, "stage")) else { continue };
+        let Some(lane) = lane_of(row) else { continue };
         let run: i64 = text(row, "run_id").parse().unwrap_or(0);
         unit_runs.entry(lane).or_default().entry(unit.to_string()).or_default().push((run, int(row, "ms") as f64 / 1000.0));
     }
-    let unit_run_of = |lane: &str| units.iter().filter(|r| lane_label(text(r, "stage")).as_deref() == Some(lane)).map(|r| text(r, "run_id").to_string()).max_by_key(|r| r.parse::<i64>().unwrap_or(0));
+    let unit_run_of = |lane: &str| units.iter().filter(|r| lane_of(r).as_deref() == Some(lane)).map(|r| text(r, "run_id").to_string()).max_by_key(|r| r.parse::<i64>().unwrap_or(0));
 
-    let lane_of_label = |row: &Value| lane_label(text(row, "stage")).filter(|_| !text(row, "stage").is_empty()).or_else(|| lane_of_job(text(row, "job")).map(|(l, _)| l));
     let mut lanes: Vec<Value> = Vec::new();
     let names: std::collections::BTreeSet<&String> = shards.keys().chain(unit_runs.keys()).collect();
     for lane in names {
@@ -131,7 +131,7 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
             let (setup, work) = of_job(&slowest.job);
             let split: Vec<(f64, f64)> = list.iter().map(|s| of_job(&s.job)).collect();
             let measured = split.iter().filter(|(a, b)| a + b > 0.0).count().max(1) as f64;
-            let in_lane = |row: &&Value| text(row, "run_id") == run && lane_of_label(row).as_deref() == Some(lane.as_str());
+            let in_lane = |row: &&Value| text(row, "run_id") == run && lane_of(row).as_deref() == Some(lane.as_str());
             let sccache: Vec<&Value> = events.iter().filter(in_lane).filter(|r| text(r, "layer") == "sccache").collect();
             let tasks_of: Vec<&Value> = tasks.iter().filter(in_lane).collect();
             let nx_hit: i64 = tasks_of.iter().filter(|r| text(r, "outcome") == "hit").map(|r| int(r, "n")).sum();
@@ -156,8 +156,8 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
             newest_first.sort_by_key(|r| std::cmp::Reverse(r.0));
             let weight = median(&mut newest_first.iter().map(|r| r.1).collect::<Vec<_>>());
             let last = newest_first[0].1;
-            if weight > SHARD_TARGET_S as f64 {
-                oversized.push(json!({ "unit": unit, "weightS": weight.round(), "limitS": SHARD_TARGET_S }));
+            if weight > UNIT_LIMIT_S as f64 {
+                oversized.push(json!({ "unit": unit, "weightS": weight.round(), "limitS": UNIT_LIMIT_S }));
             }
             if newest_first.len() >= 2 && (last - weight).abs() >= DISAGREE_S && (last > weight * 1.5 || last < weight / 1.5) {
                 disagree.push(json!({ "unit": unit, "weightS": weight.round(), "lastS": last.round() }));
@@ -182,7 +182,7 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
         "generatedAt": generated_at,
         "source": "state-ref",
         "targetS": TARGET_S,
-        "unitLimitS": SHARD_TARGET_S,
+        "unitLimitS": UNIT_LIMIT_S,
         "window": { "runs": runs.len(), "newestRun": newest, "newestAt": newest_at },
         "cache": {
             "run": newest,
@@ -272,11 +272,11 @@ mod tests {
             ],
             "tasks" => vec![json!({"run_id": "200", "job": "rust-flow 1/3", "outcome": "hit", "n": 3}), json!({"run_id": "200", "job": "rust-flow 1/3", "outcome": "ran", "n": 1})],
             "units" => vec![
-                json!({"run_id": "200", "stage": "rust-flow", "unit": "crate-a", "ms": 600000}),
-                json!({"run_id": "100", "stage": "rust-flow", "unit": "crate-a", "ms": 590000}),
-                json!({"run_id": "200", "stage": "rust-flow", "unit": "crate-b", "ms": 200000}),
-                json!({"run_id": "100", "stage": "rust-flow", "unit": "crate-b", "ms": 60000}),
-                json!({"run_id": "200", "stage": "rust-flow", "unit": "crate-c", "ms": 10000}),
+                json!({"run_id": "200", "job": "rust-flow 1/3", "unit": "crate-a", "ms": 600000}),
+                json!({"run_id": "100", "job": "rust-flow 1/3", "unit": "crate-a", "ms": 590000}),
+                json!({"run_id": "200", "job": "rust-flow 1/3", "unit": "crate-b", "ms": 200000}),
+                json!({"run_id": "100", "job": "rust-flow 1/3", "unit": "crate-b", "ms": 60000}),
+                json!({"run_id": "200", "job": "rust-flow 1/3", "unit": "crate-c", "ms": 10000}),
             ],
             _ => return Err(format!("the fake has no answer for {select}")),
         })

@@ -1,31 +1,18 @@
 name: e2e tests
 
-# One harness's focused e2e tests (`e2e/*.lua` with `focus: true` and that `platform:`). Generated callers run their lane
-# of the plan setup uploaded (`wf test run --lane`). Each unit runs through its harness
-# (`wf browser test` / `wf android test`) under the test's timeout, and every run is published as a bundle. CI calls it
-# twice, browser then android, after the deploy. The browser tests run against a web export of this commit, built on the runner
-# with the backends baked in (`wf test prepare --web`) and served on loopback by the run. The android
-# tests load the EAS Update the eas-update job published on branch dev, and error naming the next step when this
-# push's publish failed or the update is not this commit's app. The device boots cold at the start, every test runs on it warm
-# (the app starts cold once per target, and again after a failed unit), and it is taken down at the end. A dispatch runs named
-# focused tests (or all focused ones) of one harness at a commit and passes test flags through (`--update-goldens`; the browser
-# also `--logpoint file:line`, which an Android update has no inspector for); assert_screenshot compares with its golden on
-# every run. A browser dispatch needs a commit whose wf has `wf test prepare --web` and whose scripts say `against: export`: an
-# older one ran against a Metro that no longer exists.
+# One harness's browser or device tests (`e2e/*.lua` with `focus: true` and that `platform:`). ci-compiled-graph.yml calls it once per
+# browser or Android job of the plan (`wf ci run --job`), after the web export or the EAS update is published. Each test runs through its
+# harness (`wf browser test` / `wf android test`) under the test's timeout, and every run is published as a bundle. The browser tests run
+# against a web export of this commit with the backends baked in (`wf test prepare --web`), served on loopback by the run. The Android
+# tests load the EAS Update the eas-android job published, and error naming the next step when that update is not this commit's app. The
+# device boots cold at the start, every test runs on it warm (the app starts cold once, and again after a failed test), and it is taken
+# down at the end. A dispatch runs named focused tests (or all focused ones) of one harness at a commit and passes test flags through
+# (`--update-goldens`; the browser also `--logpoint file:line`, which an Android update has no inspector for); assert_screenshot compares
+# with its golden on every run.
 on:
   # ci-compiled-graph.yml calls this as its last jobs, so a push to dev runs dev's own copy (a workflow_run trigger would run main's).
   workflow_call:
     inputs:
-      artifact_suffix:
-        description: Appended to the name of every run artifact, so two callers in one run do not upload the same name
-        type: string
-        default: ''
-      benchmark_drivers:
-        type: boolean
-        default: false
-      sample:
-        type: number
-        default: 1
       platform:
         type: string
         required: true
@@ -35,9 +22,13 @@ on:
       flags:
         type: string
         required: false
-      lane:
-        description: The lane to run from setup's test-plan artifact
+      job:
+        description: The job of the plan to run, by its name (`browser 1/4`)
         type: string
+        required: true
+      index:
+        description: Its place among the platform's jobs, from 0
+        type: number
         required: true
       # The same run's Android EAS job result determines which update the tests can load. Empty for a dispatch.
       update_branch:
@@ -46,17 +37,7 @@ on:
       eas_update:
         type: string
         required: false
-      # This job's part of the lane's weighted test plan
-      shard:
-        type: number
-        default: 1
-      shards:
-        type: number
-        default: 1
-      runner:
-        type: string
-        default: '"ubuntu-24.04"'
-      # The browser shard verifies the web export this run built before serving it.
+      # The browser job verifies the web export this run built before serving it.
       export_artifact:
         type: string
         default: ''
@@ -98,28 +79,27 @@ env:
 
 jobs:
   e2e-tests:
-    name: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
-    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-24.04"') }}
+    name: ${{ inputs.job || format('{0} e2e tests', inputs.platform) }}
+    runs-on: ubuntu-24.04
     # both jobs build the backends, cold; the browser job also builds the export (about 4 min); the Android one boots the device
     timeout-minutes: 70
     concurrency:
-      group: e2e-tests-${{ inputs.platform }}-${{ inputs.shard }}-${{ inputs.sample }}-${{ github.sha }}
+      group: e2e-tests-${{ inputs.platform }}-${{ inputs.index || 0 }}-${{ github.sha }}
       cancel-in-progress: false
     env:
-      # the job's display name: its unit rows (CI_UNIT) join this shard's step in the CI report
-      WF_CI_JOB_NAME: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
+      # the job's display name, under which its rows join the plan in the CI report
+      WF_CI_JOB_NAME: ${{ inputs.job || format('{0} e2e tests', inputs.platform) }}
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       # CACHE_BACKENDS retains the switch for Metro and model downloads.
       CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
       PLATFORM: ${{ inputs.platform }}
-      WF_NATIVE_SAMPLE: ${{ inputs.sample }}
       WF_E2E_SHA: ${{ inputs.sha || github.sha }}
       SHA: ${{ inputs.sha || github.sha }}
       BASE: ${{ inputs.base }}
       ALL: ${{ inputs.all }}
       TESTS: ${{ inputs.tests }}
       FLAGS: ${{ inputs.flags }}
-      LANE: ${{ inputs.lane }}
+      JOB: ${{ inputs.job }}
       WF_EAS_UPDATE_RESULT: ${{ inputs.eas_update }}
       WF_TEST_PUBLISH: '1'
       # the browser at twice a user's pace (wf browser test --help); Android stays at 1 until a published editor-typing run
@@ -140,11 +120,9 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
-          job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}${{ inputs.sample > 1 && format('-sample-{0}', inputs.sample) || '' }}
+          job: ${{ inputs.platform }}-${{ inputs.index || 0 }}
           keep-android: ${{ inputs.platform == 'android' }}
           apt-packages: ${{ inputs.platform == 'android' && 'ffmpeg libpulse0 libnss3 libxkbcommon0 libgl1' || 'ffmpeg' }}
-          # the tests reach only backends this job starts on loopback
-          tailnet: 'false'
       # After a skipped publish or a dispatch, the tests use the saved pointer.
       - name: Download the EAS pointers of this run
         id: eas_pointer
@@ -152,7 +130,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: eas-pointer${{ inputs.artifact_suffix }}
+          name: eas-pointer
           path: ${{ runner.temp }}/eas-pointer
       - name: Point the tests at the downloaded EAS pointers
         if: ${{ steps.eas_pointer.outcome == 'success' }}
@@ -163,51 +141,42 @@ jobs:
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
-      - name: Download the test plan of this run
-        if: inputs.lane != ''
+      - name: The test plan
+        if: inputs.job != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: test-plan
           path: ${{ runner.temp }}
       - name: Which e2e tests
         id: pick
+        if: inputs.job == ''
         shell: bash
         run: |
-          if [ -n "$LANE" ]; then
-            jq -e --arg sha "$SHA" --arg lane "$LANE" '.sha == $sha and (.lanes | has($lane))' "$RUNNER_TEMP/plan.json" > /dev/null
-            select="--lane $LANE --plan $RUNNER_TEMP/plan.json --shard ${{ inputs.shard }}/${{ inputs.shards }}"
-            # Nx replays every focused test whose feature code, test case and app shell are unchanged; the rest run
-            # shellcheck disable=SC2086
-            wf test run $select --probe | tee "$RUNNER_TEMP/probe.json"
-            n=$(jq '.ran | length' "$RUNNER_TEMP/probe.json")
-            echo "replay=$(jq '.cached | length' "$RUNNER_TEMP/probe.json")" >> "$GITHUB_OUTPUT"
-          else
-            if [ -n "$TESTS" ]; then select="$TESTS"; elif [ "$ALL" = "true" ]; then select=--all; else select="--changed --base ${BASE:-$SHA~1}"; fi
-            # shellcheck disable=SC2086
-            n=$(wf ci plan tests $select --platform "$PLATFORM" --sha "$SHA" --json | jq '[.tests[] | select(.selected)] | length')
-            select="$select --platform $PLATFORM"
-          fi
-          echo "select=$select" >> "$GITHUB_OUTPUT"
-          echo "any=$([ "$n" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if [ -n "$TESTS" ]; then select="$TESTS"; elif [ "$ALL" = "true" ]; then select=--all; else select="--changed --base ${BASE:-$SHA~1}"; fi
+          # shellcheck disable=SC2086
+          n=$(wf ci plan tests $select --platform "$PLATFORM" --sha "$SHA" --json | jq '[.tests[] | select(.selected)] | length')
+          {
+            echo "select=$select --platform $PLATFORM"
+            echo "none=$([ "$n" -gt 0 ] && echo false || echo true)"
+          } >> "$GITHUB_OUTPUT"
           echo "$n $PLATFORM e2e test(s) to run, selected by: $select"
       # no test calls a deployed service: the leetcode backend, rca-service, its opencode server and the speech sidecar are
       # built or installed here and started on loopback (each one's health answered before the export bakes their urls). The vm-ops url
       # bakes as a closed port, so the screen that needs it shows its offline state. voice-edit and tamil-writing call the real model
       # through opencode with the vault's OPENCODE_GO_API_KEY.
       - uses: ./.github/actions/install-test-deps
-        if: steps.pick.outputs.any == 'true'
+        if: steps.pick.outputs.none != 'true'
         with:
-          opencode: 'true'
-          rust: 'true'
+          tools: '["opencode", "rust"]'
       # the sidecar loads its model from the Hub's local cache; a runner the Hub refuses has nothing to load unless the cache came with it
       - name: The speech model, kept between runs
-        if: steps.pick.outputs.any == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha')
+        if: steps.pick.outputs.none != 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha')
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/huggingface/hub
           key: stt-model-tiny.en-v1
       - name: The speech sidecar's python packages and model
-        if: steps.pick.outputs.any == 'true'
+        if: steps.pick.outputs.none != 'true'
         run: |
           source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           python3 -m venv "$RUNNER_TEMP/stt-venv"
@@ -217,21 +186,21 @@ jobs:
             "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' \
             || { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
       - name: The emulator's host setup
-        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       # every run publishes its recording, and a fresh runner has no ffmpeg
       - name: Install ffmpeg
-        if: steps.pick.outputs.any == 'true'
+        if: steps.pick.outputs.none != 'true'
         run: |
           sudo=$([ "$(id -u)" = 0 ] || echo sudo)
           command -v ffmpeg >/dev/null || { $sudo dpkg --configure -a; $sudo apt-get update -qq && $sudo apt-get install -y -qq ffmpeg; }
       # The emulator boots beside the backends' cargo builds (they are independent): it detaches here and the step "Bring the device up" joins it.
       # A step's own children are killed when it ends, so it detaches the way the Chromium install does.
       - name: Start the device in the background
-        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         run: |
           rm -f "$RUNNER_TEMP/device.rc"
           # shellcheck disable=SC2016
@@ -239,13 +208,13 @@ jobs:
           env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/device-run.sh" > /dev/null 2>&1 &
       # rca-service and rca-exec come from the cached Nx target the integration tests use (a cache hit restores the binaries), not a cold cargo build here
       - name: rca-service and rca-exec, from the Nx cache
-        if: steps.pick.outputs.any == 'true'
+        if: steps.pick.outputs.none != 'true'
         run: |
           wf cache sccache -- wf cache nx -- pnpm exec nx run-many -t cargo-build-native -p crate-rca-service,crate-rca-exec
           echo "RCA_SERVICE_BIN=$PWD/.agents/tmp/rca-bins/rca-service" >> "$GITHUB_ENV"
           echo "RCA_EXEC_BIN=$PWD/.agents/tmp/rca-bins/rca-exec" >> "$GITHUB_ENV"
       - name: The backends on this runner
-        if: steps.pick.outputs.any == 'true'
+        if: steps.pick.outputs.none != 'true'
         timeout-minutes: 25
         env:
           STT_PYTHON: ${{ runner.temp }}/stt-venv/bin/python
@@ -267,11 +236,11 @@ jobs:
       # the dpkg lock, and the step after the export joins it. A step's own children are killed when it ends, so it detaches (as plan's preflight does).
       - uses: ./.github/actions/playwright-cache
         id: playwright-cache
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'browser' && steps.pick.outputs.none != 'true'
         with:
           mode: restore
       - name: Start the Chromium install for the browser harness
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'browser' && steps.pick.outputs.none != 'true'
         env:
           PLAYWRIGHT_INSTALL_MODE: ${{ steps.playwright-cache.outputs.install-mode }}
         run: |
@@ -280,20 +249,20 @@ jobs:
           printf '%s\n' 'bash .github/actions/playwright-cache/install.sh "$PLAYWRIGHT_INSTALL_MODE" > "$RUNNER_TEMP/chromium.log" 2>&1' 'echo $? > "$RUNNER_TEMP/chromium.rc"' > "$RUNNER_TEMP/chromium-run.sh"
           env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/chromium-run.sh" > /dev/null 2>&1 &
       - name: The web export of this run
-        if: inputs.platform == 'browser' && inputs.export_artifact != '' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'browser' && inputs.export_artifact != '' && steps.pick.outputs.none != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ inputs.export_artifact }}
           path: frontend/mla-tamagui/dist
       - name: Export the web app
-        if: inputs.platform == 'browser' && inputs.export_artifact == '' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'browser' && inputs.export_artifact == '' && steps.pick.outputs.none != 'true'
         timeout-minutes: 15
         uses: ./.github/actions/web-export
         with:
           betterstack-token: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
           betterstack-host: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
       - name: Chromium for the browser harness
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'browser' && steps.pick.outputs.none != 'true'
         timeout-minutes: 10
         run: |
           source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
@@ -305,13 +274,13 @@ jobs:
           # a daemon left by an earlier job runs that job's wf; this job's runs start one from this commit's
           wf browser stop || echo "no browser daemon was running"
       - uses: ./.github/actions/playwright-cache
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true' && success()
+        if: inputs.platform == 'browser' && steps.pick.outputs.none != 'true' && success()
         with:
           mode: save
-          save: ${{ inputs.shard == 1 }}
+          save: ${{ inputs.index == 0 }}
       - name: Bring the device up
         # The device runs only for this job, and only when an Android test runs; it started before the backends and is joined here.
-        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         timeout-minutes: 15
         run: |
           source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
@@ -320,45 +289,34 @@ jobs:
           [ "$(cat "$RUNNER_TEMP/device.rc")" = 0 ] || { echo "::error::the device start failed"; exit 1; }
       # goal p0: the one device boots healthy; no test runs on a device that is not (the app's cold start follows this)
       - name: The device is healthy
-        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         shell: bash
         run: |
           wf android list-devices | tee "$RUNNER_TEMP/list-devices.json" | jq '.result.devices[0]' > "$RUNNER_TEMP/device-features.json"
           jq -e '.boot.completed == true and .boot.activityService == true' "$RUNNER_TEMP/device-features.json"
       - name: Run the e2e tests
-        if: steps.pick.outputs.any == 'true' || steps.pick.outputs.replay > 0
-        # bash with pipefail: the step fails when wf test run does, not when tee does
+        if: steps.pick.outputs.none != 'true'
+        # bash with pipefail: the step fails when wf does, not when tee does
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SELECT: ${{ steps.pick.outputs.select }}
         run: |
-          # shellcheck disable=SC2086
-          WF_PERFORMANCE_DB="$RUNNER_TEMP/harness-spans.sqlite" wf --performance test run $SELECT --sha "$SHA" --out "$RUNNER_TEMP/e2e-runs" -- $FLAGS | tee "$RUNNER_TEMP/e2e-tests.jsonl"
-      - name: Compare Android drivers on the booted Tamil app
-        if: ${{ !cancelled() && inputs.benchmark_drivers && inputs.platform == 'android' && steps.pick.outputs.any == 'true' && env.WF_EAS_POINTER_DIR != '' }}
-        timeout-minutes: 10
-        shell: bash
-        run: |
-          curl --max-time 300 --connect-timeout 15 --fail --location --retry 2 --output "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.6.0/maestro.zip
-          echo "80185105a5d7e227e3b3fbcf225f45b312508ea676a9fc8e1b1aa1cac8b9ff6e  $RUNNER_TEMP/maestro.zip" | sha256sum --check
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/driver-tools"
-          export PATH="$RUNNER_TEMP/driver-tools/maestro/bin:$PATH"
-          export WF_PERFORMANCE_DB="$RUNNER_TEMP/driver-spans.sqlite"
-          library=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--/tamil"' "$WF_EAS_POINTER_DIR/latest-$WF_EAS_UPDATE_BRANCH.json")
-          first=wf
-          if [[ "$WF_NATIVE_SAMPLE" == 2 ]]; then first=maestro; fi
-          wf --performance bench drivers --platform android --device "$WF_ANDROID_SERIAL" --app-id host.exp.exponent --url "$library" --pairs 1 --first "$first" --out "$RUNNER_TEMP/driver-pair"
+          export WF_PERFORMANCE_DB="$RUNNER_TEMP/harness-spans.sqlite"
+          if [ -n "$JOB" ]; then
+            wf --performance ci run --job "$JOB" --plan "$RUNNER_TEMP/plan.json" --out "$RUNNER_TEMP/e2e-runs" | tee "$RUNNER_TEMP/e2e-tests.jsonl"
+          else
+            # shellcheck disable=SC2086
+            wf --performance test run $SELECT --sha "$SHA" --out "$RUNNER_TEMP/e2e-runs" -- $FLAGS | tee "$RUNNER_TEMP/e2e-tests.jsonl"
+          fi
       - name: Upload the run bundles
-        if: ${{ !cancelled() && (steps.pick.outputs.any == 'true' || steps.pick.outputs.replay > 0) }}
+        if: ${{ !cancelled() && steps.pick.outputs.none != 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: test-runs-${{ inputs.platform }}-e2e-${{ inputs.shard }}-sample-${{ inputs.sample }}${{ inputs.artifact_suffix }}
+          name: test-runs-${{ inputs.platform }}-${{ inputs.index || 0 }}
           path: |
             ${{ runner.temp }}/test-runs
             ${{ runner.temp }}/harness-spans.sqlite
-            ${{ runner.temp }}/driver-spans.sqlite
-            ${{ runner.temp }}/driver-pair
             ${{ runner.temp }}/e2e-runs/**/summary.json
             ${{ runner.temp }}/e2e-runs/**/android-process.log
             ${{ runner.temp }}/emulator.log
@@ -366,15 +324,15 @@ jobs:
           retention-days: 10
           if-no-files-found: ignore
       - name: Stop the backends
-        if: always() && steps.pick.outputs.any == 'true'
+        if: always() && steps.pick.outputs.none != 'true'
         run: wf test backends down
       - name: Take the device down
-        if: always() && inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        if: always() && inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         run: wf android stop-device
       # Only reports (issue #137): it hashes the skin sources and needs no browser. Which states changed is a check for a Mac:
       # the showcase sets its text in the system font, so a capture on this runner never matches the record.
       - name: Figma library, sources since it was recorded
-        if: always() && inputs.platform == 'browser' && inputs.shard == 1 && inputs.sample == 1 && steps.pick.outputs.any == 'true'
+        if: always() && inputs.platform == 'browser' && inputs.index == 0 && steps.pick.outputs.none != 'true'
         continue-on-error: true
         shell: bash
         run: |
@@ -385,7 +343,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       # its Chromium would otherwise hold memory through the Android job that runs next
       - name: Stop the browser daemon
-        if: always() && inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
+        if: always() && inputs.platform == 'browser' && steps.pick.outputs.none != 'true'
         run: wf browser stop || echo "no browser daemon was running"
       # Only reports: the verdict is the run step's. A replayed pass is a record an earlier run (or a seed) left, and lacks what a fresh unit has.
       - name: Summary
@@ -398,10 +356,9 @@ jobs:
               jq -r '(.units // [])[] | "- \([.test] + (.args // []) | join(" ")): \(.verdict)\(if .cached then " (replayed)" else "" end) in \(.durationS // 0) s\(if .bundle then " · bundle `\(.bundle)`" else "" end)\(if (.note // "") != "" then " · \(.note)" else "" end)\(if .next then " · next: \(.next)" else "" end)"' "$RUNNER_TEMP/e2e-runs/summary.json"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-      # the job's runner samples and the CI database rows its wf commands kept (the Nx tasks and unit spans of each e2e test, which the shard weights and the shard
-      # report read); without this the report job never saw a browser or Android test, and no row of either stage reached CI_UNITS or NX_TASKS
+      # the job's runner samples and the CI database rows its wf commands kept, for the report job
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
           mode: upload
-          job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}${{ inputs.sample > 1 && format('-sample-{0}', inputs.sample) || '' }}
+          job: ${{ inputs.platform }}-${{ inputs.index || 0 }}

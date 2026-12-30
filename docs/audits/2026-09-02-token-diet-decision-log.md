@@ -6473,3 +6473,11 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - Decision: the judgement compares fuzzer screens, not layer fingerprints. A menu opens in a portal outside the specimen, so the specimen's layers do not change when it opens; the page's elements do.
 - The CI step of the entry above ran for the first time (run 52681121337, first browser shard, Linux): `changed: false`, hash `32665388a133cb16` over 505 files, the same hash as on the Mac. So the source hash is the same on both machines, measured this time.
 - Not done: the report is not in CI (it needs the web export and about 70 s a skin; the other three skins were not crawled). Text entry is not tried, the fuzzer only types where a catalog names a value.
+
+### 2026-12-30 — CI jobs are packed from measured times, and the workflow is written by hand (#131)
+
+- `wf ci plan jobs` hashes every target, leaves out the saved ones and packs the rest into jobs of about five minutes, at most 40; `wf ci run --job` runs one. The jobs per lane, the shard weights, the pinned costs, the generated YAML and the step templates are gone. Browser tests wait only for the web export, the Android ones only for the EAS update; everything else starts after planning.
+- On the Mac: planning the whole repo took 11.9 s and gave 35 jobs for a commit that changes every target's definition. A job of five small targets took 10.5 s, and 6.6 s when all five replayed (n=1 each). The price of an unmeasured target is a 30 s guess.
+- Deleted because nothing used them any more: `wf ci generate`, `wf ci layout --emit`, `wf ci plan setup|needs|shard-weights|tags`, `wf check --pushed` and `--ci-graph`, `wf test run --lane`, and the contract tests that copied the repo. The deployed services are checked with `wf test deployed`.
+- Found on the way: clippy of the chat agent's 23 crates was in no lane, so CI had never run it. A target now runs because it exists, not because a lane lists its tag.
+- Open: the hosted times. The first run after this change reruns everything, so only the second one shows what a normal push costs.

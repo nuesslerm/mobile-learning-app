@@ -1,4 +1,4 @@
-id: nx-contract-module-owns-only-its-tests
+id: cached-test-module-owns-only-its-tests
 valid:
   - |
     use crate::support::fixture;

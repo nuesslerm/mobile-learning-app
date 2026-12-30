@@ -3,6 +3,7 @@
 pub const HELP: &[(&str, bool, &str)] = &[
     ("ci", true, include_str!("help/wf__ci.txt")),
     ("ci plan", false, include_str!("help/wf__ci__plan.txt")),
+    ("ci run", false, include_str!("help/wf__ci__run.txt")),
     ("ci tidy", false, include_str!("help/wf__ci__tidy.txt")),
     ("ci live", false, include_str!("help/wf__ci__live.txt")),
     ("ci prune", false, include_str!("help/wf__ci__prune.txt")),
@@ -12,7 +13,6 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("ci progress", false, include_str!("help/wf__ci__progress.txt")),
     ("ci resources", false, include_str!("help/wf__ci__resources.txt")),
     ("ci concurrency", false, include_str!("help/wf__ci__concurrency.txt")),
-    ("ci generate", false, include_str!("help/wf__ci__generate.txt")),
     ("ci graph", false, include_str!("help/wf__ci__graph.txt")),
     ("ci failed", false, include_str!("help/wf__ci__failed.txt")),
     ("ci cache-health", false, include_str!("help/wf__ci__cache-health.txt")),

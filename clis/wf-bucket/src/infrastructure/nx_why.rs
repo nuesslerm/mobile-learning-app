@@ -455,12 +455,3 @@ fn attach_reason(why: &mut Value, task: &RunTask, restored: Option<&crate::infra
     why["reasonDetail"] = json!(detail);
     why["facts"] = json!({ "dirHasHash": facts.dir_has_hash, "dbHasHash": facts.db_has_hash, "restore": facts.restore.as_ref().map(|r| json!({ "outcome": r.outcome, "matchedKey": r.matched_key })) });
 }
-
-/// `report` for tasks that have not run: the hash each would run under, explained as a miss (`wf test run --probe`).
-pub fn probe(root: &Path, task_ids: &[String]) -> Value {
-    if std::env::var("WF_NX_WHY").is_ok_and(|v| v == "0") {
-        return Value::Null;
-    }
-    let tasks: Vec<RunTask> = task_ids.iter().map(|t| RunTask { task: t.clone(), hash: String::new(), ran: true, passed: true }).collect();
-    report(root, &tasks, false)
-}

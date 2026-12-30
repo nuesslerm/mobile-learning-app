@@ -271,14 +271,13 @@ fn the_gates_that_need_only_the_checkout_run_the_pipeline_binary() {
     // Given a bench
     let b = Bench::new(0);
 
-    // When the staged, budget, dead-refs and pushed gates run, alone and with their own options
+    // When the staged, budget and dead-refs gates run, alone and with their own options
     let ran: Vec<String> = [
         vec!["check", "--staged"],
         vec!["check", "--budget", "--strict"],
         vec!["check", "--dead-refs"],
         vec!["check", "--dead-refs", "--staged"],
         vec!["check", "--staged", "--dead-refs"],
-        vec!["check", "--pushed", "--base", "main"],
     ]
     .iter()
     .map(|a| ran(&b, a))
@@ -293,7 +292,6 @@ fn the_gates_that_need_only_the_checkout_run_the_pipeline_binary() {
             "ran:pipeline check --dead-refs",
             "ran:pipeline check --dead-refs --staged",
             "ran:pipeline check --staged --dead-refs",
-            "ran:pipeline check --pushed --base main",
         ]
     );
     assert!(b.builds().iter().all(|l| l.starts_with("build --locked -p pipeline --bin pipeline ")), "{:?}", b.builds());

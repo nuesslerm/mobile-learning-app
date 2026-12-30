@@ -1,6 +1,6 @@
 Usage: wf ci [options] [command]
 
-What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
+What a workflow decides and tells people about its own run: `wf ci plan` plans the jobs, deploy legs and capture jobs of a push, `wf ci run` runs one of those jobs, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
 everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
@@ -10,7 +10,8 @@ Options:
   -h, --help           display help for command
 
 Commands:
-  plan <what> [options] Plan a push: tags, tests, legs, mimic.
+  plan <what> [options] Plan a push: jobs, report, tests, legs, mimic.
+  run [options]        Run the targets one job of the plan has.
   live [start]         Update the run's one comment on the pull request.
   prune [options]      Delete the CI comments of older heads from the pull
                        request.
@@ -24,7 +25,6 @@ Commands:
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.
-  generate [options]   One GitHub workflow from a job spec.
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.

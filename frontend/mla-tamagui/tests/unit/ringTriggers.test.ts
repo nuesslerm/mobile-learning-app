@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 import { createNodes } from '../../../../tooling/nx/feature-flow';
 
-type Target = { inputs?: (string | object)[]; metadata?: { tags?: string[] } };
+type Target = { inputs?: (string | object)[]; metadata?: { suite?: string; tags?: string[] } };
 type Project = { targets: Record<string, Target>; namedInputs: Record<string, string[]> };
 
 const features = fileURLToPath(new URL('../../features/', import.meta.url));
@@ -57,14 +57,16 @@ it('makes the di unit target read the data and state it wires', () => {
   expect(reads(inputs, 'ui/x.tsx')).toBe(false);
 });
 
-it('tags every ring-scoped target with its ring and flow targets with the flow lane', () => {
+it('tags every ring-scoped target with its ring and flow targets with the flow suite', () => {
   // Given the ring-scoped targets
   const scoped = Object.entries(project.targets).filter(([name]) => /^(lint|test:unit):(domain|data|state|ui|di|routes|testing|plan-)/.test(name));
   // When their tags are read
-  // Then each carries a ring tag, and a flow target the flow lane tags too
+  // Then each carries a ring tag, and a flow target its suite, package and language
   expect(scoped.length).toBeGreaterThan(0);
   for (const [name, target] of [...scoped, ...flowTargets]) {
     expect(target.metadata?.tags?.some((tag) => tag.startsWith('ring:')), name).toBe(true);
-    if (name.startsWith('test:flow:')) expect(target.metadata?.tags, name).toEqual(expect.arrayContaining(['on:node', 'run:flow', 'package:feature-leetcode', 'language:typescript']));
+    if (!name.startsWith('test:flow:')) continue;
+    expect(target.metadata?.suite, name).toBe('flow');
+    expect(target.metadata?.tags, name).toEqual(expect.arrayContaining(['package:feature-leetcode', 'language:typescript']));
   }
 });

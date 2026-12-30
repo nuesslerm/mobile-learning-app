@@ -903,7 +903,6 @@ fn health_wf_with(github: &Github, event: &str, extra: &[(&str, &str)]) -> RunRe
         .env("GITHUB_SERVER_URL", "https://github.com")
         .env("GITHUB_REF_NAME", "dev")
         .env("GITHUB_EVENT_NAME", event)
-        .env("WF_CI_PUSH_GATE", "on")
         .env("WF_CI_LOG_CACHE", &log_cache())
         .env("NO_PROXY", "127.0.0.1")
         .env("no_proxy", "127.0.0.1");
@@ -928,7 +927,7 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     let out = last_json(&r);
     assert_eq!((r.exit_code, out["ok"].clone()), (1, json!(false)), "{}{}", r.stdout, r.stderr);
     let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["pnpm-save-slow", "rejected-write", "replayed-nothing", "seeded-lost"], "{out}");
+    assert_eq!(kinds, ["pnpm-save-slow", "rejected-write", "seeded-lost"], "{out}");
     let seeded = out["findings"].as_array().unwrap().iter().find(|f| f["kind"] == "seeded-lost").unwrap();
     assert!(seeded["job"] == "flow-tests" && seeded["detail"].as_str().unwrap().contains("seeded 3 of 4"), "{out}");
     assert!(out["notes"][0].as_str().unwrap().contains("WF_BLOB_CACHE=off"), "{out}");
@@ -985,60 +984,6 @@ fn given_legacy_and_wide_cache_sessions_when_reported_then_task_and_compiler_cou
     assert_eq!(findings.len(), 2, "{health_body}");
     assert!(findings.iter().any(|f| f["kind"] == "rejected-write" && f["detail"].as_str().unwrap().contains("Object Storage is full")), "{health_body}");
     assert!(findings.iter().any(|f| f["kind"] == "seeded-lost" && f["detail"].as_str().unwrap().contains("nx seeded 1 of 2")), "{health_body}");
-}
-
-fn typecheck_log(task: &str) -> String {
-    format!("2026-10-23T10:00:08.0000000Z wf: nx ledger {{\"tasks\":[{{\"task\":\"{task}\",\"hash\":\"12495670247005852844\",\"outcome\":\"ran\",\"ms\":1260,\"passed\":true}}]}}
-2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=typecheck ran=1 replayed=0 replay_ratio=0.00
-")
-}
-
-#[test]
-fn the_cache_health_verb_does_not_blame_the_gate_for_a_docs_only_push_whose_only_task_is_the_workspace_root_typecheck() {
-    // Given a push to dev that changed only docs, so the stage's one task is the workspace root's typecheck and it ran, not replayed
-    let github = Github::start();
-    let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "typecheck-lint-unit-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
-    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &typecheck_log("expo-hello-world-app-2-workspace:typecheck"));
-
-    // When the health of the push is asked
-    let r = health_wf(&github, "push");
-
-    // Then no replayed-nothing finding is raised, and the stage is still reported
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, out["findings"].clone()), (0, json!([])), "{}{}", r.stdout, r.stderr);
-    assert_eq!(out["stages"][0], json!({ "job": "typecheck-lint-unit-tests", "stage": "typecheck-lint-unit-tests", "replayed": 0, "tasks": 1 }));
-
-    // Given the same stage whose one task is a package's typecheck, which the gate does seed
-    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &typecheck_log("mla-tamagui:typecheck"));
-
-    // When the health is asked again
-    let blamed = health_wf(&github, "push");
-
-    // Then the stage that replayed nothing is a replayed-nothing finding
-    let out = last_json(&blamed);
-    let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!((blamed.exit_code, kinds), (1, vec!["replayed-nothing"]), "{out}");
-
-    // Given a repo whose pre-push hook seeds nothing (WF_CI_PUSH_GATE=off), and the same stage that replayed nothing
-    let unseeded = health_wf_with(&github, "push", &[("WF_CI_PUSH_GATE", "off")]);
-
-    // Then there is no replayed-nothing finding to blame the gate for
-    let out = last_json(&unseeded);
-    assert_eq!((unseeded.exit_code, out["findings"].clone()), (0, json!([])), "{}{}", unseeded.stdout, unseeded.stderr);
-}
-
-#[test]
-fn the_cache_health_verb_reports_the_pinned_lane_and_uses_its_seeding_expectation() {
-    // Given a pinned lane whose cache does not come from the push gate
-    let github = Github::start();
-    let jobs = json!([job(501, "node-checks-priority 1/1", "success", "2026-10-23T10:02:00Z", json!([]))]);
-    let log = typecheck_log("mla-tamagui:typecheck").replace("replay_ratio=0.00", "replay_ratio=0.00 lane=node-checks-priority seed_expected=false");
-    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
-    // When the cache health check reads the run, then it reports the lane without blaming the gate
-    let result = health_wf(&github, "push");
-    let out = last_json(&result);
-    assert_eq!((result.exit_code, out["findings"].clone()), (0, json!([])), "{out}");
-    assert_eq!(out["stages"][0]["stage"], "node-checks-priority");
 }
 
 const COLD_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=sccache hits=0 misses=0 puts=0 skipped=9 requests=0 bytes=0 degraded=unreachable seeded_checked=0 seeded_present=0
@@ -1742,8 +1687,8 @@ fn cache_log(stage: &str) -> String {
 }
 
 #[test]
-fn eleven_jobs_that_replayed_nothing_are_one_row_with_the_job_count_and_the_disabled_shim_is_one_note() {
-    // Given eleven jobs whose logs say the stage replayed nothing and the shim was off
+fn a_disabled_shared_cache_in_eleven_jobs_is_one_note_with_the_job_count() {
+    // Given eleven jobs whose logs say the shared cache was off
     let jobs: Vec<Value> = (0..11).map(|i| timed_job(500 + i, &format!("flow-tests ({}/11)", i + 1), "success", 100)).collect();
     let github = Github::start();
     let mut routes = vec![("GET /repos/o/r/actions/runs/77/jobs?per_page=100&page=1".to_string(), MockReply::json(200, json!({ "total_count": 11, "jobs": jobs })))];
@@ -1752,17 +1697,12 @@ fn eleven_jobs_that_replayed_nothing_are_one_row_with_the_job_count_and_the_disa
     }
     github.server.routes(&routes.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
 
-    // When the push gate is off for the hosted stages
-    let off = dry_body(&github, &[("GITHUB_EVENT_NAME", "push"), ("GITHUB_REF_NAME", "dev"), ("WF_CI_PUSH_GATE", "off")]);
-    // Then there is no replayed-nothing row and the shim is one note with the count
-    assert!(!off.contains("replayed-nothing"), "{off}");
-    assert_eq!(off.matches("The shared build cache is off").count(), 1, "{off}");
-    assert!(off.contains("in 11 jobs"), "{off}");
+    // When the comment is written
+    let body = dry_body(&github, &[("GITHUB_EVENT_NAME", "push"), ("GITHUB_REF_NAME", "dev")]);
 
-    // and with the gate on, one row with the job count
-    let on = dry_body(&github, &[("GITHUB_EVENT_NAME", "push"), ("GITHUB_REF_NAME", "dev"), ("WF_CI_PUSH_GATE", "on")]);
-    assert_eq!(on.matches("| replayed-nothing |").count(), 1, "{on}");
-    assert!(on.contains("| replayed-nothing | 11 jobs |"), "{on}");
+    // Then the disabled cache is one note with the count
+    assert_eq!(body.matches("The shared build cache is off").count(), 1, "{body}");
+    assert!(body.contains("in 11 jobs"), "{body}");
 }
 
 fn results_file(units: &[(&str, &str)]) -> String {

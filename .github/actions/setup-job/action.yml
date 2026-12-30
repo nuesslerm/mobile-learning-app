@@ -1,7 +1,7 @@
 name: Setup job
 description: >-
-  What a job of ci-compiled-graph.yml needs before its own steps on a GitHub-hosted runner: the tailnet, toolchains and the wf artifact (the hosted-setup
-  action), or for a job that builds wf itself (`wf-source: none`) only the tailnet and the vault client. The caller has checked the repository out.
+  What a job of ci-compiled-graph.yml needs before its own steps on a GitHub-hosted runner: the toolchains and the wf artifact (the hosted-setup
+  action), or for a job that builds wf itself (`wf-source: none`) only the vault client. The caller has checked the repository out.
 inputs:
   wf-source:
     description: "none (no wf, the job builds it) or artifact (the artifact the wf-build job uploaded)"
@@ -21,20 +21,11 @@ inputs:
   install:
     description: Run pnpm install
     default: "true"
-  tailnet:
-    description: Join the tailnet (false for a job whose tests reach nothing deployed)
-    default: "true"
-  ts-client-id:
-    description: The Tailscale OAuth client id
-    default: ""
-  ts-secret:
-    description: Its secret
-    default: ""
   keep-android:
     description: Keep the Android SDK on the runner (the Android e2e job's emulator)
     default: "false"
   apt-packages:
-    description: System packages a job needs, installed before the tailnet join (see the hosted-apt action)
+    description: System packages a job needs
     default: ""
 runs:
   using: composite
@@ -48,12 +39,12 @@ runs:
     - name: The runner's environment
       shell: bash
       run: |
-        # the tailnet joins in kernel mode here: wf routes by the environment, not through the userspace SOCKS listener it defaults to
+        # a runner is on no private network, so wf looks for no SOCKS listener to route through
         echo "WF_TAILNET_SOCKS=" >> "$GITHUB_ENV"
         echo "BWS_SERVER_URL=https://vault.bitwarden.eu" >> "$GITHUB_ENV"
 
     - uses: ./.github/actions/mla-registry
-    # the repo-root .cargo/config.toml names sccache as rustc-wrapper, so every job's cargo needs it, whichever lane
+    # the repo-root .cargo/config.toml names sccache as rustc-wrapper, so every job's cargo needs it
     - uses: ./.github/actions/install-sccache
     - uses: ./.github/actions/install-actionlint
       if: ${{ inputs.wf-source != 'none' }}
@@ -69,20 +60,9 @@ runs:
       if: ${{ inputs.wf-source != 'none' }}
       with:
         job: ${{ inputs.job }}
-        tailnet: ${{ inputs.tailnet }}
-        ts-client-id: ${{ inputs.ts-client-id }}
-        ts-secret: ${{ inputs.ts-secret }}
         install: ${{ inputs.install }}
         clis-artifact: ${{ inputs.artifact }}
         clis-run-id: ${{ inputs.clis-run-id }}
         keep-android: ${{ inputs.keep-android }}
-    - name: Join the tailnet as tag:ci-gh-hosted
-      if: ${{ inputs.wf-source == 'none' }}
-      uses: tailscale/github-action@99a8333667fff04fdd6cffb46dfd409f8329a7bf # v4.3.0
-      with:
-        oauth-client-id: ${{ inputs.ts-client-id }}
-        oauth-secret: ${{ inputs.ts-secret }}
-        tags: tag:ci-gh-hosted
-        use-cache: 'false'
     - uses: ./.github/actions/install-bws
       if: ${{ inputs.wf-source == 'none' }}

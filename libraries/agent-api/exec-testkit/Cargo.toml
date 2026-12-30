@@ -11,6 +11,7 @@ doctest = false
 
 # The flow tests run the scripted program as the process it is, and read the cassette set of the recordings.
 [package.metadata.flow]
+tools = ["opencode"]
 inputs = ["cassettes/**", "transcripts/**"]
 
 [dependencies]

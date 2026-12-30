@@ -5,6 +5,9 @@ edition = "2021"
 publish = false
 description = "The flow harness: `wf flow run` (vitest over the app's flow tests) and `wf flow goldens`, and the headless Chromium that paints a frozen flow DOM and that `wf check --visual` drives"
 
+[package.metadata.e2e]
+tools = ["playwright"]
+
 [lib]
 doctest = false
 

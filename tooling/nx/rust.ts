@@ -21,7 +21,8 @@ interface RustTask {
   inputs: Input[];
   outputs: string[];
   options: { cwd: string; command: string };
-  metadata?: { tags?: string[]; job?: string; deploymentProbe?: { crate: string; dir: string; owner: string } };
+  parallelism?: false;
+  metadata?: { suite?: string; tools?: string[]; tags?: string[]; job?: string; deploymentProbe?: { crate: string; dir: string; owner: string } };
 }
 
 type IntegrationGroups = Record<string, { filter: string; files: string[] }>;
@@ -35,11 +36,13 @@ interface E2e {
   inputs?: string[];
   uses?: string[];
   prerequisites?: string[];
+  tools?: string[];
 }
 interface Metadata {
   arch?: { type: string };
-  flow?: { platform?: boolean; inputs?: string[]; uses?: string[] };
-  integration?: { inputs?: string[]; uses?: string[]; sources?: string[]; groups?: IntegrationGroups; replay?: Replay };
+  unit?: { tools?: string[] };
+  flow?: { platform?: boolean; inputs?: string[]; uses?: string[]; tools?: string[] };
+  integration?: { tools?: string[]; inputs?: string[]; uses?: string[]; sources?: string[]; groups?: IntegrationGroups; replay?: Replay };
   e2e?: E2e;
 }
 type Dependencies = Record<string, string | { workspace?: boolean; path?: string }>;
@@ -70,10 +73,13 @@ interface Crate {
   buildDeps: string[];
   e2e: E2e | null;
   platform: boolean | null;
+  // what a machine needs beside the Rust toolchain to run each suite: `[package.metadata.<suite>] tools`
+  tools: Partial<Record<Suite, string[]>>;
   flow: { inputs: string[]; uses: string[] };
   integration: { inputs: string[]; uses: string[]; sources: string[]; groups: IntegrationGroups };
   replay: { sets: string[]; features: Feature[] };
 }
+type Suite = 'unit' | 'flow' | 'integration' | 'e2e';
 type Tests = 'flow' | 'integration' | 'e2e' | false;
 
 // Read from the manifests, not `cargo metadata`: the graph is built in every CI job, and only some of them have a toolchain
@@ -110,14 +116,11 @@ function crates(root: string, manifest: string): Crate[] {
     const deps = [...new Set([...buildDeps, ...pathDependencies([m['dev-dependencies'], ...targetDependencies.map((t) => t['dev-dependencies'])])])];
     const flow = pkg.metadata?.flow ?? {};
     const integration = pkg.metadata?.integration ?? {};
-    if (pkg.metadata && 'contract' in pkg.metadata) {
-      throw new Error(`${join(dir, 'Cargo.toml')}: contract targets are discovered from tests/nx_contract, remove the contract metadata`);
-    }
     if ('groups' in flow || 'shared' in flow) {
       throw new Error(`${join(dir, 'Cargo.toml')}: flow targets are discovered from tests/flow_units, remove flow.groups and flow.shared`);
     }
     const e2e = pkg.metadata?.e2e;
-    if (e2e && Object.keys(e2e).some((key) => !['inputs', 'uses', 'prerequisites'].includes(key))) {
+    if (e2e && Object.keys(e2e).some((key) => !['inputs', 'uses', 'prerequisites', 'tools'].includes(key))) {
       throw new Error(`${join(dir, 'Cargo.toml')}: e2e targets are discovered from tests/e2e_units; remove hand-authored groups and file partitions`);
     }
     if (e2e?.prerequisites?.some((task) => !/^[\w@/.-]+:[\w.-]+$/.test(task))) {
@@ -132,6 +135,7 @@ function crates(root: string, manifest: string): Crate[] {
       deps,
       buildDeps,
       e2e: e2e ?? null,
+      tools: { unit: pkg.metadata?.unit?.tools, flow: flow.tools, integration: integration.tools, e2e: e2e?.tools },
       // `[package.metadata.flow] platform`: true opts in to the platform tier, false opts out of the scan's verdict, absent leaves it to the scan
       platform: typeof flow.platform === 'boolean' ? flow.platform : null,
       // Files and binaries the flow tests read beyond the crate.
@@ -290,7 +294,7 @@ const platformTier = (root: string, c: Crate) => c.platform ?? scan(root, c.dir)
 const PACKAGE_TYPES = 'clis/pipeline/data/package-types.json';
 type TestModule = { name: string; layer: string; file: string };
 
-function testModules(root: string, { dir, architecture }: Crate, binary: 'nx_contract' | 'flow' | 'e2e', units: string): TestModule[] {
+function testModules(root: string, { dir, architecture }: Crate, binary: 'flow' | 'e2e', units: string): TestModule[] {
   const modules = join(root, dir, 'tests', units);
   const suite = join(dir, 'tests', `${binary}.rs`);
   if (!existsSync(modules)) {
@@ -323,7 +327,7 @@ function testModules(root: string, { dir, architecture }: Crate, binary: 'nx_con
     if (overlap) throw new Error(`${suite}: the Rust test filter ${name}:: also matches ${overlap}::`);
   }
   const missing = new Map(entries.map(({ name, file }) => [name, file]));
-  const supportPaths = { flow: 'flow/support', nx_contract: 'nx_contract_support|flow/support', e2e: 'e2e_support|flow/support' }[binary];
+  const supportPaths = { flow: 'flow/support', e2e: 'e2e_support|flow/support' }[binary];
   const declarations = new RegExp(String.raw`^(#\[allow\(dead_code\)\]\s*)?#\[path\s*=\s*"((?:${units}/[a-z][a-z0-9_]*|${supportPaths})/[a-z][a-z0-9_]*\.rs)"\]\s*mod\s+([a-z][a-z0-9_]*)\s*;`, 'gm');
   if (source.replace(declarations, '').replace(/^\s*\/\/[^\n]*/gm, '').trim()) {
     throw new Error(`${suite}: expected only path declarations for test and support modules`);
@@ -336,7 +340,7 @@ function testModules(root: string, { dir, architecture }: Crate, binary: 'nx_con
   if (missing.size > 0) {
     throw new Error(`${suite}: missing module declarations for ${[...missing.keys()].join(', ')}`);
   }
-  const rule = 'clis/arch-rules/nx-contract-module-owns-only-its-tests.yml';
+  const rule = 'clis/arch-rules/cached-test-module-owns-only-its-tests.yml';
   const check = (args: string[]) => {
     const result = spawnSync(join(root, 'node_modules/.bin/ast-grep'), args, { cwd: root, encoding: 'utf8' });
     if (result.status !== 0) {
@@ -424,14 +428,14 @@ const rustTask = (inputs: Input[], command: string, records?: string): RustTask 
   };
 };
 
-// The CI lane tags of a cargo task (`on:` the toolchain, `run:` the kind): a lane is the set of tags a task carries, named by `wf ci layout`
-const ciTags = (target: string): string[] | null => {
-  if (target === 'cargo-clippy' || target === 'cargo-unit') return ['on:rust', 'run:checks'];
-  if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return ['on:rust', 'run:flow'];
-  if (target.startsWith('cargo-e2e')) return ['run:cli-e2e'];
-  if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return ['run:integration'];
-  return null;
-};
+// The suite of a cargo task; CI runs the tasks that have one. Another task (a build, a deployment probe) runs when one of these needs it or by hand.
+const SUITES: [RegExp, Suite | 'lint'][] = [
+  [/^cargo-clippy$/, 'lint'],
+  [/^cargo-unit$/, 'unit'],
+  [/^cargo-flow/, 'flow'],
+  [/^cargo-e2e/, 'e2e'],
+  [/^(cargo-integration|replay-)/, 'integration'],
+];
 const RCA_SERVICE = 'rca-service';
 const RCA_EXEC = 'rca-exec';
 const RCA_BINS = '.agents/tmp/rca-bins';
@@ -445,17 +449,21 @@ const withModuleTags = (project: string, module: TestModule, task: RustTask): Ru
   ...task,
   metadata: { tags: [`ring:${module.layer}`, `package:${project}`, 'language:rust'] },
 });
-const withCiTags = (targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
+const withSuites = (c: Crate, targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
   Object.fromEntries(
-    Object.entries(targets).map(([name, task]) => [
-      name,
-      task && ciTags(name) ? { ...task, metadata: { ...task.metadata, tags: [...ciTags(name)!, ...(task.metadata?.tags ?? [])] } } : task,
-    ])
+    Object.entries(targets).map(([name, task]) => {
+      const suite = SUITES.find(([pattern]) => pattern.test(name))?.[1];
+      if (!task || !suite) return [name, task];
+      // a replay reads recordings alone, so it needs none of what the suite's own tests start
+      const tools = suite === 'lint' || name.startsWith('replay-') ? [] : (c.tools[suite] ?? []);
+      const alone = suite === 'integration' || suite === 'e2e' ? { parallelism: false as const } : {};
+      return [name, { ...task, ...alone, metadata: { ...task.metadata, suite, tools: ['rust', ...tools] } }];
+    })
   );
 
-// Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and contract modules declare targets.
+// Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and test modules declare targets.
 export const createNodes: CreateNodes = [
-  '**/{Cargo.toml,package.json,project.json,pnpm-workspace.yaml,wf/src/infrastructure/external-binaries.json,tests/deployed_verification.rs,tests/e2e.rs,tests/e2e_units/**/*,tests/e2e_support/**/*,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
+  '**/{Cargo.toml,package.json,project.json,pnpm-workspace.yaml,wf/src/infrastructure/external-binaries.json,tests/deployed_verification.rs,tests/e2e.rs,tests/e2e_units/**/*,tests/e2e_support/**/*,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,arch-rules/cached-test-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
   (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
@@ -490,7 +498,7 @@ export const createNodes: CreateNodes = [
       return pkg && !optedIn(pkg) ? pkg : null;
     };
     const suiteOwners = new Set(files.filter((file) => !file.startsWith('references/')).flatMap((file) => {
-      const owner = file.match(/^(.*?)\/?tests\/(?:nx_contract(?:\.rs$|(?:_support)?\/)|flow_units\/|e2e(?:\.rs$|_units\/))/);
+      const owner = file.match(/^(.*?)\/?tests\/(?:flow_units\/|e2e(?:\.rs$|_units\/))/);
       return owner ? [owner[1]] : [];
     }));
     for (const dir of suiteOwners) {
@@ -623,7 +631,7 @@ export const createNodes: CreateNodes = [
         };
     }
     const packageDeps: Record<string, Set<string>> = {};
-    const packageProbes: Record<string, Record<string, RustTask>> = {};
+    const packageTargets: Record<string, Record<string, Partial<RustTask>>> = {};
     const packageProbeInputs: Record<string, Record<string, Input[]>> = {};
     const addTo = (pkg: string, deps: (string | null)[]) =>
       deps
@@ -657,7 +665,7 @@ export const createNodes: CreateNodes = [
           ...rustTask(inputs, `wf test prepare-deployment-probe --crate ${c.name} --manifest ${c.manifest}`),
           outputs: [`{workspaceRoot}/.agents/tmp/deployment-probes/${c.name}`],
           metadata: {
-            tags: ['run:deployment-verification', 'ring:testing', `package:${projectOf(c)}`, 'language:rust'],
+            tags: ['ring:testing', `package:${projectOf(c)}`, 'language:rust'],
             deploymentProbe: { crate: c.name, dir: c.dir, owner },
           },
         };
@@ -665,7 +673,7 @@ export const createNodes: CreateNodes = [
       if (heldBy(c)) {
         addTo(pkg!, [workspaceProject(c.manifest), ...deps.filter((d) => heldBy(d) !== pkg).map(projectOf)]);
         if (Object.keys(probeTargets).length) {
-          Object.assign(packageProbes[pkg!] ??= {}, probeTargets);
+          packageTargets[pkg!] = { ...packageTargets[pkg!], ...probeTargets };
           Object.assign(packageProbeInputs[pkg!] ??= {}, probeInputs);
         }
         continue;
@@ -755,46 +763,6 @@ export const createNodes: CreateNodes = [
           })
         )
       );
-      // the Nx cache's contract, proved against the real Nx on a copy of the repository: minutes of work, so a task of its own that
-      // `wf ci plan tests` selects only when a file that can move the contract changed. What decides a task's inputs is an input of it.
-      // Private test modules in tests/nx_contract each own a target. Shared fixtures live outside that directory.
-      const contractGroups = testModules(root, c, 'nx_contract', 'nx_contract');
-      const contractCommand = `cargo test --locked -p ${c.name} --test nx_contract --manifest-path ${c.manifest}`;
-      const withoutContractGroups = (except: string): Input[] =>
-        contractGroups
-          .filter(({ name }) => name !== except)
-          .map(({ file }) => `tests/${file}`)
-          .flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]);
-      // The same rule as `outside_the_contract` in `test_plan.rs`: only the modules that drive Nx or plan its tasks, the contract's own tests and their
-      // support can move it. Every other module of the crate is not an input, so a change to one replays the suite from the cache.
-      const drivingModules = ['nx.rs', 'e2e_tests.rs', 'task_config.rs', 'test_plan.rs', 'verify.rs', 'lib.rs', 'main.rs'];
-      const contractDriving: Input[] = [
-        { fileset: '{projectRoot}/Cargo.*' },
-        ...drivingModules.map((m) => ({ fileset: `{projectRoot}/src/**/${m}` })),
-        { fileset: '{projectRoot}/src/bin/**/*' },
-        { fileset: '{projectRoot}/tests/*' },
-        { fileset: '{projectRoot}/tests/nx_contract/**/*' },
-        { fileset: '{projectRoot}/tests/nx_contract_support/**/*' },
-        { fileset: '{projectRoot}/tests/flow/support/**/*' },
-      ];
-      const contractInputs: Input[] = [
-        '^rustProduction',
-        { externalDependencies: [] },
-        ...tier,
-        ...extra(c, [], false),
-        ...contractDriving,
-        { fileset: '{workspaceRoot}/nx.json' },
-        { fileset: `{workspaceRoot}/${PACKAGE_TYPES}` },
-        { fileset: '{workspaceRoot}/.nxignore' },
-        { fileset: '{workspaceRoot}/tooling/nx/**/*' },
-        { fileset: '{workspaceRoot}/clis/arch-rules/nx-contract-module-owns-only-its-tests.yml' },
-        { fileset: '{workspaceRoot}/**/project.json' },
-        { fileset: '{workspaceRoot}/**/package.json' },
-      ];
-      const contractTargets = Object.fromEntries(contractGroups.map((module) => [
-        `cargo-contract-${module.name}`,
-        withModuleTags(projectOf(c), module, rustTask([...contractInputs, ...withoutContractGroups(module.name)], `${contractCommand} ${module.name}::`)),
-      ]));
       const e2eUnits = testModules(root, c, 'e2e', 'e2e_units');
       const e2eCommand = `cargo test --locked -p ${c.name} --test e2e --manifest-path ${c.manifest} -- --test-threads=1`;
       const e2eTargets = Object.fromEntries(e2eUnits.map((module) => {
@@ -889,7 +857,6 @@ export const createNodes: CreateNodes = [
         ...Object.fromEntries(Object.entries(integrationTargets).map(([k, t]) => [k, withRcaBins(t)])),
         ...(integration ? Object.fromEntries(Object.entries(replayTargets).map(([k, t]) => [k, withRcaBins(t)])) : {}),
         ...probeTargets,
-        ...contractTargets,
         ...e2eTargets,
       };
       byManifest.get(c.manifest)![c.dir] = {
@@ -897,19 +864,20 @@ export const createNodes: CreateNodes = [
         tags: ['rust'],
         namedInputs: { ...NATIVE, embedded: embeddedCode(c).map((file) => `{workspaceRoot}/${file}`), ...probeInputs },
         implicitDependencies: [...new Set(deps.map(projectOf))],
-        targets: withCiTags({ ...clippy, ...targets, ...unit, ...buildNative }) as ProjectConfiguration['targets'],
+        targets: withSuites(c, { ...clippy, ...targets, ...unit, ...buildNative }) as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too
     for (const file of files.filter(
       (f) => f.endsWith('package.json') && !f.startsWith('references/')
     )) {
-      const scripts = Object.values(
+      const scripts = Object.entries(
         (JSON.parse(readFileSync(join(root, file), 'utf8')) as { scripts?: Record<string, string> }).scripts ?? {}
-      ).filter((s) => s.includes('cargo '));
+      ).filter(([, command]) => command.includes('cargo '));
       const pkg = dirname(file);
-      for (const name of scripts.flatMap((s) =>
-        [...s.matchAll(/ -p ([\w-]+)/g)].map((m) => m[1])
+      if (scripts.length) packageTargets[pkg] = { ...packageTargets[pkg], ...Object.fromEntries(scripts.map(([script]) => [script, { metadata: { tools: ['rust'] } }])) };
+      for (const name of scripts.flatMap(([, command]) =>
+        [...command.matchAll(/ -p ([\w-]+)/g)].map((m) => m[1])
       )) {
         const c = all.get(name);
         if (c && packageOf(root, c.dir) !== pkg)
@@ -932,14 +900,14 @@ export const createNodes: CreateNodes = [
       ]);
     };
     const results: CreateNodesResultArray = workspaces.map((m) => [m, { projects: byManifest.get(m) }] as const);
-    const packages = Object.fromEntries([...new Set([...Object.keys(packageDeps), ...Object.keys(packageProbes)])].map((pkg) => {
+    const packages = Object.fromEntries([...new Set([...Object.keys(packageDeps), ...Object.keys(packageTargets)])].map((pkg) => {
       const inputs = {
         ...packageProbeInputs[pkg],
         ...(optedIn(pkg) ? { cargoFlow: suite(pkg, 'test:flow', 'flow'), cargoIntegration: suite(pkg, 'test:integration', 'integration') } : {}),
       };
       return [pkg, {
         implicitDependencies: [...(packageDeps[pkg] ?? [])],
-        ...(packageProbes[pkg] ? { targets: packageProbes[pkg] } : {}),
+        ...(packageTargets[pkg] ? { targets: packageTargets[pkg] } : {}),
         ...(Object.keys(inputs).length ? { namedInputs: inputs } : {}),
       }];
     }));

@@ -305,7 +305,6 @@ pub fn run(rest: &[String]) -> i32 {
     let ios_update = platform_update("ios");
     let is_section = units.first().is_some_and(|first| first.is_native_learner()
         && units.iter().all(|u| u.test == first.test && u.platform == first.platform));
-    let sample = std::env::var("WF_NATIVE_SAMPLE").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
     let mut results: Vec<Value> = Vec::new();
     let mut warms: Vec<Value> = Vec::new();
     let mut warm = load_warm();
@@ -385,8 +384,7 @@ pub fn run(rest: &[String]) -> i32 {
     }
     let seconds = section_start.map_or(0.0, |start| start.elapsed().as_secs_f64());
     let passed = results.iter().all(|r| r["verdict"] == "pass") && (!is_section || seconds <= NATIVE_SECTION_BUDGET_S as f64);
-    for unit in &mut results { unit["sample"] = json!(sample); }
-    let measurement = json!({ "sample": sample, "seconds": seconds, "budgetSeconds": is_section.then_some(NATIVE_SECTION_BUDGET_S), "cases": results.len(), "ok": passed });
+    let measurement = json!({ "seconds": seconds, "budgetSeconds": is_section.then_some(NATIVE_SECTION_BUDGET_S), "cases": results.len(), "ok": passed });
     if let Some(Ok((server, _))) = &export { server.stop(); }
     let summary = json!({ "ok": passed, "sha": sha, "out": root.display().to_string(), "units": results, "warms": warms, "measurements": [measurement] });
     let _ = std::fs::create_dir_all(&root);

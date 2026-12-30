@@ -14,7 +14,7 @@ const { HashPlanInspector } = nx('nx/src/hasher/hash-plan-inspector');
 const { readNxJson } = nx('nx/src/config/nx-json');
 const { cacheDir } = nx('nx/src/utils/cache-directory');
 
-type Definition = { cache?: boolean; inputs?: (string | { dependentTasksOutputFiles?: string })[]; outputs?: string[]; dependsOn?: unknown[]; options?: { command?: string }; metadata?: { job?: string; tags?: string[] } };
+type Definition = { cache?: boolean; inputs?: (string | { dependentTasksOutputFiles?: string })[]; outputs?: string[]; dependsOn?: unknown[]; parallelism?: boolean; options?: { command?: string }; metadata?: { suite?: string; machine?: string; tools?: string[]; after?: string; job?: string; deploymentProbe?: unknown; tags?: string[] } };
 type Reads = { files: string[]; runtime: string[]; environment: string[]; external: string[] };
 
 function positions() {
@@ -24,7 +24,7 @@ function positions() {
 
 /** What the target is to a person who asks for one: a build, a check, a test, or a probe of what is deployed. */
 function kindOf(target: string, { metadata }: Definition): 'build' | 'check' | 'test' | 'deployment' {
-  if (metadata?.tags?.includes('run:deployment-verification')) return 'deployment';
+  if (metadata?.deploymentProbe) return 'deployment';
   if (metadata?.job || target.startsWith('export:')) return 'build';
   return /^(typecheck|lint|cargo-clippy)/.test(target) ? 'check' : 'test';
 }
@@ -54,6 +54,12 @@ const targets = cached.map(({ project, dir, target, definition }) => {
     package: project,
     dir,
     kind: kindOf(target, definition),
+    suite: definition.metadata?.suite,
+    machine: definition.metadata?.machine ?? 'linux',
+    tools: definition.metadata?.tools ?? [],
+    after: definition.metadata?.after,
+    alone: definition.parallelism === false,
+    deployment: definition.metadata?.deploymentProbe,
     command: definition.options?.command ?? '',
     outputs: definition.outputs ?? [],
     dependsOn: definition.dependsOn ?? [],

@@ -72,7 +72,7 @@ fn answer(p: &Parsed) -> Result<Answer, Answer> {
         return Ok((json!({"ok": true, "ran": [], "replayed": [], "failed": [], "note": "no target to run"}), 0));
     }
     let ids: Vec<String> = selected.iter().map(|s| s.target.id.clone()).collect();
-    let outcomes = engine.run(&ids, request.fresh).map_err(|why| (json!({"ok": false, "error": why}), 1))?;
+    let outcomes = engine.run(domain::Request { ids: &ids, fresh: request.fresh, ..Default::default() }).map_err(|why| (json!({"ok": false, "error": why}), 1))?;
     Ok(report(&outcomes))
 }
 

@@ -169,49 +169,6 @@ fn every_set_of_the_repository_that_can_record_is_planned_with_its_provision_blo
     }
 }
 
-/// A repository whose head commit has the message, and `wf ci plan tags` over it.
-fn tags(message: &str, extra: &[&str]) -> Plan {
-    let dir = tempfile::tempdir().unwrap();
-    let git = |args: &[&str]| {
-        let ok = crate::support::git_command().args(args).current_dir(dir.path()).status().unwrap().success();
-        assert!(ok, "git {args:?}");
-    };
-    git(&["init", "-q"]);
-    git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message]);
-    let gh = dir.path().join("gh-output");
-    let mut args = vec!["ci", "plan", "tags", "--github-output"];
-    args.extend_from_slice(extra);
-    let run = run_wf(&args, &RunOpts::default().cwd(dir.path()).env("GITHUB_OUTPUT", &gh.display().to_string()));
-    let json = serde_json::from_str(run.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", run.stdout, run.stderr));
-    Plan { run, json, output: std::fs::read_to_string(gh).unwrap_or_default() }
-}
-
-#[test]
-fn a_commit_without_tags_runs_every_job_plans_what_changed_and_keeps_the_caches() {
-    // Given a commit message with no tag, When it is planned
-    let r = tags("fix a thing", &[]);
-    // Then every test job runs, nothing is forced and the caches stay on
-    assert_eq!(r.run.exit_code, 0, "{}", r.json);
-    assert_eq!(r.output, "run_flow=true\nrun_unit=true\nrun_service=true\nrun_browser=true\nrun_android=true\nforce_tests=\nforce_ship=\n");
-    assert_eq!(r.json["services"], json!(["changed"]));
-}
-
-#[test]
-fn the_ci_and_services_tags_limit_the_jobs_and_force_services_and_a_cache_tag_turns_no_cache_off() {
-    // Given a commit limited to two jobs, naming two services next to changed, that asks for the caches off
-    let r = tags("x\n\n[ci:flow,unit] [services:changed,vm-ops-api,@lib/logging] [cache:no]", &[]);
-    // Then only those jobs run, the named services are forced (changed is not a name), and the cache tag only warns
-    assert_eq!(out(&r, "run_flow").as_deref(), Some("true"));
-    assert_eq!((out(&r, "run_service").as_deref(), out(&r, "run_browser").as_deref(), out(&r, "run_android").as_deref()), (Some("false"), Some("false"), Some("false")));
-    assert_eq!((out(&r, "force_tests").as_deref(), out(&r, "force_ship").as_deref(), out(&r, "fresh")), (Some("vm-ops-api,@lib/logging"), Some("--also vm-ops-api,@lib/logging"), None), "{}", r.output);
-    assert_eq!(r.json["warnings"], json!(["[cache:] is ignored: every run reads and writes the caches"]));
-    // When the commit asks for all, and the caller adds a service
-    let all = tags("[services:all]", &["--services", "deploy;rm"]);
-    // Then everything is forced, and the name that is no name is ignored with a warning
-    assert_eq!((out(&all, "force_tests").as_deref(), out(&all, "force_ship").as_deref()), (Some("all"), Some("--force")));
-    assert_eq!(all.json["warnings"], json!(["[services:] ignores the name 'deploy;rm'"]));
-}
-
 #[test]
 fn a_legs_plan_lists_every_leg_as_unknown_and_takes_the_update_from_the_pointer() {
     // Given a pointer directory for the latest update and a checkout with no git history

@@ -1,5 +1,5 @@
 //! `wf cache` and the loopback shim that gives Nx the shared build cache (plan `docs/plans/blob-cache/plan.md`). The shim runs where
-//! Nx runs: `wf test run --lane` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
+//! Nx runs: `wf ci run` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
 //! is done. Whether a run may write is `write_allowed`, the one decision for the sandbox, the pre-commit gate and CI.
 mod admin;
 mod drivers;
@@ -107,20 +107,18 @@ pub enum Scope {
     Tree,
     /// The pre-commit gate: what is staged is what the commit will hold, so only an unstaged or an untracked file counts.
     Staged,
-    /// The pre-push gate of a push to `dev`: the tree must be clean, and HEAD is about to be on origin/dev, so it counts as being there.
-    Pushed,
 }
 
 fn facts(root: &Path, scope: Scope) -> WriteFacts {
     let changed = match git_out(root, &["status", "--porcelain=v1", "-uall"]) {
         Some(status) => status
             .lines()
-            .filter(|line| matches!(scope, Scope::Tree | Scope::Pushed) || line.as_bytes().get(1).is_some_and(|worktree| *worktree != b' '))
+            .filter(|line| matches!(scope, Scope::Tree) || line.as_bytes().get(1).is_some_and(|worktree| *worktree != b' '))
             .map(|line| line.get(3..).unwrap_or(line).to_string())
             .collect(),
         None => vec!["git status failed".to_string()],
     };
-    let ancestor = if matches!(scope, Scope::Pushed) { Some(true) } else { waits::status(Command::new("git")
+    let ancestor = waits::status(Command::new("git")
         .args(["merge-base", "--is-ancestor", "HEAD", "origin/dev"])
         .current_dir(root)
         .stdin(Stdio::null())
@@ -130,7 +128,7 @@ fn facts(root: &Path, scope: Scope) -> WriteFacts {
             Some(0) => Some(true),
             Some(1) => Some(false),
             _ => None,
-        }) };
+        });
     let tools = crate::infrastructure::pins::run_pins(root);
     let tool = |name: &str| tools.iter().find(|p| p.tool == name);
     let pinned = |name: &str| tool(name).map(|p| p.pinned.clone());

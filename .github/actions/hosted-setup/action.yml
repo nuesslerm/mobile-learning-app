@@ -1,17 +1,8 @@
 name: Hosted setup
 description: >-
-  What a test job of the GitHub-hosted flavor of the CI (ci-compiled-graph.yml) needs before its own steps: the tailnet (the private cargo registry), node
-  and pnpm, the Rust toolchain, bws, and the `wf` the job `wf` built, put on PATH. The caller has checked the repository out.
+  What a test job of the GitHub-hosted flavor of the CI (ci-compiled-graph.yml) needs before its own steps: node and
+  pnpm, the Rust toolchain, bws, and the `wf` the job `wf` built, put on PATH. The caller has checked the repository out.
 inputs:
-  tailnet:
-    description: Join the tailnet (false for a job whose tests reach nothing deployed; it then needs no ts-client-id or ts-secret)
-    default: "true"
-  ts-client-id:
-    description: The hosted-join Tailscale OAuth client id (unused when tailnet is false)
-    default: ""
-  ts-secret:
-    description: Its secret
-    default: ""
   job:
     description: The job's name (the report job skips the live comment; setup-job has started the runner sampler under it)
     required: true
@@ -38,14 +29,6 @@ runs:
         # a cold debug build of the workspace's crates fills the 14 GB a hosted runner has free ("No space left on device" in a flow shard)
         (sudo rm -rf /usr/share/dotnet $([ "$KEEP_ANDROID" = true ] || echo /usr/local/lib/android) /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift >/dev/null 2>&1 &)
         df -h / | tail -1
-    - name: Join the tailnet as tag:ci-gh-hosted
-      if: ${{ inputs.tailnet == 'true' }}
-      uses: tailscale/github-action@99a8333667fff04fdd6cffb46dfd409f8329a7bf # v4.3.0
-      with:
-        oauth-client-id: ${{ inputs.ts-client-id }}
-        oauth-secret: ${{ inputs.ts-secret }}
-        tags: tag:ci-gh-hosted
-        use-cache: 'false'
     - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       with:
         run_install: false

@@ -1,7 +1,6 @@
 name: Hosted apt
 description: >-
-  Installs the system packages a job of the GitHub-hosted flavor needs, before it joins the tailnet: once the tailnet is up the runner cannot
-  resolve the Ubuntu mirrors ("Temporary failure resolving ..."), so an apt install after the join fails. A package already installed is left alone.
+  Installs the system packages a job of the GitHub-hosted flavor needs. A package already installed is left alone.
 inputs:
   packages:
     description: Space-separated apt package names

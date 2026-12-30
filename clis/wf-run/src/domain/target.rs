@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -21,6 +22,17 @@ impl Kind {
     }
 }
 
+/// A test of a deployed service.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Deployment {
+    /// The crate the test is in, and its directory.
+    #[serde(rename = "crate")]
+    pub name: String,
+    pub dir: String,
+    /// The package that is deployed.
+    pub owner: String,
+}
+
 /// One thing the engine can run, with everything it reads. `files` are positions in `Graph::files`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Target {
@@ -38,6 +50,24 @@ pub struct Target {
     /// The same for as long as nothing it reads changes. Empty for a graph listed without hashes.
     #[serde(default)]
     pub hash: String,
+    /// `lint`, `typecheck`, `unit`, `flow`, `integration` or `e2e`: what CI runs. None for a target that runs for another one or by hand.
+    #[serde(default)]
+    pub suite: Option<String>,
+    /// `linux` or `macos`.
+    #[serde(default = "linux")]
+    pub machine: String,
+    /// What must be installed beside the workspace.
+    #[serde(default)]
+    pub tools: BTreeSet<String>,
+    /// What must be built before it, on another machine.
+    #[serde(default)]
+    pub after: Option<String>,
+    /// Nothing else runs on the machine at the same time.
+    #[serde(default)]
+    pub alone: bool,
+    /// Set when the target builds a test of what is deployed.
+    #[serde(default)]
+    pub deployment: Option<Deployment>,
     /// A pass with this hash is on this machine.
     #[serde(default)]
     pub saved: bool,
@@ -47,4 +77,8 @@ pub struct Target {
 pub struct Graph {
     pub files: Vec<String>,
     pub targets: Vec<Target>,
+}
+
+fn linux() -> String {
+    "linux".into()
 }

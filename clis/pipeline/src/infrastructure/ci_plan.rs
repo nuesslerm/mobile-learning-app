@@ -1,9 +1,8 @@
-//! `wf ci plan`: everything the pipeline decides before its jobs run, in one place. `tags` reads the commit's `[ci:]`, `[services:]` and `[cache:]`
-//! tags, `tests` plans the tests by stage, `legs` the deploy legs and the EAS Update, and `mimic` the capture jobs of a `[record ...]` or
-//! `[replay ...]` marker. Each prints one JSON object and, with `--github-output`, writes the step outputs the workflow's jobs read.
+//! `wf ci plan`: everything the pipeline decides before its jobs run, in one place. `jobs` groups the targets that have to run into jobs and `report`
+//! compares that plan with what the jobs did, `tests` lists the browser and device tests, `legs` the deploy legs and the EAS Update, and `mimic` the
+//! capture jobs of a `[record ...]` or `[replay ...]` marker. Each prints one JSON object and, with `--github-output`, writes the step outputs the workflow's jobs read.
 //! The marker grammar and the plan over the sets are `mimic-plan-core`, pure; this adapter reads the commit and the checkout and writes the outputs.
 use mimic_plan_core::{MarkerPlan, Refusal, SetFacts, SetSource};
-use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -11,8 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const WORDS: &str = "tags | tests | setup | needs | shard-weights | legs | mimic";
-const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
+const WORDS: &str = "jobs | report | tests | legs | mimic";
 const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output"], positional: Positional::None, ..Spec::NONE };
 const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 
@@ -38,27 +36,13 @@ pub(crate) fn github_output<K: AsRef<str>>(pairs: &[(K, String)]) -> Result<(), 
 pub fn run(rest: &[String]) -> Option<i32> {
     let (word, args) = rest.split_first()?;
     match word.as_str() {
-        "tags" => tags(args),
-        "tests" => {
-            let spec = Spec { values: &["sha", "base", "platform", "force", "area"], flags: &["json", "changed", "all", "lanes", "github-output"], positional: Positional::Any, ..Spec::NONE };
-            let words: Vec<String> = std::iter::once("plan".to_string()).chain(args.iter().cloned()).collect();
-            Some(crate::infrastructure::e2e_tests::plan(&parse_spec(&words, &spec)?))
-        }
-        "setup" => crate::infrastructure::ci_setup::run(args),
-        "needs" => crate::infrastructure::ci_needs::run(args),
-        "shard-weights" => crate::infrastructure::shard_weights::run(args),
+        "jobs" => crate::infrastructure::ci_jobs::run(args),
+        "report" => crate::infrastructure::ci_plan_report::run(args),
+        "tests" => crate::infrastructure::e2e_tests::list(args),
         "legs" => legs(args),
         "mimic" => mimic(args),
         other => refused(&format!("wf ci plan {other}: no such plan"), &format!("wf ci plan <{WORDS}> (wf ci plan --help)")),
     }
-}
-
-/// The last `[<name>:...]` of the message, its words split on commas and spaces.
-fn tag(message: &str, name: &str) -> Vec<String> {
-    let re = Regex::new(&format!(r"(?i)\[{name}:[^\]]*\]")).expect("a tag pattern");
-    let Some(last) = re.find_iter(message).last() else { return Vec::new() };
-    let inner = last.as_str().split_once(':').map_or("", |(_, v)| v).replace(['[', ']'], "");
-    inner.split(|c: char| c == ',' || c.is_whitespace()).filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
 
 fn commit_message(sha: &str) -> Result<String, String> {
@@ -67,65 +51,6 @@ fn commit_message(sha: &str) -> Result<String, String> {
         return Err(format!("git log {sha}: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// `[ci:a,b]` limits the test jobs; `[services:all|changed|a,b]` and `--services` pick the tests and legs forced on. No tag turns a cache off:
-/// a `[cache:]` tag is ignored with a warning.
-fn tags(args: &[String]) -> Option<i32> {
-    let p = parse_spec(args, &TAGS)?;
-    let sha = p.val("sha").unwrap_or("HEAD");
-    let message = match commit_message(sha) {
-        Ok(m) => m,
-        Err(e) => return refused(&e, "wf ci plan tags --sha <commit>"),
-    };
-    let ci = tag(&message, "ci");
-    let run: Vec<(&str, bool)> = ["flow", "unit", "service", "browser", "android"].iter().map(|j| (*j, ci.is_empty() || ci.iter().any(|w| w == j))).collect();
-    let name_ok = Regex::new(r"^[A-Za-z0-9_@][A-Za-z0-9_@/.:-]*$").expect("a name pattern");
-    let mut warnings = Vec::new();
-    let mut names: Vec<String> = Vec::new();
-    let given = p.val("services").unwrap_or("").replace(',', " ");
-    for w in tag(&message, "services").into_iter().chain(given.split_whitespace().map(str::to_string)) {
-        if name_ok.is_match(&w) {
-            names.push(w);
-        } else {
-            warnings.push(format!("[services:] ignores the name '{w}'"));
-        }
-    }
-    let joined = names.join(",");
-    let wrapped = format!(",{joined},");
-    let (force_tests, force_ship) = if wrapped.contains(",all,") {
-        ("all".to_string(), "--force".to_string())
-    } else if wrapped == ",," || wrapped == ",changed," {
-        (String::new(), String::new())
-    } else {
-        let t = joined.replace("changed,", "");
-        let t = t.strip_suffix(",changed").unwrap_or(&t).to_string();
-        let ship = format!("--also {t}");
-        (t, ship)
-    };
-    if !tag(&message, "cache").is_empty() {
-        warnings.push("[cache:] is ignored: every run reads and writes the caches".to_string());
-    }
-    for w in &warnings {
-        eprintln!("::warning::{w}");
-    }
-    let mut pairs: Vec<(String, String)> = run.iter().map(|(j, r)| (format!("run_{j}"), r.to_string())).collect();
-    pairs.push(("force_tests".into(), force_tests.clone()));
-    pairs.push(("force_ship".into(), force_ship.clone()));
-    if p.flag("github-output") {
-        if let Err(e) = github_output(&pairs) {
-            return refused(&e, "run it in a workflow step, where GITHUB_OUTPUT is set");
-        }
-    }
-    say(
-        &json!({
-            "schema": "ci-plan/1", "ok": true, "plan": "tags", "sha": sha,
-            "ci": ci, "run": run.iter().map(|(j, r)| (j.to_string(), json!(r))).collect::<serde_json::Map<_, _>>(),
-            "services": if names.is_empty() { vec!["changed".to_string()] } else { names }, "force_tests": force_tests, "force_ship": force_ship,
-            "warnings": warnings, "next": "wf ci plan tests --changed --github-output",
-        }),
-        0,
-    )
 }
 
 /// The commit the latest EAS Update was published from, and the backend hosts it dials that have moved.

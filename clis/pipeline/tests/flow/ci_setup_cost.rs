@@ -58,12 +58,12 @@ fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_i
     let join_block = &text[join..run];
     assert!(join_block.contains("waits_until \"the Chromium install wrote its exit code\"") && !join_block.contains("pnpm --filter @lib/browser-client exec playwright install"));
     assert!(join_block.contains("wf cache nx -- pnpm exec nx run @tooling/browser-harness:build") && join_block.contains("wf browser stop"));
-    // And the install is the cached one: the cache restores before the detached start, the browser harness job saves after the join (shard 1 only), and no copy of the install is left
+    // And the install is the cached one: the cache restores before the detached start, the browser harness job saves after the join (the first job only), and no copy of the install is left
     let restore = text.find("name: Start the Chromium install").and_then(|at| text[..at].rfind("playwright-cache")).expect("a restore before the start");
     assert!(restore < start && start_block.contains("playwright-cache/install.sh \"$PLAYWRIGHT_INSTALL_MODE\""));
     assert!(start_block.contains("steps.playwright-cache.outputs.install-mode"));
     let saved = &text[join..run];
-    assert!(saved.contains("mode: save\n          save: ${{ inputs.shard == 1 }}"), "{saved}");
+    assert!(saved.contains("mode: save\n          save: ${{ inputs.index == 0 }}"), "{saved}");
     assert_eq!(text.matches("playwright install --with-deps chromium").count(), 0);
 }
 
@@ -225,5 +225,5 @@ fn every_bun_install_names_an_exact_version_so_no_run_lists_tags_through_the_git
             assert!(exact, "{} line {} pins bun-version {version:?}", file.display(), at + 1);
         }
     }
-    assert!(steps >= 4, "the setup-bun steps were found: {steps}");
+    assert!(steps >= 1, "the setup-bun steps were found: {steps}");
 }

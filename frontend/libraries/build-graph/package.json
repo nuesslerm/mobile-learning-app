@@ -30,7 +30,7 @@
           "{workspaceRoot}/**/package.json",
           "{workspaceRoot}/**/project.json",
           "{workspaceRoot}/e2e/*.lua",
-          "{workspaceRoot}/clis/arch-rules/nx-contract-module-owns-only-its-tests.yml",
+          "{workspaceRoot}/clis/arch-rules/cached-test-module-owns-only-its-tests.yml",
           "{workspaceRoot}/clis/pipeline/data/package-types.json",
           "{workspaceRoot}/clis/wf/src/infrastructure/external-binaries.json"
         ]

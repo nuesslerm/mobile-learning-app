@@ -89,8 +89,8 @@ const unitName = (test: string, pairs: string[]) =>
 // What the Android tests run on: part of a target's definition, so of its hash, and another device runs them all again
 const ANDROID_DEVICE = 'android-34-default-x86_64-expo58';
 
-// The CI lane tag of an e2e target: its tests share jobs and are dealt across shards by measured seconds
-const CI_LANES: Record<string, string> = { browser: 'on:browser', android: 'on:android', ios: 'on:macos' };
+// What CI must have built before a test of the platform runs, and the machine it runs on
+const PLATFORMS: Record<string, { after?: string; machine?: string }> = { browser: { after: 'web-export' }, android: { after: 'eas-update' }, ios: { machine: 'macos' } };
 
 function project(root: string, file: string, fields: Record<string, string>, name?: string): ProjectConfiguration & { root: string } {
   const test = name ?? basename(file, '.lua');
@@ -109,8 +109,6 @@ function project(root: string, file: string, fields: Record<string, string>, nam
         ? [{ fileset: '{workspaceRoot}/e2e/warm-app.lua' }]
         : []),
       ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: `{workspaceRoot}/${glob}` })),
-      // a fresh run (`wf test run --lane <lane> --fresh`) sets a nonce here, so these tests miss while the cache stays on
-      { env: 'WF_E2E_FRESH' },
       // the feature code it drives and what that code imports: libraries, and npm packages at their locked (patched) version
       ...(platform === 'ios' || platform === 'android' ? [
         { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/e2e_run.rs' },
@@ -131,18 +129,23 @@ function project(root: string, file: string, fields: Record<string, string>, nam
     targets[`e2e-${platform}`] = {
       executor: 'nx:run-commands',
       cache: true,
-      metadata: { tags: [CI_LANES[platform]], ...(platform === 'android' ? { device: ANDROID_DEVICE } : {}) },
+      parallelism: false,
+      metadata: {
+        ...PLATFORMS[platform],
+        // focus alone picks what CI runs (owner, 18 Oct)
+        ...(fields.focus === 'true' ? { suite: 'e2e' } : {}),
+        ...(platform === 'android' ? { device: ANDROID_DEVICE } : {}),
+      },
       inputs,
       outputs: [`{workspaceRoot}/${out}`],
       options: {
         cwd: '{workspaceRoot}',
-        // WF_E2E_PROBE (a file): name the test there instead of running it, so the job boots the device only when one will run
+        // `wf ci run` names itself, the commit and the folder its report reads (Nx puts node_modules/.bin, which has another wf, first on PATH)
         command: [
-          `if [ -n "$WF_E2E_PROBE" ]; then echo "${test}" >> "$WF_E2E_PROBE"; exit 3; fi`,
-          // the wf that runs the stage (Nx puts node_modules/.bin, which has another wf, first on PATH)
-          `"$WF_E2E_BIN" test run ${test} --platform ${platform} --sha "$WF_E2E_SHA" --out "$WF_E2E_OUT/${test}" -- $WF_E2E_FLAGS`,
+          `out="\${WF_E2E_OUT:-.agents/tmp/device-runs}/${test}"`,
+          `"\${WF_E2E_BIN:-wf}" test run ${test} --platform ${platform} \${WF_E2E_SHA:+--sha "$WF_E2E_SHA"} --out "$out"`,
           `mkdir -p .e2e-results/${platform}`,
-          `cp "$WF_E2E_OUT/${test}/summary.json" ${out}`,
+          `cp "$out/summary.json" ${out}`,
         ].join(' && '),
       },
     };
