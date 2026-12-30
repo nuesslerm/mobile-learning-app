@@ -13,7 +13,14 @@ const answer = z.object({
   thread: z.string(),
   base: z.string().nullable().optional(),
   steps: z
-    .array(z.object({ id: z.string(), start: z.number(), end: z.number(), emphasis: z.array(z.number()) }))
+    .array(
+      z.object({
+        id: z.string(),
+        start: z.number(),
+        end: z.number(),
+        emphasis: z.array(z.number()),
+      })
+    )
     .optional(),
   question: z.string(),
   problem: z.string(),
@@ -57,7 +64,12 @@ const event = z.discriminatedUnion('type', [
     offset: z.number(),
     text: z.string(),
   }),
-  z.object({ type: z.literal('problem.selected'), seq: z.number(), id: z.string(), question: z.string() }),
+  z.object({
+    type: z.literal('problem.selected'),
+    seq: z.number(),
+    id: z.string(),
+    question: z.string(),
+  }),
   z.object({
     type: z.literal('problem.lifecycle'),
     seq: z.number(),
@@ -79,7 +91,7 @@ export function applyEvent(state: Snapshot, raw: unknown): Snapshot {
       const entry = change.answer;
       const i = next.answers.findIndex((a) => a.id === entry.id);
       if (i === -1) next.answers.push(entry);
-      else next.answers[i] = entry;
+      else if (next.answers[i].generation <= entry.generation) next.answers[i] = entry;
       if (i === -1 && !entry.base && (!entry.parent || (entry.previous && entry.previous === next.selected)))
         next.selected = entry.id;
       break;
@@ -91,7 +103,10 @@ export function applyEvent(state: Snapshot, raw: unknown): Snapshot {
       if (current.generation !== change.generation) break;
       if (change.offset !== 0 && new TextEncoder().encode(current.text).length !== change.offset)
         throw new Error('Missing answer text');
-      next.answers[i] = { ...current, text: (change.offset === 0 ? '' : current.text) + change.text };
+      next.answers[i] = {
+        ...current,
+        text: (change.offset === 0 ? '' : current.text) + change.text,
+      };
       break;
     }
     case 'problem.selected':
@@ -175,6 +190,8 @@ function sections(answer: RemoteAnswer, code: ReturnType<typeof parseStream>['co
   if (!block || !steps?.length) return code;
   const valid = steps.every(
     ({ start, end, emphasis }, i) =>
+      !!steps[i].id &&
+      steps.findIndex((step) => step.id === steps[i].id) === i &&
       Number.isInteger(start) &&
       Number.isInteger(end) &&
       start === (i === 0 ? 0 : steps[i - 1].end + 1) &&
@@ -228,8 +245,10 @@ export function project(state: Snapshot, local: Journal): Journal {
       (prior && previous && prior.thread !== bases.get(prior.question)
         ? previous.alternatives?.find((o) => o.id === prior.thread)?.code
         : previous?.code);
+    const revisions = [...(old?.revisions ?? []), { id: a.id, thread: a.thread, text: a.text, sources }];
     const turn: Turn = {
       id,
+      revisions,
       path: a.thread,
       revision: a.id,
       order: old?.order ?? a.sources.at(-1)?.at ?? 0,
@@ -252,16 +271,25 @@ export function project(state: Snapshot, local: Journal): Journal {
           focusSteps: [],
         };
         book = update(book, id, {
+          revisions,
           alternatives: [...(old.alternatives ?? []).filter((o) => o.id !== a.thread), option],
         });
       }
     } else if (old) {
-      book = update(book, id, { ...turn, path: old.path, alternatives: old.alternatives });
+      book = update(book, id, {
+        ...turn,
+        path: old.path,
+        alternatives: old.alternatives,
+      });
     } else if (previous && prior) {
       const option = bases.get(prior.question) !== prior.thread ? prior.thread : undefined;
       book = append(
         book,
-        { path: previous.path, at: { turn: previous.id, option }, fork: prior.thread !== a.thread },
+        {
+          path: previous.path,
+          at: { turn: previous.id, option },
+          fork: prior.thread !== a.thread,
+        },
         turn
       );
     } else book = start(book, turn);
@@ -275,7 +303,12 @@ export function project(state: Snapshot, local: Journal): Journal {
   if (!active) return empty;
   const paths = book.paths.map((p) => {
     const saved = local.paths.find((x) => x.id === p.id)?.cursor;
-    if (saved && sequence(p).some((x) => x.turn === saved.turn)) return { ...p, cursor: saved };
+    if (
+      saved &&
+      (!saved.option || book.turns[saved.turn]?.alternatives?.some((o) => o.id === saved.option)) &&
+      sequence(p).some((x) => x.turn === saved.turn)
+    )
+      return { ...p, cursor: saved };
     if (target?.path === p.id && requested) {
       const option = target.alternatives?.find((a) => a.id === requested.thread)?.id;
       return { ...p, cursor: { turn: target.id, option } };

@@ -193,7 +193,7 @@ impl Problems {
         }
         for item in work {
             self.notify(&mut library, "problem.answer", json!({"answer":item}));
-            self.schedule(&library, item, capture.pseudo, start);
+            self.schedule(&library, item, capture.pseudo, capture.steer, start);
         }
         Ok(receipt(&entry))
     }
@@ -203,6 +203,7 @@ impl Problems {
         library: &Library,
         entry: Answer,
         pseudo: bool,
+        steer: bool,
         start: Instant,
     ) {
         let prior = entry
@@ -221,16 +222,42 @@ impl Problems {
         for source in &mut sources {
             prompt.push_str("\nEvidence: ");
             prompt.push_str(&source.text);
-            if source.kind == "image" {
+            if source.kind == "image"
+                && !(self.models.share_task
+                    && entry.base.is_some()
+                    && entry.previous.is_none()
+                    && prior.is_none())
+            {
                 source.image = self
                     .store
                     .get(&entry.problem, &source.id)
                     .and_then(|v| v.as_str().map(str::to_owned));
             }
         }
+        let steering = steer.then(|| {
+            let previous = entry.previous.as_deref().filter(|id| {
+                library
+                    .answers
+                    .iter()
+                    .any(|a| a.id == *id && a.status == "working" && a.thread == entry.thread)
+            });
+            self.steering.bind(
+                &entry.id,
+                previous,
+                format!(
+                    "msg_{:016x}{}",
+                    library.seq,
+                    self.engine.new_id().replace('-', "")
+                ),
+            )
+        });
         let owner = self.clone();
         tokio::spawn(async move {
-            let task = Task { prompt, sources };
+            let task = Task {
+                prompt,
+                sources,
+                steering,
+            };
             if entry.base.is_some() {
                 owner.optimize(entry, task, start).await;
             } else {
@@ -298,9 +325,20 @@ impl Problems {
     }
 
     async fn generate(self: Arc<Self>, entry: Answer, task: Task, start: Instant) {
-        let mut published = String::new();
+        let requires_code = entry.parent.is_none() || entry.previous.is_some();
+        let repairing = entry.generation > 1
+            && useful(&entry.text)
+            && !parts::problems(&entry.text, requires_code).is_empty();
+        let mut published = if repairing {
+            entry.text.clone()
+        } else {
+            String::new()
+        };
         let mut started = false;
-        let mut result=self.models.race(task,start,|text|{
+        let mut result = if repairing {
+            Ok(())
+        } else {
+            self.models.race(task,start,|text|{
             let mut library=self.lock();
             let index=library.answers.iter().position(|a|a.id==entry.id && a.generation==entry.generation).ok_or("expired answer")?;
             if !started && useful(text) {
@@ -320,12 +358,12 @@ impl Problems {
             a.text=text.into();
             self.notify(&mut library,"problem.delta",event);
             Ok(())
-        }).await;
-        let requires_code = entry.parent.is_none() || entry.previous.is_some();
+        }).await
+        };
         let mut missing = parts::problems(&published, requires_code);
         let mut fixed = None;
         if !missing.is_empty()
-            && started
+            && (started || repairing)
             && (self.models.now)().saturating_duration_since(start)
                 < tokio::time::Duration::from_secs(30)
         {
@@ -337,6 +375,7 @@ impl Problems {
                     Task {
                         prompt,
                         sources: Vec::new(),
+                        steering: None,
                     },
                     start,
                     |v| {
@@ -364,15 +403,30 @@ impl Problems {
             }
         }
         let mut library = self.lock();
-        let Some(a) = library
+        let Some(index) = library
             .answers
-            .iter_mut()
-            .find(|a| a.id == entry.id && a.generation == entry.generation)
+            .iter()
+            .position(|a| a.id == entry.id && a.generation == entry.generation)
         else {
             return;
         };
+        if repairing && fixed.is_some() {
+            match self.begin(&entry, &library) {
+                Ok(()) => started = true,
+                Err(error) => {
+                    result = Err(error);
+                    fixed = None;
+                    missing = parts::problems(&published, requires_code);
+                }
+            }
+        }
+        let a = &mut library.answers[index];
         if let Some((updated, patch)) = fixed {
-            let correction = format!("\n\nCorrection\n\n{patch}");
+            let correction = if repairing {
+                updated.clone()
+            } else {
+                format!("\n\nCorrection\n\n{patch}")
+            };
             match self.engine.record(
                 &entry.thread,
                 Some(&turn(&entry)),

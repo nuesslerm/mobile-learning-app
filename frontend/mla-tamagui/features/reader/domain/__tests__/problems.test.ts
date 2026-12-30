@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { applyEvent, destination, parseStream, project, type RemoteAnswer, type Snapshot } from '../problems';
-import { empty, sequence, visit } from '../journal';
+import { empty, sequence, solution, visit } from '../journal';
 
 function answer(
   id: string,
@@ -55,7 +55,10 @@ it('Given Q1 with an optimization, when Q2 and Q3 fork from that choice, then si
   const count = answer('count', 'q2', 'counting', 'links', 1);
   const trace = answer('trace', 'q3', 'tracing', 'count', 1);
   const sibling = answer('another', 'sibling', 'original', 'naive');
-  const state = { ...initial, answers: [first, optimized, count, trace, sibling] };
+  const state = {
+    ...initial,
+    answers: [first, optimized, count, trace, sibling],
+  };
   const book = project(state, empty);
   expect(book.paths.map((path) => sequence(path).map((x) => x.turn))).toEqual([
     ['q1', 'sibling'],
@@ -65,15 +68,31 @@ it('Given Q1 with an optimization, when Q2 and Q3 fork from that choice, then si
   expect(book.paths[1].parent).toEqual({ turn: 'q1', option: 'optimized' });
   expect(destination(state, book.turns.q1, 'optimized')?.id).toBe('links');
   expect(book.turns.q1.code?.[0].pseudo).toContain('RETURN paths');
-  const read = applyEvent(state, { type: 'problem.selected', seq: 2, id: 'links', question: 'q1' });
+  const read = applyEvent(state, {
+    type: 'problem.selected',
+    seq: 2,
+    id: 'links',
+    question: 'q1',
+  });
   expect(read.answers.map((a) => a.read)).toEqual([true, true, false, false, false]);
   expect(project(read, visit(book, 'q3')).active).toBe('q3');
 });
 
 it('Given an older completion and a newer revision, when a late result arrives, then the corrected text remains selected until deletion', () => {
-  const correction = { ...answer('correction', 'q1', 'original', 'naive'), previous: 'naive' };
-  const state = applyEvent(initial, { type: 'problem.answer', seq: 2, answer: correction });
-  const late = applyEvent(state, { type: 'problem.answer', seq: 3, answer: first });
+  const correction = {
+    ...answer('correction', 'q1', 'original', 'naive'),
+    previous: 'naive',
+  };
+  const state = applyEvent(initial, {
+    type: 'problem.answer',
+    seq: 2,
+    answer: correction,
+  });
+  const late = applyEvent(state, {
+    type: 'problem.answer',
+    seq: 3,
+    answer: first,
+  });
   expect(late.selected).toBe('correction');
   expect(project(late, empty).turns.q1.explanation?.answer).toBe('correction');
   const deleted = applyEvent(late, {
@@ -84,4 +103,49 @@ it('Given an older completion and a newer revision, when a late result arrives, 
     archived: false,
   });
   expect(project(deleted, empty)).toEqual(empty);
+});
+
+it('Given corrections to one optimization, when viewing Sources, then only its own revisions and evidence appear', () => {
+  const optimized = answer('opt', 'q1', 'fast', null, 1);
+  const revised = {
+    ...answer('next', 'q1', 'fast', 'opt', 1),
+    previous: 'opt',
+    sources: [...optimized.sources, { id: 'two', kind: 'image' as const, text: 'Extra constraint', at: 12 }],
+  };
+  const book = project({ ...initial, answers: [first, optimized, revised] }, empty);
+  const active = solution(book, { turn: 'q1', option: 'fast' });
+  expect(active.revision).toBe('next');
+  expect(active.sources).toHaveLength(2);
+  expect(active.revisions?.map((r) => r.id)).toEqual(['opt', 'next']);
+  const base = solution(book, { turn: 'q1' });
+  expect(base.sources).toHaveLength(1);
+  expect(base.revisions?.map((r) => r.id)).toEqual(['naive']);
+});
+
+it('Given invalid Focus metadata, when reopening a solution, then the code survives without an invalid range', () => {
+  const broken = {
+    ...first,
+    steps: [{ id: 'bogus', start: 0, end: 10, emphasis: [15] }],
+  };
+  const book = project({ ...initial, answers: [broken] }, empty);
+  expect(book.turns.q1.code?.[0].lines).toEqual(['return paths']);
+  expect(book.turns.q1.code?.[0].step).toBe('solution');
+});
+
+it('Given a retry and a new child in a recovery snapshot, when the old attempt finishes, then the newer text and child remain', () => {
+  const fixed = { ...first, generation: 2, text: first.text + '\nCurrent' };
+  const child = answer('next', 'q2', 'child', 'naive');
+  const next = applyEvent(initial, {
+    type: 'problem.snapshot',
+    answers: [fixed, child],
+    seq: 10,
+    selected: fixed.id,
+  });
+  const restored = applyEvent(next, {
+    type: 'problem.answer',
+    answer: first,
+    seq: 11,
+  });
+  expect(restored.answers).toEqual([fixed, child]);
+  expect(project(restored, empty).paths).toHaveLength(2);
 });

@@ -89,7 +89,7 @@ async fn main() -> ExitCode {
     let reader = ask_thread_workspace.clone().map(|workspace| {
         let primary = settings.opencode_default_model.clone().unwrap_or_else(|| "minimax/MiniMax-M3".into());
         let fallback = settings.rca_opencode_models.as_deref().unwrap_or_default().split(',').map(str::trim).find(|m| m.contains('/') && *m != primary).map(str::to_owned);
-        let models = rca_service_core::application::agent_groups::problems::Models { now: tokio::time::Instant::now, provider: Arc::new(ports.client.clone()), primary, fallback };
+        let models = rca_service_core::application::agent_groups::problems::Models { share_task: true, now: tokio::time::Instant::now, provider: Arc::new(ports.client.clone()), primary, fallback };
         let store: Arc<dyn rca_service_core::application::agent_groups::StateStore> = Arc::new(rca_service::infrastructure::agent_state::StateFile::at(ProcessEnv.home_dir().join(".local/state/rca/problems.json")));
         (models, workspace, store)
     });

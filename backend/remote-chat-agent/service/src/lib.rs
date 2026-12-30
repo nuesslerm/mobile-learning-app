@@ -18,7 +18,7 @@ use infrastructure::mcp_address::LoopbackMcp;
 use infrastructure::system::SystemClock;
 use infrastructure::ws_channel::ExecutorSockets;
 use rca_agent_core::{DeviceBearers, Group};
-use rca_service_core::application::agent_groups::problems::{ChatThreads, Models, ProblemGroup, Problems};
+use rca_service_core::application::agent_groups::problems::{ChatLifecycle, ChatThreads, Models, ProblemGroup, Problems};
 use rca_group_agent::host::CliLauncher;
 use rca_exec_channel::Registry;
 use rca_group_accounts::{AccountsGroup, GitAiGroup, HostAccounts, HostDirs, HostLogin, ModelApi, ProviderDirs, Sessions};
@@ -177,6 +177,8 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         let problems = Problems::new(threads.clone(), store, models, workspace).expect("reader state must be readable");
         let slot = groups.iter_mut().find(|g| g.name() == agent_threads.name()).expect("threads group");
         *slot = Arc::new(ChatThreads(agent_threads, problems.clone()));
+        let slot = groups.iter_mut().find(|g| g.name() == lifecycle.name()).expect("lifecycle group");
+        *slot = Arc::new(ChatLifecycle(lifecycle, problems.clone()));
         groups.push(Arc::new(ProblemGroup(problems)));
     }
     AgentApi { ask_threads, sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }

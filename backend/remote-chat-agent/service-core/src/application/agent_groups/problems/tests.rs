@@ -14,6 +14,7 @@ use crate::testing::TEST_CLOCK;
 #[derive(Default)]
 struct Script {
     calls: Mutex<Vec<(String, Instant)>>,
+    tasks: Mutex<Vec<Task>>,
 }
 
 #[async_trait]
@@ -28,6 +29,16 @@ impl Generation for Script {
             .lock()
             .unwrap()
             .push((model.to_owned(), TEST_CLOCK()));
+        self.tasks.lock().unwrap().push(task.clone());
+        if task.prompt.starts_with("Repair only") {
+            if self.calls.lock().unwrap().len() >= 3 {
+                output
+                    .send("## Example\nA corrected trace".into())
+                    .await
+                    .unwrap();
+            }
+            return Ok(());
+        }
         output
             .send(format!("## Question\n{model}\n"))
             .await
@@ -50,6 +61,10 @@ impl Generation for Script {
         } else {
             1
         };
+        if model == "malformed" {
+            output.send("\n## Code\n~~~python\nvalue = 1\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\nstart-->\n## Takeaway\nOne\n## Walkthrough\nOne\n## Cost\nO(1)".into()).await.unwrap();
+            return Ok(());
+        }
         output.send(format!("\n## Code\n~~~python\nreturn {value}\n~~~\n## Example\nOne\n## Takeaway\nOne\n## Walkthrough\nOne\n## Cost\nO(1)")).await.unwrap();
         Ok(())
     }
@@ -58,6 +73,7 @@ impl Generation for Script {
 fn models(script: &Arc<Script>, name: &str, fallback: Option<&str>) -> Models {
     Models {
         now: TEST_CLOCK,
+        share_task: false,
         provider: script.clone(),
         primary: name.into(),
         fallback: fallback.map(str::to_owned),
@@ -67,6 +83,7 @@ fn task() -> Task {
     Task {
         prompt: String::new(),
         sources: vec![],
+        steering: None,
     }
 }
 
@@ -120,6 +137,7 @@ fn input(id: &str, parent: Option<&str>, mode: Mode) -> Capture {
         parent: parent.map(str::to_owned),
         mode,
         pseudo: false,
+        steer: false,
         sources: vec![Source {
             id: id.into(),
             kind: "chat".into(),
@@ -304,4 +322,86 @@ async fn given_a_running_capture_when_archived_and_deleted_then_sources_follow_t
     waits::pace_async("late provider finishes", Duration::from_secs(31)).await;
     assert_eq!(owner.snapshot()["answers"], json!([]));
     assert!(owner.act("problem.source", &target).is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_failed_repair_when_retried_then_only_the_bad_part_is_requested_again() {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "malformed", None),
+        "/work".into(),
+    )
+    .unwrap();
+    owner.capture(input("q", None, Mode::New)).unwrap();
+    settle(&owner).await;
+    let before = owner.lock().answers[0].clone();
+    assert_eq!(before.status, "failed");
+    assert_eq!(before.missing, ["Example"]);
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    owner
+        .act("problem.retry", &serde_json::json!({"id":"q"}))
+        .unwrap();
+    settle(&owner).await;
+    let after = owner.lock().answers[0].clone();
+    assert_eq!(after.status, "complete");
+    assert!(after.text.contains("A corrected trace"));
+    assert!(after.text.contains("value = 1"));
+    assert_eq!(after.steps, before.steps);
+    let tasks = provider.tasks.lock().unwrap();
+    assert_eq!(tasks.len(), 3);
+    assert!(tasks[1..].iter().all(|t| t
+        .prompt
+        .starts_with("Repair only these incomplete or malformed sections: Example.")
+        && t.sources.is_empty()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_revision_to_q1_after_q2_when_chat_resumes_then_it_continues_q2() {
+    let owner = real_threads(&Arc::new(Script::default()));
+    let receipt = owner.capture(input("q1", None, Mode::New)).unwrap();
+    settle(&owner).await;
+    owner
+        .capture(input("q2", Some("q1"), Mode::Continue))
+        .unwrap();
+    settle(&owner).await;
+    owner
+        .capture(input("update", Some("q1"), Mode::Revise))
+        .unwrap();
+    settle(&owner).await;
+    assert_eq!(
+        owner
+            .lock()
+            .tip(receipt["thread"].as_str().unwrap())
+            .unwrap()
+            .id,
+        "q2"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_shared_inference_when_a_task_arrives_then_optimizations_overlap_without_reuploading()
+{
+    let provider = Arc::new(Script::default());
+    let mut config = models(&provider, "early", None);
+    config.share_task = true;
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        config,
+        "/work".into(),
+    )
+    .unwrap();
+    owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(tasks.len(), 3);
+    assert_eq!(calls[1].1 - calls[0].1, Duration::from_secs(4));
+    assert_eq!(calls[1].1, calls[2].1);
+    assert!(tasks[0].sources[0].image.is_some());
+    assert!(tasks[1..]
+        .iter()
+        .all(|t| t.prompt.ends_with("early") && t.sources[0].image.is_none()));
 }

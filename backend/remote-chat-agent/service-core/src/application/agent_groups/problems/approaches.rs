@@ -6,11 +6,56 @@ use std::sync::Arc;
 use tokio::time::{Duration, Instant};
 
 impl Problems {
-    pub(super) async fn optimize(self: Arc<Self>, entry: Answer, task: Task, start: Instant) {
+    pub(super) async fn optimize(self: Arc<Self>, entry: Answer, mut task: Task, start: Instant) {
         let Some(base) = entry.base.as_ref() else {
             return;
         };
         let mut events = self.events.subscribe();
+        if self.models.share_task && entry.previous.is_none() && entry.parent.is_none() {
+            let remaining = Duration::from_secs(30)
+                .saturating_sub((self.models.now)().saturating_duration_since(start));
+            let question = tokio::time::timeout(remaining, async {
+                loop {
+                    {
+                        let library = self.lock();
+                        let source = library.answers.iter().find(|a| a.id == *base)?;
+                        if source.text.contains("\n## Answer")
+                            || source.text.contains("\n## Code")
+                            || source.status != "working"
+                        {
+                            return crate::domain::problem::heading(&source.text, "Question");
+                        }
+                    }
+                    match events.recv().await {
+                        Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                        Err(_) => return None,
+                    }
+                }
+            })
+            .await
+            .ok()
+            .flatten();
+            let Some(question) = question else {
+                let mut library = self.lock();
+                if let Some(answer) = library
+                    .answers
+                    .iter_mut()
+                    .find(|a| a.id == entry.id && a.generation == entry.generation)
+                {
+                    answer.status = "failed".into();
+                    let answer = answer.clone();
+                    if let Err(error) = self.save(&library) {
+                        tracing::error!(event="reader.persist_failed",%error);
+                    }
+                    self.notify(&mut library, "problem.answer", json!({"answer":answer}));
+                }
+                return;
+            };
+            task.prompt.push_str(
+                "\nTask inferred from this capture, including all visible constraints:\n",
+            );
+            task.prompt.push_str(&question);
+        }
         let mut draft = String::new();
         let result = self
             .models

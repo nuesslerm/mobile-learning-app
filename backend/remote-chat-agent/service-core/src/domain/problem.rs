@@ -23,6 +23,8 @@ pub struct Capture {
     pub mode: Mode,
     #[serde(default)]
     pub pseudo: bool,
+    #[serde(default)]
+    pub steer: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -67,7 +69,11 @@ pub fn valid_id(s: &str) -> bool {
 
 impl Capture {
     pub fn validate(&self) -> Result<(), String> {
-        if !valid_id(&self.id) || self.sources.is_empty() || self.sources.len() > 12 {
+        if self.id == "reader"
+            || !valid_id(&self.id)
+            || self.sources.is_empty()
+            || self.sources.len() > 12
+        {
             return Err("Missing or invalid capture".into());
         }
         for source in &self.sources {
@@ -97,10 +103,12 @@ pub fn heading(text: &str, name: &str) -> Option<String> {
 }
 
 pub fn useful(text: &str) -> bool {
-    heading(text, "Answer").is_some_and(|s| !s.is_empty())
+    heading(text, "Answer").is_some_and(|s| !s.trim_matches('#').trim().is_empty())
         || ["python", "pseudocode", "text"].iter().any(|lang| {
-            text.split_once(&format!("\x60\x60\x60{lang}\n"))
-                .is_some_and(|(_, body)| !body.trim().is_empty())
+            ["~~~", "\x60\x60\x60"].iter().any(|marker| {
+                text.split_once(&format!("{marker}{lang}\n"))
+                    .is_some_and(|(_, body)| !body.trim().is_empty())
+            })
         })
 }
 
@@ -121,7 +129,7 @@ One or two direct sentences.
 ## Code
 Give complete fenced python and pseudocode blocks, {language} first. Plain Python 3, two spaces, short comments before key operations. Pseudocode uses END. When explaining unchanged code omit this section.
 ## Example
-A small worked trace or Markdown table, optional fenced mermaid diagram with a short text description.
+A small worked trace or Markdown table, optional fenced mermaid flowchart LR with simple A[label] --> B[label] edges and a plain text description.
 ## Takeaway
 One sentence.
 ## Walkthrough

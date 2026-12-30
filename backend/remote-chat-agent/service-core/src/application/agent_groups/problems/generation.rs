@@ -4,14 +4,47 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use rca_cli_driver::domain::{opencode as oc, ExecEvent};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::mpsc;
+use tokio::sync::OnceCell;
 use tokio::time::{Duration, Instant};
 
 #[derive(Clone)]
 pub struct Task {
     pub prompt: String,
     pub sources: Vec<Source>,
+    pub(super) steering: Option<Binding>,
+}
+
+#[derive(Clone)]
+pub(super) struct Binding {
+    session: Arc<OnceCell<Session>>,
+    message: String,
+}
+
+#[derive(Default)]
+pub(super) struct Steering(Mutex<HashMap<String, Weak<OnceCell<Session>>>>);
+
+impl Steering {
+    pub fn bind(&self, id: &str, previous: Option<&str>, message: String) -> Binding {
+        let mut active = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        active.retain(|_, session| session.strong_count() > 0);
+        let session = previous
+            .and_then(|id| active.get(id)?.upgrade())
+            .unwrap_or_default();
+        active.insert(id.to_owned(), Arc::downgrade(&session));
+        Binding { session, message }
+    }
+}
+
+impl Binding {
+    fn accepts(&self, frame: &Value) -> bool {
+        let info = &frame["properties"]["info"];
+        frame["type"] != "message.updated"
+            || info["role"] != "assistant"
+            || info["parentID"] == self.message
+    }
 }
 
 #[async_trait]
@@ -51,17 +84,23 @@ impl Generation for Client {
         output: mpsc::Sender<String>,
     ) -> Result<(), String> {
         let mut events = self.open_stream("/event").await?;
-        let created = self
-            .fetch_json(
-                "POST",
-                "/session",
-                Some(&json!({"permission":[{"permission":"*","pattern":"*","action":"deny"}]})),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        let id = created["id"].as_str().ok_or("missing session")?;
-        let _session = Session(self.clone(), id.into());
+        let local = OnceCell::new();
+        let lease = task
+            .steering
+            .as_ref()
+            .map_or(&local, |s| s.session.as_ref());
+        let session = lease.get_or_try_init(|| async {
+            let created = self
+                .fetch_json("POST", "/session", Some(&json!({"title":"Reader","permission":[{"permission":"*","pattern":"*","action":"deny"}]})))
+                .await.map_err(|e| e.to_string())?;
+            let id=created["id"].as_str().ok_or("missing session")?;
+            Ok::<_,String>(Session(self.clone(),id.into()))
+        }).await?;
+        let id = session.1.as_str();
         let mut body = oc::prompt_body(&task.prompt, Some(model), false);
+        if let Some(binding) = &task.steering {
+            body["messageID"] = json!(binding.message);
+        }
         for source in task.sources {
             if let Some(url) = source.image {
                 let mime = url
@@ -88,7 +127,12 @@ impl Generation for Client {
         let mut translator = oc::Translator::default();
         while let Some(frame) = events.next().await {
             let frame: Value = serde_json::from_str(&frame?).map_err(|e| e.to_string())?;
-            if oc::session_of(&frame["properties"]) != Some(id) {
+            if oc::session_of(&frame["properties"]) != Some(id)
+                || task
+                    .steering
+                    .as_ref()
+                    .is_some_and(|binding| !binding.accepts(&frame))
+            {
                 continue;
             }
             for step in translator.event(
@@ -111,6 +155,7 @@ impl Generation for Client {
 }
 
 pub struct Models {
+    pub share_task: bool,
     pub now: fn() -> Instant,
     pub provider: Arc<dyn Generation>,
     pub primary: String,
@@ -125,6 +170,7 @@ impl Models {
         emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let models = Self {
+            share_task: self.share_task,
             provider: self.provider.clone(),
             primary: self.primary.clone(),
             fallback: None,
@@ -145,7 +191,10 @@ impl Models {
         let (tx, mut rx) = mpsc::channel(64);
         let mut workers = tokio::task::JoinSet::new();
         let launch = |model: String, attempt: usize| {
-            let (provider, task, tx) = (self.provider.clone(), task.clone(), tx.clone());
+            let (provider, mut task, tx) = (self.provider.clone(), task.clone(), tx.clone());
+            if attempt != 0 {
+                task.steering = None;
+            }
             async move {
                 let (parts, mut stream) = mpsc::channel(32);
                 let mut run = Box::pin(provider.generate(task, &model, parts));
@@ -213,5 +262,28 @@ impl Models {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn given_a_steer_when_the_previous_worker_finishes_then_only_the_matching_message_is_published()
+    {
+        let pool = Steering::default();
+        let first = pool.bind("one", None, "msg_one".into());
+        let second = pool.bind("two", Some("one"), "msg_two".into());
+        let unrelated = pool.bind("other", None, "msg_other".into());
+        assert!(Arc::ptr_eq(&first.session, &second.session));
+        assert!(!Arc::ptr_eq(&first.session, &unrelated.session));
+        let frame = json!({"type":"message.updated","properties":{"info":{"role":"assistant","parentID":"msg_one"}}});
+        assert!(first.accepts(&frame));
+        assert!(!second.accepts(&frame));
+        drop(first);
+        drop(second);
+        let latest = pool.bind("three", Some("two"), "msg_three".into());
+        assert_eq!(Arc::strong_count(&latest.session), 1);
+        assert!(latest.session.get().is_none());
     }
 }

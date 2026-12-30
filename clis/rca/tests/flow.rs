@@ -19,3 +19,6 @@ mod mcp;
 
 #[path = "flow/local_services.rs"]
 mod local_services;
+
+#[path = "flow/capture.rs"]
+mod capture;

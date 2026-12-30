@@ -1,3 +1,4 @@
+import { Dictation } from './Dictation';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +15,7 @@ export function Item({ label, press, id }: { label: string; press: () => void; i
 }
 export function Capture({
   session: s,
+  pseudo = false,
   close,
   reset,
   chat,
@@ -24,6 +26,7 @@ export function Capture({
   right: number;
   bottom: number;
   session: Session;
+  pseudo?: boolean;
   close: () => void;
   reset: () => void;
   chat?: (thread?: string) => void;
@@ -153,11 +156,18 @@ export function Capture({
                 id="ReaderPick"
                 label="Choose screenshots"
                 press={() => {
-                  void s.pick(mode).then((ok) => {
+                  void s.pick(mode, pseudo).then((ok) => {
                     if (ok) start();
                   });
                 }}
               />
+              {native && s.dictate && (
+                <Dictation
+                  submit={(uri) => {
+                    if (s.dictate?.(uri, mode, pseudo)) start();
+                  }}
+                />
+              )}
               <Item
                 id="ReaderPaste"
                 label={
@@ -172,7 +182,7 @@ export function Capture({
                   label={mode === 'new' ? 'Solve problem' : mode === 'fork' ? 'Ask question' : 'Send context'}
                   press={() => {
                     if (question.trim()) {
-                      s.text(question, mode);
+                      s.text(question, mode, 'chat', pseudo);
                       start();
                     }
                   }}
@@ -256,6 +266,9 @@ export function Capture({
   );
 }
 export function Sources({ session, add }: { session: Session; add: () => void }) {
+  const [selected, setSelected] = useState('');
+  const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
+  const previous = history.find((r) => r.id === selected);
   return (
     <ScrollView style={styles.pane} contentContainerStyle={[styles.content, { paddingBottom: 86 }]}>
       <Item id="ReaderContinue" label="Add context" press={add} />
@@ -265,7 +278,17 @@ export function Sources({ session, add }: { session: Session; add: () => void })
           <PlacedText style={styles.text}>{session.answer.attempt}</PlacedText>
         </View>
       )}
-      {session.answer?.sources.map((s) => (
+      {history.map((version, i) => (
+        <Item
+          key={version.id}
+          label={
+            selected === version.id ? 'Return to latest answer' : 'Earlier answer ' + (history.length - i)
+          }
+          press={() => setSelected(selected === version.id ? '' : version.id)}
+        />
+      ))}
+      {previous && <PlacedText style={styles.text}>{previous.text}</PlacedText>}
+      {(previous?.sources ?? session.answer?.sources)?.map((s) => (
         <View key={s.id}>
           <PlacedText style={styles.text}>{s.text}</PlacedText>
           {s.uri && (
@@ -293,7 +316,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#101826fa',
   },
   form: { flex: 1 },
-  capture: { position: 'absolute', top: 8, width: 298, justifyContent: 'flex-end' },
+  capture: {
+    position: 'absolute',
+    top: 8,
+    width: 298,
+    justifyContent: 'flex-end',
+  },
   nativeForm: { flexGrow: 0, flexShrink: 1 },
   pair: { gap: 4 },
   header: {

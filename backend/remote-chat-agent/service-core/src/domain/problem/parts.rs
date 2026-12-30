@@ -113,6 +113,47 @@ pub fn steps(text: &str) -> Vec<Step> {
     groups
 }
 
+// Reader diagrams deliberately accept the flowchart subset we can safely display.
+fn flowchart(source: &str) -> bool {
+    fn node(text: &str) -> bool {
+        let text = text.trim();
+        let id = text.split('[').next().unwrap_or_default();
+        let suffix = &text[id.len()..];
+        !id.is_empty()
+            && id != "end"
+            && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            && (suffix.is_empty()
+                || suffix
+                    .strip_prefix('[')
+                    .and_then(|label| label.strip_suffix(']'))
+                    .is_some_and(|label| {
+                        !label.is_empty() && !label.contains(['[', ']', '<', '>'])
+                    }))
+    }
+    let mut statements = source
+        .split(['\n', ';'])
+        .map(str::trim)
+        .filter(|l| !l.is_empty());
+    let Some(header) = statements.next() else {
+        return false;
+    };
+    let mut words = header.split_whitespace();
+    if !matches!(words.next(), Some("graph" | "flowchart"))
+        || !matches!(words.next(), Some("LR" | "RL" | "TB" | "TD" | "BT"))
+        || words.next().is_some()
+    {
+        return false;
+    }
+    let mut edge = false;
+    for statement in statements {
+        edge |= statement.contains("-->");
+        if !statement.split("-->").all(node) {
+            return false;
+        }
+    }
+    edge
+}
+
 pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
     let mut invalid = Vec::new();
     for name in SECTIONS {
@@ -120,7 +161,9 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
             if !requires_code && body(text, name).is_none() {
                 continue;
             }
-            if python(text).is_none_or(|v| v.trim().is_empty()) {
+            if python(text)
+                .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v).is_err())
+            {
                 invalid.push("Code");
             }
         } else if heading(text, name).is_none_or(|s| s.is_empty()) {
@@ -129,14 +172,7 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
     }
     if let Some(example) = body(text, "Example") {
         if example.contains("\x60\x60\x60mermaid") || example.contains("~~~mermaid") {
-            let valid = fence(example, "mermaid").is_some_and(|diagram| {
-                let mut lines = diagram.lines().map(str::trim).filter(|l| !l.is_empty());
-                lines
-                    .next()
-                    .is_some_and(|l| l.starts_with("graph ") || l.starts_with("flowchart "))
-                    && lines.next().is_some()
-                    && !diagram.trim_end().ends_with("->")
-            });
+            let valid = fence(example, "mermaid").is_some_and(flowchart);
             if !valid {
                 invalid.push("Example");
             }
@@ -164,6 +200,22 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_a_complete_fence_when_python_is_malformed_then_only_code_needs_repair() {
+        let draft="## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\ndef add(a,b)\n  return a+b\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)";
+        assert_eq!(problems(draft, true), ["Code"]);
+        let corrected = draft.replace("a,b)", "a,b):");
+        assert!(problems(&corrected, true).is_empty());
+    }
+
+    #[test]
+    fn given_mermaid_when_parsing_then_reject_invalid_nodes_and_missing_edges() {
+        assert!(super::flowchart("flowchart LR\nA[start] --> B --> C[end]"));
+        assert!(!super::flowchart("graph XY\nA-->B"));
+        assert!(!super::flowchart("graph TB\nA-->B[end"));
+        assert!(!super::flowchart("graph TD\nA-->-->C"));
+    }
 
     #[test]
     fn given_a_mid_function_prefix_when_it_grows_then_the_offset_counts_utf8_bytes() {

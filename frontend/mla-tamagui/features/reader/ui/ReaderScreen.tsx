@@ -268,7 +268,12 @@ function Workspace({
       : [];
   });
   const explanationItems: RailProps['groups'][number] = [
-    { id: 'ReaderSources', icon: 'image', label: 'Sources', press: () => setPanel('sources') },
+    {
+      id: 'ReaderSources',
+      icon: 'image',
+      label: 'Sources',
+      press: () => setPanel('sources'),
+    },
     {
       id: 'ReaderComments',
       icon: 'message-square',
@@ -408,7 +413,13 @@ function Workspace({
             groups={[
               formatItems,
               [
-                { id: 'ReaderAdd', label: 'Add', icon: 'plus', menu: 'add', press: () => setPanel('add') },
+                {
+                  id: 'ReaderAdd',
+                  label: 'Add',
+                  icon: 'plus',
+                  menu: 'add',
+                  press: () => setPanel('add'),
+                },
                 {
                   id: 'ReaderToggle',
                   label: replies.length
@@ -490,6 +501,7 @@ function Workspace({
       {panel === 'capture' && (
         <Capture
           session={session}
+          pseudo={options.language === 'Pseudocode'}
           mode={mode}
           close={close}
           reset={reset}

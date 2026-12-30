@@ -8,7 +8,14 @@ export type Evidence = {
   uri?: string;
 };
 export type Position = { turn: string; option?: string };
+export type Revision = {
+  id: string;
+  thread: string;
+  text: string;
+  sources: Evidence[];
+};
 export type Turn = ReaderAnswer & {
+  revisions?: Revision[];
   attempt?: string;
   id: string;
   path: string;
@@ -18,8 +25,18 @@ export type Turn = ReaderAnswer & {
   revision: string;
   focusSteps?: readonly string[];
 };
-export type Path = { id: string; parent?: Position; prefix: Position[]; local: string[]; cursor: Position };
-export type Journal = { paths: Path[]; turns: Record<string, Turn>; active: string };
+export type Path = {
+  id: string;
+  parent?: Position;
+  prefix: Position[];
+  local: string[];
+  cursor: Position;
+};
+export type Journal = {
+  paths: Path[];
+  turns: Record<string, Turn>;
+  active: string;
+};
 export const empty: Journal = { paths: [], turns: {}, active: '' };
 export function sequence(path: Path): Position[] {
   return [...path.prefix, ...path.local.map((turn) => ({ turn }))];
@@ -27,9 +44,22 @@ export function sequence(path: Path): Position[] {
 export function solution(book: Journal, pos: Position) {
   const turn = book.turns[pos.turn];
   const option = turn.alternatives?.find((a) => a.id === pos.option);
+  const revisions = turn.revisions?.filter(
+    (r) => r.thread === (option?.id ?? turn.revisions?.find((v) => v.id === turn.revision)?.thread)
+  );
+  const latest = revisions?.at(-1);
   return {
     ...turn,
-    ...(option ? { code: option.code, explanation: option.explanation, focusSteps: option.focusSteps } : {}),
+    revisions,
+    revision: latest?.id ?? turn.revision,
+    sources: latest?.sources ?? turn.sources,
+    ...(option
+      ? {
+          code: option.code,
+          explanation: option.explanation,
+          focusSteps: option.focusSteps,
+        }
+      : {}),
   };
 }
 export function visit(book: Journal, id: string, position?: Position): Journal {
@@ -45,7 +75,12 @@ export function visit(book: Journal, id: string, position?: Position): Journal {
   };
 }
 export function start(book: Journal, turn: Turn): Journal {
-  const path = { id: turn.path, local: [turn.id], prefix: [], cursor: { turn: turn.id } };
+  const path = {
+    id: turn.path,
+    local: [turn.id],
+    prefix: [],
+    cursor: { turn: turn.id },
+  };
   return {
     ...book,
     active: path.id,
@@ -66,7 +101,10 @@ export function append(book: Journal, origin: Origin, turn: Turn): Journal {
   const index = seq.findIndex((x) => x.turn === origin.at.turn);
   if (index < 0) return book;
   const branch = origin.fork || origin.at.option !== seq[index].option;
-  const turns = { ...book.turns, [turn.id]: { ...turn, path: branch ? turn.id : path.id } };
+  const turns = {
+    ...book.turns,
+    [turn.id]: { ...turn, path: branch ? turn.id : path.id },
+  };
   if (branch) {
     const fork: Path = {
       id: turn.id,
@@ -78,7 +116,11 @@ export function append(book: Journal, origin: Origin, turn: Turn): Journal {
     return { ...book, turns, paths: [...book.paths, fork] };
   }
   const local = [...path.local, turn.id].sort((a, b) => turns[a].order - turns[b].order);
-  return { ...book, turns, paths: book.paths.map((p) => (p === path ? { ...p, local } : p)) };
+  return {
+    ...book,
+    turns,
+    paths: book.paths.map((p) => (p === path ? { ...p, local } : p)),
+  };
 }
 export function hasFork(book: Journal, pos: Position) {
   return (

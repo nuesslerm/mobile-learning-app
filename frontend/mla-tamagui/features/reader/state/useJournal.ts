@@ -213,7 +213,11 @@ export function useJournal({
       ].join('\n');
       if (root && current.current.turns[root]?.order === order)
         change(
-          update(current.current, root, { question, problemTitle: task.problemTitle, attempt: task.attempt })
+          update(current.current, root, {
+            question,
+            problemTitle: task.problemTitle,
+            attempt: task.attempt,
+          })
         );
       const improvements = origin?.at.option
         ? []
@@ -298,7 +302,7 @@ export function useJournal({
       setJobs((list) => list.filter((j) => j.id !== id));
     }
   }
-  function submit(inputs: Evidence[], mode: 'new' | 'fork' | 'continue') {
+  function submit(inputs: Evidence[], mode: 'new' | 'fork' | 'continue', pseudo = false) {
     const auth = connection.current;
     if (!auth || !inputs.length) return false;
     const prior = mode === 'new' ? undefined : answer;
@@ -334,7 +338,13 @@ export function useJournal({
       const parent = target?.id ?? prior?.revision;
       const revise = mode === 'continue' && fresh.every((s) => s.kind === 'image');
       void feed.current
-        .submit({ id, parent, mode: !prior ? 'new' : revise ? 'revise' : mode, sources: fresh })
+        .submit({
+          id,
+          parent,
+          pseudo,
+          mode: !prior ? 'new' : revise ? 'revise' : mode,
+          sources: fresh,
+        })
         .catch((error) => {
           Logger.withError(error).warn('reader.capture_failed');
           setMessage('Could not save this capture.');
@@ -366,11 +376,20 @@ export function useJournal({
     const turns = { ...book.turns };
     delete turns[id];
     setFailed((list) => list.filter((item) => item.origin?.at.turn !== id));
-    change({ paths, turns, active: book.active === id ? (previous?.id ?? '') : book.active });
+    change({
+      paths,
+      turns,
+      active: book.active === id ? (previous?.id ?? '') : book.active,
+    });
   }
-  function text(value: string, mode: 'new' | 'fork' | 'continue', kind: 'chat' | 'speech' = 'chat') {
+  function text(
+    value: string,
+    mode: 'new' | 'fork' | 'continue',
+    kind: 'chat' | 'speech' = 'chat',
+    pseudo = false
+  ) {
     const at = serial();
-    if (value.trim()) submit([{ id: 'text-' + at, text: value, kind, at }], mode);
+    if (value.trim()) submit([{ id: 'text-' + at, text: value, kind, at }], mode, pseudo);
   }
   async function paste(kind: 'address' | 'text') {
     setMessage('');
@@ -388,12 +407,12 @@ export function useJournal({
     }
     return '';
   }
-  async function pick(mode: 'new' | 'fork' | 'continue') {
+  async function pick(mode: 'new' | 'fork' | 'continue', pseudo = false) {
     const auth = connection.current;
     if (!auth) return;
     try {
       const inputs = await photos(auth.scope);
-      return connection.current === auth && submit(inputs, mode);
+      return connection.current === auth && submit(inputs, mode, pseudo);
     } catch {
       Logger.warn('reader.photos_failed');
       setMessage('Unable to read photos.');
@@ -420,7 +439,10 @@ export function useJournal({
           append(
             current.current,
             { path: path.id, at: cursor, fork: false },
-            { ...blank(id, at, [...answer.sources, { id, kind: 'chat', text: question, at }]), ...output }
+            {
+              ...blank(id, at, [...answer.sources, { id, kind: 'chat', text: question, at }]),
+              ...output,
+            }
           )
         );
         return true;
@@ -442,6 +464,24 @@ export function useJournal({
     text,
     paste,
     pick,
+    dictate: feed.current
+      ? (uri: string, mode: 'new' | 'fork' | 'continue', pseudo: boolean) => {
+          const at = serial();
+          return submit(
+            [
+              {
+                id: 'voice-' + at,
+                at,
+                kind: 'speech',
+                text: 'Voice question',
+                uri,
+              },
+            ],
+            mode,
+            pseudo
+          );
+        }
+      : undefined,
     share,
     message,
     dismissMessage: () => setMessage(''),

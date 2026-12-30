@@ -20,7 +20,7 @@ function store(key: string, value: unknown) {
 async function prepare(input: Submission) {
   const sources = await Promise.all(
     input.sources.map(async ({ uri, ...source }) => {
-      if (!uri) return source;
+      if (source.kind === 'speech' || !uri) return source;
       const { File } = await import('expo-file-system');
       const bytes = await new File(uri).base64();
       const mime = bytes.startsWith('iVBOR') ? 'png' : bytes.startsWith('UklG') ? 'webp' : 'jpeg';
@@ -70,12 +70,16 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     const folder = new Directory(Paths.document, 'reader', pair.scope);
     folder.create({ intermediates: true, idempotent: true });
     const file = new File(folder, source + '.jpg');
-    if (!file.exists) await file.write(image.slice(image.indexOf(',') + 1), { encoding: 'base64' });
+    if (!file.exists)
+      await file.write(image.slice(image.indexOf(',') + 1), {
+        encoding: 'base64',
+      });
     cached.set(source, file.uri);
     publish(state);
   }
   let request = 0;
   let sending: number | undefined;
+  let transcribing = false;
   let selected: string | undefined;
   const loaded = (writes.get(key) ?? Promise.resolve())
     .then(() => AsyncStorage.getItem(key))
@@ -93,6 +97,16 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     const item = queue[0];
     sending = -1;
     try {
+      const recording = item.sources.find((source) => source.kind === 'speech' && source.uri);
+      if (recording?.uri) {
+        const { File } = await import('expo-file-system');
+        const audio = await new File(recording.uri).base64();
+        if (live && state && current === socket) {
+          transcribing = true;
+          sending = send('speech.transcribe', { audio, format: 'm4a' });
+        }
+        return;
+      }
       const prepared = await prepare(item);
       if (live && current === socket && state) sending = send('problem.capture', prepared);
     } catch (error) {
@@ -122,7 +136,11 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
         const frame = JSON.parse(String(data));
         if (frame.error) {
           warning(frame.error.message || 'RCA could not process this request.');
-          if (frame.id === sending) sending = undefined;
+          if (frame.id === sending) {
+            transcribing = false;
+            sending = undefined;
+          }
+          if (frame.id === subscription) current.close();
           return;
         }
         const file = files.get(frame.id);
@@ -136,10 +154,63 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
           state = snapshot.parse(frame.result);
           attempt = 0;
           publish(state);
-          if (selected) send('problem.select', { id: selected });
+          if (selected) {
+            send('problem.select', { id: selected });
+            selected = undefined;
+          }
           void drain();
         } else if (frame.id !== undefined && frame.id === sending) {
-          queue = queue.slice(1);
+          if (transcribing) {
+            const uri = queue[0].sources.find((s) => s.kind === 'speech')?.uri;
+            const text = frame.result?.text;
+            transcribing = false;
+            sending = undefined;
+            if (typeof text !== 'string' || !text.trim()) {
+              warning('No speech detected. Record a new question.');
+              const silent = queue[0];
+              queue = queue
+                .slice(1)
+                .map((item) =>
+                  item.parent === silent.id ? { ...item, parent: silent.parent, mode: silent.mode } : item
+                );
+            } else {
+              queue = [
+                {
+                  ...queue[0],
+                  sources: queue[0].sources.map((source) =>
+                    source.kind === 'speech'
+                      ? {
+                          id: source.id,
+                          kind: source.kind,
+                          at: source.at,
+                          text: text.trim(),
+                        }
+                      : source
+                  ),
+                },
+                ...queue.slice(1),
+              ];
+            }
+            void store(key, queue)
+              .then(async () => {
+                void drain();
+                if (uri) {
+                  const { File } = await import('expo-file-system');
+                  const file = new File(uri);
+                  if (file.exists) file.delete();
+                }
+              })
+              .catch((error) => Logger.withError(error).warn('reader.transcript_failed'));
+            return;
+          }
+          const submitted = queue[0];
+          queue = queue
+            .slice(1)
+            .map((item) =>
+              item.parent === submitted.id && frame.result.id !== submitted.id
+                ? { ...item, parent: frame.result.id }
+                : item
+            );
           sending = undefined;
           void store(key, queue)
             .then(drain)
@@ -159,6 +230,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     current.onclose = () => {
       if (!live || socket !== current) return;
       files.clear();
+      transcribing = false;
       state = undefined;
       sending = undefined;
       timer = setTimeout(connect, Math.min(15000, 500 * 2 ** attempt++));
@@ -177,6 +249,18 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     async submit(input) {
       await loaded;
       if (!queue.some((item) => item.id === input.id)) {
+        const recording = input.sources.find((source) => source.kind === 'speech');
+        if (recording?.uri) {
+          const { File, Paths, Directory } = await import('expo-file-system');
+          const folder = new Directory(Paths.document, 'reader', pair.scope);
+          folder.create({ intermediates: true, idempotent: true });
+          const target = new File(folder, recording.id + '.m4a');
+          await new File(recording.uri).move(target);
+          input = {
+            ...input,
+            sources: input.sources.map((s) => (s === recording ? { ...s, uri: target.uri } : s)),
+          };
+        }
         queue = [...queue, input];
         await store(key, queue);
       }

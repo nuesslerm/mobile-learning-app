@@ -75,6 +75,14 @@ fn deliver(
     if state["origin"] != config.url {
         return Err("Use a separate capture directory for each RCA endpoint".into());
     }
+    let captured = file
+        .map(|file| {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(|e| e.to_string())?;
+            screenshot(file).map(|image| (now, image))
+        })
+        .transpose()?;
     let mut client = Client::connect(config.clone()).ok();
     let mut queue = state["queue"]
         .as_array()
@@ -82,17 +90,19 @@ fn deliver(
         .ok_or("Invalid capture queue")?;
     if queue.is_empty() {
         if let Some(session) = client.as_mut() {
-            let status = session
-                .call(DESTINATION, json!({}))
-                .map_err(|e| e.to_string())?;
-            state["selected"] = status["selected"].clone();
+            match session.call(DESTINATION, json!({})) {
+                Ok(status) => state["selected"] = status["selected"].clone(),
+                Err(error)
+                    if matches!(error.code.as_str(), "TIMEOUT" | "DISCONNECTED" | "CONNECT") =>
+                {
+                    client = None
+                }
+                Err(error) => return Err(error.to_string()),
+            }
         }
     }
     let mut accepted = Value::Null;
-    if let Some(file) = file {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|e| e.to_string())?;
+    if let Some((now, image)) = captured {
         let seq = state["sequence"].as_u64().unwrap_or_default() + 1;
         let id = format!("desktop-{}-{seq}", now.as_nanos());
         let parent = if new {
@@ -101,7 +111,6 @@ fn deliver(
             target.or_else(|| state["selected"].as_str())
         };
         let mode = if parent.is_some() { "revise" } else { "new" };
-        let image = screenshot(file)?;
         queue.push(json!({"id":id,"mode":mode,"parent":parent,"sources":[{"kind":"image","id":id,"at":now.as_millis() as u64,"text":format!("Screenshot {seq}"),"image":image}]}));
         state["sequence"] = json!(seq);
         state["queue"] = json!(queue);
@@ -117,8 +126,15 @@ fn deliver(
                     if state["selected"] == item["id"] {
                         state["selected"] = receipt["id"].clone();
                     }
+                    let submitted = queue.remove(0);
+                    if receipt["id"] != submitted["id"] {
+                        for pending in &mut queue {
+                            if pending["parent"] == submitted["id"] {
+                                pending["parent"] = receipt["id"].clone();
+                            }
+                        }
+                    }
                     accepted = receipt;
-                    queue.remove(0);
                     state["queue"] = json!(queue);
                     persist(path, &state)?;
                 }

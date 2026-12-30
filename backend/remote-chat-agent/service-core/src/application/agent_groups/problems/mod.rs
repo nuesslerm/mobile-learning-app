@@ -40,12 +40,25 @@ struct Library {
     seq: u64,
 }
 
+impl Library {
+    fn tip(&self, thread: &str) -> Option<&Answer> {
+        let mut path = self
+            .answers
+            .iter()
+            .rev()
+            .filter(|a| a.thread == thread && a.status != "unavailable");
+        let question = path.clone().find(|a| a.previous.is_none())?;
+        path.find(|a| a.question == question.question)
+    }
+}
+
 pub struct Problems {
     engine: Arc<dyn ThreadEngine>,
     store: Arc<dyn StateStore>,
     library: Mutex<Library>,
     events: broadcast::Sender<Arc<Event>>,
     models: Models,
+    steering: generation::Steering,
     workspace: String,
 }
 
@@ -73,6 +86,7 @@ impl Problems {
             models,
             workspace,
             library: Mutex::new(library),
+            steering: generation::Steering::default(),
             events: broadcast::channel(512).0,
         }))
     }
@@ -165,6 +179,15 @@ impl Problems {
     }
 
     fn act(self: &Arc<Self>, action: &str, p: &Value) -> Result<Value, String> {
+        self.apply_action(action, p, None)
+    }
+
+    fn apply_action(
+        self: &Arc<Self>,
+        action: &str,
+        p: &Value,
+        already: Option<&str>,
+    ) -> Result<Value, String> {
         let id = p["id"].as_str().ok_or("missing id")?;
         let mut library = self.lock();
         let index = library
@@ -185,6 +208,9 @@ impl Problems {
                     .ok_or_else(|| "missing source".into());
             }
             "problem.select" => {
+                if target.archived {
+                    return Err("archived problem".into());
+                }
                 library.selected = Some(id.into());
                 for answer in &mut library.answers {
                     if answer.question == target.question {
@@ -199,6 +225,9 @@ impl Problems {
                 );
             }
             "problem.retry" => {
+                if target.archived {
+                    return Err("archived problem".into());
+                }
                 if target.status != "failed" && target.status != "interrupted" {
                     return Err("not retryable".into());
                 }
@@ -208,7 +237,7 @@ impl Problems {
                 let entry = answer.clone();
                 self.save(&library)?;
                 self.notify(&mut library, "problem.answer", json!({"answer":entry}));
-                self.schedule(&library, entry, false, (self.models.now)());
+                self.schedule(&library, entry, false, false, (self.models.now)());
             }
             "problem.archive" | "problem.delete" => {
                 let delete = action == "problem.delete";
@@ -227,6 +256,9 @@ impl Problems {
                     threads.insert(a.thread.clone());
                 }
                 for thread in threads {
+                    if already == Some(thread.as_str()) {
+                        continue;
+                    }
                     let command = if delete {
                         Command::Delete {
                             only_if_unused: false,
@@ -313,14 +345,7 @@ impl Group for ChatThreads {
                 Ok(p) => p,
                 Err(e) => return e.response(call.id),
             };
-            let parent = self
-                .1
-                .lock()
-                .answers
-                .iter()
-                .rev()
-                .find(|a| a.thread == p.thread)
-                .cloned();
+            let parent = self.1.lock().tip(&p.thread).cloned();
             if let Some(parent) = parent {
                 if p.attachments.is_some_and(|ids| !ids.is_empty())
                     || !p.workspace_attachment_paths.is_empty()
@@ -347,6 +372,7 @@ impl Group for ChatThreads {
                         mode: Mode::Continue,
                         parent: Some(parent.id),
                         pseudo: false,
+                        steer: false,
                     }),
                 );
             }
@@ -357,3 +383,60 @@ impl Group for ChatThreads {
 
 #[cfg(test)]
 mod tests;
+pub struct ChatLifecycle(
+    pub Arc<rca_group_agent::AgentLifecycleGroup>,
+    pub Arc<Problems>,
+);
+
+#[async_trait]
+impl Group for ChatLifecycle {
+    fn name(&self) -> GroupName {
+        self.0.name()
+    }
+    fn methods(&self) -> &[Served] {
+        self.0.methods()
+    }
+    async fn handle(&self, call: Call<'_>) -> Response {
+        use agent_api_agent::lifecycle::{THREAD_ARCHIVE, THREAD_DELETE};
+        if call.method != THREAD_ARCHIVE && call.method != THREAD_DELETE {
+            return self.0.handle(call).await;
+        }
+        let thread = call.params["thread"].as_str().unwrap_or_default();
+        let target = self
+            .1
+            .lock()
+            .answers
+            .iter()
+            .find(|a| a.thread == thread)
+            .map(|a| a.id.clone());
+        let Some(id) = target else {
+            return self.0.handle(call).await;
+        };
+        let delete = call.method == THREAD_DELETE;
+        let archived = call.params["archived"].as_bool().unwrap_or(true);
+        let already = thread.to_owned();
+        let reply = self.0.handle(call).await;
+        if let Response::Result {
+            id: request_id,
+            result,
+        } = &reply
+        {
+            if delete && result["deleted"] != true {
+                return reply;
+            }
+            let action = if delete {
+                "problem.delete"
+            } else {
+                "problem.archive"
+            };
+            if let Err(error) = self.1.apply_action(
+                action,
+                &json!({"id":id,"archived":archived}),
+                Some(&already),
+            ) {
+                return response(request_id.clone(), Err(error));
+            }
+        }
+        reply
+    }
+}
