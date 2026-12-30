@@ -316,10 +316,10 @@ pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static st
         };
         return ("setup", sub);
     }
-    if combined.contains("pnpm install") || combined.contains("install-test-deps") || combined.contains("playwright") && combined.contains("install") || combined.contains("install-ffmpeg") {
+    if combined.contains("pnpm install") || combined.contains("install-test-deps") || combined.contains("playwright") && combined.contains("install") || combined.contains("actions/chromium") || combined.contains("install-ffmpeg") {
         let sub = if combined.contains("pnpm install") {
             "pnpm-install"
-        } else if combined.contains("playwright") {
+        } else if combined.contains("playwright") || combined.contains("actions/chromium") {
             "playwright-install"
         } else if combined.contains("install-test-deps") {
             "install-test-deps"

@@ -11,7 +11,7 @@ use wf_run::{Deployment, Engine, Request};
 const SPEC: Spec = Spec { values: &["sha"], positional: Positional::Any, ..Spec::NONE };
 
 fn answer(p: &Parsed) -> Result<Value, String> {
-    if std::env::var_os("GITHUB_ACTIONS").is_some() {
+    if std::env::var("GITHUB_ACTIONS").is_ok_and(|v| v == "true") {
         return Err("the deployed services cannot be reached from hosted CI: run it by hand".into());
     }
     let (root, sha) = (repo(), p.val("sha").map_or_else(head_sha, str::to_string));

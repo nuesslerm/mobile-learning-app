@@ -40,18 +40,24 @@ describe('what a cached target leaves behind', () => {
     }
   });
 
-  it("Given wf's table of separate binaries, When they are built for a machine or a deploy, Then each has one owner that restores exactly its file", () => {
-    const binaries = [...new Set([...Object.values<string>(readJson('clis/wf/src/infrastructure/external-binaries.json')), 'wf'])];
-    const crates = binaries.map((binary) => `crate-${binary}`).sort();
+  it("Given wf's table of separate binaries, When they are built for a machine, and wf alone for CI, Then each has one owner that restores exactly its file", () => {
+    const every = [...new Set([...Object.values<string>(readJson('clis/wf/src/infrastructure/external-binaries.json')), 'wf'])];
 
-    for (const [name, dir] of [['cargo-build-deploy', '.agents/tmp/deploy-bins'], ['cargo-build-release', 'clis/target/release']]) {
-      expect(owners(name), name).toEqual(crates);
+    for (const [name, dir, binaries] of [['cargo-build-deploy', '.agents/tmp/deploy-bins', ['wf']], ['cargo-build-release', 'clis/target/release', every]] as const) {
+      expect(owners(name), name).toEqual(binaries.map((binary) => `crate-${binary}`).sort());
       for (const binary of binaries) {
         const build = target(`crate-${binary}:${name}`);
         expect(build?.outputs).toEqual([`{workspaceRoot}/${dir}/${binary}`]);
         expect(build?.command).toContain(`-p ${binary} --bin ${binary} `);
       }
     }
+  });
+
+  it('Given the tests that drive the pinned Orca source, When a job installs their tools, Then each of them gets that source', () => {
+    const drivers = readersInRepository('tooling/mimic-drivers/src/adapters/orca-lib/pin.ts').filter((id) => /^crate-orca-serve:(cargo-integration|replay-)/.test(id));
+
+    expect(drivers.length).toBeGreaterThan(5);
+    expect(drivers.filter((id) => !target(id)?.metadata.tools?.includes('references'))).toEqual([]);
   });
 
   it('Given every cached target, When it does more than pass or fail, Then it declares the files it writes', () => {

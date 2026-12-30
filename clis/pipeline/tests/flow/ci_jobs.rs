@@ -90,12 +90,12 @@ fn given_a_job_of_the_plan_when_it_runs_then_its_targets_and_their_tests_are_row
     let unit = |id: &str, suite: &str, outcome: &str, ms: i64| json!({"job": "tests 1/2", "stage": suite, "unit": id, "outcome": outcome, "ms": ms});
     assert_eq!(units, [unit("app:flow", "flow", "failed", 5), unit("app:typecheck", "typecheck", "ran", 2000), unit("lib:unit", "unit", "hit", 0)]);
 
-    // And the test that failed, the one after a second's wait and the one that says its own time are rows; the quick one is not
+    // And the test that failed, the one that took a second and the one that says its own time are rows; the quick one is not
     let tests = rows(&local, "SELECT STAGE, UNIT, SUITE, TEST, MS, OUTCOME, BASIS FROM CI_TEST ORDER BY TEST");
     assert_eq!(tests.iter().map(|t| t["test"].as_str().unwrap()).collect::<Vec<_>>(), ["suite::broken", "suite::reported", "suite::waited"], "{tests:?}");
     assert!(tests.iter().all(|t| t["stage"] == "flow" && t["unit"] == "app:flow" && t["suite"] == "flow"), "{tests:?}");
     assert_eq!((&tests[0]["outcome"], &tests[1]["ms"], &tests[1]["basis"]), (&json!("failed"), &json!(12500), &json!("reported")));
-    assert!(tests[2]["ms"].as_i64().unwrap() >= 950, "{tests:?}");
+    assert_eq!(tests[2]["basis"], "gap", "{tests:?}");
 
     // And the metrics source got the time of the target over 2 s and of the test over 10 s
     let seen = gauges(&source.requests());
@@ -156,10 +156,9 @@ writeFileSync('.agents/tmp/deployment-probes/orca-serve', '#!/bin/sh\necho "$WF_
 "#);
     let sha = w.git(&["rev-parse", "HEAD"]);
     let verify = |env: &[(&str, &str)]| {
-        let mut all = vec![("GITHUB_ACTIONS", None), ("PROBE_LOG", Some(w.path("probe.log")))];
-        all.extend(env.iter().map(|(k, v)| (*k, Some(v.to_string()))));
-        let set: Vec<(&str, String)> = all.into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
-        w.wf(&["test", "deployed"], &set)
+        let mut all = vec![("GITHUB_ACTIONS", String::new()), ("PROBE_LOG", w.path("probe.log"))];
+        all.extend(env.iter().map(|(k, v)| (*k, v.to_string())));
+        w.wf(&["test", "deployed"], &all)
     };
     // When it runs, Then the test is told the commit its service should run
     let passed = verify(&[]);

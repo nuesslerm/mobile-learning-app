@@ -187,7 +187,7 @@ pub(crate) fn classify(step: &str) -> Category {
         Category::Setup
     } else if has(&["-cache", "cache restore", "cache save", "restore cache", "save cache", "actions/cache"]) {
         Category::Cache
-    } else if has(&["install-test-deps", "install-wf", "install wf"]) || word(&["install", "pnpm", "bun", "apt", "playwright"]) {
+    } else if has(&["install-test-deps", "install-wf", "install wf", "actions/chromium"]) || word(&["install", "pnpm", "bun", "apt", "playwright"]) {
         Category::Install
     } else if ["how many", "which ", "the test plan", "point ", "hand ", "publish", "upload", "download"].iter().any(|p| n.starts_with(p)) {
         Category::Other
@@ -453,6 +453,8 @@ mod tests {
             ("Set up job", Category::Setup),
             ("Run ./.github/actions/setup-job", Category::Setup),
             ("Run ./.github/actions/install-test-deps", Category::Install),
+            ("Run ./.github/actions/chromium", Category::Install),
+            ("Run ./.github/actions/await-artifact", Category::Other),
             ("Run pnpm install --frozen-lockfile", Category::Install),
             ("Install wf", Category::Install),
             ("Run ./.github/actions/install-wf", Category::Install),

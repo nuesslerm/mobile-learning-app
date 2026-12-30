@@ -4,7 +4,7 @@ description: >-
 inputs:
   tools:
     description: >-
-      A JSON list of their names, as a target's `tools` declares them: playwright (Chromium), ffmpeg, restic-sqlite, opencode, java, rust (the toolchain
+      A JSON list of their names, as a target's `tools` declares them: playwright (Chromium, which the caller may have started with the chromium action), ffmpeg, restic-sqlite, opencode, java, rust (the toolchain
       on PATH) and references (references/orca and references/t3code, shallow)
     required: true
 runs:
@@ -75,21 +75,10 @@ runs:
       with:
         path: .git/modules/references
         key: ${{ steps.refs-key.outputs.key }}
-    - uses: ./.github/actions/playwright-cache
-      id: playwright-cache
+    - uses: ./.github/actions/chromium
       if: ${{ contains(fromJSON(inputs.tools), 'playwright') }}
       with:
-        mode: restore
-    - name: Chromium for Playwright
-      if: ${{ contains(fromJSON(inputs.tools), 'playwright') }}
-      shell: bash
-      env:
-        PLAYWRIGHT_INSTALL_MODE: ${{ steps.playwright-cache.outputs.install-mode }}
-      run: bash .github/actions/playwright-cache/install.sh "$PLAYWRIGHT_INSTALL_MODE"
-    - uses: ./.github/actions/playwright-cache
-      if: ${{ contains(fromJSON(inputs.tools), 'playwright') && success() }}
-      with:
-        mode: save
+        mode: join
     # The pinned static build (see install-ffmpeg); apt stays the fallback when it is unavailable.
     - uses: ./.github/actions/install-ffmpeg
       if: ${{ contains(fromJSON(inputs.tools), 'ffmpeg') }}

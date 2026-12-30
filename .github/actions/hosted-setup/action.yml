@@ -15,6 +15,9 @@ inputs:
   clis-run-id:
     description: Run that uploaded the CLI artifact, when it was built in a separate workflow
     default: ""
+  await-clis:
+    description: Started beside the job that builds the CLI artifact, so everything else is installed first and the artifact is waited for
+    default: "false"
   keep-android:
     description: Keep the Android SDK the hosted image carries (the Android e2e job boots its emulator from it)
     default: "false"
@@ -39,26 +42,6 @@ runs:
       with:
         bun-version: 1.4.5
     - uses: ./.github/actions/install-bws
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-      with:
-        name: ${{ inputs.clis-artifact }}
-        path: ${{ runner.temp }}/clis-bin
-        run-id: ${{ inputs.clis-run-id || github.run_id }}
-        github-token: ${{ inputs.clis-run-id != '' && github.token || '' }}
-    - name: wf and its sibling binaries on PATH
-      shell: bash
-      run: |
-        chmod +x "$RUNNER_TEMP"/clis-bin/*
-        echo "$RUNNER_TEMP/clis-bin" >> "$GITHUB_PATH"
-        if [ -f "$RUNNER_TEMP/clis-bin/cache-usage.json" ]; then
-          echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"
-        fi
-    - name: Update the live comment on the pull request
-      if: ${{ inputs.job != 'report' }}
-      shell: bash
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-      run: PATH="$RUNNER_TEMP/clis-bin:$PATH" wf ci live >/dev/null 2>&1 || true
     - uses: ./.github/actions/package-cache
       if: ${{ inputs.install == 'true' }}
       with:
@@ -68,10 +51,12 @@ runs:
       shell: bash
       env:
         INSTALL_WORKSPACE: ${{ inputs.install }}
+        # the setup job checked this lockfile against the supply-chain policies before it uploaded wf; the check takes 10 s
+        LOCKFILE_CHECKED: ${{ inputs.await-clis != 'true' && inputs.clis-run-id == '' }}
       run: |
         if [ "$INSTALL_WORKSPACE" = true ]; then
           log="$RUNNER_TEMP/hosted-pnpm-install.log"
-          pnpm install --frozen-lockfile --prefer-offline > "$log" 2>&1 &
+          pnpm install --frozen-lockfile --prefer-offline "--config.trustLockfile=$LOCKFILE_CHECKED" > "$log" 2>&1 &
           install_pid=$!
           trap 'kill "$install_pid" 2>/dev/null || true' EXIT
         fi
@@ -84,3 +69,29 @@ runs:
           cat "$log"
           exit "$status"
         fi
+    - uses: ./.github/actions/await-artifact
+      if: ${{ inputs.await-clis == 'true' }}
+      with:
+        name: ${{ inputs.clis-artifact }}
+        from: setup
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: ${{ inputs.clis-artifact }}
+        path: ${{ runner.temp }}/clis-bin
+        run-id: ${{ inputs.clis-run-id || github.run_id }}
+        github-token: ${{ inputs.clis-run-id != '' && github.token || '' }}
+    - name: wf on PATH
+      shell: bash
+      run: |
+        chmod +x "$RUNNER_TEMP"/clis-bin/*
+        echo "$RUNNER_TEMP/clis-bin" >> "$GITHUB_PATH"
+        if [ -f "$RUNNER_TEMP/clis-bin/cache-usage.json" ]; then
+          echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"
+        fi
+    # beside the job's next steps: it takes 5 s and nothing waits for it
+    - name: Update the live comment on the pull request
+      if: ${{ inputs.job != 'report' }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: env -u RUNNER_TRACKING_ID setsid nohup "$RUNNER_TEMP/clis-bin/wf" ci live > /dev/null 2>&1 &

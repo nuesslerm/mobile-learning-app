@@ -25,7 +25,7 @@ inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "../../docs/
 # (tests/integration/mimic_x2.rs), whose run record carries the clean diff `wf mimic coverage` counts a mimic-backed row for. The Orca oracle
 # (tests/integration/mimic_x6.rs) runs the `orca` driver of tooling/mimic-drivers under Node against orca-serve and a scripted host double, over cassettes/.
 [package.metadata.integration]
-tools = ["playwright"]
+tools = ["playwright", "references"]
 uses = ["rca-service", "rca-exec", "wf-mimic", "mimic-core"]
 inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "map-mobile/fixtures/orca-mobile-bundle/**", "map-mobile/examples/**", "cassettes/**", "../../tooling/mimic-drivers/src/**", "../../tooling/orca-conformance/orca-pin.json", "../../tooling/mimic-drivers/package.json", "../../pnpm-lock.yaml"]
 
@@ -33,6 +33,7 @@ inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "map-mobile/
 # `[package.metadata.integration.replay]`, and the build graph makes one target of each, `replay-<crate>`, instead of one replay of everything.
 [package.metadata.integration.replay]
 sets = ["orca-v1.4.259-recorded", "orca-v1.4.259-crawl"]
+tools = ["references"]
 
 [features]
 testing = ["orca-core/testing", "orca-crypto/testing", "orca-map-mobile/testing"]

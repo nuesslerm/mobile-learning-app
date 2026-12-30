@@ -82,17 +82,18 @@ jobs:
           prepare-artifact: 'true'
           pin-costs: 'true'
           bws-token: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
-      - name: Enforce build cache policy
-        run: wf check --build-cache
-      - name: The targets without an earlier pass, grouped into jobs
-        id: plan
-        run: wf ci plan jobs --sha "$GITHUB_SHA" --plan-file "$RUNNER_TEMP/plan.json" --github-output
+      # before planning: the jobs of the builds are waiting for it
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: clis
           path: ${{ runner.temp }}/clis-bin
           retention-days: 1
           if-no-files-found: error
+      - name: Enforce build cache policy
+        run: wf check --build-cache
+      - name: The targets without an earlier pass, grouped into jobs
+        id: plan
+        run: wf ci plan jobs --sha "$GITHUB_SHA" --plan-file "$RUNNER_TEMP/plan.json" --github-output
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-plan
@@ -131,6 +132,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           clean: false
+      - uses: ./.github/actions/chromium
+        if: contains(matrix.tools, 'playwright')
+        with:
+          mode: start
       - uses: ./.github/actions/setup-job
         with:
           job: tests-${{ strategy.job-index }}
@@ -156,10 +161,9 @@ jobs:
           mode: upload
           job: tests-${{ strategy.job-index }}
 
+  # beside setup, whether or not a browser test turns out to need it: with unchanged sources it is a replay
   web-export:
     name: Expo deploy · web export
-    needs: setup
-    if: needs.setup.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -172,6 +176,7 @@ jobs:
       - uses: ./.github/actions/setup-job
         with:
           job: web-export
+          await-clis: 'true'
       - name: Configure shared build cache
         uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
@@ -204,7 +209,7 @@ jobs:
 
   browser:
     name: ${{ matrix.job || 'browser' }}
-    needs: [setup, web-export]
+    needs: setup
     if: needs.setup.outputs.browser == 'true'
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
@@ -223,10 +228,9 @@ jobs:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
 
+  # beside setup; it publishes only when the plan has an Android test
   eas-android:
     name: Expo deploy · EAS Update
-    needs: setup
-    if: needs.setup.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -239,13 +243,26 @@ jobs:
       - uses: ./.github/actions/setup-job
         with:
           job: eas-android
+          await-clis: 'true'
       - name: Configure shared build cache
         uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+      - uses: ./.github/actions/await-artifact
+        with:
+          name: test-plan
+          from: setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}
+      - name: Whether an Android test is planned
+        id: planned
+        run: echo "android=$(jq 'any(.jobs[]; .group == "android")' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
       - name: Publish the EAS Update the Android e2e tests load
+        if: steps.planned.outputs.android == 'true'
         env:
           WF_NATIVE_UPDATE_BRANCH: e2e
           EXPO_PUBLIC_DEVICE_LAB: '1'
@@ -258,6 +275,7 @@ jobs:
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps
         run: wf cache nx -- wf ship eas --platform android --branch e2e --pointer --message "$(git log -1 --format=%s "$GITHUB_SHA")"
       - name: Hand the EAS pointers to the e2e jobs
+        if: steps.planned.outputs.android == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: eas-pointer
@@ -272,7 +290,7 @@ jobs:
 
   android:
     name: ${{ matrix.job || 'android' }}
-    needs: [setup, eas-android]
+    needs: setup
     if: needs.setup.outputs.android == 'true'
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
@@ -287,7 +305,7 @@ jobs:
       job: ${{ matrix.job }}
       index: ${{ strategy.job-index }}
       sha: ${{ github.sha }}
-      eas_update: ${{ needs.eas-android.result }}
+      eas_pointer_artifact: eas-pointer
       update_branch: e2e
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}

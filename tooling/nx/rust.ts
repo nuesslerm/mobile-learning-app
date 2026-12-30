@@ -28,6 +28,7 @@ interface RustTask {
 type IntegrationGroups = Record<string, { filter: string; files: string[] }>;
 interface Replay {
   sets?: string[];
+  tools?: string[];
   rows?: string[];
   slices?: number;
   [feature: string]: unknown;
@@ -77,7 +78,7 @@ interface Crate {
   tools: Partial<Record<Suite, string[]>>;
   flow: { inputs: string[]; uses: string[] };
   integration: { inputs: string[]; uses: string[]; sources: string[]; groups: IntegrationGroups };
-  replay: { sets: string[]; features: Feature[] };
+  replay: { sets: string[]; tools: string[]; features: Feature[] };
 }
 type Suite = 'unit' | 'flow' | 'integration' | 'e2e';
 type Tests = 'flow' | 'integration' | 'e2e' | false;
@@ -168,7 +169,7 @@ function replayOf(replay: Replay): Crate['replay'] {
         return { name, rows: table.rows ?? [], files: table.files ?? [], slices: table.slices ?? 1 };
       }),
   ];
-  return { sets: replay.sets ?? [], features };
+  return { sets: replay.sets ?? [], tools: replay.tools ?? [], features };
 }
 
 // the pnpm package a directory sits in, if any
@@ -454,8 +455,8 @@ const withSuites = (c: Crate, targets: Record<string, RustTask | undefined>): Re
     Object.entries(targets).map(([name, task]) => {
       const suite = SUITES.find(([pattern]) => pattern.test(name))?.[1];
       if (!task || !suite) return [name, task];
-      // a replay reads recordings alone, so it needs none of what the suite's own tests start
-      const tools = suite === 'lint' || name.startsWith('replay-') ? [] : (c.tools[suite] ?? []);
+      // a replay reads recordings, so it names what its driver needs apart from what the suite's own tests start
+      const tools = name.startsWith('replay-') ? c.replay.tools : suite === 'lint' ? [] : (c.tools[suite] ?? []);
       const alone = suite === 'integration' || suite === 'e2e' ? { parallelism: false as const } : {};
       return [name, { ...task, ...alone, metadata: { ...task.metadata, suite, tools: ['rust', ...tools] } }];
     })
@@ -825,7 +826,8 @@ export const createNodes: CreateNodes = [
             outputs: [`{workspaceRoot}/clis/target/release/${c.name}`],
             metadata: { job: 'wf-build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] },
           };
-          buildNative[DEPLOY_BUILD] = artifact(DEPLOY_BINS, `$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}`, [
+          // the binaries beside wf run on a developer's machine or in an image of their own; CI runs wf alone
+          if (c.name === 'wf') buildNative[DEPLOY_BUILD] = artifact(DEPLOY_BINS, `$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}`, [
             'test -n "$WF_CLI_DEPLOY_TARGET" && test -n "$CARGO_TARGET_DIR"',
             'build_sha=$(git rev-parse HEAD)',
             'started=$(date +%s%3N)',

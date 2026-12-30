@@ -1,0 +1,28 @@
+name: Await an artifact
+description: >-
+  Waits until another job of this run has uploaded an artifact. A job that needs another job's build starts beside it, prepares its machine meanwhile
+  and waits here, instead of starting (`needs:`) once the build is done.
+inputs:
+  name:
+    description: The artifact
+    required: true
+  from:
+    description: The name of the job that uploads it
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Wait for the artifact
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT: ${{ inputs.name }}
+        FROM: ${{ inputs.from }}
+      run: |
+        source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+        run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        uploaded() { gh api "$run/artifacts?name=$ARTIFACT" --jq .total_count | grep -qx '[1-9][0-9]*'; }
+        ended() { gh api --paginate "$run/jobs?per_page=100" --jq '.jobs[] | select(.name == env.FROM) | .status' | grep -qx completed; }
+        settled() { uploaded || ended; }
+        waits_until "the artifact $ARTIFACT of the job $FROM" --within 25m --every 5s -- settled
+        uploaded || { echo "::error::the job $FROM ended without the artifact $ARTIFACT"; exit 1; }
