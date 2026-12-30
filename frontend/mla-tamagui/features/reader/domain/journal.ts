@@ -11,6 +11,7 @@ export type Position = { turn: string; option?: string };
 export type Revision = {
   id: string;
   thread: string;
+  steps?: { id: string; start: number; end: number; emphasis: number[] }[];
   text: string;
   sources: Evidence[];
 };
@@ -36,6 +37,7 @@ export type Journal = {
   paths: Path[];
   turns: Record<string, Turn>;
   active: string;
+  held?: Record<string, string>;
 };
 export const empty: Journal = { paths: [], turns: {}, active: '' };
 export function sequence(path: Path): Position[] {

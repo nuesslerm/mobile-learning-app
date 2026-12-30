@@ -1,4 +1,11 @@
-import { project, destination, type Snapshot, type ProblemFeed } from '../domain/problems';
+import {
+  project,
+  readingKey,
+  readingVersion,
+  destination,
+  type Snapshot,
+  type ProblemFeed,
+} from '../domain/problems';
 import { readerDiscussion } from '@lib/app-platform';
 import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
@@ -8,7 +15,6 @@ import {
   amend,
   append,
   empty,
-  solution,
   start,
   update,
   visit,
@@ -66,7 +72,8 @@ export function useJournal({
   const disposers = useRef(new Set<() => void>());
   const path = book.paths.find((p) => p.id === book.active);
   const cursor = path?.cursor;
-  const answer = cursor ? solution(book, cursor) : undefined;
+  const view = cursor ? readingVersion(book, cursor) : undefined;
+  const answer = view?.answer;
   const currentProblem = remote.current?.answers.find((a) => a.id === answer?.revision)?.problem;
   const relevant = (job: Job) => !job.problem || job.problem === currentProblem;
   function change(next: Journal) {
@@ -74,12 +81,26 @@ export function useJournal({
     setBook(next);
     if (connection.current) save(connection.current, next);
   }
+  function holdRevision() {
+    if (!cursor || !answer?.revisions?.length || !remote.current) return;
+    const key = readingKey(cursor);
+    const latest = current.current;
+    if (latest.held?.[key] === answer.revision) return;
+    change({ ...latest, held: { ...latest.held, [key]: answer.revision } });
+  }
+  function showUpdate() {
+    if (!cursor || !view?.update) return;
+    const held = { ...current.current.held };
+    delete held[readingKey(cursor)];
+    change({ ...current.current, held });
+    feed.current?.select(view.update);
+  }
   function select(id: string, position?: Origin['at']) {
     const next = visit(current.current, id, position);
     change(next);
     const at = next.paths.find((p) => p.id === id)?.cursor;
     if (!at || !remote.current) return;
-    const target = destination(remote.current, next.turns[at.turn], at.option);
+    const target = destination(remote.current, readingVersion(next, at).answer, at.option);
     if (target) feed.current?.select(target.id);
   }
   function follow(pair: Connection) {
@@ -464,6 +485,8 @@ export function useJournal({
     path,
     cursor,
     answer,
+    holdRevision,
+    showUpdate: view?.update ? showUpdate : undefined,
     select,
     demo,
     nextDemo,

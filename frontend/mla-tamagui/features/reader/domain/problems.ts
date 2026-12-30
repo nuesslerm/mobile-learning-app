@@ -1,5 +1,16 @@
 import { z } from 'zod';
-import { append, empty, start, update, sequence, type Evidence, type Journal, type Turn } from './journal';
+import {
+  append,
+  empty,
+  start,
+  update,
+  sequence,
+  solution,
+  type Position,
+  type Evidence,
+  type Journal,
+  type Turn,
+} from './journal';
 
 const source = z.object({
   id: z.string(),
@@ -184,7 +195,7 @@ export function parseStream(text: string) {
   return { question: value('question'), code, explanation };
 }
 
-function sections(answer: RemoteAnswer, code: ReturnType<typeof parseStream>['code']) {
+function sections(answer: Pick<RemoteAnswer, 'steps'>, code: ReturnType<typeof parseStream>['code']) {
   const block = code?.[0];
   const steps = answer.steps;
   if (!block || !steps?.length) return code;
@@ -210,7 +221,7 @@ function sections(answer: RemoteAnswer, code: ReturnType<typeof parseStream>['co
 
 export function destination(state: Snapshot, turn: Turn, option?: string) {
   const base = state.answers.find((a) => a.id === turn.revision);
-  if (!option) return base;
+  if (!option || base?.thread === option) return base;
   return (
     state.answers.findLast((a) => a.question === turn.id && a.thread === option && a.status === 'complete') ??
     base
@@ -246,7 +257,10 @@ export function project(state: Snapshot, local: Journal): Journal {
       (prior && previous && prior.thread !== bases.get(prior.question)
         ? previous.alternatives?.find((o) => o.id === prior.thread)?.code
         : previous?.code);
-    const revisions = [...(old?.revisions ?? []), { id: a.id, thread: a.thread, text: a.text, sources }];
+    const revisions = [
+      ...(old?.revisions ?? []),
+      { id: a.id, thread: a.thread, text: a.text, steps: a.steps, sources },
+    ];
     const turn: Turn = {
       id,
       revisions,
@@ -316,5 +330,32 @@ export function project(state: Snapshot, local: Journal): Journal {
     }
     return p;
   });
-  return { ...book, paths, active: active.id };
+  const held = Object.fromEntries(
+    Object.entries(local.held ?? {}).filter(([, revision]) => records.has(revision))
+  );
+  return { ...book, paths, active: active.id, held };
+}
+
+export function readingKey(pos: Position) {
+  return pos.turn + '/' + (pos.option ?? '');
+}
+
+export function readingVersion(book: Journal, pos: Position) {
+  const latest = solution(book, pos);
+  const held = book.held?.[readingKey(pos)];
+  const revisions = latest.revisions ?? [];
+  const i = revisions.findIndex((r) => r.id === held);
+  if (i < 0 || latest.revision === held) return { answer: latest, update: undefined };
+  const source = revisions[i];
+  const content = parseStream(source.text);
+  const answer: Turn = {
+    ...latest,
+    ...content,
+    title: content.explanation?.answer,
+    code: sections(source, content.code) ?? latest.code,
+    sources: source.sources,
+    revision: source.id,
+    revisions: revisions.slice(0, i + 1),
+  };
+  return { answer, update: latest.revision };
 }

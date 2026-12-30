@@ -76,6 +76,12 @@ The desktop Word Ladder run started about 1.86 s into the original simulator rec
 
 The CSV contains 18 single captures and four bursts. The clock for each attempt starts at server acceptance of its revision. The ack column measures the initial submission on the client. Load is the Mac one-minute load average. Blank fields mean no observation. A missing finish or usage report can occur when the worker lost the race, the deadline elapsed or the provider omitted telemetry. Of 118 attempts, 85 reported cost, totaling $0.061725. The remaining 33 costs and the final provider bill are unknown. Offline delay is excluded. No CI or deployment time is included.
 
+### Keeping your place through a correction
+
+[Watch the correction while scrolled into the function](reading-position.mp4). The simulator was reading the path reconstruction step when the desktop removed one word from the list. RCA published a new base in 15.02 seconds. The reader exposed **View update** and kept the old function and explanation visible. Tapping the button showed the new answer on the same question. The shared destination then matched that revision.
+
+The original screenshots from iOS run `run-0cba228c794ccaf0` had the same pixel digest in a 950 × 760 area of the code pane at x 220, y 110 in landscape before submission, after publication and before accepting the change. The digest changed after the tap. This was one live correction on an iPhone 14 Pro simulator. Another run without interaction updated in place. The mounted route caught the original jump and then passed all three scenarios in published flow `flow-9c4ddd02e8f71702`. A separate cache test restored the held optimization, its sources and its question destination. The simulator metrics endpoint still returned HTTP 400. The route report posted successfully.
+
 ## Capture comparison
 
 Each run submitted the same first-pair screenshot, overlapping example and final correction to return every matching index pair. The client also resent the middle ID and sent the same bytes with a different ID. All eight final snapshots contained three distinct sources on one question. Each completed correction gave `[[0, 1], [0, 2], [1, 2]]` for `[1, 1, 1]` and target `2`. This was checked against the expected result without running generated code.
