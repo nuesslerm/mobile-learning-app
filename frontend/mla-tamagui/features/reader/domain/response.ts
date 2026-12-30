@@ -47,15 +47,29 @@ export function interpret(raw: string, fromPhotos = false) {
   if (!fromPhotos) return task;
   const { evidence } = z.object({ evidence: capture }).parse(value);
   // A paraphrase or suggested strategy can silently change the required output.
-  const parts = [evidence.request];
-  for (const detail of [...evidence.constraints, evidence.example]) {
-    const clause = detail.trim();
-    const repeated = parts.some((part) => part === clause || part.split(/(?<=[.!?])\s+/).includes(clause));
-    if (clause && !repeated) parts.push(clause);
-  }
-  const question = parts.join('\n');
+  const question = captureQuestion([evidence.request, ...evidence.constraints, evidence.example]);
   return { ...task, question, strategies: [], assumptions: [] };
 }
+
+function captureQuestion(fragments: string[]) {
+  const parts: string[] = [];
+  const seen: string[] = [];
+  for (const fragment of fragments) {
+    const original = fragment.trim();
+    if (!original) continue;
+    const words = original
+      .replace(/(?:\.|→|->)\s*(?=expected output\b)/gi, ' ')
+      .replace(/\.(?=\s|$)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const key = ' ' + words + ' ';
+    if (seen.some((part) => part.includes(key))) continue;
+    seen.push(key);
+    parts.push(original);
+  }
+  return parts.join('\n');
+}
+
 export function parseAnswer(raw: string) {
   const result = answer.parse(payload(raw));
   const steps = new Set(result.code.map((s) => s.step));

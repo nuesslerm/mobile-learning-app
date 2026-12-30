@@ -59,3 +59,14 @@ it('Given a photo with a single result, When the summary invents an all-results 
   expect(result.strategies).toEqual([]);
   expect(() => interpret(JSON.stringify(wrong), true)).toThrow();
 });
+
+it('Given a complete screenshot transcription, When fragments repeat phrases, Then only the distinct constraints are added', () => {
+  const request = 'Return the indices of two different numbers. Exactly one pair exists. target = 11. Expected output [1, 2]';
+  const evidence = {
+    request,
+    constraints: ['Exactly one pair exists', 'Return the indices', 'two different numbers', 'target = 1', 'target = -11'],
+    example: 'target = 11 → Expected output [1, 2]',
+  };
+  const raw = JSON.stringify({ question: 'Choose a pair', kind: 'problem', evidence });
+  expect(interpret(raw, true).question).toBe([request, 'target = 1', 'target = -11'].join('\n'));
+});
