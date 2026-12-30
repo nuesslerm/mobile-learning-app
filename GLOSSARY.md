@@ -58,13 +58,25 @@ A discussion that continues from a selected **explanation entry** with a differe
 
 The **explanation entry** where a **problem conversation** branches. A new question continues from this entry. An **optimization fork** offers another way to answer it.
 
+**Capture action**
+
+The learner’s choice of how a capture relates to the current **problem**. **New problem** starts fresh, **New question** branches from the selected answer and **Follow-up** continues from it with a question or additional evidence.
+
+**Capture source**
+
+Where a learner gets material for a **problem** or **follow-up question**. The desktop shortcut supplies screenshots. The microphone, camera, photo library and clipboard belong to the device running the reader.
+
 **Capture context**
 
-The **problem**, conversation path, selected **explanation entry** and **solution version** to which incoming screenshots belong. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
+The **problem**, conversation path, selected **explanation entry** and **solution version** to which an incoming capture belongs. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
 
 **Active capture context**
 
 The shared **capture context** that receives a new screenshot when the learner has not chosen another destination for it.
+
+**Next desktop screenshot**
+
+The single capture a learner directs from the reader by choosing Screenshot. It carries the chosen **capture action** and **capture context** when the learner uses the desktop shortcut.
 
 ### Solutions and explanations
 
@@ -199,6 +211,20 @@ A choice of **column layout** based on how much code fits with the current **rea
 **Personal defaults**
 
 The **reading preferences** a learner chooses as the starting point for each unseen **solution**.
+
+### Device lab
+
+**Device lab session**
+
+An isolated test run in which the app receives prepared inputs. Each session has its own inputs and record of which ones the app used.
+
+**Device input fixture**
+
+A prepared sample of what a device supplies during a test. For example, a recording of “Why does this need a queue?” supplies the microphone input. The transcript and the answer are results of the test.
+
+**Fixture queue**
+
+The ordered inputs for one source in a **device lab session**. A selection of several photos counts as one input.
 
 ### Continuous integration
 

@@ -44,6 +44,14 @@ Every learner message in a problem thread produces a reader-compatible answer. F
 
 Selecting a problem, question or optimization changes the shared destination for desktop shortcuts. Previewing History, inspecting Sources and scrolling leave it unchanged. An explicit destination overrides it for one submission. If a new request targets an older question with later answers, fork there automatically. Extra evidence alone revises that question without disturbing its descendants.
 
+### Capture choices
+
+Choose the [capture action and source](../landscape-reader/spec.md#analysis-and-follow-ups) in sequence. Bind the action and destination when the learner chooses the action. The desktop shortcut remains responsible for taking screenshots. A capture from the microphone, camera, photo library or clipboard uses the device running the reader.
+
+When the learner chooses **Screenshot**, RCA remembers the action and destination for the next desktop screenshot. A later selection change cannot redirect it. Test **New question** at Q1 while Q2 exists, change the visible answer, then use the desktop shortcut. Verify one fork at Q1, with Q2 intact. A lost receipt, retry or earlier queued image must not use the action a second time or steal it from the intended capture. Check the desktop sender with a stale cached selection as well as a live connection.
+
+For **Follow-up**, RCA determines whether the content requests an answer or adds evidence, regardless of the source. For example, a photo of “Why does this use a queue?” asks a question. Spoken words supplying the missing input limit can revise the current answer. Test both against the latest entry and against an older entry with a completed successor. **New question** always forks and **New problem** always starts fresh.
+
 ### Offline capture
 
 At capture time, persist a stable capture ID, device-local sequence, timestamp, evidence and the last known destination including path, question and solution version. If there is no active problem, assign a provisional problem ID shared by subsequent captures until an explicit switch. Bind queued work to that destination even when the learner navigates elsewhere. No cross-device timestamp reconciliation is needed.
@@ -107,7 +115,7 @@ Prefer deterministic fixes when unambiguous. Otherwise provide the failing part,
 
 Use existing RCA routing with separate preferences for interpretation, generation, explanation, translation and repair. Compare a single multimodal request streaming directly from the first screenshot with separate interpretation and generation requests that overlap on early evidence. Hold capture strategy constant for that comparison, then hold the chosen request pattern constant for the capture experiment. Record model, load, cost and correctness for each run.
 
-Measure median and p95 on the phone for each milestone. These are initial targets, not measured results. Start the clock at submission, including upload. For cached adjustments start at the tap. Report sample sizes and cold versus warm runs separately. Use single runs for exploration only.
+Measure median and p95 on the phone for each milestone in a separate hardware check. These targets do not gate capture integration. Start the clock at submission, including upload. For cached adjustments start at the tap. Report sample sizes and cold versus warm runs separately. Use single runs for exploration only.
 
 | Milestone | Target |
 | --- | ---: |
@@ -180,6 +188,20 @@ The [reader adapter](../../../frontend/mla-tamagui/features/reader/data/rca.ts) 
 
 Start with one synthetic capture and one chat follow-up. Close the submitting client before completion. Reopen chat and restore the reader without its local cache. Compare question identity, source references, code, worked example and complexity in both surfaces. Verify that reopening adds no generation requests and replay creates no duplicate answers.
 
+## Automated capture verification
+
+Use the [shared device input contract](../../adr/0009-supply-test-inputs-at-the-device-boundary.md) in explicitly enabled device lab builds, including CI. The reader, RCA chat, terminal attachments and LeetCode voice editing share the relevant input adapters. A separate library accepts existing files, generates and caches fixtures, and uploads them to a standalone service. The harness only operates the device.
+
+Run the same Lua scenario on the iOS simulator and in the browser first. Both must exercise the real reader, including pairing, authenticated connection, local storage, upload, disconnect and restore. Keep capture logic shared and adapt device access per platform. Defer Android emulator verification until after both pass. Android does not gate this issue.
+
+Use the fixture library's CLI or Lua namespace to replace a single input or supply an ordered queue. Check which inputs the app consumed and when. Verify session isolation and automatic cleanup. An unexpected input request must fail with a diagnostic and leave the real device untouched. Separately exercise permission denial, cancellation, unavailable hardware, an empty recording, corrupt media and configurable delays through the normal app interfaces.
+
+Cover microphone audio, camera stills and video, ordered photo selections, clipboard text and images, and desktop screenshots. Supply a screenshot fixture at the desktop input boundary and use the normal sender. The reader's camera action captures a still image. Video is a capability of the shared library.
+
+Exercise the reader's actual controls with a known problem image and a spoken question about the selected solution. Verify the image is interpreted, the audio is transcribed, and the submission reaches RCA on the intended path. Disconnect after acknowledgement and reopen the reader and chat. Check that the transcript and answer each appear once, with the original evidence. An existing recording of direct submission to the speech endpoint covers only the service portion.
+
+Record device input fixtures as part of the test conditions. Publish the recording and results. Separately verify microphone and camera quality, OS permission prompts and [on-device timing](#model-selection-and-performance) on hardware. These checks do not block issue 139.
+
 ## Delivery milestones
 
 | Order | Depends on | Deliver and verify |
@@ -187,9 +209,9 @@ Start with one synthetic capture and one chat follow-up. Close the submitting cl
 | 1. First visible answer | Existing RCA socket and model routing | Run the synthetic capture and chat proof above. Verify first text appears before completion in both clients. Measure first paint from submission. |
 | 2. Streaming and recovery | 1 | Add structured parts, snapshots, replay, validation and one repair attempt. Inject an interrupted diagram and malformed Focus reference. Recover without duplicate text or regenerating working parts. Verify the deadline with a controlled clock. |
 | 3. Persistent conversations | 2 | Add nested threads, readable Sources, shared question read status and independent resume. Replay the Word Ladder II sequence and verify archival, permanent deletion and late completions. |
-| 4. Capture routing | 3 | Connect desktop screenshots, phone dictation and chat. Pass the offline, duplicate and older-question cases above. Verify navigation never cancels generation. |
+| 4. Capture routing | 3 | Connect desktop screenshots, dictation and chat. Pass the automated reader capture, offline, duplicate and older-question cases above. Verify navigation never cancels generation. |
 | 5. Generation experiments | 2 for initial tests, 4 for end-to-end comparison | Compare model routing, combined versus overlapping requests, steering versus independent answers and secondary language scheduling separately. Verify equal updates from the selected level upwards. Record latency, quality, cost and the chosen defaults. |
-| 6. Release evidence | 1–5 | Run mounted reader flows, live RCA integration and the landscape iPhone 14 Pro walkthrough. Verify dictation on a physical phone. Publish the report, recordings and route-specific EAS Update. Keep visual approval under issue 138 separate. |
+| 6. Release evidence | 1–5 | Run mounted reader flows, live RCA integration and the landscape iPhone 14 Pro simulator walkthrough. Include the automated reader capture proof. Publish the report, recordings and route-specific EAS Update. Keep visual approval under issue 138 separate. |
 
 ## Reader execution deadline
 
