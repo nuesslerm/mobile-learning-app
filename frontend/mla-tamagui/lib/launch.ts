@@ -7,3 +7,13 @@ export function isBareLaunch(path: string): boolean {
   if (/^exps?:\/\//i.test(clean)) return true;
   return clean === '' || clean === '/' || /^https?:\/\/[^/]+\/?$/i.test(clean);
 }
+
+export function launchDestination(current: string, baked: string | undefined, url: string | null) {
+  if (current !== '/' && current !== baked) return;
+  const path = url?.match(/^exps?:\/\/[^?#]+?\/--\/([^/?#\\][^?#\\]*)([?#].*)?$/i);
+  if (path && !path[1].includes(':')) {
+    const target = '/' + path[1] + (path[2] ?? '');
+    return target === current ? undefined : target;
+  }
+  return current === '/' && baked && baked !== '/' ? baked : undefined;
+}
