@@ -164,10 +164,12 @@ export function SessionHeader(props: SessionHeaderProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="New Tab"
-            style={[styles.newTab, { backgroundColor: colors.bgRaised }]}
+            style={styles.newTab}
             onPress={props.onNewTab}
           >
-            <Plus size={18} color={colors.textPrimary} />
+            <View style={[styles.newTabDisc, { backgroundColor: colors.bgRaised }]}>
+              <Plus size={18} color={colors.textPrimary} />
+            </View>
           </Pressable>
         )}
       </View>
@@ -200,11 +202,15 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   newTab: {
-    alignSelf: 'center',
+    width: 44,
+    marginHorizontal: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newTabDisc: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    marginHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

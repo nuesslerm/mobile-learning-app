@@ -1,5 +1,5 @@
 {
-  "threshold": 0.01,
+  "threshold": 0.002,
   "sources": {
     "roots": [
       "frontend/libraries/skin/src",
@@ -9,7 +9,7 @@
       "frontend/libraries/shadcn-skin/src",
       "frontend/libraries/tamagui-design-system/src"
     ],
-    "hash": "07dd557c6d8d4e2b"
+    "hash": "4353583a8d4599e9"
   },
   "skins": {
     "tamagui": {
@@ -92,7 +92,7 @@
       "search-pill.empty": "7e066376e1909323",
       "search-pill.filled": "d16aa596ba18174c",
       "search-pill.with-cancel": "9cba8c85cf1d06a9",
-      "session-header.connected": "3eef5a6b023f7327",
+      "session-header.connected": "7eff1df93ffba89e",
       "tab-dock.five-tabs": "15a0f5adf874910a",
       "tab-dock.three-tabs": "4edd5da4d4c4c524"
     },
@@ -134,7 +134,7 @@
       "search-pill.empty": "ab861a9042996ebc",
       "search-pill.filled": "5c06701b1c64599b",
       "search-pill.with-cancel": "72a4f6c077c05db5",
-      "session-header.connected": "52f8e47d977c689c",
+      "session-header.connected": "7e444e429056b150",
       "tab-dock.five-tabs": "9cda03948142bf1e",
       "tab-dock.three-tabs": "ab42b848fade5311"
     },
@@ -176,7 +176,7 @@
       "search-pill.empty": "c222a2ad271d42aa",
       "search-pill.filled": "b88048281a52b825",
       "search-pill.with-cancel": "192541fe39652e12",
-      "session-header.connected": "cd97036b9658d2d7",
+      "session-header.connected": "a52a3c634b8ba4a8",
       "tab-dock.five-tabs": "16d21f6528cdbf97",
       "tab-dock.three-tabs": "ba84b9870b6363f5"
     }
