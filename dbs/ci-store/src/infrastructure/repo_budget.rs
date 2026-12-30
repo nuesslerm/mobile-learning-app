@@ -2,7 +2,7 @@ use sea_orm::sea_query::{Expr, ExprTrait};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, TransactionTrait};
 
-use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_run, ci_sample, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
+use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_plan, ci_plan_job, ci_plan_target, ci_run, ci_sample, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
 use crate::application::ports_budget::{CacheBudget, Retention, SAMPLE_RUNS};
@@ -63,7 +63,7 @@ impl Retention for SqliteCiStore {
         keep.extend(ci_task::Entity::find().select_only().column(ci_task::Column::RunId).distinct().filter(ci_task::Column::Ts.gte(cutoff * 1000)).into_tuple::<String>().all(&tx).await.map_err(backend)?);
         keep.sort();
         keep.dedup();
-        keep_runs!(&tx, keep, ci_run, ci_job, ci_step, ci_task, ci_unit, ci_test, ci_test_step, ci_test_total, ci_cache_event, ci_concurrency, ci_sample);
+        keep_runs!(&tx, keep, ci_run, ci_job, ci_step, ci_task, ci_unit, ci_test, ci_test_step, ci_test_total, ci_cache_event, ci_concurrency, ci_sample, ci_plan, ci_plan_job, ci_plan_target);
         let job_runs = ci_job::Entity::find().select_only().column(ci_job::Column::RunId).into_query();
         let newest_runs = ci_job::Entity::find()
             .select_only()
@@ -73,7 +73,8 @@ impl Retention for SqliteCiStore {
             .order_by_desc(ci_job::Column::RunId)
             .limit(SAMPLE_RUNS)
             .into_query();
-        ci_sample::Entity::delete_many().filter(ci_sample::Column::RunId.in_subquery(job_runs)).filter(ci_sample::Column::RunId.not_in_subquery(newest_runs)).exec(&tx).await.map_err(backend)?;
+        ci_sample::Entity::delete_many().filter(ci_sample::Column::RunId.in_subquery(job_runs.clone())).filter(ci_sample::Column::RunId.not_in_subquery(newest_runs.clone())).exec(&tx).await.map_err(backend)?;
+        ci_plan_target::Entity::delete_many().filter(ci_plan_target::Column::Decision.ne("run")).filter(ci_plan_target::Column::RunId.in_subquery(job_runs)).filter(ci_plan_target::Column::RunId.not_in_subquery(newest_runs)).exec(&tx).await.map_err(backend)?;
         let cutoff_ms = cutoff * 1000;
         ci_metric::Entity::delete_many().filter(ci_metric::Column::Ts.lt(cutoff_ms)).exec(&tx).await.map_err(backend)?;
         test_result::Entity::delete_many().filter(test_result::Column::Ts.lt(cutoff_ms)).exec(&tx).await.map_err(backend)?;
@@ -138,5 +139,30 @@ mod tests {
         assert_eq!(sampled, expected);
         let jobs = ci_job::Entity::find().all(&store.db).await.unwrap();
         assert_eq!((jobs.len() as i64, jobs.iter().any(|j| j.run_id == "outside")), (runs, false));
+    }
+
+    #[tokio::test]
+    async fn given_more_planned_runs_than_the_cap_when_pruned_then_an_older_plan_keeps_what_ran_and_drops_what_did_not() {
+        use crate::application::ports_plan::{PlanReader, PlanWriter};
+        use crate::infrastructure::repo_plan::tests::plan;
+        // Given one run more than the cap, each planned with a target that ran and one that had passed before, and a run outside the window
+        let store = store().await;
+        let now = 1_800_000_000_i64;
+        let job = |run: String, ts: i64| ci_job::ActiveModel { run_id: Set(run), area: Set(String::new()), job: Set("tests 1/1".into()), sha: Set("a".into()), ts: Set(ts), kind: Set("tests".into()), secs: Set(1), queued: Set(0), ..Default::default() };
+        let runs: Vec<(String, i64)> = (0..=SAMPLE_RUNS as i64).map(|i| (format!("r{i:03}"), now + i)).chain([("outside".into(), now - 20 * 86_400)]).collect();
+        ci_job::Entity::insert_many(runs.iter().map(|(run, ts)| job(run.clone(), *ts))).exec(&store.db).await.unwrap();
+        for (run, _) in &runs {
+            let mut rows = plan(run, &["a:unit", "b:unit"]);
+            rows.targets[1].decision = "saved".into();
+            store.record_plan(&rows).await.unwrap();
+        }
+        // When the store is pruned
+        store.prune(14).await.unwrap();
+        // Then the oldest run in the window keeps its target that ran, the next keeps both, and the one outside has no plan
+        let mut kept = Vec::new();
+        for run in ["r000", "r001", "outside"] {
+            kept.push(store.plan(run).await.unwrap().map(|rows| rows.targets.into_iter().map(|t| t.target).collect::<Vec<_>>()));
+        }
+        assert_eq!(kept, [Some(vec!["a:unit".to_string()]), Some(vec!["a:unit".to_string(), "b:unit".to_string()]), None]);
     }
 }

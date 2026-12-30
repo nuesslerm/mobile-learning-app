@@ -9,3 +9,5 @@ pub mod repo_units;
 pub mod repo_insight;
 pub mod repo_samples;
 pub mod repo_runners;
+pub mod repo_plan;
+pub mod repo_file;

@@ -83,10 +83,9 @@ impl Analysis {
             Some(path) => Working::open_file(&path)?,
             None => Working::fetch_tables(&["CI_RUN", "CI_TASK", "CI_CACHE_EVENT"])?,
         };
-        let conn = work.connect()?;
-        ci_db::ensure_ledger(&conn)?;
+        ci_db::ensure_store(&work.path)?;
         for file in files.iter().filter(|f| f.is_file()) {
-            ci_db::merge(&conn, file).map_err(|e| format!("{}: {e}", file.display()))?;
+            ci_db::merge(&work.path, file).map_err(|e| format!("{}: {e}", file.display()))?;
         }
         Ok(Analysis { work, run: run.to_string() })
     }

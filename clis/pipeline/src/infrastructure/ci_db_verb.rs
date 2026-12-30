@@ -35,21 +35,11 @@ pub(crate) fn rows(statement: &str) -> Result<Vec<Value>, String> {
     working(&None).and_then(|work| ci_db::query_file(&work.path, statement))
 }
 
-/// Rows per table of the database, so a merge can say exactly what it added and dropped.
-fn row_counts(conn: &ci_db::Connection) -> Result<std::collections::BTreeMap<String, i64>, String> {
-    let mut counts = std::collections::BTreeMap::new();
-    for table in conn.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")? {
-        let Some(name) = table["name"].as_str() else { continue };
-        counts.insert(name.to_string(), conn.scalar(&format!("SELECT COUNT(*) FROM \"{name}\""), &[])?.as_i64().unwrap_or(0));
-    }
-    Ok(counts)
-}
-
 /// The commit message of a merge: what it merged, then each table's row change and the runs it covers.
-fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTreeMap<String, i64>, after: &std::collections::BTreeMap<String, i64>) -> String {
+fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTreeMap<String, u64>, after: &std::collections::BTreeMap<String, u64>) -> String {
     let changes: Vec<String> = after.iter().filter_map(|(table, n)| {
         let was = before.get(table).copied().unwrap_or(0);
-        (*n != was).then(|| format!("{table}: {was} -> {n} ({:+})", n - was))
+        (*n != was).then(|| format!("{table}: {was} -> {n} ({:+})", *n as i64 - was as i64))
     }).collect();
     let mut message = format!("ci db: {merged} rows from {} run(s)\n\n", runs.len());
     message.push_str(&format!("runs: {}\n", if runs.is_empty() { "none".to_string() } else { runs.join(", ") }));
@@ -60,7 +50,7 @@ fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTre
 /// Puts the merged working copy on the state ref; with `--db-file` it is written to that file instead (the test seam, never a CI path).
 fn save(work: &Working, db_file: &Option<String>, message: &str) -> Result<Value, String> {
     if let Some(path) = db_file {
-        work.connect()?.execute_batch("VACUUM")?;
+        wf_bucket::ci_store::compact(&work.path)?;
         return std::fs::copy(&work.path, path).map(|_| Value::Null).map_err(|e| format!("{path}: {e}"));
     }
     wf_bucket::ci_store::push(work, message)
@@ -292,12 +282,11 @@ pub fn run(args: &[String]) -> Option<i32> {
                 return Some(fail("merge wants the jobs' database files", "wf ci db merge <rows.sqlite>..."));
             }
             let merge = || working(&db_file).and_then(|work| {
-                let conn = work.connect()?;
-                let before = row_counts(&conn)?;
+                let before = ci_db::row_counts(&work.path)?;
                 let mut merged = 0;
                 let mut skipped = Vec::new();
                 for file in rest.iter().filter(|f| std::path::Path::new(f).is_file()) {
-                    match ci_db::merge(&conn, std::path::Path::new(file)) {
+                    match ci_db::merge(&work.path, std::path::Path::new(file)) {
                         Ok(n) => merged += n,
                         Err(e) => skipped.push(json!({ "file": file, "error": e })),
                     }
@@ -316,8 +305,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                         Err(e) => unclassified.push(json!({ "run": run, "error": e })),
                     }
                 }
-                let after = row_counts(&conn)?;
-                drop(conn);
+                let after = ci_db::row_counts(&work.path)?;
                 let published = save(&work, &db_file, &merge_message(merged, &runs, &before, &after))?;
                 Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
             });
@@ -424,7 +412,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
         "query" => {
-            let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOB'")) };
+            let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM jobs'")) };
             match working(&db_file).and_then(|work| ci_db::query_file(&work.path, statement)) {
                 Ok(rows) => {
                     println!("{}", json!({ "ok": true, "rows": rows }));

@@ -16,32 +16,6 @@ pub const FILE: &str = "ci/ci-db.sealed";
 pub const DAYS: i64 = 14;
 const STALE_S: u64 = 3 * 86_400;
 
-/// (table, the readable name a caller's SELECT uses for it).
-const VIEWS: &[(&str, &str)] = &[
-    ("CI_RUN", "runs"),
-    ("CI_JOB", "jobs"),
-    ("CI_STEP", "steps"),
-    ("CI_COMMAND", "commands"),
-    ("CI_TASK", "nx_tasks"),
-    ("CI_UNIT", "shard_units"),
-    ("CI_TEST", "tests"),
-    ("CI_TEST_STEP", "test_steps"),
-    ("CI_TEST_TOTAL", "test_totals"),
-    ("CI_CACHE_EVENT", "cache_events"),
-    ("CI_CONCURRENCY", "concurrency_samples"),
-    ("CI_SAMPLE", "runner_samples"),
-    ("CI_METRIC", "run_metrics"),
-    ("PERF_RUN", "perf_runs"),
-    ("PERF_FRAMES", "perf_frames"),
-    ("PERF_PROFILE", "perf_profiles"),
-    ("PERF_REGRESSION", "perf_regressions"),
-    ("PERF_RESOURCES", "perf_resources"),
-    ("PERF_SPAN", "perf_spans"),
-    ("TEST_RESULTS", "harness_results"),
-    ("WF_USAGE", "wf_usage"),
-    ("HEALTH_REPORTS", "health_reports"),
-];
-
 fn now_s() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -67,6 +41,11 @@ pub fn prune(path: &Path, days: i64) -> Result<(), String> {
     }
 }
 
+/// Hands back the space that dropped rows took in the file at `path`.
+pub fn compact(path: &Path) -> Result<(), String> {
+    ledger_store::with_store(path, async |store| store.compact().await)
+}
+
 /// A working copy opened from the sealed bytes of the file.
 pub fn open(key: &[u8; 32], sealed: &[u8]) -> Result<Working, String> {
     let (plain, reason) = seal_filter::smudge(Some(key), sealed);
@@ -81,8 +60,7 @@ pub fn open(key: &[u8; 32], sealed: &[u8]) -> Result<Working, String> {
 /// The sealed bytes of the working copy after the window is applied.
 pub fn seal(key: &[u8; 32], work: &Working, days: i64) -> Result<Vec<u8>, String> {
     prune(&work.path, days)?;
-    // raw-sql: VACUUM hands back the pages the prune freed, so the sealed file holds only the rows kept; no port compacts a file
-    work.connect()?.execute_batch("VACUUM")?;
+    compact(&work.path)?;
     let plain = std::fs::read(&work.path).map_err(|e| format!("{}: {e}", work.path.display()))?;
     seal_filter::clean(key, &plain)
 }
@@ -100,18 +78,6 @@ pub fn push(work: &Working, message: &str) -> Result<Value, String> {
     let sealed = seal(&ci_db::key()?, work, DAYS)?;
     let commit = state::write(&[(FILE, sealed.as_slice())], message)?;
     Ok(json!({ "ok": true, "ref": state::REF, "file": FILE, "bytes": sealed.len(), "commit": commit }))
-}
-
-/// One SELECT over the shared database under the readable table names (`jobs`, `nx_tasks`, ...): what the old Postgres readers asked.
-pub fn rows_in(work: &Working, select: &str) -> Result<Vec<Value>, String> {
-    frame_history::migrate(&work.path)?;
-    ledger_store::with_raw(&work.path, |conn| {
-        for (table, name) in VIEWS {
-            // raw-sql: the caller's own SELECT names the tables by these views
-            conn.execute_batch(&format!("CREATE TEMP VIEW IF NOT EXISTS {name} AS SELECT * FROM {table}"))?;
-        }
-        conn.query(select)
-    })
 }
 
 /// The providers whose cache traffic is stopped: those the published check says are over, when it is at most three days old (no verdict, or a stale one, stops nothing).
@@ -256,20 +222,5 @@ mod tests {
         // And when azure is published under again, nothing stops
         record_verdicts(&work.path, "t", &[("azure".into(), false)], now).unwrap();
         assert!(stopped_at(&work.path, now + 60).unwrap().is_empty());
-    }
-
-    #[test]
-    fn given_runner_samples_when_a_caller_selects_them_by_their_readable_name_then_they_come_back() {
-        // Given a stored sampler reading
-        let work = Working::detached().unwrap();
-        let sample = CiSample {
-            run_id: "9".into(), job: "tests 2/29".into(), t: 5, cpu: 12.5, mem_used_mb: 100.0, mem_total_mb: None, iowait_pct: None, load1: None, swap_used_mb: None, psi_cpu: None,
-            psi_mem: None, psi_io: None, procs_running: None, read_kb: None, write_kb: None,
-        };
-        ledger_store::with_store(&work.path, async |store| store.record_samples(&[sample]).await).unwrap();
-        // When a caller selects from runner_samples
-        let rows = rows_in(&work, "SELECT run_id, job, cpu FROM runner_samples").unwrap();
-        // Then the reading comes back
-        assert_eq!(rows, [json!({"run_id": "9", "job": "tests 2/29", "cpu": 12.5})]);
     }
 }

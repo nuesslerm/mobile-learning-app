@@ -3330,7 +3330,7 @@ Usage: `wf ci db <merge|record|query|dashboard|report|runners|record-react|sugge
 Examples:
 
 ```sh
-wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOB GROUP BY JOB"
+wf ci db query "SELECT job, AVG(secs) FROM jobs GROUP BY job"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 wf ci db runners --out frontend/ci-dashboard/dist/ci/runners --runs 20
 ```
@@ -3350,7 +3350,7 @@ days dropped.
                            and put the file back on the state ref (the report
                            job); a row already held is kept once;
                            each task that ran in the merged runs is given its
-                           reason (CI_TASK.miss_reason, MISS_DETAIL)
+                           reason (tasks.miss_reason, miss_detail)
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -3381,16 +3381,26 @@ days dropped.
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
-Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
-test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),
-WF_USAGE (one per wf command: command, exit_code, duration_ms, error), CI_TASK
-(one per Nx task of a run: task, hash, outcome ran or hit, ms, passed; workflow, gh_job, cache_stage, attempt, restored_key, dir_has_hash, db_has_hash;
-and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --help`), CI_CACHE_EVENT (one per restore or save of a cache layer: run,
-job, workflow, stage, shard, layer, phase, key_requested, key_matched, match_kind, size_bytes, duration_ms, outcome ok|miss|timeout|error|skipped, reason, entries,
-db_rows, wal_bytes; `wf cache event --help`) and
-CI_JOB (one per job: secs, queued, queued_s, runner, and the sampler columns below), CI_METRIC (every gauge reading both transports received) and CI_UNIT (one per test unit of a
-weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported, and a failed test's failure, location and stack), CI_TEST_STEP (a test's steps: idx, name, t0_ms, ms, outcome; e2e units), CI_TEST_TOTAL (a test binary's passed, failed, skipped and ms). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
-the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
+Tables of `query` (plain SQL, read only; every column is a real one):
+  runs                 one per CI run: its parallelism and its dashboard suggestion
+  jobs                 one per job: secs, queued_s, runner, cores, cpu_avg, mem_peak_mb, idle_s, saturated_s
+  steps, commands      each step of a job, and each categorized command in it
+  tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, miss_reason,
+                       miss_detail (`wf ci cache-misses --help`), cores_used, concurrent
+  units                one per unit a target runs: stage, unit, ms, outcome running|ran|hit|failed
+  plans                one per planned run: the seconds of work aimed at per job, jobs at once, cache_off
+  plan_jobs            the jobs the plan asked for: job_group, tools, seconds, install_s
+  plan_targets         every target of the plan: hash, job, decision run|saved|elsewhere, why, changed (the files
+                       that made it run again), seconds, measured; saved and elsewhere for the newest 50 runs
+  tests, test_steps, test_totals
+                       the slow or failed tests with failure and location, their steps, and each binary's counts
+  cache_events         one per restore or save of a cache layer: outcome ok|miss|timeout|error|skipped, size_bytes
+                       (`wf cache event --help`); cache_budgets holds the spending stop's months
+  metrics, runner_samples, concurrency_samples
+                       every gauge received, the runners' samples, and the jobs busy at each moment
+  harness_results, command_usage, reports
+                       published test runs, wf commands with exit_code and duration_ms, health reports
+docs/solutions/ci/parallelism-telemetry.md has recipes.
 
 Options:
   --db-file <path>     use a plain SQLite file instead of the shared one (tests)

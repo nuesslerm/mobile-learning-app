@@ -277,3 +277,20 @@ fn given_the_groups_the_planner_writes_when_the_workflow_is_read_then_each_has_a
         assert!(others.iter().all(|job| waits_for.contains(&job.to_string())), "{last} waits for {waits_for:?}, the run has {others:?}");
     }
 }
+
+#[test]
+fn given_a_push_while_an_older_run_works_when_the_workflow_is_read_then_the_newer_run_takes_over_and_the_older_one_only_closes_its_gate() {
+    // Given the hand-written workflow
+    let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/ci-compiled-graph.yml")).unwrap();
+
+    // When its runs of one branch meet
+    let workflow = yaml_rust2::YamlLoader::load_from_str(&text).unwrap().remove(0);
+
+    // Then the older one is cancelled
+    assert_eq!(workflow["concurrency"]["group"].as_str(), Some("ci-${{ github.ref }}"));
+    assert_eq!(workflow["concurrency"]["cancel-in-progress"].as_bool(), Some(true));
+
+    // And no job but the gate still runs after that, which would hold the newer run back
+    let unstoppable: Vec<&str> = workflow["jobs"].as_hash().unwrap().iter().filter(|(_, job)| job["if"].as_str().is_some_and(|when| when.contains("always()"))).filter_map(|(name, _)| name.as_str()).collect();
+    assert_eq!(unstoppable, ["ci-gate"]);
+}

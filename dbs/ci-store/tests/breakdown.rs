@@ -49,8 +49,8 @@ fn given_parallel_shards_and_units_named_only_by_stage_when_attached_then_a_unit
 }
 
 #[test]
-fn given_lane_shards_named_without_parentheses_and_units_named_by_their_lane_when_attached_then_each_joins_the_one_shard_that_holds_it() {
-    // Given two shards of a lane named `<lane> i/n`, and units written before rows named their shard (only the lane)
+fn given_jobs_named_without_parentheses_and_units_named_by_their_group_when_attached_then_each_joins_the_one_shard_that_holds_it() {
+    // Given two jobs of a group named `<group> i/n`, and units written before rows named their job (only the group)
     let shard = |n: i64, end: i64| job(&format!("rust-flow {n}/2"), vec![step(5, "rust-flow", 1000, end)]);
     let mut runs = vec![run("1", 100, vec![shard(1, 1600), shard(2, 1300)])];
     let units = [unit("1", "rust-flow", "rust-flow", "both-fit", 1010, 1200), unit("1", "rust-flow", "rust-flow", "only-shard-1", 1350, 1590)];
@@ -58,7 +58,7 @@ fn given_lane_shards_named_without_parentheses_and_units_named_by_their_lane_whe
     // When they are attached
     attach_units(&mut runs, &units);
 
-    // Then the lane matches both shards, so the unit only one could hold sits under it and the other is left out
+    // Then the group matches both jobs, so the unit only one could hold sits under it and the other is left out
     assert_eq!(children(&runs[0], "rust-flow 1/2", "rust-flow"), ["only-shard-1"]);
     assert!(children(&runs[0], "rust-flow 2/2", "rust-flow").is_empty());
 }

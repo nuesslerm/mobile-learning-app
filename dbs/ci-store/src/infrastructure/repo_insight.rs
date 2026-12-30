@@ -46,7 +46,7 @@ fn as_json(rows: &[QueryResult]) -> Result<Vec<Value>, StoreError> {
 }
 
 impl SqliteCiStore {
-    async fn rows(&self, sql: &str) -> Result<Vec<Value>, StoreError> {
+    pub(super) async fn rows(&self, sql: &str) -> Result<Vec<Value>, StoreError> {
         as_json(&self.db.query_all_raw(Statement::from_string(DatabaseBackend::Sqlite, sql)).await.map_err(backend)?)
     }
 }

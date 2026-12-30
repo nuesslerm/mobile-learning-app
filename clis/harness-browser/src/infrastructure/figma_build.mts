@@ -82,8 +82,7 @@ interface Parent {
   appendChild(node: CanvasNode): void;
 }
 
-interface Frame extends CanvasNode, Parent {
-  children: readonly CanvasNode[];
+interface Frame extends Omit<CanvasNode, 'children'>, Parent {
   fills: Paint[];
   strokes: Paint[];
   strokeAlign: string;

@@ -5,9 +5,9 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The work one job carries. Its machine takes about 90 s to set up, so a job ends in about five minutes.
-const WORK_S: u64 = 210;
+pub const WORK_S: u64 = 210;
 /// More jobs than this at once wait for a runner.
-const AT_ONCE: usize = 40;
+pub const AT_ONCE: usize = 40;
 /// What a target no run has measured is priced at.
 pub const UNMEASURED_S: u64 = 30;
 /// The machine has four cores and most targets use more than one, so side by side they take half their time.
@@ -85,7 +85,8 @@ impl<'a> Bin<'a> {
     }
 }
 
-fn install_s<'a>(tools: impl Iterator<Item = &'a str>) -> u64 {
+/// The seconds a job spends to install these tools.
+pub fn install_s<'a>(tools: impl Iterator<Item = &'a str>) -> u64 {
     tools.map(|tool| INSTALL_S.iter().find(|(name, _)| *name == tool).map_or(0, |(_, seconds)| *seconds)).sum()
 }
 

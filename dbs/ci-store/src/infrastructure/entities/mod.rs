@@ -15,3 +15,6 @@ pub mod health_report;
 pub mod ci_metric;
 pub mod cache_budget;
 pub mod ci_sample;
+pub mod ci_plan;
+pub mod ci_plan_job;
+pub mod ci_plan_target;
