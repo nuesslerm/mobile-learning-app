@@ -9,4 +9,5 @@ pub mod ports_budget;
 pub mod ports_samples;
 pub mod ports_runners;
 pub mod report;
+pub mod run_pages;
 pub mod store;

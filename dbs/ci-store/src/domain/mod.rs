@@ -6,6 +6,7 @@ pub mod plan;
 pub mod records;
 pub mod report;
 pub mod rows;
+pub mod run_page;
 pub mod tests_report;
 
 #[cfg(test)]
