@@ -39,8 +39,20 @@ impl Generation for Script {
             }
             return Ok(());
         }
+        if task.prompt.starts_with("Transcribe") {
+            output
+                .send("## Answer\nEvery literal".into())
+                .await
+                .unwrap();
+            return Ok(());
+        }
+        let title = if model == "ambiguous" && task.question.is_none() {
+            "First pair\nAlternative — Return all pairs"
+        } else {
+            model
+        };
         output
-            .send(format!("## Question\n{model}\n"))
+            .send(format!("## Question\n{title}\n"))
             .await
             .unwrap();
         let seconds = match model {
@@ -52,7 +64,7 @@ impl Generation for Script {
         };
         waits::pace_async("scripted model latency", Duration::from_secs(seconds)).await;
         output.send(format!("## Answer\n{model}")).await.unwrap();
-        if model == "early" {
+        if model == "early" || (model == "ambiguous" && task.question.is_none()) {
             waits::pace_async("scripted model latency", Duration::from_secs(3)).await;
         }
         if task.question.as_deref() == Some("What happens if the array is empty?") {
@@ -150,6 +162,7 @@ fn input(id: &str, parent: Option<&str>, mode: Mode) -> Capture {
         mode,
         pseudo: false,
         steer: false,
+        trial: Default::default(),
         sources: vec![Source {
             id: id.into(),
             kind: "chat".into(),
@@ -699,4 +712,88 @@ async fn given_an_explanation_only_follow_up_when_all_workers_reuse_code_then_no
         .map(|a| a.status.as_str())
         .collect();
     assert_eq!(statuses, ["complete", "unavailable", "unavailable"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_separate_interpreter_when_it_finishes_first_then_both_improvements_use_every_literal(
+) {
+    use crate::domain::problem::Trial;
+    let provider = Arc::new(Script::default());
+    let mut config = models(&provider, "early", None);
+    config.share_task = true;
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        config,
+        "/work".into(),
+    )
+    .unwrap();
+    let mut capture = photo("root", None, "AQID");
+    capture.trial = Trial::Interpret;
+    owner.capture(capture).unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(tasks.len(), 4);
+    assert_eq!(
+        tasks
+            .iter()
+            .filter(|t| t.prompt.ends_with("Every literal") && t.sources[0].image.is_none())
+            .count(),
+        2
+    );
+    assert!(calls.iter().all(|(_, at)| *at == calls[0].1));
+    assert!(owner
+        .lock()
+        .answers
+        .iter()
+        .all(|a| a.status == "complete" && !a.text.contains("Every literal")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_two_readings_when_early_or_deferred_then_only_a_successful_child_follows_the_main_answer(
+) {
+    use crate::domain::problem::Trial;
+    for trial in [Trial::Combined, Trial::Deferred] {
+        let provider = Arc::new(Script::default());
+        let (_, engine) = chat_engine(&provider);
+        let owner = Problems::new(
+            Arc::new(crate::application::agent_groups::EngineThreads::new(engine)),
+            Arc::new(MemoryStore::default()),
+            models(&provider, "ambiguous", None),
+            "/work".into(),
+        )
+        .unwrap();
+        let mut capture = photo("root", None, "AQID");
+        capture.trial = trial;
+        let mut events = owner.events.subscribe();
+        let start = TEST_CLOCK();
+        owner.capture(capture).unwrap();
+        let mut primary = false;
+        while let Ok(Ok(e)) = tokio::time::timeout(Duration::from_secs(8), events.recv()).await {
+            if e.kind != "problem.answer" || e.data["answer"]["status"] != "complete" {
+                continue;
+            }
+            if e.data["answer"]["id"] == "root" {
+                primary = true;
+            }
+            if e.data["answer"]["parent"] == "root" {
+                assert!(primary);
+                break;
+            }
+        }
+        let library = owner.lock();
+        assert_eq!(library.answers.len(), 4);
+        let fork = library.answers.last().unwrap();
+        assert_eq!(fork.parent.as_deref(), Some("root"));
+        assert_ne!(fork.thread, library.answers[0].thread);
+        assert!(fork.text.starts_with("## Question\nReturn all pairs"));
+        assert!(fork.read);
+        assert_eq!(library.selected.as_deref(), Some("root"));
+        let calls = provider.calls.lock().unwrap();
+        assert_eq!(
+            calls.last().unwrap().1 - start,
+            Duration::from_secs(if trial == Trial::Combined { 1 } else { 4 })
+        );
+    }
 }

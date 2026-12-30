@@ -2,7 +2,7 @@
 
 [Issue 139](https://github.com/nuesslerm/mobile-learning-app/issues/139) · [Plan](spec.md) · [iOS preview](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/b47b754b-bec6-41c2-9e02-26828f5ac497)
 
-**Keep independent answers as the provisional default.** Each strategy delivered two of four corrections within its budget. The sample cannot establish a winner. Both missed the responsiveness targets. The preview needs a paired RCA service built with the reader changes. The test service ran on the Mac with a local executor and synthetic images. No shared backend was deployed.
+**Keep independent answers as the provisional default.** Each strategy delivered two of the original four corrections and both subsequent corrections within budget. The sample cannot establish a winner. Both missed the responsiveness targets. The preview needs a paired RCA service built with the reader changes. The test service ran on the Mac with a local executor and synthetic images. No shared backend was deployed.
 
 ## What was recorded
 
@@ -34,6 +34,47 @@ These are two clips from the same conversation. Loading SecureStore took 34 seco
 - In the recording the sender captured Q3 as the parent. Whisper.cpp base.en transcribed “What happens if the array is empty?” in 4.34 seconds. The client submitted it twice with one ID and disconnected. Both receipts matched. The reader stayed on Q2 with one unread answer until the learner advanced. The MiniMax M3 alternate started 5.001 seconds after acceptance and finished in 10.46 seconds from acceptance. Both clients stored the same 629-character reply exactly once. The empty input correctly returns an empty list.
 - A second post-fix question about constant space reached the same path. The primary won in 9.78 seconds. One optional explanation had no example and failed validation. A valid explanation without a new algorithm is now hidden as a redundant approach. The service tests reproduce both the incorrect heading and the erroneous retry for an unchanged solution.
 - The recording covers the reply and navigation. The sender and the speech step ran outside the simulator. The iOS run `run-10eb7634f4a0d0c9` saved its bundle locally and the metrics API returned HTTP 400. The voice changes passed 99 service-core unit tests and Clippy.
+
+## Live generation experiments
+
+[Word Ladder II and cached languages](live-generation.mp4) · [A correction after completion](late-correction.mp4) · [Per-attempt measurements](generation.csv)
+
+The Mac ran one debug RCA instance and one local Docker executor with OpenCode 1.19.0. All images were synthetic. Each trial used one authenticated socket and the same 30-second budget per revision. No captured code ran. The iPhone 14 Pro simulator used a local development bundle. The three Word Ladder clips show submission, inspecting the two paths and then changing language. Menu navigation between clips is omitted. The clips play at normal speed. The iOS harness produced local reports but the metrics endpoint returned HTTP 400.
+
+### Decisions
+
+- **Keep the combined request.** On Word Ladder II, letting a separate transcription compete with the main request started both improvements after 2.47 s. The base finished in 17.22 s versus 22.09 s with a single request. It also claimed that `hit → dot` was valid. A structurally complete but wrong answer fails the comparison. Reversing the order on the smaller pair problem gave 3.43 s versus 4.26 s. T01–T04 used abbreviated prompts before the example checks. Both Word Ladder implementations needed correction. The combined run omitted the start node from its graph. After revising the instructions, the recorded run included it and returned both valid paths. One optimization failed validation and the other ran out of time.
+- **Request the selected language first and both in the same response.** T04–T07 and T12–T15 compared Python first and pseudocode first in opposite order. The combined request returned both in all four cases. A second request starting when the first code fence closed supplied both in just one of four runs, even after accepting alternate fence labels. The experimental translation path was removed. Its cost and latency remain in the data.
+- **Start a materially different reading early.** T08–T11 used the same ambiguous pair screenshot, in early, deferred, deferred, early order. In all four the first answer returned one pair. A separate conversation returned all pairs. The median time until both were published was 9.86 s early and 11.24 s deferred. All four applied the parent-first publishing rule. Two examples violated their own index rules, one per arm. The subsequent validator rejects reversed indices, wrong sums, duplicates and omissions for explicit zero-based all-pair examples. It checks declared numeric outputs on matching inputs, single-letter transitions, equal path lengths and explicit step and line references. Other claims remain unknown. Passing these checks cannot prove the algorithm.
+- **Prefer MiniMax M3.1 Flash on this test service.** T12, T16, T17 and T18 used the same Python-first pair input in Flash, M3, M3, Flash order. Flash-first bases took 6.25 and 4.40 s. M3-first took 11.88 and 10.19 s. In both M3-first cases Flash won from the five-second fallback and neither improvement finished. RCA continues to respect the configured model list. The reader requests the low variant on the two Flash models that advertise it. Provider-side cache state and fleet load are unknown.
+
+### Correcting an answer
+
+The second series started a two-sum problem, submitted an overlapping screenshot during partial code, retried it with the same ID and again under a fresh ID, then changed the return type to all pairs. The correction arrived either 540 ms after the overlap receipts or after the intermediate base finished. Each run checked the selected ID, exactly three source IDs in order, and a single question. No late completion replaced the latest selection. The final code and examples in all four included all three index pairs for `[1,1,1]` and target 2. These four runs supplement the initial eight below.
+
+| Order | Final constraint | First solution | Corrected base from last ack | Calls with cost / attempts |
+| --- | --- | ---: | ---: | ---: |
+| Independent | After | 5.07 s | 8.08 s | 8 / 12 |
+| Steer | After | 5.92 s | 7.89 s | 8 / 12 |
+| Steer | Before | 5.60 s | 13.06 s | 5 / 12 |
+| Independent | Before | 3.46 s | 9.57 s | 8 / 10 |
+
+Independent workers remain the default. The difference after completion was 0.2 s, and the earlier trials timed out frequently. One sample per timing and strategy cannot establish a general winner. In the recorded after-completion run the superseded code stayed on screen for approximately 8.15 s from the final acknowledgement. There was one visible change from returning a single pair to collecting all pairs. The first line stayed in view. This run began at the top. It does not measure a user who has scrolled into the middle of a function.
+
+### Latency and coverage
+
+Numbers are median / nearest-rank p95 in milliseconds. T12–T18 are the same pair problem on a fresh socket, submitted with the image already encoded. The first request after a service restart counts as cold. The second group used an already running service. Both groups mix routing and language trials. A readable prefix here means at least two lines in the Python block. A missing improvement is excluded from that column only. The misses were both M3-first. Cold and warm refer to the service, not to the app or provider cache.
+
+| Sample | Ack | Task | Solution | Python prefix | Base | First improvement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Target | 200 | 1500 | 3000 | 5000 | 15000 | 25000 |
+| Cold, 3 | 12 / 14 | 4086 / 9717 | 4323 / 9717 | 4534 / 10139 | 6248 / 11879 | 7879 / 8337 (2) |
+| Warm, 4 | 12 / 21 | 5641 / 10321 | 5865 / 10558 | 6162 / 10815 | 7941 / 14569 | 11925 / 17773 (3) |
+| All, 7 | 12 / 21 | 4086 / 10321 | 4323 / 10558 | 4534 / 10815 | 6248 / 14569 | 8337 / 17773 (5) |
+
+The desktop Word Ladder run started about 1.86 s into the original simulator recording. The observer saw RCA accept work after 144 ms. The video first showed inferred text around 14.07 s, explanation at 14.48 s and readable code at 14.67 s after submission. The observer saw the base finish at 19.16 s. This is one live sample. File creation and the video presentation timestamps give approximate alignment. The language changes took 82 and 92 ms from the first visible press feedback to a changed code pane in the original frames (median 87 ms, p95 92 ms, target 50 ms). Physical tap onset and physical phone rendering remain unmeasured.
+
+The CSV contains 18 single captures and four bursts. The clock for each attempt starts at server acceptance of its revision. The ack column measures the initial submission on the client. Load is the Mac one-minute load average. Blank fields mean no observation. A missing finish or usage report can occur when the worker lost the race, the deadline elapsed or the provider omitted telemetry. Of 118 attempts, 85 reported cost, totaling $0.061725. The remaining 33 costs and the final provider bill are unknown. Offline delay is excluded. No CI or deployment time is included.
 
 ## Capture comparison
 
@@ -103,4 +144,4 @@ Use a paired test service with the executor enabled. Submit a synthetic screensh
 - A controlled service test replayed two queued corrections to Q1 after Q2 existed and another problem was selected. It dropped the first receipt and finished the newer correction first. All three approaches retained exactly the two new sources in order. The selected problem and Q2 remained intact. A new request at Q1 forked correctly. Typed and spoken follow-ups on screenshot problems now schedule eligible improvements without requiring a keyword.
 - The live agent lifecycle test archived and restored the problem, then permanently deleted it mid-generation. The image was available while archived. Replay and late output did not restore the deleted problem.
 - The iOS update was served with HTTP 200 on the isolated `reader-139` branch at [the tested revision](https://github.com/nuesslerm/mobile-learning-app/commit/97f6a5af591b1e02216edc7ab7d550a6ee5b0ac0). The simulator recordings used the local development bundle. No physical phone was connected for dictation.
-- Remaining release checks include a physical-device dictation run, a complete Word Ladder II answer from the live provider, provider cost and load, phone paint and scroll measurements, and controlled comparisons of interpretation, translation and alternate-request scheduling. The flowchart validator supports simple directed graphs. It does not cover the full Mermaid grammar.
+- Remaining release checks include a physical-device dictation run, physical phone paint and scroll measurements, and provider billing for calls with missing usage. The flowchart validator supports simple directed graphs. It does not cover the full Mermaid grammar.

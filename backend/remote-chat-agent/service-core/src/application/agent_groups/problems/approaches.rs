@@ -6,7 +6,37 @@ use std::sync::Arc;
 use tokio::time::{Duration, Instant};
 
 impl Problems {
-    pub(super) async fn optimize(self: Arc<Self>, entry: Answer, mut task: Task, start: Instant) {
+    pub(super) fn record_solution(
+        &self,
+        entry: &Answer,
+        library: &super::Library,
+        draft: &str,
+    ) -> Result<(), String> {
+        self.begin(entry, library)?;
+        let record = |event| {
+            self.engine
+                .record(&entry.thread, Some(&super::turns::turn(entry)), event)
+                .map_err(|e| e.0)
+        };
+        record(ThreadEvent::message_delta(
+            Role::Assistant,
+            draft.to_owned(),
+        ))?;
+        record(ThreadEvent::TurnFinished {
+            reason: FinishReason::Completed,
+            cause: None,
+            provider_completion: None,
+        })?;
+        Ok(())
+    }
+
+    pub(super) async fn optimize(
+        self: Arc<Self>,
+        entry: Answer,
+        mut task: Task,
+        schedule: super::scheduling::Schedule,
+        start: Instant,
+    ) {
         let Some(base) = entry.base.as_ref() else {
             return;
         };
@@ -14,7 +44,7 @@ impl Problems {
         if self.models.share_task && entry.previous.is_none() && entry.parent.is_none() {
             let remaining = Duration::from_secs(30)
                 .saturating_sub((self.models.now)().saturating_duration_since(start));
-            let question = tokio::time::timeout(remaining, async {
+            let inferred = async {
                 loop {
                     {
                         let library = self.lock();
@@ -31,10 +61,11 @@ impl Problems {
                         Err(_) => return None,
                     }
                 }
-            })
-            .await
-            .ok()
-            .flatten();
+            };
+            let question = tokio::time::timeout(remaining, schedule.question(inferred))
+                .await
+                .ok()
+                .flatten();
             let Some(question) = question else {
                 let mut library = self.lock();
                 if let Some(answer) = library
@@ -54,7 +85,8 @@ impl Problems {
             task.prompt.push_str(
                 "\nTask inferred from this capture, including all visible constraints:\n",
             );
-            task.prompt.push_str(&question);
+            task.prompt
+                .push_str(super::alternatives::primary(&question));
         }
         let follow_up = task.question.is_some();
         let mut draft = String::new();
@@ -122,29 +154,7 @@ impl Problems {
         } else if !better {
             "unavailable"
         } else {
-            let record = || -> Result<(), String> {
-                self.begin(&entry, &library)?;
-                self.engine
-                    .record(
-                        &entry.thread,
-                        Some(&super::turns::turn(&entry)),
-                        ThreadEvent::message_delta(Role::Assistant, draft.clone()),
-                    )
-                    .map_err(|e| e.0)?;
-                self.engine
-                    .record(
-                        &entry.thread,
-                        Some(&super::turns::turn(&entry)),
-                        ThreadEvent::TurnFinished {
-                            reason: FinishReason::Completed,
-                            cause: None,
-                            provider_completion: None,
-                        },
-                    )
-                    .map_err(|e| e.0)?;
-                Ok(())
-            };
-            match record() {
+            match self.record_solution(&entry, &library, &draft) {
                 Ok(()) => "complete",
                 Err(error) => {
                     tracing::warn!(event="reader.approach_failed",%error);
@@ -157,6 +167,7 @@ impl Problems {
         if status == "complete" {
             answer.steps = parts::steps(&draft);
             answer.text = draft;
+            answer.example_check = crate::domain::problem::examples::check(&answer.text);
         }
         let answer = answer.clone();
         if let Err(error) = self.save(&library) {

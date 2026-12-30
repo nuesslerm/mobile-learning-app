@@ -286,6 +286,7 @@ impl MobileChat {
                     mode: Mode::Continue,
                     pseudo: false,
                     steer: false,
+                    trial: Default::default(),
                     sources: vec![Source {
                         id: message_id.clone(),
                         kind: "chat".into(),

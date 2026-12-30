@@ -171,11 +171,35 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
         }
     }
     if let Some(example) = body(text, "Example") {
+        let mut bad = super::examples::check(text) == super::examples::Check::Contradicted;
         if example.contains("\x60\x60\x60mermaid") || example.contains("~~~mermaid") {
             let valid = fence(example, "mermaid").is_some_and(flowchart);
-            if !valid {
-                invalid.push("Example");
-            }
+            bad |= !valid;
+        }
+        if bad && !invalid.contains(&"Example") {
+            invalid.push("Example");
+        }
+    }
+    if let (Some(code), Some(walk)) = (python(text), body(text, "Walkthrough")) {
+        let lines = code.lines().count();
+        let groups = steps(text).len();
+        let bad = walk.lines().any(|line| {
+            let item = line.trim_start_matches([' ', '-', '*']);
+            [("Line ", lines), ("step-", groups)]
+                .into_iter()
+                .any(|(prefix, max)| {
+                    item.strip_prefix(prefix)
+                        .and_then(|s| {
+                            s.split(|c: char| !c.is_ascii_digit())
+                                .next()?
+                                .parse::<usize>()
+                                .ok()
+                        })
+                        .is_some_and(|n| n == 0 || n > max)
+                })
+        });
+        if bad && !invalid.contains(&"Walkthrough") {
+            invalid.push("Walkthrough");
         }
     }
     invalid
@@ -207,6 +231,17 @@ mod tests {
         assert_eq!(problems(draft, true), ["Code"]);
         let corrected = draft.replace("a,b)", "a,b):");
         assert!(problems(&corrected, true).is_empty());
+    }
+
+    #[test]
+    fn given_a_shorter_replacement_when_step_or_line_references_are_stale_then_recheck_the_walkthrough(
+    ) {
+        let previous="## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\na=1\n# Add\na+=1\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nstep-2 Add\nLine 3 increases a\n## Cost\nO(1)";
+        assert!(problems(previous, true).is_empty());
+        assert_eq!(
+            problems(&previous.replace("# Add\na+=1", ""), true),
+            ["Walkthrough"]
+        );
     }
 
     #[test]

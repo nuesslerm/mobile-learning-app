@@ -1,6 +1,8 @@
+mod alternatives;
 mod approaches;
 mod measurement;
 mod mobile;
+mod scheduling;
 pub use mobile::MobileChat;
 mod generation;
 mod turns;
@@ -240,7 +242,7 @@ impl Problems {
                 let entry = answer.clone();
                 self.save(&library)?;
                 self.notify(&mut library, "problem.answer", json!({"answer":entry}));
-                self.schedule(&library, entry, false, false, (self.models.now)());
+                self.schedule(&library, entry, Default::default(), (self.models.now)());
             }
             "problem.archive" | "problem.delete" => {
                 let delete = action == "problem.delete";
@@ -385,6 +387,7 @@ impl Group for ChatThreads {
                         parent: Some(parent.id),
                         pseudo: false,
                         steer: false,
+                        trial: Default::default(),
                     }),
                 );
             }

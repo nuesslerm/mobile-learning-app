@@ -10,6 +10,7 @@ pub(super) struct Attempt {
     generation: u64,
     level: u8,
     repair: bool,
+    role: &'static str,
     start: Instant,
     now: fn() -> Instant,
 }
@@ -21,9 +22,15 @@ impl Attempt {
             generation: answer.generation,
             level: answer.level,
             repair,
+            role: "solution",
             start,
             now,
         }
+    }
+
+    pub fn role(mut self, role: &'static str) -> Self {
+        self.role = role;
+        self
     }
 
     fn elapsed(&self) -> u64 {
@@ -159,7 +166,7 @@ impl Drop for Measurement<'_> {
         tracing::info!(
             event = "reader.model_attempt",
             answer = %a.answer, generation = a.generation, level = a.level,
-            repair = a.repair, model = %self.model, accepted = self.accepted,
+            repair = a.repair, role = a.role, model = %self.model, accepted = self.accepted,
             provider_finished = self.finished, start_ms = self.started,
             first_ms = self.first, end_ms = a.elapsed(), parts = %parts,
             input_tokens = self.usage.input, output_tokens = self.usage.output,
