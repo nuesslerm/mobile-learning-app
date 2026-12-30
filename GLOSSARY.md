@@ -74,6 +74,10 @@ The **problem**, conversation path, selected **explanation entry** and **solutio
 
 The shared **capture context** that receives a new screenshot when the learner has not chosen another destination for it.
 
+**Next desktop screenshot**
+
+The single capture a learner directs from the reader by choosing Screenshot. It carries the chosen **capture action** and **capture context** when the learner uses the desktop shortcut.
+
 ### Solutions and explanations
 
 **Solution version**
@@ -210,9 +214,17 @@ The **reading preferences** a learner chooses as the starting point for each uns
 
 ### Device lab
 
+**Device lab session**
+
+An isolated test run in which the app receives prepared inputs. Each session has its own inputs and record of which ones the app used.
+
 **Device input fixture**
 
 A prepared sample of what a device supplies during a test. For example, a recording of “Why does this need a queue?” supplies the microphone input. The transcript and the answer are results of the test.
+
+**Fixture queue**
+
+The ordered inputs for one source in a **device lab session**. A selection of several photos counts as one input.
 
 ### Continuous integration
 
