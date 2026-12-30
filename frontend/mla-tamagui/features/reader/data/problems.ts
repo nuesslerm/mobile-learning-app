@@ -5,10 +5,8 @@ import { Logger } from '@lib/logging';
 import { applyEvent, snapshot, type Submission, type Snapshot } from '../domain/problems';
 
 const writes = new Map<string, Promise<void>>();
-function store(key: string, value: unknown) {
-  const write = (writes.get(key) ?? Promise.resolve()).then(() =>
-    AsyncStorage.setItem(key, JSON.stringify(value))
-  );
+function serialize(key: string, save: () => Promise<void>) {
+  const write = (writes.get(key) ?? Promise.resolve()).then(save);
   writes.set(
     key,
     write.catch((error) => {
@@ -87,6 +85,9 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     .then((value) => {
       if (value) queue = JSON.parse(value) as Submission[];
     });
+  function persist() {
+    return AsyncStorage.setItem(key, JSON.stringify(queue));
+  }
   function send(method: string, params: unknown) {
     const id = ++request;
     socket?.send(JSON.stringify({ id, method, params }));
@@ -117,6 +118,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     }
   }
   function connect() {
+    if (!live) return;
     if (!live) return;
     const NativeSocket = WebSocket as unknown as new (
       url: string,
@@ -192,7 +194,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
                 ...queue.slice(1),
               ];
             }
-            void store(key, queue)
+            void serialize(key, persist)
               .then(async () => {
                 void drain();
                 if (uri) {
@@ -213,7 +215,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
                 : item
             );
           sending = undefined;
-          void store(key, queue)
+          void serialize(key, persist)
             .then(drain)
             .catch((error) => {
               Logger.withError(error).warn('reader.ack_failed');
@@ -248,8 +250,10 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
       socket?.close();
     },
     async submit(input) {
-      await loaded;
-      if (!queue.some((item) => item.id === input.id)) {
+      // Reserve the capture's place before moving audio so later submissions and a reopened feed wait for it.
+      await serialize(key, async () => {
+        await loaded;
+        if (queue.some((item) => item.id === input.id)) return;
         const recording = input.sources.find((source) => source.kind === 'speech');
         if (recording?.uri) {
           const { File, Paths, Directory } = await fileSystem();
@@ -263,8 +267,9 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
           };
         }
         queue = [...queue, input];
-        await store(key, queue);
-      }
+        await persist();
+      });
+      if (!live) return;
       if (!state) warning('Saved on this device. Will send when connected.');
       await drain();
     },

@@ -55,6 +55,12 @@ All 110 service-core tests, 16 RCA integration flows, 322 T3 flows, six mobile s
 - A second post-fix question about constant space reached the same path. The primary won in 9.78 seconds. One optional explanation had no example and failed validation. A valid explanation without a new algorithm is now hidden as a redundant approach. The service tests reproduce both the incorrect heading and the erroneous retry for an unchanged solution.
 - The recording covers the reply and navigation. The sender and the speech step ran outside the simulator. The iOS run `run-10eb7634f4a0d0c9` saved its bundle locally and the metrics API returned HTTP 400. The voice changes passed 99 service-core unit tests and Clippy.
 
+### Reopening during a voice capture
+
+A delayed audio file move reproduced an empty outbox after reopening while a screenshot was submitted. The reader now reserves a place for the recording before moving the audio. The next session waits for all previously accepted saves to finish before restoring the queue.
+
+Two tests exercise the real outbox with substitutes for device storage, the filesystem and WebSocket. The first keeps the reader open. The second closes it during the move and opens another session. Both send the spoken question to Q1 before sending the screenshot correction to Q2, even though the newly selected destination is elsewhere. After a lost acknowledgement the reader resends the same capture ID and transcript without transcribing twice. A final reopen finds no pending captures. The mounted reader suite passed 24 tests and published `flow-c45a6cc27d2c0e09`. These checks do not exercise a physical microphone.
+
 ## Live generation experiments
 
 [Word Ladder II and cached languages](live-generation.mp4) · [A correction after completion](late-correction.mp4) · [Per-attempt measurements](generation.csv)
