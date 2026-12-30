@@ -34,12 +34,12 @@ impl Titles {
         if let Some(title) = self.seen.borrow().get(sha) {
             return title.clone();
         }
-        let title = from_git(sha).or_else(|| self.from_api(sha)).unwrap_or_default();
+        let title = from_git(sha).or_else(|| self.fetch_title(sha)).unwrap_or_default();
         self.seen.borrow_mut().insert(sha.to_string(), title.clone());
         title
     }
 
-    fn from_api(&self, sha: &str) -> Option<String> {
+    fn fetch_title(&self, sha: &str) -> Option<String> {
         let env = self.api.borrow().clone()?;
         let url = format!("{}/repos/{}/commits/{sha}", env.api, env.repo);
         let request = Request::new("GET", &url)
