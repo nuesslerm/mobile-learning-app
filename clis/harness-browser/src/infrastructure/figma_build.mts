@@ -83,6 +83,7 @@ interface Parent {
 }
 
 interface Frame extends CanvasNode, Parent {
+  children: readonly CanvasNode[];
   fills: Paint[];
   strokes: Paint[];
   strokeAlign: string;
