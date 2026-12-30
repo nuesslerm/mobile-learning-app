@@ -40,6 +40,8 @@ function ExplanationPane({
   remember: (offset: number) => void;
 }) {
   const { question, explanation } = answer;
+  const insets = useSafeAreaInsets();
+  const inset = besideRail ? 0 : insets.left;
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -47,13 +49,13 @@ function ExplanationPane({
       contentOffset={{ x: 0, y: position }}
       scrollEventThrottle={100}
       onScroll={(e) => remember(e.nativeEvent.contentOffset.y)}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingLeft: 7 + inset }]}
     >
       <PlacedText style={styles.question}>{question}</PlacedText>
       {explanation && (
         <>
           <PlacedText style={styles.answer}>{explanation.answer}</PlacedText>
-          <Examples lines={explanation.examples} />
+          <Examples lines={explanation.examples} inset={inset} />
           <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
           <View style={[styles.walkthrough, besideRail && styles.nearActions]}>
             {explanation.walkthrough.map((step) => (

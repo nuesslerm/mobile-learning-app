@@ -102,6 +102,13 @@ impl Generation for Client {
         }).await?;
         let id = session.1.as_str();
         let mut body = oc::prompt_body(&task.prompt, Some(model), false);
+        body["tools"] = json!({"*":false});
+        if matches!(
+            model,
+            "minimax/MiniMax-M3.1-Flash" | "minimax/DeepSeek-Flash"
+        ) {
+            body["variant"] = json!("low");
+        }
         if let Some(binding) = &task.steering {
             body["messageID"] = json!(binding.message);
         }
