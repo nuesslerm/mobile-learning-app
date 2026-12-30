@@ -1,5 +1,5 @@
 name: Install wf
-description: Restore or build this commit's static wf through Nx and sccache.
+description: Restore or build this commit's static wf.
 inputs:
   pin-costs:
     description: Collect provider usage before compiling, using the cache bootstrap
@@ -9,8 +9,8 @@ runs:
   steps:
     - uses: ./.github/actions/install-cache-bootstrap
       with:
-        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-8ddef92c1/wf-cache-linux-x64.tar.gz
-        sha256: e7acced73e0501a2952592bf33326df405dd1627502b1951eaed1492d4360a3c
+        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-c5f822ad7/wf-cache-linux-x64.tar.gz
+        sha256: 6ca1045f104f8801bd449712befccea9abe4ace2cc1858945390112d3ce7c772
     - name: Prepare tools and pin provider usage before compiling
       shell: bash
       env:
@@ -49,7 +49,7 @@ runs:
           fi
           export WF_CACHE_COST_SNAPSHOT="$placement/costs.v1.json"
           export WF_CACHE_USAGE="$placement/usage.json"
-          # the bootstrap wf predates the hard stop: a provider whose billed month-to-date spend reached its committed cap is listed here
+          # the bootstrap carries the caps it was built with, so the committed caps decide here which provider's traffic stops
           jq -e --slurpfile prices clis/blob-cache/data/store-prices.json '.placement + {overBudget: [.providers[] | select(.source == "billed" and (.spend | type) == "number" and .spend >= ($prices[0].hardStop[.currency] // 1e18)) | .provider]} | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
           printf 'WF_CACHE_COST_SNAPSHOT=%s\nWF_CACHE_USAGE=%s\n' "$WF_CACHE_COST_SNAPSHOT" "$WF_CACHE_USAGE" >> "$GITHUB_ENV"
         fi
@@ -57,7 +57,7 @@ runs:
         test -x "$WF_CACHE_BOOTSTRAP"
         (
           export PATH="$(dirname "$WF_CACHE_BOOTSTRAP"):$PATH"
-          wf cache sccache -- wf cache nx -- pnpm exec nx run crate-wf:cargo-build-deploy --outputStyle=stream
+          wf run crate-wf:cargo-build-deploy
         )
         test -x "$dir/wf"
         for start in "$CARGO_TARGET_DIR"/cli-deploy-timings/*.start; do

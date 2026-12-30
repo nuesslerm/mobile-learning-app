@@ -9,7 +9,7 @@ const SETUP_JOB: &str = ".github/actions/setup-job/action.yml";
 
 const ROOT_CONFIG: &str = "[registries.mla]\nindex = \"sparse+https://example.invalid/index/\"\n\n[build]\nrustc-wrapper = \"sccache\"\n";
 const SETUP: &str = "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/mla-registry\n    - uses: ./.github/actions/install-sccache\n    - uses: ./.github/actions/hosted-setup\n      if: ${{ inputs.wf-source != 'none' }}\n";
-const WORKFLOW: &str = "name: CI\non: push\njobs:\n  checks:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - uses: ./.github/actions/setup-job\n      - run: cargo test\n  gate:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo done\n";
+const WORKFLOW: &str = "name: CI\non: push\njobs:\n  checks:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - uses: ./.github/actions/setup-job\n      - run: wf run crate-tool test\n  gate:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo done\n";
 const DOCKERFILE: &str = "FROM rust:1-bookworm AS chef\nCOPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache\nRUN cargo-sccache --install\nENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0\nRUN cargo install cargo-chef\n\nFROM chef AS builder\nRUN cargo chef cook \\\n    --release\nRUN [\"cargo\",\"build\",\"--release\"]\n";
 const TOOL: &str = "fn main() {\n    let _ = std::process::Command::new(\"cargo\").env(\"RUSTC_WRAPPER\", \"sccache\");\n}\n";
 
@@ -68,9 +68,12 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         ("tooling/env.yml", "env:\n  RUSTC_WRAPPER: \"\"\n", "wrapper-override", 2),
         ("scripts/test.sh", "#!/bin/sh\nNX_SKIP_NX_CACHE=true nx run-many -t test\n", "nx-cache-bypass", 2),
         ("scripts/test.sh", "#!/bin/sh\nnx run-many -t test --skip-nx-cache\n", "nx-cache-bypass", 2),
-        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: pnpm exec nx run crate-rca-service:cargo-build-native\n", "ci-shared-nx-cache", 3),
-        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache nx -- pnpm exec nx run-many -t cargo-build-native -p crate-rca-service,crate-rca-exec\n", "ci-shared-nx-cache", 3),
-        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache nx -- pnpm exec nx run-many -t cargo-build-deploy\n", "ci-shared-nx-cache", 3),
+        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache sccache -- wf cache nx -- pnpm exec nx run crate-wf:cargo-build-deploy\n", "direct-tool", 3),
+        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: cd clis && cargo +stable clippy --all-targets\n", "direct-tool", 3),
+        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: node_modules/.bin/vitest run\n", "direct-tool", 3),
+        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: npx expo export --platform web\n", "direct-tool", 3),
+        ("lefthook.yml", "pre-commit:\n  jobs:\n    - name: tests\n      run: cargo test -p tool\n", "direct-tool", 4),
+        (".lefthook/check.sh", "#!/bin/sh\ntsc --noEmit\n", "direct-tool", 2),
         ("libs/a/project.json", "{\n  \"targets\": {\n    \"build\": { \"cache\": false }\n  }\n}\n", "nx-cache-off", 3),
         ("tooling/nx/plugin.ts", "export const t = { cache: true };\nt.cache = false;\n", "nx-cache-off", 2),
         (".github/actions/build/action.yml", "inputs:\n  compile-cache:\n    default: \"false\"\n", "ci-compile-cache", 2),
@@ -81,10 +84,10 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         ("tooling/env.yml", "env:\n  WF_BLOB_CACHE: ${{ inputs.blob && 'on' || 'off' }}\n", "ci-cache-off", 2),
         ("scripts/ci.sh", "#!/bin/sh\nexport WF_BLOB_CACHE=off\n", "ci-cache-off", 2),
         ("clis/blob-cache/data/budget.json", "{\n  \"enabled\": false\n}\n", "ci-cache-off", 2),
-        (".github/workflows/e2e.yml", "name: e2e\non: push\njobs:\n  e2e:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - run: cargo test\n", "job-without-sccache", 4),
-        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/setup-job\n        if: ${{ inputs.setup }}\n      - run: cargo test\n", "job-without-sccache", 2),
-        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/install-sccache\n        continue-on-error: true\n      - run: cargo test\n", "job-without-sccache", 2),
-        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - run: |\n          cargo +stable test\n      - uses: ./.github/actions/setup-job\n", "sccache-after-build", 5),
+        (".github/workflows/e2e.yml", "name: e2e\non: push\njobs:\n  e2e:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - run: wf run crate-tool test\n", "job-without-sccache", 4),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/setup-job\n        if: ${{ inputs.setup }}\n      - run: wf run crate-tool test\n", "job-without-sccache", 2),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/install-sccache\n        continue-on-error: true\n      - run: wf run crate-tool test\n", "job-without-sccache", 2),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - run: |\n          wf run crate-tool test\n      - uses: ./.github/actions/setup-job\n", "sccache-after-build", 5),
         (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/build-wf\n      - uses: ./.github/actions/setup-job\n", "sccache-after-build", 5),
         (SETUP_JOB, "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/mla-registry\n", "setup-job-sccache", 1),
         (SETUP_JOB, "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/install-sccache\n      if: ${{ inputs.rust == 'true' }}\n", "setup-job-sccache", 5),
@@ -127,6 +130,7 @@ fn comments_prose_tests_and_docs_are_not_findings() {
     put(root, "scripts/build.sh", "#!/bin/sh\n# NX_SKIP_NX_CACHE=true was how this skipped the cache\ncargo build --release\n");
     put(root, "clis/tool/src/lib.rs", "pub fn say() {\n    eprintln!(\"the shared cache is off (WF_BLOB_CACHE=off)\");\n}\n");
     put(root, "clis/tool/tests/fixture.sh", "#!/bin/sh\nRUSTC_WRAPPER= cargo build\n");
+    put(root, "lefthook.yml", "pre-commit:\n  jobs:\n    - name: cargo test of what changed\n      run: wf run --changed test && cargo --version && cargo fetch --locked\n");
     put(root, "docs/cache.md", "Never run `NX_SKIP_NX_CACHE=true nx run-many`.\n");
     // When the check runs
     let (r, report) = run(root);

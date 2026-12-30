@@ -62,7 +62,9 @@ Options:
                      the Nx cache, turn a target's cache off, carry a
                      compile-cache switch or an `off` cache driver; a CI job
                      that checks out installs sccache (setup-job does); a
-                     Dockerfile stage runs cargo through the wrapper. Each
+                     Dockerfile stage runs cargo through the wrapper; a
+                     workflow, an action or a git hook builds, tests and
+                     checks only through wf run. Each
                      finding names file:line and the fix. Fails on one not in
                      clis/pipeline/data/build-cache-known.json (each entry has a
                      reason; the list only shrinks; --write-known rewrites it).

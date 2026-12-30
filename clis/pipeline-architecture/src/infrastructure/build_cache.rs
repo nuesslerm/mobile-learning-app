@@ -2,7 +2,8 @@
 //! sccache as the compiler wrapper, and cargo reads it for every workspace below the root, so a missing sccache fails the build instead of
 //! compiling uncached. No tracked file may turn the wrapper, the Nx cache or a CI cache layer off: an override of the wrapper, an Nx cache
 //! bypass, a `cache: false` target, a `compile-cache` switch or an `off` driver, a CI job that checks out without installing sccache, and a
-//! Dockerfile stage that runs cargo without the wrapper are findings. Read from the text, no toolchain; an exception is recorded with its
+//! Dockerfile stage that runs cargo without the wrapper are findings. So is a workflow, an action or a git hook that starts a build, test or
+//! check tool itself instead of `wf run`. Read from the text, no toolchain; an exception is recorded with its
 //! reason in the shrink-only `data/build-cache-known.json`.
 use crate::infrastructure::known::{self, find, Finding};
 use regex::Regex;
@@ -23,6 +24,7 @@ const FIX_NX: &str = "remove it: a task that must run again hashes a nonce `env`
 const FIX_TARGET: &str = "remove `cache: false`: every Nx target is cached by its inputs";
 const FIX_COMPILE_CACHE: &str = "remove the switch: setup-job installs sccache in every job, so the compile cache is always on";
 const FIX_OFF: &str = "remove the switch and keep the shared blob cache enabled";
+const FIX_DIRECT: &str = "use `wf run <package>:<target>`, which replays what passed before and compiles through the shared cache";
 const FIX_DOCKER: &str = "install sccache in the stage (`COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache` and `RUN cargo-sccache --install`) and set `ENV RUSTC_WRAPPER=sccache` before it, or run it as `cargo-sccache <args>`";
 
 pub struct Report {
@@ -110,7 +112,7 @@ struct Patterns {
     blob_off: Regex,
     blob_off_bare: Regex,
     budget_off: Regex,
-    ci_nx_run: Regex,
+    direct_tool: Regex,
 }
 
 fn patterns() -> Patterns {
@@ -132,7 +134,7 @@ fn patterns() -> Patterns {
         blob_off: re(r#"WF_BLOB_CACHE["']?\s*[:=]\s*["']off["']|\(\s*"WF_BLOB_CACHE"\s*,\s*"off""#),
         blob_off_bare: re(r"WF_BLOB_CACHE\s*[:=]\s*off\b"),
         budget_off: re(r#""enabled"\s*:\s*false"#),
-        ci_nx_run: re(r"\bnx\s+(?:run|run-many|affected)\s"),
+        direct_tool: re(r"(?:^|[\s;&|(/])(nx\s+(?:run|run-many|affected)|cargo\s+(?:\+\S+\s+)?(?:build|check|clippy|test|run|bench|doc|nextest)|(?:vitest|jest|oxlint|eslint|tsc|depcruise)(?:\s|$)|playwright\s+test|expo\s+export)"),
     }
 }
 
@@ -174,35 +176,35 @@ fn scan_text(path: &str, text: &str, syntax: Syntax, p: &Patterns, out: &mut Vec
             hit("ci-cache-off", format!("switches a cache off; {FIX_OFF}"));
         }
         if path.starts_with(".github/") && matches!(name_of(path).rsplit_once('.'), Some((_, "yml" | "yaml"))) {
-            if let Some((rule, message)) = ci_cache_command(line, p) {
+            if let Some((rule, message)) = ci_cache_input(line) {
                 hit(rule, message);
             }
+        }
+        if let Some(tool) = direct_tool(path, line, p) {
+            hit("direct-tool", format!("runs `{tool}` itself; {FIX_DIRECT}"));
         }
     }
 }
 
-fn ci_cache_command(line: &str, p: &Patterns) -> Option<(&'static str, String)> {
-    let line = line.trim_start().trim_start_matches("- ");
-    if let Some((key, value)) = line.split_once(':') {
-        let key = key.trim().trim_matches(['"', '\'']);
-        let value = value.trim().trim_matches(['"', '\'']);
-        if matches!(key, "cache_drivers" | "cache-drivers" | "sccache-driver") {
-            return Some(("ci-cache-driver-input", "lets a workflow select cache drivers; use the shared cache configuration".into()));
-        }
-        if (key == "key" && (value.starts_with("sccache-") || value.starts_with("wfbin-"))) || (key == "path" && value.ends_with("/.cache/sccache")) {
-            return Some(("ci-compile-archive", "stores compiler outputs as a CI archive; use the shared sccache backend".into()));
-        }
+/// A workflow, an action or a git hook that builds, tests or checks without `wf run`. A step's name may say what it wants.
+fn direct_tool<'a>(path: &str, line: &'a str, p: &Patterns) -> Option<&'a str> {
+    let starts_ci_or_a_hook = path.starts_with(".github/") || path.starts_with(".lefthook/") || path == "lefthook.yml";
+    let prose = ["name:", "description:"].iter().any(|key| line.trim_start().trim_start_matches("- ").starts_with(key));
+    if !starts_ci_or_a_hook || prose {
+        return None;
     }
-    let command = line.strip_prefix("run:").unwrap_or(line).trim_start_matches([' ', '\t', '"', '\'']);
-    let compile = command.strip_prefix("wf cache sccache -- ");
-    let command = compile.unwrap_or(command);
-    let cache = command.strip_prefix("wf cache nx -- ");
-    let nx = cache.unwrap_or(command);
-    let runs_nx = ["nx ", "pnpm nx ", "pnpm exec nx "].iter().any(|prefix| nx.starts_with(prefix)) && p.ci_nx_run.is_match(nx);
-    let compiles_rust = nx.contains("cargo-build-");
-    if runs_nx && (cache.is_none() || compiles_rust && compile.is_none()) {
-        let wrapper = if compiles_rust { "wf cache sccache -- wf cache nx --" } else { "wf cache nx --" };
-        return Some(("ci-shared-nx-cache", format!("runs an Nx task outside the required cache wrapper; use `{wrapper}`")));
+    p.direct_tool.captures(line).map(|found| found.get(1).map_or("", |tool| tool.as_str().trim()))
+}
+
+fn ci_cache_input(line: &str) -> Option<(&'static str, String)> {
+    let (key, value) = line.trim_start().trim_start_matches("- ").split_once(':')?;
+    let key = key.trim().trim_matches(['"', '\'']);
+    let value = value.trim().trim_matches(['"', '\'']);
+    if matches!(key, "cache_drivers" | "cache-drivers" | "sccache-driver") {
+        return Some(("ci-cache-driver-input", "lets a workflow select cache drivers; use the shared cache configuration".into()));
+    }
+    if (key == "key" && (value.starts_with("sccache-") || value.starts_with("wfbin-"))) || (key == "path" && value.ends_with("/.cache/sccache")) {
+        return Some(("ci-compile-archive", "stores compiler outputs as a CI archive; use the shared sccache backend".into()));
     }
     None
 }
@@ -294,7 +296,7 @@ fn workflow_steps<'a>(lines: &'a [&'a str]) -> Vec<WorkflowStep<'a>> {
 fn workflow_jobs(path: &str, text: &str, out: &mut Vec<Hit>) {
     let lines: Vec<&str> = text.lines().collect();
     let Some(start) = lines.iter().position(|l| l.trim_end() == "jobs:") else { return };
-    let cargo = Regex::new(r"\bcargo\s+(?:\+\S+\s+)?(?:build|check|clippy|test|rustc|run|bench|doc|install)\b").expect("cargo build pattern");
+    let build = Regex::new(r"\bwf\s+run\b|\bcargo\s+(?:\+\S+\s+)?(?:rustc|install)\b").expect("build pattern");
     let mut i = start + 1;
     while i < lines.len() {
         let line = lines[i];
@@ -316,7 +318,7 @@ fn workflow_jobs(path: &str, text: &str, out: &mut Vec<Hit>) {
                 None => out.push(Hit { rule: "job-without-sccache", file: path.to_string(), line: i + 1,
                     what: format!("job {name} needs a required sccache installation through setup-job or {INSTALL_SCCACHE}") }),
                 Some(at) => {
-                    if let Some(build) = steps[..at].iter().find(|step| step.compiles(&cargo)) {
+                    if let Some(build) = steps[..at].iter().find(|step| step.compiles(&build)) {
                         out.push(Hit { rule: "sccache-after-build", file: path.to_string(), line: i + build.at + 2,
                             what: format!("job {name} builds before installing sccache; install the compiler wrapper before the build step") });
                     }
