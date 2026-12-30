@@ -247,3 +247,40 @@ it('Given a new capture, When cancelled before its first answer, Then a late res
   await app.tap('ReaderHistory');
   expect(screen.queryByText('New task')).toBeNull();
 });
+
+it('Given an unpaired reader, When connecting and preparing a question, Then neither flow exposes an editable field or sends clipboard text on its own', async () => {
+  const values = ['https://fixture.invalid', 'one-use-invite', 'Can you explain the count?'];
+  const reader = {
+    restore: async () => undefined,
+    clipboard: async () => values.shift(),
+    connect: async (url: string, invite: string) => {
+      if (url !== 'https://fixture.invalid' || invite !== 'one-use-invite') throw new Error('Invalid pairing');
+      return { url, token: 'fixture', scope: 'test' };
+    },
+    save: () => undefined,
+  };
+  const app = await isolated.render('/reader', { overrides: { reader } });
+  await app.tap('ReaderStart');
+  await app.tap('ReaderPair');
+  const capture = () => screen.getByTestId('ReaderCapture');
+  const checkReadOnly = () =>
+    expect(capture().querySelector('input,textarea,[contenteditable="true"]')).toBeNull();
+  checkReadOnly();
+  expect(values).toHaveLength(3);
+  await app.tap('ReaderAddress');
+  await screen.findByText('https://fixture.invalid');
+  await app.tap('ReaderInvite');
+  await screen.findByTestId('ReaderConnect');
+  expect(capture().textContent).not.toContain('one-use-invite');
+  await app.tap('ReaderConnect');
+  await screen.findByTestId('ReaderPick');
+  checkReadOnly();
+  expect(values).toHaveLength(1);
+  expect(screen.queryByTestId('ReaderSend')).toBeNull();
+  await app.tap('ReaderPaste');
+  await screen.findByText('Can you explain the count?');
+  checkReadOnly();
+  expect(screen.getByTestId('ReaderSend')).toBeTruthy();
+  await app.tap('ReaderCaptureBack');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('Tap +');
+});

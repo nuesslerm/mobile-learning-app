@@ -17,6 +17,10 @@ export function save(pair: Connection, book: Journal) {
       Logger.warn('reader.save_failed');
     });
 }
+export async function clipboard() {
+  const { getStringAsync } = await import('expo-clipboard');
+  return getStringAsync();
+}
 export async function photos(scope: string): Promise<Evidence[]> {
   const picker = await import('expo-image-picker');
   const result = await picker.launchImageLibraryAsync({

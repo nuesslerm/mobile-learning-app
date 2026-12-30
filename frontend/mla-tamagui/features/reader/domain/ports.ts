@@ -34,5 +34,6 @@ export type ReaderPorts = {
   ) => Promise<ReturnType<typeof parseAnswer>>;
   saved: (pair: Connection) => Promise<Journal | undefined>;
   save: (pair: Connection, book: Journal) => void;
+  clipboard: (kind: 'address' | 'text') => Promise<string>;
   photos: (scope: string) => Promise<Evidence[]>;
 };

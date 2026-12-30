@@ -1,7 +1,7 @@
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
 import { twoSum } from '../data/twoSum';
-import { restore, connect, infer, generate } from '../data/rca';
-import { saved, save, photos } from '../data/library';
+import { restore, connect, connectionUrl, infer, generate } from '../data/rca';
+import { saved, save, photos, clipboard } from '../data/library';
 import { ladders } from '../data/examples';
 import type { ReaderPorts } from '../domain/ports';
 
@@ -20,6 +20,10 @@ export function useReaderSource(): ReaderPorts {
     saved,
     save,
     photos,
+    clipboard: async (kind) => {
+      const value = await clipboard();
+      return kind === 'address' ? connectionUrl(value) : value;
+    },
     ...useDependencyOverrides(reader),
   };
 }

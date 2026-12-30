@@ -48,6 +48,7 @@ export function useJournal({
   saved,
   save,
   photos,
+  clipboard,
 }: ReaderPorts) {
   const [book, setBook] = useState(empty);
   const current = useRef(empty);
@@ -314,6 +315,18 @@ export function useJournal({
     const at = serial();
     if (value.trim()) submit([{ id: 'text-' + at, text: value, kind, at }], mode);
   }
+  async function paste(kind: 'address' | 'text') {
+    setMessage('');
+    try {
+      const value = (await clipboard(kind)).trim();
+      if (value) return value;
+      setMessage('Copy some text first.');
+    } catch {
+      Logger.warn('reader.paste_failed');
+      setMessage(kind === 'address' ? 'Copy the HTTPS address of your RCA server.' : 'Could not paste. Check clipboard access.');
+    }
+    return '';
+  }
   async function pick(mode: 'new' | 'fork' | 'continue') {
     const auth = connection.current;
     if (!auth) return;
@@ -362,6 +375,7 @@ export function useJournal({
     pair,
     paired,
     text,
+    paste,
     pick,
     share,
     message,

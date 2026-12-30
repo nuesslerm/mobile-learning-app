@@ -13,7 +13,7 @@ export async function restore() {
   const value = await (await import('expo-secure-store')).getItemAsync(key);
   if (value) return connection.parse(JSON.parse(value));
 }
-export async function connect(host: string, code: string) {
+export function connectionUrl(host: string) {
   const u = new URL(host.trim());
   if (
     u.username ||
@@ -23,7 +23,10 @@ export async function connect(host: string, code: string) {
     !(u.protocol === 'https:' || (['localhost', '127.0.0.1'].includes(u.hostname) && u.protocol === 'http:'))
   )
     throw new Error('Use HTTPS or local RCA');
-  const url = u.href.replace(/\/$/, '');
+  return u.href.replace(/\/$/, '');
+}
+export async function connect(host: string, code: string) {
+  const url = connectionUrl(host);
   const response = await tracedFetchInternal(url + '/agent/v1/pair/redeem', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

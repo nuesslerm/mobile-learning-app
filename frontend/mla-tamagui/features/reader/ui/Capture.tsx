@@ -1,4 +1,4 @@
-import { Icon, PlacedText, TextField } from '@lib/skin/ui';
+import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GlassMenu } from './GlassMenu';
@@ -41,8 +41,8 @@ export function Capture({
       ? s.answer
         ? 'Start fresh. This answer stays in History.'
         : s.paired
-          ? 'Start with screenshots or text.'
-          : 'Connect to send screenshots or text.'
+          ? 'Choose screenshots or paste a problem.'
+          : 'Connect to send screenshots or pasted text.'
       : mode === 'fork'
         ? demo
           ? 'Try a follow-up on this code. The original stays in History.'
@@ -59,8 +59,6 @@ export function Capture({
           if (h > 0) setHeight(Math.ceil(h) + 2);
         }}
         testID="ReaderCapture"
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
         style={styles.form}
         contentContainerStyle={styles.content}
       >
@@ -72,6 +70,8 @@ export function Capture({
             accessibilityLabel={pairing ? 'Back' : 'Cancel'}
             onPress={() => {
               if (!pairing) return close();
+              setCode('');
+              setHost('');
               s.dismissMessage();
               setPairing(false);
             }}
@@ -107,32 +107,38 @@ export function Capture({
             />
           ))}
         {pairing ? (
-          <View>
-            <TextField
-              testID="ReaderAddress"
-              keyboard="url"
-              value={host}
-              onChangeText={setHost}
-              placeholder="RCA address"
-            />
-            <TextField
-              testID="ReaderInvite"
-              value={code}
-              onChangeText={setCode}
-              secure
-              placeholder="One-time pairing code"
-            />
+          <View style={styles.pair}>
             <Item
-              label="Connect"
+              id="ReaderAddress"
+              label={host || 'Paste RCA address'}
               press={() => {
-                void s.pair(host, code).then((ok) => {
-                  if (ok) {
-                    if (s.paired && s.answer) close();
-                    setPairing(false);
-                  }
-                });
+                setCode('');
+                void s.paste('address').then(setHost);
               }}
             />
+            {!!host && (
+              <Item
+                id="ReaderInvite"
+                label={code ? 'Replace pairing code' : 'Paste pairing code'}
+                press={() => void s.paste('text').then(setCode)}
+              />
+            )}
+            {!!host && !!code && (
+              <Item
+                id="ReaderConnect"
+                label="Connect"
+                press={() => {
+                  void s.pair(host, code).then((ok) => {
+                    if (ok) {
+                      setCode('');
+                      setHost('');
+                      if (s.paired && s.answer) close();
+                      setPairing(false);
+                    }
+                  });
+                }}
+              />
+            )}
           </View>
         ) : (
           <>
@@ -147,18 +153,12 @@ export function Capture({
                     });
                   }}
                 />
-                <TextField
-                  testID="ReaderQuestion"
-                  value={question}
-                  onChangeText={setQuestion}
-                  placeholder={
-                    mode === 'new'
-                      ? 'Describe the problem'
-                      : mode === 'fork'
-                        ? 'Ask about this code'
-                        : 'Add a detail or correction'
-                  }
+                <Item
+                  id="ReaderPaste"
+                  label={mode === 'new' ? 'Paste problem' : mode === 'fork' ? 'Paste question' : 'Paste context'}
+                  press={() => void s.paste('text').then(setQuestion)}
                 />
+                {!!question && <PlacedText style={styles.hint}>{question}</PlacedText>}
                 {!!question.trim() && (
                   <Item
                     id="ReaderSend"
@@ -273,6 +273,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#101826fa',
   },
   form: { flex: 1 },
+  pair: { gap: 4 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
