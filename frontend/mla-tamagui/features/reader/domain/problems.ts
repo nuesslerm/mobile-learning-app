@@ -342,16 +342,23 @@ export function project(state: Snapshot, local: Journal): Journal {
     book.paths.at(-1);
   if (!active) return empty;
   const paths = book.paths.map((p) => {
-    const saved = local.paths.find((x) => x.id === p.id)?.cursor;
+    const prior = local.paths.find((x) => x.id === p.id);
+    const saved = prior?.cursor;
+    const choices = Object.fromEntries(
+      Object.entries(prior?.choices ?? {}).filter(([turn, id]) =>
+        p.local.includes(turn) && book.turns[turn].alternatives?.some((o) => o.id === id)
+      )
+    );
     if (
       saved &&
       (!saved.option || book.turns[saved.turn]?.alternatives?.some((o) => o.id === saved.option)) &&
       sequence(p).some((x) => x.turn === saved.turn)
     )
-      return { ...p, cursor: saved };
+      return { ...p, choices, cursor: saved };
     if (target?.path === p.id && requested) {
       const option = target.alternatives?.find((a) => a.id === requested.thread)?.id;
-      return { ...p, cursor: { turn: target.id, option } };
+      if (option) choices[target.id] = option;
+      return { ...p, choices, cursor: { turn: target.id, option } };
     }
     return p;
   });

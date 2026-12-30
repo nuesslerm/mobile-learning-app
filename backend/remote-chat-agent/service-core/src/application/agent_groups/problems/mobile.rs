@@ -50,6 +50,29 @@ fn path<'a>(library: &'a Library, tip: &'a Answer) -> Vec<&'a Answer> {
     result
 }
 
+fn chat_path<'a>(
+    library: &'a Library,
+    tip: &'a Answer,
+) -> impl Iterator<Item = (&'a Answer, String)> {
+    let mut seen = HashSet::new();
+    let mut images = 0;
+    path(library, tip).into_iter().map(move |answer| {
+        let mut lines = Vec::new();
+        for source in &answer.sources {
+            if !seen.insert(&source.id) {
+                continue;
+            }
+            if source.kind == "image" {
+                images += 1;
+                lines.push(format!("Screenshot {images} · {}", source.text));
+            } else {
+                lines.push(source.text.clone());
+            }
+        }
+        (answer, lines.join("\n"))
+    })
+}
+
 pub(super) fn settled_turns(library: &Library, thread: &str) -> Option<Vec<[String; 2]>> {
     let tip = library.tip(thread)?;
     if tip.status != "complete"
@@ -60,10 +83,11 @@ pub(super) fn settled_turns(library: &Library, thread: &str) -> Option<Vec<[Stri
     {
         return None;
     }
-    path(library, tip)
-        .into_iter()
-        .map(|a| Some([a.sources.last()?.text.clone(), a.text.clone()]))
-        .collect()
+    Some(
+        chat_path(library, tip)
+            .map(|(a, question)| [question, a.text.clone()])
+            .collect(),
+    )
 }
 
 fn label(library: &Library, first: &Answer) -> String {
@@ -251,7 +275,7 @@ impl MobileChat {
         if thread.deleted_at.is_some() {
             return Ok(None);
         }
-        let chain = path(&library, tip);
+        let chain = chat_path(&library, tip);
         if let Some(first) = library
             .answers
             .iter()
@@ -260,12 +284,9 @@ impl MobileChat {
             thread.title = label(&library, first);
         }
         thread.messages.clear();
-        for answer in chain {
-            let Some(source) = answer.sources.last() else {
-                continue;
-            };
+        for (answer, question) in chain {
             for (role, text, mid) in [
-                ("user", source.text.clone(), answer.id.clone()),
+                ("user", question, answer.id.clone()),
                 (
                     "assistant",
                     answer.text.clone(),

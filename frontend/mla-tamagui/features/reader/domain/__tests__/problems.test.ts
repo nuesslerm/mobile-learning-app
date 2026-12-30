@@ -203,3 +203,20 @@ it('Given a real improvement with section metadata, when focusing, then only its
   expect(solution(book, { turn: 'q1' }).focusSteps).toEqual([]);
   expect(solution(book, { turn: 'q1', option: 'fast' }).focusSteps).toEqual(['result']);
 });
+
+it('Given a preferred solution, when returning after navigation and sync, then the choice survives only on its own path until reset', () => {
+  const optimized = answer('links', 'q1', 'optimized', null, 1);
+  const next = answer('count', 'q2', 'original', 'naive');
+  const fork = answer('other', 'branch', 'fork', 'naive');
+  const state = { ...initial, answers: [first, optimized, next, fork] };
+  const book = project(state, empty);
+  const choice = { turn: 'q1', option: 'optimized' };
+  const chosen = visit(book, 'original', choice);
+  const saved = visit(chosen, 'original', { turn: 'q2' });
+  const restored = project(state, JSON.parse(JSON.stringify(saved)));
+  expect(sequence(restored.paths[0])[0]).toEqual(choice);
+  expect(sequence(restored.paths[1])[0]).toEqual({ turn: 'q1' });
+  const reset = visit(restored, 'original', { turn: 'q1' });
+  expect(sequence(project(state, reset).paths[0])[0].option).toBeUndefined();
+  expect(sequence(project({ ...state, answers: [first, next] }, saved).paths[0])[0].option).toBeUndefined();
+});

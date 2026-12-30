@@ -944,3 +944,32 @@ async fn given_an_unavailable_first_approach_when_a_revision_succeeds_then_a_lat
         1
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn given_corrected_screenshots_when_reopening_chat_then_each_source_is_named_once_on_its_question(
+) {
+    let (owner, engine) = chat_engine(&Arc::new(Script::default()));
+    let chat = super::MobileChat::new(owner.clone(), engine);
+    let mut first = photo("first", None, "AQID");
+    first.sources[0].text = "Problem".into();
+    let root = owner.capture(first).unwrap();
+    settle(&owner).await;
+    let mut extra = photo("extra", Some("first"), "BAUG");
+    extra.sources[0].text = "Constraint".into();
+    owner.capture(extra).unwrap();
+    settle(&owner).await;
+    owner
+        .capture(input("next", Some("extra"), Mode::Continue))
+        .unwrap();
+    settle(&owner).await;
+    let key = root["thread"].as_str().unwrap();
+    let messages = chat.thread(key).unwrap().unwrap().messages;
+    let turns = super::mobile::settled_turns(&owner.lock(), key).unwrap();
+    assert_eq!(
+        messages[0].text,
+        "Screenshot 1 · Problem\nScreenshot 2 · Constraint"
+    );
+    assert_eq!(messages[2].text, "Add one");
+    assert_eq!(turns[0][0], messages[0].text);
+    assert_eq!(turns[1][0], messages[2].text);
+}

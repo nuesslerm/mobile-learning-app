@@ -32,6 +32,7 @@ export type Path = {
   prefix: Position[];
   local: string[];
   cursor: Position;
+  choices?: Record<string, string>;
 };
 export type Journal = {
   paths: Path[];
@@ -41,7 +42,13 @@ export type Journal = {
 };
 export const empty: Journal = { paths: [], turns: {}, active: '' };
 export function sequence(path: Path): Position[] {
-  return [...path.prefix, ...path.local.map((turn) => ({ turn }))];
+  return [
+    ...path.prefix,
+    ...path.local.map((turn) => {
+      const option = path.choices?.[turn];
+      return option ? { turn, option } : { turn };
+    }),
+  ];
 }
 export function solution(book: Journal, pos: Position) {
   const turn = book.turns[pos.turn];
@@ -69,10 +76,15 @@ export function visit(book: Journal, id: string, position?: Position): Journal {
   if (!path) return book;
   const cursor = position ?? path.cursor;
   const turn = book.turns[cursor.turn];
+  const choices = { ...path.choices };
+  if (path.local.includes(cursor.turn)) {
+    if (cursor.option) choices[cursor.turn] = cursor.option;
+    else delete choices[cursor.turn];
+  }
   return {
     ...book,
     active: id,
-    paths: book.paths.map((p) => (p === path ? { ...p, cursor } : p)),
+    paths: book.paths.map((p) => (p === path ? { ...p, cursor, choices } : p)),
     turns: { ...book.turns, [turn.id]: { ...turn, seen: true } },
   };
 }
@@ -99,7 +111,8 @@ export type Origin = { path: string; at: Position; fork: boolean };
 export function append(book: Journal, origin: Origin, turn: Turn): Journal {
   const path = book.paths.find((p) => p.id === origin.path);
   if (!path || book.turns[turn.id]) return book;
-  const seq = sequence(path);
+  // A local reading preference never changes the ancestry of a captured question.
+  const seq = sequence({ ...path, choices: undefined });
   const index = seq.findIndex((x) => x.turn === origin.at.turn);
   if (index < 0) return book;
   const branch = origin.fork || origin.at.option !== seq[index].option;
