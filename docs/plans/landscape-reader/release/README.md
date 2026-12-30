@@ -26,3 +26,21 @@ One fresh export per row from the same tracked revision with four workers, seque
 | Reader production | 3,855 | 3,941 | 3,788 | 0 | 7,219,674 | 23.71 |
 
 All three inventories include ReaderScreen. Both reader-only builds exclude other routes and feature implementations in all three inventories. The guard permits the shared shell skin adapters. The comparison covers JavaScript and exported assets only. See [reproduction instructions](../build.md).
+
+## Published iOS build
+
+[54-second walkthrough](published.mp4) · [Open the update in Expo Go](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/2c1cbb0e-fb04-4d5a-a85c-c21ac1e3ab7d)
+
+This is the full MLA staging build on the isolated reader-138 branch with initial route /reader. The restricted export is for measuring isolation. The iOS group served update `01a2c7c5-9951-7995-83eb-f9db4844b169` for `exposdk:58.0.0` with HTTP 200. Its manifest launch hash `rtfe3MBLnGtPE6cBTh59hnO6KLvwegdJidDg0AD6K10` matches the local 19,001,200-byte Hermes asset. The standalone CDN request from curl returned 403. Expo Go opened both links. The six inspected source-map entries matched the reviewed files byte for byte, including journal, problem projection, capture transport, native dependencies, paste control and screen.
+
+The publish used an isolated archive of 0364c251f. Its temporary Git root allowed wf to find the project and has no commit history. The automatic commit field says HEAD. The following dev commit c5f822ad7 removed a redundant duplicate guard in the connection adapter.
+
+| At | What to check | wf run |
+| --- | --- | --- |
+| 0 s | Cold launch via the published group, resuming Q2. | run-75c1c4417007828f |
+| 9 s | Advance, check scoped Sources and open History. | run-4afa32eaf899a552 |
+| 18 s | Open the Q4 branch, minimize and inspect the nested indentation menu. | run-e35dd2fe5750a6e3 |
+| 27 s | Ask via the live RCA connection why the inner loop starts at i + 1. The existing code stays visible until opening the unread badge. The 1,426-character answer matched chat. | run-47b6fc02bf9ea779 |
+| 48 s | Relaunch the explicit /reader link. The live answer returns at 5/5. | run-3efb709d0f078c31 |
+
+The recording joins five consecutive runs. The two launches omit the first 1.15 seconds of the simulator’s portrait home screen. The intervening tap scripts do not reopen the app. A physical iPhone 13 Pro is still required for the separate reach, cutout, final-line and dictation checks.
