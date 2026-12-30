@@ -187,3 +187,24 @@ A choice of **column layout** based on how much code fits with the current **rea
 **Personal defaults**
 
 The **reading preferences** a learner chooses as the starting point for each unseen **solution**.
+
+### Continuous integration
+
+**Module**
+
+A named part of a package's source code, such as a Rust `mod` or a folder inside a ring. A test file is not a module on its own; it exercises one.
+
+**Target**
+
+One command that runs for a package, or for one **module** of it, with its own inputs and its own cached result. It is the smallest unit CI selects.
+_Avoid_: lane, stage, unit
+
+**Runner setup**
+
+The operating system and tools a CI machine must have before a **target** can run. Each **target** declares its own.
+_Avoid_: lane, profile, template
+
+**Engine**
+
+The build tool that knows every **target**, what it reads and whether it has already passed. It is replaceable.
+_Avoid_: runner, orchestrator
