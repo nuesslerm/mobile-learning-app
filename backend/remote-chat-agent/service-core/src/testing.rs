@@ -49,3 +49,6 @@ impl Environment for MapEnv {
         self.temp.clone()
     }
 }
+
+#[cfg(test)]
+pub const TEST_CLOCK: fn() -> tokio::time::Instant = tokio::time::Instant::now;

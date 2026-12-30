@@ -1,4 +1,5 @@
 pub mod bearers;
+pub mod capture;
 pub mod dispatch;
 pub mod dispatch_batch;
 pub mod dispatch_run;

@@ -2,6 +2,7 @@
 //! against the binary. `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("rca", true, include_str!("help/wf__rca.txt")),
+    ("rca capture", true, include_str!("help/wf__rca__capture.txt")),
     ("rca ask", false, include_str!("help/wf__rca__ask.txt")),
     ("rca stats", false, include_str!("help/wf__rca__stats.txt")),
     ("rca status", false, include_str!("help/wf__rca__status.txt")),

@@ -6,6 +6,7 @@ Options:
   -h, --help       display help for command
 
 Commands:
+  capture [options] [file] Queue a screenshot for the landscape reader
   ask [options] [prompt]   Run one prompt on the cheap-model ladder; --batch,
                            --runbook, --stats, --savings
   stats [options]          The run-log summary of the ladder (ask --stats)

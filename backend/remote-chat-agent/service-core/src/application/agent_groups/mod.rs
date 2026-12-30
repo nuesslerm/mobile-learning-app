@@ -10,6 +10,7 @@ mod engine_groups;
 pub mod activity;
 pub mod notifications;
 pub mod panes;
+pub mod problems;
 pub mod runs;
 mod engine_lifecycle;
 pub mod engine_threads;

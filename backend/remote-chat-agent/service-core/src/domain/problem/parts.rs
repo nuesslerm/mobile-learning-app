@@ -1,0 +1,192 @@
+use super::heading;
+use serde::Serialize;
+
+const SECTIONS: [&str; 7] = [
+    "Question",
+    "Answer",
+    "Code",
+    "Example",
+    "Takeaway",
+    "Walkthrough",
+    "Cost",
+];
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Edit<'a> {
+    pub part: &'static str,
+    pub op: &'static str,
+    pub offset: usize,
+    pub text: &'a str,
+}
+
+fn body<'a>(text: &'a str, section: &str) -> Option<&'a str> {
+    let (_, part) = text.split_once(&format!("## {section}\n"))?;
+    let value = part.split("\n## ").next()?;
+    if let Some((before, last)) = value.rsplit_once('\n') {
+        if last == "#" || last == "##" {
+            return Some(before);
+        }
+    }
+    Some(value)
+}
+
+pub fn edits<'a>(old: &str, new: &'a str) -> Vec<Edit<'a>> {
+    SECTIONS
+        .into_iter()
+        .filter_map(|part| {
+            let before = body(old, part).unwrap_or_default();
+            let after = body(new, part).unwrap_or_default();
+            if before == after {
+                return None;
+            }
+            let (op, offset, text) = match after.strip_prefix(before) {
+                Some(t) => ("append", before.len(), t),
+                None => ("replace", 0, after),
+            };
+            Some(Edit {
+                part,
+                op,
+                offset,
+                text,
+            })
+        })
+        .collect()
+}
+
+fn fence<'a>(text: &'a str, language: &str) -> Option<&'a str> {
+    ["\x60\x60\x60", "~~~"].iter().find_map(|f| {
+        let (_, part) = text.split_once(&format!("{f}{language}\n"))?;
+        Some(part.split_once(&format!("\n{f}"))?.0)
+    })
+}
+
+pub fn python(text: &str) -> Option<&str> {
+    let code = body(text, "Code")?;
+    fence(code, "python").or_else(|| fence(code, "python3"))
+}
+
+pub fn distinct(one: &str, two: &str) -> bool {
+    fn normalized(text: &str) -> String {
+        python(text)
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.starts_with('#'))
+            .flat_map(str::split_whitespace)
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let next = normalized(two);
+    !next.is_empty() && next != normalized(one)
+}
+
+#[derive(Clone, serde::Deserialize, Serialize, Debug, PartialEq)]
+pub struct Step {
+    pub id: String,
+    pub start: usize,
+    pub end: usize,
+    pub emphasis: Vec<usize>,
+}
+
+pub fn steps(text: &str) -> Vec<Step> {
+    let Some(code) = python(text) else {
+        return Vec::new();
+    };
+    let mut groups = Vec::<Step>::new();
+    for (n, line) in code.lines().enumerate() {
+        let comment = line.trim_start().starts_with('#');
+        if groups.is_empty() || comment {
+            groups.push(Step {
+                id: format!("step-{}", groups.len() + 1),
+                start: n,
+                end: n,
+                emphasis: vec![],
+            });
+        }
+        if let Some(group) = groups.last_mut() {
+            group.end = n;
+            if comment || line.trim_start().starts_with("return ") {
+                group.emphasis.push(n);
+            }
+        }
+    }
+    groups
+}
+
+pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
+    let mut invalid = Vec::new();
+    for name in SECTIONS {
+        if name == "Code" {
+            if !requires_code && body(text, name).is_none() {
+                continue;
+            }
+            if python(text).is_none_or(|v| v.trim().is_empty()) {
+                invalid.push("Code");
+            }
+        } else if heading(text, name).is_none_or(|s| s.is_empty()) {
+            invalid.push(name);
+        }
+    }
+    if let Some(example) = body(text, "Example") {
+        if example.contains("\x60\x60\x60mermaid") || example.contains("~~~mermaid") {
+            let valid = fence(example, "mermaid").is_some_and(|diagram| {
+                let mut lines = diagram.lines().map(str::trim).filter(|l| !l.is_empty());
+                lines
+                    .next()
+                    .is_some_and(|l| l.starts_with("graph ") || l.starts_with("flowchart "))
+                    && lines.next().is_some()
+                    && !diagram.trim_end().ends_with("->")
+            });
+            if !valid {
+                invalid.push("Example");
+            }
+        }
+    }
+    invalid
+}
+
+pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
+    SECTIONS
+        .into_iter()
+        .filter_map(|key| {
+            let original = body(text, key);
+            let value = if keys.contains(&key) {
+                body(repair, key).or(original)
+            } else {
+                original
+            }?;
+            Some(format!("## {key}\n{}", value.trim_end()))
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_a_mid_function_prefix_when_it_grows_then_the_offset_counts_utf8_bytes() {
+        let before = "## Code\n~~~python\n# λ";
+        let after = format!("{before}\nreturn x");
+        let delta = edits(before, &after);
+        assert_eq!(delta[0].part, "Code");
+        assert_eq!(delta[0].offset, "~~~python\n# λ".len());
+        assert_eq!(delta[0].text, "\nreturn x");
+    }
+
+    #[test]
+    fn given_an_interrupted_diagram_when_repaired_then_valid_code_and_ranges_are_preserved() {
+        let text="## Code\n~~~python\n# Count\nreturn n\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\na-->";
+        assert!(problems(text, true).contains(&"Example"));
+        let repaired = replace(
+            text,
+            "## Code\ncorrupt\n## Example\nTrace\n~~~mermaid\ngraph LR\na-->b\n~~~",
+            &["Example"],
+        );
+        assert!(!problems(&repaired, true).contains(&"Example"));
+        assert_eq!(steps(&repaired), steps(text));
+        assert_eq!(steps(text)[0].end, 1);
+        assert!(repaired.contains("return n"));
+    }
+}

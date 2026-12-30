@@ -124,7 +124,7 @@ function Workspace({
 }: {
   session: Session;
   answer: NonNullable<Session['answer']>;
-  chat?: () => void;
+  chat?: (thread?: string) => void;
 }) {
   const { book, path, cursor } = session;
   const [panel, setPanel] = useState<

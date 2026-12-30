@@ -65,8 +65,8 @@ export function parseAgentPath(path: string): { pathname: string; params: AgentP
 
 export const AGENT_HOME = '/coding-agent';
 
-export function MemoryAgentNavProvider({ focused, children }: { focused: boolean; children: ReactNode }) {
-  const [stack, setStack] = useState<string[]>([AGENT_HOME]);
+export function MemoryAgentNavProvider({ focused, children, thread }: { focused: boolean; children: ReactNode; thread?: string }) {
+  const [stack, setStack] = useState<string[]>(() => thread ? [AGENT_HOME, AGENT_HOME + '/' + encodeURIComponent(thread)] : [AGENT_HOME]);
   const nav = useMemo<MemoryAgentNav>(() => {
     const path = stack[stack.length - 1] ?? AGENT_HOME;
     const { pathname, params } = parseAgentPath(path);

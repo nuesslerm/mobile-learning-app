@@ -8,5 +8,5 @@
 pub mod application;
 pub mod domain;
 
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;

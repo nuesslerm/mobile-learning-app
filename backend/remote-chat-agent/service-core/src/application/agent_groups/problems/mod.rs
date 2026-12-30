@@ -1,0 +1,359 @@
+mod approaches;
+mod generation;
+mod turns;
+use crate::domain::problem::{Answer, Capture, Mode, Source};
+use agent_api_agent::{StartParams, TURN_START};
+use agent_api_proto::{code, Event, GroupName, Method, Response};
+use async_trait::async_trait;
+pub use generation::{Generation, Models};
+use rca_agent_core::{Call, Group, Served};
+use rca_group_agent::{AgentThreadsGroup, Command, ThreadEngine};
+use rca_group_state::StateStore;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex, MutexGuard};
+use tokio::sync::broadcast;
+
+const GROUP: GroupName = GroupName::new("agent.problems");
+const fn operation(name: &'static str) -> Served {
+    Served::service(Method::new(GROUP, name), &[])
+}
+const METHODS: &[Served] = &[
+    operation("problem.create"),
+    operation("problem.capture"),
+    operation("problem.get"),
+    operation("problem.subscribe"),
+    operation("problem.fork"),
+    operation("problem.retry"),
+    operation("problem.select"),
+    operation("problem.destination"),
+    operation("problem.archive"),
+    operation("problem.delete"),
+    operation("problem.source"),
+];
+
+#[derive(Default, Serialize, Deserialize)]
+struct Library {
+    answers: Vec<Answer>,
+    selected: Option<String>,
+    deleted: Vec<String>,
+    seq: u64,
+}
+
+pub struct Problems {
+    engine: Arc<dyn ThreadEngine>,
+    store: Arc<dyn StateStore>,
+    library: Mutex<Library>,
+    events: broadcast::Sender<Arc<Event>>,
+    models: Models,
+    workspace: String,
+}
+
+impl Problems {
+    pub fn new(
+        engine: Arc<dyn ThreadEngine>,
+        store: Arc<dyn StateStore>,
+        models: Models,
+        workspace: String,
+    ) -> Result<Arc<Self>, String> {
+        let mut library: Library = store
+            .get("reader", "library")
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| e.to_string())?
+            .unwrap_or_default();
+        for answer in &mut library.answers {
+            if answer.status == "working" {
+                answer.status = "interrupted".into();
+            }
+        }
+        Ok(Arc::new(Self {
+            engine,
+            store,
+            models,
+            workspace,
+            library: Mutex::new(library),
+            events: broadcast::channel(512).0,
+        }))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Library> {
+        self.library.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn notify(&self, library: &mut Library, kind: &str, data: Value) {
+        library.seq += 1;
+        let _ = self.events.send(Arc::new(Event {
+            seq: library.seq,
+            thread: None,
+            turn: None,
+            kind: kind.into(),
+            data: data.as_object().cloned().unwrap_or_default(),
+        }));
+    }
+
+    fn save(&self, library: &Library) -> Result<(), String> {
+        self.store.set(
+            "reader",
+            "library",
+            serde_json::to_value(library).map_err(|e| e.to_string())?,
+        )
+    }
+
+    fn snapshot(&self) -> Value {
+        let library = self.lock();
+        json!({"seq":library.seq,"selected":library.selected,"answers":library.answers})
+    }
+
+    fn request(self: &Arc<Self>, call: &Call<'_>) -> Result<Value, String> {
+        let action = call.method.name();
+        let p = call.params;
+        if action == "problem.destination" {
+            return Ok(json!({"selected":self.lock().selected}));
+        }
+        if action == "problem.get" {
+            return Ok(self.snapshot());
+        }
+        if action == "problem.subscribe" {
+            let mut events = self.events.subscribe();
+            let snapshot = self.snapshot();
+            let mut seq = snapshot["seq"].as_u64().unwrap_or_default();
+            let sink = call.connection.sink();
+            let owner = self.clone();
+            call.connection.follow("problems", async move {
+                loop {
+                    let event = match events.recv().await {
+                        Ok(e) => e,
+                        Err(broadcast::error::RecvError::Lagged(_)) => {
+                            let value = owner.snapshot();
+                            Arc::new(Event {
+                                seq: value["seq"].as_u64().unwrap_or_default(),
+                                thread: None,
+                                turn: None,
+                                kind: "problem.snapshot".into(),
+                                data: value.as_object().cloned().unwrap_or_default(),
+                            })
+                        }
+                        Err(_) => return,
+                    };
+                    if event.seq <= seq {
+                        continue;
+                    }
+                    seq = event.seq;
+                    if !sink.send_replay(&event).await {
+                        return;
+                    }
+                }
+            });
+            return Ok(snapshot);
+        }
+        if matches!(
+            action,
+            "problem.capture" | "problem.create" | "problem.fork"
+        ) {
+            let mut capture: Capture =
+                serde_json::from_value(p.clone()).map_err(|e| e.to_string())?;
+            if action == "problem.create" {
+                capture.mode = Mode::New;
+            }
+            if action == "problem.fork" {
+                capture.mode = Mode::Fork;
+            }
+            return self.capture(capture);
+        }
+        self.act(action, p)
+    }
+
+    fn act(self: &Arc<Self>, action: &str, p: &Value) -> Result<Value, String> {
+        let id = p["id"].as_str().ok_or("missing id")?;
+        let mut library = self.lock();
+        let index = library
+            .answers
+            .iter()
+            .position(|a| a.id == id)
+            .ok_or("unknown answer")?;
+        let target = library.answers[index].clone();
+        match action {
+            "problem.source" => {
+                let source = p["source"].as_str().ok_or("missing source")?;
+                if !target.sources.iter().any(|s| s.id == source) {
+                    return Err("unknown source".into());
+                }
+                return self
+                    .store
+                    .get(&target.problem, source)
+                    .ok_or_else(|| "missing source".into());
+            }
+            "problem.select" => {
+                library.selected = Some(id.into());
+                for answer in &mut library.answers {
+                    if answer.question == target.question {
+                        answer.read = true;
+                    }
+                }
+                self.save(&library)?;
+                self.notify(
+                    &mut library,
+                    "problem.selected",
+                    json!({"id":id,"question":target.question}),
+                );
+            }
+            "problem.retry" => {
+                if target.status != "failed" && target.status != "interrupted" {
+                    return Err("not retryable".into());
+                }
+                let answer = &mut library.answers[index];
+                answer.status = "working".into();
+                answer.generation += 1;
+                let entry = answer.clone();
+                self.save(&library)?;
+                self.notify(&mut library, "problem.answer", json!({"answer":entry}));
+                self.schedule(&library, entry, false, (self.models.now)());
+            }
+            "problem.archive" | "problem.delete" => {
+                let delete = action == "problem.delete";
+                let archived = p["archived"].as_bool().unwrap_or(true);
+                let mut threads = std::collections::BTreeSet::new();
+                for a in library
+                    .answers
+                    .iter()
+                    .filter(|a| a.problem == target.problem)
+                {
+                    if delete {
+                        for source in &a.sources {
+                            self.store.set(&target.problem, &source.id, Value::Null)?;
+                        }
+                    }
+                    threads.insert(a.thread.clone());
+                }
+                for thread in threads {
+                    let command = if delete {
+                        Command::Delete {
+                            only_if_unused: false,
+                        }
+                    } else {
+                        Command::Archive { archived }
+                    };
+                    if self.engine.get(&thread).map_err(|e| e.0)?.is_some() {
+                        self.engine
+                            .decide(&thread, command)
+                            .map_err(|e| e.0)?
+                            .map_err(|e| e.message)?;
+                    }
+                }
+                if library.answers.iter().any(|a| {
+                    a.problem == target.problem && Some(&a.id) == library.selected.as_ref()
+                }) {
+                    library.selected = None;
+                }
+                if delete {
+                    let removed: Vec<_> = library
+                        .answers
+                        .iter()
+                        .filter(|a| a.problem == target.problem)
+                        .map(|a| a.id.clone())
+                        .collect();
+                    library.deleted.extend(removed);
+                    library.answers.retain(|a| a.problem != target.problem);
+                } else {
+                    for a in &mut library.answers {
+                        if a.problem == target.problem {
+                            a.archived = archived;
+                        }
+                    }
+                }
+                self.save(&library)?;
+                self.notify(
+                    &mut library,
+                    "problem.lifecycle",
+                    json!({"problem":target.problem,"deleted":delete,"archived":archived}),
+                );
+            }
+            _ => return Err("invalid method".into()),
+        }
+        Ok(json!({"ok":true}))
+    }
+}
+
+pub struct ProblemGroup(pub Arc<Problems>);
+fn response(id: Value, r: Result<Value, String>) -> Response {
+    match r {
+        Ok(v) => Response::result(id, v),
+        Err(e) => Response::error(id, code::INVALID_PARAMS, e),
+    }
+}
+
+#[async_trait]
+impl Group for ProblemGroup {
+    fn name(&self) -> GroupName {
+        GROUP
+    }
+    fn methods(&self) -> &[Served] {
+        METHODS
+    }
+    async fn handle(&self, call: Call<'_>) -> Response {
+        let r = self.0.request(&call);
+        response(call.id, r)
+    }
+}
+
+pub struct ChatThreads(pub Arc<AgentThreadsGroup>, pub Arc<Problems>);
+
+#[async_trait]
+impl Group for ChatThreads {
+    fn name(&self) -> GroupName {
+        self.0.name()
+    }
+    fn methods(&self) -> &[Served] {
+        self.0.methods()
+    }
+    async fn handle(&self, call: Call<'_>) -> Response {
+        if call.method == TURN_START {
+            let p = match StartParams::parse(call.params) {
+                Ok(p) => p,
+                Err(e) => return e.response(call.id),
+            };
+            let parent = self
+                .1
+                .lock()
+                .answers
+                .iter()
+                .rev()
+                .find(|a| a.thread == p.thread)
+                .cloned();
+            if let Some(parent) = parent {
+                if p.attachments.is_some_and(|ids| !ids.is_empty())
+                    || !p.workspace_attachment_paths.is_empty()
+                {
+                    return Response::error(
+                        call.id,
+                        code::INVALID_PARAMS,
+                        "Use problem.capture for screenshots",
+                    );
+                }
+                let id = self.1.engine.new_id();
+                let source = Source {
+                    id: id.clone(),
+                    text: p.prompt,
+                    kind: "chat".into(),
+                    at: parent.sources.last().map_or(1, |s| s.at.saturating_add(1)),
+                    image: None,
+                };
+                return response(
+                    call.id,
+                    self.1.capture(Capture {
+                        id,
+                        sources: vec![source],
+                        mode: Mode::Continue,
+                        parent: Some(parent.id),
+                        pseudo: false,
+                    }),
+                );
+            }
+        }
+        self.0.handle(call).await
+    }
+}
+
+#[cfg(test)]
+mod tests;

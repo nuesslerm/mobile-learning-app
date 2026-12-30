@@ -1,3 +1,4 @@
+import { project, destination, type Snapshot, type ProblemFeed } from '../domain/problems';
 import { readerDiscussion } from '@lib/app-platform';
 import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
@@ -23,6 +24,7 @@ import { discuss, discussionAnswer } from '../domain/discussion';
 
 type Job = {
   id: string;
+  problem?: string;
   origin?: Origin;
   prior?: Turn;
   pair: Connection;
@@ -41,6 +43,7 @@ function blank(id: string, order: number, sources: Evidence[]): Turn {
 }
 export function useJournal({
   demos,
+  openProblems,
   restore,
   connect,
   infer,
@@ -53,6 +56,8 @@ export function useJournal({
   const [book, setBook] = useState(empty);
   const current = useRef(empty);
   const connection = useRef<Connection | undefined>(undefined);
+  const feed = useRef<ProblemFeed | undefined>(undefined);
+  const remote = useRef<Snapshot | undefined>(undefined);
   const [paired, setPaired] = useState(false);
   const [message, setMessage] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -62,13 +67,52 @@ export function useJournal({
   const path = book.paths.find((p) => p.id === book.active);
   const cursor = path?.cursor;
   const answer = cursor ? solution(book, cursor) : undefined;
+  const currentProblem = remote.current?.answers.find((a) => a.id === answer?.revision)?.problem;
+  const relevant = (job: Job) => !job.problem || job.problem === currentProblem;
   function change(next: Journal) {
     current.current = next;
     setBook(next);
     if (connection.current) save(connection.current, next);
   }
   function select(id: string, position?: Origin['at']) {
-    change(visit(current.current, id, position));
+    const next = visit(current.current, id, position);
+    change(next);
+    const at = next.paths.find((p) => p.id === id)?.cursor;
+    if (!at || !remote.current) return;
+    const target = destination(remote.current, next.turns[at.turn], at.option);
+    if (target) feed.current?.select(target.id);
+  }
+  function follow(pair: Connection) {
+    feed.current?.close();
+    remote.current = undefined;
+    feed.current = openProblems?.(
+      pair,
+      (state) => {
+        if (connection.current !== pair) return;
+        const incoming = state.answers.find((a) => a.id === state.selected);
+        const switched =
+          remote.current &&
+          incoming &&
+          !incoming.parent &&
+          !remote.current.answers.some((a) => a.id === incoming.id);
+        remote.current = state;
+        const next = project(state, switched ? { ...current.current, active: '' } : current.current);
+        change(next);
+        const tasks = state.answers
+          .filter((a) => !a.archived && a.status !== 'complete' && a.status !== 'unavailable' && !a.base)
+          .map((a) => ({
+            id: a.id,
+            problem: a.problem,
+            pair,
+            inputs: a.sources,
+            order: a.sources.at(-1)?.at ?? 0,
+            status: a.status,
+          }));
+        setJobs(tasks.filter((j) => j.status === 'working'));
+        setFailed(tasks.filter((j) => j.status !== 'working'));
+      },
+      setMessage
+    );
   }
   useLifetime(() => {
     let live = true;
@@ -83,12 +127,14 @@ export function useJournal({
           current.current = previous;
           setBook(previous);
         }
+        follow(pair);
       })
       .catch(() => {
         Logger.warn('reader.restore_failed');
       });
     return () => {
       live = false;
+      feed.current?.close();
       disposers.current.forEach((f) => f());
       controllers.current.forEach((c) => c.abort());
       readerDiscussion.reset();
@@ -107,6 +153,7 @@ export function useJournal({
       setJobs([]);
       setMessage('');
       change(firstConnection ? current.current : empty);
+      follow(next);
       return true;
     } catch {
       Logger.warn('reader.pair_failed');
@@ -115,9 +162,10 @@ export function useJournal({
     }
   }
   const exampleSource = answer?.sources[0];
-  const demo = exampleSource?.kind === 'example'
-    ? demos.find((entry) => entry.evidence === exampleSource.text)
-    : undefined;
+  const demo =
+    exampleSource?.kind === 'example'
+      ? demos.find((entry) => entry.evidence === exampleSource.text)
+      : undefined;
   const nextDemo = demos.find((entry) => entry !== demo) ?? demos[0];
   function sample() {
     const order = serial(),
@@ -164,7 +212,9 @@ export function useJournal({
         ...task.assumptions.filter((a) => !task.question.toLowerCase().includes(a.toLowerCase())).slice(0, 2),
       ].join('\n');
       if (root && current.current.turns[root]?.order === order)
-        change(update(current.current, root, { question, problemTitle: task.problemTitle, attempt: task.attempt }));
+        change(
+          update(current.current, root, { question, problemTitle: task.problemTitle, attempt: task.attempt })
+        );
       const improvements = origin?.at.option
         ? []
         : [1, 2].filter((i) => !task.strategies.length || task.strategies[i]);
@@ -279,6 +329,18 @@ export function useJournal({
     const origin = prior && path && cursor ? { path: path.id, at: cursor, fork: mode === 'fork' } : undefined;
     const root = origin ? undefined : id;
     if (root) change(start(current.current, blank(root, order, fresh)));
+    if (feed.current) {
+      const target = prior && remote.current && destination(remote.current, prior, cursor?.option);
+      const parent = target?.id ?? prior?.revision;
+      const revise = mode === 'continue' && fresh.every((s) => s.kind === 'image');
+      void feed.current
+        .submit({ id, parent, mode: !prior ? 'new' : revise ? 'revise' : mode, sources: fresh })
+        .catch((error) => {
+          Logger.withError(error).warn('reader.capture_failed');
+          setMessage('Could not save this capture.');
+        });
+      return true;
+    }
     void run({
       id,
       inputs: orderedSources(inFlight, fresh),
@@ -304,7 +366,7 @@ export function useJournal({
     const turns = { ...book.turns };
     delete turns[id];
     setFailed((list) => list.filter((item) => item.origin?.at.turn !== id));
-    change({ paths, turns, active: book.active === id ? previous?.id ?? '' : book.active });
+    change({ paths, turns, active: book.active === id ? (previous?.id ?? '') : book.active });
   }
   function text(value: string, mode: 'new' | 'fork' | 'continue', kind: 'chat' | 'speech' = 'chat') {
     const at = serial();
@@ -318,7 +380,11 @@ export function useJournal({
       setMessage('Copy some text first.');
     } catch {
       Logger.warn('reader.paste_failed');
-      setMessage(kind === 'address' ? 'Copy the HTTPS address of your RCA server.' : 'Could not paste. Check clipboard access.');
+      setMessage(
+        kind === 'address'
+          ? 'Copy the HTTPS address of your RCA server.'
+          : 'Could not paste. Check clipboard access.'
+      );
     }
     return '';
   }
@@ -337,6 +403,10 @@ export function useJournal({
   function share() {
     if (!answer) return;
     if (!cursor || !path) return;
+    if (feed.current) {
+      if (remote.current) return destination(remote.current, answer, cursor.option)?.thread;
+      return;
+    }
     const pair = connection.current;
     readerDiscussion.set({
       text: discuss(answer),
@@ -375,9 +445,10 @@ export function useJournal({
     share,
     message,
     dismissMessage: () => setMessage(''),
-    failed,
-    jobs,
-    retry: run,
+    failed: failed.filter(relevant),
+    jobs: jobs.filter(relevant),
+    canCancel: !openProblems,
+    retry: (job: Job) => (feed.current ? feed.current.retry(job.id) : run(job)),
     cancel,
   };
 }

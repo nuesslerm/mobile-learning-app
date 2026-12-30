@@ -5,6 +5,7 @@ import { BackHandler, Platform } from 'react-native';
 export interface AgentDockState {
   /** The agent layer is showing. */
   open: boolean;
+  destination?: { thread: string; key: number };
   /** It has been opened once, so its screens are mounted and stay mounted to keep their state. */
   opened: boolean;
 }
@@ -44,12 +45,16 @@ function show(open: boolean) {
 /** Android Back closes the layer before the app: its listener lives exactly while the layer is open. */
 export const agentDock = {
   open: () => show(true),
+  openThread: (thread: string) => {
+    set({ destination: { thread, key: (state.destination?.key ?? 0) + 1 } });
+    show(true);
+  },
   close: () => show(false),
   toggle: () => show(!state.open),
   getState,
   reset: () => {
     show(false);
-    set({ opened: false });
+    set({ opened: false, destination: undefined });
   },
 };
 

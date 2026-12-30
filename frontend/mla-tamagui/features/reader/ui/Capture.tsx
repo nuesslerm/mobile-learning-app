@@ -26,7 +26,7 @@ export function Capture({
   session: Session;
   close: () => void;
   reset: () => void;
-  chat?: () => void;
+  chat?: (thread?: string) => void;
   mode: 'new' | 'fork' | 'continue';
 }) {
   const [host, setHost] = useState('');
@@ -99,6 +99,7 @@ export function Capture({
           />
         ))}
       {mode === 'continue' &&
+        s.canCancel &&
         s.jobs.map((job) => (
           <Item
             key={job.id}
@@ -181,9 +182,9 @@ export function Capture({
                 <Item
                   label="Discuss this answer in chat"
                   press={() => {
-                    s.share();
+                    const thread = s.share();
                     close();
-                    chat();
+                    chat(thread);
                   }}
                 />
               )}

@@ -3,7 +3,7 @@ import { Logger } from '@lib/logging';
 import type { Journal, Evidence } from '../domain/journal';
 import type { Connection } from '../domain/ports';
 
-const key = (scope: string) => 'reader.v1.' + scope;
+const key = (scope: string) => 'reader.v2.' + scope;
 export async function saved(pair: Connection) {
   const text = await AsyncStorage.getItem(key(pair.scope));
   if (!text) return;

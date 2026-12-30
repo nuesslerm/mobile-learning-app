@@ -33,7 +33,7 @@ export function AgentDock({
   Overlay?: ComponentType<{ children: ReactNode }>;
 }) {
   const reader = usePathname() === '/reader';
-  const { open, opened } = useAgentDock();
+  const { open, opened, destination } = useAgentDock();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const progress = useDerivedValue(() => withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
@@ -86,7 +86,7 @@ export function AgentDock({
           importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
         >
           <Container>
-            <MemoryAgentNavProvider focused={open}>
+            <MemoryAgentNavProvider key={destination?.key} thread={destination?.thread} focused={open}>
               <InNativeStack.Provider value={false}>
                 <AgentRoutes />
               </InNativeStack.Provider>
@@ -141,4 +141,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export const openAgent = agentDock.open;
+export const openAgent = (thread?: string) => thread ? agentDock.openThread(thread) : agentDock.open();

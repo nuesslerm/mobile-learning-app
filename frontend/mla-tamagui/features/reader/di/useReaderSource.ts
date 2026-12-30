@@ -1,3 +1,4 @@
+import { openProblems } from '../data/problems';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
 import { twoSum } from '../data/twoSum';
 import { restore, connect, connectionUrl, infer, generate } from '../data/rca';
@@ -10,7 +11,9 @@ const chatKey = overrideKey<Pick<ReaderPorts, 'chat'>>('readerChat');
 
 export function useReaderSource(): ReaderPorts {
   const { chat } = useDependencyOverrides(chatKey);
+  const overrides = useDependencyOverrides(reader);
   return {
+    openProblems: overrides.generate || overrides.infer || overrides.connect ? undefined : openProblems,
     chat,
     demos: [ladders, twoSum],
     restore,
@@ -24,6 +27,6 @@ export function useReaderSource(): ReaderPorts {
       const value = await clipboard();
       return kind === 'address' ? connectionUrl(value) : value;
     },
-    ...useDependencyOverrides(reader),
+    ...overrides,
   };
 }

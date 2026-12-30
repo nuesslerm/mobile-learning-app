@@ -40,6 +40,7 @@ pub fn run_plan(rest: &[String]) -> Option<i32> {
 /// `wf rca ask|stats|plan|worker|ladder ...`: the words after `rca`.
 pub fn rca(rest: &[String]) -> Option<i32> {
     match rest.split_first()? {
+        (verb, tail) if verb == "capture" => infrastructure::capture::run(tail),
         (verb, tail) if verb == "ask" => run_ask(tail),
         (verb, tail) if verb == "stats" => run_ask(&std::iter::once("--stats".to_string()).chain(tail.iter().cloned()).collect::<Vec<_>>()),
         (verb, tail) if verb == "plan" => run_plan(tail),

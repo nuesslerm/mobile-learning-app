@@ -76,7 +76,7 @@ rca-cli-driver = { path = "../cli-driver", features = ["testing"] }
 rca-group-agent = { path = "../group-agent", features = ["testing"] }
 rca-group-state = { path = "../group-state", features = ["testing"] }
 remote-chat-agent-core = { path = "../core", features = ["testing"] }
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [package.metadata.arch]
 type = "rust-service"

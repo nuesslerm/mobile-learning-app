@@ -18,6 +18,7 @@ use infrastructure::mcp_address::LoopbackMcp;
 use infrastructure::system::SystemClock;
 use infrastructure::ws_channel::ExecutorSockets;
 use rca_agent_core::{DeviceBearers, Group};
+use rca_service_core::application::agent_groups::problems::{ChatThreads, Models, ProblemGroup, Problems};
 use rca_group_agent::host::CliLauncher;
 use rca_exec_channel::Registry;
 use rca_group_accounts::{AccountsGroup, GitAiGroup, HostAccounts, HostDirs, HostLogin, ModelApi, ProviderDirs, Sessions};
@@ -92,7 +93,7 @@ impl GatewayParts {
 /// until the rest of its owner set (`workspace.activate`, `repo.hooks`) is served. `accounts` (provider logins, usage) and `git.ai` (commit messages) stand on `accounts`: directories of the providers, their login commands and a model API. `agent.threads` and its three sub-groups, `agent.requests`, `agent.queue` and `agent.lifecycle`, share one
 /// runner of the CLIs `launcher` starts (at the workspace host), against a thread engine of its own; the runner also answers the MCP tools that wait for a person.
 #[allow(clippy::too_many_arguments)]
-pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn StateStore>, bearers: Arc<dyn DeviceBearers>, accounts: Accounts, schedule_parts: ScheduleParts, attachment_parts: AttachmentParts, speech: Arc<dyn CatalogSpeech>, gateway_parts: GatewayParts, runs: Arc<dyn RunsPort>) -> AgentApi {
+pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn StateStore>, bearers: Arc<dyn DeviceBearers>, accounts: Accounts, schedule_parts: ScheduleParts, attachment_parts: AttachmentParts, speech: Arc<dyn CatalogSpeech>, gateway_parts: GatewayParts, runs: Arc<dyn RunsPort>, reader: Option<(Models, String, Arc<dyn StateStore>)>) -> AgentApi {
     let executors: Arc<Registry> = Arc::new(match &config.state_dir {
         Some(dir) => Registry::with_ledger(Arc::new(infrastructure::workspace_ledger::WorkspaceFile::at(std::path::Path::new(dir).join("agent-api").join("workspaces.json")))),
         None => Registry::default(),
@@ -135,7 +136,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
     }
     let previews = Previews::new(Arc::new(infrastructure::previews::SystemClock), Arc::new(infrastructure::previews::RandomIds), config.state_seq_base);
     let browser = Arc::new(BrowserGroup::new(executors.clone(), config.browser));
-    let groups: Vec<Arc<dyn Group>> = vec![
+    let mut groups: Vec<Arc<dyn Group>> = vec![
         Arc::new(ServiceGroup),
         Arc::new(ActivityGroup::new(Arc::new(SystemClock))),
         Arc::new(StateGroup::new(hub.clone())),
@@ -156,7 +157,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(HostedAuthGroup::new(executors.clone(), Arc::new(ExecutorCredentials::new(executors.clone())))),
         Arc::new(GitAiGroup::new(executors.clone(), accounts.models.clone())),
         Arc::new(AccountsGroup::new(Arc::new(Sessions::new(Arc::new(HostDirs::new(executors.clone(), accounts.dirs)), Arc::new(HostLogin::new(executors.clone())))), Arc::new(HostAccounts::new(executors.clone())))),
-        agent_threads,
+        agent_threads.clone(),
         Arc::new(AgentRequestsGroup::new(runner.clone())),
         Arc::new(AgentQueueGroup::new(runner.clone())),
         lifecycle.clone(),
@@ -172,5 +173,11 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(NotificationsGroup::new(notifications)),
         Arc::new(PanesGroup::new(panes)),
     ];
+    if let Some((models, workspace, store)) = reader {
+        let problems = Problems::new(threads.clone(), store, models, workspace).expect("reader state must be readable");
+        let slot = groups.iter_mut().find(|g| g.name() == agent_threads.name()).expect("threads group");
+        *slot = Arc::new(ChatThreads(agent_threads, problems.clone()));
+        groups.push(Arc::new(ProblemGroup(problems)));
+    }
     AgentApi { ask_threads, sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }
 }

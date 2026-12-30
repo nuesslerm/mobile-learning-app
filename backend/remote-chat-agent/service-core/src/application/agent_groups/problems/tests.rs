@@ -1,0 +1,307 @@
+use super::{generation::Task, Generation, Models, Problems};
+use crate::domain::problem::{Capture, Mode, Source};
+use async_trait::async_trait;
+use rca_group_agent::testing::MemoryThreads;
+use rca_group_state::testing::MemoryStore;
+use std::sync::{Arc, Mutex};
+use tokio::{
+    sync::mpsc,
+    time::{Duration, Instant},
+};
+
+use crate::testing::TEST_CLOCK;
+
+#[derive(Default)]
+struct Script {
+    calls: Mutex<Vec<(String, Instant)>>,
+}
+
+#[async_trait]
+impl Generation for Script {
+    async fn generate(
+        &self,
+        task: Task,
+        model: &str,
+        output: mpsc::Sender<String>,
+    ) -> Result<(), String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((model.to_owned(), TEST_CLOCK()));
+        output
+            .send(format!("## Question\n{model}\n"))
+            .await
+            .unwrap();
+        let seconds = match model {
+            "late" => 10,
+            "early" => 4,
+            "stalled" | "also-stalled" => 60,
+            _ => 1,
+        };
+        waits::pace_async("scripted model latency", Duration::from_secs(seconds)).await;
+        output.send(format!("## Answer\n{model}")).await.unwrap();
+        if model == "early" {
+            waits::pace_async("scripted model latency", Duration::from_secs(3)).await;
+        }
+        let value = if task.prompt.contains("distinct further optimization") {
+            3
+        } else if task.prompt.contains("meaningful standard optimization") {
+            2
+        } else {
+            1
+        };
+        output.send(format!("\n## Code\n~~~python\nreturn {value}\n~~~\n## Example\nOne\n## Takeaway\nOne\n## Walkthrough\nOne\n## Cost\nO(1)")).await.unwrap();
+        Ok(())
+    }
+}
+
+fn models(script: &Arc<Script>, name: &str, fallback: Option<&str>) -> Models {
+    Models {
+        now: TEST_CLOCK,
+        provider: script.clone(),
+        primary: name.into(),
+        fallback: fallback.map(str::to_owned),
+    }
+}
+fn task() -> Task {
+    Task {
+        prompt: String::new(),
+        sources: vec![],
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_only_a_title_when_five_seconds_pass_then_the_first_useful_attempt_wins() {
+    let provider = Arc::new(Script::default());
+    let start = TEST_CLOCK();
+    let mut frames = vec![];
+    models(&provider, "late", Some("alternate"))
+        .race(task(), start, |v| {
+            frames.push(v.to_string());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].1 - start, Duration::from_secs(5));
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(6));
+    assert!(frames[0].contains("late"));
+    assert!(frames.last().unwrap().contains("## Answer\nalternate"));
+    assert!(!frames.last().unwrap().contains("late\n"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_useful_text_at_four_seconds_when_code_is_pending_then_no_other_model_starts() {
+    let provider = Arc::new(Script::default());
+    models(&provider, "early", Some("alternate"))
+        .race(task(), TEST_CLOCK(), |_| Ok(()))
+        .await
+        .unwrap();
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_stalled_work_when_thirty_seconds_pass_then_both_workers_stop() {
+    let provider = Arc::new(Script::default());
+    let start = TEST_CLOCK();
+    let result = models(&provider, "stalled", Some("also-stalled"))
+        .race(task(), start, |_| Ok(()))
+        .await;
+    assert_eq!(result, Err("reader deadline".into()));
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(30));
+    tokio::task::yield_now().await;
+    assert_eq!(Arc::strong_count(&provider), 1);
+}
+
+fn input(id: &str, parent: Option<&str>, mode: Mode) -> Capture {
+    Capture {
+        id: id.to_owned(),
+        parent: parent.map(str::to_owned),
+        mode,
+        pseudo: false,
+        sources: vec![Source {
+            id: id.into(),
+            kind: "chat".into(),
+            text: "Add one".into(),
+            at: 1,
+            image: None,
+        }],
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_chat_reply_when_reopened_then_both_clients_recover_one_answer_per_request() {
+    let provider = Arc::new(Script::default());
+    let engine = Arc::new(MemoryThreads::default());
+    let store = Arc::new(MemoryStore::default());
+    let open = || {
+        Problems::new(
+            engine.clone(),
+            store.clone(),
+            models(&provider, "primary", None),
+            "/workspace".into(),
+        )
+        .unwrap()
+    };
+    let owner = open();
+    let receipt = owner.capture(input("first", None, Mode::New)).unwrap();
+    let mut stream = owner.events.subscribe();
+    for (id, parent) in [("first", None), ("reply", Some("first"))] {
+        let r = owner.capture(input(id, parent, Mode::Continue)).unwrap();
+        assert_eq!(r["thread"], receipt["thread"]);
+        let mut partial = false;
+        loop {
+            let event = stream.recv().await.unwrap();
+            if event.kind == "problem.delta" {
+                partial = true;
+            }
+            if event.kind == "problem.answer" && event.data["answer"]["status"] == "complete" {
+                break;
+            }
+        }
+        assert!(partial);
+    }
+    drop(owner);
+    let restored = open();
+    let state = restored.snapshot();
+    assert_eq!(state["answers"].as_array().unwrap().len(), 2);
+    assert_eq!(state["answers"][1]["sources"].as_array().unwrap().len(), 2);
+    let events = engine.events_of(receipt["thread"].as_str().unwrap());
+    assert_eq!(
+        events.iter().filter(|e| e.kind == "turn.finished").count(),
+        2
+    );
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+}
+fn real_threads(script: &Arc<Script>) -> Arc<Problems> {
+    use crate::application::agent_groups::EngineThreads;
+    use remote_chat_agent_core::application::{engine::Engine, store};
+    use remote_chat_agent_core::testing::{CountingIds, FixedClock};
+    let engine = EngineThreads::new(Arc::new(Engine::new(
+        Box::new(Arc::new(store::MemoryStore::default())),
+        "/work".into(),
+        Arc::new(FixedClock(1_700_000_000_000)),
+        Arc::new(CountingIds::default()),
+    )));
+    Problems::new(
+        Arc::new(engine),
+        Arc::new(MemoryStore::default()),
+        models(script, "primary", None),
+        "/work".into(),
+    )
+    .unwrap()
+}
+
+async fn settle(owner: &Arc<Problems>) {
+    let mut changes = owner.events.subscribe();
+    while owner.lock().answers.iter().any(|a| a.status == "working") {
+        changes.recv().await.unwrap();
+    }
+}
+
+fn photo(id: &str, parent: Option<&str>, data: &str) -> Capture {
+    let mut request = input(
+        id,
+        parent,
+        if parent.is_some() {
+            Mode::Revise
+        } else {
+            Mode::New
+        },
+    );
+    request.sources[0].kind = "image".into();
+    request.sources[0].image = Some(format!("data:image/jpeg;base64,{data}"));
+    request
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_three_levels_when_a_correction_targets_the_middle_then_only_it_and_the_higher_level_change(
+) {
+    let provider = Arc::new(Script::default());
+    let owner = real_threads(&provider);
+    let status = owner.capture(photo("start", None, "AQID")).unwrap();
+    settle(&owner).await;
+    let first = owner.snapshot();
+    let answers = first["answers"].as_array().unwrap();
+    assert_eq!(answers.len(), 3);
+    assert!(
+        answers
+            .iter()
+            .all(|a| a["question"] == "start" && a["status"] == "complete"),
+        "{first}"
+    );
+    let calls = provider.calls.lock().unwrap().clone();
+    assert_eq!(calls.len(), 3);
+    assert!(calls.iter().all(|(_, at)| at == &calls[0].1));
+    let middle = answers[1]["id"].as_str().unwrap();
+    let duplicate = owner.capture(photo("dupe", Some(middle), "AQID")).unwrap();
+    assert_eq!(duplicate["id"], middle);
+    let retry = owner.capture(photo("new", Some(middle), "BAUG")).unwrap();
+    assert_eq!(
+        owner.capture(photo("new", Some(middle), "BAUG")).unwrap(),
+        retry
+    );
+    settle(&owner).await;
+    let next = owner.snapshot();
+    let revised = next["answers"].as_array().unwrap();
+    assert_eq!(revised.len(), 5);
+    assert_eq!(revised[0]["thread"], status["thread"]);
+    assert_eq!(revised[3]["thread"], answers[1]["thread"]);
+    assert_eq!(revised[4]["thread"], answers[2]["thread"]);
+    assert_eq!(revised[4]["sources"].as_array().unwrap().len(), 2);
+    assert_eq!(provider.calls.lock().unwrap().len(), 5);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_completed_question_when_forking_twice_then_each_child_has_a_resumable_thread_and_frozen_prefix(
+) {
+    let owner = real_threads(&Arc::new(Script::default()));
+    let root = owner.capture(input("q1", None, Mode::New)).unwrap();
+    settle(&owner).await;
+    let child = owner.capture(input("q2", Some("q1"), Mode::Fork)).unwrap();
+    settle(&owner).await;
+    let leaf = owner.capture(input("q3", Some("q2"), Mode::Fork)).unwrap();
+    settle(&owner).await;
+    let sibling = owner
+        .capture(input("another", Some("q1"), Mode::Continue))
+        .unwrap();
+    settle(&owner).await;
+    let earlier = owner
+        .capture(input("older", Some("q1"), Mode::Continue))
+        .unwrap();
+    settle(&owner).await;
+    assert_ne!(root["thread"], child["thread"]);
+    assert_ne!(child["thread"], leaf["thread"]);
+    assert_eq!(root["thread"], sibling["thread"]);
+    assert_ne!(root["thread"], earlier["thread"]);
+    let state = owner.snapshot();
+    for answer in state["answers"].as_array().unwrap() {
+        assert_eq!(answer["status"], "complete", "{answer}");
+        assert!(owner
+            .engine
+            .get(answer["thread"].as_str().unwrap())
+            .unwrap()
+            .is_some());
+    }
+    assert_eq!(state["answers"][2]["sources"].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_running_capture_when_archived_and_deleted_then_sources_follow_the_problem_and_no_late_answer_returns(
+) {
+    use serde_json::json;
+    let owner = real_threads(&Arc::new(Script::default()));
+    owner.capture(photo("root", None, "YWJj")).unwrap();
+    let target = json!({"id":"root","source":"root"});
+    owner.act("problem.archive", &target).unwrap();
+    assert!(owner.act("problem.source", &target).unwrap().is_string());
+    owner.act("problem.delete", &target).unwrap();
+    assert!(owner.capture(input("root", None, Mode::New)).is_err());
+    assert!(owner
+        .capture(input("queued", Some("root"), Mode::Continue))
+        .is_err());
+    waits::pace_async("late provider finishes", Duration::from_secs(31)).await;
+    assert_eq!(owner.snapshot()["answers"], json!([]));
+    assert!(owner.act("problem.source", &target).is_err());
+}

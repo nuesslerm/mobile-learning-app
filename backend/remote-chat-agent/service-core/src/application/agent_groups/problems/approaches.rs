@@ -1,0 +1,114 @@
+use super::{generation::Task, Problems};
+use crate::domain::problem::{parts, Answer};
+use agent_api_agent::{FinishReason, Role, ThreadEvent};
+use serde_json::json;
+use std::sync::Arc;
+use tokio::time::{Duration, Instant};
+
+impl Problems {
+    pub(super) async fn optimize(self: Arc<Self>, entry: Answer, task: Task, start: Instant) {
+        let Some(base) = entry.base.as_ref() else {
+            return;
+        };
+        let mut events = self.events.subscribe();
+        let mut draft = String::new();
+        let result = self
+            .models
+            .race_optional(task, start, |text| {
+                draft = text.to_owned();
+                Ok(())
+            })
+            .await;
+        let remaining = Duration::from_secs(30)
+            .saturating_sub((self.models.now)().saturating_duration_since(start));
+        let ready = tokio::time::timeout(remaining, async {
+            loop {
+                {
+                    let library = self.lock();
+                    let primary = library.answers.iter().find(|a| a.id == *base)?;
+                    if primary.status != "working" {
+                        return Some(primary.clone());
+                    }
+                }
+                match events.recv().await {
+                    Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(_) => return None,
+                }
+            }
+        })
+        .await
+        .ok()
+        .flatten();
+        let mut library = self.lock();
+        let Some(index) = library
+            .answers
+            .iter()
+            .position(|a| a.id == entry.id && a.generation == entry.generation)
+        else {
+            return;
+        };
+        let duplicate = library.answers.iter().any(|a| {
+            a.base.as_ref() == Some(base)
+                && a.status == "complete"
+                && !parts::distinct(&a.text, &draft)
+        });
+        let better = ready
+            .as_ref()
+            .is_some_and(|p| p.status == "complete" && parts::distinct(&p.text, &draft));
+        let newer = library.answers[index + 1..]
+            .iter()
+            .any(|a| a.thread == entry.thread && a.question == entry.question);
+        let invalid = parts::problems(&draft, true);
+        let status = if newer || duplicate || draft.contains("NO_DISTINCT_APPROACH") {
+            "unavailable"
+        } else if result.is_err()
+            || !invalid.is_empty()
+            || ready.as_ref().is_none_or(|a| a.status != "complete")
+        {
+            "failed"
+        } else if !better {
+            "unavailable"
+        } else {
+            let record = || -> Result<(), String> {
+                self.begin(&entry, &library)?;
+                self.engine
+                    .record(
+                        &entry.thread,
+                        Some(&super::turns::turn(&entry)),
+                        ThreadEvent::message_delta(Role::Assistant, draft.clone()),
+                    )
+                    .map_err(|e| e.0)?;
+                self.engine
+                    .record(
+                        &entry.thread,
+                        Some(&super::turns::turn(&entry)),
+                        ThreadEvent::TurnFinished {
+                            reason: FinishReason::Completed,
+                            cause: None,
+                            provider_completion: None,
+                        },
+                    )
+                    .map_err(|e| e.0)?;
+                Ok(())
+            };
+            match record() {
+                Ok(()) => "complete",
+                Err(error) => {
+                    tracing::warn!(event="reader.approach_failed",%error);
+                    "failed"
+                }
+            }
+        };
+        let answer = &mut library.answers[index];
+        answer.status = status.into();
+        if status == "complete" {
+            answer.steps = parts::steps(&draft);
+            answer.text = draft;
+        }
+        let answer = answer.clone();
+        if let Err(error) = self.save(&library) {
+            tracing::error!(event="reader.persist_failed",%error);
+        }
+        self.notify(&mut library, "problem.answer", json!({"answer":answer}));
+    }
+}
