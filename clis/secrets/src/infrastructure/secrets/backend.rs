@@ -35,7 +35,7 @@ pub fn run_cli(
     for (k, v) in extra_env {
         cmd.env(k, v);
     }
-    match cmd.output() {
+    match waits::output(&mut cmd, waits::TOOL_DEADLINE) {
         Err(e) => {
             // A missing binary reads like the shell's, which is what the TypeScript reported.
             let detail = if e.kind() == std::io::ErrorKind::NotFound {

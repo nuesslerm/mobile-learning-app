@@ -187,7 +187,7 @@ fn spawn_guarded(ctx: &Ctx, extra: &[String]) -> Res<()> {
     unsafe {
         cmd.pre_exec(|| nix::unistd::setsid().map(|_| ()).map_err(std::io::Error::from));
     }
-    cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
+    waits::spawn(&mut cmd).map(|_| ()).map_err(|e| e.to_string())
 }
 
 fn wait_for_daemon(ctx: &Ctx) -> Res<String> {

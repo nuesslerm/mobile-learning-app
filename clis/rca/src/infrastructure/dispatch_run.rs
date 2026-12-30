@@ -308,7 +308,7 @@ fn spawn_error_text(e: &std::io::Error) -> String {
 }
 
 fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &str, limits: &Limits) -> Attempted {
-    let spawned = Command::new("opencode")
+    let spawned = waits::spawn(Command::new("opencode")
         .args(args)
         .current_dir(cwd)
         .envs(env.iter().map(|(k, v)| (k, v)))
@@ -317,8 +317,7 @@ fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &st
         .env_remove("ANTHROPIC_AUTH_TOKEN")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
+        .stderr(Stdio::piped()));
     let mut child = match spawned {
         Ok(c) => c,
         Err(e) => return Attempted { exit_code: 1, stdout: String::new(), stderr: format!("\n{}", spawn_error_text(&e)), timed_out: false },
@@ -410,7 +409,7 @@ fn git_diff_stat(cwd: &str, events: &[ToolEvent]) -> Option<String> {
     if !touched.is_empty() {
         cmd.arg("--").args(&touched);
     }
-    let out = cmd.output().ok().filter(|o| o.status.success())?;
+    let out = waits::output(&mut cmd, waits::TOOL_DEADLINE).ok().filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 

@@ -26,12 +26,11 @@ struct Sample {
 
 fn measure_once(bin: &str, argv: &[&str]) -> Result<Sample, String> {
     let start = Instant::now();
-    let child = Command::new(bin)
+    let child = waits::spawn(Command::new(bin)
         .args(argv)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+        .stderr(Stdio::null()))
         .map_err(|e| format!("cannot run {bin}: {e}"))?;
     let mut status = 0;
     // SAFETY: `rusage` is plain data that `wait4` fills in; zeroed is a valid start.

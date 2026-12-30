@@ -73,7 +73,7 @@ impl Engine for Nx {
 /// Runs the command to its end. A process a test left behind can hold the pipe open, so the reader gets a moment to finish, not forever.
 fn finish(mut command: Command, reader: Option<Reader>) -> std::io::Result<ExitStatus> {
     const LEFTOVER: Duration = Duration::from_secs(2);
-    let mut child = command.spawn()?;
+    let mut child = waits::spawn(&mut command)?;
     let Some((output, reader)) = child.stdout.take().zip(reader) else { return child.wait() };
     let (done, read) = std::sync::mpsc::channel::<()>();
     std::thread::spawn(move || {

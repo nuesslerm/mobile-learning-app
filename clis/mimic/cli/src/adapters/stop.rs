@@ -28,9 +28,8 @@ fn terminate(job: &Job<'_>) -> Result<(), &'static str> {
     if !same_process(job, &processes()?) {
         return Ok(());
     }
-    let result = command("/bin/kill")
-        .args(["-TERM", &job.pid.to_string()])
-        .output()
+    let result = waits::output(command("/bin/kill")
+        .args(["-TERM", &job.pid.to_string()]), waits::TOOL_DEADLINE)
         .map_err(|_| "Could not send SIGTERM")?;
     if result.status.success() || !same_process(job, &processes()?) {
         Ok(())
@@ -42,9 +41,8 @@ fn terminate(job: &Job<'_>) -> Result<(), &'static str> {
 fn unload(uid: u32, label: &str) -> Result<(), &'static str> {
     for domain in ["gui", "user"] {
         let target = format!("{domain}/{uid}/{label}");
-        let _ = command("/bin/launchctl")
-            .args(["bootout", &target])
-            .output();
+        let _ = waits::output(command("/bin/launchctl")
+            .args(["bootout", &target]), waits::TOOL_DEADLINE);
         if !services()?.contains_key(label) {
             return Ok(());
         }
@@ -63,9 +61,8 @@ fn describe(job: &Job<'_>) -> Value {
 }
 
 pub(crate) fn stop(pid: Option<u32>) -> Result<(Value, i32), &'static str> {
-    let id = command("/usr/bin/id")
-        .arg("-u")
-        .output()
+    let id = waits::output(command("/usr/bin/id")
+        .arg("-u"), waits::TOOL_DEADLINE)
         .map_err(|_| "Could not identify the current account")?;
     let uid = std::str::from_utf8(&id.stdout)
         .ok()

@@ -28,8 +28,12 @@ const SERVE: Spec = Spec {
     ..Spec::NONE
 };
 
-#[tokio::main]
-async fn main() -> std::process::ExitCode {
+fn main() -> std::process::ExitCode {
+    let runtime = tokio::runtime::Runtime::new().expect("the async runtime starts");
+    wf_kit::cli::traced("conductor-serve", || runtime.block_on(run()))
+}
+
+async fn run() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args = if args.first().is_some_and(|s| s == "conductor-serve") {
         &args[1..]

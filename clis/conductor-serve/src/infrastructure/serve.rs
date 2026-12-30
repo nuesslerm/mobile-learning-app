@@ -33,6 +33,7 @@ use tokio_tungstenite::{
     tungstenite::{client::IntoClientRequest, Message as NativeMessage},
     MaybeTlsStream, WebSocketStream,
 };
+use tracing::Instrument;
 
 pub struct Settings {
     pub native: SocketAddr,
@@ -118,7 +119,7 @@ async fn upgrade(
     if let Some(auth) = gateway.authorization(&headers) {
         request.headers_mut().insert(header::AUTHORIZATION, auth);
     }
-    let upstream = tokio::time::timeout(Duration::from_secs(5), connect_async(request)).await;
+    let upstream = tokio::time::timeout(Duration::from_secs(5), connect_async(request).instrument(tracing::info_span!("socket.connect", network.peer.address = %gateway.settings.native))).await;
     let Ok(Ok((native, _))) = upstream else {
         return StatusCode::BAD_GATEWAY.into_response();
     };

@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 serde_json = "1"
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 yaml-rust2 = { version = "0.10", default-features = false }
 
 [dev-dependencies]

@@ -227,7 +227,7 @@ impl Tree {
 /// The paths git ignores, of those given (generated outputs such as dist/ or a report directory).
 fn ignored(root: &Path, paths: &[String]) -> HashSet<String> {
     use std::io::Write;
-    let Ok(mut child) = Command::new("git").args(["check-ignore", "--stdin", "--no-index"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() else {
+    let Ok(mut child) = waits::spawn(Command::new("git").args(["check-ignore", "--stdin", "--no-index"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())) else {
         return HashSet::new();
     };
     if let Some(mut stdin) = child.stdin.take() {
@@ -258,7 +258,7 @@ fn command_spans(line: &str, file: &str, fenced: bool, cmd: &Regex, ticked: &Reg
 fn index_texts(root: &Path, files: &[&String]) -> HashMap<String, String> {
     use std::io::{BufRead, Read, Write};
     let mut out = HashMap::new();
-    let Ok(mut child) = Command::new("git").args(["cat-file", "--batch"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() else {
+    let Ok(mut child) = waits::spawn(Command::new("git").args(["cat-file", "--batch"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())) else {
         return out;
     };
     let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else { return out };

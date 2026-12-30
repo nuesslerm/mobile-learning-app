@@ -126,7 +126,7 @@ dependencies = [
  "serde_json",
  "tracing",
  "tungstenite",
- "waits 0.2.3",
+ "waits",
 ]
 
 [[package]]
@@ -188,6 +188,7 @@ version = "0.1.0"
 dependencies = [
  "cli-http",
  "serde_json",
+ "waits",
  "wf-kit",
 ]
 
@@ -1008,7 +1009,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "toolchain",
- "waits 0.3.1",
+ "waits",
  "wf-kit",
  "yaml-rust2",
 ]
@@ -1318,7 +1319,7 @@ name = "toolchain"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "waits 0.3.1",
+ "waits",
  "yaml-rust2",
 ]
 
@@ -1510,15 +1511,12 @@ dependencies = [
 
 [[package]]
 name = "waits"
-version = "0.2.3"
+version = "0.3.3"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "33e1beb5a0c9543bc2078396d74df3f76ccd0613f31d12e44a38e3411e947d0b"
-
-[[package]]
-name = "waits"
-version = "0.3.1"
-source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "ca936cce364fc3d3e0e79937216b7fcf12bfb750f0754641eff938b1e9aeac0d"
+checksum = "038ede9c4ba09e8272d576bc6e52061035a6aae974c6dee0b1c1f5818065cb5a"
+dependencies = [
+ "tracing",
+]
 
 [[package]]
 name = "walkdir"
@@ -1612,7 +1610,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tracing",
- "waits 0.3.1",
+ "waits",
 ]
 
 [[package]]
@@ -1631,7 +1629,7 @@ dependencies = [
  "telemetry",
  "tiny_http",
  "uuid",
- "waits 0.3.1",
+ "waits",
  "wf-kit",
  "wf-tailnet",
 ]

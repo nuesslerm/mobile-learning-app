@@ -203,9 +203,8 @@ fn process_cwd(pid: u32) -> Option<PathBuf> {
     if cfg!(target_os = "linux") {
         return fs::read_link(format!("/proc/{pid}/cwd")).ok();
     }
-    let output = command("lsof")
-        .args(["-a", "-p", &pid.to_string(), "-d", "cwd", "-Fn"])
-        .output()
+    let output = waits::output(command("lsof")
+        .args(["-a", "-p", &pid.to_string(), "-d", "cwd", "-Fn"]), waits::TOOL_DEADLINE)
         .ok()?;
     let line = std::str::from_utf8(&output.stdout)
         .ok()?
@@ -253,9 +252,8 @@ fn sockets(jobs: &[Job<'_>]) -> Option<BTreeMap<u32, Tcp>> {
         .map(|job| job.pid.to_string())
         .collect::<Vec<_>>()
         .join(",");
-    let result = command("lsof")
-        .args(["-nP", "-a", "-p", &ids, "-iTCP", "-FpnT"])
-        .output()
+    let result = waits::output(command("lsof")
+        .args(["-nP", "-a", "-p", &ids, "-iTCP", "-FpnT"]), waits::TOOL_DEADLINE)
         .ok()?;
     if !result.status.success() && !(result.status.code() == Some(1) && result.stderr.is_empty()) {
         return None;
@@ -293,9 +291,8 @@ pub(super) fn services() -> Result<BTreeMap<String, Option<u32>>, &'static str> 
     if !cfg!(target_os = "macos") {
         return Ok(BTreeMap::new());
     }
-    let result = command("/bin/launchctl")
-        .arg("list")
-        .output()
+    let result = waits::output(command("/bin/launchctl")
+        .arg("list"), waits::TOOL_DEADLINE)
         .map_err(|_| "Could not list Mimic launch agents")?;
     if !result.status.success() {
         return Err("launchctl failed while listing Mimic launch agents");
@@ -394,7 +391,7 @@ fn mac_proxy() -> Option<Value> {
     if !cfg!(target_os = "macos") {
         return None;
     }
-    let result = command("scutil").arg("--proxy").output().ok()?;
+    let result = waits::output(command("scutil").arg("--proxy"), waits::TOOL_DEADLINE).ok()?;
     if !result.status.success() {
         return None;
     }
@@ -415,14 +412,13 @@ fn mac_proxy() -> Option<Value> {
 }
 
 pub(super) fn processes() -> Result<String, &'static str> {
-    let result = command("/bin/ps")
+    let result = waits::output(command("/bin/ps")
         .args([
             "-axww",
             "-o",
             "pid=,ppid=,uid=,tty=,stat=,lstart=,ucomm=,command=",
         ])
-        .env("LC_ALL", "C")
-        .output()
+        .env("LC_ALL", "C"), waits::TOOL_DEADLINE)
         .map_err(|_| "Could not read the OS process table with ps")?;
     if !result.status.success() {
         return Err("ps failed while reading the OS process table");

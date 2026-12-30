@@ -228,13 +228,13 @@ fn numberless(path: &str) -> String {
 }
 
 fn cli_token() -> Option<String> {
-    let out = Command::new("gh").args(["auth", "token"]).output().ok()?;
+    let out = waits::output(Command::new("gh").args(["auth", "token"]), waits::TOOL_DEADLINE).ok()?;
     let token = String::from_utf8_lossy(&out.stdout).trim().to_string();
     (out.status.success() && !token.is_empty()).then_some(token)
 }
 
 fn origin_repo() -> Option<String> {
-    let out = Command::new("git").args(["remote", "get-url", "origin"]).output().ok()?;
+    let out = waits::output(Command::new("git").args(["remote", "get-url", "origin"]), waits::TOOL_DEADLINE).ok()?;
     repo_of(String::from_utf8_lossy(&out.stdout).trim())
 }
 

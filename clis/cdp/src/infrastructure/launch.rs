@@ -69,7 +69,7 @@ pub fn launch(exe: &Path, args: &[String], env: &[(String, String)], headless: b
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", exe.display()))?;
+    let mut child = waits::spawn(&mut cmd).map_err(|e| format!("cannot start {}: {e}", exe.display()))?;
     let stderr = child.stderr.take().ok_or("no stderr from the browser")?;
     let mut lines = BufReader::new(stderr).lines();
     let endpoint = loop {

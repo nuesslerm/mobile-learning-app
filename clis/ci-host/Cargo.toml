@@ -9,6 +9,7 @@ publish = false
 doctest = false
 
 [dependencies]
+waits = { version = "0.3.3", registry = "mla" }
 cli-http = { path = "../http" }
 wf-kit = { path = "../wf-kit" }
 serde_json = "1"

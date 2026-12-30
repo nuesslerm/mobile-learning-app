@@ -1,0 +1,21 @@
+id: io-is-traced
+valid:
+  - "fn f() { waits::output(Command::new(\"git\").arg(\"status\"), waits::TOOL_DEADLINE); }"
+  - "fn f() { let mut cmd = Command::new(\"git\"); waits::spawn(&mut cmd); }"
+  - "fn f() { waits::connect((\"127.0.0.1\", 80), waits::CONNECT_DEADLINE); }"
+  - "fn f() { let mut response = send(); response.status().as_u16(); }"
+  - "fn f() { let mut devices = Devices::new(); devices.status(); }"
+  - "fn f(error: Failure) { error.status(); }"
+  - "impl Driver { fn f(&self) { self.spawn(); } }"
+  - "async fn f() { connect_async(request).instrument(span).await; }"
+  - "fn client_span() {} fn f() { ureq::Agent::config_builder(); }"
+  - "mod tests { fn f() { Command::new(\"git\").output(); } }"
+invalid:
+  - "fn f() { Command::new(\"git\").arg(\"status\").output(); }"
+  - "fn f() { let mut cmd = Command::new(\"git\"); cmd.spawn(); }"
+  - "fn f() { let mut cmd = tool(); cmd.status(); }"
+  - "fn f() { tool().args(rest).status(); }"
+  - "fn f() { TcpStream::connect(\"127.0.0.1:80\"); }"
+  - "fn f() { std::net::TcpStream::connect_timeout(&address, limit); }"
+  - "async fn f() { connect_async(request).await; }"
+  - "fn f() { ureq::Agent::config_builder(); }"

@@ -54,7 +54,7 @@ impl StdioDriver {
             command.current_dir(cwd);
         }
         wf_kit::logfmt::mcp("info", "mimic", "driver.spawn", &[("program", program.clone())]);
-        let mut child = command.spawn().map_err(|e| err(format!("cannot start the driver {program}: {e}")))?;
+        let mut child = waits::spawn(&mut command).map_err(|e| err(format!("cannot start the driver {program}: {e}")))?;
         let (stdin, stdout, stderr) = (child.stdin.take().expect("piped"), child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
         let (tx, lines) = channel();
         std::thread::spawn(move || {

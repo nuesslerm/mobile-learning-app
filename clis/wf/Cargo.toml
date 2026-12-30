@@ -43,7 +43,7 @@ agent-config-sync = { path = "../agent-config-sync" }
 cli-http = { path = "../http" }
 ci-host = { path = "../ci-host" }
 telemetry = { version = "0.1", registry = "mla", features = ["cli"] }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 tempfile = "3"
 
 [dev-dependencies]

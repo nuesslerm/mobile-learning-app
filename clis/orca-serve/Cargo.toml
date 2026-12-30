@@ -39,7 +39,7 @@ tools = ["references"]
 testing = ["orca-core/testing", "orca-crypto/testing", "orca-map-mobile/testing"]
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle" }

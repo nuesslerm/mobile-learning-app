@@ -6,7 +6,7 @@ pub fn state_put(repo: &std::path::Path, key: &str, body: &str) {
     use std::process::{Command, Stdio};
     let index = repo.join(format!("state-index-{}", std::process::id()));
     let run = |args: &[&str], stdin: Option<&str>| -> (bool, String) {
-        let mut child = Command::new("/usr/bin/git")
+        let mut child = waits::spawn(Command::new("/usr/bin/git")
             .args(args)
             .current_dir(repo)
             .env("GIT_INDEX_FILE", &index)
@@ -16,8 +16,7 @@ pub fn state_put(repo: &std::path::Path, key: &str, body: &str) {
             .env("GIT_COMMITTER_EMAIL", "t@t")
             .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+            .stderr(Stdio::piped()))
             .unwrap();
         if let Some(text) = stdin {
             child.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();

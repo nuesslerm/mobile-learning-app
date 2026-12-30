@@ -87,7 +87,7 @@ pub struct Launcher {
 fn spawn_detached(mut command: Command, event: &str, fields: Vec<(&'static str, String)>) {
     use std::os::unix::process::CommandExt;
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
-    match command.spawn() {
+    match waits::spawn(&mut command) {
         Ok(mut child) => {
             std::thread::spawn(move || {
                 let _ = child.wait();

@@ -23,7 +23,7 @@ test = false
 
 [dependencies]
 toolchain = { path = "../toolchain" }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }

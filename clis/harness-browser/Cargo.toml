@@ -13,13 +13,13 @@ doctest = false
 
 [features]
 # The mock browser daemon and a launched-browser session, which the flow and integration tests of the crates above read a run with.
-testing = ["dep:wf-testkit", "dep:tempfile", "dep:ureq"]
+testing = ["dep:wf-testkit", "dep:tempfile"]
 
 [dependencies]
 harness-core = { path = "../harness-core" }
 wf-kit = { path = "../wf-kit" }
 cdp = { path = "../cdp" }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -31,7 +31,6 @@ nix = { version = "0.31", default-features = false, features = ["signal", "proce
 signal-hook = "0.4"
 wf-testkit = { path = "../wf-testkit", optional = true }
 tempfile = { version = "3", optional = true }
-ureq = { version = "3", default-features = false, optional = true }
 
 [package.metadata.arch]
 type = "rust-cli"

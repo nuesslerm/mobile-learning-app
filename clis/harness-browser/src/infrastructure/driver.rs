@@ -35,12 +35,11 @@ pub(crate) fn page_script(source: &str) -> Result<String, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     let node = std::env::var_os("WF_NODE").unwrap_or_else(|| "node".into());
-    let mut child = Command::new(node)
+    let mut child = waits::spawn(Command::new(node)
         .args(["--input-type=module", "--disable-warning=ExperimentalWarning", "-e", STRIP_TYPES])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::piped()))
         .map_err(|e| format!("cannot start node to read the page script: {e}"))?;
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(source.as_bytes());

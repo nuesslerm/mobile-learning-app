@@ -29,7 +29,7 @@ pub(crate) fn enabled() -> bool {
 }
 
 fn adb(serial: &str, args: &[&str]) -> Option<String> {
-    let o = Command::new("adb").arg("-s").arg(serial).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let o = waits::output(Command::new("adb").arg("-s").arg(serial).args(args).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE).ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 

@@ -61,6 +61,22 @@ fn given_a_normal_command_when_traced_then_stdout_and_failure_status_are_preserv
 }
 
 #[test]
+fn given_a_command_that_starts_programs_when_traced_then_each_program_is_a_span_inside_the_commands_span() {
+    // Given an empty history
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("history.sqlite");
+
+    // When a check that asks git for its files is traced
+    let traced = run_wf(&["--performance", "check", "--hook-launcher"], &RunOpts::default().env("WF_PERFORMANCE_DB", db.to_str().unwrap()));
+    assert_eq!(traced.exit_code, 0, "{}", traced.stderr);
+
+    // Then git's run belongs to the command and names where it was started
+    let query = "SELECT DISTINCT parent.name, child.name, source.caller_file FROM spans child JOIN spans parent ON parent.span_id = child.parent_id JOIN span_sources source ON source.span_id = child.span_id WHERE child.name = 'process.run.git' AND source.caller_file LIKE '%known.rs'";
+    let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchall())", db.to_str().unwrap(), query]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), "[('cli.check', 'process.run.git', 'pipeline-architecture/src/infrastructure/known.rs')]");
+}
+
+#[test]
 fn given_a_catalog_baseline_when_calls_slow_change_outcome_or_disappear_then_the_gate_distinguishes_each_case() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wf-kit/src/infrastructure");
     let checked = std::process::Command::new("python3").arg("-c").arg(r#"

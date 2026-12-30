@@ -32,7 +32,7 @@ pub fn capture(program: &str, args: &[String], cwd: Option<&Path>, timeout: Opti
 /// Runs a command to its end, or to `timeout`, and takes what it printed.
 pub fn finish(mut cmd: Command, timeout: Option<Duration>) -> Out {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = match cmd.spawn() {
+    let mut child = match waits::spawn(&mut cmd) {
         Ok(c) => c,
         Err(e) => return Out { code: 1, stdout: String::new(), stderr: e.to_string(), timed_out: false },
     };
@@ -70,15 +70,14 @@ pub fn finish(mut cmd: Command, timeout: Option<Duration>) -> Out {
 }
 
 pub fn git_out(root: &Path, args: &[&str]) -> Option<String> {
-    let o = Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let o = waits::output(Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE).ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 pub fn current_branch() -> String {
-    Command::new("git")
+    waits::output(Command::new("git")
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), waits::TOOL_DEADLINE)
         .ok()
         .filter(|o| o.status.success())
         .map_or_else(|| "main".to_string(), |o| String::from_utf8_lossy(&o.stdout).trim().to_string())

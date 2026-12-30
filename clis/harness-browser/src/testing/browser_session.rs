@@ -64,7 +64,7 @@ impl BrowserSession {
         // the daemon serves the device frame from the checkout it runs in; a target dir outside the repo gives it no other way
         std::fs::create_dir_all(repo.join("tooling/browser-harness")).unwrap();
         std::os::unix::fs::symlink(repo_root().join("tooling/browser-harness/dist"), repo.join("tooling/browser-harness/dist")).unwrap();
-        let mut server = node_script(server_script).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        let mut server = waits::spawn(node_script(server_script).stdout(Stdio::piped()).stderr(Stdio::null())).unwrap();
         let mut first = String::new();
         BufReader::new(server.stdout.take().unwrap()).read_line(&mut first).unwrap();
         let port: u16 = first.trim().parse().expect("the page server prints its port");

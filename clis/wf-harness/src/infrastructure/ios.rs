@@ -82,12 +82,11 @@ impl Simulator {
                 Driver::Appium => ("appium.py", "python3".into()),
             };
             let script = wf_kit::root::repo_root().join("clis/wf-harness/src/infrastructure/ios").join(script);
-            let mut child = Command::new(python)
+            let mut child = waits::spawn(Command::new(python)
                 .arg(script)
                 .arg(&self.udid)
                 .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()
+                .stdout(Stdio::piped()))
                 .map_err(|e| format!("cannot start iOS bridge: {e}"))?;
             let responses = BufReader::new(child.stdout.take().ok_or("missing bridge output")?);
             *bridge = Some(Bridge { child, responses });
@@ -263,7 +262,7 @@ impl Device for Simulator {
             return self.call(json!(["start-recording", path])).map(drop);
         }
         // The run's SIGTERM reaches the process group. simctl needs SIGINT to finalize the recording.
-        let child = Command::new("/bin/sh")
+        let child = waits::spawn(Command::new("/bin/sh")
             .args([
                 "-c",
                 r#"trap '' TERM; exec xcrun "$@""#,
@@ -275,8 +274,7 @@ impl Device for Simulator {
                 "--codec=h264",
                 path,
             ])
-            .stdin(Stdio::null())
-            .spawn()
+            .stdin(Stdio::null()))
             .map_err(|e| e.to_string())?;
         *self.recording.borrow_mut() = Some((child, path.into()));
         Ok(())
@@ -291,9 +289,8 @@ impl Device for Simulator {
             .borrow_mut()
             .take()
             .ok_or("no simulator recording")?;
-        Command::new("kill")
-            .args(["-INT", &child.id().to_string()])
-            .status()
+        waits::status(Command::new("kill")
+            .args(["-INT", &child.id().to_string()]), waits::TOOL_DEADLINE)
             .map_err(|e| e.to_string())?;
         child.wait().map_err(|e| e.to_string())?;
         if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() == 0 {
@@ -541,7 +538,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     if matches!(verb.as_str(), "trust" | "proxy") {
         let script = wf_kit::root::repo_root().join("clis/wf-harness/src/infrastructure/ios/device_network.py");
-        let status = Command::new("python3").arg(script).arg(verb).args(rest).status();
+        let status = waits::status(Command::new("python3").arg(script).arg(verb).args(rest), std::time::Duration::MAX);
         return Some(match status {
             Ok(status) => status.code().unwrap_or(1),
             Err(error) => {
@@ -566,7 +563,7 @@ pub fn run(args: &[String]) -> Option<i32> {
 fn idb(device: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let output = waits::output(Command::new("idb")
         .args(args)
-        .args(["--udid", device]), std::time::Duration::from_secs(600))
+        .args(["--udid", device]), waits::TOOL_DEADLINE)
         .map_err(|err| format!("cannot run idb, the local iOS simulator driver: {err}"))?;
     if !output.status.success() {
         return Err(format!("idb {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));

@@ -23,7 +23,7 @@ impl Crawler for CommandCrawler {
             command.current_dir(cwd);
         }
         wf_kit::logfmt::mcp("info", "mimic", "crawl.spawn", &[("program", program.clone())]);
-        let out = command.output().map_err(|e| CrawlError(format!("cannot start {program}: {e}")))?;
+        let out = waits::output(&mut command, waits::TOOL_DEADLINE).map_err(|e| CrawlError(format!("cannot start {program}: {e}")))?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr);
             let tail: Vec<&str> = stderr.lines().rev().take(8).collect();

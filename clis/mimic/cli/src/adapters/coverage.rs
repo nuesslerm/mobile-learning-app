@@ -60,7 +60,7 @@ impl GitHistory {
     }
 
     fn git(&self, dir: &Path, args: &[&str]) -> Option<String> {
-        let out = Command::new("git").arg("-C").arg(dir).args(args).output().ok()?;
+        let out = waits::output(Command::new("git").arg("-C").arg(dir).args(args), waits::TOOL_DEADLINE).ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     }
 }

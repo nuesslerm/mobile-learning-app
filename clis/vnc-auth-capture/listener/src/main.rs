@@ -6,9 +6,11 @@ fn main() {
     wf_kit::help::register(&[wf_login::HELP], wf_kit::help::Hooks::NONE);
     let argv: Vec<String> = std::env::args().skip(1).collect();
     env_file::load();
-    let code = wf_login::run_listener(&argv).unwrap_or_else(|| {
-        eprint!("{}", args::take_error().unwrap_or_default());
-        2
+    let code = wf_kit::cli::traced("vnc-auth-listener", || {
+        wf_login::run_listener(&argv).unwrap_or_else(|| {
+            eprint!("{}", args::take_error().unwrap_or_default());
+            2
+        })
     });
     std::process::exit(code);
 }

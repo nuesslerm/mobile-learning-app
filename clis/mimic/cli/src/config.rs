@@ -438,7 +438,7 @@ pub fn git_tree(dir: &Path) -> Result<String, String> {
         if let Some(index) = index {
             cmd.env("GIT_INDEX_FILE", index);
         }
-        let out = cmd.output().map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        let out = waits::output(&mut cmd, waits::TOOL_DEADLINE).map_err(|e| format!("git {}: {e}", args.join(" ")))?;
         if !out.status.success() {
             return Err(format!("git {} in {}: {}", args.join(" "), dir.display(), String::from_utf8_lossy(&out.stderr).trim()));
         }

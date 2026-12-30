@@ -287,7 +287,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "waits 0.3.0",
+ "waits",
 ]
 
 [[package]]
@@ -299,7 +299,7 @@ dependencies = [
  "mimic-script-core",
  "serde_json",
  "tungstenite",
- "waits 0.2.2",
+ "waits",
 ]
 
 [[package]]
@@ -328,6 +328,12 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "pin-project-lite"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "proc-macro2"
@@ -528,6 +534,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracing"
+version = "0.1.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
+dependencies = [
+ "pin-project-lite",
+ "tracing-core",
+]
+
+[[package]]
+name = "tracing-core"
+version = "0.1.37"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
 name = "tungstenite"
 version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -563,15 +585,12 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "waits"
-version = "0.2.2"
+version = "0.3.3"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "7571826200fb5f00eb240669c8e6d4e83c72d525ef28cdc1ba1492102a57f061"
-
-[[package]]
-name = "waits"
-version = "0.3.0"
-source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "5df0bf8e9d55881ff877b9c9c7e19bf7c3664274025fb0fc4d1f58c679e6ecc0"
+checksum = "038ede9c4ba09e8272d576bc6e52061035a6aae974c6dee0b1c1f5818065cb5a"
+dependencies = [
+ "tracing",
+]
 
 [[package]]
 name = "windows-link"

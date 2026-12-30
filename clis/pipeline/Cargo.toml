@@ -35,7 +35,7 @@ test = false
 
 [dependencies]
 toolchain = { path = "../toolchain" }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 pipeline-architecture = { path = "../pipeline-architecture" }
 pipeline-reporting = { path = "../pipeline-reporting" }
 wf-kit = { path = "../wf-kit" }

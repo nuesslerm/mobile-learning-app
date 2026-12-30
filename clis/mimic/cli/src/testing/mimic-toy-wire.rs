@@ -108,7 +108,7 @@ struct WireToy {
 
 impl WireToy {
     fn connect(&self) -> TcpStream {
-        TcpStream::connect(self.tap.url().trim_start_matches("http://")).expect("the tap is listening")
+        waits::connect(self.tap.url().trim_start_matches("http://"), waits::CONNECT_DEADLINE).expect("the tap is listening")
     }
 
     fn http(&self, input: &Value) {

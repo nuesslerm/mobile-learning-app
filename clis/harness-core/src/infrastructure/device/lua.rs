@@ -237,7 +237,7 @@ fn agent_run(lua: &Lua, serial: Option<&str>, opts: mlua::Table) -> LRes<mlua::T
         c.env("ANDROID_SERIAL", s);
     }
     let started = Instant::now();
-    let mut child = c.spawn().map_err(|e| LErr::runtime(format!("agent.run: cannot start {}: {e}", argv[0])))?;
+    let mut child = waits::spawn(&mut c).map_err(|e| LErr::runtime(format!("agent.run: cannot start {}: {e}", argv[0])))?;
     let (mut out, mut err) = (child.stdout.take(), child.stderr.take());
     let reader = std::thread::spawn(move || {
         use std::io::Read;

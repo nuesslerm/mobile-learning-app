@@ -6620,3 +6620,11 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Benchmark (n=3, debug build on the Mac, no model): the first version read all 3,450 code files and took 3.2–3.8 s; `git grep` now finds the 291 files that hold a name, 1.0–1.9 s.
 - First count: 503 findings in 13 roles. Eight roles are at 0 and covered now; the package manager, compiler, test runner, secret store and device driver followed the same day, so all 13 are covered (1.3 s, n=3).
 - Decision: keep, in the budget.
+
+### 2026-12-30 — two rules keep the CLIs traced (#131, item 3.6)
+
+- The rules: `io-is-traced` (a program, a connection or a request is started through `waits` or `cli_http`, which open its span) and `main-is-traced` (a binary runs inside `wf_kit::cli::run` or `traced`). They cover every crate under `clis/` by its package type, so a new crate needs no entry, and run in the pre-commit `service-architecture` job and in CI.
+- First count: about 150 calls in 80 files and 5 binaries; none are left and there is no exception list.
+- Benchmark (n=3, no model): the whole scan of `clis/sgconfig.yml` takes 0.55 s.
+- Found on the way: the span of a command itself ended after its exporter and never arrived, and `git status` could wait forever for the build it was part of (`wf-lazy` as git's filter).
+- Decision: keep.

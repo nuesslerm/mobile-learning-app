@@ -116,6 +116,28 @@ fn a_compiler_daemon_cannot_hold_the_build_lock_after_cargo_exits() {
 }
 
 #[test]
+fn a_launcher_that_a_build_starts_runs_the_binary_that_is_there_instead_of_waiting_for_that_build() {
+    // Given a build that starts the launcher again, as git does for the filter of a changed file when the build asks for its status
+    use std::io::Write;
+    let bench = Bench::new(0);
+    let home = bench.dir.path();
+    let earlier = home.join("target/debug/wf");
+    std::fs::write(&earlier, "#!/bin/sh\necho earlier:wf \"$*\"\n").unwrap();
+    Command::new("chmod").arg("+x").arg(&earlier).status().unwrap();
+    let mut cargo = std::fs::OpenOptions::new().append(true).open(home.join("cargo")).unwrap();
+    writeln!(cargo, "\"{}\" perf seal clean > \"{}\"", env!("CARGO_BIN_EXE_wf-lazy"), home.join("inner").display()).unwrap();
+    drop(cargo);
+
+    // When a command needs that build
+    let out = waits::output(&mut bench.command(&["knowledge", "--help"]), std::time::Duration::from_secs(60)).expect("the launcher ends");
+
+    // Then both ran, and only the outer one built
+    assert_eq!(stdout(&out), "ran:knowledge knowledge --help", "{out:?}");
+    assert_eq!(std::fs::read_to_string(home.join("inner")).unwrap().trim(), "earlier:wf perf seal clean");
+    assert_eq!(bench.builds().len(), 1, "{:?}", bench.builds());
+}
+
+#[test]
 fn the_launcher_builds_from_the_repo_root_through_the_shared_compiler_cache() {
     // Given a launcher started below the repository root, with no compiler wrapper in its environment
     let bench = Bench::new(0);

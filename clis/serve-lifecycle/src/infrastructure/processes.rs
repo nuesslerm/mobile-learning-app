@@ -116,10 +116,9 @@ fn scan_host(binary: &str, uid: u32, pid: Option<i32>) -> io::Result<Vec<Instanc
 
 #[cfg(not(target_os = "linux"))]
 fn scan_host(binary: &str, uid: u32, only: Option<i32>) -> io::Result<Vec<Instance>> {
-    let out = Command::new("/bin/ps")
+    let out = waits::output(Command::new("/bin/ps")
         .args(["-axww", "-o", "pid=,uid=,lstart=,ucomm=,command="])
-        .env("LC_ALL", "C")
-        .output()?;
+        .env("LC_ALL", "C"), waits::TOOL_DEADLINE)?;
     if !out.status.success() {
         return Err(io::Error::other("Could not read the process table"));
     }
@@ -173,9 +172,8 @@ pub(super) fn describe(instances: &[Instance]) -> Vec<Value> {
         .map(|instance| instance.pid.to_string())
         .collect::<Vec<_>>()
         .join(",");
-    let out = Command::new("lsof")
-        .args(["-nP", "-a", "-p", &ids, "-iTCP", "-sTCP:LISTEN", "-Fpn"])
-        .output()
+    let out = waits::output(Command::new("lsof")
+        .args(["-nP", "-a", "-p", &ids, "-iTCP", "-sTCP:LISTEN", "-Fpn"]), waits::TOOL_DEADLINE)
         .ok();
     let listeners = out
         .as_ref()

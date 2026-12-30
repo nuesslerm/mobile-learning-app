@@ -130,7 +130,7 @@ pub fn exec_verb(p: &Parsed) -> Done {
 fn run_captured(command: &mut std::process::Command) -> std::io::Result<(std::process::ExitStatus, Vec<u8>)> {
     use std::io::Read;
     use std::sync::{Arc, Mutex};
-    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let mut child = waits::spawn(command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()))?;
     let buffer = Arc::new(Mutex::new(Vec::new()));
     let pump = |mut stream: Box<dyn Read + Send>| {
         let buffer = Arc::clone(&buffer);

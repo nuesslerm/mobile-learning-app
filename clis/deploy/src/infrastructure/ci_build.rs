@@ -23,11 +23,10 @@ impl Docker for DockerCli {
     fn run(&self, args: &[String], stdin: Option<&str>) -> Result<i32, String> {
         // stdout joins stderr so the verb's own stdout stays the one JSON line
         let out = std::io::stderr().as_fd().try_clone_to_owned().map_err(|e| e.to_string())?;
-        let mut child = Command::new("docker")
+        let mut child = waits::spawn(Command::new("docker")
             .args(args)
             .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::from(out))
-            .spawn()
+            .stdout(Stdio::from(out)))
             .map_err(|e| format!("docker could not start: {e}"))?;
         if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
             pipe.write_all(text.as_bytes()).map_err(|e| format!("docker closed its stdin: {e}"))?;

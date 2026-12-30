@@ -2241,11 +2241,10 @@ fn read_ewmh_state() -> Result<(String, bool), String> {
         return Err("no X display (DISPLAY/WAYLAND_DISPLAY unset)".to_string());
     }
     let run = |args: &[&str]| -> Result<String, String> {
-        let out = std::process::Command::new("xprop")
+        let out = waits::output(std::process::Command::new("xprop")
             .args(args)
             .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output()
+            .stderr(std::process::Stdio::null()), waits::TOOL_DEADLINE)
             .map_err(|e| e.to_string())?;
         if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).into_owned()) } else { Err(format!("xprop exited {}", out.status)) }
     };

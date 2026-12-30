@@ -10,7 +10,7 @@ name = "wf-lazy"
 path = "src/main.rs"
 
 [dependencies]
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 
 [dev-dependencies]
 tempfile = "3"

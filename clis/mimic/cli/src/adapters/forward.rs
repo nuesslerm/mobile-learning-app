@@ -241,7 +241,7 @@ fn gateway_connection(mut client: TcpStream, gateway: &Gateway, routes: &Mutex<G
             routes.backend
         };
         let Some((backend, fallback)) = route else { return client.write_all(BAD_GATEWAY) };
-        if let Some(mut capture) = backend.and_then(|addr| TcpStream::connect_timeout(&addr, READ_TIMEOUT).ok()) {
+        if let Some(mut capture) = backend.and_then(|addr| waits::connect(addr, READ_TIMEOUT).ok()) {
             capture.set_write_timeout(Some(READ_TIMEOUT))?;
             capture.write_all(&whole(format!("{}\r\n", head.text(&|key| key == "proxy-authorization")), &early))?;
             return blind(client, capture);

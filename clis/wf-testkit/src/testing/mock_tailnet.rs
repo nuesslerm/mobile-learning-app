@@ -49,7 +49,7 @@ fn serve(mut client: TcpStream, upstream: Upstream, destinations: Arc<Mutex<Vec<
         let _ = client.write_all(&[5, 4, 0, 1, 0, 0, 0, 0, 0, 0]);
         return;
     };
-    let Ok(upstream) = TcpStream::connect(("127.0.0.1", target)) else { return };
+    let Ok(upstream) = waits::connect(("127.0.0.1", target), waits::CONNECT_DEADLINE) else { return };
     if client.write_all(&[5, 0, 0, 1, 127, 0, 0, 1, 0, 0]).is_err() {
         return;
     }

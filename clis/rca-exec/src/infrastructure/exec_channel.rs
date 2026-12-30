@@ -4,7 +4,6 @@
 use serde_json::Value;
 use serve_lifecycle::traffic::{Stream as ObservedStream, Traffic};
 use std::collections::HashSet;
-use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -66,7 +65,7 @@ impl ExecChannel {
     pub(super) fn open_until(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: Arc<dyn ToolExecutor>, shutdown: Arc<AtomicBool>, traffic: Option<Arc<Traffic>>) -> Result<ExecChannel, String> {
         let _span = tracing::info_span!("rca.executor.connect").entered();
         let (authority, ws) = ws_url(url, id, workspace)?;
-        let stream = TcpStream::connect(&authority).map_err(|e| format!("channel connect {authority}: {e}"))?;
+        let stream = waits::connect(&authority, waits::CONNECT_DEADLINE).map_err(|e| format!("channel connect {authority}: {e}"))?;
         let mut request = ws.as_str().into_client_request().map_err(|e| e.to_string())?;
         request.headers_mut().insert("Authorization", HeaderValue::from_str(&format!("Bearer {bearer}")).map_err(|e| e.to_string())?);
         let (mut socket, _) = tungstenite::client(request, ObservedStream::client(stream, traffic)).map_err(|e| format!("channel handshake: {e}"))?;

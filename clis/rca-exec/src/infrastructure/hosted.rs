@@ -128,7 +128,7 @@ impl Hosted {
         let _span = wf_kit::performance::external(step.program.name());
         let mut cmd = command(step, root, &self.extra_env(op));
         cmd.stdin(if step.stdin.is_some() { Stdio::piped() } else { Stdio::null() });
-        let mut child = cmd.spawn().map_err(|e| spawn_error(step.program, e))?;
+        let mut child = waits::spawn(&mut cmd).map_err(|e| spawn_error(step.program, e))?;
         let pid = child.id() as i32;
         if let (Some(text), Some(mut stdin)) = (step.stdin.clone(), child.stdin.take()) {
             std::thread::spawn(move || {
@@ -237,7 +237,7 @@ impl Hosted {
         let step = Step { program: if op.provider == Provider::Github { Program::Gh } else { Program::Glab }, args: crate::hosted::plan::login_args(op), stdin: None, ok_exits: vec![0], missing_ok: false, cwd: Cwd::Root };
         let mut cmd = command(&step, root, &self.extra_env(op));
         cmd.stdin(Stdio::null());
-        let mut child = cmd.spawn().map_err(|e| spawn_error(step.program, e))?;
+        let mut child = waits::spawn(&mut cmd).map_err(|e| spawn_error(step.program, e))?;
         let pid = child.id() as i32;
         let printed = Arc::new(Mutex::new(String::new()));
         let (tx, rx) = mpsc::channel();

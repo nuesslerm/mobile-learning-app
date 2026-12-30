@@ -106,7 +106,7 @@ struct Ran {
 /// One adb call as an inner span: inside a device command it nests under that command's span.
 fn adb_raw(serial: &str, tail: &[&str]) -> Result<Ran, String> {
     let mut span = harness_core::spans::begin("inner", &adb_name(tail), None);
-    let o = Command::new("adb").arg("-s").arg(serial).args(tail).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).output();
+    let o = waits::output(Command::new("adb").arg("-s").arg(serial).args(tail).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()), waits::TOOL_DEADLINE);
     let ran = o.map(|o| Ran { stdout: o.stdout, stderr: String::from_utf8_lossy(&o.stderr).trim().to_string(), code: o.status.code().unwrap_or(1) }).map_err(|e| format!("cannot run adb: {e}"));
     if !ran.as_ref().is_ok_and(|r| r.code == 0) {
         span.outcome = "error";

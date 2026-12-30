@@ -22,7 +22,7 @@ test = false
 
 [dependencies]
 toolchain = { path = "../toolchain" }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
 blob-cache = { path = "../blob-cache" }
@@ -36,6 +36,7 @@ hex = "0.4"
 flate2 = "1"
 tiny_http = "0.12"
 sqlx = { workspace = true }
+tracing = "0.1"
 ci-store = { version = "0.11", registry = "mla" }
 perf-store = { version = "0.2", registry = "mla" }
 tokio = { version = "1", features = ["rt"] }

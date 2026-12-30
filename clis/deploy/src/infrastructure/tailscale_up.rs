@@ -28,7 +28,7 @@ struct Ran {
 }
 
 fn run(program: &str, args: &[&str]) -> Ran {
-    match Command::new(program).args(args).stdin(Stdio::null()).output() {
+    match waits::output(Command::new(program).args(args).stdin(Stdio::null()), waits::TOOL_DEADLINE) {
         Ok(o) => Ran { code: o.status.code().unwrap_or(1), stdout: String::from_utf8_lossy(&o.stdout).into_owned(), stderr: String::from_utf8_lossy(&o.stderr).into_owned() },
         Err(e) => Ran { code: 1, stdout: String::new(), stderr: e.to_string() },
     }
@@ -77,7 +77,7 @@ fn start_daemon() {
             cmd.stdout(Stdio::null()).stderr(Stdio::null());
         }
     }
-    let _ = cmd.spawn();
+    let _ = waits::spawn(&mut cmd);
 }
 
 fn wait_for(ready: impl Fn() -> bool) -> bool {

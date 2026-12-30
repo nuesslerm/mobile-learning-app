@@ -1,0 +1,40 @@
+id: main-is-traced
+language: rust
+severity: error
+message: A command runs inside `wf_kit::cli::run` or `wf_kit::cli::traced`, so all it does belongs to one trace, or it hands over to a program that does.
+rule:
+  kind: function_item
+  has: { field: name, regex: '^main$' }
+  not:
+    has:
+      stopBy: end
+      kind: call_expression
+      has: { field: function, any: [{ regex: '^((wf_kit::)?cli::)?(run|traced)$' }, { kind: field_expression, has: { field: field, regex: '^exec$' } }] }
+files:
+  # BEGIN generated:rule-files
+  - "**/agent-config-sync/src/bin/**/*.rs"
+  - "**/agent-config-sync/src/main.rs"
+  - "**/conductor-serve/src/bin/**/*.rs"
+  - "**/deploy/src/bin/**/*.rs"
+  - "**/electron-run/src/bin/**/*.rs"
+  - "**/harness-flow/src/bin/**/*.rs"
+  - "**/knowledge/src/bin/**/*.rs"
+  - "**/lib/src/bin/**/*.rs"
+  - "**/mimic/cli/src/bin/**/*.rs"
+  - "**/orca-serve/src/bin/**/*.rs"
+  - "**/pipeline/src/bin/**/*.rs"
+  - "**/rca-code/src/bin/**/*.rs"
+  - "**/rca-exec/src/bin/**/*.rs"
+  - "**/rca/src/bin/**/*.rs"
+  - "**/secrets/src/bin/**/*.rs"
+  - "**/t3-serve/src/bin/**/*.rs"
+  - "**/vnc-auth-capture/listener/src/main.rs"
+  - "**/wf-bench/src/bin/**/*.rs"
+  - "**/wf-bucket/src/bin/**/*.rs"
+  - "**/wf-harness/src/bin/**/*.rs"
+  - "**/wf-lazy/src/main.rs"
+  - "**/wf-login/src/bin/**/*.rs"
+  - "**/wf-run/src/bin/**/*.rs"
+  - "**/wf-tailnet/src/bin/**/*.rs"
+  - "**/wf/src/main.rs"
+  # END generated:rule-files

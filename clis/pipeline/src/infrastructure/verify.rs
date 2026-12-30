@@ -296,7 +296,7 @@ fn is_lintable(f: &str) -> bool {
 
 /// `sh -c command`, its output shown only when it fails.
 fn exec(command: &str) -> i32 {
-    match Command::new("sh").args(["-c", command]).stdin(Stdio::null()).output() {
+    match waits::output(Command::new("sh").args(["-c", command]).stdin(Stdio::null()), waits::TOOL_DEADLINE) {
         Ok(o) => {
             let code = o.status.code().unwrap_or(1);
             if code != 0 {
@@ -311,11 +311,10 @@ fn exec(command: &str) -> i32 {
 }
 
 fn staged_names(root: &Path) -> Result<Vec<String>, String> {
-    let out = Command::new("git")
+    let out = waits::output(Command::new("git")
         .args(["diff", "--cached", "--name-only", "--no-renames", "-z"])
         .current_dir(root)
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), waits::TOOL_DEADLINE)
         .map_err(|e| format!("cannot read the Git index: {e}"))?;
     if !out.status.success() {
         return Err(format!("cannot read the Git index: {}", String::from_utf8_lossy(&out.stderr).trim()));
@@ -373,7 +372,7 @@ fn crawl_gate(root: &Path, files: &[String]) -> i32 {
 /// Each set that pins a directory of the reference's own code (`pin_tree` in its mimic.toml), with that directory: an edit under it is
 /// an edit to what the set was recorded from.
 fn pinned_trees(root: &Path) -> Vec<(PathBuf, PathBuf)> {
-    let listed = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "mimic.toml", "**/mimic.toml"]).current_dir(root).stdin(Stdio::null()).output();
+    let listed = waits::output(Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "mimic.toml", "**/mimic.toml"]).current_dir(root).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     let Ok(listed) = listed else { return vec![] };
     String::from_utf8_lossy(&listed.stdout)
         .split('\0')
@@ -417,7 +416,7 @@ fn mimic_gate(root: &Path, files: &[String]) -> i32 {
 /// `wf mimic verify --fixtures <dir>` for each fixture tree (a directory with a `fixture-provenance.json`) a staged file lies under, or
 /// all of them when the harness changed: every fixture file must be classified by provenance.
 fn fixture_gate(root: &Path, files: &[String]) -> i32 {
-    let listed = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "fixture-provenance.json", "**/fixture-provenance.json"]).current_dir(root).stdin(Stdio::null()).output();
+    let listed = waits::output(Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "fixture-provenance.json", "**/fixture-provenance.json"]).current_dir(root).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     let listed = match listed {
         Ok(l) if l.status.success() => l,
         Ok(l) => {

@@ -41,7 +41,7 @@ impl Socket {
     fn open(bearer: &str) -> Result<Socket, String> {
         let _span = tracing::info_span!("rca.login.connect").entered();
         let authority = authority();
-        let stream = TcpStream::connect(&authority).map_err(|e| format!("the rca service at {authority} is unreachable: {e}"))?;
+        let stream = waits::connect(&authority, waits::CONNECT_DEADLINE).map_err(|e| format!("the rca service at {authority} is unreachable: {e}"))?;
         stream.set_read_timeout(Some(TIMEOUT)).map_err(|e| e.to_string())?;
         let mut request = format!("ws://{authority}/agent/v1/socket").into_client_request().map_err(|e| e.to_string())?;
         request.headers_mut().insert("authorization", format!("Bearer {bearer}").parse().map_err(|_| "the bearer is not a valid header value".to_string())?);

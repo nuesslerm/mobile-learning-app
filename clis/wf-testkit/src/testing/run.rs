@@ -205,7 +205,7 @@ pub fn run_wf(args: &[&str], opts: &RunOpts) -> RunResult {
         command.current_dir(cwd);
     }
     command.stdin(if opts.input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().unwrap_or_else(|e| panic!("cannot start {}: {e}", wf_binary().display()));
+    let mut child = waits::spawn(&mut command).unwrap_or_else(|e| panic!("cannot start {}: {e}", wf_binary().display()));
     if let (Some(input), Some(mut stdin)) = (&opts.input, child.stdin.take()) {
         use std::io::Write;
         let _ = stdin.write_all(input.as_bytes());
@@ -260,7 +260,7 @@ pub fn spawn_bin(bin: &Path, args: &[&str], opts: &RunOpts) -> Spawned {
         command.current_dir(cwd);
     }
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().unwrap_or_else(|e| panic!("cannot start {}: {e}", bin.display()));
+    let mut child = waits::spawn(&mut command).unwrap_or_else(|e| panic!("cannot start {}: {e}", bin.display()));
     let out = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     let mut readers = Vec::new();
     for pipe in [child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>), child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>)].into_iter().flatten() {
@@ -286,7 +286,7 @@ impl Spawned {
     }
 
     pub fn signal(&self, name: &str) {
-        let _ = Command::new("kill").args([&format!("-{name}"), &self.child.id().to_string()]).status();
+        let _ = waits::status(Command::new("kill").args([&format!("-{name}"), &self.child.id().to_string()]), waits::TOOL_DEADLINE);
     }
 
     /// The exit code once the process ends (waits up to `within`); `None` if it is still running.

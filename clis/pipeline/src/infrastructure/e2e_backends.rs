@@ -3,7 +3,7 @@
 //! one JSON with their urls, pids and the environment a test points at them with; `down` stops what the state file names.
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -146,7 +146,7 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home).envs(server_env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     // its own process group, so `down` stops it with whatever it started and it outlives this command
     command.process_group(0).stdin(Stdio::null()).stdout(log_file.try_clone().map_err(|e| e.to_string())?).stderr(log_file);
-    let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
+    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
     let pid = child.id();
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let answered = waits::wait_until("the backend answers /health", wait, || {
@@ -185,7 +185,7 @@ fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration) -> Result<Va
         }
     }
     command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
-    let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
+    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
     let pid = child.id();
     let said_line = waits::wait_until("the backend says where it listens", wait, || {
         if let Ok(Some(status)) = child.try_wait() {
@@ -237,7 +237,7 @@ fn start_exec(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Value]
     command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home);
     command.env("CHAT_AGENT_API_SECRET", bearer).env("OPENCODE_API_KEY", key).env("OPENCODE_CONFIG", config).env("npm_config_cache", home.join("npm-cache"));
     command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
-    let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
+    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
     let pid = child.id();
     let attached = waits::wait_until("the executor says it is attached", wait, || {
         if let Ok(Some(status)) = child.try_wait() {
@@ -349,7 +349,7 @@ fn random_hex() -> String {
 /// `GET <path>` answered 200.
 fn health(addr: SocketAddr, path: &str) -> bool {
     let _span = wf_kit::performance::external("probe.http");
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(2)) else { return false };
+    let Ok(mut stream) = waits::connect(addr, Duration::from_secs(2)) else { return false };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     if stream.write_all(format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n").as_bytes()).is_err() {
         return false;

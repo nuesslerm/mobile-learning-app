@@ -3853,7 +3853,7 @@ a new version.
 git-sparse: the sparse layout under registry/ of this repository (crates/, index/, index/config.json): `cargo package`
 the crate, store crates/<name>/<version>.crate, append the version to the crate's sparse index file
 (index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...) and write index/config.json; then the
-entry is committed and pushed to dev and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
+entry is committed with the raised manifest and its Cargo.lock and pushed to dev, and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
 `dl` is <registry base>/crates/{crate}/{version}.crate, derived from indexUrl; it has no api field. The checkout must
 hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed. Before anything is touched the release refuses: a HEAD that
 origin/dev does not hold, a file of the package that git does not track or that differs
@@ -3862,7 +3862,7 @@ file with a credential-shaped string (a private key, a GitHub, AWS, Slack or pro
 JWT, a bearer token, a signed link, an Oracle id, a secret-named value assigned a literal) and any
 file holding a value the vault holds (the vault must be readable): the repository is public, so the registry may
 hold only what the public repository holds. A hit is fixed by reading the value at runtime, never by
-skipping the release. After a release, commit and push the bumped manifest before the next.
+skipping the release.
 cargo-publish: `cargo publish --registry <alias>` with the registry and its token
 passed in the environment of that one child. A library whose own dependencies on
 other libraries are still paths is refused by cargo packaging: release in

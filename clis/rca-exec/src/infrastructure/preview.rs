@@ -4,7 +4,7 @@
 use exec_preview::{url_of, Listed, PreviewInfo, PreviewStart, State, Stopped, INHERITED_ENV, MAX_EXITED, MAX_RUNNING, TAIL_MAX};
 use exec_proto::{Code, ExecError, ExecResult};
 use std::io::Read;
-use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -41,7 +41,7 @@ fn kill_group(pid: u32) {
 }
 
 fn listening(port: u16) -> bool {
-    TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), Duration::from_millis(100)).is_ok()
+    waits::connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port)), Duration::from_millis(100)).is_ok()
 }
 
 fn pump(mut from: impl Read + Send + 'static, tail: Arc<Mutex<Vec<u8>>>) -> JoinHandle<()> {
@@ -107,7 +107,7 @@ impl PreviewTable {
             }
         }
         command.envs(args.env.iter().map(|(k, v)| (k, v))).env("PORT", args.port.to_string()).env("HOST", "127.0.0.1").env("BROWSER", "none");
-        let mut child = command.spawn().map_err(io)?;
+        let mut child = waits::spawn(&mut command).map_err(io)?;
         let pumps = [pump(child.stdout.take().expect("piped"), tail.clone()), pump(child.stderr.take().expect("piped"), tail.clone())];
         let pid = child.id();
         let ready = waits::wait_until("the server listens or exits", Duration::from_millis(args.ready_timeout_ms), || match child.try_wait() {

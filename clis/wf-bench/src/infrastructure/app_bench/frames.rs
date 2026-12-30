@@ -142,7 +142,7 @@ pub fn parse_hitch_durations_ms(xml: &str) -> Vec<f64> {
 }
 
 fn sh(program: &str, args: &[&str]) -> Res<String> {
-    let out = Command::new(program).args(args).output().map_err(|e| format!("cannot run {program}: {e}"))?;
+    let out = waits::output(Command::new(program).args(args), waits::TOOL_DEADLINE).map_err(|e| format!("cannot run {program}: {e}"))?;
     if !out.status.success() {
         return Err(format!("{program} {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -244,14 +244,13 @@ impl Target for Ios {
     fn begin_frames(&mut self, seconds: u64) -> Res<()> {
         let trace_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
         let trace = trace_dir.path().join("frames.trace");
-        let child = Command::new("xcrun")
+        let child = waits::spawn(Command::new("xcrun")
             .args(["xctrace", "record", "--template", "Animation Hitches", "--device", &self.udid, "--attach", &self.app])
             .args(["--time-limit", &format!("{seconds}s"), "--output"])
             .arg(&trace)
             .args(["--no-prompt"])
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::inherit())
-            .spawn()
+            .stderr(std::process::Stdio::inherit()))
             .map_err(|e| format!("cannot run xctrace: {e}"))?;
         self.recording = Some(child);
         self.trace_dir = Some(trace_dir);
@@ -317,7 +316,7 @@ fn review_phase(params: &Value, journey: &str, phase: &str, recording: Option<&P
             command.arg("--test-output-dir").arg(Path::new(&dir).join(phase));
         }
     }
-    let output = command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0").output()
+    let output = waits::output(command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0"), std::time::Duration::MAX)
         .map_err(|e| format!("cannot run {journey} benchmark phase {phase}: {e}"))?;
     if output.status.success() {
         Ok(())

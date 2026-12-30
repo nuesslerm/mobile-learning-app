@@ -176,7 +176,7 @@ fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let timeout = Duration::from_secs(std::env::var("WF_TEST_TIMEOUT_S").ok().and_then(|v| v.parse().ok()).unwrap_or(unit.timeout_s));
     let start = Instant::now();
-    let mut child = match cmd.spawn() {
+    let mut child = match waits::spawn(&mut cmd) {
         Ok(c) => c,
         Err(e) => return ("error", format!("cannot start the runner: {e}"), 0),
     };

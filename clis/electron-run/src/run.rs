@@ -1,7 +1,7 @@
 use crate::pool::{label, listener_port, user, POOL};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -14,13 +14,12 @@ pub struct Start {
 }
 
 fn sudo(args: &[&str], input: Option<&str>) -> Result<(), String> {
-    let mut child = Command::new("sudo")
+    let mut child = waits::spawn(Command::new("sudo")
         .arg("-n")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::piped()))
         .map_err(|error| error.to_string())?;
     let written = input.map_or(Ok(()), |text| {
         child.stdin.take().expect("piped stdin").write_all(text.as_bytes())
@@ -33,7 +32,7 @@ fn sudo(args: &[&str], input: Option<&str>) -> Result<(), String> {
 }
 
 fn cdp_up(port: u16) -> bool {
-    let Ok(mut stream) = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(300)) else { return false };
+    let Ok(mut stream) = waits::connect((std::net::Ipv4Addr::LOCALHOST, port), Duration::from_millis(300)) else { return false };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
     if stream.write_all(b"GET /json/version HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").is_err() {
         return false;

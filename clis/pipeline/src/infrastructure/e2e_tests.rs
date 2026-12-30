@@ -112,7 +112,7 @@ fn against_for(raw: &str, platform: &str) -> String {
 }
 
 pub(crate) fn git(args: &[&str]) -> Option<String> {
-    Command::new("git").args(args).current_dir(repo()).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    waits::output(Command::new("git").args(args).current_dir(repo()), waits::TOOL_DEADLINE).ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
 pub fn head_sha() -> String {

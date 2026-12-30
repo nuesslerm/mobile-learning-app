@@ -76,7 +76,7 @@ pub(crate) fn is_comment(line: &str, lang: Lang) -> bool {
 }
 
 pub(crate) fn files(root: &Path) -> Vec<String> {
-    let out = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let out = waits::output(Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE);
     let Some(out) = out.ok().filter(|o| o.status.success()) else { return Vec::new() };
     let mut list: Vec<String> = out.stdout.split(|b| *b == 0).filter(|p| !p.is_empty()).map(|p| String::from_utf8_lossy(p).into_owned()).filter(|p| !SKIP_DIRS.iter().any(|d| p.starts_with(d) || p.contains(&format!("/{d}"))) && !HELPERS.iter().any(|h| p.starts_with(h))).collect();
     list.sort();

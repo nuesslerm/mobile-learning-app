@@ -26,13 +26,15 @@ pub struct TurnPresentation {
 
 /// The `State` port is synchronous and runs on async threads: the query runs on a shared runtime driven from a scoped thread,
 /// since `block_on` panics inside another runtime.
-pub(super) fn block_on<F: Future + Send>(future: F) -> F::Output
-where
-    F::Output: Send,
-{
+pub(super) fn block_on<T: Send, E: Send>(future: impl Future<Output = Result<T, E>> + Send) -> Result<T, E> {
+    let span = tracing::info_span!("db", otel.name = "db.conductor.query", otel.kind = "client", db.store = "conductor", db.operation = "query", otel.status_code = tracing::field::Empty).entered();
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     let runtime = RUNTIME.get_or_init(|| tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().expect("sqlite runtime"));
-    std::thread::scope(|scope| scope.spawn(|| runtime.block_on(future)).join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+    let result = std::thread::scope(|scope| scope.spawn(|| runtime.block_on(future)).join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+    if result.is_err() {
+        span.record("otel.status_code", "ERROR");
+    }
+    result
 }
 
 impl Store {

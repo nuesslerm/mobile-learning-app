@@ -92,13 +92,12 @@ pub fn record(args: &[String], code: i32, started: Instant, version: &str) {
     let row = row(args, code, started.elapsed(), error.as_deref(), get("HOME").as_deref(), version);
     let spawned = std::env::current_exe().and_then(|exe| {
         use std::os::unix::process::CommandExt;
-        std::process::Command::new(exe)
+        waits::spawn(std::process::Command::new(exe)
             .env(ROW_VAR, row.to_string())
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .process_group(0)
-            .spawn()
+            .process_group(0))
     });
     if let Err(e) = spawned {
         eprintln!("wf: usage row not recorded: {e}");

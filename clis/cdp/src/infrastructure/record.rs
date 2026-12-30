@@ -121,14 +121,13 @@ impl Attached {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let mut child = Command::new(ffmpeg())
+        let mut child = waits::spawn(Command::new(ffmpeg())
             .args(["-y", "-loglevel", "error", "-f", "image2pipe", "-use_wallclock_as_timestamps", "1", "-c:v", "mjpeg", "-i", "-"])
             .args(["-vf", &format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,fps=25,tpad=stop_mode=clone:stop_duration=1", w = width / 2 * 2, h = height / 2 * 2), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
             .arg(&path)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
-            .stderr(std::fs::File::create(path.with_extension("ffmpeg.log")).map(Stdio::from).unwrap_or_else(|_| Stdio::null()))
-            .spawn()
+            .stderr(std::fs::File::create(path.with_extension("ffmpeg.log")).map(Stdio::from).unwrap_or_else(|_| Stdio::null())))
             .map_err(|_| "video recording needs ffmpeg: install it or set FFMPEG_PATH".to_string())?;
         let mut stdin = child.stdin.take().ok_or("ffmpeg has no stdin")?;
         let first_frame: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));

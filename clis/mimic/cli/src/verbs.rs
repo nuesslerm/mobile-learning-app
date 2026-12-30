@@ -116,7 +116,7 @@ fn setup(args: &[String], include_transparent: bool) -> Option<i32> {
         command.args(["--transparent-helper-source", electron::PF_LEASE_SOURCE]);
     }
     let schema = if include_transparent { "mimic-setup/1" } else { "mimic-proxy-setup/1" };
-    match command.status() {
+    match waits::status(&mut command, std::time::Duration::MAX) {
         Ok(status) => Some(status.code().unwrap_or(1)),
         Err(error) => finish(schema, Err(fail(error.to_string(), "make wf available on PATH"))),
     }

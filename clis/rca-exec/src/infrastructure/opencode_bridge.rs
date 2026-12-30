@@ -106,7 +106,7 @@ impl Bridge {
 
     fn connect(&self, timeout: Duration) -> Result<TcpStream, String> {
         let addr = SocketAddr::from(([127, 0, 0, 1], self.port.load(Ordering::SeqCst)));
-        let stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).map_err(|e| format!("the opencode server does not answer: {e}"))?;
+        let stream = waits::connect(addr, CONNECT_TIMEOUT).map_err(|e| format!("the opencode server does not answer: {e}"))?;
         stream.set_read_timeout(Some(timeout)).and_then(|()| stream.set_write_timeout(Some(REQUEST_TIMEOUT))).map_err(|e| e.to_string())?;
         Ok(stream)
     }

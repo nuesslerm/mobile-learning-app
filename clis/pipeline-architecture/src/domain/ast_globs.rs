@@ -25,7 +25,8 @@ pub(crate) fn is_pure(ty: Option<&str>, options: &Json, types: &Json) -> bool {
 
 /// The glob lines of one rule file. An entry names the packages it covers by `types` or by an `option` of their arch table set to true (and `pureOverride` adds every package that opts in
 /// as pure) and what it covers in them by `rings`: `["domain"]` is `src/domain/**/*.rs`, `"*"` is every ring of the type, and the
-/// entry's `ringFiles` adds `src/<ring>.rs` where that file exists. Without `rings` it covers the whole `src`.
+/// entry's `ringFiles` adds `src/<ring>.rs` where that file exists. Without `rings` it covers the whole `src`. `under` keeps the packages of one top folder,
+/// `binaries` only the files a binary starts in.
 pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]) -> String {
     let wanted = strings(&entry["types"]);
     let pure_override = entry["pureOverride"].as_bool() == Some(true);
@@ -39,8 +40,9 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
     // ast-grep matches a glob against the path from the directory of its sgconfig.yml (`backend/` for `backend/arch-rules`), so a package
     // below that directory is spelled without it and one outside it keeps its repository path (`../libraries/x` is matched by `**/libraries/x`).
     let base = Path::new(entry["file"].as_str().unwrap_or("")).parent().and_then(Path::parent).and_then(Path::to_str).unwrap_or("");
+    let under = entry["under"].as_str().map(|dir| format!("{dir}/"));
     let mut globs = BTreeSet::new();
-    for p in packages {
+    for p in packages.iter().filter(|p| under.as_ref().is_none_or(|dir| p.dir.starts_with(dir))) {
         let shown = p.dir.strip_prefix(base).map(|r| r.trim_start_matches('/')).filter(|_| !base.is_empty()).unwrap_or(p.dir);
         let Some(ty) = p.ty.filter(|t| types.get(*t).is_some_and(|s| s["ecosystem"] == "rust")) else { continue };
         let by_option = entry["option"].as_str().is_some_and(|name| p.options[name].as_bool() == Some(true));
@@ -54,6 +56,15 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
         }
         let src = root.join(p.dir).join("src");
         if !src.is_dir() {
+            continue;
+        }
+        if entry["binaries"].as_bool() == Some(true) {
+            if src.join("main.rs").is_file() {
+                globs.insert(format!("**/{shown}/src/main.rs"));
+            }
+            if src.join("bin").is_dir() {
+                globs.insert(format!("**/{shown}/src/bin/**/*.rs"));
+            }
             continue;
         }
         if rings.is_empty() && !all_rings {
@@ -134,5 +145,24 @@ mod tests {
         let globs = render(&root, &entry, &types, &packages);
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(globs, "  - \"**/clis/a/src/**/*.rs\"\n");
+    }
+    #[test]
+    fn given_an_entry_for_one_folder_when_rendered_then_only_its_packages_get_a_glob() {
+        // Given a tool and a library of the same type
+        let root = tempfile::tempdir().unwrap();
+        for dir in ["clis/a/src/bin", "libraries/b/src/bin"] {
+            std::fs::create_dir_all(root.path().join(dir)).unwrap();
+        }
+        let types = json!({ "lib": { "ecosystem": "rust", "rings": {} } });
+        let options = json!({});
+        let packages = ["clis/a", "libraries/b"].map(|dir| Typed { dir, name: dir, ty: Some("lib"), options: &options, root_files: &[] });
+
+        // When a rule asks for all types under clis
+        let globs = render(root.path(), &json!({ "file": "clis/rules/y.yml", "allTypes": true, "under": "clis" }), &types, &packages);
+
+        // Then the library is left out, and a rule about binaries covers only the files they start in
+        assert_eq!(globs, "  - \"**/a/src/**/*.rs\"\n");
+        let binaries = render(root.path(), &json!({ "file": "clis/rules/y.yml", "allTypes": true, "under": "clis", "binaries": true }), &types, &packages);
+        assert_eq!(binaries, "  - \"**/a/src/bin/**/*.rs\"\n");
     }
 }

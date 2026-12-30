@@ -42,7 +42,7 @@ impl Sidecar {
         if let Some(cwd) = cwd {
             command.current_dir(cwd);
         }
-        let mut child = command.spawn().map_err(|e| format!("{program}: {e}"))?;
+        let mut child = waits::spawn(&mut command).map_err(|e| format!("{program}: {e}"))?;
         let stdin = child.stdin.take().ok_or("the sidecar has no stdin")?;
         let stdout = child.stdout.take().ok_or("the sidecar has no stdout")?;
         let (tx, replies) = channel();

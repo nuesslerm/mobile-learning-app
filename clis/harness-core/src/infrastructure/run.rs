@@ -143,7 +143,7 @@ fn head_sha() -> Option<String> {
     if let Ok(s) = std::env::var("WF_RUN_SHA") {
         return Some(s).filter(|s| !s.is_empty());
     }
-    let o = std::process::Command::new("git").args(["rev-parse", "HEAD"]).stderr(std::process::Stdio::null()).output().ok()?;
+    let o = waits::output(std::process::Command::new("git").args(["rev-parse", "HEAD"]).stderr(std::process::Stdio::null()), waits::TOOL_DEADLINE).ok()?;
     Some(String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| o.status.success() && !s.is_empty())
 }
 

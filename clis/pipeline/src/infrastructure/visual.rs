@@ -424,7 +424,7 @@ fn dispatch_judge(repo: &Path, screenshot: &str, acceptance: &str, seat: &Seat) 
             "--no-heartbeat".into(),
         ])
         .collect();
-    let out = Command::new(&exe).args(&args).current_dir(repo).stdin(Stdio::null()).output();
+    let out = waits::output(Command::new(&exe).args(&args).current_dir(repo).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     let (code, stdout, all) = match out {
         Ok(o) => (o.status.code().unwrap_or(1), String::from_utf8_lossy(&o.stdout).into_owned(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))),
         Err(e) => (1, String::new(), e.to_string()),
@@ -449,7 +449,7 @@ enum Baselines {
 
 fn oci(args: &[String]) -> Res<String> {
     let _span = wf_kit::performance::external("oci");
-    let out = Command::new("oci").args(args).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    let out = waits::output(Command::new("oci").args(args).stdin(Stdio::null()), waits::TOOL_DEADLINE).map_err(|e| e.to_string())?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {

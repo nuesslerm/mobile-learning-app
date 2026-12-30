@@ -11,7 +11,7 @@ pub fn runner() -> Command {
 }
 
 pub fn run(cmd: &mut Command) -> i32 {
-    match cmd.status() {
+    match waits::status(cmd, std::time::Duration::MAX) {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => { eprintln!("starting performance capture: {error}"); 1 }
     }

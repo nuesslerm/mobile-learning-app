@@ -107,8 +107,11 @@ fn private_copy(target: &std::path::Path, bin: &str) -> std::io::Result<PathBuf>
     Ok(copy)
 }
 
-fn build(command: &mut Command, root: &Path, log_path: &Path) {
-    command.current_dir(root).env("CARGO_INCREMENTAL", "0").env_remove("CARGO_TARGET_DIR");
+/// The directory being built into, set for all a build starts. The build asks git for the state of the checkout, and git may answer through a filter that is `wf-lazy` again: that one would wait for the build it belongs to.
+const BUILDING: &str = "WF_LAZY_BUILDING";
+
+fn build(command: &mut Command, root: &Path, target: &Path, log_path: &Path) {
+    command.current_dir(root).env("CARGO_INCREMENTAL", "0").env(BUILDING, target).env_remove("CARGO_TARGET_DIR");
     if let Ok(log) = std::fs::File::create(log_path) {
         command.stdout(Stdio::null()).stderr(log);
     }
@@ -145,18 +148,14 @@ fn bootstrap_error(error: std::io::Error) -> ! {
     exit(2);
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let (package, bin) = target_of(&args);
-    let root = repo_root();
-    let manifest = root.join("clis/Cargo.toml");
-    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), |dir| root.join(dir));
+/// Builds `bin` when it is not current. The lock it returns keeps the next build from replacing the binary.
+fn build_current(root: &Path, target: &Path, package: &str, bin: &str) -> std::fs::File {
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
     // The target dir goes as a flag: the compiler cache hashes every CARGO_* variable into its key, so a per-checkout CARGO_TARGET_DIR would give each worktree its own keys and no hits.
-    let manifest = manifest.display().to_string();
+    let manifest = root.join("clis/Cargo.toml").display().to_string();
     let target_arg = target.display().to_string();
     let cargo_args = |package, bin| ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest, "--target-dir", &target_arg];
-    let _ = std::fs::create_dir_all(&target);
+    let _ = std::fs::create_dir_all(target);
     // The lock file is opened close-on-exec, so a compiler daemon cargo starts cannot keep the lock after the build.
     let lock = std::fs::OpenOptions::new().create(true).append(true).open(target.join(".wf-lazy-build.lock")).and_then(|file| file.lock().map(|()| file));
     let lock = match lock {
@@ -170,15 +169,25 @@ fn main() {
     let bootstrap = target.join(".wf-compile-bootstrap");
     if !bootstrap.try_exists().unwrap_or_else(|error| bootstrap_error(error)) {
         // The native cache bridge is the one build needed before a new checkout can reach the shared compiler cache.
-        build(Command::new(&cargo).args(cargo_args("wf-bucket", "wf-bucket")), &root, &log_path);
-        install_cache_bootstrap(&target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
+        build(Command::new(&cargo).args(cargo_args("wf-bucket", "wf-bucket")), root, target, &log_path);
+        install_cache_bootstrap(target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
     let mut command = Command::new(&bootstrap);
     command.args(["cache", "compiler", "--", &cargo]).args(cargo_args(package, bin));
-    build(&mut command, &root, &log_path);
+    build(&mut command, root, target, &log_path);
     if package == "wf-bucket" {
-        install_cache_bootstrap(&target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
+        install_cache_bootstrap(target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
+    lock
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (package, bin) = target_of(&args);
+    let root = repo_root();
+    let building = std::env::var_os(BUILDING);
+    let target = building.clone().or_else(|| std::env::var_os("CARGO_TARGET_DIR")).map_or_else(|| root.join("clis/target"), |dir| root.join(dir));
+    let lock = building.is_none().then(|| build_current(&root, &target, package, bin));
     let run = private_copy(&target, bin).unwrap_or_else(|error| {
         eprintln!("wf-lazy: cannot stage {bin}: {error}");
         exit(2);

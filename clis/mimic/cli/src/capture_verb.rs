@@ -42,7 +42,7 @@ struct Call {
 /// never carries one to the runner's log or to the JSON this verb prints.
 fn call(args: &[&str], env: &ChildEnv, secrets: &[(String, String)]) -> Result<Call, Fail> {
     let started = |e: std::io::Error| fail(format!("wf mimic {}: {e}", args.first().unwrap_or(&"")), "check wf-mimic is installed beside wf");
-    let mut child = env.command(bin()).arg("mimic").args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(started)?;
+    let mut child = waits::spawn(env.command(bin()).arg("mimic").args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())).map_err(started)?;
     let stderr = child.stderr.take().map(BufReader::new);
     let values = secrets.to_vec();
     let relay = std::thread::spawn(move || {

@@ -60,7 +60,7 @@ impl Server for Spawned {
     }
 
     fn mint(&self) -> Result<String, String> {
-        let out = Command::new(&self.binary).args(["auth", "pairing", "create", "--json"]).env_clear().envs(self.env.iter().cloned()).output().map_err(|e| format!("pairing create: {e}"))?;
+        let out = waits::output(Command::new(&self.binary).args(["auth", "pairing", "create", "--json"]).env_clear().envs(self.env.iter().cloned()), waits::TOOL_DEADLINE).map_err(|e| format!("pairing create: {e}"))?;
         if !out.status.success() {
             return Err(format!("pairing create failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
         }
@@ -77,7 +77,7 @@ impl Server for Spawned {
         self.log_cli_starts();
         if let Some(mut child) = self.child.borrow_mut().take() {
             // the server writes into its home until it is gone: removing it first fails
-            let _ = Command::new("kill").args(["-TERM", &child.id().to_string()]).status();
+            let _ = waits::status(Command::new("kill").args(["-TERM", &child.id().to_string()]), waits::TOOL_DEADLINE);
             let _ = child.wait();
         }
         let _ = std::fs::remove_dir_all(&self.root);
@@ -126,15 +126,14 @@ impl Launch for SpawnLaunch {
         host.wrap_credentials()?;
         let port = free_port()?;
         let binary = self.runtime.join("t3");
-        let mut child = Command::new(&binary)
+        let mut child = waits::spawn(Command::new(&binary)
             .args(["serve", "--host", "127.0.0.1", "--port", &port.to_string(), "--no-browser"])
             .arg(&host.workspace)
             .env_clear()
             .envs(host.env.iter().cloned())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
+            .stderr(Stdio::null()))
             .map_err(|e| format!("{}: {e}", binary.display()))?;
         let addr: SocketAddr = format!("127.0.0.1:{port}").parse().map_err(|e| format!("{e}"))?;
         if let Err(e) = ready(addr, &mut child, self.ready_ms) {
@@ -175,7 +174,7 @@ impl Server for Remote {
 
     fn mint(&self) -> Result<String, String> {
         let (program, args) = self.mint.split_first().ok_or("the target names no mint command")?;
-        let out = crate::infrastructure::child_env::command(program).args(args).output().map_err(|e| format!("{program}: {e}"))?;
+        let out = waits::output(crate::infrastructure::child_env::command(program).args(args), waits::TOOL_DEADLINE).map_err(|e| format!("{program}: {e}"))?;
         if !out.status.success() {
             return Err(format!("{program} failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
         }

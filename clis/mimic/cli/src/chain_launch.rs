@@ -23,7 +23,7 @@ pub struct Launched {
 /// Starts `argv` (its program resolved from `dir` when it has a slash) in `env` and waits up to `wait` for its listening line.
 pub fn launch(argv: &[String], dir: &std::path::Path, env: &ChildEnv, wait: Duration) -> Result<Launched, String> {
     let program = if argv[0].contains('/') { dir.join(&argv[0]) } else { PathBuf::from(&argv[0]) };
-    let mut child = env.command(&program).args(&argv[1..]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().map_err(|e| format!("the chain launcher {}: {e}", program.display()))?;
+    let mut child = waits::spawn(env.command(&program).args(&argv[1..]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())).map_err(|e| format!("the chain launcher {}: {e}", program.display()))?;
     let stdout = child.stdout.take().ok_or("the chain launcher has no stdout")?;
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {

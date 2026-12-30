@@ -23,7 +23,7 @@ impl SlotSandbox {
             std::fs::create_dir(dir).unwrap();
         }
         // a commit hook points GIT_INDEX_FILE at the outer repo's temporary index
-        let git = |args: &[&str]| Command::new("git").args(args).current_dir(&repo).env_remove("GIT_INDEX_FILE").env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").status().unwrap().success();
+        let git = |args: &[&str]| waits::status(Command::new("git").args(args).current_dir(&repo).env_remove("GIT_INDEX_FILE").env_remove("GIT_DIR").env_remove("GIT_WORK_TREE"), waits::TOOL_DEADLINE).unwrap().success();
         assert!(git(&["init", "-q", "-b", "main"]));
         assert!(git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]));
         let sandbox = Self { _root: root, repo, reg_dir, bin_dir };

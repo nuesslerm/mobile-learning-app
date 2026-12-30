@@ -237,7 +237,7 @@ fn run_cmd(program: &str, args: &[String], cwd: &Path, abort: &AtomicBool, timeo
 }
 
 fn run_to_end(mut command: Command, abort: &AtomicBool, timeout_ms: u64) -> CmdResult {
-    let spawned = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn();
+    let spawned = waits::spawn(command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0));
     let mut child = match spawned {
         Ok(c) => c,
         Err(e) => return CmdResult { code: 1, output: format!("\n{e}"), stdout: String::new() },
@@ -564,7 +564,7 @@ fn sysinfo(dir: &Path) -> Sysinfo {
     let psi_text = std::fs::read_to_string("/proc/pressure/memory").unwrap_or_default();
     let free_mb = Regex::new(r"(?m)^MemAvailable:\s+(\d+)\s+kB").ok().and_then(|re| re.captures(&mem)).and_then(|c| c[1].parse::<i64>().ok()).map_or(MAX_SAFE, |kb| kb / 1024);
     let psi = Regex::new(r"(?m)^some\s.*\bavg10=([\d.]+)").ok().and_then(|re| re.captures(&psi_text)).and_then(|c| c[1].parse::<f64>().ok());
-    let df = Command::new("df").args(["-Pk"]).arg(dir).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let df = waits::output(Command::new("df").args(["-Pk"]).arg(dir).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE).ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     let free_disk_mb = js::trim(&df).split('\n').nth(1).and_then(|row| js::trim(row).split_whitespace().nth(3).map(str::to_string)).and_then(|kb| kb.parse::<i64>().ok()).map(|kb| kb / 1024);
     Sysinfo { free_mb, psi, free_disk_mb }
 }

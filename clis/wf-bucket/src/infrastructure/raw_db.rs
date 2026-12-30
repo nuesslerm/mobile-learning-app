@@ -5,8 +5,19 @@ use serde_json::{Map, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 use sqlx::{AssertSqlSafe, Column, ConnectOptions, Connection as _, Row, TypeInfo, ValueRef};
 use std::cell::RefCell;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+/// Runs one operation of the database in its span.
+fn traced<T>(runtime: &tokio::runtime::Runtime, operation: &str, work: impl Future<Output = Result<T, sqlx::Error>>) -> Result<T, sqlx::Error> {
+    let span = tracing::info_span!("db", otel.name = %format!("db.ci.{operation}"), otel.kind = "client", db.store = "ci", db.operation = operation, otel.status_code = tracing::field::Empty).entered();
+    let result = runtime.block_on(work);
+    if result.is_err() {
+        span.record("otel.status_code", "ERROR");
+    }
+    result
+}
 
 fn failed(e: impl std::fmt::Display) -> String {
     format!("ci database: {e}")
@@ -40,7 +51,7 @@ impl Connection {
     fn with(path: &Path, options: SqliteConnectOptions) -> Result<Connection, String> {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(failed)?;
         let options = options.busy_timeout(Duration::from_secs(10)).foreign_keys(false).disable_statement_logging();
-        let conn = runtime.block_on(options.connect()).map_err(|e| format!("{}: {e}", path.display()))?;
+        let conn = traced(&runtime, "open", options.connect()).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Connection { runtime, conn: RefCell::new(Some(conn)), path: path.to_path_buf() })
     }
 
@@ -52,7 +63,7 @@ impl Connection {
     pub fn execute_batch(&self, sql: &str) -> Result<(), String> {
         let mut conn = self.conn.borrow_mut();
         let conn = conn.as_mut().ok_or("ci database: closed")?;
-        self.runtime.block_on(sqlx::raw_sql(AssertSqlSafe(sql.to_string())).execute(&mut *conn)).map(|_| ()).map_err(failed)
+        traced(&self.runtime, "execute", sqlx::raw_sql(AssertSqlSafe(sql.to_string())).execute(&mut *conn)).map(|_| ()).map_err(failed)
     }
 
     /// Runs one statement with `?1`, `?2`... bound to `params`; the rows it changed come back.
@@ -60,7 +71,7 @@ impl Connection {
         let mut conn = self.conn.borrow_mut();
         let conn = conn.as_mut().ok_or("ci database: closed")?;
         let query = params.iter().fold(sqlx::query(AssertSqlSafe(sql.to_string())), |q, p| bind(q, p));
-        self.runtime.block_on(query.execute(&mut *conn)).map(|r| r.rows_affected()).map_err(failed)
+        traced(&self.runtime, "execute", query.execute(&mut *conn)).map(|r| r.rows_affected()).map_err(failed)
     }
 
     /// Rows of a query as JSON objects, column name to value.
@@ -72,7 +83,7 @@ impl Connection {
         let mut conn = self.conn.borrow_mut();
         let conn = conn.as_mut().ok_or("ci database: closed")?;
         let query = params.iter().fold(sqlx::query(AssertSqlSafe(sql.to_string())), |q, p| bind(q, p));
-        let rows = self.runtime.block_on(query.fetch_all(&mut *conn)).map_err(failed)?;
+        let rows = traced(&self.runtime, "query", query.fetch_all(&mut *conn)).map_err(failed)?;
         rows.iter().map(row_json).collect()
     }
 

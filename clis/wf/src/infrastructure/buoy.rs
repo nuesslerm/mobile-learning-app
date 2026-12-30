@@ -58,7 +58,7 @@ fn start(args: &[String]) -> Option<i32> {
         };
         metro.env("EXPO_PUBLIC_BUOY_KEY", key.trim());
     }
-    match metro.status() {
+    match waits::status(&mut metro, std::time::Duration::MAX) {
         Ok(status) => Some(status.code().unwrap_or(1)),
         Err(_) => fail(1, "Could not start Expo", "Check pnpm and the app dependencies."),
     }
@@ -163,13 +163,12 @@ impl Server {
         let root = wf_kit::root::repo_root();
         let package = pinned_package(&root)?;
         let project = root.join("frontend/mla-tamagui");
-        let mut child = toolchain::packages::published(&package)
+        let mut child = waits::spawn(toolchain::packages::published(&package)
             .current_dir(&project)
             .env("BUOY_PROJECT_DIR", &project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+            .stderr(Stdio::piped()))
             .map_err(|error| format!("cannot start {package}: {error}"))?;
         let lines = forward(BufReader::new(child.stdout.take().ok_or("no stdout")?));
         let stderr = forward(BufReader::new(child.stderr.take().ok_or("no stderr")?));

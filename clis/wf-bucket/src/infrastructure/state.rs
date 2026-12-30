@@ -35,7 +35,7 @@ fn git(base: Base, args: &[&str], envs: &[(&str, String)], stdin: Option<&[u8]>)
     }
     command.args(args).envs(envs.iter().map(|(k, v)| (*k, v.as_str()))).env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C");
     command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| format!("cannot run git: {e}"))?;
+    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot run git: {e}"))?;
     if let (Some(body), Some(mut pipe)) = (stdin, child.stdin.take()) {
         pipe.write_all(body).map_err(|e| format!("cannot feed git {}: {e}", args[0]))?;
     }
@@ -79,7 +79,7 @@ fn git_timed(args: &[String], envs: &[(String, String)], limit: Duration) -> Res
     let mut command = Command::new("git");
     command.args(args).envs(envs.iter().map(|(k, v)| (k, v))).env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    let mut child = command.spawn().map_err(|e| format!("cannot run git: {e}"))?;
+    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot run git: {e}"))?;
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut buf = Vec::new();
@@ -96,7 +96,7 @@ fn git_timed(args: &[String], envs: &[(String, String)], limit: Duration) -> Res
         Err(_) => {
             // git's transport helper holds the pipes open, so the whole group goes and the readers are not waited for.
             // `--` matters: without it procps 4.0.4 reads a group that starts with 1 as pid -1 and kills every process of the user
-            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).status();
+            let _ = waits::status(Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]), waits::TOOL_DEADLINE);
             let _ = child.kill();
             let _ = child.wait();
             return Err(format!("git did not finish within {} s (the remote did not answer in time): {}", limit.as_secs(), args.last().map_or("", String::as_str)));

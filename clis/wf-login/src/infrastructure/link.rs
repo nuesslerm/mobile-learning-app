@@ -137,7 +137,7 @@ fn alive(pid: u32) -> bool {
 
 /// Stops the command and everything it started (it runs in its own process group).
 fn kill_group(child: &mut Child) {
-    let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let _ = waits::status(Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stdout(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE);
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -226,7 +226,7 @@ pub(crate) fn login(tool: &Descriptor, spec: &LinkSpec, copy: bool) -> Result<()
         command.env(key, value.replace(LOGIN_DIR_VAR, &dir));
     }
     command.process_group(0).stdin(if spec.needs_code { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| {
+    let mut child = waits::spawn(&mut command).map_err(|e| {
         eprintln!("{}: cannot start `{}`: {e}", tool.id, spec.command.replace(LOGIN_DIR_VAR, "<dir>"));
         1
     })?;

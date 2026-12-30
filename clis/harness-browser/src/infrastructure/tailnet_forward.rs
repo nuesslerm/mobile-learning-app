@@ -26,7 +26,7 @@ fn socks5_connect(socks: u16, host: &str, port: u16) -> io::Result<TcpStream> {
     if host.len() > 255 {
         return Err(bad("host name too long"));
     }
-    let mut s = TcpStream::connect(("127.0.0.1", socks))?;
+    let mut s = waits::connect(("127.0.0.1", socks), waits::CONNECT_DEADLINE)?;
     s.set_read_timeout(Some(HANDSHAKE_TIMEOUT))?;
     s.write_all(&[5, 1, 0])?;
     let mut method = [0u8; 2];

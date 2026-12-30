@@ -28,7 +28,7 @@ fn to_stderr(cmd: &mut Command) -> std::io::Result<()> {
 fn run(mut cmd: Command, env: &ChildEnv, limit: Duration, what: &str) -> Result<(), String> {
     env.apply(&mut cmd);
     to_stderr(&mut cmd).map_err(|e| format!("{what}: {e}"))?;
-    let mut child = cmd.spawn().map_err(|e| format!("{what}: {e}"))?;
+    let mut child = waits::spawn(&mut cmd).map_err(|e| format!("{what}: {e}"))?;
     match waits::wait_until(what, limit, || child.try_wait().transpose()) {
         Ok(Ok(status)) if status.success() => Ok(()),
         Ok(Ok(status)) => Err(format!("{what} exited {}", status.code().map_or_else(|| "by signal".to_string(), |c| c.to_string()))),
@@ -61,7 +61,7 @@ fn fetch_source(source: &crate::provision::Source, dir: &Path) -> Result<(), Str
     run(git(dir, &["checkout", "-q", "--detach", "FETCH_HEAD"]), &env, limit, "git checkout")?;
     let mut rev = git(dir, &["rev-parse", "HEAD"]);
     env.apply(&mut rev);
-    let head = rev.output().map_err(|e| format!("git rev-parse: {e}"))?;
+    let head = waits::output(&mut rev, waits::TOOL_DEADLINE).map_err(|e| format!("git rev-parse: {e}"))?;
     let head = String::from_utf8_lossy(&head.stdout).trim().to_string();
     if head != source.commit {
         return Err(format!("the checkout is at {head}, not the pinned {}", source.commit));
@@ -79,7 +79,7 @@ fn toolchain_ok(tool: &str, want: &str) -> Result<(), String> {
     if want == "stable" {
         return Ok(());
     }
-    let out = crate::child_env::command(bin).args(args).output().map_err(|e| format!("the set pins {tool} {want} and `{bin} {}` failed: {e} (set it up first)", args[0]))?;
+    let out = waits::output(crate::child_env::command(bin).args(args), waits::TOOL_DEADLINE).map_err(|e| format!("the set pins {tool} {want} and `{bin} {}` failed: {e} (set it up first)", args[0]))?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
     let have = text.split(|c: char| !(c.is_ascii_digit() || c == '.')).find(|t| t.starts_with(|c: char| c.is_ascii_digit())).unwrap_or("").trim_end_matches('.');
     if have == want || have.starts_with(&format!("{want}.")) {
@@ -142,7 +142,7 @@ fn install_real_agents(agents: &[RealAgent], work: &Path, cache: Option<&Path>) 
             }
             std::os::unix::fs::symlink(&inside, &program).map_err(|e| format!("{}: {e}", program.display()))?;
         }
-        let out = env.command(&program).arg("--version").output().map_err(|e| format!("{} --version: {e}", program.display()))?;
+        let out = waits::output(env.command(&program).arg("--version"), waits::TOOL_DEADLINE).map_err(|e| format!("{} --version: {e}", program.display()))?;
         let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
         if !said.split_whitespace().any(|w| w == a.version) {
             return Err(format!("{} reports {said:?}, not the pinned version {}", program.display(), a.version));

@@ -91,7 +91,7 @@ impl TargetServer {
     fn shut_down(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(acceptor) = self.acceptor.take() {
-            let _ = TcpStream::connect(("127.0.0.1", self.port));
+            let _ = waits::connect(("127.0.0.1", self.port), waits::CONNECT_DEADLINE);
             let _ = acceptor.join();
         }
     }

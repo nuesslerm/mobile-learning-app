@@ -85,7 +85,7 @@ impl Logins {
         if flows.len() >= LOGINS_MAX {
             return Err(ExecError::invalid_args(format!("{LOGINS_MAX} logins are running here already")));
         }
-        let mut child = command(path, args.login_args(), search, home).spawn().map_err(io)?;
+        let mut child = waits::spawn(&mut command(path, args.login_args(), search, home)).map_err(io)?;
         let output = Arc::new(Mutex::new(Output::default()));
         if let Some(out) = child.stdout.take() {
             pump(out, output.clone());
@@ -143,7 +143,7 @@ impl Logins {
 
     /// The CLI's logout, run to its end (it takes no input), and whether the CLI still holds a login.
     pub fn logout(&self, args: &LoginProgram, path: &Path, search: &str, home: &Path) -> ExecResult<bool> {
-        let mut child = command(path, args.logout_args(), search, home).stdin(Stdio::null()).spawn().map_err(io)?;
+        let mut child = waits::spawn(command(path, args.logout_args(), search, home).stdin(Stdio::null())).map_err(io)?;
         if waits::wait_until("the logout ends", std::time::Duration::from_secs(30), || child.try_wait().ok().flatten()).is_err() {
             let pid = child.id() as i32;
             // SAFETY: as in `cancel`.
