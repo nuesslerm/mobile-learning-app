@@ -46,9 +46,11 @@ Selecting a problem, question or optimization changes the shared destination for
 
 ### Capture choices
 
-Choose the [capture action and source](../landscape-reader/spec.md#analysis-and-follow-ups) in sequence. Bind the action and destination when the learner chooses the action. The desktop shortcut remains responsible for taking screenshots. A capture from the microphone, camera, photo library or clipboard uses the device running the reader.
+Choose the [capture action and source](../landscape-reader/spec.md#analysis-and-follow-ups) in sequence. Bind the action and destination at the first step for local microphone, camera, photo library and clipboard input.
 
-When the learner chooses **Screenshot**, RCA remembers the action and destination for the next desktop screenshot. A later selection change cannot redirect it. Test **New question** at Q1 while Q2 exists, change the visible answer, then use the desktop shortcut. Verify one fork at Q1, with Q2 intact. A lost receipt, retry or earlier queued image must not use the action a second time or steal it from the intended capture. Check the desktop sender with a stale cached selection as well as a live connection.
+Desktop capture operates independently of the reader menu. **Screenshot** only explains the shortcut. There is no pending action, expiry timer or desktop acknowledgement for the hint. The desktop sender binds the destination at capture time using its existing selection and override rules. Its durable receipt and offline queue still apply.
+
+Send a desktop capture without opening the menu. Repeat from the same starting state after tapping **Screenshot** under each action. Verify identical routing and no extra problem, question or fork caused by the menu. Change the selected answer before using the shortcut and verify the current destination applies. Repeat offline and confirm a queued capture retains its original destination after reconnect.
 
 For **Follow-up**, RCA determines whether the content requests an answer or adds evidence, regardless of the source. For example, a photo of “Why does this use a queue?” asks a question. Spoken words supplying the missing input limit can revise the current answer. Test both against the latest entry and against an older entry with a completed successor. **New question** always forks and **New problem** always starts fresh.
 
@@ -192,7 +194,11 @@ Start with one synthetic capture and one chat follow-up. Close the submitting cl
 
 Use the [shared device input contract](../../adr/0009-supply-test-inputs-at-the-device-boundary.md) in explicitly enabled device lab builds, including CI. The reader, RCA chat, terminal attachments and LeetCode voice editing share the relevant input adapters. A separate library accepts existing files, generates and caches fixtures, and uploads them to a standalone service. The harness only operates the device.
 
-Run the same Lua scenario on the iOS simulator and in the browser first. Both must exercise the real reader, including pairing, authenticated connection, local storage, upload, disconnect and restore. Keep capture logic shared and adapt device access per platform. Defer Android emulator verification until after both pass. Android does not gate this issue.
+First complete and record the full reader journey on the iOS simulator. Then repeat the same Lua scenario with identical inputs in the browser. Both must exercise real RCA pairing, authenticated connection, local storage, upload, disconnect and restore. Compare transcripts, evidence and conversation paths across runs. Keep capture logic shared and adapt device access per platform. Attempt the Android emulator only if time remains after both pass. Android does not gate this issue.
+
+Run fixture generation, delivery, isolation and failure checks in CI on relevant changes. Separately verify real RCA transcription, image interpretation and generation. Automatic pairing with the fixture service only supplies device inputs.
+
+Start a recording, cancel it and confirm the next recording uses the next clip. Stop recording after playback completion. Interrupt the audio upload and verify the retry reuses the saved clip. After transcription, lose the capture receipt and verify the retry reuses the saved transcript and capture ID. Neither retry consumes another fixture. Wait for observed events with bounded timeouts. Avoid arbitrary sleeps. Report consumption timestamps and unused fixtures.
 
 Use the fixture library's CLI or Lua namespace to replace a single input or supply an ordered queue. Check which inputs the app consumed and when. Verify session isolation and automatic cleanup. An unexpected input request must fail with a diagnostic and leave the real device untouched. Separately exercise permission denial, cancellation, unavailable hardware, an empty recording, corrupt media and configurable delays through the normal app interfaces.
 
