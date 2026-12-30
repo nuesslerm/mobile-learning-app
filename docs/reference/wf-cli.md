@@ -3376,7 +3376,7 @@ wf fixtures shutdown
 ```
 
 Speech uses macOS `say` or Linux `espeak` and FFmpeg. Supply a voice after the text.
-`image` renders text with Swift/AppKit or ImageMagick and DejaVu Sans Mono. `video` uses that PNG
+`image` renders text with Swift/AppKit on macOS or a headless JDK 17 on Linux. `video` uses that PNG
 and FFmpeg to make a two-second MP4. Each command returns a path, SHA-256, byte count and cache flag.
 The host can reuse generated files across runs. Only explicit uploads are available to an app.
 Uploaded bytes live in memory until consumed, replaced, ended or expired. Ending returns the report

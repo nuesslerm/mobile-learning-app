@@ -56,25 +56,15 @@ fn image(text: &str, dest: &Path) -> Result<(), String> {
 
 #[cfg(not(target_os = "macos"))]
 fn image(text: &str, dest: &Path) -> Result<(), String> {
+    let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let renderer = tmp.path().join("Render.java");
+    fs::write(&renderer, include_str!("Render.java")).map_err(|e| e.to_string())?;
     render(
-        Command::new("convert")
-            .args([
-                "-background",
-                "white",
-                "-fill",
-                "black",
-                "-font",
-                "DejaVu-Sans-Mono",
-                "-pointsize",
-                "30",
-                "-bordercolor",
-                "white",
-                "-border",
-                "36",
-                &format!("label: {}", text.replace('%', "%%")),
-            ])
+        Command::new("java")
+            .arg("-Djava.awt.headless=true")
+            .arg(renderer)
             .arg(dest),
-        None,
+        Some(text.as_bytes()),
     )
 }
 
