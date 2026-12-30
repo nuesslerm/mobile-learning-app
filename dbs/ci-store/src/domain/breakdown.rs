@@ -40,7 +40,7 @@ pub struct CiChildAggregate {
     pub change_pct: Option<f64>,
 }
 
-/// The job without its matrix parameters: `integration-tests` for `integration-tests (2/4)` and for the lane jobs' bare `rust-flow 16/29`.
+/// The job without its matrix parameters: `integration-tests` for `integration-tests (2/4)` and `tests` for the bare `tests 16/29`.
 fn base(job: &str) -> &str {
     let shard = |s: &str| s.split_once('/').is_some_and(|(i, n)| [i, n].iter().all(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())));
     match job.rsplit_once(' ') {
