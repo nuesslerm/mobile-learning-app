@@ -58,9 +58,13 @@ A discussion that continues from a selected **explanation entry** with a differe
 
 The **explanation entry** where a **problem conversation** branches. A new question continues from this entry. An **optimization fork** offers another way to answer it.
 
+**Capture action**
+
+The learner’s choice of how a capture relates to the current **problem**. **New problem** starts fresh, **New question** branches from the selected answer and **Follow-up** continues from it with a question or additional evidence.
+
 **Capture source**
 
-Where a learner gets material for a **problem** or **follow-up question**. A desktop screenshot comes from the paired computer. The microphone, camera and clipboard belong to the device running the reader.
+Where a learner gets material for a **problem** or **follow-up question**. The desktop shortcut supplies screenshots. The microphone, camera, photo library and clipboard belong to the device running the reader.
 
 **Capture context**
 

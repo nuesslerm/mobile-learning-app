@@ -46,7 +46,9 @@ Selecting a problem, question or optimization changes the shared destination for
 
 ### Capture choices
 
-Choose **New problem**, **New question** or **Follow-up**, then choose the input. **Screenshot** comes from the remote desktop. **Audio** uses the local microphone, **Camera image** uses the local camera and **Clipboard** reads the local clipboard. Keep the chosen action and its destination when obtaining the input.
+Choose the [capture action and source](../landscape-reader/spec.md#analysis-and-follow-ups) in sequence. Bind the action and destination when the learner chooses the action. The desktop shortcut remains responsible for taking screenshots. A capture from the microphone, camera, photo library or clipboard uses the device running the reader.
+
+For **Follow-up**, RCA determines whether the content requests an answer or adds evidence, regardless of the source. For example, a photo of “Why does this use a queue?” asks a question. Spoken words supplying the missing input limit can revise the current answer. Test both against the latest entry and against an older entry with a completed successor. **New question** always forks and **New problem** always starts fresh.
 
 ### Offline capture
 
@@ -186,7 +188,9 @@ Start with one synthetic capture and one chat follow-up. Close the submitting cl
 
 ## Automated capture verification
 
-Use the [shared device input contract](../../adr/0009-supply-test-inputs-at-the-device-boundary.md) in explicitly enabled device lab builds, including CI. The reader, RCA chat, terminal attachments and LeetCode voice editing share the relevant input adapters. The harness uploads prepared media to a dedicated endpoint. Accept existing files and cache locally synthesized speech and generated screenshots. The app can obtain audio, images or video in place of device input. Keep the same Lua calls across the browser, iOS simulator and Android emulator.
+Use the [shared device input contract](../../adr/0009-supply-test-inputs-at-the-device-boundary.md) in explicitly enabled device lab builds, including CI. The reader, RCA chat, terminal attachments and LeetCode voice editing share the relevant input adapters. A separate library accepts existing files, generates and caches fixtures, and uploads them to a standalone service. The harness only operates the device. Run the same Lua scenario in the browser, iOS simulator and Android emulator.
+
+Cover microphone audio, camera stills and video, ordered photo selections, clipboard text and images, and desktop screenshots. Supply a screenshot fixture at the desktop input boundary and use the normal sender. The reader's camera action captures a still image. Video is a capability of the shared library.
 
 Exercise the reader's actual controls with a known problem image and a spoken question about the selected solution. Verify the image is interpreted, the audio is transcribed, and the submission reaches RCA on the intended path. Disconnect after acknowledgement and reopen the reader and chat. Check that the transcript and answer each appear once, with the original evidence. An existing recording of direct submission to the speech endpoint covers only the service portion.
 
