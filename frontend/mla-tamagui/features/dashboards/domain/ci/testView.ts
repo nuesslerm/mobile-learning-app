@@ -3,11 +3,12 @@ import type { CiReportDocument, CiTestEntry, CiTestKindReport, CiTestPlace, CiTe
 import { stepKeyOf, stepRouteId } from './stepView';
 import { within, type TimeWindow } from '../timeWindow';
 
-export type TestKind = 'flow' | 'integration' | 'e2e';
+export type TestKind = 'flow' | 'integration' | 'e2e' | 'unit';
 export const TEST_KINDS: readonly { value: TestKind; label: string }[] = [
   { value: 'flow', label: 'Flow' },
   { value: 'integration', label: 'Integration' },
   { value: 'e2e', label: 'E2E' },
+  { value: 'unit', label: 'Unit' },
 ];
 
 export type TestSort = 'time' | 'failures';
@@ -23,7 +24,7 @@ export const testRouteId = stepRouteId;
 export const testKeyOf = stepKeyOf;
 
 export function isTestKind(value: string | undefined | null): value is TestKind {
-  return value === 'flow' || value === 'integration' || value === 'e2e';
+  return TEST_KINDS.some((k) => k.value === value);
 }
 
 export function kindReport(doc: CiReportDocument, kind: TestKind): CiTestKindReport | null {

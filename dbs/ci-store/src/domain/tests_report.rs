@@ -1,4 +1,4 @@
-//! The `tests` section of the report: per kind of test (flow, integration, e2e) the newest runs' counts, every recorded test with its time and outcome per
+//! The `tests` section of the report: per kind of test (flow, integration, e2e, unit) the newest runs' counts, every recorded test with its time and outcome per
 //! run, its newest failure and steps, and the lists a reader starts from (slowest, failing, newly failing, flaky). Each test and count names the CI job and
 //! step that ran it through its unit, the key `CI_UNIT` and `CI_TEST` share.
 use std::collections::BTreeMap;
@@ -19,17 +19,8 @@ pub const FLAKES: usize = 20;
 const MESSAGE_CHARS: usize = 600;
 const STACK_LINES: usize = 5;
 
-/// The kind of test a stage runs; the stages of no kind (typecheck and unit tests) are not in the section.
-pub fn kind_of(stage: &str) -> Option<&'static str> {
-    match stage {
-        "flow-tests" => Some("flow"),
-        "integration-tests" => Some("integration"),
-        s if s.ends_with("-e2e-tests") => Some("e2e"),
-        _ => None,
-    }
-}
-
-pub const KINDS: [&str; 3] = ["flow", "integration", "e2e"];
+/// The kinds of test in the section, each the suite CI records as a test's stage; the other suites (typecheck, lint, build) hold checks.
+pub const KINDS: [&str; 4] = ["flow", "integration", "e2e", "unit"];
 
 /// Where a unit ran in one run: the CI job and step that hold it (as the step breakdown placed it) and its wall span.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -189,13 +180,12 @@ pub fn tests_report(runs: &[CiReportRun], tests: &[CiTest], steps: &[CiTestStep]
 }
 
 fn kind_report(kind: &str, runs: &[CiReportRun], tests: &[CiTest], steps: &[CiTestStep], totals: &[CiTestTotal]) -> CiTestKindReport {
-    let of_kind = |stage: &str| kind_of(stage) == Some(kind);
     let mut rows_by_run = BTreeMap::<&str, Vec<&CiTest>>::new();
-    for t in tests.iter().filter(|t| of_kind(&t.stage)) {
+    for t in tests.iter().filter(|t| t.stage == kind) {
         rows_by_run.entry(t.run_id.as_str()).or_default().push(t);
     }
     let mut totals_by_run = BTreeMap::<&str, Vec<&CiTestTotal>>::new();
-    for t in totals.iter().filter(|t| of_kind(&t.stage)) {
+    for t in totals.iter().filter(|t| t.stage == kind) {
         totals_by_run.entry(t.run_id.as_str()).or_default().push(t);
     }
     let all: Vec<&CiReportRun> = runs.iter().filter(|r| rows_by_run.contains_key(r.run.run_id.as_str()) || totals_by_run.contains_key(r.run.run_id.as_str())).collect();
@@ -215,7 +205,7 @@ fn kind_report(kind: &str, runs: &[CiReportRun], tests: &[CiTest], steps: &[CiTe
     let summaries: Vec<CiTestRunSummary> = kept.iter().map(|run| run_summary(run, rows_by_run.get(run.run.run_id.as_str()), totals_by_run.get(run.run.run_id.as_str()))).collect();
 
     let mut steps_by_key = BTreeMap::<(&str, Key), Vec<&CiTestStep>>::new();
-    for s in steps.iter().filter(|s| of_kind(&s.stage)) {
+    for s in steps.iter().filter(|s| s.stage == kind) {
         steps_by_key.entry((s.run_id.as_str(), (s.unit.clone(), s.suite.clone(), s.test.clone()))).or_default().push(s);
     }
 
