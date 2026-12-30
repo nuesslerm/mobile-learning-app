@@ -49,13 +49,23 @@ case "$projects" in *e2e-shaky*) exit 1;; esac
 exit 0"#;
 
 impl Workspace {
-    pub(crate) fn new(prefix: &str) -> Workspace {
+    /// A folder with the tool stubs and no packages.
+    pub(crate) fn bare(prefix: &str) -> Workspace {
         let s = SlotSandbox::new(prefix);
         s.stub("pnpm", PNPM);
         s.stub("nx", NX);
         let root = s.repo.parent().unwrap().join("ws");
         let w = Workspace { s, root };
         w.write("home/.keep", "");
+        w
+    }
+
+    pub(crate) fn stub(&self, name: &str, body: &str) {
+        self.s.stub(name, body);
+    }
+
+    pub(crate) fn new(prefix: &str) -> Workspace {
+        let w = Workspace::bare(prefix);
         w.write("repo/package.json", r#"{"name":"ws","scripts":{"typecheck":"tsc"}}"#);
         w.write("repo/libraries/lib/package.json", r#"{"name":"lib","scripts":{"typecheck":"tsc","test:unit":"vitest"}}"#);
         w.write("repo/frontend/app/package.json", r#"{"name":"app","dependencies":{"lib":"workspace:*"},"scripts":{"test:flow":"vitest","typecheck":"tsc","lint":"eslint"}}"#);
@@ -78,7 +88,7 @@ impl Workspace {
         w
     }
 
-    fn write(&self, rel: &str, text: &str) {
+    pub(crate) fn write(&self, rel: &str, text: &str) {
         let p = self.root.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, text).unwrap();
@@ -88,12 +98,12 @@ impl Workspace {
         self.root.join(sub).display().to_string()
     }
 
-    fn git(&self, args: &[&str]) -> String {
+    pub(crate) fn git(&self, args: &[&str]) -> String {
         let out = crate::support::git_command().args(args).current_dir(self.root.join("repo")).env("GIT_AUTHOR_NAME", "t").env("GIT_AUTHOR_EMAIL", "t@t").env("GIT_COMMITTER_NAME", "t").env("GIT_COMMITTER_EMAIL", "t@t").output().unwrap();
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
-    fn commit(&self, message: &str) {
+    pub(crate) fn commit(&self, message: &str) {
         self.git(&["add", "-A"]);
         self.git(&["commit", "-qm", message]);
     }
@@ -390,20 +400,6 @@ fn ci_plans_tasks_a_change_reaches_and_runs_pinned_lanes() {
     assert!(checks.contains(&("unit", "svc")) && checks.iter().any(|(k, p)| *k == "typecheck" && (*p == "ws" || *p == "expo-hello-world-app-2-workspace")), "{checks:?}");
     assert!(labels(tasks_by_kind(&v, FLOW)).is_empty(), "{v}");
     assert_eq!(labels(e2e_on(&v, "browser")), [("e2e", "broken"), ("e2e", "slow"), ("e2e", "svc")], "{v}");
-
-    // When CI plans since the last green run: gh lists a passing run of a commit not in this history, then one of the first commit
-    let first = w.git(&["rev-parse", "HEAD~2"]);
-    w.s.stub("gh", &format!("echo 0123456789abcdef0123456789abcdef01234567\necho {first}"));
-    let repo = [("GITHUB_REPOSITORY", "o/r".to_string())];
-    let green = w.wf(&["ci", "plan", "tests", "--changed", "--base", "last-green", "--json"], &repo);
-    w.s.stub("gh", "exit 1");
-    let no_gh = w.wf(&["ci", "plan", "tests", "--changed", "--base", "last-green", "--json"], &repo);
-    // Then the base is the newest green ancestor, and without gh it is the commit before
-    let v: Value = serde_json::from_str(green.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", green.stdout, green.stderr));
-    assert_eq!(v["base"], first.as_str());
-    assert_eq!(labels(tasks_by_kind(&v, FLOW)), [("flow", "app")]);
-    let v: Value = serde_json::from_str(no_gh.stdout.trim()).unwrap();
-    assert!(v["base"].as_str().unwrap().ends_with("~1"), "{}", v["base"]);
 
     // Given a cargo workspace no pnpm package wraps: cli depends on core by path, quiet on nothing, and docs has no flow binary
     w.write("repo/tools/Cargo.toml", "[workspace]\nmembers = [\"core\", \"cli\", \"quiet\", \"docs\"]\nresolver = \"2\"\n");

@@ -5,7 +5,7 @@ use wf_kit::args::Parsed;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 /// What an e2e test declares in its header.
 #[derive(Debug, PartialEq, Clone)]
@@ -171,39 +171,6 @@ pub fn pick(p: &Parsed, books: &[E2eTest]) -> Result<Vec<usize>, String> {
     Ok(Vec::new())
 }
 
-/// `--base last-green`: the newest commit on dev whose CI run passed, so a run GitHub cancelled or a red one leaves its
-/// tests to the next push; `<sha>~1` when gh cannot answer or none is an ancestor. Default HEAD~1.
-pub(crate) fn resolve_base(raw: Option<&str>, sha: &str) -> String {
-    match raw {
-        None => "HEAD~1".to_string(),
-        Some("last-green") => last_green(sha).unwrap_or_else(|| format!("{sha}~1")),
-        Some(b) => b.to_string(),
-    }
-}
-
-/// The workflow file this run belongs to (the caller's, `GITHUB_WORKFLOW_REF` names it): the one hosted workflow's last green is the last run in which every area passed. `ci-compiled-graph.yml` outside Actions.
-fn workflow_file(reference: Option<&str>) -> String {
-    reference.and_then(|r| r.split_once(".github/workflows/")).and_then(|(_, rest)| rest.split('@').next()).filter(|f| f.starts_with("ci-compiled") && f.ends_with(".yml")).map_or_else(|| "ci-compiled-graph.yml".to_string(), str::to_string)
-}
-
-fn last_green(sha: &str) -> Option<String> {
-    let repo_name = std::env::var("GITHUB_REPOSITORY").ok()?;
-    let workflow = workflow_file(std::env::var("GITHUB_WORKFLOW_REF").ok().as_deref());
-    let _span = wf_kit::performance::external("gh");
-    let out = Command::new("gh")
-        .args(["run", "list", "-R", &repo_name, "--workflow", &workflow, "--branch", "dev", "--status", "success", "--limit", "30", "--json", "headSha", "--jq", ".[].headSha"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|o| o.status.success())?;
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(str::trim)
-        .find(|green| !green.is_empty() && Command::new("git").args(["merge-base", "--is-ancestor", green, sha]).current_dir(repo()).status().is_ok_and(|s| s.success()))
-        .map(str::to_string)
-}
-
 fn pin_graph_lanes(plan: &mut Value) -> Result<(), String> {
     let graph = super::verify::nx_project_graph(&repo())?;
     super::ci_setup::pin_lanes(plan, graph, super::ci_setup::LanePlanScope::Local).map(|_| ())
@@ -225,7 +192,7 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     }
     let scripted: Vec<usize> = (0..books.len()).filter(|i| books[*i].script.is_some()).collect();
     let named: Vec<String> = p.positional.iter().skip(1).cloned().collect();
-    let base = resolve_base(p.val("base"), &sha);
+    let base = p.val("base").unwrap_or("HEAD~1").to_string();
     let scope = if !named.is_empty() {
         crate::infrastructure::test_plan::Scope::Named(named)
     } else if p.flag("all") {
@@ -380,17 +347,6 @@ pub(crate) fn run_lane(args: &[String]) -> i32 {
         return 2;
     }
     crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest)
-}
-
-#[cfg(test)]
-mod workflow_file_tests {
-    use super::workflow_file;
-
-    #[test]
-    fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_the_hosted_workflow_is_its_own_and_anything_else_is_the_default() {
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-compiled-graph.yml@refs/heads/dev")), "ci-compiled-graph.yml");
-        assert_eq!(workflow_file(None), "ci-compiled-graph.yml");
-    }
 }
 
 #[cfg(test)]

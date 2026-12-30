@@ -20,7 +20,6 @@ jobs:
     env:
       WF_CI_JOB_NAME: setup
     outputs:
-      affected: "${{ steps.plan.outputs.affected }}"
       android: "${{ steps.plan.outputs.android }}"
       android_count: "${{ steps.plan.outputs.android_count }}"
       android_matrix: "${{ steps.plan.outputs.android_matrix }}"
@@ -104,12 +103,10 @@ jobs:
       - name: "Enforce build cache policy"
         run: "wf check --build-cache"
       - id: plan
-        name: "The affected lanes, the test plan and the shards per lane"
+        name: "The tests without an earlier pass, and the shards per lane"
         env:
           GH_TOKEN: "${{ github.token }}"
-          BASE: "${{ github.event.before }}"
-          MSG: "${{ github.event.head_commit.message }}"
-        run: "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from state --github-output"
+        run: "wf ci plan setup --sha \"$GITHUB_SHA\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from state --github-output"
       - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
         with:
           name: clis
@@ -212,7 +209,6 @@ jobs:
       shard: "${{ matrix.n }}"
       shards: "${{ matrix.of }}"
       sha: "${{ github.sha }}"
-      base: "${{ github.event.before }}"
       lane: android
       eas_update: "${{ needs.eas-android.result }}"
       update_branch: e2e
@@ -281,7 +277,6 @@ jobs:
       shard: "${{ matrix.n }}"
       shards: "${{ matrix.of }}"
       sha: "${{ github.sha }}"
-      base: "${{ github.event.before }}"
       lane: browser
       export_artifact: web-export-dist
     secrets:

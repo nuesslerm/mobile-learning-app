@@ -47,6 +47,8 @@ mod ci_eas_wait;
 mod ci_plan;
 #[path = "flow/ci_setup_cost.rs"]
 mod ci_setup_cost;
+#[path = "flow/ci_setup_plan.rs"]
+mod ci_setup_plan;
 #[path = "flow/e2e_backends.rs"]
 mod e2e_backends;
 #[path = "flow/workflow_steps.rs"]

@@ -21,19 +21,21 @@ export const createNodes: CreateNodes = [
     return [[file, {
       projects: {
         [root]: {
+          namedInputs: {
+            // what the build reads besides sources; a test that runs what it built names this too
+            viteBuild: [
+              'platform',
+              '{workspaceRoot}/patches/**/*',
+              '{workspaceRoot}/tooling/nx/vite-env.ts',
+              { runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/vite-env.ts '${root.replaceAll("'", "'\\''")}'` },
+            ],
+          },
           targets: {
             build: {
               cache: true,
               executor: 'nx:run-script',
               options: { script: 'build' },
-              inputs: [
-                'production',
-                '^production',
-                'platform',
-                '{workspaceRoot}/patches/**/*',
-                '{workspaceRoot}/tooling/nx/vite-env.ts',
-                { runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/vite-env.ts '${root.replaceAll("'", "'\\''")}'` },
-              ],
+              inputs: ['production', '^production', 'viteBuild'],
               outputs: ['{projectRoot}/dist'],
               metadata: { job: 'build', tags: [`package:${manifest.name}`, 'language:typescript'] },
             },

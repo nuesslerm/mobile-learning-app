@@ -2396,7 +2396,7 @@ Examples:
 
 ```sh
 wf ci plan tags --sha "$GITHUB_SHA" --github-output
-wf ci plan tests --changed --base last-green --github-output
+wf ci plan tests --changed --github-output
 wf ci plan legs --github-output
 wf ci plan mimic --file - --github-output < message.txt
 ```
@@ -2426,8 +2426,12 @@ its jobs read to $GITHUB_OUTPUT.
   needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
                          the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
                          --github-output appends the same boolean keys to GITHUB_OUTPUT.
-  tests [options]        select the tasks a change needs. Scope: --all, --changed [--base <ref>] (default HEAD~1;
-                         last-green uses the latest passing dev commit), or focused runbook names. [--sha S] selects the head.
+  setup [--sha S] [--graph-file <file>] [--plan-file <file>] [--pin-weights <file> --weights-from state] [--github-output]
+                         plan the jobs of one run: every test CI knows, without the targets that passed before with the same inputs.
+                         The plan names each target's hash and why it runs, the passed ones under `saved`, and the shards per lane.
+                         A cache store that cannot answer is an error; one its spending stop switched off means everything runs.
+  tests [options]        select the tasks a change needs. Scope: --all, --changed [--base <ref>] (default HEAD~1),
+                         or focused runbook names. [--sha S] selects the head.
                          Package and crate tasks follow their dependencies. --force all|<a,b> adds matching tasks regardless
                          of changes. --json prints {sha, base, tasks, tests}. Each task includes its kind and selection reasons.
                          The tests catalog lists runbooks with a selected flag. --platform android|browser limits the selection

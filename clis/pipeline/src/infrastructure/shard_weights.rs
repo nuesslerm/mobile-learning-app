@@ -5,7 +5,7 @@
 //! what the shards measured: the seconds each shard was predicted to carry and the seconds its units took.
 use super::ci_lanes::{self, Lane};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use wf_bucket::ci_db::{self, UnitSpan, Working};
 
 const FLOOR_S: u64 = 5;
@@ -128,8 +128,8 @@ fn lane_weights(units: &BTreeMap<String, u64>) -> Value {
 
 /// The weights file for the lanes the graph's hosted tasks name, from what the database measured.
 fn pinned(measured: &BTreeMap<String, BTreeMap<String, u64>>, graph: &Value) -> Result<Value, String> {
-    let lanes = super::ci_setup::lane_projects(graph, super::ci_setup::LanePlanScope::Hosted);
-    graph_weights(measured, lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane)).map(|(name, _)| name.as_str()))
+    let lanes = super::ci_setup::lanes_of(graph, super::ci_setup::LanePlanScope::Hosted);
+    graph_weights(measured, lanes.iter().filter(|(_, lane)| super::ci_nx_layout::runtime(lane)).map(|(name, _)| name.as_str()))
 }
 
 pub(crate) fn graph_weights<'a>(measured: &BTreeMap<String, BTreeMap<String, u64>>, lanes: impl Iterator<Item = &'a str>) -> Result<Value, String> {
@@ -211,9 +211,13 @@ fn pinned_report(plan: &Value, weights: &Value, spans: &[UnitSpan]) -> Result<Ve
     Ok(reports)
 }
 
-pub(crate) fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Result<Vec<StageReport>, String> {
+fn read_plan(path: &str) -> Result<Value, String> {
     let text = std::fs::read_to_string(path).map_err(|why| format!("{path}: {why}"))?;
-    let plan: Value = serde_json::from_str(&text).map_err(|why| format!("{path}: {why}"))?;
+    serde_json::from_str(&text).map_err(|why| format!("{path}: {why}"))
+}
+
+pub(crate) fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Result<Vec<StageReport>, String> {
+    let plan = read_plan(path)?;
     if plan["run"].as_str().is_some_and(|planned| planned != run) {
         return Err(format!("{path} belongs to a different run"));
     }
@@ -221,6 +225,13 @@ pub(crate) fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Res
         return Err(format!("{path} belongs to a different commit"));
     }
     pinned_report(&plan, &super::test_plan::read_pinned_weights()?, spans)
+}
+
+/// The targets a job hashed differently than the plan did: their passes are saved under a key the plan never asks for, so they would run on every push.
+fn hashed_differently(plan: &Value, ran: &[ci_db::LedgerTask]) -> Vec<String> {
+    let planned: BTreeMap<&str, &str> = plan["tests"].as_array().into_iter().flatten().filter_map(|test| Some((test["nxTask"].as_str()?, test["hash"].as_str()?))).collect();
+    let differing: BTreeSet<&str> = ran.iter().filter(|task| planned.get(task.task.as_str()).is_some_and(|hash| *hash != task.hash)).map(|task| task.task.as_str()).collect();
+    differing.into_iter().map(str::to_string).collect()
 }
 
 fn flags_help() -> &'static str {
@@ -296,10 +307,13 @@ fn report_run(work: &Working, run_id: Option<String>, plan: &str, send: bool) ->
         Ok(s) => s,
         Err(e) => return fail(e, "check CI_DB_KEY and that this checkout can fetch refs/wf/state"),
     };
-    let stages = match report_from_plan(plan, &run, &spans) {
-        Ok(stages) => stages,
+    let (stages, differing) = match report_from_plan(plan, &run, &spans).and_then(|stages| Ok((stages, hashed_differently(&read_plan(plan)?, &ci_db::tasks_in(&work.path, Some(&run), None)?)))) {
+        Ok(read) => read,
         Err(error) => return fail(error, "use the test-plan and clis artifacts from the same run"),
     };
+    for target in &differing {
+        eprintln!("::warning title=hash differs from the plan::{target} read something in its job that the plan did not see, so its pass is never found");
+    }
     if send {
         let mut gauges = wf_bucket::ci_metrics::Gauges::new();
         for r in &stages {
@@ -316,7 +330,7 @@ fn report_run(work: &Working, run_id: Option<String>, plan: &str, send: bool) ->
         gauges.send();
     }
     let rows: Vec<Value> = stages.iter().map(|r| json!({"lane": r.stage, "shards": r.predicted_s.len(), "predicted_s": r.predicted_s, "actual_s": r.actual_s})).collect();
-    println!("{}", json!({"ok": true, "run": run, "lanes": rows, "table": table(&stages)}));
+    println!("{}", json!({"ok": true, "run": run, "lanes": rows, "hashedDifferently": differing, "table": table(&stages)}));
     Some(0)
 }
 

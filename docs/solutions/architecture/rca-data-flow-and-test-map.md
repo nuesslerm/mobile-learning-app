@@ -228,11 +228,9 @@ One workflow, `.github/workflows/ci-compiled-graph.yml`, generated from the Nx t
 
 How a test becomes a job:
 
-- `plan` runs `wf ci plan tests --changed --base last-green`. The base is the newest `dev` ancestor whose run of the same caller file succeeded. A package or crate is planned if it owns a changed file or depends on one that does. `--area` filters by directory: `clis/*` is cli, `.` and `frontend/*` is mobile, everything else (including `backend/*`, `libraries/agent-api`, `libraries/rca-core`) is backend.
-- Commit tags: `[ci:flow,unit,service,browser,android]` limits job families; `[services:all|changed|names]` forces tests and ships; `[cache:no]` runs fresh.
+- `setup` runs `wf ci plan setup`: every test whose inputs hash like no earlier pass gets a job, the rest do not (`docs/solutions/ci/ci-pipeline-on-the-vm.md`).
 - Every test stage replays through the Nx cache. A task whose inputs are unchanged replays its last pass.
-- Never skipped as proven: a shard with a pnpm package, a crate with a `package.metadata.flow` or `package.metadata.integration` table, and a crate whose tests spawn docker, `wf`, opencode, mimic, node, ffmpeg, chromium or java. t3-serve and orca-serve are therefore always run.
-- orca-serve carries `integration.evidence`, so its chain is planned on every push while its coverage table has pending rows.
+- orca-serve carries `integration.evidence`, so `wf ci plan tests --changed` always names its chain while its coverage table has pending rows; in CI it runs when its inputs changed.
 
 The local gate, `wf check --staged` in lefthook pre-commit, runs affected typecheck, unit and flow tests only for staged `.ts .tsx .mts .cts .js .mjs .cjs .json` files. A staged `.rs` file triggers no rca crate test at commit time; the always-run `workflows` job (`crate-pipeline:cargo-flow`) and the `secrets` flow test (only when its registry files are staged) are the only Rust tests in pre-commit. A Rust-only change to rca first gets its tests in CI (plus the architecture scan, layout and workflow checks at commit time). The `post-land` hook runs `cargo test --workspace` in `clis/` but is not part of commit.
 
@@ -254,7 +252,7 @@ The local gate, `wf check --staged` in lefthook pre-commit, runs affected typech
 | `clis/mimic` or a `mimic-*` crate | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: `wf-mimic` flow (191) | `integration-tests` because the replay driver is used there |
 | `exec-testkit` or the scripted CLI | `core-tests`: its flow, plus a rerun of the flow entries that list it in `uses` (rca-service, rca-exec, t3-serve, orca-serve) | `integration-tests` |
 
-I did not run the planner for each row, so "first job" follows from the rules above, not from a plan output per change. To check one, run `wf ci plan tests --changed --base <sha> --sha <sha> --json` on the change.
+I did not run the planner for each row, so "first job" follows from the rules above, not from a plan output per change. To check one, run `wf run --changed --plan` on the change.
 
 ## 6. Known holes
 

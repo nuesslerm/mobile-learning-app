@@ -19,6 +19,25 @@
     "build:bundle": "node scripts/bundle.mts",
     "check:bundle": "node scripts/bundle.mts --check"
   },
+  "nx": {
+    "targets": {
+      "check:bundle": {
+        "cache": true,
+        "inputs": [
+          "default",
+          "{workspaceRoot}/clis/wf-login/src/infrastructure/vnc/js/mock_keyboard.js",
+          "{workspaceRoot}/patches/**/*",
+          {
+            "externalDependencies": [
+              "react",
+              "react-dom",
+              "vite"
+            ]
+          }
+        ]
+      }
+    }
+  },
   "dependencies": {
     "react": "catalog:",
     "react-dom": "catalog:"

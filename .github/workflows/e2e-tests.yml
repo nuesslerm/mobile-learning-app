@@ -32,15 +32,6 @@ on:
       sha:
         type: string
         required: false
-      base:
-        type: string
-        required: false
-      tests:
-        type: string
-        required: false
-      all:
-        type: boolean
-        default: false
       flags:
         type: string
         required: false
@@ -123,7 +114,6 @@ jobs:
       PLATFORM: ${{ inputs.platform }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
       WF_E2E_SHA: ${{ inputs.sha || github.sha }}
-      WF_NATIVE_RUNTIME: ${{ inputs.platform == 'android' && 'android-34-default-x86_64-expo58' || '' }}
       SHA: ${{ inputs.sha || github.sha }}
       BASE: ${{ inputs.base }}
       ALL: ${{ inputs.all }}

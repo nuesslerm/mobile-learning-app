@@ -15,7 +15,8 @@ function flowTestsReading(file: string): string[] {
 }
 
 const WF = ['deploy', 'wf'];
-const BUILDS_KIT = ['agent-config-sync', 'harness-flow', 'knowledge', 'rca', 'secrets', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'wf-tailnet', 'pipeline', ...WF];
+const BUILDS_SECRETS = ['agent-config-sync', 'harness-flow', 'rca', 'secrets', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'wf-tailnet', 'pipeline', ...WF];
+const BUILDS_KIT = ['knowledge', ...BUILDS_SECRETS];
 const BUILDS_HARNESS = ['harness-flow', 'wf-harness', 'wf-bench', 'pipeline', ...WF];
 
 describe('which flow tests read a file', () => {
@@ -30,7 +31,9 @@ describe('which flow tests read a file', () => {
     ['the VM crate', 'clis/wf-tailnet/src/infrastructure/tailnet.rs', ['wf-tailnet', 'rca', 'wf-login', ...BUILDS_HARNESS]],
     ['the crate that asks other models', 'clis/rca/src/infrastructure/dispatch.rs', ['rca', 'wf-bench', 'wf']],
     ['the benchmark crate', 'clis/wf-bench/src/infrastructure/bench.rs', ['wf-bench', 'wf']],
-    ['the secrets crate', 'clis/secrets/src/infrastructure/secrets/util.rs', BUILDS_KIT],
+    ['the secrets crate', 'clis/secrets/src/infrastructure/secrets/util.rs', BUILDS_SECRETS],
+    ['the list of secrets, which the test kit reads too', 'clis/secrets/src/data/registry.json', BUILDS_KIT],
+    ['a library no service builds into its flow tests', 'libraries/agent-api/agent-api-agent/src/domain/events.rs', []],
     ['the planner crate', 'clis/pipeline/src/infrastructure/ci_comment.rs', ['pipeline', ...WF]],
     ['wf itself', 'clis/wf/src/main.rs', ['wf']],
     ['a crate wf runs as a separate binary', 'clis/t3-serve/src/infrastructure/verbs.rs', []],
@@ -65,5 +68,20 @@ describe('which flow tests read a file', () => {
     expect(read('clis/wf-harness/tests/e2e.rs')).toEqual(all);
     expect(read('clis/wf-kit/src/infrastructure/args.rs')).toEqual(expect.arrayContaining(all));
     expect(read('docs/plans/nx-cache/plan.md')).toEqual([]);
+  });
+
+  it('Given a flow test that reads another project, When that project changes, Then the lint of the crate does not run again', () => {
+    const checked = (file: string) => readersInRepository(file).filter((id) => id === 'crate-wf:cargo-clippy');
+
+    expect(checked('clis/wf/src/main.rs')).toHaveLength(1);
+    expect(checked('frontend/mla-tamagui/features/tamil-writing/ui/TamilStack.tsx')).toEqual([]);
+  });
+
+  it.each([
+    ['a fixture another crate compiles in', 'libraries/agent-api/agent-api-agent/tests/fixtures/thread-events.jsonl', 'crate-orca-map-agent:cargo-clippy'],
+    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-build-deploy'],
+    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-unit'],
+  ])('Given %s, When %s changes, Then %s runs again', (_what, file, reader) => {
+    expect(readersInRepository(file)).toContain(reader);
   });
 });

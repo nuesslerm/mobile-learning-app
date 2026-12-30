@@ -1,16 +1,16 @@
-//! `wf ci plan setup`: the one call of the generated workflow's `setup` job after `wf` is built and the workspace installed. It reads the Nx graph, finds the
-//! projects the push affects (`nx show projects --affected`; a dispatch, a missing base or `[ci:all]` means all), decides per lane from the lanes' tags whether any of
-//! its projects is affected, plans the tests once and sizes each runtime lane's shards from the plan. Outputs: `affected`, `<lane>` (true/false), `<lane>_count` and `<lane>_matrix` (dashes as underscores).
+//! `wf ci plan setup`: the one call of the generated workflow's `setup` job after `wf` is built and the workspace installed. It asks the build engine which targets
+//! passed before with the same inputs, leaves those out of the plan of every test, and sizes each runtime lane's shards from what is left.
+//! Outputs: `<lane>` (does it have a test to run), and for a runtime lane `<lane>_count` and `<lane>_matrix` (dashes as underscores).
 use super::ci_lanes::Lane;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::time::Duration;
-use wf_kit::args::{parse_spec, Positional, Spec};
+use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
+use wf_run::{Engine, Graph, Saved};
 
-const SPEC: Spec = Spec { values: &["base", "head", "message", "graph-file", "plan-file", "pin-weights", "weights-from"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
-const NX: &str = "node_modules/.bin/nx";
-const NX_DEADLINE: Duration = Duration::from_secs(600);
-const ZERO_SHA: &str = "0000000000000000000000000000000000000000";
+const SPEC: Spec = Spec { values: &["sha", "graph-file", "plan-file", "pin-weights", "weights-from"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
+const PLAN_DEADLINE: Duration = Duration::from_secs(600);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LanePlanScope {
@@ -18,23 +18,19 @@ pub(crate) enum LanePlanScope {
     Local,
 }
 
-type LaneProjects = BTreeMap<String, (Lane, BTreeSet<String>)>;
+/// The lanes some target is tagged for, by name.
+type Lanes = BTreeMap<String, Lane>;
 
-/// The push is planned as a whole when there is no base to diff against, the base is not in the clone, or the message says `[ci:all]`.
-pub fn plans_all(base: &str, message: &str, base_in_clone: impl Fn(&str) -> bool) -> bool {
-    message.contains("[ci:all]") || base.is_empty() || base == ZERO_SHA || !base_in_clone(base)
-}
-
-/// The projects each lane runs tasks of: a project is in every lane some target of it is tagged with (its own `on:`/`run:` tags joined to the target's).
-pub(crate) fn lane_projects(graph: &Value, scope: LanePlanScope) -> LaneProjects {
-    let mut out = LaneProjects::new();
+/// Every lane some target is tagged for: a project's own `on:`/`run:` tags join its targets'.
+pub(crate) fn lanes_of(graph: &Value, scope: LanePlanScope) -> Lanes {
+    let mut out = Lanes::new();
     let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
-    for (project, node) in graph["graph"]["nodes"].as_object().into_iter().flatten() {
+    for (_, node) in graph["graph"]["nodes"].as_object().into_iter().flatten() {
         let own = strings(&node["data"]["tags"]);
         for target in node["data"]["targets"].as_object().into_iter().flatten().map(|(_, t)| t) {
             let tags = own.iter().cloned().chain(strings(&target["metadata"]["tags"])).collect::<Vec<_>>();
             if let Some(lane) = Lane::from_tags(tags.iter().map(String::as_str)).filter(|lane| scope == LanePlanScope::Local || !lane.manual_only()) {
-                out.entry(lane.name().clone()).or_insert_with(|| (lane, BTreeSet::new())).1.insert(project.clone());
+                out.entry(lane.name().clone()).or_insert(lane);
             }
         }
     }
@@ -56,7 +52,7 @@ fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
     Some(format!("{project}:{}", test["script"].as_str()?))
 }
 
-pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, scope: LanePlanScope) -> Result<LaneProjects, String> {
+pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, scope: LanePlanScope) -> Result<Lanes, String> {
     let nodes = graph["graph"]["nodes"].as_object().ok_or("the Nx graph has no projects")?;
     let roots = nodes.iter().filter_map(|(name, node)| Some((node["data"]["root"].as_str()?, name.as_str()))).collect();
     let selected = plan.as_object_mut().and_then(|plan| plan.remove("tasks")).ok_or("the test plan has no tasks")?;
@@ -85,9 +81,35 @@ pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, scope: LanePlanScope) -
         tests.push(test);
     }
     plan["tests"] = json!(tests);
-    let lanes = lane_projects(graph, scope);
-    plan["lanes"] = json!(lanes.iter().map(|(name, (lane, _))| (name, &lane.tags)).collect::<BTreeMap<_, _>>());
+    let lanes = lanes_of(graph, scope);
+    plan["lanes"] = json!(lanes.iter().map(|(name, lane)| (name, &lane.tags)).collect::<BTreeMap<_, _>>());
     Ok(lanes)
+}
+
+/// Leaves in the plan the tests without an earlier pass of the same inputs, each with its hash and why it runs. The others stay by id, as `saved`.
+fn leave_out_saved(plan: &mut Value, graph: &Graph, saved: &Saved, fresh: impl Fn(&str) -> bool) -> Result<(), String> {
+    let hashes: BTreeMap<&str, &str> = graph.targets.iter().map(|target| (target.id.as_str(), target.hash.as_str())).collect();
+    let Value::Array(tests) = plan["tests"].take() else { return Err("the test plan has no tests".into()) };
+    let (mut run, mut passed) = (Vec::new(), Vec::new());
+    for mut test in tests {
+        let id = test["nxTask"].as_str().ok_or("a planned test has no target")?.to_string();
+        let hash = *hashes.get(id.as_str()).filter(|hash| !hash.is_empty()).ok_or_else(|| format!("no pass of {id} can be saved: its target must be cached and name what it reads"))?;
+        let why = match saved {
+            _ if test["platform"].as_str().is_some_and(&fresh) => "the commit asks for a fresh run",
+            Saved::Off(why) => why,
+            Saved::Known(ids) if ids.contains(&id) => {
+                passed.push(id);
+                continue;
+            }
+            Saved::Known(_) => "no saved pass of these inputs",
+        };
+        test["hash"] = json!(hash);
+        test["why"] = json!([why]);
+        run.push(test);
+    }
+    plan["tests"] = json!(run);
+    plan["saved"] = json!(passed);
+    Ok(())
 }
 
 const MAX_MATRIX_JOBS: usize = 256;
@@ -96,20 +118,15 @@ fn matrix(count: usize) -> String {
     json!({"include": (1..=count).map(|n| json!({"n": n, "of": count})).collect::<Vec<_>>()}).to_string()
 }
 
-/// The step outputs: `affected` (`all` or the project list), and per lane `<lane>` (does it have an affected project), and for a runtime lane its shard count and matrix. A lane with no affected
-/// project gets no shard whatever the plan holds; `counts` is the plan's shards per runtime lane.
-pub fn outputs(lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>, affected: Option<&BTreeSet<String>>, counts: &BTreeMap<String, usize>) -> Result<Vec<(String, String)>, String> {
-    let mut out = vec![("affected".to_string(), affected.map_or("all".to_string(), |a| a.iter().cloned().collect::<Vec<_>>().join(",")))];
-    for (name, (lane, projects)) in lanes {
-        let hit = affected.is_none_or(|a| projects.iter().any(|p| a.contains(p)));
+/// The step outputs: per lane whether the plan has a test for it, and for a runtime lane its shard count and matrix. `counts` is the shards per runtime lane.
+fn outputs(lanes: &Lanes, plan: &Value, counts: &BTreeMap<String, usize>) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for (name, lane) in lanes {
+        let hit = plan["tests"].as_array().into_iter().flatten().any(|test| test["lane"] == name.as_str());
         out.push((name.clone(), hit.to_string()));
         if super::ci_nx_layout::runtime(lane) {
             let key = name.replace('-', "_");
-            let count = if hit {
-                *counts.get(name).ok_or_else(|| format!("lane {name} has no computed shard count"))?
-            } else {
-                0
-            };
+            let count = *counts.get(name).ok_or_else(|| format!("lane {name} has no computed shard count"))?;
             if count > MAX_MATRIX_JOBS {
                 return Err(format!("lane {name} needs {count} jobs, above GitHub Actions' {MAX_MATRIX_JOBS}-job matrix limit"));
             }
@@ -120,129 +137,109 @@ pub fn outputs(lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>, affected: Opt
     Ok(out)
 }
 
-fn fail(error: String) -> Option<i32> {
-    println!("{}", json!({"schema": "ci-plan/1", "ok": false, "error": error, "next": "wf ci plan setup --base <sha> --head <sha> --github-output"}));
-    Some(1)
+/// The project graph as printed, for the lanes, and the engine's targets with their hashes.
+fn read_graphs(root: &Path, engine: &(impl Engine + Sync)) -> Result<(String, Graph), String> {
+    std::thread::scope(|scope| {
+        let targets = scope.spawn(|| engine.targets());
+        let printed = super::nx::project_graph_output(root)?;
+        Ok((printed, targets.join().map_err(|_| "listing the targets crashed")??))
+    })
 }
 
-fn capture(cmd: &mut std::process::Command) -> Result<String, String> {
-    let out = waits::output(cmd, NX_DEADLINE).map_err(|e| e.to_string())?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(format!("{}: {}", out.status, String::from_utf8_lossy(&out.stderr)))
+/// Every test CI knows, planned by the verb that owns the list, with the graph this call just read.
+fn every_test(sha: &str, graph_file: Option<&str>) -> Result<Value, String> {
+    let mut command = std::process::Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+    command.args(["ci", "plan", "tests", "--all", "--sha", sha, "--json"]);
+    if let Some(file) = graph_file {
+        command.env("WF_NX_GRAPH_FILE", file);
     }
+    let out = waits::output(&mut command, PLAN_DEADLINE).map_err(|e| format!("wf ci plan tests: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("wf ci plan tests: {}: {}{}", out.status, String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("the test plan does not parse: {e}"))
 }
 
-pub fn run(args: &[String]) -> Option<i32> {
-    let p = parse_spec(args, &SPEC)?;
-    let (base, head, message) = (p.val("base").unwrap_or_default(), p.val("head").unwrap_or("HEAD"), p.val("message").unwrap_or_default());
-    let graph_text = match super::nx::project_graph_output(&super::e2e_tests::repo()) {
-        Ok(t) => t,
-        Err(e) => return fail(e),
-    };
-    let graph: Value = match serde_json::from_str(&graph_text) {
-        Ok(g) => g,
-        Err(e) => return fail(format!("the Nx graph does not parse: {e}")),
-    };
-    if let Some(file) = p.val("graph-file") {
-        if let Err(e) = std::fs::write(file, &graph_text) {
-            return fail(format!("{file}: {e}"));
+fn weights_of(p: &Parsed, graph: &Value, lanes: &Lanes) -> Result<Value, String> {
+    let runtime = lanes.iter().filter(|(_, lane)| super::ci_nx_layout::runtime(lane)).map(|(name, _)| name.as_str());
+    match (p.val("pin-weights"), p.val("weights-from")) {
+        (Some(path), Some(secret)) => {
+            let weights = super::shard_weights::graph_weights(&super::shard_weights::measure_from(secret, graph)?.seconds, runtime)?;
+            write(path, &weights.to_string())?;
+            Ok(weights)
         }
-    }
-    let all = plans_all(base, message, |b| std::process::Command::new("git").args(["cat-file", "-e", &format!("{b}^{{commit}}")]).output().is_ok_and(|o| o.status.success()));
-    let affected: Option<BTreeSet<String>> = if all {
-        None
-    } else {
-        match capture(std::process::Command::new(NX).args(["show", "projects", "--affected", "--json", &format!("--base={base}"), &format!("--head={head}")]).env("NX_DAEMON", "false")) {
-            Ok(t) => match serde_json::from_str::<Vec<String>>(&t) {
-                Ok(v) => Some(v.into_iter().collect()),
-                Err(e) => return fail(format!("nx show projects does not parse: {e}")),
-            },
-            Err(e) => return fail(format!("nx show projects --affected: {e}")),
-        }
-    };
-    // the plan of the tests is made by the verb that owns it, with the graph this call just read
-    let exe = match std::env::current_exe() {
-        Ok(e) => e,
-        Err(e) => return fail(e.to_string()),
-    };
-    let sha = std::env::var("GITHUB_SHA").unwrap_or_else(|_| head.to_string());
-    let mut plan_cmd = std::process::Command::new(exe);
-    plan_cmd.args(["ci", "plan", "tests", if all { "--all" } else { "--changed" }, "--base", "last-green", "--sha", &sha, "--json"]);
-    if let Some(file) = p.val("graph-file") {
-        plan_cmd.env("WF_NX_GRAPH_FILE", file);
-    }
-    let plan_text = match capture(&mut plan_cmd) {
-        Ok(t) => t,
-        Err(e) => return fail(format!("wf ci plan tests: {e}")),
-    };
-    let mut plan: Value = match serde_json::from_str(&plan_text) {
-        Ok(v) => v,
-        Err(e) => return fail(format!("the test plan does not parse: {e}")),
-    };
-    let lanes = match pin_lanes(&mut plan, &graph, LanePlanScope::Hosted) {
-        Ok(lanes) => lanes,
-        Err(e) => return fail(e),
-    };
-    let runtime = || lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane));
-    let weights = match (p.val("pin-weights"), p.val("weights-from")) {
-        (Some(_), Some(secret)) => super::shard_weights::measure_from(secret, &graph).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
         (None, None) => super::test_plan::read_pinned_weights(),
-        _ => return fail("--pin-weights and --weights-from must be passed together".into()),
-    };
-    let weights = match weights {
-        Ok(weights) => weights,
-        Err(e) => return fail(e),
-    };
-    let mut counts = BTreeMap::new();
-    let mut shards = BTreeMap::new();
-    for (name, (lane, _)) in runtime() {
-        let entries = super::test_plan::lane_entries(&plan, name);
+        _ => Err("--pin-weights and --weights-from must be passed together".into()),
+    }
+}
+
+type Deals = BTreeMap<String, super::test_plan::LaneDeal>;
+
+fn deal_lanes(plan: &Value, lanes: &Lanes, weights: &Value) -> Result<Deals, String> {
+    use super::test_plan::{deal_lane, lane_entries, warn_lane, Weights, SHARD_TARGET_S};
+    let mut deals = Deals::new();
+    for (name, lane) in lanes.iter().filter(|(_, lane)| super::ci_nx_layout::runtime(lane)) {
         let single_device = lane.has("android");
-        let deal = super::test_plan::Weights::checked_lane(&weights, name).and_then(|weights| {
-            super::test_plan::deal_lane(name, &entries, &weights, super::test_plan::SHARD_TARGET_S, false, single_device)
-        });
-        let deal = match deal {
-            Ok(deal) => deal,
-            Err(e) => return fail(e),
-        };
-        super::test_plan::warn_lane(name, &deal, single_device);
-        counts.insert(name.clone(), deal.units.len());
-        shards.insert(name.clone(), deal);
+        let deal = deal_lane(name, &lane_entries(plan, name), &Weights::checked_lane(weights, name)?, SHARD_TARGET_S, false, single_device)?;
+        warn_lane(name, &deal, single_device);
+        deals.insert(name.clone(), deal);
     }
-    let out = match outputs(&lanes, affected.as_ref(), &counts) {
-        Ok(out) => out,
-        Err(e) => return fail(e),
-    };
-    if let Some(path) = p.val("pin-weights") {
-        if let Err(e) = std::fs::write(path, weights.to_string()) {
-            return fail(format!("{path}: {e}"));
-        }
+    Ok(deals)
+}
+
+fn write(path: &str, text: &str) -> Result<(), String> {
+    std::fs::write(path, text).map_err(|e| format!("{path}: {e}"))
+}
+
+fn summarize(plan: &Value, deals: &Deals) {
+    let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") else { return };
+    let size = |key: &str| plan[key].as_array().map_or(0, Vec::len);
+    let lines: String = deals.iter().map(|(lane, deal)| format!("{}\n", json!({"lane": lane, "count": deal.units.len(), "target_s": super::test_plan::SHARD_TARGET_S, "oversized": deal.oversized, "unmeasured": deal.unmeasured}))).collect();
+    let text = format!("### The plan\n{} targets to run, {} already passed with the same inputs\n```json\n{lines}```\n", size("tests"), size("saved"));
+    let written = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes()));
+    if let Err(why) = written {
+        wf_kit::wf_err!("wf: the plan is missing from the step summary: {why}");
     }
-    plan["shards"] = Value::Object(shards.iter().map(|(lane, deal)| {
-        let scheduled = !deal.units.is_empty() && out.iter().any(|(key, value)| key == lane && value == "true");
-        (lane.clone(), json!({"units": deal.units, "oversized": deal.oversized, "unmeasured": deal.unmeasured, "scheduled": scheduled}))
-    }).collect());
+}
+
+fn setup(p: &Parsed) -> Result<Value, String> {
+    let root = super::e2e_tests::repo();
+    let sha = p.val("sha").map_or_else(super::e2e_tests::head_sha, str::to_string);
+    let engine = wf_run::open(&root, 1);
+    let (printed, targets) = read_graphs(&root, &engine)?;
+    let graph: Value = serde_json::from_str(&printed).map_err(|e| format!("the Nx graph does not parse: {e}"))?;
+    if let Some(file) = p.val("graph-file") {
+        write(file, &printed)?;
+    }
+    let mut plan = every_test(&sha, p.val("graph-file"))?;
+    let lanes = pin_lanes(&mut plan, &graph, LanePlanScope::Hosted)?;
+    let planned: BTreeSet<&str> = plan["tests"].as_array().into_iter().flatten().filter_map(|test| test["nxTask"].as_str()).collect();
+    let saved = engine.passed(&targets.targets.iter().filter(|target| planned.contains(target.id.as_str())).collect::<Vec<_>>())?;
+    leave_out_saved(&mut plan, &targets, &saved, |platform| super::test_plan::fresh_asked(platform, &sha))?;
+    let deals = deal_lanes(&plan, &lanes, &weights_of(p, &graph, &lanes)?)?;
+    let out = outputs(&lanes, &plan, &deals.iter().map(|(lane, deal)| (lane.clone(), deal.units.len())).collect())?;
+    plan["shards"] = deals.iter().map(|(lane, deal)| (lane.clone(), json!({"units": deal.units, "oversized": deal.oversized, "unmeasured": deal.unmeasured, "scheduled": !deal.units.is_empty()}))).collect();
     if let Some(run) = std::env::var("GITHUB_RUN_ID").ok().filter(|run| !run.is_empty()) {
         plan["run"] = json!(run);
     }
     if let Some(file) = p.val("plan-file") {
-        if let Err(e) = std::fs::write(file, plan.to_string()) {
-            return fail(format!("{file}: {e}"));
-        }
+        write(file, &plan.to_string())?;
     }
-    if let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") {
-        let lines: String = shards.iter().map(|(lane, deal)| format!("{}\n", json!({"lane": lane, "count": deal.units.len(), "target_s": super::test_plan::SHARD_TARGET_S, "oversized": deal.oversized, "unmeasured": deal.unmeasured}))).collect();
-        let _ = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| std::io::Write::write_all(&mut f, format!("### Lane shards\n```json\n{lines}```\n").as_bytes()));
-    }
+    summarize(&plan, &deals);
     if p.flag("github-output") {
-        if let Err(e) = super::ci_plan::github_output(&out) {
-            return fail(e);
-        }
+        super::ci_plan::github_output(&out)?;
     }
-    println!("{}", json!({"schema": "ci-plan/1", "ok": true, "all": all, "outputs": out.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<serde_json::Map<_, _>>()}));
-    Some(0)
+    Ok(json!({"schema": "ci-plan/1", "ok": true, "run": plan["tests"].as_array().map(Vec::len), "saved": plan["saved"].as_array().map(Vec::len), "outputs": out.into_iter().map(|(key, value)| (key, json!(value))).collect::<serde_json::Map<_, _>>()}))
+}
+
+pub fn run(args: &[String]) -> Option<i32> {
+    let p = parse_spec(args, &SPEC)?;
+    let (answer, code) = match setup(&p) {
+        Ok(answer) => (answer, 0),
+        Err(error) => (json!({"schema": "ci-plan/1", "ok": false, "error": error, "next": "wf ci plan setup --sha <sha> --github-output"}), 1),
+    };
+    println!("{answer}");
+    Some(code)
 }
 
 #[cfg(test)]
@@ -263,13 +260,12 @@ mod tests {
     }
 
     #[test]
-    fn given_a_graph_with_tagged_targets_when_the_lanes_are_read_then_each_lane_holds_the_projects_of_its_tagged_targets() {
+    fn given_a_graph_with_tagged_targets_when_the_lanes_are_read_then_each_tagged_target_s_lane_is_there() {
         // Given a graph where one crate has checks and flow targets and an untagged target exists
-        // When the lanes' projects are read
-        let lanes = lane_projects(&graph(), LanePlanScope::Hosted);
-        // Then a project sits in every lane it has a target for, a project tag joins the target's, and untagged targets add nothing
+        // When the lanes are read
+        let lanes = lanes_of(&graph(), LanePlanScope::Hosted);
+        // Then every tagged target's lane is there, a project tag joins the target's, and untagged targets add nothing
         assert_eq!(lanes.keys().map(String::as_str).collect::<Vec<_>>(), ["browser", "macos", "node-checks", "rust-checks", "rust-flow"]);
-        assert_eq!(lanes["rust-flow"].1, BTreeSet::from(["crate-a".to_string()]));
     }
 
     #[test]
@@ -349,47 +345,68 @@ mod tests {
         assert_eq!(tasks.iter().map(|test| test["unit"].as_str().unwrap()).collect::<Vec<_>>(), modules.map(|target| format!("pkg/{target}")));
     }
 
+    fn target(id: &str, hash: &str) -> wf_run::Target {
+        serde_json::from_value(json!({"id": id, "package": "", "dir": "", "kind": "test", "files": [], "hash": hash})).unwrap()
+    }
+
     #[test]
-    fn given_an_affected_set_when_the_outputs_are_made_then_a_lane_runs_only_with_an_affected_project_and_a_lane_without_one_has_count_zero() {
-        // Given only the package affected, and a plan that wants 3 shards of node-checks and 2 of rust-flow
-        let lanes = lane_projects(&graph(), LanePlanScope::Hosted);
-        let counts = BTreeMap::from([("node-checks".to_string(), 3), ("rust-flow".to_string(), 2), ("browser".to_string(), 1)]);
-        let out = outputs(&lanes, Some(&BTreeSet::from(["pkg".to_string()])), &counts).unwrap();
-        // Then node-checks runs with three shards, rust-flow has none, and the matrix of an idle lane is empty
-        assert_eq!((get(&out, "affected"), get(&out, "node-checks"), get(&out, "node_checks_count")), (Some("pkg"), Some("true"), Some("3")));
+    fn given_saved_passes_when_the_plan_is_cut_then_only_tests_without_one_stay_with_their_hash_and_reason() {
+        // Given three planned tests, two of which passed before with the same inputs, one of those on Android
+        let listed = Graph { files: vec![], targets: vec![target("a:flow", "1"), target("b:flow", "2"), target("e2e-x:e2e-android", "3")] };
+        let planned = json!({"tests": [{"nxTask": "a:flow"}, {"nxTask": "b:flow"}, {"nxTask": "e2e-x:e2e-android", "platform": "android"}]});
+        let cut = |saved: &Saved, fresh: bool| {
+            let mut plan = planned.clone();
+            leave_out_saved(&mut plan, &listed, saved, |_| fresh).unwrap();
+            (plan["tests"].as_array().unwrap().iter().map(|t| format!("{} {} {}", t["nxTask"].as_str().unwrap(), t["hash"].as_str().unwrap(), t["why"][0].as_str().unwrap())).collect::<Vec<_>>(), plan["saved"].clone())
+        };
+        let known = Saved::Known(BTreeSet::from(["a:flow".to_string(), "e2e-x:e2e-android".to_string()]));
+        // When the plan is cut, then the test without a pass stays
+        assert_eq!(cut(&known, false), (vec!["b:flow 2 no saved pass of these inputs".to_string()], json!(["a:flow", "e2e-x:e2e-android"])));
+        // And a commit that asks for a fresh device run keeps the Android test
+        assert_eq!(cut(&known, true).0, ["b:flow 2 no saved pass of these inputs", "e2e-x:e2e-android 3 the commit asks for a fresh run"]);
+        // And with the store switched off everything runs and says so
+        assert_eq!(cut(&Saved::Off("r2 reached its spending stop".into()), false).0.len(), 3);
+    }
+
+    #[test]
+    fn given_a_planned_test_the_engine_cannot_save_when_the_plan_is_cut_then_planning_fails_and_names_it() {
+        // Given a planned test whose target is not among the cached ones
+        let mut plan = json!({"tests": [{"nxTask": "a:check"}]});
+        // When the plan is cut, then it is refused, since the test would run on every push
+        let error = leave_out_saved(&mut plan, &Graph::default(), &Saved::Known(BTreeSet::new()), |_| false).unwrap_err();
+        assert!(error.contains("a:check"), "{error}");
+    }
+
+    #[test]
+    fn given_a_plan_when_the_outputs_are_made_then_a_lane_runs_only_with_a_test_and_a_lane_without_one_has_count_zero() {
+        // Given a plan with tests for node-checks only, sized to three shards
+        let lanes = lanes_of(&graph(), LanePlanScope::Hosted);
+        let plan = json!({"tests": [{"lane": "node-checks"}]});
+        let counts = ["browser", "node-checks", "rust-checks", "rust-flow"].map(|lane| (lane.to_string(), if lane == "node-checks" { 3 } else { 0 })).into();
+        // When the outputs are made
+        let out = outputs(&lanes, &plan, &counts).unwrap();
+        // Then node-checks runs with three shards, and rust-flow has none and an empty matrix
+        assert_eq!((get(&out, "node-checks"), get(&out, "node_checks_count")), (Some("true"), Some("3")));
         assert_eq!((get(&out, "rust-flow"), get(&out, "rust_flow_count"), get(&out, "rust_flow_matrix")), (Some("false"), Some("0"), Some(r#"{"include":[]}"#)));
         assert_eq!(get(&out, "node_checks_matrix"), Some(r#"{"include":[{"n":1,"of":3},{"n":2,"of":3},{"n":3,"of":3}]}"#));
-        // And the delegated macos lane reports affected only, with no shards
+        // And the delegated macos lane reports only that it has none
         assert_eq!((get(&out, "macos"), get(&out, "macos_count")), (Some("false"), None));
     }
 
     #[test]
     fn given_a_lane_near_the_matrix_limit_when_outputs_are_made_then_only_supported_counts_are_emitted() {
         // Given a runtime lane at the GitHub Actions matrix limit
-        let all_lanes = lane_projects(&graph(), LanePlanScope::Hosted);
+        let all_lanes = lanes_of(&graph(), LanePlanScope::Hosted);
         let lanes = BTreeMap::from([("rust-flow".to_string(), all_lanes["rust-flow"].clone())]);
         let counts = |count| BTreeMap::from([("rust-flow".to_string(), count)]);
+        let plan = json!({"tests": [{"lane": "rust-flow"}]});
         // When the lane matrix is emitted
-        let out = outputs(&lanes, None, &counts(256)).unwrap();
+        let out = outputs(&lanes, &plan, &counts(256)).unwrap();
         let matrix: Value = serde_json::from_str(get(&out, "rust_flow_matrix").unwrap()).unwrap();
         // Then all 256 shards are present and a larger matrix fails planning
         assert_eq!(matrix["include"].as_array().unwrap().len(), 256);
         assert_eq!(matrix["include"][255], json!({"n": 256, "of": 256}));
-        assert_eq!(outputs(&lanes, None, &counts(257)).unwrap_err(), "lane rust-flow needs 257 jobs, above GitHub Actions' 256-job matrix limit");
-        assert_eq!(outputs(&lanes, None, &BTreeMap::new()).unwrap_err(), "lane rust-flow has no computed shard count");
-    }
-
-    #[test]
-    fn given_ci_all_or_no_usable_base_when_planned_then_everything_is_affected_and_every_lane_runs() {
-        // Given a message with [ci:all], a missing base, the zero base, a base the clone lacks, and a good base
-        let has = |b: &str| b == "good";
-        // When asked whether the push is planned as a whole
-        // Then all but the good base without the marker say yes
-        assert!(plans_all("good", "x [ci:all]", has) && plans_all("", "", has) && plans_all(ZERO_SHA, "", has) && plans_all("gone", "", has));
-        assert!(!plans_all("good", "x", has));
-        // And with no affected set every lane is a hit
-        let counts = BTreeMap::from([("rust-checks".to_string(), 4), ("rust-flow".to_string(), 0), ("node-checks".to_string(), 0), ("browser".to_string(), 0)]);
-        let out = outputs(&lane_projects(&graph(), LanePlanScope::Hosted), None, &counts).unwrap();
-        assert_eq!((get(&out, "affected"), get(&out, "rust-checks"), get(&out, "rust_checks_count"), get(&out, "browser")), (Some("all"), Some("true"), Some("4"), Some("true")));
+        assert_eq!(outputs(&lanes, &plan, &counts(257)).unwrap_err(), "lane rust-flow needs 257 jobs, above GitHub Actions' 256-job matrix limit");
+        assert_eq!(outputs(&lanes, &plan, &BTreeMap::new()).unwrap_err(), "lane rust-flow has no computed shard count");
     }
 }

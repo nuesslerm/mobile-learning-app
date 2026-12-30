@@ -1224,6 +1224,13 @@ fn exact_batches(tests: &[Value]) -> BTreeMap<(&str, Vec<&str>), Vec<&str>> {
     batches
 }
 
+/// The commit asks for its device tests to run even when they passed: `E2E-Fresh: <platform>` (or `all`), or three native benchmark samples.
+pub(crate) fn fresh_asked(platform: &str, sha: &str) -> bool {
+    let trailer = |key: &str| tq::git(&["log", "-1", &format!("--format=%(trailers:key={key},valueonly)"), sha]).unwrap_or_default();
+    let benchmark = matches!(platform, "ios" | "android") && trailer("Native-Samples").trim() == "3";
+    benchmark || trailer("E2E-Fresh").lines().map(str::trim).any(|value| value == platform || value == "all")
+}
+
 /// An e2e lane: a focused test whose script, test data, features (with what they import) and app shell hash the
 /// same as an earlier pass is replayed with that pass's runs (bundles included); the others run one after another.
 /// `--probe` only says which would run, so the job boots the device only for them. Run flags (`-- --update-goldens`) and an
@@ -1240,18 +1247,14 @@ fn run_e2e_lane(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, nam
         return 0;
     }
     let sha = value("--sha").unwrap_or_else(tq::head_sha);
-    let trailer = tq::git(&["log", "-1", "--format=%(trailers:key=E2E-Fresh,valueonly)", &sha]).unwrap_or_default();
-    let benchmark = matches!(platform, "ios" | "android") && tq::git(&["log", "-1", "--format=%(trailers:key=Native-Samples,valueonly)", &sha]).is_some_and(|v| v.trim() == "3");
-    let fresh = benchmark || !flags.is_empty() || own.iter().any(|a| a == "--fresh") || trailer.lines().map(str::trim).any(|v| v == platform || v == "all");
+    let fresh = !flags.is_empty() || own.iter().any(|a| a == "--fresh") || fresh_asked(platform, &sha);
     let shim = match wf_bucket::cache::Shim::start(root, lane_cache_scope()) {
         Ok(shim) => shim,
         Err(error) => { println!("{}", json!({ "ok": false, (key): stage, "error": error })); return 1; }
     };
     let shim_env = wf_bucket::cache::env_of(&shim);
-    // a native test is keyed by the commit whose update it loads: Nx must hash the probe with the commit the run will carry
-    let probe_env: Vec<(&str, String)> = shim_env.iter().cloned().chain([("WF_E2E_SHA", sha.clone())]).collect();
     let misses = if !fresh {
-        match crate::infrastructure::nx::e2e_misses(nx, root, platform, names, &probe_env) {
+        match crate::infrastructure::nx::e2e_misses(nx, root, platform, names, &shim_env) {
             Ok(m) => m,
             Err(e) => {
                 println!("{}", json!({ "ok": false, (key): stage, "error": e }));

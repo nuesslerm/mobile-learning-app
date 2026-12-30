@@ -3183,6 +3183,7 @@ dependencies = [
  "wf-bucket",
  "wf-harness",
  "wf-kit",
+ "wf-run",
  "wf-tailnet",
  "wf-testkit",
  "yaml-rust2",

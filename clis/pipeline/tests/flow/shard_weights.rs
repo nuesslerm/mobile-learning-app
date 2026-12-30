@@ -102,7 +102,7 @@ fn a_flow_or_contract_group_s_nx_task_is_weighted_as_the_unit_crate_slash_group_
     // Given a sealed database whose Nx tasks ran a crate's rest of the flow suite and two of its groups
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("weights.json");
-    let statements = [task("1", "rust-flow 1/3", "crate-pipeline:cargo-flow", 37_000), task("1", "rust-flow 2/3", "crate-pipeline:cargo-contract-cache_contract", 185_000), task("1", "rust-flow 3/3", "crate-pipeline:cargo-contract-nx_hash", 176_000)].join("\n");
+    let statements = [task("1", "rust-flow 1/3", "crate-pipeline:cargo-flow", 37_000), task("1", "rust-flow 2/3", "crate-pipeline:cargo-contract-nx_flow_plan", 185_000), task("1", "rust-flow 3/3", "crate-pipeline:cargo-contract-nx_hash", 176_000)].join("\n");
     let sealed = sealed(dir.path(), &statements);
 
     // When the weights are regenerated
@@ -112,7 +112,7 @@ fn a_flow_or_contract_group_s_nx_task_is_weighted_as_the_unit_crate_slash_group_
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
     let flow = &file["lanes"]["rust-flow"]["units"];
-    assert_eq!((flow["crate-pipeline"].clone(), flow["crate-pipeline/cache_contract"].clone(), flow["crate-pipeline/nx_hash"].clone()), (json!(37), json!(185), json!(176)), "{file}");
+    assert_eq!((flow["crate-pipeline"].clone(), flow["crate-pipeline/nx_flow_plan"].clone(), flow["crate-pipeline/nx_hash"].clone()), (json!(37), json!(185), json!(176)), "{file}");
 }
 
 #[test]
@@ -137,9 +137,9 @@ fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
     std::fs::write(&plan, json!({"run": "9", "sha": "a", "shards": {
         "node-flow": {"scheduled": true, "units": [["quick", "missing"], ["heavy"], ["new"]]},
         "browser": {"scheduled": false, "units": [["unused"]]}
-    }}).to_string()).unwrap();
+    }, "tests": [{"nxTask": "quick:test:flow", "hash": "h9000"}, {"nxTask": "heavy:test:flow", "hash": "planned"}]}).to_string()).unwrap();
     std::fs::write(&weights, json!({"schema": 2, "lanes": {"node-flow": {"default": 20, "units": {"quick": 9, "missing": 30, "heavy": 100}}}}).to_string()).unwrap();
-    let statements = [unit("9", "node-flow", "quick", 9_000), unit("9", "node-flow", "heavy", 0).replace("'ran'", "'hit'"), unit("9", "node-flow", "new", 3_500)];
+    let statements = [unit("9", "node-flow", "quick", 9_000), unit("9", "node-flow", "heavy", 0).replace("'ran'", "'hit'"), unit("9", "node-flow", "new", 3_500), task("9", "node-flow 1/3", "quick:test:flow", 9_000), task("9", "node-flow 2/3", "heavy:test:flow", 1)];
     let db = sealed(dir.path(), &statements.join("\n"));
 
     // When the report reads the setup plan and its weights
@@ -150,6 +150,9 @@ fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
     let out = last_json(&report);
     assert_eq!(out["lanes"], json!([{"lane": "node-flow", "shards": 3, "predicted_s": [39, 100, null], "actual_s": [null, 0, 4]}]));
     assert!(out["table"].as_str().unwrap().contains("| node-flow | 3/3 | — | 4 s | — |"));
+    // And the target whose job hash is not the planned one is named, since its pass would never be found
+    assert_eq!(out["hashedDifferently"], json!(["heavy:test:flow"]));
+    assert!(report.stderr.contains("heavy:test:flow read something in its job"), "{}", report.stderr);
 
     let mismatch = run_wf(&["ci", "plan", "shard-weights", "--report", "--run", "8", "--plan", plan.to_str().unwrap(), "--db-file", &db], &opts().env("GITHUB_SHA", "a").env("WF_SHARD_WEIGHTS_FILE", weights.to_str().unwrap()));
     assert_eq!(mismatch.exit_code, 1);

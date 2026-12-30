@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { describe, expect, inject, it } from 'vitest';
 
+import { readersInRepository } from '../../testing/repository.ts';
 import { REPO } from '../../testing/fixtures/sample.ts';
 
 const graph = inject('repository');
@@ -10,7 +11,7 @@ const owners = (name: string) => graph.targets.filter(({ id }) => id.endsWith(`:
 const readJson = (file: string) => JSON.parse(readFileSync(join(REPO, file), 'utf8'));
 
 describe('what a cached target leaves behind', () => {
-  it('Given the service binaries, When a chain test runs them, Then each is one cached output for this machine that the test reads', () => {
+  it('Given the service binaries, When a chain test runs them, Then each is one cached output for this machine and the test is keyed by its sources', () => {
     const binaries = ['rca-service', 'rca-exec'];
 
     for (const binary of binaries) {
@@ -21,7 +22,21 @@ describe('what a cached target leaves behind', () => {
     for (const crate of ['crate-t3-serve', 'crate-orca-serve', 'crate-conductor-serve']) {
       const test = target(`${crate}:cargo-integration`);
       expect(test?.dependsOn, crate).toEqual(binaries.map((binary) => `crate-${binary}:cargo-build-native`));
-      expect(test?.builds, crate).toContain('.agents/tmp/rca-bins/*');
+      expect(readersInRepository('backend/remote-chat-agent/service/src/main.rs'), crate).toContain(`${crate}:cargo-integration`);
+    }
+  });
+
+  it('Given every target, When its hash is asked for before anything is built, Then it reads no output of another target', () => {
+    expect(graph.targets.filter(({ builds }) => builds.length > 0).map(({ id }) => id)).toEqual([]);
+  });
+
+  it('Given an Android target, When its hash is asked for, Then it names its device and not the commit', () => {
+    const android = graph.targets.filter(({ id }) => id.endsWith(':e2e-android'));
+
+    expect(android.length).toBeGreaterThan(0);
+    for (const { id, metadata, runtime } of android) {
+      expect(metadata.device, id).toMatch(/^android-/);
+      expect(runtime.join(), id).not.toContain('SHA');
     }
   });
 

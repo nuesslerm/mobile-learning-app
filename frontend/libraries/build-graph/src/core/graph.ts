@@ -3,7 +3,7 @@ export type Target = {
   command: string;
   outputs: string[];
   dependsOn: unknown[];
-  metadata: { tags?: string[]; job?: string };
+  metadata: { tags?: string[]; job?: string; device?: string };
   /** Positions in the graph's `files` and `packages`. */
   files: number[];
   packages: number[];

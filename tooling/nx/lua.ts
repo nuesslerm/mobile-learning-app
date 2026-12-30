@@ -86,6 +86,9 @@ function dealtUnits(fields: Record<string, string>): string[][] {
 const unitName = (test: string, pairs: string[]) =>
   `${test}--${pairs.map((a) => a.replace(/[=/ ]/g, '-')).join('-')}`;
 
+// What the Android tests run on: part of a target's definition, so of its hash, and another device runs them all again
+const ANDROID_DEVICE = 'android-34-default-x86_64-expo58';
+
 // The CI lane tag of an e2e target: its tests share jobs and are dealt across shards by measured seconds
 const CI_LANES: Record<string, string> = { browser: 'on:browser', android: 'on:android', ios: 'on:macos' };
 
@@ -114,8 +117,6 @@ function project(root: string, file: string, fields: Record<string, string>, nam
         { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/device_run.rs' },
         { fileset: '{workspaceRoot}/e2e/support/native-learner.lua' },
         ...(test === 'leetcode-native' ? [{ fileset: '{workspaceRoot}/e2e/support/native-editor.lua' }] : []),
-        { env: 'WF_NATIVE_RUNTIME' },
-        { env: 'WF_E2E_SHA' },
       ] : []),
       // an inner-ring change (domain, data, state) never reruns a browser or device test: the unit tests are the net for those rings
       '^outerRings',
@@ -130,7 +131,7 @@ function project(root: string, file: string, fields: Record<string, string>, nam
     targets[`e2e-${platform}`] = {
       executor: 'nx:run-commands',
       cache: true,
-      metadata: { tags: [CI_LANES[platform]] },
+      metadata: { tags: [CI_LANES[platform]], ...(platform === 'android' ? { device: ANDROID_DEVICE } : {}) },
       inputs,
       outputs: [`{workspaceRoot}/${out}`],
       options: {

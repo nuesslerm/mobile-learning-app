@@ -6454,3 +6454,13 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - One run (n=1, Mac at load 24): three targets of `wf-run` 21 s the first time, 15 s replayed; `--changed --plan` against the shared store 12 s. Nearly all of a replay is loading the graph twice (once to choose, once to run), so a job that runs many targets pays it once instead of once per batch.
 - Before: 53 `crate-pipeline:cargo-contract-*` targets, each on its own copy of the repository, took 9,673 of the 10,237 task-seconds of rust-flow in run 52599933700. Now `@lib/build-graph:test:flow` loads the graph once and asks it: 167 tests in 21 to 49 s on the same Mac. Eight modules that test the affected-based planner still copy the repository; they go with that planner (1.4 and 1.6).
 - Found on the way: R2 labels a HEAD answer gzip and the client failed decoding the absent body, so HEAD now asks for `identity`; and git's background repack removed objects under a test's next commit, so that test's git runs without it.
+
+### 2026-12-30 — CI runs what has no pass with the same inputs, not what changed since the last green commit (#131)
+
+- `wf ci plan setup` asks the build engine for the hash of every test CI knows and the store for a pass under each hash. What has one is left out and listed under `saved`; everything else is dealt to the jobs with its hash and the reason. `--base last-green`, `[ci:all]` and the affected list are gone.
+- One run (n=1, Mac, real store): 622 targets hashed, looked up and dealt in 23 s, 0 saved, as expected after an `nx.json` edit (it is in every hash). The share saved on a second push of the same code is measured on the hosted run.
+- Targets that read another target's output, so that their hash was unknown before the build: 47 before, 0 now. They read the sources the output is built from instead.
+- Lint reads what its crate compiles, not every file its tests open: `crate-wf:cargo-clippy` 3,404 files to 1,002, `crate-deploy:cargo-clippy` 3,195 to 766.
+- An Android test no longer has the commit in its hash, so a later commit with the same inputs replays it. The device image is in the target's definition instead of an environment variable.
+- Every job compares the hash it computed with the planned one; a difference is a warning in the run and `hashedDifferently` in its report.
+- `wf ci plan tags` and the affected-based `wf ci plan tests --changed` still exist; they go with the lanes (1.6).

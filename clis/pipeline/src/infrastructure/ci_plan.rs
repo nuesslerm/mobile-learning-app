@@ -122,7 +122,7 @@ fn tags(args: &[String]) -> Option<i32> {
             "schema": "ci-plan/1", "ok": true, "plan": "tags", "sha": sha,
             "ci": ci, "run": run.iter().map(|(j, r)| (j.to_string(), json!(r))).collect::<serde_json::Map<_, _>>(),
             "services": if names.is_empty() { vec!["changed".to_string()] } else { names }, "force_tests": force_tests, "force_ship": force_ship,
-            "warnings": warnings, "next": "wf ci plan tests --changed --base last-green --github-output",
+            "warnings": warnings, "next": "wf ci plan tests --changed --github-output",
         }),
         0,
     )

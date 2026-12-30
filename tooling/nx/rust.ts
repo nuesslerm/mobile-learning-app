@@ -2,7 +2,7 @@
 // package is that package's files unless it sets `"nx": {"cargoCrates": true}`; every other crate, and each workspace, is a project.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, normalize, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { expandNamedInput, extractPatternsFromFileSets } from 'nx/src/hasher/task-hasher';
 import { buildPackageJsonPatterns, buildPackageJsonWorkspacesMatcher } from 'nx/src/plugins/package-json/create-nodes';
 import type { CreateNodes, CreateNodesContext, CreateNodesResult, CreateNodesResultArray } from 'nx/src/project-graph/plugins';
@@ -12,7 +12,7 @@ import { parse } from 'smol-toml';
 type ProjectConfiguration = NonNullable<CreateNodesResult['projects']>[string];
 
 // A task input as Nx reads it: a named input, a file set, a runtime command, the external dependencies, or another project's named input
-type Input = string | { fileset: string } | { runtime: string } | { env: string } | { dependentTasksOutputFiles: string } | { externalDependencies: string[] } | { input: string; projects: string[] };
+type Input = string | { fileset: string } | { runtime: string } | { env: string } | { externalDependencies: string[] } | { input: string; projects: string[] };
 
 interface RustTask {
   dependsOn?: string[];
@@ -251,9 +251,23 @@ const hasCpuCfg = (text: string) => {
   );
 };
 
+// The files that `include_str!` and its kin compile into a crate's code, or only into its tests, and that its own file sets leave out:
+// those of other folders, and Markdown
+type Embedded = { code: string[]; tests: string[] };
+const embeddedIn = (root: string, dir: string, sources: string[]): Embedded => {
+  const found = { code: new Set<string>(), tests: new Set<string>() };
+  for (const source of sources) {
+    for (const [, named] of readFileSync(source, 'utf8').matchAll(/\binclude(?:_str|_bytes)?!\(\s*"([^"]+)"/g)) {
+      const file = relative(root, resolve(dirname(source), named));
+      if (!under(file, dir) || file.endsWith('.md')) found[source.startsWith(join(root, dir, 'src/')) ? 'code' : 'tests'].add(file);
+    }
+  }
+  return { code: [...found.code].sort(), tests: [...found.tests].sort() };
+};
+
 // The scan of one crate (its src, tests and benches and build.rs), once per graph build
-const scanned = new Map<string, boolean>();
-const cpuDependent = (root: string, dir: string): boolean => {
+const scanned = new Map<string, { cpu: boolean; embedded: Embedded }>();
+const scan = (root: string, dir: string) => {
   const key = join(root, dir);
   if (!scanned.has(key)) {
     const files = ['src', 'tests', 'benches'].flatMap((d) =>
@@ -264,17 +278,14 @@ const cpuDependent = (root: string, dir: string): boolean => {
         : []
     );
     if (existsSync(join(key, 'build.rs'))) files.push(join(key, 'build.rs'));
-    scanned.set(
-      key,
-      files.some((f) => hasCpuCfg(readFileSync(f, 'utf8')))
-    );
+    scanned.set(key, { cpu: files.some((f) => hasCpuCfg(readFileSync(f, 'utf8'))), embedded: embeddedIn(root, dir, files) });
   }
   return scanned.get(key)!;
 };
 
 // A crate is in the platform tier when its manifest says so (`[package.metadata.flow] platform = true`) or, unless it says `false`, the scan finds CPU-dependent code.
 // Only the crate's own flag counts: a dependent of a platform crate keeps the default tier.
-const platformTier = (root: string, c: Crate) => c.platform ?? cpuDependent(root, c.dir);
+const platformTier = (root: string, c: Crate) => c.platform ?? scan(root, c.dir).cpu;
 
 const PACKAGE_TYPES = 'clis/pipeline/data/package-types.json';
 type TestModule = { name: string; layer: string; file: string };
@@ -374,7 +385,7 @@ const hasDocTests = (root: string, dir: string) => {
   );
 };
 
-const packageJson = (root: string, dir: string): { name: string; scripts?: Record<string, string>; nx?: { cargoCrates?: boolean } } =>
+const packageJson = (root: string, dir: string): { name: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; nx?: { cargoCrates?: boolean } } =>
   JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
 
 // a Rust task runs no npm package; the npm graph differs by CPU, so naming none keeps the key the same in the sandbox and on the VM
@@ -467,6 +478,7 @@ export const createNodes: CreateNodes = [
         .filter((file) => file.endsWith('/project.json') || workspacePackage(file))
         .map(dirname),
     ])].sort();
+    const packageDirs = new Map(files.filter((file) => !file.startsWith('references/') && file.endsWith('package.json') && workspacePackage(file)).map((file) => [packageJson(root, dirname(file)).name, dirname(file)]));
     const productionFiles = extractPatternsFromFileSets(expandNamedInput('rustProduction', context.nxJsonConfiguration.namedInputs ?? {}));
     if (!productionFiles.length || productionFiles.some((file) => !file.replace(/^!/, '').startsWith('{projectRoot}/'))) {
       throw new Error('rustProduction must name project-owned file sets');
@@ -550,6 +562,7 @@ export const createNodes: CreateNodes = [
         : [];
       const slices = new Map<string, string[]>([[c.manifest, [c.name]]]);
       for (const u of used) slices.set(u.manifest, [...(slices.get(u.manifest) ?? []), u.name]);
+      const embedded = [...closure(used).flatMap(embeddedCode), ...embeddedInTests(c)];
       const sources = closure(used).flatMap((u) => [
         `${u.dir}/**`,
         ...['tests/**', 'benches/**', 'target/**', '**/*.md'].map((g) => `!${u.dir}/${g}`),
@@ -557,22 +570,43 @@ export const createNodes: CreateNodes = [
       const read = tests === 'flow' ? c.flow.inputs : tests === 'integration' ? c.integration.inputs : tests === 'e2e' ? c.e2e?.inputs ?? [] : [];
       const inputs = read.map((f) => join(c.dir, f));
       return [
-        ...fileSets([...declared, ...inputs, ...sources], [...slices.keys()].flatMap(workspaceFiles)),
+        ...fileSets([...declared, ...inputs, ...sources], [...[...slices.keys()].flatMap(workspaceFiles), ...embedded]),
         ...[...slices].map(([m, names]) => lockSlice(m, names)),
       ];
     };
-    // The other projects whose files a crate's flow and integration tests read (`inputs` globs): a pnpm package, or a crate not among its path
-    // dependencies. Each is an edge of the graph, so `nx affected` and the CI compiler see a Rust to TS or service to schema dependency.
-    const readProjects = (c: Crate) => {
-      const own = projectOf(c);
-      const found = [...c.flow.inputs, ...c.integration.inputs, ...(c.e2e?.inputs ?? [])].map((f) => {
-        const base = globBase(normalize(join(c.dir, f)));
-        const pkg = base ? packageOf(root, base) : null;
-        if (pkg) return packageJson(root, pkg).name;
-        const crate = crateDirs.find((d) => under(base, d));
-        return crate ? projectOf([...all.values()].find((n) => n.dir === crate)!) : null;
-      });
-      return found.filter((p): p is string => Boolean(p) && p !== own);
+    const embeddedCode = (c: Crate) => scan(root, c.dir).embedded.code;
+    const embeddedInTests = (c: Crate) => scan(root, c.dir).embedded.tests;
+    // What building a crate's binary reads. A test that runs the binary lists the same, so its key is known before the binary is built.
+    const binaryReads = (c: Crate): Input[] => {
+      const sources = closure([c], (crate) => crate.buildDeps);
+      return [
+        'nativeToolchain',
+        'platform',
+        { runtime: 'rustc -vV' },
+        { runtime: 'cc --version' },
+        { externalDependencies: [] },
+        ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
+        ...fileSets([], ['.cargo/config.toml', 'rust-toolchain.toml', ...sources.flatMap((crate) => [...workspaceFiles(crate.manifest), ...embeddedCode(crate)])]),
+        ...fileSets(sources.flatMap(({ dir }) => productionFiles.map((file) => file.replace('{projectRoot}', dir))), [], nativeInputOwners),
+        lockSlice(c.manifest, [c.name]),
+      ];
+    };
+    // What the Vite build of a package reads, for a test that runs what it built
+    const viteReads = (task: string): Input[] => {
+      const [name, target] = task.split(':');
+      const closureOf = [name];
+      const npm = new Set<string>();
+      for (const reached of closureOf) {
+        const dir = packageDirs.get(reached);
+        if (!dir || target !== 'build') throw new Error(`e2e prerequisites: ${task} is no Vite build of a workspace package`);
+        const { dependencies = {}, devDependencies = {} } = packageJson(root, dir);
+        const tools = Object.fromEntries(Object.entries(devDependencies).filter(([tool]) => tool === 'vite' || tool.startsWith('@vitejs/')));
+        for (const [dependency, version] of Object.entries({ ...dependencies, ...(reached === name ? tools : {}) })) {
+          if (!version.startsWith('workspace:')) npm.add(dependency);
+          else if (!closureOf.includes(dependency)) closureOf.push(dependency);
+        }
+      }
+      return [{ input: 'production', projects: closureOf }, { input: 'viteBuild', projects: [name] }, { externalDependencies: [...npm].sort() }];
     };
     const workspaceProject = (manifest: string) =>
       packageOf(root, dirname(manifest))
@@ -608,7 +642,7 @@ export const createNodes: CreateNodes = [
           ...['target/**', 'tests/**', 'benches/**', '**/*.md'].map((glob) => `!${dir}/${glob}`),
         ]);
         const sourceInput = `deploymentProbeSources-${c.name}`;
-        probeInputs[sourceInput] = fileSets(production, ['.cargo/config.toml', 'rust-toolchain.toml', 'clis/pipeline/src/infrastructure/deployment_probe.rs', ...sources.flatMap((source) => workspaceFiles(source.manifest))]);
+        probeInputs[sourceInput] = fileSets(production, ['.cargo/config.toml', 'rust-toolchain.toml', 'clis/pipeline/src/infrastructure/deployment_probe.rs', ...sources.flatMap((source) => [...workspaceFiles(source.manifest), ...embeddedCode(source)])]);
         const inputs: Input[] = [
           'platform',
           { runtime: 'rustc -vV' },
@@ -766,11 +800,11 @@ export const createNodes: CreateNodes = [
       const e2eTargets = Object.fromEntries(e2eUnits.map((module) => {
         const files = ['Cargo.toml', 'tests/e2e.rs', 'tests/e2e_support/**', 'tests/flow/support/**', `tests/${module.file}`];
         const dependsOn = c.e2e?.prerequisites ?? [];
-        const outputs = dependsOn.length ? [{ dependentTasksOutputFiles: '**/*' }] : [];
+        const externals = dependsOn.length ? dependsOn.flatMap(viteReads) : [OWN[2]];
         return [
           `cargo-e2e-${module.name}`,
           withModuleTags(projectOf(c), module, { ...rustTask(
-            ['rustProduction', '^rustProduction', 'platform', 'browser', OWN[2], ...tier, ...outputs, ...extra(c, files.map(own), 'e2e')],
+            ['rustProduction', '^rustProduction', 'platform', 'browser', ...externals, ...tier, ...extra(c, files.map(own), 'e2e')],
             `${e2eCommand} ${module.name}::`,
           ), dependsOn }),
         ];
@@ -798,18 +832,7 @@ export const createNodes: CreateNodes = [
             throw new Error(`${c.manifest}: wf links its separately deployed binaries: ${linked.map(({ name }) => name).join(', ')}`);
           }
         }
-        const dependencySources = sources.slice(1).flatMap(({ dir }) => productionFiles.map((file) => file.replace('{projectRoot}', dir)));
-        const inputs: Input[] = [
-          'rustProduction',
-          'platform',
-          { runtime: 'rustc -vV' },
-          { runtime: 'cc --version' },
-          { externalDependencies: [] },
-          ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
-          ...fileSets([], ['.cargo/config.toml', 'rust-toolchain.toml', ...sources.flatMap((crate) => workspaceFiles(crate.manifest))]),
-          ...fileSets(dependencySources, [], nativeInputOwners),
-          lockSlice(c.manifest, [c.name]),
-        ];
+        const inputs = binaryReads(c);
         const artifact = (dir: string, binary: string, command: string[], extraInputs: Input[], job: string): RustTask => {
           const output = `${dir}/${c.name}`;
           const commands = [...command, `mkdir -p ${dir}`, `install -m 755 "${binary}" ${output}`];
@@ -855,7 +878,7 @@ export const createNodes: CreateNodes = [
           ? {
               ...t,
               dependsOn: RCA_BINARIES.map((name) => `${projectOf(named(`${c.name} integration binary`)(name))}:${NATIVE_BUILD}`),
-              inputs: [...t.inputs, { dependentTasksOutputFiles: `${RCA_BINS}/*` }],
+              inputs: unique([...t.inputs, ...RCA_BINARIES.flatMap((name) => binaryReads(named(`${c.name} integration binary`)(name)))]),
               options: { ...t.options, command: t.options.command.replace('cargo test', `RCA_SERVICE_BIN="$PWD/${RCA_BINS}/${RCA_SERVICE}" RCA_EXEC_BIN="$PWD/${RCA_BINS}/${RCA_EXEC}" cargo test`) },
             }
           : t;
@@ -872,8 +895,8 @@ export const createNodes: CreateNodes = [
       byManifest.get(c.manifest)![c.dir] = {
         name: `crate-${c.name}`,
         tags: ['rust'],
-        namedInputs: { ...NATIVE, ...probeInputs },
-        implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
+        namedInputs: { ...NATIVE, embedded: embeddedCode(c).map((file) => `{workspaceRoot}/${file}`), ...probeInputs },
+        implicitDependencies: [...new Set(deps.map(projectOf))],
         targets: withCiTags({ ...clippy, ...targets, ...unit, ...buildNative }) as ProjectConfiguration['targets'],
       };
     }
@@ -905,7 +928,7 @@ export const createNodes: CreateNodes = [
         'nativeToolchain',
         ...(run.some((c) => platformTier(root, c)) ? ['platform'] : []),
         '{projectRoot}/package.json',
-        ...run.flatMap((c) => extra(c, [`${c.dir}/**`, `!${c.dir}/target/**`, `!${c.dir}/**/*.md`], tests)),
+        ...run.flatMap((c) => extra(c, [...embeddedCode(c), `${c.dir}/**`, `!${c.dir}/target/**`, `!${c.dir}/**/*.md`], tests)),
       ]);
     };
     const results: CreateNodesResultArray = workspaces.map((m) => [m, { projects: byManifest.get(m) }] as const);

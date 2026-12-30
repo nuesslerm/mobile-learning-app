@@ -411,7 +411,6 @@ fn layout(rest: &[String]) -> Option<i32> {
 fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
     let mut outputs = serde_json::Map::new();
     let out = |key: &str| json!(format!("${{{{ steps.plan.outputs.{key} }}}}"));
-    outputs.insert("affected".into(), out("affected"));
     for (lane, runtime) in lanes {
         outputs.insert(lane.clone(), out(lane));
         if *runtime {
@@ -436,8 +435,8 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"name": "pnpm install, joined", "run": join}),
         json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "Enforce build cache policy", "run": "wf check --build-cache"}),
-        json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"},
-            "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from state --github-output"}),
+        json!({"id": "plan", "name": "The tests without an earlier pass, and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}"},
+            "run": "wf ci plan setup --sha \"$GITHUB_SHA\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from state --github-output"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "clis", "path": "${{ runner.temp }}/clis-bin", "retention-days": 1, "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}/nx-graph.json", "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
@@ -493,7 +492,7 @@ fn eas_android_job() -> Value {
     ]})
 }
 
-/// A job of `lane` waits for `setup` and runs only when setup found the lane has an affected project.
+/// A job of `lane` waits for `setup` and runs only when the plan has a test for the lane.
 fn scoped(mut spec: Value, lane: &str) -> Value {
     let mut needs: Vec<Value> = spec["needs"].as_array().cloned().unwrap_or_default();
     needs.push(json!(SETUP_JOB));
@@ -544,9 +543,7 @@ fn lane_matrix_job(class_name: &str, template: &Value) -> Value {
     spec["env"] = named(&format!("{class_name} ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
     let mut out: Vec<Value> = Vec::new();
     for mut step in spec["steps"].as_array().cloned().unwrap_or_default() {
-        if step["name"] == "The test plan" {
-            step = json!({"name": "The test plan", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}"}});
-        } else if step["name"] == class_name {
+        if step["name"] == class_name {
             step["run"] = json!(format!("wf test run --lane {class_name} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
         } else if step["id"] == "needs" {
             step["env"] = json!({"LANE": class_name, "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"});
@@ -561,11 +558,11 @@ fn lane_matrix_job(class_name: &str, template: &Value) -> Value {
     spec
 }
 
-/// One shard of a lane: the plan of this push, then `wf test run --lane <lane> --shard i/k`. The jobs it waits on are added by `scoped`.
+/// One shard of a lane: the plan setup made, then `wf test run --lane <lane> --shard i/k`. The jobs it waits on are added by `scoped`.
 pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, template: &Value) -> Value {
     let id = format!("{class_name}-{}", index + 1);
     if let Some(workflow) = template["reusable"].as_str() {
-        let with = json!({"platform": template["platform"], "shard": index + 1, "shards": shards, "sha": "${{ github.sha }}", "base": "${{ github.event.before }}"});
+        let with = json!({"platform": template["platform"], "shard": index + 1, "shards": shards, "sha": "${{ github.sha }}"});
         let display = format!("{class_name} {}/{shards} · {name}", index + 1);
         return json!({"id": id, "name": display, "uses": workflow, "when": GENERATED_WHEN, "with": with, "secrets": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}, "permissions": {"actions": "read", "contents": "read", "id-token": "write"}});
     }
@@ -576,7 +573,7 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     }
     // a shard needs the history (`mla-registry` reads `git log -- registry/`) but not the old file contents: a blobless clone is the same history without the download
     let mut steps = vec![json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "filter": "blob:none", "clean": false}}), json!({"uses": "./.github/actions/setup-job", "with": setup})];
-    let plan_step = json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"});
+    let plan_step = json!({"name": "The test plan", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}"}});
     let mut tools = template["tools"].clone();
     // a lane that sizes its browser from its shard reads the plan before the tools are installed
     let sized = template["sized_tools"].as_bool().unwrap_or(false);
@@ -667,10 +664,10 @@ mod tests {
     fn given_the_lanes_when_the_setup_job_is_made_then_it_builds_wf_and_exposes_every_lane_output_and_a_runtime_lane_s_count_and_matrix() {
         // Given a runtime lane and the delegated macos lane
         let job = setup_job(&[("rust-flow".to_string(), true), ("macos".to_string(), false)], &Value::Null);
-        // Then its outputs are the affected set, both lanes' flags, and count and matrix for the runtime lane only
+        // Then its outputs are both lanes' flags, and count and matrix for the runtime lane only
         let mut keys: Vec<&str> = job["outputs"].as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["affected", "macos", "rust-flow", "rust_flow_count", "rust_flow_matrix"]);
+        assert_eq!(keys, ["macos", "rust-flow", "rust_flow_count", "rust_flow_matrix"]);
         // And pnpm installs beside runner preparation, then this commit's wf checks the cache policy before planning lanes
         let steps = job["steps"].as_array().unwrap();
         let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(f).unwrap();
