@@ -44,21 +44,6 @@ writeFileSync(results, JSON.stringify(targets.map((id: string) => ({ id, outcome
 process.exit(passed ? 0 : 1);
 "#;
 
-/// `nx run-many -t <target> -p <projects>`: logged; `lint` fails. An e2e target names every test as one to run when probed
-/// (`WF_E2E_PROBE`), and otherwise leaves each test's summary where the stage reads it, `shaky` failed.
-const NX: &str = r#"echo "$*" >> "$(dirname "$0")/nx.log"
-[ "$1" = graph ] && { printf '{"graph":{"nodes":{},"dependencies":{}}}'; exit 0; }
-target=$3; projects=$(echo "$5" | tr ',' ' ')
-case "$target" in lint) exit 1;; e2e-*) ;; *) exit 0;; esac
-for p in $projects; do t=${p#e2e-}
-  if [ -n "$WF_E2E_PROBE" ]; then echo "$t" >> "$WF_E2E_PROBE"; continue; fi
-  mkdir -p "$WF_E2E_OUT/$t"; ok=true; [ "$t" = shaky ] && ok=false
-  printf '{"ok":%s,"sha":"%s","units":[{"test":"%s","verdict":"pass"}]}' "$ok" "$WF_E2E_SHA" "$t" > "$WF_E2E_OUT/$t/summary.json"
-done
-[ -n "$WF_E2E_PROBE" ] && exit 1
-case "$projects" in *e2e-shaky*) exit 1;; esac
-exit 0"#;
-
 /// A harness that opens the base it was given the way a browser would: it fetches a few paths of the export and writes each
 /// status, content type and first bytes to `served.txt` in its output dir.
 const EXPORT_RUNNER: &str = "#!/bin/sh\n\
@@ -99,7 +84,6 @@ impl Workspace {
     fn new(prefix: &str) -> Workspace {
         let s = SlotSandbox::new(prefix);
         s.stub("pnpm", PNPM);
-        s.stub("nx", NX);
         let root = s.repo.parent().unwrap().join("ws");
         let w = Workspace { s, root };
         w.write("repo/package.json", r#"{"name":"ws","scripts":{"typecheck":"tsc"}}"#);
@@ -165,7 +149,6 @@ impl Workspace {
             ("WF_TEST_REPO", self.path("repo")),
             ("WF_TEST_RUNNER", self.path("runner.sh")),
             ("WF_TEST_NO_ADB", "1".to_string()),
-            ("WF_NX_BIN", self.s.bin_dir.join("nx").display().to_string()),
             // the pointer dir the test fills: an Android unit that forgot to never reads the state ref of the real origin
             ("WF_EAS_POINTER_DIR", self.path("eas-pointer")),
         ];

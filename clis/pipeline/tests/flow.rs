@@ -8,8 +8,6 @@ mod support;
 mod workspace_deps;
 #[path = "flow/ast_rules.rs"]
 mod ast_rules;
-#[path = "flow/cargo_inputs.rs"]
-mod cargo_inputs;
 #[path = "flow/check.rs"]
 mod check;
 #[path = "flow/ci_comment.rs"]

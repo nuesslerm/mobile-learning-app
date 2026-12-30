@@ -39,12 +39,9 @@ pub fn os() {}
 pub fn linux() {}
 `;
 
-const logged = (name: string, original: string) => `echo '@fx/svc ${name}' >> "$RAN_LOG" # ${original}`;
-const RECORDS = '.agents/tmp/test-output/svc/test-integration';
-
 /** `clis`: kit; tool, whose flow tests own three modules and run helper; assets-gen and tool-alpha, nested in what tool reads; chain, whose
- *  integration tests run svc and helper. `libraries`: helper, with helper-plugin nested in it. `backend/svc`: a package that runs its own
- *  crates. `tiers`: crates that differ only in how they depend on the CPU. */
+ *  integration tests run svc and helper. `libraries`: helper, with helper-plugin nested in it. `backend/svc`: a package around
+ *  two crates, whose service has a second test file. `tiers`: crates that differ only in how they depend on the CPU. */
 const FILES: Record<string, string> = {
   'package.json': json({ name: 'fx-root', private: true }),
   'pnpm-workspace.yaml': 'packages:\n  - backend/*\n',
@@ -101,21 +98,7 @@ south = { filter = "sets::south::", files = ["tests/sets/south/**"] }
   'libraries/helper/plugin/Cargo.toml': crate('helper-plugin', 'lite-json = "1"\n'),
   'libraries/helper/plugin/src/lib.rs': 'pub fn plug() {}\n',
 
-  'backend/svc/package.json': json({
-    name: '@fx/svc',
-    private: true,
-    scripts: {
-      'test:flow': logged('test:flow', 'cargo test --locked -p svc --test flow --manifest-path Cargo.toml'),
-      'test:integration': `D="$PWD/../../${RECORDS}" && rm -rf "$D" && mkdir -p "$D" && echo '{}' > "$D/trace.json" && ${logged('test:integration', 'cargo test --locked -p svc --test integration --manifest-path Cargo.toml')}`,
-    },
-    nx: {
-      cargoCrates: true,
-      targets: {
-        'test:flow': { inputs: ['cargoFlow', '^rustProduction', { externalDependencies: [] }] },
-        'test:integration': { inputs: ['cargoIntegration', '^rustProduction', { externalDependencies: [] }], outputs: [`{workspaceRoot}/${RECORDS}`] },
-      },
-    },
-  }),
+  'backend/svc/package.json': json({ name: '@fx/svc', private: true, scripts: { dev: 'cargo run -p svc --manifest-path Cargo.toml' } }),
   'backend/svc/Cargo.toml': workspace('core', 'rs'),
   'backend/svc/.cargo/config.toml': '[build]\ntarget-dir = "../target"\n',
   'backend/svc/Cargo.lock': lockfile({ name: 'lite-time', checksum: 'eee' }, { name: 'svc', needs: ['svc-core'] }, { name: 'svc-core', needs: ['lite-time'] }),
@@ -124,6 +107,7 @@ south = { filter = "sets::south::", files = ["tests/sets/south/**"] }
   'backend/svc/rs/Cargo.toml': crate('svc', 'svc-core = { path = "../core" }\n', '\n[package.metadata.flow]\ninputs = ["../tests/fixtures/**"]\nuses = ["helper"]\n'),
   'backend/svc/rs/src/main.rs': 'fn main() {}\n',
   'backend/svc/rs/tests/flow.rs': TEST,
+  'backend/svc/rs/tests/log_lines.rs': TEST,
   'backend/svc/rs/tests/integration.rs': TEST,
   'backend/svc/tests/fixtures/session.json': '{}\n',
   'backend/svc/tests/e2e/app.test.ts': 'export {};\n',
@@ -147,12 +131,12 @@ for (const [name, { source, dependencies, metadata }] of Object.entries(TIERS)) 
   FILES[`tiers/${name}/tests/flow.rs`] = TEST;
 }
 
-/** Logs `<subcommand> <crate> <test binary or unit> <filters>`, fails when `$FAIL` names it, leaves a trace where an integration task asks for
+/** Logs `<subcommand> <crate> <test binaries or unit> <filters>`, fails when `$FAIL` names it, leaves a trace where an integration task asks for
  *  one, and refuses `metadata`: the graph is built where there is no Rust toolchain. */
 const CARGO = `#!/bin/sh
 [ "$1" = metadata ] && { echo 'the graph must not need cargo' >&2; exit 1; }
 sub="$1"; shift; crate=""; kind=""; rest=""; own=""
-while [ $# -gt 0 ]; do case "$1" in -p) crate="$2"; shift;; --test) kind=" $2"; shift;; --lib|--bins) kind=" unit";; --manifest-path) shift;; --) own=1;; --skip) rest="$rest !$2"; shift;; -*) ;; *) rest="$rest $1";; esac; shift; done
+while [ $# -gt 0 ]; do case "$1" in -p) crate="$2"; shift;; --test) kind="$kind $2"; shift;; --lib|--bins) kind=" unit";; --manifest-path) shift;; --) own=1;; --skip) rest="$rest !$2"; shift;; -*) ;; *) rest="$rest $1";; esac; shift; done
 [ "$sub" = test ] || rest=""
 line="$sub $crate$kind$rest"
 echo "$line" >> "$RAN_LOG"

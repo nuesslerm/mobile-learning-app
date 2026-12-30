@@ -42,7 +42,6 @@ pub mod image_hash;
 pub mod lock_closure;
 pub mod nx_ledger;
 pub mod recorders;
-pub mod task_config;
 pub mod test_metrics;
 pub mod test_publish;
 pub mod test_results;

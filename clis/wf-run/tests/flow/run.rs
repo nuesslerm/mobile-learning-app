@@ -100,7 +100,7 @@ fn given_a_target_that_does_not_say_what_it_is_when_anything_is_run_then_it_is_r
     // When another package is run
     let out = answered(&w.wf(&["run", "lib"], &[]), 2);
     // Then the test is named and nothing runs
-    assert!(out["error"].as_str().unwrap().contains("app:lint lacks either `suite`"), "{out}");
+    assert!(out["error"].as_str().unwrap().contains("app:test lacks either `suite`"), "{out}");
     assert!(w.asked().is_empty());
 }
 

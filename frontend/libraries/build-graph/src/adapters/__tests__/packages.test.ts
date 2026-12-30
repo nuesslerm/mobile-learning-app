@@ -27,7 +27,7 @@ describe('which package checks read a file', () => {
     ["the agent's compose file", 'backend/remote-chat-agent/docker-compose.prod.yml', []],
     ["the backend's Dockerfile", 'backend/leetcode-backend/Dockerfile', []],
     ["the backend's compose file", 'backend/leetcode-backend/docker-compose.yml', []],
-    ['a source of a crate the agent runs', 'backend/remote-chat-agent/core/src/lib.rs', of(AGENT, 'typecheck', 'test:unit')],
+    ['a source of a crate the agent runs', 'backend/remote-chat-agent/core/src/lib.rs', []],
   ])('Given %s, When %s changes, Then only checks that can notice run again', (_what, file, expected) => {
     expect(checks([AGENT, BACKEND], file)).toEqual([...expected].sort());
   });

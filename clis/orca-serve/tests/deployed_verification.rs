@@ -44,7 +44,7 @@ fn expected_commit() -> Option<String> {
 }
 
 #[test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by `wf test deployed`"]
 fn given_the_deployed_service_when_health_is_asked_then_it_is_orca_serve_on_the_pushed_commit() {
     // When health is asked
     let health = health();
@@ -58,7 +58,7 @@ fn given_the_deployed_service_when_health_is_asked_then_it_is_orca_serve_on_the_
 }
 
 #[test]
-#[ignore = "against the deployed service: run by test:verify:deployed, and only with WF_DEPLOYED=1"]
+#[ignore = "against the deployed service: run by `wf test deployed`, and only with WF_DEPLOYED=1"]
 fn given_a_device_paired_for_the_check_when_it_connects_then_status_get_answers_and_a_wrong_token_is_unauthorized() {
     if std::env::var("WF_DEPLOYED").as_deref() != Ok("1") {
         eprintln!("skipped: the paired phone's check runs only with WF_DEPLOYED=1");

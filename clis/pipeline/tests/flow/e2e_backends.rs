@@ -335,8 +335,8 @@ fn given_a_backend_no_variable_names_when_up_runs_then_its_target_is_built_and_s
 
     // Then only the one no variable names was built, and it answers; the failure names the target and leaves nothing running
     assert_eq!((code, out["ok"].clone()), (0, json!(true)), "{out}");
-    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(repo.join("built.json")).unwrap()).unwrap(), json!(["@app/leetcode-backend:cargo-build-native"]));
+    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(repo.join("built.json")).unwrap()).unwrap(), json!(["crate-leetcode-backend-rs:cargo-build-native"]));
     assert!(out["backends"][1]["bin"].as_str().unwrap().ends_with(".agents/tmp/native-bins/leetcode-backend-rs"), "{out}");
     assert_eq!((stopped, failed), (0, 1), "{why}");
-    assert!(why["error"].as_str().unwrap().contains("@app/leetcode-backend:cargo-build-native failed") && why["backends"].is_null(), "{why}");
+    assert!(why["error"].as_str().unwrap().contains("crate-leetcode-backend-rs:cargo-build-native failed") && why["backends"].is_null(), "{why}");
 }

@@ -8,8 +8,6 @@
     "dev": "cargo run --release --locked -p leetcode-backend-rs --manifest-path Cargo.toml",
     "build": "cargo build --release --locked -p leetcode-backend-rs --manifest-path Cargo.toml",
     "typecheck": "tsc --noEmit",
-    "test:flow": "cargo test --locked -p leetcode-backend-rs --test flow --manifest-path Cargo.toml",
-    "test:integration": "cargo test --locked -p leetcode-backend-rs --test integration --manifest-path Cargo.toml",
     "bench:service": "vitest run --config vitest.bench.config.ts",
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings",
     "docker:up": "docker compose up -d",
@@ -45,32 +43,6 @@
         "inputs": [
           "withoutDeployFiles",
           "^production"
-        ]
-      },
-      "test:unit": {
-        "inputs": [
-          "withoutDeployFiles",
-          "^production"
-        ]
-      },
-      "test:flow": {
-        "inputs": [
-          "default",
-          "^production",
-          "^native",
-          {
-            "externalDependencies": []
-          }
-        ]
-      },
-      "test:integration": {
-        "inputs": [
-          "default",
-          "^production",
-          "^native",
-          {
-            "externalDependencies": []
-          }
         ]
       }
     }

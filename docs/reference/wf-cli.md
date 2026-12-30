@@ -2256,7 +2256,6 @@ Usage: `wf check [options]`
 |---|---|
 | `--staged` | the lefthook pre-commit gate: lint, simplicity budget, wf bundle freshness, affected typecheck and tests, cassette sets, secrets |
 | `--budget` | the simplicity budget only |
-| `--cargo-inputs` | JSON list of the packages whose test:flow or test:integration only runs cargo; fails on one whose Nx inputs lack `{ "externalDependencies": [] }` (the npm layout differs by CPU, so the gate's hash never matches CI's) |
 | `--visual` | visual gate over changed routes: screenshots vs baselines, console errors, vision judges |
 | `--drift` | fail when the generated agent config or the editor bundle is stale |
 
@@ -2352,9 +2351,6 @@ Options:
                      in Rust, TS and shell. Fails on one not in clis/pipeline/
                      data/unbounded-known.json (the list only shrinks;
                      --write-known rewrites it)
-  --graph-parity     the crate edges the Cargo manifests declare equal the crate
-                     edges of the Nx project graph (runs `nx graph`, or reads
-                     --nx-graph <file>); fails on an edge only one side has
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a
@@ -2363,13 +2359,6 @@ Options:
                      that each package is listed, sits the way its type says
                      and imports only what its type allows. It says nothing
                      about behaviour, naming inside a ring or test coverage.
-  --task-config      Check the resolved Nx graph for lint coverage and valid
-                     cache configuration. Runs no package tasks or remote cache calls.
-                     The staged gate runs it when task configuration changes.
-  --cargo-inputs     JSON list of the packages whose test:flow or test:integration
-                     only runs cargo; fails on one whose Nx inputs lack
-                     { "externalDependencies": [] } (the npm layout differs by
-                     CPU, so the gate's hash would never match CI's)
   --visual           visual gate over changed routes: screenshots vs baselines,
                      console errors, vision judges
   --drift            fail when the generated agent config or the editor bundle

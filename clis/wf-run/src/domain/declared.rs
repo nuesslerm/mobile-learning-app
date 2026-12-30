@@ -1,4 +1,5 @@
 use super::{Graph, Kind, Target};
+use std::collections::BTreeSet;
 
 /// What a check or a test has to say about itself: whether CI runs it, what a machine needs for it, what it reads and its language.
 /// Without one of these CI would skip it, start it on a machine that cannot run it, or replay a pass that no longer holds.
@@ -19,14 +20,32 @@ fn missing(target: &Target) -> Vec<String> {
     .collect()
 }
 
-/// Every check and test has to declare what it is and what it reads. The error names each one that does not, and what it leaves out.
+/// A lint that reads none of its package's own files, as a wrong pattern leaves it: it would replay its pass for ever.
+fn blind(target: &Target, files: &[String]) -> bool {
+    let inside = format!("{}/", target.dir);
+    target.suite.as_deref() == Some("lint") && target.dir != "." && !target.files.iter().any(|at| files.get(*at as usize).is_some_and(|file| file.starts_with(&inside)))
+}
+
+/// The packages with tests of their own that nothing lints. An end-to-end test is a script the lint of the whole repository reads.
+fn unlinted(graph: &Graph) -> Vec<String> {
+    let having = |suites: &[&str]| -> BTreeSet<&str> { graph.targets.iter().filter(|target| target.suite.as_deref().is_some_and(|suite| suites.contains(&suite))).map(|target| target.package.as_str()).collect() };
+    having(&["unit", "flow", "integration"]).difference(&having(&["lint"])).map(|package| format!("{package} has tests and lacks a lint")).collect()
+}
+
+/// Every check and test has to declare what it is and what it reads, and a package with tests has to be linted. The error names each fault.
 pub fn declared(graph: &Graph) -> Result<(), String> {
     let faults: Vec<String> = graph
         .targets
         .iter()
         .filter(|target| matches!(target.kind, Kind::Check | Kind::Test))
-        .filter_map(|target| Some((target, missing(target))).filter(|(_, missing)| !missing.is_empty()))
-        .map(|(target, missing)| format!("{} lacks {}", target.id, missing.join(" and ")))
+        .filter_map(|target| {
+            let mut missing = missing(target);
+            if blind(target, &graph.files) {
+                missing.push(format!("a file of {} among its inputs", target.dir));
+            }
+            (!missing.is_empty()).then(|| format!("{} lacks {}", target.id, missing.join(" and ")))
+        })
+        .chain(unlinted(graph))
         .collect();
     if faults.is_empty() {
         Ok(())
@@ -40,11 +59,15 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
-    /// A fully declared flow test with `more` on top.
+    fn lint(package: &str, file: u32) -> Value {
+        json!({"id": format!("{package}:lint"), "package": package, "dir": package, "kind": "check", "files": [file], "inputs": true, "suite": "lint", "tools": [], "tags": ["language:rust"]})
+    }
+
+    /// A fully declared flow test with `more` on top, beside the lint of its package.
     fn check(more: Value) -> Result<(), String> {
         let mut target = json!({"id": "a:flow", "package": "a", "dir": "a", "kind": "test", "files": [0], "inputs": true, "suite": "flow", "tools": [], "tags": ["language:rust"]});
         target.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        declared(&serde_json::from_value(json!({"files": ["a.rs"], "targets": [target]})).unwrap())
+        declared(&serde_json::from_value(json!({"files": ["a/a.rs"], "targets": [target, lint("a", 0)]})).unwrap())
     }
 
     #[test]
@@ -75,5 +98,18 @@ mod tests {
             let error = check(more).unwrap_err();
             assert!(error.contains(&format!("a:flow lacks {what}")), "{error}");
         }
+    }
+
+    #[test]
+    fn given_a_package_nothing_lints_or_a_lint_that_reads_nothing_of_it_when_checked_then_the_error_names_the_package() {
+        // Given a unit-tested package without a lint, an end-to-end test without one, and a lint whose only input is another package's file
+        let test = |package: &str, suite: &str| json!({"id": format!("{package}:{suite}"), "package": package, "dir": package, "kind": "test", "files": [0], "inputs": true, "suite": suite, "tools": [], "tags": ["language:rust"]});
+        let graph = json!({"files": ["a/a.rs"], "targets": [test("a", "unit"), test("journey", "e2e"), test("b", "flow"), lint("b", 0)]});
+
+        // When they are checked
+        let error = declared(&serde_json::from_value(graph).unwrap()).unwrap_err();
+
+        // Then the first package and the blind lint are named, and the end-to-end test needs no lint of its own
+        assert_eq!(error, "targets are not fully declared: b:lint lacks a file of b among its inputs; a has tests and lacks a lint");
     }
 }

@@ -31,7 +31,7 @@ fn page_test() -> Value {
 #[test]
 fn given_targets_that_passed_with_the_same_inputs_when_a_run_is_planned_then_only_the_others_get_a_job() {
     // Given a shared store that holds a pass of the check and of the browser test, and none of the flow test
-    let w = Workspace::new("wf-ci-plan-", vec![target("app:typecheck", json!({"hash": "11"})), target("app:test:flow", json!({"hash": "22", "tools": ["rust"]})), page_test()]);
+    let w = Workspace::new("wf-ci-plan-", vec![target("app:lint", json!({"hash": "11", "suite": "lint"})), target("app:test:flow", json!({"hash": "22", "tools": ["rust"]})), page_test()]);
     let store = MockServer::start(None);
     store.routes(&[("HEAD /nx/g0/11", MockReply::text(200, "")), ("HEAD /nx/g0/44", MockReply::text(200, ""))]);
     // When the run is planned
@@ -39,7 +39,7 @@ fn given_targets_that_passed_with_the_same_inputs_when_a_run_is_planned_then_onl
     // Then the plan holds the flow test with its hash and names what passed, and only the tests have a job, with what it needs installed
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     assert_eq!((planned(&plan), &plan["targets"][0]["hash"]), (vec!["app:test:flow"], &json!("22")));
-    assert_eq!(plan["saved"], json!(["app:typecheck", "e2e-page:e2e-browser"]));
+    assert_eq!(plan["saved"], json!(["app:lint", "e2e-page:e2e-browser"]));
     for line in ["tests=true", r#"tests_matrix={"include":[{"job":"tests 1/1","tools":["rust"]}]}"#, "browser=false", r#"browser_matrix={"include":[]}"#] {
         assert!(outputs.lines().any(|l| l == line), "{line}: {outputs}");
     }
@@ -55,7 +55,7 @@ fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_data
     // Given a target that passed at the first commit, a file it reads that changed after it, and one that has a saved pass
     let mut flow = target("app:test:flow", json!({"hash": "22"}));
     flow["files"] = json!([1]);
-    let w = Workspace::new("wf-ci-plan-why-", vec![flow, target("app:typecheck", json!({"hash": "11"}))]);
+    let w = Workspace::new("wf-ci-plan-why-", vec![flow, target("app:lint", json!({"hash": "11", "suite": "lint"}))]);
     let first = w.git(&["rev-parse", "HEAD"]);
     w.write("repo/graph.json", &w.read("repo/graph.json").replace(r#""files":["package.json"]"#, r#""files":["package.json","src/app.ts"]"#));
     w.write("repo/src/app.ts", "export const changed = true;\n");
@@ -74,8 +74,8 @@ fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_data
     let asked = w.wf(&["ci", "db", "query", "--db-file", &history, "SELECT target, decision, why, changed, job, seconds FROM plan_targets WHERE run_id = '777' ORDER BY target"], &env);
     let why = format!("1 file it reads changed since {}", &first[..9]);
     assert_eq!(last_json(&asked)["rows"], json!([
+        {"target": "app:lint", "decision": "saved", "why": "an earlier pass had the same inputs", "changed": "", "job": null, "seconds": null},
         {"target": "app:test:flow", "decision": "run", "why": why, "changed": "src/app.ts", "job": "tests 1/1", "seconds": 90},
-        {"target": "app:typecheck", "decision": "saved", "why": "an earlier pass had the same inputs", "changed": "", "job": null, "seconds": null},
     ]), "{}{}", asked.stdout, asked.stderr);
 }
 
@@ -83,13 +83,13 @@ fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_data
 fn given_a_target_that_leaves_out_what_it_needs_when_a_run_is_planned_then_planning_fails_and_names_it() {
     // Given a target that does not say which tools it needs, and one that needs a tool no job installs
     for (tools, said) in [(Value::Null, "app:flow lacks `tools`"), (json!(["watchman"]), "app:flow needs watchman")] {
-        let w = Workspace::new("wf-ci-plan-undeclared-", vec![target("app:typecheck", json!({})), target("app:flow", json!({"tools": tools}))]);
+        let w = Workspace::new("wf-ci-plan-undeclared-", vec![target("app:lint", json!({"suite": "lint"})), target("app:flow", json!({"tools": tools}))]);
         let store = MockServer::start(None);
         // When the run is planned
         let (result, plan, _) = plan_jobs(&w, &store);
         // Then it fails, says which target and what, and leaves no plan
         let error = last_json(&result)["error"].as_str().unwrap_or_default().to_string();
-        assert!(result.exit_code == 1 && error.contains(said) && !error.contains("app:typecheck"), "{error}{}", result.stderr);
+        assert!(result.exit_code == 1 && error.contains(said) && !error.contains("app:lint"), "{error}{}", result.stderr);
         assert_eq!(plan, Value::Null);
     }
 }
@@ -97,7 +97,7 @@ fn given_a_target_that_leaves_out_what_it_needs_when_a_run_is_planned_then_plann
 #[test]
 fn given_a_store_that_is_down_when_a_run_is_planned_then_planning_fails_and_no_plan_is_left() {
     // Given a shared store that answers every question with an error
-    let w = Workspace::new("wf-ci-plan-down-", vec![target("app:typecheck", json!({}))]);
+    let w = Workspace::new("wf-ci-plan-down-", vec![target("app:typecheck", json!({"suite": "typecheck"}))]);
     let store = MockServer::start(None);
     store.queue(vec![MockReply::text(503, "down")], true);
     // When the run is planned

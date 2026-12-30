@@ -145,6 +145,7 @@ fn https_ingest() -> (u16, tempfile::TempDir, std::thread::JoinHandle<()>) {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "only Linux reads SSL_CERT_FILE, macOS asks its keychain")]
 fn given_an_https_ingest_under_a_custom_ca_in_ssl_cert_file_when_a_record_is_sent_then_it_is_trusted() {
     // Given an HTTPS ingest whose certificate comes from a throwaway CA, and that CA named by SSL_CERT_FILE
     let (port, dir, worker) = https_ingest();

@@ -1,7 +1,0 @@
-{
-  "@app/leetcode-auth-cookie-capture": "This manifest wraps deployment and Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
-  "@backend/reporting-service": "This manifest wraps deployment and Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
-  "@cli/vnc-auth-capture": "This manifest wraps device setup. Dedicated lint is deferred for the wrapped Rust listener.",
-  "@lib/service-kit": "This manifest wraps the Cargo flow suites. Dedicated lint is deferred for the wrapped Rust library.",
-  "feature-kit": "The feature tooling has a unit target. Dedicated lint is deferred because frontend files are outside the root lint target."
-}

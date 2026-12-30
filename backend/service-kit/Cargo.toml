@@ -39,3 +39,7 @@ tower = { version = "0.5", features = ["util"] }
 type = "rust-lib"
 noConsumerDeps = true
 io = true
+
+[package.metadata.flow]
+features = ["outbound"]
+inputs = ["../../clis/secrets/src/data/registry.json"]

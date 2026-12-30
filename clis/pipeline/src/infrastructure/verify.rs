@@ -182,10 +182,6 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &build_cache {
         wf_kit::wf_err!("wf: build cache rule broken ({found})");
     }
-    let cargo_inputs = crate::cargo_inputs::check(root).findings;
-    for found in &cargo_inputs {
-        wf_kit::wf_err!("wf: cargo task hashes npm packages ({found})");
-    }
     let scope_check = secrets::scope_violations(&root.join(".github/workflows")).unwrap_or_else(|e| vec![e]);
     for found in &scope_check {
         wf_kit::wf_err!("wf: CI vault scope rule broken ({found}): wf secret scope-check lists every job");
@@ -241,8 +237,6 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "unbounded-calls", value: unbounded.len(), limit: 0, gated: true },
         // Every workflow passes actionlint.
         Budget { name: "workflow-lint-violations", value: workflow_lint.len(), limit: 0, gated: true },
-        // Nx hashes the installed npm layout into a cargo-only task unless it pins `externalDependencies: []`, and the layout differs by CPU (`cargo_inputs`).
-        Budget { name: "cargo-task-npm-inputs", value: cargo_inputs.len(), limit: 0, gated: true },
         // A library is taken from its registry at a pinned version: a path dependency would put its source back into every consumer's inputs.
         Budget { name: "versioned-library-path-deps", value: library_paths.len(), limit: 0, gated: true },
         // Every library is registered and released one step at a time, or private-internal at 0.0.0; the known list only shrinks (`library_versions`).
@@ -479,12 +473,6 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
             return Some(1);
         }
     };
-    if root.join("nx.json").is_file() && files.iter().any(|file| crate::infrastructure::task_config::relevant(file)) {
-        let code = crate::infrastructure::task_config::run(&root);
-        if code != 0 {
-            return Some(code);
-        }
-    }
     let budgets = if files.is_empty() || files.iter().any(|file| budget_relevant(file)) {
         let Some(budgets) = measure(&root) else {
             wf_kit::wf_err!("wf: {}", unreadable_input(&root));
@@ -581,7 +569,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "db-drift", "write", "bindings", "write-known"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -628,15 +616,6 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: {found}");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
-    }
-    if p.flag("graph-parity") {
-        let given = p.val("nx-graph").map(std::path::PathBuf::from);
-        let report = pipeline_architecture::graph_parity::check(&root, given.as_deref());
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: graph parity ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }
@@ -691,17 +670,6 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: library version rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
-    }
-    if p.flag("task-config") {
-        return Some(crate::infrastructure::task_config::run(&root));
-    }
-    if p.flag("cargo-inputs") {
-        let report = crate::cargo_inputs::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: cargo task hashes npm packages ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }

@@ -22,3 +22,6 @@ waits = { version = "0.3", registry = "mla" }
 [package.metadata.arch]
 type = "rust-lib"
 noConsumerDeps = true
+
+[package.metadata.flow]
+inputs = ["../cases.json"]

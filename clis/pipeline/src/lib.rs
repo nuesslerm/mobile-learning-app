@@ -11,7 +11,6 @@ use pipeline_reporting::{insights as ci_insights, sections as ci_skeleton};
 pub use pipeline_architecture::arch_rules;
 pub use pipeline_architecture::ast_globs;
 pub use pipeline_architecture::workspace_deps;
-pub use pipeline_architecture::cargo_inputs;
 pub use pipeline_architecture::core_purity;
 pub use pipeline_architecture::hook_launcher;
 pub use pipeline_architecture::build_cache;
@@ -68,7 +67,7 @@ fn check(rest: &[String]) -> Option<i32> {
         layout::run(rest)
     } else if modes.flag("staged") {
         verify::staged(rest, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("build-cache") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("build-cache") || modes.flag("waits") || modes.flag("unbounded") {
         verify::budget(rest)
     } else {
         None

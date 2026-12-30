@@ -1,11 +1,11 @@
-// The repo's cargo workspaces as Nx projects, each task keyed by exactly the crate sources it builds from. A crate inside a pnpm
-// package is that package's files unless it sets `"nx": {"cargoCrates": true}`; every other crate, and each workspace, is a project.
+// The repo's cargo workspaces as Nx projects, each task keyed by exactly the crate sources it builds from. Every crate and
+// each workspace is a project, also a crate inside a pnpm package.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { expandNamedInput, extractPatternsFromFileSets } from 'nx/src/hasher/task-hasher';
 import { buildPackageJsonPatterns, buildPackageJsonWorkspacesMatcher } from 'nx/src/plugins/package-json/create-nodes';
-import type { CreateNodes, CreateNodesContext, CreateNodesResult, CreateNodesResultArray } from 'nx/src/project-graph/plugins';
+import type { CreateNodes, CreateNodesContext, CreateNodesResult } from 'nx/src/project-graph/plugins';
 import { readJsonFile } from 'nx/src/utils/fileutils';
 import { parse } from 'smol-toml';
 
@@ -42,7 +42,7 @@ interface E2e {
 interface Metadata {
   arch?: { type: string };
   unit?: { tools?: string[] };
-  flow?: { platform?: boolean; inputs?: string[]; uses?: string[]; tools?: string[] };
+  flow?: { platform?: boolean; inputs?: string[]; uses?: string[]; tools?: string[]; features?: string[] };
   integration?: { tools?: string[]; inputs?: string[]; uses?: string[]; sources?: string[]; groups?: IntegrationGroups; replay?: Replay };
   e2e?: E2e;
 }
@@ -76,7 +76,7 @@ interface Crate {
   platform: boolean | null;
   // what a machine needs beside the Rust toolchain to run each suite: `[package.metadata.<suite>] tools`
   tools: Partial<Record<Suite, string[]>>;
-  flow: { inputs: string[]; uses: string[] };
+  flow: { inputs: string[]; uses: string[]; features: string[] };
   integration: { inputs: string[]; uses: string[]; sources: string[]; groups: IntegrationGroups };
   replay: { sets: string[]; tools: string[]; features: Feature[] };
 }
@@ -143,6 +143,7 @@ function crates(root: string, manifest: string): Crate[] {
       flow: {
         inputs: flow.inputs ?? [],
         uses: flow.uses ?? [],
+        features: flow.features ?? [],
       },
       // what only the integration tests read: a chain that runs other crates' binaries and the files that name its rows
       integration: {
@@ -390,7 +391,7 @@ const hasDocTests = (root: string, dir: string) => {
   );
 };
 
-const packageJson = (root: string, dir: string): { name: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; nx?: { cargoCrates?: boolean } } =>
+const packageJson = (root: string, dir: string): { name: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> } =>
   JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
 
 // a Rust task runs no npm package; the npm graph differs by CPU, so naming none keeps the key the same in the sandbox and on the VM
@@ -437,6 +438,8 @@ const SUITES: [RegExp, Suite | 'lint'][] = [
   [/^cargo-e2e/, 'e2e'],
   [/^(cargo-integration|replay-)/, 'integration'],
 ];
+// Every other file in a crate's `tests` folder is run by its flow target, so none is left out.
+const OTHER_SUITES = ['integration.rs', 'e2e.rs', 'deployed_verification.rs'];
 const RCA_SERVICE = 'rca-service';
 const RCA_EXEC = 'rca-exec';
 const NATIVE_BINS = '.agents/tmp/native-bins';
@@ -494,24 +497,15 @@ export const createNodes: CreateNodes = [
     if (!productionFiles.length || productionFiles.some((file) => !file.replace(/^!/, '').startsWith('{projectRoot}/'))) {
       throw new Error('rustProduction must name project-owned file sets');
     }
-    const optedIn = (pkg: string) => packageJson(root, pkg).nx?.cargoCrates === true;
-    // the package whose files a crate is, when it sits in one that did not opt in
-    const heldBy = (c: Crate) => {
-      const pkg = packageOf(root, c.dir);
-      return pkg && !optedIn(pkg) ? pkg : null;
-    };
     const suiteOwners = new Set(files.filter((file) => !file.startsWith('references/')).flatMap((file) => {
       const owner = file.match(/^(.*?)\/?tests\/(?:flow_units\/|e2e(?:\.rs$|_units\/))/);
       return owner ? [owner[1]] : [];
     }));
     for (const dir of suiteOwners) {
       const crate = [...all.values()].find((c) => c.dir === dir);
-      if (!crate || heldBy(crate)) throw new Error(`${dir}/tests: independently cached tests require a Rust project in the Nx graph`);
+      if (!crate) throw new Error(`${dir}/tests: independently cached tests require a Rust project in the Nx graph`);
     }
-    const projectOf = (c: Crate): string => {
-      const held = heldBy(c);
-      return held ? packageJson(root, held).name : `crate-${c.name}`;
-    };
+    const projectOf = (c: Crate) => `crate-${c.name}`;
     const named = (where: string) => (name: string): Crate => {
       const found = all.get(name);
       if (found) return found;
@@ -526,7 +520,7 @@ export const createNodes: CreateNodes = [
       const external = JSON.parse(readFileSync(join(root, WF_EXTERNAL), 'utf8')) as Record<string, string>;
       for (const name of ['wf', ...Object.values(external)]) {
         const crate = named(WF_EXTERNAL)(name);
-        if (heldBy(crate) || !crate.binaries.includes(name)) {
+        if (!crate.binaries.includes(name)) {
           throw new Error(`${WF_EXTERNAL}: ${name} requires its own Nx crate and a matching Cargo binary`);
         }
         deployBins.add(name);
@@ -660,13 +654,6 @@ export const createNodes: CreateNodes = [
           targets: {},
         };
     }
-    const packageDeps: Record<string, Set<string>> = {};
-    const packageTargets: Record<string, Record<string, Partial<RustTask>>> = {};
-    const packageProbeInputs: Record<string, Record<string, Input[]>> = {};
-    const addTo = (pkg: string, deps: (string | null)[]) =>
-      deps
-        .filter((d): d is string => Boolean(d))
-        .forEach((d) => (packageDeps[pkg] ??= new Set()).add(d));
     for (const c of all.values()) {
       const pkg = packageOf(root, c.dir);
       const deps = c.deps.filter((d) => all.has(d)).map((d) => all.get(d)!);
@@ -700,17 +687,6 @@ export const createNodes: CreateNodes = [
           },
         };
       }
-      if (heldBy(c)) {
-        addTo(pkg!, [workspaceProject(c.manifest), ...deps.filter((d) => heldBy(d) !== pkg).map(projectOf)]);
-        const own = { ...probeTargets, ...nativeBuild(c) };
-        if (Object.keys(own).length) {
-          packageTargets[pkg!] = { ...packageTargets[pkg!], ...own };
-          Object.assign(packageProbeInputs[pkg!] ??= {}, probeInputs);
-        }
-        continue;
-      }
-      // an opted-in package's crates are its dependencies, with their checks here and their tests in the package's scripts
-      if (pkg) addTo(pkg, [`crate-${c.name}`]);
       const tier = platformTier(root, c) ? ['platform'] : [];
       const checks = [...OWN, ...tier, ...extra(c, [], false)];
       const unit = hasUnitTests(root, c.dir)
@@ -721,11 +697,15 @@ export const createNodes: CreateNodes = [
       };
       const own = (f: string) => join(c.dir, f);
       const testTarget = (file: string, command: string, inputs: Input[], records?: string): RustTask | null =>
-        !pkg && existsSync(join(root, c.dir, 'tests', file)) ? rustTask(inputs, command, records) : null;
-      const flowCommand = `cargo test --locked -p ${c.name} --test flow --manifest-path ${c.manifest}`;
+        existsSync(join(root, c.dir, 'tests', file)) ? rustTask(inputs, command, records) : null;
+      const flowSuites = existsSync(join(root, c.dir, 'tests'))
+        ? readdirSync(join(root, c.dir, 'tests')).filter((file) => file.endsWith('.rs') && !OTHER_SUITES.includes(file)).map((file) => file.slice(0, -3)).sort()
+        : [];
+      const features = c.flow.features.length ? ` --features ${c.flow.features.join(',')}` : '';
+      const flowCommand = `cargo test --locked -p ${c.name}${features} ${flowSuites.map((suite) => `--test ${suite}`).join(' ')} --manifest-path ${c.manifest}`;
       const flowUnits = testModules(root, c, 'flow', 'flow_units');
-      if (pkg && flowUnits.length) throw new Error(`${c.dir}/tests/flow_units: a split flow suite must belong to a Cargo project`);
-      const flow = flowUnits.length ? null : testTarget('flow.rs', flowCommand, [...OWN, ...tier, ...extra(c, [], 'flow')]);
+      if (flowUnits.length && flowSuites.length > 1) throw new Error(`${c.dir}/tests: a flow suite split into modules must be the only one, found ${flowSuites.join(', ')}`);
+      const flow = flowUnits.length || !flowSuites.length ? null : rustTask([...OWN, ...tier, ...extra(c, [], 'flow')], flowCommand);
       // the built binaries as a black box with every dependency a fake, one test at a time on a port of its own, after the services are deployed
       const integrationCommand = `cargo test --locked -p ${c.name} --test integration --manifest-path ${c.manifest} -- --test-threads=1`;
       // `[package.metadata.integration.groups]` (`{<group> = {filter, files}}`): a slow part of the suite (`filter`, a libtest filter) is one
@@ -885,51 +865,11 @@ export const createNodes: CreateNodes = [
         targets: withSuites(c, { ...clippy, ...targets, ...unit, ...builds }) as ProjectConfiguration['targets'],
       };
     }
-    // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too
-    for (const file of files.filter(
-      (f) => f.endsWith('package.json') && !f.startsWith('references/')
-    )) {
-      const scripts = Object.entries(
-        (JSON.parse(readFileSync(join(root, file), 'utf8')) as { scripts?: Record<string, string> }).scripts ?? {}
-      ).filter(([, command]) => command.includes('cargo '));
-      const pkg = dirname(file);
-      if (scripts.length) packageTargets[pkg] = { ...packageTargets[pkg], ...Object.fromEntries(scripts.map(([script]) => [script, { metadata: { tools: ['rust'] } }])) };
-      for (const name of scripts.flatMap(([, command]) =>
-        [...command.matchAll(/ -p ([\w-]+)/g)].map((m) => m[1])
-      )) {
-        const c = all.get(name);
-        if (c && packageOf(root, c.dir) !== pkg)
-          addTo(pkg, [projectOf(c), workspaceProject(c.manifest)]);
-      }
+    for (const file of files.filter((f) => f.endsWith('package.json') && !f.startsWith('references/'))) {
+      const { scripts = {} } = readJsonFile<{ scripts?: Record<string, string> }>(join(root, file));
+      const tested = Object.keys(scripts).find((script) => /^(test|lint|check|typecheck)\b/.test(script) && scripts[script].includes('cargo '));
+      if (tested) throw new Error(`${file}: \`${tested}\` runs cargo. The targets of the crate itself test and check it; remove the script`);
     }
-    // An opted-in package's test:flow and test:integration list `cargoFlow` / `cargoIntegration` in its package.json: targetDefaults beat
-    // a plugin's target inputs, and a named input takes no `projects`, so the suite's crate dir and flow inputs are file sets here.
-    const suite = (pkg: string, script: string, tests: Tests): Input[] => {
-      const text = packageJson(root, pkg).scripts?.[script] ?? '';
-      const run = [...text.matchAll(/ -p ([\w-]+)/g)]
-        .map((m) => all.get(m[1]))
-        .filter((c): c is Crate => Boolean(c) && packageOf(root, c!.dir) === pkg);
-      if (!run.length) return ['default'];
-      return unique([
-        'nativeToolchain',
-        ...(run.some((c) => platformTier(root, c)) ? ['platform'] : []),
-        '{projectRoot}/package.json',
-        ...run.flatMap((c) => extra(c, [...embeddedCode(c), `${c.dir}/**`, `!${c.dir}/target/**`, `!${c.dir}/**/*.md`], tests)),
-      ]);
-    };
-    const results: CreateNodesResultArray = workspaces.map((m) => [m, { projects: byManifest.get(m) }] as const);
-    const packages = Object.fromEntries([...new Set([...Object.keys(packageDeps), ...Object.keys(packageTargets)])].map((pkg) => {
-      const inputs = {
-        ...packageProbeInputs[pkg],
-        ...(optedIn(pkg) ? { cargoFlow: suite(pkg, 'test:flow', 'flow'), cargoIntegration: suite(pkg, 'test:integration', 'integration') } : {}),
-      };
-      return [pkg, {
-        implicitDependencies: [...(packageDeps[pkg] ?? [])],
-        ...(packageTargets[pkg] ? { targets: packageTargets[pkg] } : {}),
-        ...(Object.keys(inputs).length ? { namedInputs: inputs } : {}),
-      }];
-    }));
-    if (results.length) Object.assign(results[0][1].projects!, packages);
-    return results;
+    return workspaces.map((m) => [m, { projects: byManifest.get(m) }] as const);
   },
 ];

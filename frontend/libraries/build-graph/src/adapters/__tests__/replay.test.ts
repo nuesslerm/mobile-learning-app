@@ -31,7 +31,7 @@ describe.concurrent('a target that already passed', () => {
     const workspace = sample(test);
     const first = await workspace.run(FLOW);
     expect(first.passed, first.said).toBe(true);
-    expect(first.ran).toEqual(expect.arrayContaining(['test kit flow', 'test chain flow', 'test helper flow', ...TOOL]));
+    expect(first.ran).toEqual(expect.arrayContaining(['test kit flow', 'test chain flow', 'test helper flow', 'test svc flow log_lines', ...TOOL]));
 
     expect((await workspace.run(FLOW)).ran).toEqual([]);
     const edited = await workspace.edited('clis/tool/tests/flow_units/testing/alpha.rs', (text) => `${text}// edited\n`, () => workspace.run(FLOW));
@@ -50,7 +50,7 @@ describe.concurrent('a target that already passed', () => {
 
   it('Given an integration test that left run records, When it is replayed in a clean checkout, Then the same records are back', async (test) => {
     const workspace = sample(test);
-    const targets = ['cargo-integration', 'cargo-integration-north', 'cargo-integration-south', 'test:integration'];
+    const targets = ['cargo-integration', 'cargo-integration-north', 'cargo-integration-south'];
     const first = await workspace.run(targets);
     expect(first.passed, first.said).toBe(true);
     const records = join(workspace.root, '.agents/tmp/test-output');
@@ -61,7 +61,7 @@ describe.concurrent('a target that already passed', () => {
     expect((await workspace.run(targets)).ran).toEqual([]);
 
     expect(readFileSync(north, 'utf8')).toContain('sets::north::');
-    expect(existsSync(join(records, 'svc/test-integration/trace.json'))).toBe(true);
+    expect(existsSync(join(records, 'svc/cargo-integration/suite/set/trace.json'))).toBe(true);
   });
 });
 
@@ -109,6 +109,7 @@ describe.concurrent('a mistake in a manifest', () => {
     ['a flow test that runs an unknown crate', 'clis/tool/Cargo.toml', 'uses = ["helper"]', 'uses = ["helpr"]', 'tool: [package.metadata.flow] uses names "helpr"'],
     ['groups written by hand', 'clis/tool/Cargo.toml', 'uses = ["helper"]', 'uses = ["helper"]\ngroups = { legacy = [] }', 'remove flow.groups and flow.shared'],
     ['an integration test that runs an unknown crate', 'clis/chain/Cargo.toml', '"svc"', '"svcs"', 'chain: [package.metadata.integration] uses names "svcs"'],
+    ['a package script that tests a crate', 'backend/svc/package.json', '"dev"', '"test:unit"', '`test:unit` runs cargo'],
     ['a test outside the modules', 'clis/tool/tests/flow/support/mod.rs', 'pub fn tool() {}', 'pub fn tool() {}\n#[tokio::test]\nasync fn unowned() {}', 'flow/support/mod.rs'],
   ])('Given %s, When the graph is loaded, Then it is refused by name', async ([_what, file, from, to, named], test) => {
     const workspace = sample(test);

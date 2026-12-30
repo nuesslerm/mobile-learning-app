@@ -1,12 +1,10 @@
 pub mod arch_rules;
 pub mod build_cache;
-pub mod cargo_inputs;
 pub mod core_purity;
 pub mod db_drift;
 pub mod hook_launcher;
 pub mod known;
 pub mod layout;
-pub mod graph_parity;
 pub mod library_paths;
 pub mod manifests;
 pub mod library_versions;

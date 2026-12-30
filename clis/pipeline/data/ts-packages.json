@@ -4,7 +4,6 @@
     "backend/leetcode-backend",
     "backend/remote-chat-agent",
     "backend/reporting-service",
-    "backend/service-kit",
     "clis/vnc-auth-capture",
     "libraries/browser-client",
     "libraries/hook-runtime",

@@ -21,3 +21,6 @@ tiny_http = "0.12"
 type = "rust-lib"
 noConsumerDeps = true
 io = true
+
+[package.metadata.flow]
+inputs = ["../../libraries/gesture/cases.json"]

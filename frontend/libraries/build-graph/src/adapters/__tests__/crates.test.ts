@@ -4,14 +4,14 @@ import { readersInRepository } from '../../testing/repository.ts';
 
 const graph = inject('repository');
 
-const SERVICES = ['@app/leetcode-auth-cookie-capture', '@app/leetcode-backend', '@app/remote-chat-agent', '@backend/reporting-service'];
+const SERVICES = ['leetcode-auth-cookie-capture-rs', 'leetcode-backend-rs', 'rca-service', 'reporting-service-rs'];
 const CRATES = ['agent-config-sync', 'cdp', 'cli-http', 'harness-flow', 'knowledge', 'rca-core', 'rca-ladder', 'wf', 'rca', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'pipeline', 'secrets', 'deploy', 'wf-tailnet'];
-const WATCHED = [...SERVICES, ...CRATES.map((name) => `crate-${name}`)];
+const WATCHED = [...SERVICES, ...CRATES];
 
-/** The watched crates (bare name) and services whose flow tests read the file. */
+/** The watched crates whose flow tests read the file. */
 function flowTestsReading(file: string): string[] {
-  const projects = readersInRepository(file).flatMap((id) => /^(.+?):(?:cargo-flow|test:flow)/.exec(id)?.[1] ?? []);
-  return [...new Set(projects)].filter((project) => WATCHED.includes(project)).map((project) => project.replace(/^crate-/, '')).sort();
+  const projects = readersInRepository(file).flatMap((id) => /^crate-(.+?):cargo-flow/.exec(id)?.[1] ?? []);
+  return [...new Set(projects)].filter((name) => WATCHED.includes(name)).sort();
 }
 
 const WF = ['deploy', 'wf'];
@@ -22,8 +22,8 @@ const BUILDS_HARNESS = ['harness-flow', 'wf-harness', 'wf-bench', 'pipeline', ..
 describe('which flow tests read a file', () => {
   it.each<[string, string, string[]]>([
     ['the bucket crate the publisher and the planner build on', 'clis/wf-bucket/src/infrastructure/cache_runs.rs', ['wf-bucket', ...BUILDS_HARNESS]],
-    ['a crate the CLIs build, and the agent service through its own dependencies', 'clis/http/src/lib.rs', ['@app/remote-chat-agent', 'cli-http', 'cdp', ...BUILDS_KIT]],
-    ['the kit every wf crate builds, and the executor the agent service runs', 'clis/wf-kit/src/infrastructure/args.rs', ['@app/remote-chat-agent', ...BUILDS_KIT]],
+    ['a crate the CLIs build, and the agent service through its own dependencies', 'clis/http/src/lib.rs', ['rca-service', 'cli-http', 'cdp', ...BUILDS_KIT]],
+    ['the kit every wf crate builds, and the executor the agent service runs', 'clis/wf-kit/src/infrastructure/args.rs', ['rca-service', ...BUILDS_KIT]],
     ['the crate that publishes updates', 'clis/deploy/src/infrastructure/ship_eas.rs', WF],
     ['the crate that reads VM logs', 'clis/deploy/src/infrastructure/vm_logs.rs', WF],
     ['the login crate and the desktop listener', 'clis/wf-login/src/infrastructure/vnc/engine.rs', ['wf-login', 'wf']],
@@ -41,11 +41,11 @@ describe('which flow tests read a file', () => {
     ['a library a CLI and a service take from the registry', 'libraries/rca-core/src/domain/opencode.rs', ['rca-core', 'rca-ladder']],
     ['doubles that flow tests share', 'clis/wf-testkit/src/testing/stubs.rs', BUILDS_KIT],
     ["one crate's flow test", 'clis/cdp/tests/flow.rs', ['cdp']],
-    ['the flow test of a crate inside a service', 'backend/leetcode-backend/service/tests/flow.rs', ['@app/leetcode-backend']],
+    ['the flow test of a crate inside a service', 'backend/leetcode-backend/service/tests/flow.rs', ['leetcode-backend-rs']],
     ['another workspace\'s lockfile, whole', 'libraries/Cargo.lock', []],
     ['the service-kit lockfile, whole', 'backend/Cargo.lock', []],
     ['a TypeScript library', 'tooling/browser-harness/src/core/contracts.ts', []],
-    ['the manifest of a service, which a check of the whole repository reads', 'backend/leetcode-backend/service/Cargo.toml', ['@app/leetcode-backend']],
+    ['the manifest of a service, which a check of the whole repository reads', 'backend/leetcode-backend/service/Cargo.toml', ['leetcode-backend-rs']],
     ['a doc', 'docs/plans/nx-cache/plan.md', []],
   ])('Given %s, When %s changes, Then exactly the flow tests that build or run it run again', (_what, file, expected) => {
     expect(flowTestsReading(file)).toEqual([...expected].sort());

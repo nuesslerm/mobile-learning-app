@@ -66,6 +66,7 @@ fn targets() -> Value {
         target("@lib/a:typecheck", "libraries/a", "typecheck", &[0]),
         target("@lib/a:test:unit", "libraries/a", "unit", &[0]),
         target("@lib/a:test:flow", "libraries/a", "flow", &[0]),
+        target("@cli/tool:lint", "clis/tool", "lint", &[1]),
         target("@cli/tool:typecheck", "clis/tool", "typecheck", &[0, 1]),
         target("@cli/tool:test:unit", "clis/tool", "unit", &[0, 1]),
         target("@lib/b:lint", "libraries/b", "lint", &[2]),
@@ -76,15 +77,6 @@ fn targets() -> Value {
 fn node_stub(node: &str) -> String {
     format!(
         "#!{node}\nconst fs = require('fs');\nfs.appendFileSync(process.env.STUB_DIR + '/calls.log', JSON.stringify({{ tool: 'node', args: process.argv.slice(2), cwd: process.cwd() }}) + '\\n');\nif (process.argv[2] === '--version') {{ console.log(process.env.STUB_NODE_VERSION || 'v24.13.1'); process.exit(0); }}\nif (process.argv.some((arg) => /(run|graph)\\.ts$/.test(arg))) process.exit(require('child_process').spawnSync(process.execPath, process.argv.slice(2), {{ stdio: 'inherit' }}).status);\n"
-    )
-}
-
-/// The workspace's `nx`: records the call (and the build cache it was given), answers a failure per `exits.json`, and otherwise
-/// does what Nx does for a task when `STUB_NX_HASH` is set (asks the cache server, stores `blob` on a miss) and prints two task
-/// headers and the closing line of a real Nx run with one of them replayed.
-fn nx_stub(node: &str) -> String {
-    format!(
-        "#!{node}\nconst fs = require('fs');\nconst dir = process.env.STUB_DIR;\nconst args = process.argv.slice(2);\nconst env = process.env;\nfs.appendFileSync(dir + '/calls.log', JSON.stringify({{ tool: 'nx', args, cwd: process.cwd(), cache: env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER || null, noProxy: env.NO_PROXY || null, skip: env.NX_SKIP_NX_CACHE || null }}) + '\\n');\nconst exits = JSON.parse(fs.readFileSync(dir + '/exits.json', 'utf8'));\nconst line = args.join(' ');\nconst hit = exits.find((e) => line.includes(e.match));\nif (hit) {{ process.stderr.write(hit.stderr || ''); process.exit(hit.code); }}\n(async () => {{\n  if (env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER && env.STUB_NX_HASH) {{\n    const url = env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER + '/v1/cache/' + env.STUB_NX_HASH + '-' + args[2].replace(/[^a-z]/g, '');\n    const headers = {{ Authorization: 'Bearer ' + env.NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN }};\n    if ((await fetch(url, {{ headers }})).status === 404) await fetch(url, {{ method: 'PUT', headers, body: 'blob' }});\n  }}\n  console.log('\\n> nx run a:lint  [local cache]\\n\\n> nx run a:typecheck\\n\\nNx read the output from the cache instead of running the command for 1 out of 2 tasks.');\n}})();\n"
     )
 }
 
@@ -136,7 +128,6 @@ impl Workspace {
         let node = node_path().expect("node on PATH").display().to_string();
         executable(&w.stub.path().join("bin/pnpm"), &pnpm_stub(&node));
         executable(&w.stub.path().join("bin/node"), &node_stub(&node));
-        executable(&w.stub.path().join("bin/nx"), &nx_stub(&node));
         executable(&w.stub.path().join("bin/wf"), &wf_stub(&node));
         executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo', compilerCache: process.env.SCCACHE_WEBDAV_ENDPOINT || null"));
         // The fixture owns its tool versions; the host's mise must not replace its doubles.
@@ -161,8 +152,7 @@ impl Workspace {
         full.extend_from_slice(args);
         let stub = self.stub.path().display().to_string();
         let node = self.stub.path().join("bin/node").display().to_string();
-        let nx = self.stub.path().join("bin/nx").display().to_string();
-        let mut opts = RunOpts::default().bin_dir(&self.stub.path().join("bin")).cwd(self.repo.path()).clean_env().env("STUB_DIR", &stub).env("WF_NODE", &node).env("WF_NX_BIN", &nx);
+        let mut opts = RunOpts::default().bin_dir(&self.stub.path().join("bin")).cwd(self.repo.path()).clean_env().env("STUB_DIR", &stub).env("WF_NODE", &node);
         for (key, value) in env {
             opts = opts.env(key, value);
         }
@@ -630,7 +620,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     let r = budget(&[]);
     assert_eq!((r.exit_code, r.stderr.as_str()), (0, ""));
     let out: Vec<&str> = r.stdout.trim().split('\n').collect();
-    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("cargo-task-npm-inputs", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
     assert_eq!(out.len(), expected.len());
     for (line, (name, value, limit, gated)) in out.iter().zip(expected) {
         assert!(measured("info", name, value, limit, gated).is_match(line), "{line}");

@@ -7,22 +7,22 @@ const graph = inject('sample');
 const KIT = 'crate-kit:cargo-flow';
 const HELPER = 'crate-helper:cargo-flow';
 const CHAIN = 'crate-chain:cargo-flow';
-const SVC = '@fx/svc:test:flow';
+const SVC = 'crate-svc:cargo-flow';
 const [ALPHA, BETA, MISC] = ['alpha', 'beta', 'misc'].map((module) => `crate-tool:cargo-flow-${module}`);
 const TOOL = [ALPHA, BETA, MISC];
 const HELPER_USERS = [HELPER, SVC, ...TOOL];
 
 const [NORTH, SOUTH] = ['north', 'south'].map((group) => `crate-chain:cargo-integration-${group}`);
 const CHAIN_INTEGRATION = ['crate-chain:cargo-integration', NORTH, SOUTH];
-const SVC_INTEGRATION = '@fx/svc:test:integration';
+const SVC_INTEGRATION = 'crate-svc:cargo-integration';
 const INTEGRATION = [SVC_INTEGRATION, ...CHAIN_INTEGRATION];
 
 const clippy = (...crates: string[]) => crates.map((name) => `crate-${name}:cargo-clippy`);
 const unit = (...crates: string[]) => crates.map((name) => `crate-${name}:cargo-unit`);
 
 const kinds = {
-  flow: /:(cargo-flow|test:flow)/,
-  integration: /:(cargo-integration|test:integration)/,
+  flow: /:cargo-flow/,
+  integration: /:cargo-integration/,
   check: /:cargo-(clippy|unit)$/,
 };
 const readers = (kind: keyof typeof kinds, file: string) => fileReaders(graph, file).filter((id) => kinds[kind].test(id)).sort();
@@ -55,6 +55,7 @@ describe('which flow tests of the sample read a file', () => {
     ["the service's source", 'backend/svc/rs/src/main.rs', [SVC]],
     ['a crate the service builds', 'backend/svc/core/src/lib.rs', [SVC]],
     ["the service's flow test", 'backend/svc/rs/tests/flow.rs', [SVC]],
+    ["the service's other test file", 'backend/svc/rs/tests/log_lines.rs', [SVC]],
     ['the fixtures it declares', 'backend/svc/tests/fixtures/session.json', [SVC]],
     ["the service workspace's cargo config", 'backend/svc/.cargo/config.toml', [SVC]],
     ["the service workspace's manifest", 'backend/svc/Cargo.toml', [SVC]],

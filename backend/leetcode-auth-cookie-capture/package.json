@@ -8,33 +8,7 @@
     "dev": "cargo run --release --locked -p leetcode-auth-cookie-capture-rs --manifest-path Cargo.toml",
     "capture:local": "CAPTURE_MODE=local cargo run --release --locked -p leetcode-auth-cookie-capture-rs --manifest-path Cargo.toml -- --once",
     "build": "cargo build --release --locked -p leetcode-auth-cookie-capture-rs --manifest-path Cargo.toml",
-    "test:flow": "cargo test --locked -p leetcode-auth-cookie-capture-rs --test flow --manifest-path Cargo.toml",
-    "test:integration": "cargo test --locked -p leetcode-auth-cookie-capture-rs --test integration --manifest-path Cargo.toml",
     "docker:up": "docker compose -f docker-compose.capture.yml up",
     "docker:down": "docker compose -f docker-compose.capture.yml down"
-  },
-  "nx": {
-    "targets": {
-      "test:flow": {
-        "inputs": [
-          "default",
-          "^production",
-          "^native",
-          {
-            "externalDependencies": []
-          }
-        ]
-      },
-      "test:integration": {
-        "inputs": [
-          "default",
-          "^production",
-          "^native",
-          {
-            "externalDependencies": []
-          }
-        ]
-      }
-    }
   }
 }
