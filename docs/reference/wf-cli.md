@@ -2406,7 +2406,9 @@ Options:
                      (one file per binding, bigint is z.number(), a stale,
                      missing or orphaned one fails); --write regenerates them;
                      --bindings also re-exports the bindings from the Rust types
-                     (cargo test) and fails when bindings/ differs
+                     (cargo test) and fails when bindings/ differs.
+                     SQL that names a table of such a package fails anywhere
+                     else but in a test
   --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
                      stale release build) instead of ${CARGO_TARGET_DIR:-clis/
                      target}/debug/wf-lazy: a bare `wf` command or `command -v
@@ -3037,63 +3039,6 @@ Options:
   --phase <start|end>  where in the run the reading is taken (default start)
   --run <id>           the run the row belongs to (default GITHUB_RUN_ID)
   -h, --help           display help for command
-```
-
-</details>
-
-### `wf ci graph`
-
-The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
-
-Usage: `wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]`
-
-Examples:
-
-```sh
-wf ci graph ci-hosted-mobile-core.yml --format mermaid
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
-                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>] [--setup <s>]]
-       wf ci graph --diff <before.json> <after.json>
-
-The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
-(`uses: ./.github/workflows/x.yml`) is replaced by its own jobs, named `<caller> / <job>`, and the caller's `with:` inputs
-are put into the callee's `if:` conditions: a job that is false for them (a `stages: core` run of the shared pipeline) is
-dropped and its dependencies joined to its dependents; a condition that needs run state (`needs.*`, `github.*`, `vars.*`)
-stays. Without a workflow name it reads every `ci-hosted-*.yml`.
-
-Prints one JSON line {ok, graphs: [{workflow, nodes, edges, metrics}]}: a node is {id, name, workflow, steps, matrix,
-reusable, runs_on, active}, an edge [from, to], and the metrics {jobs, steps, matrix_jobs, edges, depth, max_width,
-critical_path} (depth and the critical path count jobs, not time). `--format mermaid` prints one `flowchart LR` per workflow, `--format html` one self-contained dark page with a layered
-drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
-{ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
-
-`--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
-optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
-(default 20), longest remaining chain first, with the job costs read from the shared CI database (or --costs):
-expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
-runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
-costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
-not list had no green run and costs 0; it is named under `uncosted`. metrics.layout is what the layout function (shards cut
-to what pays for --setup seconds of runner setup, chain links run in one runner) would make of the graph: {setup_s, jobs_before,
-jobs_after, makespan_before_s, makespan_after_s}.
-
-Options:
-  --format <json|mermaid|html>  the output (default json)
-  --diff                   compare two saved outputs (two files)
-  --merge                  one graph of all the workflows
-  --simulate               add the predicted run time and runner time
-  --cold                   with --simulate: cost a job by its cache-miss p75
-  --costs <file>           a cost table file instead of the CI database
-  --cap <n>                concurrent runner slots (default 20)
-  --setup <s>              seconds of setup a runner pays before its work (default 30)
-  --dir <path>             the workflows directory (default .github/workflows)
-  --keep-inactive          keep the jobs that are false for their inputs
-  -h, --help               display help for command
 ```
 
 </details>

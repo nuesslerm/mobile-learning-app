@@ -1417,7 +1417,6 @@ pub fn run(args: &[String]) -> Option<i32> {
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
-        "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
         _ => {}
     }
     if verb != "comment" {

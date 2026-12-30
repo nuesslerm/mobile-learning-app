@@ -30,11 +30,6 @@ fn working(db_file: &Option<String>) -> Result<Working, String> {
     }
 }
 
-/// The rows a read-only statement returns from a working copy of the shared database.
-pub(crate) fn rows(statement: &str) -> Result<Vec<Value>, String> {
-    working(&None).and_then(|work| ci_db::query_file(&work.path, statement))
-}
-
 /// The commit message of a merge: what it merged, then each table's row change and the runs it covers.
 fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTreeMap<String, u64>, after: &std::collections::BTreeMap<String, u64>) -> String {
     let changes: Vec<String> = after.iter().filter_map(|(table, n)| {

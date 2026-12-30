@@ -20,8 +20,6 @@ mod ci_comment;
 mod ci_report;
 #[path = "flow/ci_timings.rs"]
 mod ci_timings;
-#[path = "flow/ci_graph.rs"]
-mod ci_graph;
 #[path = "flow/ci_units.rs"]
 mod ci_units;
 #[path = "flow/ci_parallelism.rs"]

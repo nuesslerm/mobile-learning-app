@@ -46,7 +46,9 @@ Options:
                      (one file per binding, bigint is z.number(), a stale,
                      missing or orphaned one fails); --write regenerates them;
                      --bindings also re-exports the bindings from the Rust types
-                     (cargo test) and fails when bindings/ differs
+                     (cargo test) and fails when bindings/ differs.
+                     SQL that names a table of such a package fails anywhere
+                     else but in a test
   --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
                      stale release build) instead of ${CARGO_TARGET_DIR:-clis/
                      target}/debug/wf-lazy: a bare `wf` command or `command -v

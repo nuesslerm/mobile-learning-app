@@ -70,6 +70,41 @@ describe('given the committed deny list', () => {
   });
 
   it.each([
+    'pnpm exec nx run crate-wf:cargo-flow',
+    'nx run-many -t test',
+    'cd clis && cargo test -q -p pipeline --test flow',
+    'cargo test --manifest-path clis/Cargo.toml -p t3-serve -- --test-threads=2',
+    'rtk cargo test --workspace',
+    'cargo +nightly build --release -p wf',
+    'cargo clippy --all-targets -- -D warnings',
+    'cd frontend/libraries/build-graph && ../../../node_modules/.bin/vitest run -c vitest.flow.config.ts',
+    'npx vitest',
+    'pnpm --filter @lib/skin exec tsc --noEmit',
+    'oxlint -c ../.oxlintrc.json --deny-warnings .',
+    'pnpm run typecheck',
+    'pnpm --filter mla-tamagui test:unit',
+  ])('when %j runs a whole suite, build or check, then the reason sends the agent to wf run', (command) => {
+    expect(verdict(command) ?? '').toContain('wf run <package>');
+  });
+
+  it.each([
+    'cargo test -p pipeline --test flow check::a_push_is_refused',
+    'cargo test -p host --test real_codex_session -- --ignored --nocapture',
+    'cargo test -p wf-run -- select::given_a_commit',
+    'cargo update -p ci-store',
+    'cargo --version',
+    'vitest run src/a.test.ts',
+    'npx vitest run -t "replays"',
+    'oxlint --fix src',
+    'tsc --version',
+    'pnpm add -D vitest',
+    'pnpm run sync:agent-config',
+    'wf run --changed',
+  ])('when %j is a single test or no build at all, then it is allowed', (command) => {
+    expect(verdict(command)).toBeNull();
+  });
+
+  it.each([
     ['adb devices', 'wf android'],
     ['emulator -avd x', 'wf android start-device'],
     ['xcodebuild test', 'wf test prepare-ios'],
