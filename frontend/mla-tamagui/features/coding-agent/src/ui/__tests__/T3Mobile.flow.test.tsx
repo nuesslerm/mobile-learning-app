@@ -469,6 +469,18 @@ describe('Orca chat with the T3 transport', () => {
     expect(lookup).toHaveBeenCalledWith(pair, 'thread-42', 'repo::/fixture', expect.anything());
   });
 
+  it('Given a published reader chat, when opening it, then only the visible approach becomes the capture destination', async () => {
+    const select = vi.fn(async (_id: string) => {});
+    const port: T3MobilePort = backend(select);
+    port.sessionContext = async () => ({
+      workspace: 'Mobile checkout',
+      sessions: [{ ...thread, reader: true }, { id: 'thread-43', title: 'Optimized', reader: true }],
+    });
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+    await waitFor(() => expect(select).toHaveBeenCalledWith('thread-42'));
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
   it('Given a detached checkout, when its details arrive, then the connection label stays visible and its directory opens', async () => {
     const port = backend();
     port.threadCheckout = async () => ({ id: 'repo::/detached', name: 'Detached worktree', branch: null, directory: '/repo/detached', main: false });

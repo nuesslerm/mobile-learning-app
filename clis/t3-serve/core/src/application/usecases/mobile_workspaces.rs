@@ -393,6 +393,7 @@ impl Service {
         let threads = listed["threads"]
             .as_array()
             .ok_or_else(|| Refusal::bare(502))?;
+        self.engine().reader_sessions(row, threads).map_err(|error| upstream(AgentError::Failed(error)))?;
         let sessions = self.engine().read(|state| {
             threads
                 .iter()
@@ -409,7 +410,8 @@ impl Service {
                     {
                         return None;
                     }
-                    Some(json!({"id": id, "title": shell.get("title")?}))
+                    let title = if t["reader"].is_object() { &t["title"] } else { shell.get("title")? };
+                    Some(json!({"id":id, "title":title}))
                 })
                 .collect::<Vec<_>>()
         });

@@ -61,7 +61,7 @@ export function createT3MobileApi(): T3MobilePort {
       });
       return z.object({
         workspace: z.string().nullable(),
-        sessions: z.array(z.object({ id: z.string(), title: z.string(), needsProjection: z.boolean().optional() })),
+        sessions: z.array(z.object({ id: z.string(), title: z.string(), needsProjection: z.boolean().optional(), reader: z.boolean().optional() })),
       }).parse(result);
     },
     async workspacePreferences(pair, signal) {

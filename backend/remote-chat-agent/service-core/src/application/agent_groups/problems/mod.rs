@@ -343,6 +343,15 @@ impl Group for ChatThreads {
         self.0.methods()
     }
     async fn handle(&self, call: Call<'_>) -> Response {
+        if call.method == agent_api_agent::THREAD_LIST {
+            let mut response = self.0.handle(call).await;
+            if let Response::Result { result, .. } = &mut response {
+                if let Some(rows) = result["threads"].as_array_mut() {
+                    mobile::decorate(&self.1.lock(), rows, "id");
+                }
+            }
+            return response;
+        }
         if call.method == TURN_START {
             let p = match StartParams::parse(call.params) {
                 Ok(p) => p,
@@ -400,7 +409,16 @@ impl Group for ChatLifecycle {
         self.0.methods()
     }
     async fn handle(&self, call: Call<'_>) -> Response {
-        use agent_api_agent::lifecycle::{THREAD_ARCHIVE, THREAD_DELETE};
+        use agent_api_agent::lifecycle::{THREAD_ARCHIVE, THREAD_DELETE, THREAD_SEARCH};
+        if call.method == THREAD_SEARCH {
+            let mut response = self.0.handle(call).await;
+            if let Response::Result { result, .. } = &mut response {
+                if let Some(matches) = result["matches"].as_array_mut() {
+                    mobile::decorate(&self.1.lock(), matches, "thread");
+                }
+            }
+            return response;
+        }
         if call.method != THREAD_ARCHIVE && call.method != THREAD_DELETE {
             return self.0.handle(call).await;
         }

@@ -14,6 +14,7 @@ struct Tab {
     agent: Option<String>,
     selection: Value,
     needs_projection: bool,
+    reader_answer: Option<String>,
 }
 
 struct Context {
@@ -83,6 +84,7 @@ impl Service {
                     id: id.into(),
                     title: title.into(),
                     needs_projection: shell.is_none(),
+                    reader_answer: row["reader"]["answer"].as_str().map(str::to_owned),
                     agent: native
                         .and_then(|t| t["agent"].as_str())
                         .or_else(|| row["driver"].as_str())
@@ -143,6 +145,9 @@ impl Service {
                 if let Some(agent) = tab.agent {
                     item["agent"] = json!(agent);
                 }
+                if tab.reader_answer.is_some() {
+                    item["reader"] = json!(true);
+                }
                 if tab.needs_projection {
                     item["needsProjection"] = json!(true);
                 }
@@ -168,6 +173,9 @@ impl Service {
         self.engine()
             .open_mobile_tab(thread, target, &selected.title, selected.selection)
             .map_err(|m| QueryFailure::Error(wire::host_error(&m)))?;
+        if let Some(answer) = selected.reader_answer {
+            self.agent().run(&Op::SelectProblem { answer }).map_err(upstream)?;
+        }
         Ok(json!({"threadId":target}))
     }
 }

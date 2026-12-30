@@ -151,6 +151,37 @@ impl Engine {
         Ok(Dispatched { sequence, row: project_row(inner), effect: decision.effect, replayed: false })
     }
 
+    pub(super) fn reader_sessions(&self, checkout: &Value, rows: &[Value]) -> Result<(), String> {
+        let mut inner = self.lock();
+        let mut project = None;
+        for row in rows.iter().filter(|r| r["reader"].is_object() && r["workspace"] == checkout["workspace"]) {
+            let id = row["id"].as_str().ok_or("Missing reader thread id.")?;
+            if inner.state.threads.contains_key(id) || inner.state.deleted.contains_key(id) {
+                continue;
+            }
+            if project.is_none() {
+                let root = checkout["path"].as_str().ok_or("Missing workspace path.")?;
+                project = inner.state.projects.iter().find(|(key, p)| inner.state.active_project(key)
+                    && p.get("workspaceRoot").and_then(Value::as_str) == Some(root)).map(|(key, _)| key.clone());
+                if project.is_none() {
+                    let key = uuid(self.ids.as_ref());
+                    let body = json!({"type":"project.create", "commandId":uuid(self.ids.as_ref()), "projectId":key,
+                        "title":checkout["workspace"], "workspaceRoot":root});
+                    self.run(&mut inner, Family::Project, Command::parse(&body, Family::Project)?)
+                        .map_err(super::projects::failure_text)?;
+                    project = Some(key);
+                }
+            }
+            let body = json!({"type":"thread.create", "commandId":uuid(self.ids.as_ref()), "threadId":id, "projectId":project,
+                "title":row["title"], "modelSelection":{"instanceId":row["driver"],"model":row["model"]},
+                "createdBy":"user", "creationSource":"mobile", "runtimeMode":"approval-required", "interactionMode":"default",
+                "branch":checkout["branch"], "worktreePath":checkout["path"]});
+            self.run(&mut inner, Family::Thread, Command::parse(&body, Family::Thread)?)
+                .map_err(super::projects::failure_text)?;
+        }
+        Ok(())
+    }
+
     /// Projects a pre-existing RCA chat once, without creating a second agent thread or reopening a removed T3 row.
     pub(super) fn open_mobile_tab(&self, source: &str, target: &str, title: &str, selection: Value) -> Result<(), String> {
         let mut inner = self.lock();
