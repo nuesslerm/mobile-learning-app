@@ -10,7 +10,7 @@ Send a Word Ladder II screenshot from a desktop to a chosen problem and path. Wa
 
 - Give the reader typed operations that reuse RCA authentication, attachments, model execution and events. Every problem must be available as a persistent discussion in ordinary RCA chat.
 - Accept captures from multiple clients from the first release. Bind each submission to its intended context before processing. A later selection change cannot redirect it.
-- Keep processing through disconnection. Persist results, replay missed updates and support explicit cancellation. Cache material on the phone for immediate and offline reading.
+- Keep processing through disconnection. Persist results and replay missed updates. The reader never cancels generation. Cache material on the phone for immediate and offline reading.
 - Run applicable optimizations alongside the base answer. Publish the base first. Measure elapsed time from capture acceptance to inferred task, first usable code, first usable explanation and each available optimization separately.
 
 ## Threads in regular chat
@@ -28,7 +28,15 @@ If Original later gets its own Q2, none of these nested threads inherit it. Open
 
 RCA's [thread.fork](../../../libraries/agent-api/agent-api-agent/src/domain/lifecycle/params.rs) includes the selected completed turn. That suits a conversation fork. For an optimization, preserve the prefix before the answer and reuse the question with a different solution. Test Q1 explicitly because it has no preceding turn.
 
-Archive a problem by default. Support explicit permanent deletion. Reflect either action in both surfaces.
+Archive a problem by default. Retain the original screenshots for the life of the problem, including while archived. Explicit permanent deletion removes the problem and its captures. Prevent late results from restoring deleted material. Reflect either action in both surfaces.
+
+Start the RCA-backed reader with fresh history. Leave legacy local records untouched. Do not import them or build a compatibility reader.
+
+## Work after the reader leaves
+
+Switching paths or problems, closing the reader and disconnecting only affect what the client follows. Offer no reader cancellation action. RCA lets work finish in the background or expire under service limits. Superseded output cannot replace a newer revision. Independent workers in experiment B can still finish. If RCA interrupts work before a new branch has a successful answer, keep that empty branch out of History. Preserve completed answers and unrelated work.
+
+Test by starting a question, switching problems, disconnecting and returning. Verify the answer remains on its original path. Repeat with a service interruption and with permanent deletion before a late result arrives.
 
 ## Shared answers and capture destination
 
@@ -56,7 +64,21 @@ Start the base answer and applicable optimizations concurrently. Give the base a
 
 Use the evidence revision to reject late output separately for each approach. A slower approach can retain its previous answer while updating. Do not mark it current against evidence it has yet to process. Verify with two rapid corrections, a selection change between captures and reversed completion order. Revising an existing approach preserves its thread and the question's read state.
 
-The [reader rule for follow-ups](../landscape-reader/spec.md#analysis-and-follow-ups) avoids generating a fresh set of forks from an optimized answer. Refreshing existing approaches does not create another set. Whether to create an absent higher level for a distinct new question from an optimized answer remains open.
+For a [follow-up](../landscape-reader/spec.md#analysis-and-follow-ups), start at the selected level and include any meaningful higher approach even if that thread does not yet exist. Use at most three levels. If only two distinct approaches exist, show two. Never invent an extra approach to fill a slot.
+
+## What runs in parallel
+
+The parts of a solution can be streamed and repaired separately. A single model request can produce several parts. Schedule independent work concurrently within available capacity, then start dependent work as its inputs arrive.
+
+| Available input | Work that can start |
+| --- | --- |
+| First screenshot | Extract evidence and start the best provisional answer. Continue reconciling later evidence. |
+| Tentative task and approach | Draft code, direct explanation and worked example alongside other approaches. Prioritize the selected language. |
+| A code step with stable identifiers | Attach comments and Focus references. Check ranges when the step is complete. Translate the step to the other language when scheduled. |
+| A worked trace | Derive the table or diagram. Check it once complete. |
+| Assembled solution | Check syntax, walkthrough and complexity against the implementation. Repair failed parts independently where possible. |
+
+Record start, first delta and finish times per approach and part. Verify that a slow diagram or optimization cannot block the first usable code. If code changes during a repair, invalidate checks tied to the old version.
 
 ## Validation and repair
 
@@ -71,7 +93,7 @@ Stream provisional text immediately. Check each part once enough of it has arriv
 
 The [current reader parser](../../../frontend/mla-tamagui/features/reader/domain/response.ts) already checks structural references. These checks cannot prove correctness or complexity. Distinguish a failed check from an unknown result. Do not execute arbitrary captured code. For benchmarks use known examples with independently established expected answers.
 
-Prefer deterministic fixes when unambiguous. Otherwise provide the failing part, diagnostic and relevant context to a repair request. Proposed limit is one automatic attempt per failed part per evidence revision, then expose retry. A repaired algorithm can invalidate pseudocode, Focus, examples, explanation and costs. Recheck those dependencies and replace only stale parts. A newer capture supersedes an older repair.
+Prefer deterministic fixes when unambiguous. Otherwise provide the failing part, diagnostic and relevant context to a repair request. Allow one automatic repair attempt per failed part per evidence revision. Preserve usable content and offer manual retry if it fails. New evidence permits a fresh attempt. A repaired algorithm can invalidate pseudocode, Focus, examples, explanation and costs. Recheck those dependencies and replace only stale parts. A newer capture supersedes an older repair.
 
 ## Model selection and performance
 
@@ -120,7 +142,7 @@ Keep the latest available revision separate from the revision a client is readin
 
 ### Stream contract
 
-Use the authenticated RCA WebSocket for both clients. The [thread API](../../../libraries/agent-api/agent-api-agent/src/lib.rs) already provides subscription and replay by thread. The [OpenCode adapter](../../../backend/remote-chat-agent/cli-driver/src/domain/opencode.rs) receives incremental text. The reader currently waits for the final `runs.ask` result. Add problem operations for create, capture, get, subscribe, fork, cancel and retry. Problem subscriptions must include child threads.
+Use the authenticated RCA WebSocket for both clients. The [thread API](../../../libraries/agent-api/agent-api-agent/src/lib.rs) already provides subscription and replay by thread. The [OpenCode adapter](../../../backend/remote-chat-agent/cli-driver/src/domain/opencode.rs) receives incremental text. The reader currently waits for the final `runs.ask` result. Add problem operations for create, capture, get, subscribe, fork and retry. Problem subscriptions must include child threads.
 
 Forward text as it arrives, including the first few characters of a task, code block, direct answer, example, takeaway, walkthrough or complexity analysis. Each frame must be parseable independently even while the content is incomplete. Never buffer a whole answer, function or JSON document before displaying its first text. Keep generation internals out of the stream.
 
@@ -160,4 +182,4 @@ Start with one synthetic capture and one chat follow-up. Close the submitting cl
 ## Open decisions
 
 - Define which interactions change the shared destination and how concurrent inputs from different devices are ordered.
-- Set repair limits, cancellation scope, retention and migration of existing local history.
+- Define how long background work can run and what happens to a capture taken while disconnected.

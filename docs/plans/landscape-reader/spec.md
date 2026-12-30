@@ -46,7 +46,7 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 - Treat questions from screenshots, audio and RCA chat identically. Associate each with the problem, solution version and relevant algorithm steps at the time of asking. Opening an answer restores the context in which the learner asked, even if they have since changed views.
 - Generate the content once. The reader and regular RCA chat each present it in their own layout, including the problem, code, complexity analysis, questions, answers, changes and traces.
 - Extract the visible inputs, expected output and constraints. For a new problem, show the naive solution first. RCA works on the base answer and applicable standard and advanced optimizations concurrently. Publish the base first even if another result finishes earlier. Never hold it back for an optimization.
-- Repeat this for each distinct follow-up in the capture context. Keep the requested behavior the same across approaches. If the learner asks from an optimized version, continue from that version without generating another automatic set of optimization forks. Offer up to three meaningful approaches in total. Skip equivalent alternatives and explain what work each improvement saves.
+- Repeat this for each distinct follow-up in the capture context. Keep the requested behavior the same across approaches. Start at the selected approach and generate any meaningful higher levels concurrently. Each additional screenshot updates that level and all applicable higher levels with equal priority. Leave lower levels unchanged. Offer up to three meaningful approaches in total. Skip equivalent alternatives and explain what work each improvement saves.
 - Provide plain Python 3 and structured pseudocode for each solution. Defer typed Python. Give each solution its own time and space complexity analysis in Big O and explain the contributing operations.
 
 ### Numbering questions on a path
@@ -126,7 +126,7 @@ An explanatory answer can attach comments to those operations without changing t
 - A new answer from a screenshot, audio or RCA chat increments the unread count once. Opening its base answer or any optimization marks that question read. Opening History, previewing a problem, inspecting Sources or jumping with the map leaves the other answers unread. Reopening a question never clears a different one.
 - An arrival updates the path total once without moving the selection, either scroll position or an open menu. Evidence alone, partial renders, optimizations, duplicate delivery, failed work and retries of a published result add no question or notification.
 - **Sources** opens the selected answer’s evidence in the explanation pane. Show the relevant screenshot excerpts with the question each informed. Keep the originals in RCA. Return to the same entry and scroll positions. Keep capture counts here, off the navigation controls.
-- **New question** branches from the selected turn, even at the end of a path. Inherit context through that turn and publish the fork on its first successful answer. Preserve later answers on the original path. Keep failed, pending and cancelled work out of the sequence. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
+- **New question** branches from the selected turn, even at the end of a path. Inherit context through that turn and publish the fork on its first successful answer. Preserve later answers on the original path. The reader never cancels generation. Keep failed, pending and interrupted work out of the sequence. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
 
 ### One reader for every problem
 
@@ -227,7 +227,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | An optimized Friendship answer and a Word Ladder follow-up | Inspect each at 844 × 390 pt | Both start with the question, answer, example and takeaway in that order. No heading precedes the question. The decisive merge or both paths are visible above the controls |
 | The base answer at 1/1 | Two improvements arrive before the first follow-up | Each is reachable through History at 1/1. The follow-up changes the selected base path to 1/2 |
 | An optimization completes before its base | Deliver the base, then the remaining improvement | The base appears first. No optimization changes the selection or increments the total |
-| An already optimized answer | Ask a follow-up | Continue from that implementation without another automatic set of forks |
+| An already optimized answer | Ask a follow-up | Continue from that implementation and offer a higher level only if it adds a distinct improvement |
 | The naive entry | Open Explanation | The problem, rules and expected output precede the approach. Full code is visible and there is no Focus button |
 | Entry 2 in Focus | Go back to 1, then forward to 2 | Entry 1 shows all code. Entry 2 resumes Focus |
 | An optimized entry | Open Code options, switch to pseudocode and tap outside | The picker returns to Code options. Only the language changes. The toolbar returns opaque and the entry stays selected |
@@ -255,7 +255,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | The count answer at 2/3 | Open its optimization and then the original question through History | The optimization occupies position 2. Original still has three questions |
 | A fork with a nested fork | Open History from the nested question | One tree reveals its ancestors and direct alternatives, with a single check on the selection |
 | A selected answer with no alternatives | Start a new question and let it succeed | Only the branch point gains a fork icon. The parent total stays unchanged |
-| A later answer exists | Ask from an earlier turn and cancel | No empty fork appears and the later answer is still reachable |
+| A later answer exists | Ask from an earlier turn and interrupt generation at the service | No empty fork appears and the later answer is still reachable |
 | Word Ladder at 2, LRU Cache unseen | Choose LRU Cache, advance to 3, expand Word Ladder and tap its title, then reopen LRU Cache | Explanation stays open at 1, 2 and 3 on the respective switches |
 | A saved fork | Open Sudoku, preview Word Ladder II, then dismiss | Sudoku remains selected throughout. Word Ladder II starts collapsed next time |
 | History scrolled to the bottom | Reach the last row, then tap × | The row scrolls clear of the floating button. Close occupies the exact Minimize position and restores both panes |
@@ -265,7 +265,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A screenshot with new constraints and a code change | Receive the same capture twice | One answer covers both changes without asking for clarification |
 | Word Search II statement, overlapping example and constraints | Upload out of order, then repeat one | One problem includes all three sections once. No follow-up is invented |
 | A cropped screenshot | Open its answer | The answer qualifies uncertain conclusions. RCA retains the source |
-| A question with later answers on Original | Branch from that question, first cancelling and then succeeding | Only success creates a branch. Both RCA and History retain the original answers and the new continuation |
+| A question with later answers on Original | Branch from that question, first with a service interruption and then successfully | Only success creates a branch. Both RCA and History retain the original answers and the new continuation |
 | A question asked about Python before switching solutions | Open its answer | The answer refers to the solution version and steps at the time of asking |
 
 On a propped-up iPhone, count presses from idle, check reach and contrast, and record menu opening and dismissal. Compare native motion with Apple Notes [view choices](https://mobbin.com/flows/818e7fc8-d1ce-4a4d-a255-5c5e6639b825?tab=screens) and [recent notes](https://mobbin.com/flows/202f37ab-e3b4-4351-955f-e6a1f4bce6b8?tab=screens).
