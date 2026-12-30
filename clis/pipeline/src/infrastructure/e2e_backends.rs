@@ -18,8 +18,8 @@ const STOP_WAIT: Duration = Duration::from_secs(5);
 /// How a backend's program is found and started.
 #[derive(PartialEq)]
 enum Kind {
-    /// A crate `cargo build` makes.
-    Cargo,
+    /// A service of ours.
+    Service,
     /// `rca-exec serve`, attached to the rca-service started before it: the executor that runs `opencode` for rca-service's model calls. It listens
     /// on nothing; it says `attached` when the service has accepted it.
     Exec,
@@ -30,12 +30,12 @@ enum Kind {
     Desktop,
 }
 
-/// A backend: where its crate is, which binary it makes, the variable that names a prebuilt one, and how it is asked if it is up.
+/// A backend: the target that builds it, the program that starts it, the variable that names a prebuilt one, and how it is asked if it is up.
 struct Def {
     name: &'static str,
     kind: Kind,
-    manifest: &'static str,
-    package: &'static str,
+    target: &'static str,
+    program: &'static str,
     bin_env: &'static str,
     port_flag: &'static str,
     health: &'static str,
@@ -45,17 +45,19 @@ struct Def {
 
 // the order is the start order: rca-service reads the url of stt, and rca-exec attaches to rca-service
 const DEFS: [Def; 5] = [
-    Def { name: "stt", kind: Kind::Stt, manifest: "", package: "stt", bin_env: "STT_SERVER", port_flag: "stt-port", health: "/health", default: false },
-    Def { name: "rca-service", kind: Kind::Cargo, manifest: "backend/remote-chat-agent/Cargo.toml", package: "rca-service", bin_env: "RCA_SERVICE_BIN", port_flag: "rca-port", health: "/health", default: true },
-    Def { name: "rca-exec", kind: Kind::Exec, manifest: "clis/Cargo.toml", package: "rca-exec", bin_env: "RCA_EXEC_BIN", port_flag: "", health: "", default: false },
-    Def { name: "leetcode-backend", kind: Kind::Cargo, manifest: "backend/leetcode-backend/Cargo.toml", package: "leetcode-backend-rs", bin_env: "LEETCODE_BACKEND_BIN", port_flag: "leetcode-port", health: "/health", default: true },
-    Def { name: "agent-desktop", kind: Kind::Desktop, manifest: "clis/Cargo.toml", package: "t3-serve", bin_env: "AGENT_DESKTOP_BIN", port_flag: "", health: "/.well-known/t3/environment", default: false },
+    Def { name: "stt", kind: Kind::Stt, target: "", program: "stt", bin_env: "STT_SERVER", port_flag: "stt-port", health: "/health", default: false },
+    Def { name: "rca-service", kind: Kind::Service, target: "crate-rca-service:cargo-build-native", program: "rca-service", bin_env: "RCA_SERVICE_BIN", port_flag: "rca-port", health: "/health", default: true },
+    Def { name: "rca-exec", kind: Kind::Exec, target: "crate-rca-exec:cargo-build-native", program: "rca-exec", bin_env: "RCA_EXEC_BIN", port_flag: "", health: "", default: false },
+    Def { name: "leetcode-backend", kind: Kind::Service, target: "@app/leetcode-backend:cargo-build-native", program: "leetcode-backend-rs", bin_env: "LEETCODE_BACKEND_BIN", port_flag: "leetcode-port", health: "/health", default: true },
+    Def { name: "agent-desktop", kind: Kind::Desktop, target: "crate-t3-serve:cargo-build-native", program: "chain", bin_env: "AGENT_DESKTOP_BIN", port_flag: "", health: "/.well-known/t3/environment", default: false },
 ];
 
 /// What the scripted Claude of `agent-desktop` answers every message with (`e2e/rca-native.lua` waits for it).
 const DESKTOP_REPLY: &str = "Hello from the scripted agent";
-/// The desktop's first start builds the programs of its chain that no variable names.
-const DESKTOP_BUILD_WAIT: Duration = Duration::from_secs(900);
+/// Where the targets leave the programs.
+const BUILT: &str = ".agents/tmp/native-bins";
+/// What the desktop's chain starts, by the variable that names it; its own target and those of the two services build them.
+const DESKTOP_PROGRAMS: [(&str, &str); 3] = [("T3_SERVE_BIN", "t3-serve"), ("RCA_SERVICE_BIN", "rca-service"), ("RCA_EXEC_BIN", "rca-exec")];
 /// The workspace rca-service's asks run at, and the one `rca-exec` attaches as.
 const EXEC_WORKSPACE: &str = "e2e";
 
@@ -90,8 +92,14 @@ fn up(p: &wf_kit::args::Parsed, dir: &Path) -> i32 {
     if let Err(e) = std::fs::create_dir_all(dir) {
         return fail(format!("{}: {e}", dir.display()), "pass --dir <writable dir>");
     }
+    let defs: Vec<&Def> = DEFS.iter().filter(|d| wanted.contains(&d.name)).collect();
+    if !p.flag("no-build") {
+        if let Err(error) = build(&defs) {
+            return fail(error, "wf run <the target named above>");
+        }
+    }
     let mut started: Vec<Value> = Vec::new();
-    for def in DEFS.iter().filter(|d| wanted.contains(&d.name)) {
+    for def in defs {
         match start_one(def, p, dir, wait, &started) {
             Ok(entry) => started.push(entry),
             Err(error) => {
@@ -110,9 +118,9 @@ fn up(p: &wf_kit::args::Parsed, dir: &Path) -> i32 {
 }
 
 fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, peers: &[Value]) -> Result<Value, String> {
-    let bin = binary(def, p.flag("no-build"))?;
+    let bin = binary(def)?;
     if def.kind == Kind::Desktop {
-        return start_desktop(def, &bin, dir, wait.max(DESKTOP_BUILD_WAIT), peers);
+        return start_desktop(def, &bin, dir, wait);
     }
     if def.kind == Kind::Exec {
         return start_exec(def, &bin, dir, wait, peers);
@@ -127,7 +135,7 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     let log = dir.join(format!("{}.log", def.name));
     let log_file = std::fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
     let mut command = match def.kind {
-        Kind::Cargo => Command::new(&bin),
+        Kind::Service => Command::new(&bin),
         Kind::Stt => {
             let mut c = Command::new(std::env::var_os("STT_PYTHON").filter(|v| !v.is_empty()).unwrap_or_else(|| "python3".into()));
             c.arg(&bin);
@@ -164,32 +172,17 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     }))
 }
 
-/// A program of the chain that sits beside this `wf` (CI installs `t3-serve` and `rca-exec` there), unless its variable already names one.
-fn beside_wf(var: &str, program: &str) -> Option<(String, String)> {
-    if std::env::var_os(var).is_some_and(|v| !v.is_empty()) {
-        return None;
-    }
-    let found = std::env::current_exe().ok()?.parent()?.join(program);
-    found.is_file().then(|| (var.to_string(), found.display().to_string()))
-}
-
-/// Starts the desktop and waits for the line it says when it listens. It keeps the caller's environment: the chain builds what no variable names,
-/// and takes the rca service this run already built.
-fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Value]) -> Result<Value, String> {
+/// Starts the desktop and waits for the line it says when it listens. It keeps the caller's environment.
+fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration) -> Result<Value, String> {
     let log = dir.join(format!("{}.log", def.name));
     let said = dir.join(format!("{}.json", def.name));
     let open = |path: &Path| std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()));
     let mut command = Command::new(bin);
     command.args(["--claude-says", DESKTOP_REPLY, "--stay"]);
-    // the server is the one built with the chain (a runner may hold `wf` alone); the executor is taken from beside `wf` where it is
-    if std::env::var_os("T3_SERVE_BIN").is_none_or(|v| v.is_empty()) {
-        if let Some(server) = bin.parent().and_then(Path::parent).map(|debug| debug.join("t3-serve")).filter(|p| p.is_file()) {
-            command.env("T3_SERVE_BIN", server);
+    for (var, program) in DESKTOP_PROGRAMS {
+        if named(var).is_none() {
+            command.env(var, built(program));
         }
-    }
-    command.envs(beside_wf("RCA_EXEC_BIN", "rca-exec"));
-    if let Some(service) = peers.iter().find(|p| p["name"] == "rca-service").and_then(|p| p["bin"].as_str()) {
-        command.env("RCA_SERVICE_BIN", service);
     }
     command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
     let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
@@ -319,48 +312,28 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
     })
 }
 
-/// The program of a backend: the prebuilt one its variable names, or the one `cargo build` makes (a build directory of its own, which
-/// the chain tests' rigs share for `rca-service`, so the same build serves both).
-fn binary(def: &Def, no_build: bool) -> Result<PathBuf, String> {
-    match def.kind {
-        Kind::Stt => {
-            let path = std::env::var_os(def.bin_env).filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join("backend/remote-chat-agent/stt/server.py"));
-            return if path.is_file() { Ok(path) } else { Err(format!("{} is no file", path.display())) };
-        }
-        Kind::Cargo | Kind::Desktop | Kind::Exec => {}
-    }
-    if let Some(named) = std::env::var_os(def.bin_env).filter(|v| !v.is_empty()) {
-        let path = PathBuf::from(named);
+fn named(var: &str) -> Option<PathBuf> {
+    std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+fn built(program: &str) -> PathBuf {
+    wf_kit::root::repo_root().join(BUILT).join(program)
+}
+
+/// Builds what the backends start and no variable names, or restores it when these sources were built before.
+fn build(defs: &[&Def]) -> Result<(), String> {
+    let desktop = defs.iter().any(|d| d.kind == Kind::Desktop && named(d.bin_env).is_none());
+    let wanted = |d: &&Def| !d.target.is_empty() && named(d.bin_env).is_none() && (defs.iter().any(|w| w.name == d.name) || desktop && DESKTOP_PROGRAMS.iter().any(|(var, _)| *var == d.bin_env));
+    let ids: Vec<String> = DEFS.iter().filter(wanted).map(|d| d.target.to_string()).collect();
+    wf_run::prepare(&wf_kit::root::repo_root(), wf_run::Request { ids: &ids, ..Default::default() })
+}
+
+fn binary(def: &Def) -> Result<PathBuf, String> {
+    if let Some(path) = named(def.bin_env) {
         return if path.is_file() { Ok(path) } else { Err(format!("{}={} is no file", def.bin_env, path.display())) };
     }
-    if def.kind == Kind::Exec {
-        if let Some((_, beside)) = beside_wf(def.bin_env, "rca-exec") {
-            return Ok(PathBuf::from(beside));
-        }
-    }
-    let repo = wf_kit::root::repo_root();
-    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| repo.join("target")).join(format!("{}-build", def.name));
-    let desktop = def.kind == Kind::Desktop;
-    let built = if desktop { target.join("debug/examples/chain") } else { target.join("debug").join(def.package) };
-    if no_build {
-        return if built.is_file() { Ok(built) } else { Err(format!("--no-build: {} is not built (name a binary in {})", built.display(), def.bin_env)) };
-    }
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let status = Command::new(cargo)
-        .args(["build", "--locked", "--quiet", "-p", def.package])
-        .args(if desktop { vec!["--example", "chain", "--bin", def.package] } else { vec!["--bin", def.package] })
-        .arg("--manifest-path")
-        .arg(repo.join(def.manifest))
-        .arg("--target-dir")
-        .arg(&target)
-        .stdout(Stdio::null())
-        .status()
-        .map_err(|e| format!("cargo does not start: {e}"))?;
-    if status.success() {
-        Ok(built)
-    } else {
-        Err(format!("building {} failed ({status})", def.package))
-    }
+    let path = if def.kind == Kind::Stt { wf_kit::root::repo_root().join("backend/remote-chat-agent/stt/server.py") } else { built(def.program) };
+    if path.is_file() { Ok(path) } else { Err(format!("{} is no file (name a built one in {})", path.display(), def.bin_env)) }
 }
 
 fn free_port() -> Result<u16, String> {
@@ -426,24 +399,22 @@ fn write_state(dir: &Path, state: &Value) -> std::io::Result<()> {
     file.write_all(format!("{state}\n").as_bytes())
 }
 
-/// Alive, and still the program that was started (a recycled pid is not ours to stop).
-fn is_ours(r: &Recorded) -> bool {
-    let Ok(stat) = std::fs::read_to_string(format!("/proc/{}/stat", r.pid)) else { return false };
-    let state = stat.rsplit_once(')').and_then(|(_, rest)| rest.trim().chars().next());
-    if state == Some('Z') {
-        return false;
-    }
-    std::fs::read(format!("/proc/{}/cmdline", r.pid)).is_ok_and(|c| String::from_utf8_lossy(&c).contains(&r.bin))
+/// The command line of a process that has not ended.
+fn command_line(pid: u32) -> Option<String> {
+    let listed = waits::output(Command::new("ps").args(["-ww", "-o", "stat=,args=", "-p", &pid.to_string()]), Duration::from_secs(10)).ok()?;
+    let listed = String::from_utf8_lossy(&listed.stdout).trim().to_string();
+    let (state, command) = listed.split_once(char::is_whitespace)?;
+    (!state.starts_with('Z')).then(|| command.trim().to_string())
 }
 
-/// `is_ours`, or a process that is exiting: its command line is already empty but it is not yet a zombie, and a stop that returns then reports a pid that is still listed.
+/// Alive, and still the program that was started (a recycled pid is not ours to stop).
+fn is_ours(r: &Recorded) -> bool {
+    command_line(r.pid).is_some_and(|c| c.contains(&r.bin))
+}
+
+/// `is_ours`, or a process that is exiting: `ps` shows its bare name in brackets, and a stop that returns then reports a pid that is still listed.
 fn still_there(r: &Recorded) -> bool {
-    if is_ours(r) {
-        return true;
-    }
-    let Ok(stat) = std::fs::read_to_string(format!("/proc/{}/stat", r.pid)) else { return false };
-    let state = stat.rsplit_once(')').and_then(|(_, rest)| rest.trim().chars().next());
-    state != Some('Z') && std::fs::read(format!("/proc/{}/cmdline", r.pid)).is_ok_and(|c| c.is_empty())
+    command_line(r.pid).is_some_and(|c| c.contains(&r.bin) || c.starts_with(['[', '(']))
 }
 
 fn kill_group(pid: u32, hard: bool) {

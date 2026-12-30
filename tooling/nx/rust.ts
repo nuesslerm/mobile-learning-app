@@ -439,9 +439,11 @@ const SUITES: [RegExp, Suite | 'lint'][] = [
 ];
 const RCA_SERVICE = 'rca-service';
 const RCA_EXEC = 'rca-exec';
-const RCA_BINS = '.agents/tmp/rca-bins';
+const NATIVE_BINS = '.agents/tmp/native-bins';
 const RCA_BINARIES = [RCA_SERVICE, RCA_EXEC];
 const NATIVE_BUILD = 'cargo-build-native';
+// The programs `wf test backends up` starts, by crate: its binary, or an example that starts it
+const BACKENDS: Record<string, { example?: string }> = { [RCA_SERVICE]: {}, [RCA_EXEC]: {}, 'leetcode-backend-rs': {}, 't3-serve': { example: 'chain' } };
 const DEPLOY_BUILD = 'cargo-build-deploy';
 const RELEASE_BUILD = 'cargo-build-release';
 const DEPLOY_BINS = '.agents/tmp/deploy-bins';
@@ -602,6 +604,31 @@ export const createNodes: CreateNodes = [
         lockSlice(c.manifest, [c.name]),
       ];
     };
+    const nativeBuild = (c: Crate): Record<string, RustTask> => {
+      const backend = BACKENDS[c.name];
+      if (!backend) return {};
+      const { example } = backend;
+      const built = [c.name, ...(example ? [`examples/${example}`] : [])].map((file) => `"$target/$host/debug/${file}"`);
+      const task = rustTask(
+        // an example is compiled with the crate's test helpers
+        unique([...binaryReads(c), ...(example ? [...OWN, ...extra(c, [], 'integration')] : [])]),
+        [
+          "host=$(rustc -vV | sed -n 's/^host: //p')",
+          'test -n "$host"',
+          `target="$PWD/${dirname(c.manifest)}/target"`,
+          `cargo build --locked --target "$host" --target-dir "$target" -p ${c.name} --bin ${c.name}${example ? ` --example ${example}` : ''} --manifest-path ${c.manifest}`,
+          `mkdir -p ${NATIVE_BINS}`,
+          `install -m 755 ${built.join(' ')} ${NATIVE_BINS}/`,
+        ].join(' && ')
+      );
+      return {
+        [NATIVE_BUILD]: {
+          ...task,
+          outputs: [c.name, ...(example ? [example] : [])].map((file) => `{workspaceRoot}/${NATIVE_BINS}/${file}`),
+          metadata: { job: 'build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] },
+        },
+      };
+    };
     // What the Vite build of a package reads, for a test that runs what it built
     const viteReads = (task: string): Input[] => {
       const [name, target] = task.split(':');
@@ -675,8 +702,9 @@ export const createNodes: CreateNodes = [
       }
       if (heldBy(c)) {
         addTo(pkg!, [workspaceProject(c.manifest), ...deps.filter((d) => heldBy(d) !== pkg).map(projectOf)]);
-        if (Object.keys(probeTargets).length) {
-          packageTargets[pkg!] = { ...packageTargets[pkg!], ...probeTargets };
+        const own = { ...probeTargets, ...nativeBuild(c) };
+        if (Object.keys(own).length) {
+          packageTargets[pkg!] = { ...packageTargets[pkg!], ...own };
           Object.assign(packageProbeInputs[pkg!] ??= {}, probeInputs);
         }
         continue;
@@ -792,10 +820,8 @@ export const createNodes: CreateNodes = [
           )),
         ];
       }));
-      const buildNative: Record<string, RustTask> = {};
-      const buildsRca = RCA_BINARIES.includes(c.name);
-      const buildsDeploy = deployBins.has(c.name);
-      if (buildsRca || buildsDeploy) {
+      const builds = nativeBuild(c);
+      if (deployBins.has(c.name)) {
         const sources = closure([c], (crate) => crate.buildDeps);
         if (c.name === 'wf') {
           const linked = sources.slice(1).filter(({ name }) => deployBins.has(name));
@@ -804,32 +830,20 @@ export const createNodes: CreateNodes = [
           }
         }
         const inputs = binaryReads(c);
-        const artifact = (dir: string, binary: string, command: string[], extraInputs: Input[], job: string): RustTask => {
-          const output = `${dir}/${c.name}`;
-          const commands = [...command, `mkdir -p ${dir}`, `install -m 755 "${binary}" ${output}`];
-          return {
-            ...rustTask([...inputs, ...extraInputs], commands.join(' && ')),
-            outputs: [`{workspaceRoot}/${output}`],
-            metadata: { job, tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] },
-          };
-        };
         const binary = `-p ${c.name} --bin ${c.name} --manifest-path ${c.manifest}`;
-        if (buildsRca) {
-          buildNative[NATIVE_BUILD] = artifact(RCA_BINS, `$target/$host/debug/${c.name}`, [
-            "host=$(rustc -vV | sed -n 's/^host: //p')",
-            'test -n "$host"',
-            `target="$PWD/${dirname(c.manifest)}/target"`,
-            `cargo build --locked --target "$host" --target-dir "$target" ${binary}`,
-          ], [], 'build');
-        }
-        if (buildsDeploy) {
-          buildNative[RELEASE_BUILD] = {
-            ...rustTask(inputs, `unset CARGO_TARGET_DIR && cargo build --locked --release --target-dir "$PWD/clis/target" ${binary}`),
-            outputs: [`{workspaceRoot}/clis/target/release/${c.name}`],
-            metadata: { job: 'wf-build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] },
-          };
-          // the binaries beside wf run on a developer's machine or in an image of their own; CI runs wf alone
-          if (c.name === 'wf') buildNative[DEPLOY_BUILD] = artifact(DEPLOY_BINS, `$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}`, [
+        const metadata = { job: 'wf-build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] };
+        builds[RELEASE_BUILD] = {
+          ...rustTask(inputs, `unset CARGO_TARGET_DIR && cargo build --locked --release --target-dir "$PWD/clis/target" ${binary}`),
+          outputs: [`{workspaceRoot}/clis/target/release/${c.name}`],
+          metadata,
+        };
+        // the binaries beside wf run on a developer's machine or in an image of their own; CI runs wf alone
+        if (c.name === 'wf') {
+          const deployInputs: Input[] = [
+            { runtime: 'musl-gcc --version' },
+            ...['WF_CLI_DEPLOY_TARGET', 'CC_x86_64_unknown_linux_musl', 'CFLAGS_x86_64_unknown_linux_musl', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS'].map((env) => ({ env })),
+          ];
+          const commands = [
             'test -n "$WF_CLI_DEPLOY_TARGET" && test -n "$CARGO_TARGET_DIR"',
             'build_sha=$(git rev-parse HEAD)',
             'started=$(date +%s%3N)',
@@ -838,10 +852,10 @@ export const createNodes: CreateNodes = [
             'mkdir -p "$timings"',
             `cp "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" "$timings/${c.name}.html"`,
             `printf '%s\\n' "$started" > "$timings/${c.name}.start"`,
-          ], [
-            { runtime: 'musl-gcc --version' },
-            ...['WF_CLI_DEPLOY_TARGET', 'CC_x86_64_unknown_linux_musl', 'CFLAGS_x86_64_unknown_linux_musl', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS'].map((env) => ({ env })),
-          ], 'wf-build');
+            `mkdir -p ${DEPLOY_BINS}`,
+            `install -m 755 "$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}" ${DEPLOY_BINS}/${c.name}`,
+          ];
+          builds[DEPLOY_BUILD] = { ...rustTask([...inputs, ...deployInputs], commands.join(' && ')), outputs: [`{workspaceRoot}/${DEPLOY_BINS}/${c.name}`], metadata };
         }
       }
       const usesRca = RCA_BINARIES.every((name) => c.integration.uses.includes(name));
@@ -851,7 +865,7 @@ export const createNodes: CreateNodes = [
               ...t,
               dependsOn: RCA_BINARIES.map((name) => `${projectOf(named(`${c.name} integration binary`)(name))}:${NATIVE_BUILD}`),
               inputs: unique([...t.inputs, ...RCA_BINARIES.flatMap((name) => binaryReads(named(`${c.name} integration binary`)(name)))]),
-              options: { ...t.options, command: t.options.command.replace('cargo test', `RCA_SERVICE_BIN="$PWD/${RCA_BINS}/${RCA_SERVICE}" RCA_EXEC_BIN="$PWD/${RCA_BINS}/${RCA_EXEC}" cargo test`) },
+              options: { ...t.options, command: t.options.command.replace('cargo test', `RCA_SERVICE_BIN="$PWD/${NATIVE_BINS}/${RCA_SERVICE}" RCA_EXEC_BIN="$PWD/${NATIVE_BINS}/${RCA_EXEC}" cargo test`) },
             }
           : t;
       const targets = {
@@ -868,7 +882,7 @@ export const createNodes: CreateNodes = [
         tags: ['rust'],
         namedInputs: { ...NATIVE, embedded: embeddedCode(c).map((file) => `{workspaceRoot}/${file}`), ...probeInputs },
         implicitDependencies: [...new Set(deps.map(projectOf))],
-        targets: withSuites(c, { ...clippy, ...targets, ...unit, ...buildNative }) as ProjectConfiguration['targets'],
+        targets: withSuites(c, { ...clippy, ...targets, ...unit, ...builds }) as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too

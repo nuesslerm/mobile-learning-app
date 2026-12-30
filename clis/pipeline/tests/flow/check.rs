@@ -34,24 +34,48 @@ fn pnpm_stub(node: &str) -> String {
     )
 }
 
-/// The build engine as `wf ci run` starts it: does what it does for one target of hash `$STUB_NX_HASH-typecheck`.
-const ENGINE: &str = r#"import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+/// The build engine: logs the targets it is asked for, asks the shared cache for `$STUB_NX_HASH-typecheck` and stores it on a miss, and fails
+/// the targets `exits.json` names.
+const ENGINE: &str = r#"import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const { env } = process;
 const request = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const server = env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER;
-appendFileSync(`${env.STUB_DIR}/calls.log`, JSON.stringify({ tool: 'nx', args: request.targets, cwd: process.cwd(), cache: server ?? null }) + '\n');
+appendFileSync(`${env.STUB_DIR}/calls.log`, JSON.stringify({ tool: 'engine', args: request.targets, cwd: process.cwd(), cache: server ?? null, noProxy: env.NO_PROXY ?? null }) + '\n');
 if (server) {
   const url = `${server}/v1/cache/${env.STUB_NX_HASH}-typecheck`;
-  const headers = { Authorization: `Bearer ${env.NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN}` };
-  if ((await fetch(url, { headers })).status === 404) await fetch(url, { method: 'PUT', headers, body: 'blob' });
+  const options = { headers: { Authorization: `Bearer ${env.NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN}` }, signal: AbortSignal.timeout(5000) };
+  if ((await fetch(url, options)).status === 404) await fetch(url, { ...options, method: 'PUT', body: 'blob' });
 }
-writeFileSync(request.results, JSON.stringify(request.targets.map((id: string) => ({ id, hash: '1', outcome: 'ran', passed: true, ms: 5 }))));
+const exits: { match: string; stderr?: string }[] = existsSync(`${env.STUB_DIR}/exits.json`) ? JSON.parse(readFileSync(`${env.STUB_DIR}/exits.json`, 'utf8')) : [];
+console.log('what the targets printed');
+writeFileSync(request.results, JSON.stringify(request.targets.map((id: string) => {
+  const broke = exits.find((exit) => id.includes(exit.match));
+  if (broke) console.log(broke.stderr);
+  return { id, hash: '1', outcome: id.endsWith(':lint') ? 'replayed' : 'ran', passed: !broke, ms: 5 };
+})));
 "#;
+
+/// Prints the targets the test wrote beside the stubs.
+const GRAPH: &str = "import { readFileSync } from 'node:fs';\nprocess.stdout.write(readFileSync(`${process.env.STUB_DIR}/graph.json`, 'utf8'));\n";
+
+/// `@lib/a` with its checks and tests, `@cli/tool`, which reads it, and `@lib/b` on its own.
+fn targets() -> Value {
+    let target = |id: &str, dir: &str, suite: &str, files: &[usize]| json!({"id": id, "package": id.split(':').next(), "dir": dir, "kind": if suite == "unit" || suite == "flow" { "test" } else { "check" }, "suite": suite, "tools": [], "tags": ["language:typescript"], "inputs": true, "files": files});
+    json!({ "files": ["libraries/a/x.ts", "clis/tool/t.ts", "libraries/b/y.ts"], "targets": [
+        target("@lib/a:lint", "libraries/a", "lint", &[0]),
+        target("@lib/a:typecheck", "libraries/a", "typecheck", &[0]),
+        target("@lib/a:test:unit", "libraries/a", "unit", &[0]),
+        target("@lib/a:test:flow", "libraries/a", "flow", &[0]),
+        target("@cli/tool:typecheck", "clis/tool", "typecheck", &[0, 1]),
+        target("@cli/tool:test:unit", "clis/tool", "unit", &[0, 1]),
+        target("@lib/b:lint", "libraries/b", "lint", &[2]),
+    ] })
+}
 
 /// The node the tool pin check asks for its version: records the call. The build engine runs on the real one.
 fn node_stub(node: &str) -> String {
     format!(
-        "#!{node}\nconst fs = require('fs');\nfs.appendFileSync(process.env.STUB_DIR + '/calls.log', JSON.stringify({{ tool: 'node', args: process.argv.slice(2), cwd: process.cwd() }}) + '\\n');\nif (process.argv[2] === '--version') {{ console.log(process.env.STUB_NODE_VERSION || 'v24.13.1'); process.exit(0); }}\nif (process.argv.some((arg) => arg.endsWith('run.ts'))) process.exit(require('child_process').spawnSync(process.execPath, process.argv.slice(2), {{ stdio: 'inherit' }}).status);\n"
+        "#!{node}\nconst fs = require('fs');\nfs.appendFileSync(process.env.STUB_DIR + '/calls.log', JSON.stringify({{ tool: 'node', args: process.argv.slice(2), cwd: process.cwd() }}) + '\\n');\nif (process.argv[2] === '--version') {{ console.log(process.env.STUB_NODE_VERSION || 'v24.13.1'); process.exit(0); }}\nif (process.argv.some((arg) => /(run|graph)\\.ts$/.test(arg))) process.exit(require('child_process').spawnSync(process.execPath, process.argv.slice(2), {{ stdio: 'inherit' }}).status);\n"
     )
 }
 
@@ -71,9 +95,8 @@ fn wf_stub(node: &str) -> String {
     )
 }
 
-/// A clean commit on dev that holds the build engine.
+/// A clean commit on dev.
 fn on_dev(w: &Workspace) {
-    w.put("tooling/nx/run.ts", ENGINE);
     git(w.repo.path(), &["add", "-A"]);
     git(w.repo.path(), &["commit", "-qm", "base"]);
     git(w.repo.path(), &["update-ref", "refs/remotes/origin/dev", "HEAD"]);
@@ -92,6 +115,9 @@ impl Workspace {
         w.put("lefthook.yml", "pre-commit:\n  jobs:\n    - name: a\n      run: x\n");
         w.put("CLAUDE.md", "one\n");
         w.put("docs/known-gaps.md", "one\n");
+        w.put("tooling/nx/run.ts", ENGINE);
+        w.put("tooling/nx/graph.ts", GRAPH);
+        w.engine_has(&targets().to_string());
         w.put("package.json", &json!({ "name": "root-ws", "scripts": {} }).to_string());
         w.put("mise.toml", "[tools]\nnode = \"24.13.1\"\npnpm = \"11.5.2\"\n");
         w.put(".agents/config/hooks.json", &json!({ "claude": { "hooks": {} } }).to_string());
@@ -117,6 +143,10 @@ impl Workspace {
         executable(&w.stub.path().join("bin/mise"), "#!/bin/sh\nexit 1\n");
         executable(&w.stub.path().join("bin/sccache"), "#!/bin/sh\ncase \"$1\" in --version) echo sccache-fixture;; --stop-server) printf 'Cache hits  0\\nCache misses  0\\nCache write errors  0\\n';; esac\n");
         w
+    }
+
+    fn engine_has(&self, graph: &str) {
+        std::fs::write(self.stub.path().join("graph.json"), graph).unwrap();
     }
 
     fn put(&self, rel: &str, content: &str) {
@@ -153,9 +183,9 @@ impl Workspace {
         run_wf(&["ci", "run", "--job", "tests 1/1", "--plan", file.to_str().unwrap()], &opts)
     }
 
-    /// What each `nx` call of the last run saw of the build cache: its server, `NO_PROXY` and `NX_SKIP_NX_CACHE`.
-    fn nx_calls(&self) -> Vec<Value> {
-        self.tool_calls("nx")
+    /// What each start of the build engine in the last run saw of the build cache: its server and `NO_PROXY`.
+    fn engine_calls(&self) -> Vec<Value> {
+        self.tool_calls("engine")
     }
 
     fn tool_calls(&self, tool: &str) -> Vec<Value> {
@@ -172,7 +202,7 @@ impl Workspace {
                     .lines()
                     .map(|l| serde_json::from_str::<Value>(l).unwrap())
                     // the pin check asks node and pnpm for their versions; that is not a step of the gate
-                    .filter(|c| c["args"] != json!(["--version"]))
+                    .filter(|c| c["args"] != json!(["--version"]) && c["tool"] != "node")
                     .map(|c| {
                         let args: Vec<&str> = c["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap()).collect();
                         let rel = PathBuf::from(c["cwd"].as_str().unwrap()).strip_prefix(&repo).map(|p| p.display().to_string()).unwrap_or_default();
@@ -184,68 +214,63 @@ impl Workspace {
     }
 }
 
-const AFFECTED: [&str; 3] = ["@lib/a", "@cli/tool", "@app/svc"];
-const LS: &str = "pnpm ls -r --depth -1 --json @.";
-const NX_FLAGS: &str = "--parallel=4 --outputStyle=stream --nxBail";
+#[test]
+fn given_staged_files_when_the_gate_runs_then_only_what_a_commit_waits_for_is_asked_of_the_build_engine() {
+    let w = Workspace::new();
+    w.put("libraries/a/x.ts", "export const x = 1;\n");
+    w.put("libraries/b/y.ts", "export {};\n");
+    git(w.repo.path(), &["add", "-A"]);
+    git(w.repo.path(), &["commit", "-qm", "base"]);
 
-fn nx(targets: &str, pkgs: &[&str]) -> String {
-    format!("nx run-many -t {targets} -p {} {NX_FLAGS} @.", pkgs.join(","))
-}
+    // Given nothing staged, when the gate runs, then only the budget is measured and the gate says how long it took
+    let r = w.staged(&[], json!([]), &[]);
+    assert_eq!(r.exit_code, 0, "{}", r.stderr);
+    assert!(w.engine_calls().is_empty() && r.stdout.contains("msg=\"known-gaps-lines\"") && r.stdout.contains("verify: staged gate took ") && r.stdout.contains(" s of the 60 s budget"), "{}", r.stdout);
 
-fn lint(pkgs: &[&str]) -> String {
-    nx("lint", pkgs)
-}
+    // Given a staged file of a package another one reads, then its own checks and unit test run with the other's type check, quietly
+    w.put("libraries/a/x.ts", "export const x = 2;\n");
+    git(w.repo.path(), &["add", "-A"]);
+    let r = w.staged(&[], json!([]), &[]);
+    assert_eq!((r.exit_code, w.calls()), (0, vec!["engine @lib/a:lint @lib/a:typecheck @lib/a:test:unit @cli/tool:typecheck @.".to_string()]), "{}", r.stderr);
+    assert!(r.stdout.contains("verify: 4 targets, 1 replayed\n") && !r.stderr.contains("what the targets printed"), "{}", r.stdout);
+    git(w.repo.path(), &["commit", "-qm", "staged"]);
 
-fn gate(pkgs: &[&str]) -> String {
-    nx("typecheck,test:unit", pkgs)
+    // Given a file moved between packages, then the package it left is checked too
+    w.engine_has(&targets().to_string().replace("libraries/b/y.ts", "libraries/b/x.ts"));
+    git(w.repo.path(), &["mv", "libraries/a/x.ts", "libraries/b/x.ts"]);
+    w.staged(&[], json!([]), &[]);
+    assert_eq!(w.calls(), ["engine @lib/a:lint @lib/a:typecheck @lib/a:test:unit @cli/tool:typecheck @lib/b:lint @."]);
+    git(w.repo.path(), &["add", "-A"]);
+    git(w.repo.path(), &["commit", "-qm", "moved"]);
+
+    // Given only a note staged beside unstaged code, then nothing is asked for
+    w.put("libraries/b/x.ts", "export const x = 3;\n");
+    w.put("notes.md", "# docs only\n");
+    git(w.repo.path(), &["add", "notes.md"]);
+    assert_eq!((w.staged(&[], json!([]), &[]).exit_code, w.calls()), (0, vec![]));
 }
 
 #[test]
-fn a_staged_domain_or_application_file_runs_that_crates_unit_tests_for_those_rings_only() {
+fn given_a_target_that_fails_or_a_budget_over_its_limit_when_the_gate_runs_then_the_commit_is_refused_with_the_reason() {
     let w = Workspace::new();
-    w.put("backend/svc/core/Cargo.toml", "[package]\nname = \"svc-core\"\n");
-    w.put("backend/svc/core/src/domain/rule.rs", "");
-    w.put("backend/svc/core/src/application/use_case.rs", "");
-    w.put("backend/svc/rs/Cargo.toml", "[package]\nname = \"svc-rs\"\n");
-    w.put("backend/svc/rs/src/api/route.rs", "");
-    git(w.repo.path(), &["add", "."]);
+    let staged = |exits: Value| w.staged(&["--files", "libraries/a/x.ts"], exits, &[]);
 
-    // Given staged files in a core's domain and application rings and in a binary crate's api ring, when the gate runs
-    let result = w.staged(&["--files", "backend/svc/core/src/domain/rule.rs", "backend/svc/core/src/application/use_case.rs", "backend/svc/rs/src/api/route.rs"], json!([]), &[]);
+    // Given a type check that fails, then the gate fails, names it and shows what was printed
+    let r = staged(json!([{ "match": "@cli/tool:typecheck", "stderr": "TS2322 broke" }]));
+    assert_eq!(r.exit_code, 1);
+    assert!(r.stderr.contains("TS2322 broke") && r.stderr.contains("@cli/tool:typecheck failed; run one again with wf run <target>"), "{}", r.stderr);
 
-    // Then one cargo test runs the core's two inner rings, and the outer ring runs none
-    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
-    let cargo: Vec<Vec<String>> = w.tool_calls("cargo").iter()
-        .map(|c| c["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect()).collect();
-    assert_eq!(cargo.len(), 1, "{cargo:?}");
-    assert!(cargo[0].last().is_some_and(|last| last == "domain::" || last == "application::") && cargo[0].contains(&"domain::".to_string()) && cargo[0].contains(&"application::".to_string()), "{cargo:?}");
-    assert!(cargo[0].iter().any(|a| a.ends_with("backend/svc/core/Cargo.toml")), "{cargo:?}");
-}
+    // Given a check that does not say how CI runs it, then nothing runs until it does
+    w.engine_has(&targets().to_string().replacen(r#""suite":"flow""#, r#""suite":null"#, 1));
+    let r = staged(json!([]));
+    assert_eq!((r.exit_code, w.calls()), (1, vec![]));
+    assert!(r.stderr.contains("@lib/a:test:flow lacks either `suite`"), "{}", r.stderr);
 
-#[test]
-fn staged_rust_ring_tests_use_the_shared_compiler_cache_with_or_without_nx_work() {
-    // Given a staged inner-ring change and a reachable shared cache
-    let w = Workspace::new();
-    let rust = "backend/svc/core/src/domain/rule.rs";
-    let ts = "libraries/a/x.ts";
-    w.put("backend/svc/core/Cargo.toml", "[package]\nname = \"svc-core\"\n");
-    w.put(rust, "");
-    w.put(ts, "export const x = 1;\n");
-    git(w.repo.path(), &["add", "."]);
-    let (_, links) = fake_bucket(&[]);
-    let env = borrowed(&links);
-
-    // When the gate runs the Rust change alone and beside a TypeScript change
-    for (files, nx) in [(["--files", rust].as_slice(), false), (&["--files", rust, ts], true)] {
-        let run = w.staged(files, json!([]), &env);
-        assert_eq!(run.exit_code, 0, "{run:?}");
-        let cargo = w.tool_calls("cargo");
-        // Then Cargo receives a compiler cache endpoint even without an Nx child
-        assert_eq!(cargo.len(), 1, "{cargo:?}");
-        assert!(cargo[0]["compilerCache"].as_str().is_some_and(|url| url.starts_with("http://127.0.0.1:")), "{cargo:?}");
-        assert_eq!(!w.nx_calls().is_empty(), nx);
-        assert_eq!(run.stderr.matches("\"kind\":\"sccache\"").count(), 1, "{}", run.stderr);
-    }
+    // Given a gated budget over its limit, then no target runs and the failure names the budget
+    w.put("CLAUDE.md", &"x".repeat(10_000));
+    let r = staged(json!([]));
+    assert_eq!((r.exit_code, w.calls()), (1, vec![]));
+    assert!(r.stderr.contains("simplicity budget exceeded: root-claude-md-bytes"), "{}", r.stderr);
 }
 
 #[test]
@@ -272,113 +297,6 @@ fn database_binding_export_starts_cargo_with_the_shared_compiler_cache() {
 }
 
 #[test]
-fn a_package_that_opts_into_layer_checks_runs_only_the_touched_ring_at_pre_commit() {
-    let w = Workspace::new();
-    let package = "frontend/libraries/pkg";
-    w.put(&format!("{package}/package.json"), &json!({ "name": "@feature/pkg" }).to_string());
-    w.put(&format!("{package}/project.json"), &json!({
-        "name": "@feature/pkg",
-        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
-        "namedInputs": { "unitShared": ["{projectRoot}/vitest.config.ts"] },
-        "targets": {
-            "lint": {},
-            "test:unit": {},
-            "lint:domain": { "inputs": ["{projectRoot}/src/domain/**/*"] },
-            "lint:ui": { "inputs": ["{projectRoot}/src/ui/**/*"] },
-            "test:unit:domain": { "inputs": ["{projectRoot}/src/domain/**/*"], "options": { "command": "vitest run src/domain/", "cwd": package } },
-            "test:unit:ui": { "inputs": ["{projectRoot}/src/ui/**/*", "{projectRoot}/src/domain/**/*"], "options": { "command": "vitest run src/ui/", "cwd": package } }
-        }
-    }).to_string());
-    git(w.repo.path(), &["add", "."]);
-
-    // Given a package with its own package.json and a project.json that opts into layer checks, when one ring changes, then only that ring's lint and tests run; a file outside the rings runs the whole package
-    for (path, expected) in [
-        (format!("{package}/src/ui/Screen.ts"), vec!["lint:ui", "test:unit:ui"]),
-        (format!("{package}/src/domain/rule.ts"), vec!["lint:domain", "test:unit:domain"]),
-        (format!("{package}/vitest.config.ts"), vec!["lint", "test:unit"]),
-    ] {
-        let result = w.staged(&["--files", &path], json!([]), &[]);
-        assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
-        let mut calls: Vec<String> = w.nx_calls().iter()
-            .filter(|call| call["args"][4] == "@feature/pkg")
-            .flat_map(|call| call["args"][2].as_str().unwrap().split(',').map(str::to_string))
-            .collect();
-        calls.sort();
-        assert_eq!(calls, expected, "{path}");
-    }
-}
-
-#[test]
-fn staged_layer_checks_run_only_the_touched_layers_and_fall_back_on_shared_files() {
-    let w = Workspace::new();
-    let feature = "libraries/a/features/tamil";
-    w.put(&format!("{feature}/project.json"), &json!({
-        "name": "feature-tamil",
-        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
-        "namedInputs": { "unitShared": ["{workspaceRoot}/test-setup.ts"] },
-        "targets": {
-            "lint": {},
-            "check:imports": {},
-            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
-            "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
-            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
-            "test:unit": {},
-            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/domain/", "cwd": "libraries/a" } },
-            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/data/", "cwd": "libraries/a" } },
-            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/ui/", "cwd": "libraries/a" } }
-        }
-    }).to_string());
-    git(w.repo.path(), &["add", "."]);
-
-    // Given a layer's own test scope, when its code changes, then only that layer's lint and tests run, plus the contract tests (data) of the layers that import it; the other consumers run in the push gate; shared setup runs everything.
-    for (paths, expected) in [
-        (vec![format!("{feature}/ui/Practice.ts")], vec!["check:imports", "lint:ui", "test:unit:ui"]),
-        (vec![format!("{feature}/data/course.ts")], vec!["check:imports", "lint:data", "test:unit:data"]),
-        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain"]),
-        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
-        (vec![format!("{feature}/index.ts")], vec!["check:imports", "lint", "test:unit"]),
-        (vec!["test-setup.ts".to_string()], vec!["check:imports", "lint", "test:unit"]),
-    ] {
-        let args: Vec<&str> = ["--files"].into_iter().chain(paths.iter().map(String::as_str)).collect();
-        let result = w.staged(&args, json!([]), &[]);
-        assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
-        let mut calls: Vec<String> = w.nx_calls().iter()
-            .filter(|call| call["args"][4] == "feature-tamil")
-            .flat_map(|call| call["args"][2].as_str().unwrap().split(',').map(str::to_string))
-            .collect();
-        calls.sort();
-        assert_eq!(calls, expected, "{paths:?}");
-    }
-
-    // Given a prohibited import, when the feature-wide check fails, then the staged gate rejects the edit.
-    let path = format!("{feature}/domain/Invalid.ts");
-    let exits = json!([{ "match": "check:imports", "code": 3, "stderr": "domain-imports-nothing" }]);
-    let result = w.staged(&["--files", &path], exits, &[]);
-    assert_eq!(result.exit_code, 3);
-    assert!(result.stderr.contains("domain-imports-nothing"));
-}
-
-#[test]
-fn the_staged_gate_runs_the_standalone_feature_unit_target_only_for_feature_changes() {
-    let w = Workspace::new();
-    let feature = "libraries/a/features/tamil";
-    let manifest = format!("{feature}/project.json");
-    w.put(&manifest, r#"{"name":"feature-tamil","targets":{"test:unit":{}}}"#);
-    let lesson = format!("{feature}/ui/Practice.ts");
-    w.put(&lesson, "export {};\n");
-    w.put("libraries/a/shell.ts", "export {};\n");
-    git(w.repo.path(), &["add", "."]);
-
-    // Given a nested Nx project, when a lesson changes, then its unit target is scheduled.
-    assert_eq!(w.staged(&["--files", &lesson], json!([]), &[]).exit_code, 0);
-    assert!(w.calls().contains(&nx("test:unit", &["feature-tamil"])));
-
-    // When only the enclosing package changes, then the nested suite stays out.
-    assert_eq!(w.staged(&["--files", "libraries/a/shell.ts"], json!([]), &[]).exit_code, 0);
-    assert!(!w.calls().iter().any(|call| call.contains("feature-tamil")));
-}
-
-#[test]
 fn the_staged_gate_measures_the_repo_budget_only_when_a_change_can_move_it() {
     let w = Workspace::new();
     w.put("frontend/app/ui/Screen.ts", "export {};\n");
@@ -393,187 +311,6 @@ fn the_staged_gate_measures_the_repo_budget_only_when_a_change_can_move_it() {
     // When a manifest is staged, then it is measured
     let r = w.staged(&["--files", "libraries/a/Cargo.toml"], json!([]), &[]);
     assert!(r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
-}
-
-#[test]
-fn a_staged_typescript_file_no_package_owns_is_typechecked_by_the_root_project() {
-    let w = Workspace::new();
-    let module = "clis/crate/src/infrastructure/build.mts";
-
-    // Given a module in a Rust crate's folder, which only the root's tsconfig takes, when the gate runs
-    w.put("tsconfig.json", &json!({ "include": ["*.ts", "clis/**/src/infrastructure/*.mts"], "exclude": ["node_modules", "frontend/**"] }).to_string());
-    w.put(module, "export const x: number = 1;\n");
-    let r = w.staged(&["--files", module], json!([]), &[]);
-
-    // Then the root's project lints and typechecks it
-    assert_eq!(r.exit_code, 0, "{}", r.stderr);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["root-ws"]), gate(&["root-ws"])]);
-
-    // And a type error there fails the gate
-    let r = w.staged(&["--files", module], json!([{ "match": "typecheck", "code": 2, "stderr": "TS2320 broke\n" }]), &[]);
-    assert_eq!(r.exit_code, 2);
-    assert!(r.stderr.contains("TS2320 broke"), "{}", r.stderr);
-
-    // And a file the root's tsconfig leaves out is linted only
-    w.put("frontend/app/loose.ts", "export {};\n");
-    assert_eq!(w.staged(&["--files", "frontend/app/loose.ts"], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["root-ws"])]);
-}
-
-#[test]
-fn the_staged_gate_runs_through_nx() {
-    let w = Workspace::new();
-
-    // Given nothing staged, Then only the budget is measured
-    let r = w.staged(&[], json!([]), &[]);
-    assert_eq!(r.exit_code, 0);
-    assert!(w.calls().is_empty() && r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
-
-    // And the gate says how long it took against its budget
-    assert!(r.stdout.contains("verify: staged gate took ") && r.stdout.contains(" s of the 60 s budget"), "{}", r.stdout);
-
-    // Given a changed file in a leaf package, Then Nx lints that package, then typechecks and tests every dependent in one call
-    w.put("libraries/a/x.ts", "export const x = 1;\n");
-    let r = w.staged(&["--files", "libraries/a/x.ts"], json!([]), &[]);
-    assert_eq!(r.exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a"]), gate(&AFFECTED)]);
-    assert!(r.stdout.contains("msg=\"pre-commit-jobs\""));
-    // And what Nx replayed is said, so a recommit shows what the cache served
-    assert!(r.stdout.contains("verify: nx lint over 1 projects: 1 of 2 tasks replayed from the cache\n"), "{}", r.stdout);
-    assert!(r.stdout.contains("verify: nx typecheck,test:unit over 3 projects: 1 of 2 tasks replayed from the cache\n"), "{}", r.stdout);
-
-    // Given modified and deleted code in the index, Then lint runs for both owning packages
-    w.put("libraries/b/gone.ts", "old\n");
-    w.put("notes.md", "# n\n");
-    git(w.repo.path(), &["add", "-A"]);
-    git(w.repo.path(), &["commit", "-qm", "base"]);
-    w.put("libraries/a/x.ts", "export const x = 2;\n");
-    std::fs::remove_file(w.repo.path().join("libraries/b/gone.ts")).unwrap();
-    w.put("notes.md", "# changed\n");
-    git(w.repo.path(), &["add", "-A"]);
-    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a", "@lib/b"]), gate(&["@lib/a", "@cli/tool", "@app/svc", "@lib/b"])]);
-    git(w.repo.path(), &["commit", "-qm", "staged"]);
-
-    // Given only a note staged, Then neither code from HEAD nor unstaged code runs lint or tests
-    w.put("libraries/a/x.ts", "export const x = 3;\n");
-    w.put("notes.md", "# docs only\n");
-    git(w.repo.path(), &["add", "notes.md"]);
-    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
-    assert!(w.calls().is_empty());
-
-    // Given a rename across packages, Then both the source and destination owners are linted
-    w.put("libraries/a/café.mts", "export const moved = 1;\n");
-    git(w.repo.path(), &["add", "libraries/a/café.mts"]);
-    git(w.repo.path(), &["commit", "-qm", "add module"]);
-    git(w.repo.path(), &["mv", "libraries/a/café.mts", "libraries/b/café.mts"]);
-    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a", "@lib/b"]), gate(&["@lib/a", "@cli/tool", "@app/svc", "@lib/b"])]);
-
-    // Given a package nothing depends on, Then only it is typechecked and tested
-    w.put("libraries/b/y.ts", "export {};\n");
-    assert_eq!(w.staged(&["--files", "libraries/b/y.ts"], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/b"]), gate(&["@lib/b"])]);
-
-    // Given a code file no package owns, Then it says nothing is affected
-    w.put("tools.json", "{}");
-    let r = w.staged(&["--files", "tools.json"], json!([]), &[]);
-    assert_eq!(r.exit_code, 0);
-    assert!(r.stdout.contains("verify: no workspace package affected\n"));
-    assert_eq!(w.calls(), [LS]);
-
-    // Given a lint failure, Then the gate still runs and Nx's exit code is returned
-    let r = w.staged(&["--files", "libraries/b/y.ts"], json!([{ "match": "-t lint", "code": 3 }]), &[]);
-    assert_eq!((r.exit_code, w.calls().len()), (3, 3));
-
-    // Given a failing typecheck, Then its output is shown and its code is returned
-    let r = w.staged(&["--files", "libraries/b/y.ts"], json!([{ "match": "typecheck", "code": 2, "stderr": "TS2322 broke\n" }]), &[]);
-    assert_eq!(r.exit_code, 2);
-    assert!(r.stderr.contains("TS2322 broke"), "{}", r.stderr);
-
-    let manifest: Value = serde_json::from_str(include_str!("../../../../frontend/mla-tamagui/features/leetcode/project.json")).unwrap();
-    let bundle_targets: serde_json::Map<String, Value> = manifest["targets"].as_object().unwrap().iter()
-        .filter(|(target, _)| target.starts_with("check:bundle:"))
-        .map(|(target, config)| (target.clone(), json!({ "inputs": config["inputs"] }))).collect();
-    w.put("frontend/mla-tamagui/features/leetcode/project.json", &json!({
-        "name": "feature-leetcode",
-        "targets": bundle_targets,
-    }).to_string());
-    git(w.repo.path(), &["add", "frontend/mla-tamagui/features/leetcode/project.json"]);
-
-    // Given a change to the editor bundle's inputs, Then its freshness check runs before the gate, and a stale bundle stops it
-    w.put("libraries/logging/ts/src/z.ts", "export {};\n");
-    let bundle = nx("check:bundle:editor", &["feature-leetcode"]);
-    let lint_root = lint(&["root-ws"]);
-    let result = w.staged(&["--files", "libraries/logging/ts/src/z.ts"], json!([]), &[]);
-    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
-    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
-    let stale = json!([{ "match": "check:bundle:editor", "code": 4 }]);
-    assert_eq!(w.staged(&["--files", "libraries/logging/ts/src/z.ts"], stale, &[]).exit_code, 4);
-    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
-
-    // And so does a change to anything else the page imports: the CodeMirror host and the editor API
-    for imported in [
-        "frontend/mla-tamagui/features/leetcode/data/editor/cm6/cm6Host.ts",
-        "frontend/mla-tamagui/features/leetcode/data/editor/cm6/languageExtensions.ts",
-        "frontend/libraries/code-editor-api/src/core/engine.ts",
-    ] {
-        w.put(imported, "export {};\n");
-        assert_eq!(w.staged(&["--files", imported], json!([]), &[]).exit_code, 0, "{imported}");
-        assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()], "{imported}");
-    }
-
-    // Given a change to the Pyodide runner's generated page or vendored files, Then its freshness check runs before the gate too, and a stale one stops it
-    let page = "frontend/mla-tamagui/features/leetcode/data/pyodide/pyodidePage.ts";
-    w.put(page, "export {};\n");
-    let pyodide = nx("check:bundle:pyodide", &["feature-leetcode"]);
-    assert_eq!(w.staged(&["--files", page], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), pyodide.clone()]);
-    let stale = json!([{ "match": "check:bundle:pyodide", "code": 4 }]);
-    assert_eq!(w.staged(&["--files", page], stale, &[]).exit_code, 4);
-    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), pyodide.clone()]);
-
-    // Given a change to the JavaScript runner's generated page or to the worker harness it carries, Then its freshness check runs before the gate too, and a stale one stops it
-    let js_runner = nx("check:bundle:javascript", &["feature-leetcode"]);
-    for source in [
-        "frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
-        "frontend/mla-tamagui/features/leetcode/data/javascript/harness/values.ts",
-        "frontend/mla-tamagui/scripts/js-runner-build.mts",
-    ] {
-        w.put(source, "export {};\n");
-        assert_eq!(w.staged(&["--files", source], json!([]), &[]).exit_code, 0, "{source}");
-        assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), js_runner.clone()], "{source}");
-        let stale = json!([{ "match": "check:bundle:javascript", "code": 4 }]);
-        assert_eq!(w.staged(&["--files", source], stale, &[]).exit_code, 4, "{source}");
-        assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), js_runner.clone()], "{source}");
-    }
-
-    // Given the shared judge protocol changes, Then both judge bundles are checked.
-    let protocol = "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts";
-    w.put(protocol, "export {};\n");
-    assert_eq!(w.staged(&["--files", protocol], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), nx("check:bundle:javascript,check:bundle:pyodide", &["feature-leetcode"])]);
-
-    // Given a change under data/javascript/__tests__ only, Then the page is not rebuilt for it and its check does not run
-    let test_file = "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.values.test.ts";
-    w.put(test_file, "export {};\n");
-    assert_eq!(w.staged(&["--files", test_file], json!([]), &[]).exit_code, 0);
-    assert!(!w.calls().contains(&js_runner), "{:?}", w.calls());
-
-    // Given a change to the rpc library the editor page, the Pyodide page and the JavaScript page all bundle, Then all three freshness checks run: each generated page carries a copy of it
-    let rpc = "frontend/libraries/webview-rpc/src/core/server.ts";
-    w.put(rpc, "export {};\n");
-    let r = w.staged(&["--files", rpc], json!([]), &[]);
-    assert_eq!(r.exit_code, 0, "{}", r.stderr);
-    assert_eq!(w.calls(), [LS.to_string(), lint_root, nx("check:bundle:editor,check:bundle:javascript,check:bundle:pyodide", &["feature-leetcode"])]);
-
-    // Given a gated budget over its limit, Then lint ran, the gate did not, and the failure names the budget
-    w.put("CLAUDE.md", &"x".repeat(10_000));
-    let r = w.staged(&["--files", "libraries/b/y.ts"], json!([]), &[]);
-    assert_eq!(r.exit_code, 1);
-    assert!(r.stderr.contains("simplicity budget exceeded: root-claude-md-bytes"), "{}", r.stderr);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/b"])]);
-    w.put("CLAUDE.md", "one\n");
 }
 
 struct Bucket {
@@ -648,7 +385,7 @@ fn cache_stats(stderr: &str) -> Value {
 }
 
 #[test]
-fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_commit_on_dev() {
+fn the_staged_gate_gives_the_engine_the_build_cache_and_writes_to_it_only_from_a_clean_commit_on_dev() {
     let w = Workspace::new();
     let git = |args: &[&str]| git(w.repo.path(), args);
     let refusal = |r: &RunResult| r.stderr.lines().find(|l| l.starts_with("wf: build cache reads only")).map(str::to_string);
@@ -657,7 +394,7 @@ fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_c
     git(&["add", "-A"]);
     git(&["commit", "-qm", "base"]);
     git(&["update-ref", "refs/remotes/origin/dev", "HEAD"]);
-    let (bucket, links) = fake_bucket(&["h-lint", "h-typechecktestunit"]);
+    let (bucket, links) = fake_bucket(&["h-typecheck"]);
     let gate = |extra: &[(&'static str, &'static str)]| {
         bucket.clear();
         let mut env = borrowed(&links);
@@ -665,37 +402,36 @@ fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_c
         w.staged(&["--files", "libraries/a/x.ts"], json!([]), &env)
     };
 
-    // When the gate runs, Then each Nx call is given the loopback server with the loopback kept out of the proxy, and both
-    // entries are written to the bucket
+    // When the gate runs, Then the engine is given the loopback server with the loopback kept out of the proxy, and the
+    // entry is written to the bucket
     let r = gate(&[]);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    let seen = w.nx_calls();
-    assert_eq!(seen.len(), 2);
+    let seen = w.engine_calls();
+    assert_eq!(seen.len(), 1);
     assert!(seen.iter().all(|c| c["cache"].as_str().is_some_and(|u| u.starts_with("http://127.0.0.1:")) && c["noProxy"] == "example.invalid,127.0.0.1,localhost"), "{seen:?}");
-    assert_eq!((bucket_requests(&bucket, "PUT"), refusal(&r)), (2, None));
-    // And the run reports what it spent on one stderr line: the generation, a read and a write per call
+    assert_eq!((bucket_requests(&bucket, "PUT"), refusal(&r)), (1, None));
+    // And the run reports what it spent on one stderr line
     let mut stats = cache_stats(&r.stderr);
     let seeded = stats.as_object_mut().unwrap().remove("seeded").unwrap();
     assert_eq!(seeded["checked"], seeded["present"], "every acknowledged write remains readable");
     assert_eq!(stats["droppedPuts"], 0);
     assert_eq!(stats["lastFailure"], Value::Null);
-    assert!(stats["puts"].as_u64().unwrap() >= 2);
+    assert!(stats["puts"].as_u64().unwrap() >= 1);
 
     // When a file is only staged, Then it is what the commit will hold and the run still writes
     w.put("libraries/a/y.ts", "export const y = 1;\n");
     git(&["add", "libraries/a/y.ts"]);
-    assert_eq!(bucket_requests(&bucket, "PUT"), 2);
     let r = gate(&[]);
-    assert_eq!((r.exit_code, bucket_requests(&bucket, "PUT"), refusal(&r)), (0, 2, None));
+    assert_eq!((r.exit_code, bucket_requests(&bucket, "PUT"), refusal(&r)), (0, 1, None));
 
     // When a file is untracked, Then the run reads only: the reason is on stderr and no write reaches the bucket, while the
-    // reads did arrive and Nx was still given the server
+    // reads did arrive and the engine was still given the server
     w.put("scratch.txt", "x\n");
     let r = gate(&[]);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert!(refusal(&r).is_some_and(|l| l.contains("dirty: the work tree has changes: scratch.txt")), "{}", r.stderr);
-    assert_eq!((bucket_requests(&bucket, "PUT"), bucket_requests(&bucket, "GET")), (0, 3));
-    assert_eq!((cache_stats(&r.stderr)["puts"].clone(), w.nx_calls().iter().filter(|c| c["cache"].is_string()).count()), (json!(0), 2));
+    assert_eq!((bucket_requests(&bucket, "PUT"), bucket_requests(&bucket, "GET")), (0, 2));
+    assert_eq!((cache_stats(&r.stderr)["puts"].clone(), w.engine_calls().iter().filter(|c| c["cache"].is_string()).count()), (json!(0), 1));
 
     // When the commit is not in origin/dev, Then it reads only
     std::fs::remove_file(w.repo.path().join("scratch.txt")).unwrap();
@@ -703,7 +439,7 @@ fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_c
     git(&["commit", "-qm", "local"]);
     let r = gate(&[]);
     assert!(refusal(&r).is_some_and(|l| l.contains("not-on-dev: HEAD is not known to be an ancestor of origin/dev")), "{}", r.stderr);
-    assert_eq!((bucket_requests(&bucket, "PUT"), bucket_requests(&bucket, "GET")), (0, 3));
+    assert_eq!((bucket_requests(&bucket, "PUT"), bucket_requests(&bucket, "GET")), (0, 2));
 
     // When the commit is on dev again but node is not the pinned one, Then it reads only
     git(&["update-ref", "refs/remotes/origin/dev", "HEAD"]);
@@ -711,7 +447,7 @@ fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_c
     assert!(refusal(&r).is_some_and(|l| l.contains("tools-unpinned: node 22.22.0 is not the pinned 24.13.1")), "{}", r.stderr);
     assert_eq!(bucket_requests(&bucket, "PUT"), 0);
     // And with the pinned tools it writes again
-    assert_eq!((gate(&[]).exit_code, bucket_requests(&bucket, "PUT")), (0, 2));
+    assert_eq!((gate(&[]).exit_code, bucket_requests(&bucket, "PUT")), (0, 1));
 }
 
 #[test]
@@ -723,14 +459,14 @@ fn given_a_ci_job_when_it_runs_then_its_targets_use_the_shared_cache_and_none_ru
     // When a job runs, Then the build engine is given the cache and its result is written
     let r = w.job(&borrowed(&links));
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    assert_eq!(w.nx_calls().iter().map(|c| c["cache"].is_string()).collect::<Vec<_>>(), [true]);
+    assert_eq!(w.engine_calls().iter().map(|c| c["cache"].is_string()).collect::<Vec<_>>(), [true]);
     assert_eq!((bucket_requests(&bucket, "PUT"), cache_stats(&r.stderr)["puts"].clone()), (1, json!(1)));
 
     // When the write link is missing, Then no target runs and the job fails
     let one: Vec<(&str, &str)> = borrowed(&links).into_iter().filter(|(k, _)| *k != "BUILD_CACHE_WRITE_PAR_URL").collect();
     bucket.clear();
     let r = w.job(&one);
-    assert_eq!((r.exit_code, w.nx_calls().len(), bucket.requests().len()), (1, 0, 0), "{}{}", r.stdout, r.stderr);
+    assert_eq!((r.exit_code, w.engine_calls().len(), bucket.requests().len()), (1, 0, 0), "{}{}", r.stdout, r.stderr);
     assert!(r.stdout.contains("required blob cache"), "{}", r.stdout);
 }
 

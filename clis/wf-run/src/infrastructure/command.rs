@@ -5,10 +5,10 @@ use std::path::Path;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use wf_kit::proc::git_out;
 
-const SPEC: Spec = Spec { values: &["parallel"], flags: &["changed", "plan", "fresh"], positional: Positional::AtMost(2), ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["parallel"], flags: &["changed", "plan", "fresh"], positional: Positional::Any, ..Spec::NONE };
 /// How many changed files a planned target names.
 const NAMED: usize = 3;
-const NEXT: &str = "wf run <package> [test|build|check], or wf run --changed";
+const NEXT: &str = "wf run <package> [test|build|check], wf run <package>:<target>..., or wf run --changed";
 
 /// The JSON to print and the exit code.
 type Answer = (Value, i32);
@@ -25,27 +25,33 @@ fn changed_files(root: &Path) -> Result<Vec<String>, String> {
     Ok(differ.lines().chain(new.lines()).map(str::to_string).collect())
 }
 
+enum Asked {
+    Changed(Option<Kind>),
+    Package(String, Option<Kind>),
+    /// Single targets by their ids.
+    Targets(Vec<String>),
+}
+
 struct Request {
-    /// `None` for whatever a change reaches.
-    package: Option<String>,
-    kind: Option<Kind>,
+    asked: Asked,
     parallel: usize,
     plan: bool,
     fresh: bool,
 }
 
 fn request(p: &Parsed) -> Result<Request, String> {
+    let kind = |word: &str| Kind::parse(word).ok_or(format!("{word} is not test, build or check"));
     let words: Vec<&str> = p.positional.iter().map(String::as_str).collect();
-    let (package, kind) = match (p.flag("changed"), words.as_slice()) {
-        (true, []) => (None, None),
-        (true, [kind]) => (None, Some(*kind)),
-        (false, [package]) => (Some(package.to_string()), None),
-        (false, [package, kind]) => (Some(package.to_string()), Some(*kind)),
+    let asked = match (p.flag("changed"), words.as_slice()) {
+        (true, []) => Asked::Changed(None),
+        (true, [word]) => Asked::Changed(Some(kind(word)?)),
+        (false, [_, ..]) if words.iter().all(|word| word.contains(':')) => Asked::Targets(p.positional.clone()),
+        (false, [package]) => Asked::Package(package.to_string(), None),
+        (false, [package, word]) => Asked::Package(package.to_string(), Some(kind(word)?)),
         _ => return Err("name one package, or use --changed".into()),
     };
-    let kind = kind.map(|word| Kind::parse(word).ok_or(format!("{word} is not test, build or check"))).transpose()?;
     let parallel: usize = p.val("parallel").unwrap_or("4").parse().map_err(|_| "--parallel wants a number")?;
-    Ok(Request { package, kind, parallel: parallel.max(1), plan: p.flag("plan"), fresh: p.flag("fresh") })
+    Ok(Request { asked, parallel: parallel.max(1), plan: p.flag("plan"), fresh: p.flag("fresh") })
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
@@ -59,13 +65,19 @@ fn answer(p: &Parsed) -> Result<Answer, Answer> {
     let request = request(p).map_err(|why| refusal(why, NEXT))?;
     let root = wf_kit::root::repo_root();
     let engine = engine::open(&root, request.parallel);
+    // named targets need no list of them all, which takes seconds to make
+    if let (Asked::Targets(ids), false) = (&request.asked, request.plan) {
+        return run_targets(&engine, ids, request.fresh);
+    }
     let graph = engine.targets().map_err(|why| refusal(why, "pnpm install --frozen-lockfile"))?;
     domain::declared(&graph).map_err(|why| refusal(why, "add what is missing to the target's metadata"))?;
-    let files = if request.package.is_none() { changed_files(&root).map_err(|why| refusal(why, NEXT))? } else { Vec::new() };
-    let selected = match &request.package {
-        Some(name) => domain::of_package(&graph, name, request.kind).map_err(|why| refusal(why, NEXT))?,
-        None => domain::changed(&graph, &files, request.kind),
-    };
+    let files = if let Asked::Changed(_) = request.asked { changed_files(&root).map_err(|why| refusal(why, NEXT))? } else { Vec::new() };
+    let selected = match &request.asked {
+        Asked::Changed(kind) => Ok(domain::changed(&graph, &files, *kind)),
+        Asked::Package(name, kind) => domain::of_package(&graph, name, *kind),
+        Asked::Targets(ids) => domain::by_id(&graph, ids),
+    }
+    .map_err(|why| refusal(why, NEXT))?;
     if request.plan {
         return plan(&engine, &selected, request.fresh);
     }
@@ -73,7 +85,11 @@ fn answer(p: &Parsed) -> Result<Answer, Answer> {
         return Ok((json!({"ok": true, "ran": [], "replayed": [], "failed": [], "note": "no target to run"}), 0));
     }
     let ids: Vec<String> = selected.iter().map(|s| s.target.id.clone()).collect();
-    let outcomes = engine.run(domain::Request { ids: &ids, fresh: request.fresh, ..Default::default() }).map_err(|why| (json!({"ok": false, "error": why}), 1))?;
+    run_targets(&engine, &ids, request.fresh)
+}
+
+fn run_targets(engine: &impl Engine, ids: &[String], fresh: bool) -> Result<Answer, Answer> {
+    let outcomes = engine.run(domain::Request { ids, fresh, ..Default::default() }).map_err(|why| (json!({"ok": false, "error": why}), 1))?;
     Ok(report(&outcomes))
 }
 

@@ -154,8 +154,7 @@
       "inputs": [
         "production",
         "^production",
-        "expoExport",
-        { "env": "WF_WEB_EXPORT_FRESH" }
+        "expoExport"
       ],
       "outputs": [
         "{projectRoot}/dist"
@@ -295,12 +294,6 @@
           ]
         }
       ]
-    },
-    "lint:*": {
-      "metadata": { "local": "a part of lint" }
-    },
-    "test:unit:*": {
-      "metadata": { "local": "a part of test:unit" }
     },
     "check:*": {
       "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] }

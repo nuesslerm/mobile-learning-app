@@ -15,8 +15,10 @@ const PNPM_PUBLISHES: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=frontend/m
 const PNPM_PUBLISHES_IOS: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=frontend/mla-tamagui/dist\nmkdir -p $d\n\
     echo '[{\"id\":\"u1\",\"group\":\"g-ios\",\"platform\":\"ios\"}]' > $d/eas-update.json\necho '{\"platform\":\"ios\",\"exportS\":30.1,\"uploadS\":20.2}' > $d/eas-update-export.json\nexit 0";
 const PNPM_FAILS: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\necho \"eas: build failed\" >&2\nexit 3";
-/// `pnpm --filter <app> run publish:eas -- <args>` as pnpm runs it: the app's real publish script, in the app's directory; the script's `pnpm exec nx run <app>:export:eas` runs that target's command (`expo export`) through the npx double.
-const PNPM_RUNS_THE_SCRIPT: &str = "#!/bin/sh\nif [ \"$1\" = exec ]; then exec npx expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS; fi\nf=$2; shift 5\ncd frontend/$f && exec node scripts/publish-eas-update.cts \"$@\"";
+/// `pnpm --filter <app> run publish:eas -- <args>` as pnpm runs it: the app's real publish script, in the app's directory.
+const PNPM_RUNS_THE_SCRIPT: &str = "#!/bin/sh\nf=$2; shift 5\ncd frontend/$f && exec node scripts/publish-eas-update.cts \"$@\"";
+/// `wf run <app>:export:eas` runs that target's command (`expo export`) through the npx double; the vault gives nothing.
+const WF_RUNS_THE_EXPORT: &str = "#!/bin/sh\n[ \"$1 $2\" = \"run mla-tamagui:export:eas\" ] || exit 1\nexec npx expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS\n";
 /// `npx expo export` and `npx eas-cli update`, each taking a moment, with the baked-in env the export saw.
 const NPX_EXPORTS_AND_UPLOADS: &str = "#!/bin/sh\necho \"$* | lab=$EXPO_PUBLIC_DEVICE_LAB backend=$EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL\" >> \"$0.log\"\n\
     case \"$1\" in\n  expo) sleep 0.3; mkdir -p dist/_expo/static/js/android dist/_expo/static/js/ios; cp /dev/null dist/_expo/static/js/ios/entry-1.hbc.map; echo '{\"version\":3}' > dist/_expo/static/js/android/entry-1.hbc.map;;\n\
@@ -289,7 +291,7 @@ fn an_update_eas_never_serves_is_reported_as_not_served_and_still_stored() {
 #[test]
 fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_times_export_and_upload() {
     let eas = Eas::new();
-    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS), ("wf", "#!/bin/sh\nexit 1\n")], |ctx| {
+    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS), ("wf", WF_RUNS_THE_EXPORT)], |ctx| {
         // Given the app's real publish script, with expo and eas-cli doubled
         with_app_config(&ctx.cwd, "mla-tamagui");
         let scripts = ctx.cwd.join("frontend/mla-tamagui/scripts");

@@ -48,25 +48,12 @@ it('reruns the ui flow target, and the e2e input, when a ui file changes', () =>
   expect(outerRingsRead('ui/ProblemEditor.tsx')).toBe(true);
 });
 
-it('makes the di unit target read the data and state it wires', () => {
-  // Given the di unit target
-  const inputs = project.targets['test:unit:di'].inputs;
-  // When the files of the rings di imports change
-  // Then it reads each of them, and not ui, which di never imports
-  for (const file of ['data/x.ts', 'state/x.ts', 'domain/x.ts', 'di/x.ts']) expect(reads(inputs, file), file).toBe(true);
-  expect(reads(inputs, 'ui/x.tsx')).toBe(false);
-});
-
-it('tags every ring-scoped target with its ring and flow targets with the flow suite', () => {
-  // Given the ring-scoped targets
-  const scoped = Object.entries(project.targets).filter(([name]) => /^(lint|test:unit):(domain|data|state|ui|di|routes|testing|plan-)/.test(name));
+it('tags every flow target with its ring, suite, package and language', () => {
+  // Given the feature's flow targets
   // When their tags are read
-  // Then each carries a ring tag, and a flow target its suite, package and language
-  expect(scoped.length).toBeGreaterThan(0);
-  for (const [name, target] of [...scoped, ...flowTargets]) {
-    expect(target.metadata?.tags?.some((tag) => tag.startsWith('ring:')), name).toBe(true);
-    if (!name.startsWith('test:flow:')) continue;
+  // Then each says where it belongs
+  for (const [name, target] of flowTargets) {
     expect(target.metadata?.suite, name).toBe('flow');
-    expect(target.metadata?.tags, name).toEqual(expect.arrayContaining(['package:feature-leetcode', 'language:typescript']));
+    expect(target.metadata?.tags, name).toEqual(expect.arrayContaining([expect.stringMatching(/^ring:/), 'package:feature-leetcode', 'language:typescript']));
   }
 });

@@ -48,7 +48,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
         run: |
           pnpm --filter . --filter @tooling/interaction-map... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts
-          wf cache nx -- pnpm exec nx run-many -t build export:dashboards -p @tooling/interaction-map mla-tamagui
+          wf run @tooling/interaction-map:build mla-tamagui:export:dashboards
           cp -R frontend/mla-tamagui/dist-dashboards "$SITE"
           cp -R frontend/interaction-map/dist "$SITE/interaction-map"
       - name: Export the app interaction map

@@ -147,7 +147,6 @@
       },
       "unitOnlyRings": ["domain", "data", "state"],
       "ringTrigger": {
-        "unit": { "domain": ["domain"], "data": ["data", "domain"], "state": ["state", "domain"], "ui": ["ui", "state", "domain"], "di": ["di", "data", "state", "domain"], "routes": ["routes", "ui", "di"] },
         "flow": { "ui": ["ui"], "di": ["di"], "routes": ["routes", "ui", "di"] }
       },
       "ringTests": { "domain": "unit", "state": "unit", "data": "contract", "ui": "flow", "di": "flow" },

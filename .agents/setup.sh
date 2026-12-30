@@ -106,16 +106,11 @@ step_apt() {
 # `wf` lives only in this checkout: `.agents/tmp/bin/wf` is the `wf-lazy` launcher, which rebuilds the verb's binary from this checkout on each call (cargo's freshness check), so it never goes stale and never serves another workspace.
 step_wf() {
   local dir="$REPO_ROOT/.agents/tmp/bin" target="${CARGO_TARGET_DIR:-$REPO_ROOT/clis/target}" b
-  local lazy="$target/debug/wf-lazy" bootstrap="$target/.wf-cache-bootstrap"
-  local -a build=(cargo build -q --locked --manifest-path clis/Cargo.toml --target-dir "$target" -p wf-lazy)
+  local lazy="$target/debug/wf-lazy"
   mkdir -p "$dir"
   # Earlier setups put copies in the user bin, which served whichever workspace built them last.
   for b in wf t3-serve rca-exec wf-mimic; do rm -f "$BIN/$b"; done
-  if [ -e "$bootstrap" ]; then
-    "$bootstrap" cache sccache -- "${build[@]}"
-  else
-    "${build[@]}"
-  fi
+  CARGO_TARGET_DIR="$target" clis/wf-lazy/build.sh
   cmp -s "$lazy" "$dir/wf" || install -m 0755 "$lazy" "$dir/wf"
   "$dir/wf" cache --help >/dev/null
   export PATH="$dir:$PATH"

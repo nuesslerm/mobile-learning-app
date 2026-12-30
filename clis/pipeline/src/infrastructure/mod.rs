@@ -1,5 +1,4 @@
 mod app_update;
-pub mod check_projects;
 pub mod ci_actions;
 pub mod ci_cache_health;
 pub mod ci_cost;
@@ -44,7 +43,6 @@ pub mod export_site;
 pub mod help_table;
 pub mod image_hash;
 pub mod lock_closure;
-pub mod nx;
 pub mod nx_drift;
 pub mod nx_ledger;
 pub mod recorders;

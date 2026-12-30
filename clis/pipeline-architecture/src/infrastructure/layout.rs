@@ -197,85 +197,12 @@ fn content(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
     }
 }
 
-/// A feature that opts into layer-scoped checks (`metadata.layerChecks` in its project.json) has a `lint:<ring>` target for every ring directory it holds,
-/// reading exactly that ring: the staged gate lints a touched ring through it, so a ring without one would be skipped silently.
-fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+/// The flow targets of an in-app feature are inferred from its source modules, so one written by hand would run the same tests twice.
+fn written_flow_targets(root: &Path, p: &Package, out: &mut Vec<Finding>) {
     let base = root.join(&p.dir);
-    let Some(project) = read_json(&base.join("project.json")).filter(|j| j["metadata"]["layerChecks"].is_object()) else { return };
-    let names: Vec<String> = spec["rings"].as_object().into_iter().flat_map(|r| r.keys().cloned()).collect();
-    let mut rings = names.clone();
-    for sub in strings(&p.options["subFeatures"]) {
-        rings.extend(names.iter().map(|name| format!("{sub}/{name}")));
-    }
-    for ring in rings.into_iter().filter(|ring| base.join(ring).is_dir()) {
-        let target = format!("lint:{}", ring.replace('/', "-"));
-        let reads = strings(&project["targets"][&target]["inputs"]).contains(&format!("{{projectRoot}}/{ring}/**/*"));
-        if !reads {
-            out.push(Finding { pass: "layers", dir: p.dir.clone(), message: format!("ring {ring} has no {target} target reading {{projectRoot}}/{ring}/**/*") });
-        }
-    }
-    ring_triggers(&base, p, &project, spec, out);
-}
-
-/// What each ring's targets read (`ringTrigger` in the manifest): `test:unit:<ring>` reads the ring and the inner rings it imports; a ring holding flow tests has a
-/// `test:flow:<ring>` target reading only outer rings, so an inner-ring change never reruns a flow test; every ring-scoped target carries its `ring:<ring>` tag.
-fn ring_triggers(base: &Path, p: &Package, project: &Json, spec: &Json, out: &mut Vec<Finding>) {
-    if spec["ringTrigger"].is_null() {
-        return;
-    }
-    let under = if ring_root(base, spec).as_deref() == Some("src") { "src/" } else { "" };
-    let reads = |target: &str, ring: &str| strings(&project["targets"][target]["inputs"]).iter().any(|i| i.starts_with(&format!("{{projectRoot}}/{under}{ring}/")));
-    let mut add = |message: String| out.push(Finding { pass: "triggers", dir: p.dir.clone(), message });
-    let in_app = !base.join("package.json").is_file();
-    if in_app {
-        for (name, _) in project["targets"].as_object().into_iter().flatten().filter(|(name, _)| *name == "test:flow" || name.starts_with("test:flow:")) {
-            add(format!("remove {name}: Nx infers in-app flow targets from their source modules"));
-        }
-    }
-    let ring_dirs = |ring: &str| -> Vec<(String, String)> {
-        let mut dirs = vec![(ring.to_string(), ring.to_string())];
-        dirs.extend(strings(&p.options["subFeatures"]).into_iter().map(|sub| (format!("{sub}/{ring}"), format!("{sub}-{ring}"))));
-        dirs
-    };
-    for (ring, imports) in spec["ringTrigger"]["unit"].as_object().into_iter().flatten() {
-        let target = format!("test:unit:{ring}");
-        if project["targets"].get(&target).is_none() {
-            continue;
-        }
-        for dep in strings(imports).into_iter().filter(|dep| !reads(&target, dep)) {
-            add(format!("{target} does not read {{projectRoot}}/{dep}/, a ring {ring} imports"));
-        }
-    }
-    let flow = &spec["ringTrigger"]["flow"];
-    let inner = strings(&spec["unitOnlyRings"]);
-    for ring in spec["rings"].as_object().into_iter().flat_map(|r| r.keys()) {
-        for (dir, suffix) in ring_dirs(ring) {
-            let target = format!("test:flow:{suffix}");
-            let has = !in_app && project["targets"].get(&target).is_some();
-            if has && inner.contains(ring) {
-                add(format!("{target} runs flow tests of the inner ring {ring}: only {} rings trigger flow tests", flow.as_object().map(|f| f.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default()));
-            }
-            if has {
-                // a sub-feature's flow target reads its own ring; the rings it imports sit in the sub-feature too
-                let sub = dir != *ring;
-                for need in strings(&flow[ring]).iter().filter(|need| !sub || *need == ring) {
-                    let at = if sub { dir.clone() } else { need.clone() };
-                    if !reads(&target, &at) {
-                        add(format!("{target} does not read {{projectRoot}}/{at}/, which a {ring} flow test renders"));
-                    }
-                }
-                for inner_ring in inner.iter().filter(|r| reads(&target, r)) {
-                    add(format!("{target} reads the inner ring {{projectRoot}}/{inner_ring}/: an inner-ring change must not rerun flow tests"));
-                }
-            }
-            for prefix in ["lint", "test:unit", "test:flow"] {
-                let name = format!("{prefix}:{suffix}");
-                let tagged = strings(&project["targets"][&name]["metadata"]["tags"]).contains(&format!("ring:{ring}"));
-                if project["targets"].get(&name).is_some() && !tagged {
-                    add(format!("{name} lacks the ring:{ring} tag"));
-                }
-            }
-        }
+    let Some(project) = read_json(&base.join("project.json")).filter(|_| !base.join("package.json").is_file()) else { return };
+    for name in project["targets"].as_object().into_iter().flat_map(|targets| targets.keys()).filter(|name| *name == "test:flow" || name.starts_with("test:flow:")) {
+        out.push(Finding { pass: "triggers", dir: p.dir.clone(), message: format!("remove {name}: in-app flow targets are inferred from their source modules") });
     }
 }
 
@@ -716,7 +643,9 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
             Some(t) if types.get(t).is_none() => found.push(Finding { pass: "membership", dir: p.dir.clone(), message: format!("type {t} is not in {MANIFEST}") }),
             Some(t) => {
                 placement(root, p, t, &types[t], &mut found);
-                layer_targets(root, p, &types[t], &mut found);
+                if !types[t]["ringTrigger"].is_null() {
+                    written_flow_targets(root, p, &mut found);
+                }
                 flow_placement(root, p, &types[t], &mut found);
                 ring_tests(root, p, &types[t], &mut found);
                 content(root, p, &types[t], &mut found);

@@ -144,8 +144,8 @@ console.log(`[publish:eas] appEnv earmark: ${appEnv}`);
 const exportPlatforms = platform === 'all' ? ['ios', 'android'] : [platform];
 const seconds = (fromMs) => Math.round((Date.now() - fromMs) / 100) / 10;
 const exportStarted = Date.now();
-// The export is the cached Nx target `export:eas` (outputs `dist`); the upload below stays a side effect that runs every time.
-const exportResult = spawnSync('pnpm', ['exec', 'nx', 'run', 'mla-tamagui:export:eas'], {
+// The export is cached; the upload below stays a side effect that runs every time.
+const exportResult = spawnSync('wf', ['run', 'mla-tamagui:export:eas'], {
   stdio: 'inherit',
   env: {
     ...exportEnv,

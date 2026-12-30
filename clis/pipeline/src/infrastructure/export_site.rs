@@ -5,7 +5,7 @@ pub use harness_core::export_site::{serve, ExportServer, BASE_PATH};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Instant;
 
 const SPEC: Spec = Spec { flags: &["web", "force"], positional: Positional::None, ..Spec::NONE };
@@ -13,6 +13,7 @@ const SPEC: Spec = Spec { flags: &["web", "force"], positional: Positional::None
 /// The app whose export this is; `BASE_PATH` is the path its `experiments.baseUrl` serves it under.
 const APP: &str = "frontend/mla-tamagui";
 const STAMP: &str = "wf-export.json";
+const TARGET: &str = "mla-tamagui:export:web";
 
 /// What an export is built from: the app, its libraries, and what pnpm links them with. The app's other workspace links
 /// (the lockfile names them, e.g. `frontend/libraries/remote-chat-agent-contracts`) come on top.
@@ -132,20 +133,10 @@ fn build(repo: &Path, baked: Value, flags: String, force: bool) -> Result<Value,
     // a half-built export must not pass for the last good one
     let _ = std::fs::remove_file(export.join(STAMP));
     let started = Instant::now();
-    // its progress goes to stderr: stdout carries this command's JSON
-    let status = waits::status(Command::new("pnpm")
-        .args(["--config.verify-deps-before-run=false", "exec", "nx", "run", "mla-tamagui:export:web"])
-        .env("EXPO_EXPORT_FLAGS", &flags)
-        .env("WF_WEB_EXPORT_FRESH", if force { wf_kit::time::now_ms().to_string() } else { String::new() })
-        .current_dir(repo)
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(std::io::stderr())), std::time::Duration::from_secs(1800))
-        .map_err(|e| Problem::new(format!("cannot run pnpm: {e}"), "mise install"))?;
+    let next = "wf run mla-tamagui:export:web";
+    let request = wf_run::Request { ids: &[TARGET.to_string()], fresh: force, env: vec![("EXPO_EXPORT_FLAGS".into(), flags.clone())], ..Default::default() };
+    wf_run::prepare(repo, request).map_err(|why| Problem::new(format!("{why}; a static render that failed in a page leaves the export in {APP}/dist.rejected, and the build output above says why"), next))?;
     let memory = json!({ "peakRssMb": crate::infrastructure::eas::children_peak_rss_mb() });
-    let next = "pnpm exec nx run mla-tamagui:export:web";
-    if !status.success() {
-        return Err(Problem::new(format!("export:web failed ({status}); a static render that failed in a page leaves the export in {APP}/dist.rejected, and the build output above says why"), next));
-    }
     if !export.join("index.html").is_file() {
         return Err(Problem::new(format!("export:web finished but {} has no index.html", export.display()), next));
     }

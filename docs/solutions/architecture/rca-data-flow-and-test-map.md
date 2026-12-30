@@ -231,7 +231,7 @@ How a test becomes a job:
 - `setup` runs `wf ci plan jobs`: every test whose inputs hash like no earlier pass gets a place in a job, the rest do not (`docs/solutions/ci/ci-pipeline-on-the-vm.md`).
 - Every test stage replays through the Nx cache. A task whose inputs are unchanged replays its last pass.
 
-The local gate, `wf check --staged` in lefthook pre-commit, runs affected typecheck, unit and flow tests only for staged `.ts .tsx .mts .cts .js .mjs .cjs .json` files. A staged `.rs` file triggers no rca crate test at commit time; the always-run `workflows` job (`crate-pipeline:cargo-flow`) and the `secrets` flow test (only when its registry files are staged) are the only Rust tests in pre-commit. A Rust-only change to rca first gets its tests in CI (plus the architecture scan, layout and workflow checks at commit time). The `post-land` hook runs `cargo test --workspace` in `clis/` but is not part of commit.
+The local gate, `wf check --staged` in lefthook pre-commit, runs lint, clippy and unit tests of the packages the staged files belong to and the type check of every package that reads them, Rust and TypeScript alike. Flow and integration tests run in CI.
 
 ## 5. Where does a change get tested
 

@@ -16,7 +16,7 @@ describe('what a cached target leaves behind', () => {
 
     for (const binary of binaries) {
       const build = target(`crate-${binary}:cargo-build-native`);
-      expect(build?.outputs).toEqual([`{workspaceRoot}/.agents/tmp/rca-bins/${binary}`]);
+      expect(build?.outputs).toEqual([`{workspaceRoot}/.agents/tmp/native-bins/${binary}`]);
       expect(build?.runtime.join()).toContain('process.arch');
     }
     for (const crate of ['crate-t3-serve', 'crate-orca-serve', 'crate-conductor-serve']) {

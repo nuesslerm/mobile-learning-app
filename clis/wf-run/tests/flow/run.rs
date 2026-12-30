@@ -27,6 +27,22 @@ fn given_a_package_when_it_is_run_then_its_checks_and_tests_run_and_a_kind_narro
 }
 
 #[test]
+fn given_the_ids_of_targets_when_they_are_run_then_only_they_are_and_the_list_of_all_targets_is_not_made() {
+    // Given a workspace whose targets cannot be listed
+    let w = Workspace::new();
+    let list = std::fs::read_to_string(w.root().join("tooling/nx/graph.ts")).unwrap();
+    w.write("tooling/nx/graph.ts", "throw new Error('no list')");
+    // When two targets of different packages are run by id
+    answered(&w.wf(&["run", "app:build", "lib:test"], &[]), 0);
+    // Then the engine gets those two
+    assert_eq!(w.asked(), ["app:build lib:test parallel=4 fresh=false"]);
+    // And a plan of a target nobody has, or a target beside a package, is refused
+    w.write("tooling/nx/graph.ts", &list);
+    assert_eq!(answered(&w.wf(&["run", "app:gone", "--plan"], &[]), 2)["error"], "no target is called app:gone");
+    assert_eq!(answered(&w.wf(&["run", "app:build", "lib"], &[]), 2)["error"], "lib is not test, build or check");
+}
+
+#[test]
 fn given_a_saved_pass_when_its_package_is_run_then_it_is_replayed_unless_fresh() {
     // Given a package whose test passed on this machine
     let w = Workspace::new();

@@ -574,10 +574,9 @@ What the rename needs in the checks. This doc changes no code and no manifest; e
 ### D. `wf check --layout` and the Nx targets
 
 1. `clis/pipeline-architecture/src/infrastructure/layout.rs` reads ring names from the manifest. Two places name a ring: the `flowPlacement` message and its doc comment (`belongs in ui/` becomes `belongs in api/`).
-2. Each in-app feature's `project.json`: the ring targets are renamed (`lint:data` → `lint:infrastructure`, `lint:state` → `lint:application`, `lint:ui` and `lint:routes` → `lint:api`, the same for `test:unit:<ring>`; `test:flow:ui` and `test:flow:routes` → `test:flow:api`), with their `ring:<name>` tags; the `outerRings` input becomes the `api/` and `di/` files. The `layers` and `triggers` passes check this.
-3. The Rust ring gate of `wf check --staged` (`rust_ring_gate` in `clis/pipeline/src/infrastructure/verify.rs`) filters `domain::` and `application::`; it needs no change.
-4. Feature packages: `package.json` `exports` map `./routes/*` to `./src/api/*Route.tsx` (a pattern's `*` may hold a `/`, so `./routes/threads/Thread` resolves to `api/threads/ThreadRoute.tsx`), and the container export becomes the layout's.
-5. New passes, one per static rule of section E: `roles`, `ports`, `bindings`, `entry`. Each starts report-only, records today's findings once in `layout-known.json`, then only shrinks.
+2. Each in-app feature's `project.json`: `test:flow:ui` and `test:flow:routes` → `test:flow:api`, with their `ring:<name>` tags (lint and unit tests have no target per ring since 2026-12-30). The `layers` and `triggers` passes check this.
+3. Feature packages: `package.json` `exports` map `./routes/*` to `./src/api/*Route.tsx` (a pattern's `*` may hold a `/`, so `./routes/threads/Thread` resolves to `api/threads/ThreadRoute.tsx`), and the container export becomes the layout's.
+4. New passes, one per static rule of section E: `roles`, `ports`, `bindings`, `entry`. Each starts report-only, records today's findings once in `layout-known.json`, then only shrinks.
 
 ### E. Static rules that enforce the roles at the root
 

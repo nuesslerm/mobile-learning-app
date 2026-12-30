@@ -196,15 +196,11 @@ fn ci_cache_command(line: &str, p: &Patterns) -> Option<(&'static str, String)> 
     let command = line.strip_prefix("run:").unwrap_or(line).trim_start_matches([' ', '\t', '"', '\'']);
     let compile = command.strip_prefix("wf cache sccache -- ");
     let command = compile.unwrap_or(command);
-    if command.starts_with("wf test backends up ") && compile.is_none() && !command.split_whitespace().any(|arg| arg.trim_end_matches(['"', '\'']) == "--no-build") {
-        return Some(("ci-shared-compiler-cache", "can compile backends without shared sccache; run it through `wf cache sccache --`".into()));
-    }
     let cache = command.strip_prefix("wf cache nx -- ");
     let nx = cache.unwrap_or(command);
     let runs_nx = ["nx ", "pnpm nx ", "pnpm exec nx "].iter().any(|prefix| nx.starts_with(prefix)) && p.ci_nx_run.is_match(nx);
-    let exports_app = ["wf test prepare --web", "wf ship eas"].iter().any(|prefix| nx.starts_with(prefix));
     let compiles_rust = nx.contains("cargo-build-");
-    if (runs_nx || exports_app) && (cache.is_none() || compiles_rust && compile.is_none()) {
+    if runs_nx && (cache.is_none() || compiles_rust && compile.is_none()) {
         let wrapper = if compiles_rust { "wf cache sccache -- wf cache nx --" } else { "wf cache nx --" };
         return Some(("ci-shared-nx-cache", format!("runs an Nx task outside the required cache wrapper; use `{wrapper}`")));
     }

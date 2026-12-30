@@ -35,6 +35,8 @@ pub struct Request<'a> {
     /// Ignores the saved passes of these targets, not those of what they depend on.
     pub fresh: bool,
     pub env: Vec<(String, String)>,
+    /// What runs is the commit being made: a staged file does not stop its passes from being saved for others.
+    pub staged: bool,
     /// Without one, what the targets print goes to stderr.
     pub reader: Option<Reader>,
 }
