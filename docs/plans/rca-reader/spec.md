@@ -1,6 +1,6 @@
 # RCA support for the landscape reader
 
-Implementation plan. The reader deadline is proposed for review. This plan covers the backend for [issue 138](https://github.com/nuesslerm/mobile-learning-app/issues/138). The [reader specification](../landscape-reader/spec.md) defines the interactions. [Conversation history](../../adr/0002-linear-reader-history-and-rca-forks.md), [question numbering](../../adr/0006-number-questions-on-each-reader-path.md) and [RCA ownership](../../adr/0008-keep-reader-conversations-in-rca.md) govern both surfaces.
+This implementation plan covers the backend for [issue 138](https://github.com/nuesslerm/mobile-learning-app/issues/138). The [reader specification](../landscape-reader/spec.md) defines the interactions. [Conversation history](../../adr/0002-linear-reader-history-and-rca-forks.md), [question numbering](../../adr/0006-number-questions-on-each-reader-path.md) and [RCA ownership](../../adr/0008-keep-reader-conversations-in-rca.md) govern both surfaces.
 
 ## What the learner should be able to do
 
@@ -156,7 +156,7 @@ Forward text as it arrives, including the first few characters of a task, code b
 
 Use Markdown text, tables and fenced Mermaid diagrams for worked examples. Stream the source incrementally. Clients can display ordinary text immediately and render diagrams once valid. Provide a short text description that still makes sense if a diagram fails. Keep solution language, step identifiers, focus ranges and source references as structured metadata.
 
-### Proposed implementation defaults
+### Implementation defaults
 
 - Address each part by thread, question, approach, answer revision, part key and generation attempt. Send append operations with offsets, explicit replacements for corrections and a completion or failure signal. Keep solution version and evidence references attached to the revision. Ignore stale attempts. Preserve successful parts when retrying failed or missing ones.
 - Use a problem snapshot including active partial text and a cursor for each thread. Reuse `thread.subscribe` with `after_seq` internally. Refresh membership when a fork appears or the client reconnects. Subscribe from the snapshot cursors so a change during loading cannot disappear. Fall back to a fresh snapshot on a gap. Test a new child appearing during reconnect.
@@ -174,7 +174,7 @@ RCA's [running turn](../../../backend/remote-chat-agent/group-agent/src/applicat
 3. Use controlled timing for route tests and paired live RCA runs for latency. Alternate run order. Record the landscape iPhone 14 Pro simulator and compare both variants side by side. Hold alternative interpretation scheduling constant, then compare scheduling separately on ambiguous inputs.
 4. Reject any variant that loses evidence, allows a late answer to win or leaks context across paths. Compare time to useful content and time to the corrected answer alongside reading disruption. Report both if they favor different variants. No winner has been selected.
 
-## Current integration and proposed first proof
+## Current integration and first proof
 
 The [reader adapter](../../../frontend/mla-tamagui/features/reader/data/rca.ts) sends individual model requests. The [journal](../../../frontend/mla-tamagui/features/reader/state/useJournal.ts) coordinates generation and the [chat bridge](../../../frontend/libraries/app-platform/src/adapters/readerDiscussion.ts) tracks replies in memory.
 
@@ -191,11 +191,20 @@ Start with one synthetic capture and one chat follow-up. Close the submitting cl
 | 5. Generation experiments | 2 for initial tests, 4 for end-to-end comparison | Compare model routing, combined versus overlapping requests, steering versus independent answers and secondary language scheduling separately. Verify equal updates from the selected level upwards. Record latency, quality, cost and the chosen defaults. |
 | 6. Release evidence | 1–5 | Run mounted reader flows, live RCA integration and the landscape iPhone 14 Pro walkthrough. Verify dictation on a physical phone. Publish the report, recordings and route-specific EAS Update. Keep visual approval under issue 138 separate. |
 
-## Proposed reader deadline
+## Reader execution deadline
 
-The existing four-minute reader request timer and ten-minute OpenCode default are unsuitable for interactive capture. Keep unrelated RCA workloads unchanged. Benchmark these initial limits before release.
+RCA starts a single 30-second budget when it accepts a capture revision. The [phone latency targets](#model-selection-and-performance) include upload time and measure what the learner sees. Keep unrelated RCA workloads unchanged.
 
 - At five seconds after RCA accepts the capture, if no usable solution text or code has arrived, try one alternate model for the base answer. A title, acknowledgement or heartbeat does not count. Keep the first useful result and discard late competing output. Skip fallback if no alternative is available.
-- At thirty seconds from acceptance, stop unfinished work for that capture revision on the service, including optional optimizations and repairs. Preserve completed parts and the last usable answer. Mark missing parts retryable. Neither fallback nor partial output restarts the clock.
+- At thirty seconds from acceptance, stop unfinished work for that capture revision on the service, including optional optimizations and repairs. Preserve completed parts and the last usable answer. Mark missing parts retryable. Fallback, partial output, repairs and reconnects all share the original deadline.
 - Offline queue time does not consume the server budget. Report upload and queue delays separately. A genuinely new capture gets its own budget. A duplicate cannot extend one.
-- Test no output, title only, an early solution with a stalled diagram, an optimization completing at 25 seconds, and a late reply after expiry. Verify no remaining generation for the expired revision and no interruption of other requests.
+
+### Acceptance checks with a controlled clock
+
+| Given | When | Then |
+| --- | --- | --- |
+| Silence or only a title, acknowledgement or heartbeat | The clock reaches 5 s | Start one available fallback alongside the primary. Keep the original deadline. |
+| A useful explanation at 4 s with code still pending | The clock reaches 5 s | Continue the primary alone. |
+| Two competing attempts | Either produces useful solution content first | Stream only that winner’s solution. Never interleave the competing answer. |
+| A completed base and an optimization at 25 s | A diagram repair is still running at 30 s | Stop unfinished work, retain both answers and allow retry of the diagram. |
+| A reconnect or duplicate submission at 29 s | A late result arrives after 30 s | Reject the expired result. Verify no work remains for that revision and unrelated requests continue. |
