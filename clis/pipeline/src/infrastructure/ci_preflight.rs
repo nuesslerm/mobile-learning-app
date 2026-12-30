@@ -3,7 +3,8 @@
 //! the secrets, the build cache (links resolve, a probe object is written and read back), the ledger database, the services the run
 //! deploys through and reads from, and the GitHub token. Found at minute zero, none of them
 //! costs a run that discovers it at minute twenty (a refused cache write once cost every job of a run its cache).
-use crate::infrastructure::ci_comment::{json_of, send, var, Env};
+use crate::infrastructure::ci_comment::{var, Env};
+use ci_host::job;
 use blob_cache::stores::ConfigError;
 use blob_cache::Stores;
 use blob_cache::domain::{Budget, Kind};
@@ -82,7 +83,7 @@ fn build_cache() -> Check {
     };
     let Some(stores) = stores.signed_in() else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
     let cache = Cache::open(stores.clone(), Budget::committed().clone(), Writes::Allowed);
-    let name = format!("preflight-{}", var("GITHUB_RUN_ID").unwrap_or_else(|| "local".into()));
+    let name = format!("preflight-{}", job::run().unwrap_or_else(|| "local".into()));
     let Ok(key) = cache.key(Kind::Probe, &name) else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
     let body = format!("preflight {}", wf_kit::time::now_ms());
     let (mut answered, mut unavailable) = (Vec::new(), Vec::new());
@@ -167,15 +168,12 @@ fn services() -> Vec<Check> {
     out
 }
 
-fn github(env: &Env) -> Check {
-    let url = format!("{}/rate_limit", env.api);
-    match send(env, "GET", &url, None).and_then(|r| json_of(r, "reading the rate limit")) {
-        Ok(v) => match v["resources"]["core"]["remaining"].as_i64() {
-            Some(left) if left >= MIN_API_CALLS => pass("github", format!("token valid, {left} API calls left")),
-            Some(left) => fail("github", format!("{left} API calls left, {MIN_API_CALLS} needed"), "wait for the rate limit window to reset"),
-            None => pass("github", "token valid"),
-        },
-        Err(why) => fail("github", crate::infrastructure::ci_comment::cut(&why, 200), "GITHUB_TOKEN is missing, expired or lacks actions: read"),
+fn ci_host(env: &Env) -> Check {
+    match env.host.calls_left() {
+        Ok(Some(left)) if left < MIN_API_CALLS => fail("ci-host", format!("{left} API calls left, {MIN_API_CALLS} needed"), "wait for the rate limit window to reset"),
+        Ok(Some(left)) => pass("ci-host", format!("token valid, {left} API calls left")),
+        Ok(None) => pass("ci-host", "token valid"),
+        Err(why) => fail("ci-host", crate::infrastructure::ci_comment::cut(&why, 200), "the job's token is missing, expired or may not read the run"),
     }
 }
 
@@ -186,12 +184,12 @@ fn run_checks(skip: &[&str]) -> Result<Vec<Check>, String> {
     let probes: Vec<(&str, Probe)> = vec![
         ("workspace", Box::new(|| vec![workspace()])),
         ("toolchain", Box::new(|| vec![toolchain()])),
-        ("env", Box::new(|| vec![environment(&["GITHUB_TOKEN", "GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_SHA"])])),
+        ("env", Box::new(|| vec![environment(&job::REQUIRED)])),
         ("secrets", Box::new(|| vec![secrets()])),
         ("build-cache", Box::new(|| vec![build_cache()])),
         ("ledger", Box::new(|| vec![ledger()])),
         ("services", Box::new(services)),
-        ("github", Box::new(|| vec![github(&env)])),
+        ("ci-host", Box::new(|| vec![ci_host(&env)])),
     ];
     let mut checks: Vec<Check> = Vec::new();
     std::thread::scope(|scope| {
@@ -222,9 +220,8 @@ pub fn run(args: &[String]) -> Option<i32> {
     let failed: Vec<&Check> = checks.iter().filter(|c| !c.ok && c.required).collect();
     let list: Vec<Value> = checks.iter().map(|c| json!({ "check": c.name.as_str(), "ok": c.ok, "required": c.required, "detail": c.detail, "next": c.next })).collect();
     let report = block(&checks);
-    if let Some(path) = var("GITHUB_STEP_SUMMARY") {
-        use std::io::Write;
-        let _ = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| writeln!(f, "{report}"));
+    if let Err(why) = job::summarize(&report) {
+        wf_kit::wf_err!("wf: {why}");
     }
     println!("{}", json!({ "ok": failed.is_empty(), "failed": failed.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), "checks": list }));
     Some(i32::from(!failed.is_empty()))

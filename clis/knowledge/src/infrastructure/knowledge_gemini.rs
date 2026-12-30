@@ -133,12 +133,10 @@ fn mint_token() -> Result<String, String> {
     token.ok_or_else(|| format!("gcloud has no usable credential -- {HINT_LOGIN}"))
 }
 
-/// The proof line goes to the job summary of a GitHub run, one bullet per sync, so the file id of each night can be read side by side.
+/// The proof line goes to the job summary of a CI run, one bullet per sync, so the file id of each night can be read side by side.
 fn note_in_summary(line: &str) {
-    let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") else { return };
-    use std::io::Write;
-    if let Err(e) = std::fs::OpenOptions::new().append(true).create(true).open(&path).and_then(|mut f| writeln!(f, "- {line}")) {
-        wf_kit::wf_err!("wf: the step summary {path} could not be written: {e}");
+    if let Err(why) = ci_host::job::summarize(&format!("- {line}")) {
+        wf_kit::wf_err!("wf: {why}");
     }
 }
 

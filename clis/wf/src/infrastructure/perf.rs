@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use ci_host::artifacts;
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
@@ -236,25 +237,18 @@ fn sync_history(path: &std::path::Path) -> Result<Value, String> {
     let ids = wf_bucket::frame_history::ci_run_ids(path, "android")?;
     let known: std::collections::BTreeSet<_> = ids.iter().map(String::as_str).collect();
     // Runs before the rename (10-day retention) still hold their artifact under the old name.
-    let mut artifacts = Vec::new();
+    let mut kept = Vec::new();
     for name in ["android-performance", "redroid-performance"] {
-        let listing = waits::output(Command::new("gh").args(["api", &format!("repos/{{owner}}/{{repo}}/actions/artifacts?name={name}&per_page=50")]), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
-        if !listing.status.success() {
-            return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
-        }
-        let catalog: Value = serde_json::from_slice(&listing.stdout).map_err(|e| e.to_string())?;
-        artifacts.extend(catalog["artifacts"].as_array().cloned().into_iter().flatten().map(|a| (name, a)));
+        kept.extend(artifacts::runs_with(name)?.into_iter().map(|run| (name, run)));
     }
     let mut runs = std::collections::BTreeSet::new();
     let (mut added, mut unavailable) = (0, Vec::new());
-    for (name, artifact) in artifacts.iter().filter(|(_, item)| item["expired"] == false) {
-        let Some(id) = artifact["workflow_run"]["id"].as_u64().map(|id| id.to_string()) else { continue };
+    for (name, id) in kept {
         if known.contains(id.as_str()) || !runs.insert(id.clone()) {
             continue;
         }
         let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let downloaded = waits::output(Command::new("gh").args(["run", "download", &id, "--name", name, "--dir"]).arg(dir.path()), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
-        let result = downloaded.status.success().then(|| std::fs::read(dir.path().join("frames.json")).ok()).flatten()
+        let result = artifacts::download(&id, name, dir.path()).ok().and_then(|()| std::fs::read(dir.path().join("frames.json")).ok())
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
         match result.filter(|report| report["ok"] == true) {
             Some(report) => {

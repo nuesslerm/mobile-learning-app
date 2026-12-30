@@ -40,6 +40,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 agent-config-sync = { path = "../agent-config-sync" }
 cli-http = { path = "../http" }
+ci-host = { path = "../ci-host" }
 telemetry = { version = "0.1", registry = "mla", features = ["cli"] }
 waits = { version = "0.3", registry = "mla" }
 tempfile = "3"

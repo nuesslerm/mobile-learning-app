@@ -30,7 +30,7 @@ impl DeviceSession {
         let device = p.val("device")
             .filter(|s| s.len() == 36 && s.split('-').map(str::len).eq([8, 4, 4, 4, 12]) && s.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
             .ok_or_else(|| fail("--device requires an iOS simulator UDID", RESTORE))?.to_ascii_uppercase();
-        if !p.flag("allow-host-proxy") && std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+        if !p.flag("allow-host-proxy") && !ci_host::job::active() {
             return Err(fail("Changing the Mac proxy requires --allow-host-proxy", RESTORE));
         }
         let state = std::env::var_os("XDG_STATE_HOME").filter(|p| !p.is_empty()).map(PathBuf::from)

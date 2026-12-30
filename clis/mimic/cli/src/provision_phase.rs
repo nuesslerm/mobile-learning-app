@@ -164,7 +164,7 @@ pub fn vars(p: &Parsed, set_name: &str, set_dir: &Path, prov: &Provision) -> [(&
 }
 
 /// The `[env]` of the block with its placeholders filled in: what the record of the set runs with. It goes to that one program through the job,
-/// never to $GITHUB_ENV, so no later step of the workflow (one that holds a secret) inherits it.
+/// never to the job's environment, so no later step of the workflow (one that holds a secret) inherits it.
 pub fn block_env(p: &Parsed, set_name: &str, set_dir: &Path, prov: &Provision) -> Vec<(String, String)> {
     let vars = vars(p, set_name, set_dir, prov);
     let real = (!prov.real_agents.is_empty()).then(|| ("MIMIC_REAL_CLI_DIR".to_string(), work_dir(p, set_name, prov).join(REAL_DIR).display().to_string()));

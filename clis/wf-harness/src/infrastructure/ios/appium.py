@@ -34,7 +34,7 @@ class Appium:
         self.udid = udid
         self.bundle = os.getenv("WF_IOS_APP_ID") or "host.exp.Exponent"
         key = hashlib.sha256(f"{self.url}/{udid.upper()}".encode()).hexdigest()[:20]
-        folder = Path(os.getenv("RUNNER_TEMP") or tempfile.gettempdir())
+        folder = Path(os.getenv("WF_TEMP_DIR") or tempfile.gettempdir())
         self.record = folder / f"wf-appium-{key}.json"
         self.session = None
         self.screen_scale = None

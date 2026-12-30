@@ -298,7 +298,7 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
             let bearer = std::env::var("E2E_LEETCODE_BEARER").ok().filter(|v| !v.is_empty()).unwrap_or_else(random_hex);
             let server = vec![
                 s("PORT", port.to_string()),
-                s("GIT_COMMIT", std::env::var("GITHUB_SHA").unwrap_or_else(|_| "e2e".into())),
+                s("GIT_COMMIT", ci_host::job::commit().unwrap_or_else(|| "e2e".into())),
                 s("LEETCODE_BACKEND_SESSION_FILE", home.join("session.json").display().to_string()),
                 // nothing listens there: the capture tool is not part of the e2e
                 s("LEETCODE_CAPTURE_TOOL_BASE_URL", "http://127.0.0.1:9".into()),
@@ -445,17 +445,15 @@ fn stop_all(all: &[Recorded]) -> Vec<Value> {
 
 const LOG_TAIL_LINES: usize = 80;
 
-/// The last lines of each backend's log in a `::group::` block, secrets masked, before the backends stop and the run's files go.
+/// The last lines of each backend's log in one block, secrets masked, before the backends stop and the run's files go.
 fn print_log_tails(all: &[Recorded]) {
     for r in all {
         let Some(log) = &r.log else { continue };
         let text = String::from_utf8_lossy(&std::fs::read(log).unwrap_or_default()).into_owned();
         let lines: Vec<&str> = text.lines().collect();
-        println!("::group::{} log (last {LOG_TAIL_LINES} lines)", r.name);
-        for line in &lines[lines.len().saturating_sub(LOG_TAIL_LINES)..] {
-            println!("{}", r.secrets.iter().fold(crate::infrastructure::ci_comment::redact(line, ""), |l, secret| l.replace(secret.as_str(), "[REDACTED]")));
-        }
-        println!("::endgroup::");
+        let hidden = |line: &&str| r.secrets.iter().fold(crate::infrastructure::ci_comment::redact(line, ""), |l, secret| l.replace(secret.as_str(), "[REDACTED]"));
+        let tail: Vec<String> = lines[lines.len().saturating_sub(LOG_TAIL_LINES)..].iter().map(hidden).collect();
+        println!("{}", ci_host::job::grouped(&format!("{} log (last {LOG_TAIL_LINES} lines)", r.name), &tail.join("\n")));
     }
 }
 

@@ -4,6 +4,7 @@ import { ciReportEnvelopeSchema, ciRunIndexSchema, ciRunPageSchema, type CiRepor
 import { cacheCostsSchema, type CacheCosts } from '../domain/ci/costs';
 import type { CiGateway, ReportingResult } from '../domain/ports';
 
+import { runLogsUrl } from './ciHost';
 import { fetchAndParse, type FetchLike } from './reportingGateway';
 
 const parentOf = (url: string) => url.slice(0, url.lastIndexOf('/'));
@@ -11,7 +12,7 @@ const parentOf = (url: string) => url.slice(0, url.lastIndexOf('/'));
 export function createHttpCiGateway(reportUrl: string | undefined, fetchImpl: FetchLike = fetch as FetchLike): CiGateway {
   if (reportUrl === undefined || reportUrl.length === 0) {
     const notConfigured = () => Promise.resolve({ status: 'not-configured' } as const);
-    return { getCiReport: notConfigured, getRunIndex: notConfigured, getRunPage: notConfigured, getCosts: notConfigured };
+    return { getCiReport: notConfigured, getRunIndex: notConfigured, getRunPage: notConfigured, getCosts: notConfigured, runLogsUrl };
   }
   const ci = parentOf(reportUrl);
   return {
@@ -19,6 +20,7 @@ export function createHttpCiGateway(reportUrl: string | undefined, fetchImpl: Fe
     getRunIndex: () => fetchAndParse(fetchImpl, `${ci}/runs/index.json`, 'getRunIndex', ciRunIndexSchema),
     getRunPage: (runId) => fetchAndParse(fetchImpl, `${ci}/runs/${encodeURIComponent(runId)}.json`, 'getRunPage', ciRunPageSchema),
     getCosts: () => fetchAndParse(fetchImpl, `${parentOf(ci)}/costs.v1.json`, 'getCosts', cacheCostsSchema),
+    runLogsUrl,
   };
 }
 
@@ -34,5 +36,6 @@ export function createFixtureCiGateway(document: CiReportDocument, pages: readon
       return page ? ready(page) : { status: 'unreachable', reason: 'getRunPage: http_404' };
     },
     getCosts: async () => (costs ? ready(costs) : { status: 'unreachable', reason: 'getCosts: http_404' }),
+    runLogsUrl,
   };
 }

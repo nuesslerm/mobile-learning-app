@@ -5,8 +5,7 @@ import { Button } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 
-import { runLogsUrl } from '../../../domain/ci/runAnswers';
-import { useRunPage } from '../../../state/ciQueries';
+import { useRunLogsUrl, useRunPage } from '../../../state/ciQueries';
 import { ReportState } from '../../shared/StatusCard';
 
 import { RunAnswers } from './RunAnswers';
@@ -28,16 +27,17 @@ export function StepsLink({ runId }: { runId: string }) {
   );
 }
 
-function GitHubLink({ runId }: { runId: string }) {
+function LogsLink({ runId }: { runId: string }) {
+  const url = useRunLogsUrl(runId);
   return (
     <Button
-      label="Logs on GitHub"
+      label="Logs of this run"
       emphasis="plain"
       onPress={() => {
-        Logger.info('dashboards.ci_run.github_opened', { runId });
-        Linking.openURL(runLogsUrl(runId)).catch((error: unknown) => Logger.withError(error).warn('dashboards.ci_run.github_open_failed'));
+        Logger.info('dashboards.ci_run.logs_opened', { runId });
+        Linking.openURL(url).catch((error: unknown) => Logger.withError(error).warn('dashboards.ci_run.logs_open_failed'));
       }}
-      testID="RunView-GitHub"
+      testID="RunView-Logs"
     />
   );
 }
@@ -64,7 +64,7 @@ export function RunView({ runId, openedJob = null }: { runId: string; openedJob?
           <RunTimeline page={page} compact={breakpoint !== 'wide'} openedJob={openedJob} />
           <Row gap="sm" wrap>
             <StepsLink runId={runId} />
-            <GitHubLink runId={runId} />
+            <LogsLink runId={runId} />
           </Row>
         </Stack>
       )}

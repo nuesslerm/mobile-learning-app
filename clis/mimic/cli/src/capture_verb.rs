@@ -11,7 +11,7 @@
 //! 3. candidate stop: a `chain` candidate the replay started is stopped when its replay ends (`chain_launch.rs`).
 //! 4. publish (`--publish`, a record that is complete and clean): the masked set committed to the state ref, after the reference is gone.
 //!
-//! It appends a summary to `--summary` (default `$GITHUB_STEP_SUMMARY`) and prints one JSON object (schema `mimic-capture/1`).
+//! It appends a summary to `--summary` (default: the CI job's summary page) and prints one JSON object (schema `mimic-capture/1`).
 use super::provision_phase::{self, Mode};
 use crate::child_env::{self, ChildEnv};
 use crate::leak_scan::{scan_set, scan_tree};
@@ -62,15 +62,19 @@ fn minutes(p: &Parsed, name: &str, default: u64, max: u64) -> Result<u64, Fail> 
     v.parse::<u64>().ok().filter(|n| (1..=max).contains(n)).ok_or_else(|| fail(format!("--{name} {v} is not a number of minutes in 1..={max}"), "wf mimic capture --help"))
 }
 
+fn summary_file(p: &Parsed) -> Option<PathBuf> {
+    p.val("summary").map(PathBuf::from).or_else(ci_host::job::summary_file)
+}
+
 fn append_summary(p: &Parsed, text: &str) {
-    let Some(path) = p.val("summary").map(PathBuf::from).or_else(|| std::env::var_os("GITHUB_STEP_SUMMARY").map(PathBuf::from)) else { return };
+    let Some(path) = summary_file(p) else { return };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = f.write_all(text.as_bytes());
     }
 }
 
 fn run_id(p: &Parsed) -> String {
-    p.val("run").map(String::from).or_else(|| std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty())).unwrap_or_else(|| "local".into())
+    p.val("run").map(String::from).or_else(ci_host::job::run).unwrap_or_else(|| "local".into())
 }
 
 pub fn capture_verb(p: &Parsed) -> Done {
@@ -204,10 +208,10 @@ fn record(p: &Parsed, set: &super::SetRef, cfg: &crate::config::Config) -> Done 
 }
 
 /// Phase four: the reference is gone and its keys are not held by anything that is still running. The masked set goes to the state ref with git in a
-/// `ChildEnv` of its own (no vault token, no `GITHUB_*`). A refused push is a warning, not a red record: the set is also a workflow artifact.
+/// `ChildEnv` of its own (no vault token, nothing of the CI host). A refused push is a warning, not a red record: the set is also a workflow artifact.
 fn publish_phase(p: &Parsed, set: &super::SetRef, run: &str, out: &mut Value) {
     let root = p.val("root").map_or_else(wf_kit::root::repo_root, PathBuf::from);
-    let summary = p.val("summary").map(PathBuf::from).or_else(|| std::env::var_os("GITHUB_STEP_SUMMARY").map(PathBuf::from));
+    let summary = summary_file(p);
     match super::bundle_verb::publish(std::slice::from_ref(set), run, &root, summary, &ChildEnv::base()) {
         Ok(published) => {
             out["next"] = published["fetch"].clone();

@@ -865,10 +865,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
 
 [[package]]
+name = "ci-host"
+version = "0.1.0"
+dependencies = [
+ "cli-http",
+ "serde_json",
+ "tempfile",
+ "tiny_http",
+ "wf-kit",
+]
+
+[[package]]
 name = "ci-store"
-version = "0.10.1"
+version = "0.11.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "1ebb4eb1a99c6145f7897f1991a6c0d2fb4d055dad639cb4fc52ff0658fd6249"
+checksum = "54e670b8bd822f203419d4d5899203f5c01178a18a92b5070314e118b4a61175"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -1399,7 +1410,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2266,6 +2277,7 @@ dependencies = [
 name = "knowledge"
 version = "0.1.0"
 dependencies = [
+ "ci-host",
  "cli-http",
  "rca-core",
  "regex",
@@ -3160,6 +3172,7 @@ name = "pipeline"
 version = "0.1.0"
 dependencies = [
  "blob-cache",
+ "ci-host",
  "cli-http",
  "device-api",
  "harness-core",
@@ -3626,7 +3639,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3683,7 +3696,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3925,6 +3938,7 @@ name = "secrets"
 version = "0.1.0"
 dependencies = [
  "chacha20poly1305",
+ "ci-host",
  "cli-http",
  "getrandom 0.4.3",
  "hex",
@@ -4642,7 +4656,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5320,6 +5334,7 @@ version = "0.1.0"
 dependencies = [
  "agent-config-sync",
  "base64 0.22.1",
+ "ci-host",
  "cli-http",
  "deploy",
  "fuzzer-store",
@@ -5349,6 +5364,7 @@ dependencies = [
 name = "wf-bench"
 version = "0.1.0"
 dependencies = [
+ "ci-host",
  "cli-http",
  "flate2",
  "libc",
@@ -5372,6 +5388,7 @@ version = "0.1.0"
 dependencies = [
  "blob-cache",
  "chacha20poly1305",
+ "ci-host",
  "ci-store",
  "cli-http",
  "flate2",
@@ -5486,6 +5503,7 @@ name = "wf-mimic"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-host",
  "cli-http",
  "mimic-core",
  "mimic-coverage-core",
@@ -5602,7 +5620,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

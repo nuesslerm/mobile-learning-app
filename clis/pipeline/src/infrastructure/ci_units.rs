@@ -27,7 +27,7 @@ impl JobRows {
 
     /// None outside a CI run: nothing reads the rows of a run by hand.
     pub fn of_this_job(suites: impl IntoIterator<Item = (String, String)>) -> Option<JobRows> {
-        Some(JobRows::new(&var("GITHUB_RUN_ID")?, &job_name(), suites))
+        Some(JobRows::new(&ci_host::job::run()?, &job_name(), suites))
     }
 
     pub fn suite_of(&self, target: &str) -> &str {
@@ -38,13 +38,9 @@ impl JobRows {
 /// A target shorter than this is not a gauge: the series would be many and say nothing.
 const GAUGE_MIN_S: f64 = 2.0;
 
-fn var(key: &str) -> Option<String> {
-    std::env::var(key).ok().filter(|v| !v.is_empty())
-}
-
 /// The job's name as GitHub shows it when the workflow sets `WF_CI_JOB_NAME` (`tests 3/36`), else its key in the workflow.
 pub(crate) fn job_name() -> String {
-    var("WF_CI_JOB_NAME").or_else(|| var("GITHUB_JOB")).unwrap_or_default()
+    ci_host::job::name().unwrap_or_default()
 }
 
 fn record(spans: &[UnitSpan]) {

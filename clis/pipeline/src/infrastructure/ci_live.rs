@@ -1,7 +1,7 @@
 //! `wf ci live`: updates the one comment a CI run keeps on its pull request, which is the run's report as it stands (the same text `wf ci
 //! comment` leaves when the run ends): every job that starts or finishes brings it up to date, so the pull request shows where the CI is,
 //! with the stats of the stages done, without opening Actions. This run's comment is edited in place and the CI comments of older heads are pruned (`ci_comment::sync_live`).
-use crate::infrastructure::ci_comment::{dashboard_url, open_pr, redact, report, update_dashboard_comment, var, Env};
+use crate::infrastructure::ci_comment::{dashboard_url, redact, report, update_dashboard_comment, var, Env};
 use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -15,7 +15,7 @@ fn attempt(start: bool) -> Result<Value, String> {
         return Ok(json!({ "ok": true, "posted": false, "reason": "the comment links to the dashboard and changes only when a run starts or ends" }));
     }
     let env = Env::read()?;
-    let Some((pr, head)) = open_pr(&env)? else { return Ok(json!({ "ok": true, "posted": false, "reason": "no open pull request for the branch" })) };
+    let Some((pr, head)) = env.host.open_change(&env.branch)? else { return Ok(json!({ "ok": true, "posted": false, "reason": "no open pull request for the branch" })) };
     if let Some(head) = head.as_deref().filter(|h| *h != env.sha) {
         return Ok(json!({ "ok": true, "posted": false, "reason": format!("superseded: head moved to {}", head.chars().take(7).collect::<String>()) }));
     }
@@ -38,7 +38,7 @@ fn bounded(limit: Duration, start: bool) -> Result<Value, String> {
 
 /// The comment brought up to date once, bounded, as the answer of the verb: used by `wf ci failed` so a red step shows in the run's comment at once.
 pub(crate) fn refresh() -> Value {
-    bounded(bound(), false).unwrap_or_else(|reason| json!({ "ok": false, "posted": false, "reason": redact(&reason, &var("GITHUB_TOKEN").unwrap_or_default()) }))
+    bounded(bound(), false).unwrap_or_else(|reason| json!({ "ok": false, "posted": false, "reason": redact(&reason, &ci_host::job::token().unwrap_or_default()) }))
 }
 
 /// `wf ci live [start]` (`start` is the same, spelled for the job that begins the run). A failure to comment is reported and never fails
@@ -50,7 +50,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         return Some(2);
     }
     let out = bounded(bound(), !p.positional.is_empty()).unwrap_or_else(|reason| {
-        let reason = redact(&reason, &var("GITHUB_TOKEN").unwrap_or_default());
+        let reason = redact(&reason, &ci_host::job::token().unwrap_or_default());
         eprintln!("wf ci live: {reason}");
         json!({ "ok": false, "posted": false, "reason": reason })
     });

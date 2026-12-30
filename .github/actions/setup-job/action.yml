@@ -41,6 +41,9 @@ runs:
       run: |
         # a runner is on no private network, so wf looks for no SOCKS listener to route through
         echo "WF_TAILNET_SOCKS=" >> "$GITHUB_ENV"
+        # the device drivers read these, not the host's own names
+        echo "WF_CI=true" >> "$GITHUB_ENV"
+        echo "WF_TEMP_DIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
         echo "BWS_SERVER_URL=https://vault.bitwarden.eu" >> "$GITHUB_ENV"
 
     - uses: ./.github/actions/mla-registry

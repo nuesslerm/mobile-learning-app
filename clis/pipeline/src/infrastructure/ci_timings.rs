@@ -4,8 +4,9 @@
 //! spread of each stage's shards (the slowest shard less the fastest, the number the weighted split exists to shrink) and the run's wall time. They go
 //! to Better Stack as gauges (`--send`; best effort, never a failure) and are printed, so a person or an agent reads the same rows. `progress` reads
 //! a running run: which jobs are not done, which step each is in and for how long, against what the same job took in the last green run of the branch.
-use crate::infrastructure::ci_comment::{epoch_of, excerpt_of, excerpt_of_log, json_of, list_jobs_of, read_log, redact, send, text, var, Env};
+use crate::infrastructure::ci_comment::{epoch_of, excerpt_of, excerpt_of_log, list_jobs_of, redact, text, var, Env};
 use crate::infrastructure::job_needs::JobNeeds;
+use ci_host::{job, Host};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,44 +33,13 @@ pub(crate) fn shard_of(name: &str) -> String {
 }
 
 pub(crate) fn api_env(run: Option<String>) -> Result<Env, String> {
-    let token = var("GITHUB_TOKEN").or_else(gh_token).ok_or("GITHUB_TOKEN is not set and `gh auth token` gave none")?;
-    let repo = var("GITHUB_REPOSITORY").or_else(origin_repo).ok_or("GITHUB_REPOSITORY is not set and the origin remote is not a GitHub repository")?;
-    let run = run.or_else(|| var("GITHUB_RUN_ID")).ok_or("--run <id> is required outside a CI run")?;
-    let base = |name: &str, default: &str| var(name).unwrap_or_else(|| default.to_string()).trim_end_matches('/').to_string();
-    Ok(Env {
-        token,
-        repo,
-        run,
-        sha: var("GITHUB_SHA").unwrap_or_default(),
-        api: base("GITHUB_API_URL", "https://api.github.com"),
-        server: base("GITHUB_SERVER_URL", "https://github.com"),
-        branch: var("GITHUB_REF_NAME").unwrap_or_else(|| "dev".to_string()),
-        runner: String::new(),
-        label: None,
-        summary: None,
-        results: None,
-    })
-}
-
-fn gh_token() -> Option<String> {
-    let out = std::process::Command::new("gh").args(["auth", "token"]).output().ok()?;
-    let token = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (out.status.success() && !token.is_empty()).then_some(token)
-}
-
-fn origin_repo() -> Option<String> {
-    let out = std::process::Command::new("git").args(["remote", "get-url", "origin"]).output().ok()?;
-    let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    let path = url.split_once("github.com").map(|(_, rest)| rest.trim_start_matches([':', '/']))?;
-    Some(path.trim_end_matches(".git").trim_matches('/').rsplitn(3, '/').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("/"))
+    let host = Host::signed_in()?;
+    let run = run.or_else(job::run).ok_or("--run <id> is required outside a CI run")?;
+    Ok(Env { host, run, sha: job::commit().unwrap_or_default(), branch: job::branch().unwrap_or_else(|| "dev".to_string()), runner: String::new(), label: None, results: None })
 }
 
 pub(crate) fn now() -> i64 {
     var("WF_CI_NOW").and_then(|n| epoch_of(&n)).unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64))
-}
-
-fn run_of(env: &Env) -> Result<Value, String> {
-    json_of(send(env, "GET", &format!("{}/repos/{}/actions/runs/{}", env.api, env.repo, env.run), None)?, "reading the run")
 }
 
 /// The rows of the finished jobs of a run, the stages' spreads and the run's wall time.
@@ -141,7 +111,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
     let ts = now();
     let mut logs: BTreeMap<String, String> = BTreeMap::new();
     for j in jobs.iter().filter(|j| j["conclusion"].is_string() && j["conclusion"] != "skipped") {
-        if let (Some(name), Ok(log)) = (j["name"].as_str(), read_log(env, j)) {
+        if let (Some(name), Ok(log)) = (j["name"].as_str(), env.host.job_log(j)) {
             logs.insert(name.to_string(), log);
         }
     }
@@ -162,7 +132,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
             let (step, excerpt) = if red {
                 logs.get(name).map_or_else(
                     || (crate::infrastructure::ci_comment::failed_step(j), String::new()),
-                    |log| excerpt_of_log(&env.token, j, log),
+                    |log| excerpt_of_log(env.host.token(), j, log),
                 )
             } else {
                 (String::new(), String::new())
@@ -392,20 +362,7 @@ fn strip_sha(s: &str) -> String {
 
 fn clean_command_name(raw_group: &str) -> Option<String> {
     let title = raw_group.trim();
-    if matches!(
-        title,
-        "Runner Image Provisioner"
-            | "Operating System"
-            | "Runner Image"
-            | "GITHUB_TOKEN Permissions"
-            | "Inputs"
-            | "Environment details"
-            | "Secret source: Actions"
-            | "Prepare workflow directory"
-            | "Prepare all required actions"
-            | "Getting action download info"
-            | "Complete job name"
-    ) {
+    if job::is_runner_preamble(title) {
         return None;
     }
     if let Some(rest) = title.strip_prefix("Run ") {
@@ -633,9 +590,9 @@ fn timings(rest: &[String]) -> Option<i32> {
     let parsed = parse_spec(rest, &SPEC)?;
     let env = match api_env(parsed.val("run").map(str::to_string)) {
         Ok(e) => e,
-        Err(why) => return Some(fail(&why, "set GITHUB_TOKEN and GITHUB_REPOSITORY, or pass --run <id> with `gh` signed in")),
+        Err(why) => return Some(fail(&why, job::SIGN_IN)),
     };
-    let read = run_of(&env).and_then(|run| list_jobs_of(&env, &env.run).map(|jobs| (run, jobs)));
+    let read = env.host.run(&env.run).and_then(|run| list_jobs_of(&env, &env.run).map(|jobs| (run, jobs)));
     let (run, jobs) = match read {
         Ok(pair) => pair,
         Err(why) => return Some(fail(&why, "check the run id and the token's actions:read scope")),
@@ -660,9 +617,7 @@ fn timings(rest: &[String]) -> Option<i32> {
 /// What each job of the last green run of the branch took, by job name.
 fn expected(env: &Env, run: &Value) -> BTreeMap<String, i64> {
     let branch = run["head_branch"].as_str().unwrap_or(&env.branch);
-    let url = format!("{}/repos/{}/actions/workflows/{}/runs?branch={branch}&status=success&per_page=1", env.api, env.repo, run["workflow_id"]);
-    let prior = send(env, "GET", &url, None).and_then(|r| json_of(r, "listing the green runs")).ok().and_then(|b| b["workflow_runs"].get(0).and_then(|r| r["id"].as_u64()));
-    let Some(prior) = prior else { return BTreeMap::new() };
+    let Some(prior) = env.host.last_green(run, branch) else { return BTreeMap::new() };
     let mut out = BTreeMap::new();
     for job in list_jobs_of(env, &prior.to_string()).unwrap_or_default() {
         if let (Some(a), Some(b)) = (stamp(&job, "started_at"), stamp(&job, "completed_at")) {
@@ -722,9 +677,9 @@ fn progress(rest: &[String]) -> Option<i32> {
     let parsed = parse_spec(rest, &PROGRESS)?;
     let env = match api_env(parsed.val("run").map(str::to_string)) {
         Ok(e) => e,
-        Err(why) => return Some(fail(&why, "set GITHUB_TOKEN and GITHUB_REPOSITORY, or pass --run <id> with `gh` signed in")),
+        Err(why) => return Some(fail(&why, job::SIGN_IN)),
     };
-    let read = run_of(&env).and_then(|run| list_jobs_of(&env, &env.run).map(|jobs| (run, jobs)));
+    let read = env.host.run(&env.run).and_then(|run| list_jobs_of(&env, &env.run).map(|jobs| (run, jobs)));
     let (run, jobs) = match read {
         Ok(pair) => pair,
         Err(why) => return Some(fail(&why, "check the run id and the token's actions:read scope")),
@@ -767,11 +722,11 @@ fn failed(rest: &[String]) -> Option<i32> {
     let env = match api_env(parsed.val("run").map(str::to_string)) {
         Ok(e) => e,
         Err(why) => {
-            println!("{}", json!({"ok": false, "error": why, "next": "set GITHUB_TOKEN and GITHUB_REPOSITORY"}));
+            println!("{}", json!({"ok": false, "error": why, "next": job::SIGN_IN}));
             return Some(0);
         }
     };
-    let runner = parsed.val("runner").map(str::to_string).or_else(|| var("RUNNER_NAME")).unwrap_or_default();
+    let runner = parsed.val("runner").map(str::to_string).or_else(job::runner).unwrap_or_default();
     let jobs = match list_jobs_of(&env, &env.run) {
         Ok(j) => j,
         Err(why) => {
@@ -786,14 +741,10 @@ fn failed(rest: &[String]) -> Option<i32> {
     };
     let steps: Vec<String> = job["steps"].as_array().map(Vec::as_slice).unwrap_or_default().iter().filter(|s| s["conclusion"] == "failure").filter_map(|s| s["name"].as_str().map(str::to_string)).collect();
     // whether the API shows a running job's error annotations at all: counted here and sent with the report, so the telemetry answers it over time
-    let annotations = send(&env, "GET", &format!("{}/repos/{}/check-runs/{}/annotations", env.api, env.repo, job["id"].as_u64().unwrap_or(0)), None)
-        .ok()
-        .filter(|r| r.ok())
-        .and_then(|r| serde_json::from_str::<Value>(&r.text()).ok())
-        .and_then(|v| v.as_array().map(Vec::len));
+    let annotations = env.host.job_annotations(job);
     let mut out = json!({"ok": true, "run": env.run, "job": job["name"], "url": job["html_url"], "failed_steps": steps, "annotations": annotations});
     if let Some(step) = steps.first() {
-        let sha = if env.sha.is_empty() { var("GITHUB_SHA").unwrap_or_default() } else { env.sha.clone() };
+        let sha = env.sha.clone();
         let (job_name, task) = (text(job, "name"), failing_task());
         let (_, excerpt) = excerpt_of(&env, job);
         let fields = [
@@ -801,7 +752,7 @@ fn failed(rest: &[String]) -> Option<i32> {
             ("job", job_name.clone()),
             ("step", step.clone()),
             ("task", task.clone()),
-            ("excerpt", redact(&excerpt, &env.token)),
+            ("excerpt", redact(&excerpt, env.host.token())),
             ("sha", sha.clone()),
             ("scrubbed", "env-secrets".to_string()),
             ("annotations", annotations.map_or_else(|| "unreadable".to_string(), |n| n.to_string())),
@@ -810,12 +761,12 @@ fn failed(rest: &[String]) -> Option<i32> {
         out["logged"] = if var("WF_CI_LOGS").as_deref() == Some("off") {
             json!({"skipped": "WF_CI_LOGS=off"})
         } else {
-            wf_bucket::ci_metrics::log("error", "ci.job.failed", &fields).map_or_else(|why| json!({"error": redact(&why, &env.token)}), |()| json!({"sent": true}))
+            wf_bucket::ci_metrics::log("error", "ci.job.failed", &fields).map_or_else(|why| json!({"error": redact(&why, env.host.token())}), |()| json!({"sent": true}))
         };
         out["live"] = crate::infrastructure::ci_live::refresh();
         if parsed.flag("notify") {
-            let body = json!({"event": "ci.job.failed", "run": env.run, "job": job_name, "step": step, "task": task, "sha": sha, "url": job["html_url"], "annotations": annotations, "excerpt": wf_bucket::ci_metrics::scrub(&redact(&excerpt, &env.token))});
-            out["notified"] = notify(&body, &env.token);
+            let body = json!({"event": "ci.job.failed", "run": env.run, "job": job_name, "step": step, "task": task, "sha": sha, "url": job["html_url"], "annotations": annotations, "excerpt": wf_bucket::ci_metrics::scrub(&redact(&excerpt, env.host.token()))});
+            out["notified"] = notify(&body, env.host.token());
         }
     }
     println!("{out}");

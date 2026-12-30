@@ -39,8 +39,9 @@ fn given_an_update_this_run_published_when_a_device_test_is_configured_then_only
 fn given_a_list_that_lags_behind_when_a_job_waits_for_an_artifact_then_seeing_it_once_or_a_little_late_is_enough() {
     // Given a GitHub whose artifact list answers in turn, and a building job that is still running or has ended
     let script = std::fs::read_to_string(repo_root().join(".github/actions/await-artifact/action.yml")).unwrap();
-    let script = YamlLoader::load_from_str(&script).unwrap().remove(0)["runs"]["steps"][0]["run"].as_str().unwrap().replace("--within 30s --every 5s", "--within 1s --every 100ms");
-    let waited = |counts: &str, job: &str| {
+    let script = YamlLoader::load_from_str(&script).unwrap().remove(0)["runs"]["steps"][0]["run"].as_str().unwrap().to_string();
+    let waited = |counts: &str, job: &str, within: &str| {
+        let script = script.replace("--within 30s --every 5s", &format!("--within {within} --every 100ms"));
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("counts"), counts).unwrap();
         let gh = "case \"$*\" in\n  */artifacts*) head -n 1 \"$COUNTS\"; tail -n +2 \"$COUNTS\" > \"$COUNTS.next\"; mv \"$COUNTS.next\" \"$COUNTS\" ;;\n  *) echo \"$JOB\" ;;\nesac\n";
@@ -52,8 +53,8 @@ fn given_a_list_that_lags_behind_when_a_job_waits_for_an_artifact_then_seeing_it
 
     // When it is listed once and then left out, or only listed after its job ended
     // Then the wait succeeds, and it fails only when the job ended and the artifact never came
-    assert!(waited("1\n0\n0\n", "in_progress").status.success());
-    assert!(waited("0\n0\n1\n", "completed").status.success());
-    let never = waited("0\n", "completed");
+    assert!(waited("1\n0\n0\n", "in_progress", "30s").status.success());
+    assert!(waited("0\n0\n1\n", "completed", "30s").status.success());
+    let never = waited("0\n", "completed", "1s");
     assert!(!never.status.success() && String::from_utf8_lossy(&never.stdout).contains("the job setup ended without the artifact clis"), "{never:?}");
 }

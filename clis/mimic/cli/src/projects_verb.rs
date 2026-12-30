@@ -346,7 +346,7 @@ fn gh_version(gh: &Gh) -> Option<String> {
 
 fn sealed(interactions: Vec<Interaction>, version: Option<String>, board: &Board) -> CassetteSet {
     let rules = RuleSet::new(Vec::new());
-    let on = std::env::var("GITHUB_RUN_ID").map_or_else(|_| "a local run".to_string(), |id| format!("GitHub Actions run {id}"));
+    let on = ci_host::job::run().map_or_else(|| "a local run".to_string(), |id| format!("CI run {id}"));
     let provenance = Provenance {
         kind: Kind::Recorded,
         target: Some(Target { name: "gh".into(), pin_hash: Some(sha256_label(pin_text(version.as_deref()).as_bytes())), version, pin_file: Some("pin.json".into()), ..Target::default() }),
@@ -399,7 +399,7 @@ pub fn record_projects(p: &Parsed) -> Done {
     let dir = std::path::absolute(&p.positional[0]).map_err(|e| fail(e.to_string(), "wf mimic record-projects --help"))?;
     let teardown_only = p.flag("teardown");
     let stale_ms = p.val("stale-minutes").map_or(Ok(DEFAULT_STALE_MINUTES), |m| m.parse::<i64>().map_err(|_| fail(format!("--stale-minutes {m} is not a number"), "wf mimic record-projects --help")))? * 60_000;
-    let run_id = clean_id(&p.val("run-id").map(String::from).or_else(|| std::env::var("GITHUB_RUN_ID").ok()).unwrap_or_else(|| std::process::id().to_string()));
+    let run_id = clean_id(&p.val("run-id").map(String::from).or_else(ci_host::job::run).unwrap_or_else(|| std::process::id().to_string()));
     let state = p.val("state").map_or_else(|| std::env::temp_dir().join("mimic-record-projects.state.json"), PathBuf::from);
     let gh = Gh { program: find_gh(p.val("gh"))?, token: token()? };
     let scopes = if teardown_only { Vec::new() } else { check_scopes(&gh)? };

@@ -7,6 +7,7 @@ files:
   - "**/clis/agent-config-sync/src/infrastructure/**/*.rs"
   - "**/clis/blob-cache/src/infrastructure/**/*.rs"
   - "**/clis/cdp/src/infrastructure/**/*.rs"
+  - "**/clis/ci-host/src/infrastructure/**/*.rs"
   - "**/clis/conductor-serve/src/infrastructure/**/*.rs"
   - "**/clis/deploy/src/infrastructure/**/*.rs"
   - "**/clis/electron-run/src/infrastructure/**/*.rs"

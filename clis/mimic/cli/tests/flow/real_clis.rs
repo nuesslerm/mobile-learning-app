@@ -13,7 +13,7 @@ const REFRESH: &str = "refresh-token-value-000003";
 fn login(refresh: &str) -> String {
     let json = format!(r#"{{"tokens":{{"access_token":"access-token-value-0004","refresh_token":"{refresh}","account_id":"acct-1"}}}}"#);
     let out = std::process::Command::new("sh").arg("-c").arg(format!("printf %s '{json}' | base64 -w0")).output().unwrap();
-    String::from_utf8(out.stdout).unwrap()
+    String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
 fn vault(codex: &str) -> impl Fn(&[&str]) -> HashMap<String, Option<String>> {
@@ -311,7 +311,7 @@ const CI_ROTATED: &str = "ci-rotated-refresh-token-0011";
 fn ci_login(refresh: &str, account: &str) -> String {
     let json = format!(r#"{{"tokens":{{"access_token":"ci-access-token-value-0012","refresh_token":"{refresh}","account_id":"{account}"}}}}"#);
     let out = std::process::Command::new("sh").arg("-c").arg(format!("printf %s '{json}' | base64 -w0")).output().unwrap();
-    String::from_utf8(out.stdout).unwrap()
+    String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
 /// The vault as `bws` serves it for the CI deploy credential: the listing it was given, every call logged beside it.
@@ -381,7 +381,7 @@ fn given_the_second_codex_login_in_the_vault_when_a_run_starts_then_it_is_restor
     // Given the vault holding the login, and a command that reports where CODEX_HOME is, the mode of the login and what else it holds
     let vault = Vault::holding(Some(&ci_login(CI_REFRESH, "acct-1")));
     let dump = vault.dir.path().join("dump");
-    let script = format!("echo \"$CODEX_HOME\" > {d}.home; stat -c %a \"$CODEX_HOME/auth.json\" > {d}.mode; stat -c %a \"$CODEX_HOME\" > {d}.dirmode; cat \"$CODEX_HOME/auth.json\" > {d}.login; env > {d}.env", d = dump.display());
+    let script = format!("echo \"$CODEX_HOME\" > {d}.home; ls -ld \"$CODEX_HOME/auth.json\" | cut -c1-10 > {d}.mode; ls -ld \"$CODEX_HOME\" | cut -c1-10 > {d}.dirmode; cat \"$CODEX_HOME/auth.json\" > {d}.login; env > {d}.env", d = dump.display());
     // When it is launched
     let run = vault.exec(&[], &script);
     // Then it passed naming the second login, and the command's CODEX_HOME is `<home>/providers/codex`, the directory 0700 and the file 0600 holding the vault's login
@@ -389,7 +389,7 @@ fn given_the_second_codex_login_in_the_vault_when_a_run_starts_then_it_is_restor
     let d = dump.display().to_string();
     let home = std::fs::read_to_string(format!("{d}.home")).unwrap();
     assert!(home.trim().ends_with("/providers/codex"), "{home}");
-    assert_eq!((std::fs::read_to_string(format!("{d}.mode")).unwrap().trim(), std::fs::read_to_string(format!("{d}.dirmode")).unwrap().trim()), ("600", "700"));
+    assert_eq!((std::fs::read_to_string(format!("{d}.mode")).unwrap().trim(), std::fs::read_to_string(format!("{d}.dirmode")).unwrap().trim()), ("-rw-------", "drwx------"));
     assert!(std::fs::read_to_string(format!("{d}.login")).unwrap().contains(CI_REFRESH));
     // And the command held no vault token and no login as a variable, and the directory is gone once the run ended
     let held = std::fs::read_to_string(format!("{d}.env")).unwrap();

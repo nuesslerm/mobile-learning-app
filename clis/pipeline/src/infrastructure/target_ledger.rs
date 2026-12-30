@@ -1,5 +1,6 @@
 //! What the build engine did with each target of one job: the target, its input hash, whether it ran or was replayed, and its milliseconds.
 //! One `wf: targets ledger {...}` line carries them into the job log and the `CI_TASK` rows into the job's own database.
+use ci_host::job;
 use crate::infrastructure::ci_units::{self, JobRows};
 use crate::infrastructure::{ci_ledger, ci_tests};
 use serde_json::{json, Value};
@@ -97,10 +98,9 @@ fn cpu_share(tasks: &[TaskRun], task: &TaskRun, cpu_seconds: f64) -> f64 {
 /// Writes the tasks to the ledger from the job itself, keyed like the rows the ledger merges later, so the ledger holds every run's tasks
 /// whether or not GitHub keeps the job's log (it has not, since 31 Oct 00:19 UTC).
 fn record(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64) {
-    let var = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
-    let Some(sha) = var("GITHUB_SHA") else { return };
+    let Some(sha) = job::commit() else { return };
     let ts = wf_kit::time::now_ms() as i64;
-    let (workflow, gh_job, attempt) = (var("GITHUB_WORKFLOW"), var("GITHUB_JOB"), var("GITHUB_RUN_ATTEMPT"));
+    let (workflow, gh_job, attempt) = (job::workflow(), job::key(), job::attempt());
     // A CI job writes to its own local database and the report job merges it and sends it to the shared database: a job holds no database credential.
     let local: Vec<wf_bucket::ci_db::LedgerTask> = tasks
         .iter()

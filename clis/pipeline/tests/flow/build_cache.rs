@@ -10,7 +10,7 @@ const SETUP_JOB: &str = ".github/actions/setup-job/action.yml";
 const ROOT_CONFIG: &str = "[registries.mla]\nindex = \"sparse+https://example.invalid/index/\"\n\n[build]\nrustc-wrapper = \"sccache\"\n";
 const SETUP: &str = "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/mla-registry\n    - uses: ./.github/actions/install-compiler-cache\n    - uses: ./.github/actions/hosted-setup\n      if: ${{ inputs.wf-source != 'none' }}\n";
 const WORKFLOW: &str = "name: CI\non: push\njobs:\n  checks:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - uses: ./.github/actions/setup-job\n      - run: wf run crate-tool test\n  gate:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo done\n";
-const DOCKERFILE: &str = "FROM rust:1-bookworm AS chef\nCOPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache\nRUN cargo-sccache --install\nENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0\nRUN cargo install cargo-chef\n\nFROM chef AS builder\nRUN cargo chef cook \\\n    --release\nRUN [\"cargo\",\"build\",\"--release\"]\n";
+const DOCKERFILE: &str = "FROM rust:1-bookworm AS chef\nCOPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached\nRUN cargo-cached --install\nRUN --mount=type=cache,target=/usr/local/cargo/registry \\\n    cargo-cached install cargo-chef\n\nFROM chef AS builder\nRUN cargo-cached chef cook \\\n    --release\nRUN [\"cargo-cached\",\"build\",\"--release\"]\n";
 const TOOL: &str = "fn main() {\n    let _ = std::process::Command::new(\"cargo\").env(\"RUSTC_WRAPPER\", \"sccache\");\n}\n";
 
 fn put(root: &Path, rel: &str, content: &str) {
@@ -20,7 +20,7 @@ fn put(root: &Path, rel: &str, content: &str) {
 }
 
 /// A git work tree where every compile and task goes through its cache: the root wrapper, a setup-job that installs sccache, a workflow
-/// whose checkout job uses it, a Dockerfile whose stages run cargo through the wrapper, a cached target and a tool that keeps sccache.
+/// whose checkout job uses it, a Dockerfile that compiles through the cached cargo, a cached target and a tool that keeps sccache.
 fn clean_tree() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -96,9 +96,9 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/build-wf\n      - uses: ./.github/actions/setup-job\n", "sccache-after-build", 5),
         (SETUP_JOB, "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/mla-registry\n", "setup-job-sccache", 1),
         (SETUP_JOB, "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/install-compiler-cache\n      if: ${{ inputs.rust == 'true' }}\n", "setup-job-sccache", 5),
-        ("svc/Dockerfile", "FROM rust:1-bookworm AS build\nWORKDIR /src\nRUN --mount=type=cache,target=/usr/local/cargo/registry \\\n    cargo build --release\n", "docker-without-wrapper", 3),
-        ("svc/Dockerfile", "FROM rust:1-bookworm\nRUN [\"cargo\",\"build\",\"--locked\"]\n", "docker-without-wrapper", 2),
-        ("svc/Dockerfile", "FROM rust:1-bookworm\nENV RUSTC_WRAPPER=sccache\nRUN [\"env\",\"-u\",\"RUSTC_WRAPPER\",\"cargo\",\"build\"]\n", "docker-without-wrapper", 3),
+        ("svc/Dockerfile", "FROM rust:1-bookworm AS build\nWORKDIR /src\nRUN --mount=type=cache,target=/usr/local/cargo/registry \\\n    cargo build --release\n", "docker-uncached-cargo", 3),
+        ("svc/Dockerfile", "FROM rust:1-bookworm\nRUN [\"cargo\",\"build\",\"--locked\"]\n", "docker-uncached-cargo", 2),
+        ("svc/Dockerfile", "FROM rust:1-bookworm\nENV RUSTC_WRAPPER=sccache\nRUN [\"env\",\"/usr/local/cargo/bin/cargo\",\"build\"]\n", "docker-uncached-cargo", 3),
     ];
     for (file, content, rule, line) in cases {
         // Given a clean work tree with one way around a cache written into a file

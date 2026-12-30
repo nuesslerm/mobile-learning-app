@@ -49,7 +49,7 @@ pub fn run(rest: &[String]) -> Option<i32> {
         Ok(found) => found,
         Err(e) => return fail(e),
     };
-    let run = std::env::var("GITHUB_RUN_ID").unwrap_or_default();
+    let run = ci_host::job::run().unwrap_or_default();
     let job = crate::infrastructure::ci_units::job_name();
     let at = |s: f64| started_ms + (s * 1000.0).round() as i64;
     let spans: Vec<UnitSpan> = found

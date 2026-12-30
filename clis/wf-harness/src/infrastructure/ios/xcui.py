@@ -18,7 +18,7 @@ def target_app():
 
 
 def state_file(udid):
-    return Path(os.getenv("RUNNER_TEMP") or tempfile.gettempdir()) / f"wf-xcui-{udid}.json"
+    return Path(os.getenv("WF_TEMP_DIR") or tempfile.gettempdir()) / f"wf-xcui-{udid}.json"
 
 
 def call(folder, op, **fields):

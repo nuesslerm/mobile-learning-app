@@ -23,7 +23,7 @@ const SERVICES: [(&str, &str); 9] = [
 ];
 
 fn answer(p: &Parsed) -> Result<Value, String> {
-    if std::env::var("GITHUB_ACTIONS").is_ok_and(|v| v == "true") {
+    if ci_host::job::active() {
         return Err("the deployed services cannot be reached from hosted CI: run it by hand".into());
     }
     let (root, sha) = (repo(), p.val("sha").map_or_else(head_sha, str::to_string));

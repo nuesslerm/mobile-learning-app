@@ -14,13 +14,11 @@ RUN apk add --no-cache ca-certificates
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max`
 # exports and a recreated VM imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
-COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
-RUN cargo-sccache --install
-# Every cargo of the image compiles through sccache into the cache mount (the repo-root .cargo/config.toml copied below names it too).
-ENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
+COPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached
+RUN cargo-cached --install
 RUN --mount=type=cache,id=cargo-registry-leetcode-backend,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    cargo install cargo-chef --locked --version 0.1.78
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
 COPY .cargo/config.toml /src/.cargo/config.toml
@@ -34,21 +32,21 @@ COPY backend/leetcode-backend/service ./backend/leetcode-backend/service
 WORKDIR /src/backend/leetcode-backend
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-leetcode-backend,target=/usr/local/cargo/registry \
-    cargo chef prepare --recipe-path /recipe.json --bin leetcode-backend-rs
+    cargo-cached chef prepare --recipe-path /recipe.json --bin leetcode-backend-rs
 
 FROM chef AS builder
 WORKDIR /src/backend/leetcode-backend
 COPY --from=planner /recipe.json /recipe.json
 # No --locked: the recipe's lockfile is cut to this service's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-leetcode-backend,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    cargo chef cook --recipe-path /recipe.json --profile deploy -p leetcode-backend-rs
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached chef cook --recipe-path /recipe.json --profile deploy -p leetcode-backend-rs
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-leetcode-backend,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
     find /src/backend -not -path '/src/backend/leetcode-backend/target*' -name '*.rs' -exec touch {} + \
-    && cargo build --profile deploy --locked -p leetcode-backend-rs \
+    && cargo-cached build --profile deploy --locked -p leetcode-backend-rs \
     && cp target/deploy/leetcode-backend-rs /leetcode-backend-rs
 
 FROM debian:bookworm-slim AS runtime

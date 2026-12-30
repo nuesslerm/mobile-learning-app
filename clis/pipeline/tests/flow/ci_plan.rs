@@ -37,11 +37,11 @@ fn out(plan: &Plan, key: &str) -> Option<String> {
     plan.output.lines().find_map(|l| l.strip_prefix(&format!("{key}=")).map(str::to_string))
 }
 
-/// `wf ci plan mimic --root <root> --message <message> --github-output`
+/// `wf ci plan mimic --root <root> --message <message> --step-outputs`
 fn mimic(root: &Path, message: &str) -> Plan {
     let outdir = tempfile::tempdir().unwrap();
     let gh = outdir.path().join("gh-output");
-    let run = run_wf(&["ci", "plan", "mimic", "--root", &root.display().to_string(), "--message", message, "--github-output"], &RunOpts::default().env("GITHUB_OUTPUT", &gh.display().to_string()));
+    let run = run_wf(&["ci", "plan", "mimic", "--root", &root.display().to_string(), "--message", message, "--step-outputs"], &RunOpts::default().env("GITHUB_OUTPUT", &gh.display().to_string()));
     let json = serde_json::from_str(run.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", run.stdout, run.stderr));
     Plan { run, json, output: std::fs::read_to_string(gh).unwrap_or_default() }
 }

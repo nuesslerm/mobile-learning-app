@@ -15,13 +15,11 @@
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max`
 # exports and a recreated VM imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
-COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
-RUN cargo-sccache --install
-# Every cargo of the image compiles through sccache into the cache mount (the repo-root .cargo/config.toml copied below names it too).
-ENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
+COPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached
+RUN cargo-cached --install
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    cargo install cargo-chef --locked --version 0.1.78
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries (telemetry, rca-core) come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
 COPY .cargo/config.toml /src/.cargo/config.toml
@@ -31,6 +29,7 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/cdp ./clis/cdp
 COPY clis/http ./clis/http
+COPY clis/ci-host ./clis/ci-host
 COPY clis/wf-kit ./clis/wf-kit
 COPY clis/wf-login ./clis/wf-login
 COPY clis/secrets ./clis/secrets
@@ -40,24 +39,24 @@ COPY clis/secrets/src/data/registry.json ./clis/secrets/src/data/registry.json
 COPY clis/vnc-auth-capture/listener/Cargo.toml clis/vnc-auth-capture/listener/Cargo.lock ./clis/vnc-auth-capture/listener/
 COPY clis/vnc-auth-capture/listener/src ./clis/vnc-auth-capture/listener/src
 # Outside the workspace, so not in the recipe: a manifest and an empty file per source keep the dependency layer off their code.
-RUN find /src/clis/cdp /src/clis/http /src/clis/wf-kit /src/clis/wf-login /src/clis/secrets /src/clis/wf-testkit /src/clis/wf-tailnet \( -name Cargo.toml -o -name '*.rs' \) -exec sh -c 'for f; do mkdir -p "/skeleton${f%/*}"; case "$f" in *.rs) : > "/skeleton$f" ;; *) cp "$f" "/skeleton$f" ;; esac; done' sh {} +
+RUN find /src/clis/cdp /src/clis/http /src/clis/ci-host /src/clis/wf-kit /src/clis/wf-login /src/clis/secrets /src/clis/wf-testkit /src/clis/wf-tailnet \( -name Cargo.toml -o -name '*.rs' \) -exec sh -c 'for f; do mkdir -p "/skeleton${f%/*}"; case "$f" in *.rs) : > "/skeleton$f" ;; *) cp "$f" "/skeleton$f" ;; esac; done' sh {} +
 WORKDIR /src/clis/vnc-auth-capture/listener
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
-    cargo chef prepare --recipe-path /recipe.json
+    cargo-cached chef prepare --recipe-path /recipe.json
 
 FROM chef AS listener
 WORKDIR /src/clis/vnc-auth-capture/listener
 COPY --from=planner /recipe.json /recipe.json
 COPY --from=planner /skeleton/src /src
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    cargo chef cook --recipe-path /recipe.json --release
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached chef cook --recipe-path /recipe.json --release
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
     find /src/clis -not -path '/src/clis/vnc-auth-capture/listener/target*' -name '*.rs' -exec touch {} + \
-    && cargo build --release \
+    && cargo-cached build --release \
     && cp target/release/vnc-auth-listener /vnc-auth-listener
 
 # PINNED to a digest, not the floating `ubuntu-xfce` tag. Unpinned, every

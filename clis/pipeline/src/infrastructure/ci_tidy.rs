@@ -251,11 +251,12 @@ pub fn run(args: &[String]) -> Option<i32> {
     let usage: Vec<Value> = roots.iter().flat_map(|r| biggest(r, 8)).map(|(b, p)| json!({ "path": p, "bytes": b })).collect();
     let pct = |bytes: u64| (bytes * 100).checked_div(total).unwrap_or(0);
     let out = json!({ "ok": true, "dryRun": dry, "usedPercent": pct(used), "highWater": high, "lowWater": low, "freedBytes": freed, "afterPercent": pct(used.saturating_sub(freed)), "removed": removed, "biggest": usage });
-    if let Some(path) = crate::infrastructure::ci_comment::var("GITHUB_STEP_SUMMARY") {
-        use std::io::Write;
+    {
         let rows: String = usage.iter().take(10).map(|u| format!("| `{}` | {:.1} GB |\n", u["path"].as_str().unwrap_or(""), u["bytes"].as_u64().unwrap_or(0) as f64 / 1e9)).collect();
         let note = if removed.is_empty() { format!("under the {high}% mark ({}% used), nothing removed", pct(used)) } else { format!("{}% used, removed {} item(s), {:.1} GB freed", pct(used), removed.len(), freed as f64 / 1e9) };
-        let _ = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| writeln!(f, "\n### 🧹 Runner disk\n\n{note}\n\n| Biggest directories | Size |\n|---|---|\n{rows}"));
+        if let Err(why) = ci_host::job::summarize(&format!("\n### 🧹 Runner disk\n\n{note}\n\n| Biggest directories | Size |\n|---|---|\n{rows}")) {
+            wf_kit::wf_err!("wf: {why}");
+        }
     }
     println!("{out}");
     Some(0)

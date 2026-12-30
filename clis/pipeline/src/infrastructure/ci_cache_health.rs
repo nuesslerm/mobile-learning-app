@@ -2,7 +2,8 @@
 //! job logs (cache session records and cache events), judged. A degraded cache, a refused required write, writes the
 //! store acknowledged but does not hold, and drift are problems;
 //! the command exits 1 on any, so the report job that runs it goes red. Alert rules for the same signals: `docs/runbooks/cache-health-alerts.md`.
-use crate::infrastructure::ci_comment::{cell, list_jobs, log_lines, cached_log, is_meta, text, var, Env};
+use ci_host::job;
+use crate::infrastructure::ci_comment::{cell, list_jobs, log_lines, cached_log, is_meta, text, Env};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use wf_bucket::cache_runs;
@@ -210,8 +211,8 @@ fn ledger_metrics(file: &std::path::Path, run: &str, job: &str, health: &mut Hea
 }
 
 fn from_ledgers(reason: &str) -> Option<Health> {
-    let run = var("GITHUB_RUN_ID")?;
-    let attempt = var("GITHUB_RUN_ATTEMPT").unwrap_or_else(|| "1".to_string());
+    let run = job::run()?;
+    let attempt = job::attempt().unwrap_or_else(|| "1".to_string());
     let mut health = Health::default();
     health.notes.push(format!("GitHub job logs were unavailable ({reason}). This partial verdict uses published job ledgers."));
     for (job, file) in crate::infrastructure::ci_telemetry::ledger_files() {
@@ -309,7 +310,7 @@ pub(crate) fn section(health: &Health) -> String {
 }
 
 pub(crate) fn is_push_to_dev(env: &Env) -> bool {
-    var("GITHUB_EVENT_NAME").is_some_and(|e| e == "push") && env.branch == "dev"
+    job::trigger() == Some(job::Trigger::Push) && env.branch == "dev"
 }
 
 /// `wf ci cache-health [--json]`: prints the verdict as one JSON object and exits 1 when a problem was found and 0 (`ok` null, with the reason) when the run could not be read.

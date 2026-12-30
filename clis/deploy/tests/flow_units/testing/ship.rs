@@ -347,24 +347,24 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
 }
 
 const REGISTRY: &str = "clis/secrets/src/data/registry.json";
-const SCCACHE_HELPER: &str = "clis/deploy/docker/cargo-sccache.sh";
+const CACHED_CARGO: &str = "clis/deploy/docker/cargo-cached.sh";
 
 #[test]
 fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what_it_builds() {
-    // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/, only the sccache helper:
+    // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/, only the cached cargo:
     // the shared libraries are registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
     let root = repo_root();
-    let backend: &[&str] = &[SCCACHE_HELPER];
+    let backend: &[&str] = &[CACHED_CARGO];
     let images: [(&str, &[&str], &[&str]); 9] = [
         ("backend/leetcode-auth-cookie-capture/Dockerfile", &[], backend),
         ("backend/leetcode-backend/Dockerfile", &[], backend),
         ("backend/remote-chat-agent/Dockerfile", &[], backend),
         ("backend/reporting-service/Dockerfile", &[], backend),
-        ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
-        ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
-        ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY, SCCACHE_HELPER]),
-        ("infra/mla-map/Dockerfile", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
-        ("infra/rca-exec/Dockerfile", &["clis/rca-exec"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
+        ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", CACHED_CARGO]),
+        ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", CACHED_CARGO]),
+        ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY, CACHED_CARGO]),
+        ("infra/mla-map/Dockerfile", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", CACHED_CARGO]),
+        ("infra/rca-exec/Dockerfile", &["clis/rca-exec"], &["clis/Cargo.toml", "clis/Cargo.lock", CACHED_CARGO]),
     ];
     for (dockerfile, roots, extra) in images {
         assert_eq!(copy_problems(&root, dockerfile, roots, extra).unwrap(), Vec::<String>::new(), "{dockerfile}");
@@ -376,7 +376,7 @@ fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what
 }
 
 #[test]
-fn no_image_copies_the_source_of_a_versioned_library_except_the_one_that_builds_it() {
+fn no_image_copies_the_source_of_a_versioned_library() {
     // Given libraries.json and every Dockerfile, When their COPY sources are read, Then none copies a library's directory: a service takes
     // the pinned version from the registry, so a library edit with no release cannot move its image hash
     let root = repo_root();
@@ -386,9 +386,6 @@ fn no_image_copies_the_source_of_a_versioned_library_except_the_one_that_builds_
     let mut copying = Vec::new();
     for top in ["backend", "infra", "clis"] {
         for dockerfile in dockerfiles_under(&root.join(top), &root) {
-            if dockerfile == "infra/oracle-cloud/logger-cli/Dockerfile" {
-                continue;
-            }
             let text = std::fs::read_to_string(root.join(&dockerfile)).unwrap();
             for line in text.lines().filter(|l| l.starts_with("COPY ") && !l.contains("--from")) {
                 let words: Vec<&str> = line.split_whitespace().skip(1).filter(|w| !w.starts_with("--")).collect();

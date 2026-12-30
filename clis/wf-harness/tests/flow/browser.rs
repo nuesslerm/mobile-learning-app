@@ -287,7 +287,7 @@ fn the_browser_cli_posts_each_verb_to_the_registered_daemon_and_answers_with_one
     assert_eq!((restarted.exit_code, line(&restarted)["result"].clone()), (0, json!({ "name": "a" })), "{}", restarted.stderr);
     let argv: Vec<String> = serde_json::from_str(std::fs::read_to_string(&log).unwrap().trim()).unwrap();
     assert!(argv[0] == "43200" && Path::new(&argv[1]).file_name().is_some_and(|n| n.to_string_lossy().starts_with("wf")) && argv[2] == "browser-daemon", "{argv:?}");
-    assert!(Path::new("/tmp/wf-browser-daemon.log").exists());
+    assert!(std::env::temp_dir().join("wf-browser-daemon.log").exists());
 }
 
 #[test]

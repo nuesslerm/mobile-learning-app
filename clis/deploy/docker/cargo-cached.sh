@@ -18,11 +18,6 @@ if [ "${1:-}" = --install ]; then
     exit
 fi
 
-export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
-if [ -s /run/secrets/sccache-oidc ] && [ -n "${SCCACHE_AZURE_BLOB_CONTAINER:-}" ]; then
-    export AZURE_FEDERATED_TOKEN_FILE=/run/secrets/sccache-oidc
-    export SCCACHE_MULTILEVEL_CHAIN=disk,azure SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY=l0
-fi
-
+export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/compiler SCCACHE_CACHE_SIZE=2G
 cargo "$@"
 sccache --show-stats || true

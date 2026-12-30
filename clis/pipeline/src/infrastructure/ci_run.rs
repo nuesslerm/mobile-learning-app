@@ -126,7 +126,7 @@ fn recorded(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64, seen: &Captured
     target_ledger::emit(rows, tasks, cpu_seconds, &tests);
     let flaky: Vec<String> = tests.iter().filter(|test| test.outcome == ci_tests::FLAKY).map(|test| format!("{} {}", test.unit, test.test)).collect();
     for test in &flaky {
-        eprintln!("::error::{test} passed after failing earlier in this job: root-cause it, never rerun it");
+        eprintln!("{}", ci_host::job::error_line("flaky test", &format!("{test} passed after failing earlier in this job: root-cause it, never rerun it")));
     }
     flaky
 }

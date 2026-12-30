@@ -14,7 +14,7 @@ fn rows(db: &str, sql: &str) -> Vec<Value> {
 fn plan_jobs(w: &Workspace, store: &MockServer) -> (RunResult, Value, String) {
     let _ = std::fs::remove_file(w.path("gh-output"));
     let result = w.wf(
-        &["ci", "plan", "jobs", "--plan-file", &w.path("plan.json"), "--db-file", &w.path("none.sqlite"), "--github-output"],
+        &["ci", "plan", "jobs", "--plan-file", &w.path("plan.json"), "--db-file", &w.path("none.sqlite"), "--step-outputs"],
         &[("GITHUB_OUTPUT", w.path("gh-output")), ("WF_CACHE_DEFAULT", "blob".into()), ("BUILD_CACHE_READ_PAR_URL", format!("http://127.0.0.1:{}/", store.port))],
     );
     (result, serde_json::from_str(&w.read("plan.json")).unwrap_or(Value::Null), w.read("gh-output"))

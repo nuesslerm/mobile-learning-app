@@ -1,17 +1,17 @@
 //! `wf ci plan`: everything the pipeline decides before its jobs run, in one place. `jobs` groups the targets that have to run into jobs and `report`
 //! compares that plan with what the jobs did, `tests` lists the browser and device tests, and `mimic` the
-//! capture jobs of a `[record ...]` or `[replay ...]` marker. Each prints one JSON object and, with `--github-output`, writes the step outputs the workflow's jobs read.
+//! capture jobs of a `[record ...]` or `[replay ...]` marker. Each prints one JSON object and, with `--step-outputs`, writes the step outputs the workflow's jobs read.
 //! The marker grammar and the plan over the sets are `mimic-plan-core`, pure; this adapter reads the commit and the checkout and writes the outputs.
 use mimic_plan_core::{MarkerPlan, Refusal, SetFacts, SetSource};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const WORDS: &str = "jobs | report | tests | mimic";
-const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
+const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["step-outputs"], positional: Positional::None, ..Spec::NONE };
 
 fn say(value: &Value, code: i32) -> Option<i32> {
     println!("{value}");
@@ -20,16 +20,6 @@ fn say(value: &Value, code: i32) -> Option<i32> {
 
 fn refused(error: &str, next: &str) -> Option<i32> {
     say(&json!({ "schema": "ci-plan/1", "ok": false, "error": error, "next": next, "warnings": [] }), 2)
-}
-
-/// Appends `key=value` lines to the file `GITHUB_OUTPUT` names: a value never holds a newline.
-pub(crate) fn github_output<K: AsRef<str>>(pairs: &[(K, String)]) -> Result<(), String> {
-    let path = std::env::var_os("GITHUB_OUTPUT").ok_or("--github-output needs GITHUB_OUTPUT")?;
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| format!("cannot write GITHUB_OUTPUT: {e}"))?;
-    for (key, value) in pairs {
-        writeln!(file, "{}={value}", key.as_ref()).map_err(|e| format!("cannot write GITHUB_OUTPUT: {e}"))?;
-    }
-    Ok(())
 }
 
 pub fn run(rest: &[String]) -> Option<i32> {
@@ -181,7 +171,7 @@ fn mimic(args: &[String]) -> Option<i32> {
         Err(Refusal { error, next }) => return refused(&error, &next),
     };
     let out = mimic_json(plan.as_ref());
-    if p.flag("github-output") {
+    if p.flag("step-outputs") {
         let get = |k: &str| out[k].as_str().map(str::to_string).unwrap_or_else(|| out[k].to_string().trim_matches('"').to_string());
         let pairs = [
             ("go", get("go")),
@@ -191,8 +181,8 @@ fn mimic(args: &[String]) -> Option<i32> {
             ("fresh", plan.as_ref().map_or("false".to_string(), |p| p.marker.fresh.to_string())),
             ("matrix", out["matrix"].to_string()),
         ];
-        if let Err(e) = github_output(&pairs) {
-            return refused(&e, "run it in a workflow step, where GITHUB_OUTPUT is set");
+        if let Err(e) = ci_host::job::set_outputs(&pairs) {
+            return refused(&e, "run it in a step of a CI job");
         }
     }
     say(&out, 0)

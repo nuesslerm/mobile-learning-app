@@ -1,7 +1,7 @@
 //! `wf test publish <dir>`: one run of any harness becomes a run bundle in a local folder, the standard evidence a workflow
-//! uploads as a GitHub Actions artifact: `bundle.json` (schema 1) with every file's path inside the bundle, the report (HTML and
+//! uploads as an artifact of the run: `bundle.json` (schema 1) with every file's path inside the bundle, the report (HTML and
 //! JSON), screenshots, recordings, the debugger hits, the timing lines and the metrics row, under `<out>/<runId>/`, listed
-//! newest first in `<out>/index.json`. `<out>` is `--out`, else `WF_TEST_RUNS_DIR`, else `$RUNNER_TEMP/test-runs`. The same call posts the run's `HEALTH_RPT.TEST_RUNS` row with the bundle's
+//! newest first in `<out>/index.json`. `<out>` is `--out`, else `WF_TEST_RUNS_DIR`, else `test-runs` in the job's temporary folder. The same call posts the run's `HEALTH_RPT.TEST_RUNS` row with the bundle's
 //! report URL as `report_path`, so the dashboards and the reporter see one record per run. The bundle's `cache` block is what the
 //! build-cache shim did since the last publish (`cache_runs`), `null` when no shim ran. Its `traces` list the method-hit traces
 //! (`trace.json`) of an integration chain beside its run record, which `wf mimic coverage --traces` reads, and `traceRuns` each trace's run
@@ -235,19 +235,15 @@ pub struct Published {
     recorded: Value,
 }
 
-/// The folder the bundles are written to: `out`, else `WF_TEST_RUNS_DIR`, else `$RUNNER_TEMP/test-runs`.
+/// The folder the bundles are written to: `out`, else `WF_TEST_RUNS_DIR`, else `test-runs` in the job's temporary folder.
 fn out_dir(out: Option<&str>) -> PathBuf {
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    out.map(PathBuf::from).or_else(|| env("WF_TEST_RUNS_DIR").map(PathBuf::from)).unwrap_or_else(|| env("RUNNER_TEMP").map_or_else(|| std::env::temp_dir().join("wf-test-runs"), |t| PathBuf::from(t).join("test-runs")))
+    out.map(PathBuf::from).or_else(|| env("WF_TEST_RUNS_DIR").map(PathBuf::from)).unwrap_or_else(|| ci_host::job::temp_dir().map_or_else(|| std::env::temp_dir().join("wf-test-runs"), |dir| dir.join("test-runs")))
 }
 
 /// Where a person opens the run's artifacts: the Actions run page in CI, else the bundle's folder.
 fn run_page(folder: &Path) -> String {
-    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    match (env("GITHUB_SERVER_URL"), env("GITHUB_REPOSITORY"), env("GITHUB_RUN_ID")) {
-        (Some(server), Some(repo), Some(id)) => format!("{}/{repo}/actions/runs/{id}", server.trim_end_matches('/')),
-        _ => folder.display().to_string(),
-    }
+    ci_host::job::run_url().unwrap_or_else(|| folder.display().to_string())
 }
 
 /// Writes the run in `dir` as a bundle under `out/<runId>/` and, unless `record` is false, posts its metrics row with the run page as `report_path`.

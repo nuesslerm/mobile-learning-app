@@ -2303,10 +2303,10 @@ Usage: `wf ci plan <jobs|report|tests|mimic> [options]`
 Examples:
 
 ```sh
-wf ci plan jobs --sha "$GITHUB_SHA" --plan-file plan.json --github-output
+wf ci plan jobs --sha "$GITHUB_SHA" --plan-file plan.json --step-outputs
 wf ci plan report --plan plan.json --send
 wf ci plan tests --changed
-wf ci plan mimic --file - --github-output < message.txt
+wf ci plan mimic --file - --step-outputs < message.txt
 ```
 
 <details><summary>Full help</summary>
@@ -2317,15 +2317,15 @@ Usage: wf ci plan <jobs|report|tests|mimic> [options]
 Everything the pipeline decides before its jobs run, in one place; the setup job of
 ci-compiled-graph.yml calls it. Each
 subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, error,
-next} (exit 2 for a refusal); with --github-output it also appends the step outputs
+next} (exit 2 for a refusal); with --step-outputs it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.
 
-  jobs [--sha S] [--plan-file <file>] [--db-file <path>] [--github-output]
+  jobs [--sha S] [--plan-file <file>] [--db-file <path>] [--step-outputs]
                          the jobs of one run: every target CI runs that has no earlier pass with the same inputs, priced by what it
                          took in earlier runs and packed into jobs of about five minutes. The plan names each target's hash, why it
                          runs and whether its time was measured; the targets that passed before are under `saved`. A cache store that
                          cannot answer is an error; one its spending stop switched off means everything runs. A commit with the
-                         trailer `E2E-Fresh: browser|android|all` runs those tests although they passed. --github-output appends
+                         trailer `E2E-Fresh: browser|android|all` runs those tests although they passed. --step-outputs appends
                          <group>=true|false and <group>_matrix= for the groups tests, browser and android.
   report --plan <file> [--run <id>] [--db-file <path>] [--send]
                          the plan of a run against what its jobs did: each job's expected and actual seconds, and under
@@ -2335,7 +2335,7 @@ its jobs read to $GITHUB_OUTPUT.
                          the browser and device tests (e2e/*.lua), each with whether it is selected: by name, all, or those a change
                          since <ref> (default HEAD~1) reaches. Prints {sha, tests: [{name, script, platform, against, focus,
                          selected}]}.
-  mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
+  mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--step-outputs]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans
                          nothing ({go: false}).
@@ -2354,7 +2354,7 @@ its jobs read to $GITHUB_OUTPUT.
                          cassette and a [candidate] fails with the rule it breaks (exit 2).
                          Prints {go, action: record|replay|null, chunk?, fresh?, rows?, sets: [names],
                          matrix: {include: [{name, dir, provision, drivers, node, python, go, rust, checkpoint,
-                         candidates}]}, warnings, next}; --github-output appends go=, action=, chunk=, rows=,
+                         candidates}]}, warnings, next}; --step-outputs appends go=, action=, chunk=, rows=,
                          fresh= and matrix=
 
 Options:
@@ -2594,7 +2594,7 @@ to finish is not live and valid. Checks run in parallel:
                   warning only: the budget skips its task checks without it)
   remote-chat-agent
                   /health answers (a warning only)
-  github          the token is valid and 200 API calls are left
+  ci-host         the token is valid and 200 API calls are left
 
 Prints one JSON line {ok, failed: [names], checks: [{check, ok, required,
 detail, next}]} and a table in the job summary; exit 1 when a required check
@@ -2607,7 +2607,7 @@ WF_BLOB_CACHE=off.
 
 Options:
   --skip <names>  comma separated checks to leave out (workspace, toolchain,
-                  env, secrets, build-cache, ledger, services, github)
+                  env, secrets, build-cache, ledger, services, ci-host)
   -h, --help      display help for command
 ```
 

@@ -16,7 +16,7 @@ pub fn database_path() -> Option<PathBuf> {
     if std::env::var("WF_PERFORMANCE_DB").as_deref() == Ok("off") {
         return None;
     }
-    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+    if ci_host::job::active() {
         return ci_db::local_path();
     }
     if let Some(path) = std::env::var_os("WF_PERFORMANCE_DB").filter(|p| !p.is_empty()) {

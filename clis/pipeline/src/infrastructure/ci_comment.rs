@@ -6,7 +6,7 @@ use pipeline_reporting::html;
 pub(crate) use pipeline_reporting::{cell, epoch_of};
 
 use crate::ci_skeleton::{pending, Lasts, Wait, CACHE, CACHE_HEALTH, CACHE_PROBLEMS, CHART, FIXED_COST, IDLE, JOBS, RUNNERS, SLOWEST_STEPS, TODO, WHERE_TIME};
-use cli_http::{Request, Response};
+use ci_host::{job, Host, Thread};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -27,17 +27,13 @@ const CAUSE: &str = r#"^##\[error\]|^wf: |returned HTTP \d{3}|\bexitCode"?\s*[=:
 
 #[derive(Clone)]
 pub(crate) struct Env {
-    pub(crate) token: String,
-    pub(crate) repo: String,
+    pub(crate) host: Host,
     pub(crate) run: String,
     pub(crate) sha: String,
-    pub(crate) api: String,
-    pub(crate) server: String,
     pub(crate) branch: String,
     pub(crate) runner: String,
     /// `WF_CI_LABEL`: names a second pipeline running next to the CI ("GitHub-hosted"): its own comment, its own title.
     pub(crate) label: Option<String>,
-    pub(crate) summary: Option<String>,
     pub(crate) results: Option<String>,
 }
 
@@ -57,31 +53,19 @@ pub(crate) fn var(name: &str) -> Option<String> {
 impl Env {
     /// The environment of a verb that is not about one run (`wf ci prune`): the run and the sha may be missing.
     pub(crate) fn lenient() -> Result<Env, String> {
-        let mut env = Env::read_with(|name| var(name).or_else(|| matches!(name, "GITHUB_RUN_ID" | "GITHUB_SHA").then(|| "0".to_string())))?;
-        env.summary = None;
-        Ok(env)
+        let zero = || "0".to_string();
+        Ok(Env::of(Host::of_job()?, job::run().unwrap_or_else(zero), job::commit().unwrap_or_else(zero)))
     }
 
     pub(crate) fn read() -> Result<Env, String> {
-        Env::read_with(var)
+        let host = Host::of_job()?;
+        let (run, sha) = job::run_and_commit()?;
+        Ok(Env::of(host, run, sha))
     }
 
-    fn read_with(var: impl Fn(&str) -> Option<String>) -> Result<Env, String> {
-        let need = |name: &str| var(name).ok_or_else(|| format!("{name} is not set"));
-        let base = |name: &str, default: &str| var(name).unwrap_or_else(|| default.to_string()).trim_end_matches('/').to_string();
-        Ok(Env {
-            token: need("GITHUB_TOKEN")?,
-            repo: need("GITHUB_REPOSITORY")?,
-            run: need("GITHUB_RUN_ID")?,
-            sha: need("GITHUB_SHA")?,
-            api: base("GITHUB_API_URL", "https://api.github.com"),
-            server: base("GITHUB_SERVER_URL", "https://github.com"),
-            branch: var("GITHUB_REF_NAME").unwrap_or_else(|| "unknown".to_string()),
-            runner: var("RUNNER_NAME").unwrap_or_else(|| "unknown".to_string()),
-            label: var("WF_CI_LABEL"),
-            summary: var("GITHUB_STEP_SUMMARY"),
-            results: var("WF_CI_RESULTS"),
-        })
+    fn of(host: Host, run: String, sha: String) -> Env {
+        let unknown = || "unknown".to_string();
+        Env { host, run, sha, branch: job::branch().unwrap_or_else(unknown), runner: job::runner().unwrap_or_else(unknown), label: var("WF_CI_LABEL"), results: var("WF_CI_RESULTS") }
     }
 }
 
@@ -156,47 +140,6 @@ pub(crate) fn failed_step(job: &Value) -> String {
     with(&["failure", "timed_out"]).or_else(|| with(&["cancelled"])).map_or_else(|| "-".to_string(), |s| text(s, "name"))
 }
 
-pub(crate) fn send(env: &Env, method: &str, url: &str, body: Option<&Value>) -> Result<Response, String> {
-    let mut request = Request::new(method, url)
-        .header("Authorization", &format!("Bearer {}", env.token))
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", "ci-comment")
-        .timeout(Duration::from_secs(60))
-        .follow_redirects();
-    if let Some(body) = body {
-        request = request.json(body);
-    }
-    note_api_call(method, url);
-    request.send().map_err(|e| format!("{method} {url}: {e}"))
-}
-
-/// One line per GitHub API call in `WF_GITHUB_API_LOG` (the hosted job's own file): the wf command that made it, the method and the path with its
-/// numbers and query dropped, so the job can say which command spends the installation's hourly budget.
-fn note_api_call(method: &str, url: &str) {
-    // only the real API: a job's flow tests run wf against stand-in servers with the same variable set
-    let Some(log) = var("WF_GITHUB_API_LOG").filter(|_| url.starts_with("https://api.github.com/")) else { return };
-    let command: Vec<String> = std::env::args().skip(1).take_while(|a| !a.starts_with('-')).take(3).collect();
-    let line = format!("wf {}\t{method}\t{}\n", command.join(" "), api_path(url));
-    let _ = std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
-}
-
-/// `https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2` reads `/repos/o/r/actions/runs/{n}/jobs`.
-pub(crate) fn api_path(url: &str) -> String {
-    let path = url.split('?').next().unwrap_or(url);
-    let path = path.find("://").map_or(path, |i| path[i + 3..].find('/').map_or("", |j| &path[i + 3 + j..]));
-    path.split('/').map(|part| if !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) { "{n}" } else { part }).collect::<Vec<_>>().join("/")
-}
-
-pub(crate) fn json_of(reply: Response, what: &str) -> Result<Value, String> {
-    if !reply.ok() {
-        let body = reply.text();
-        let message = serde_json::from_str::<Value>(&body).ok().and_then(|v| v["message"].as_str().map(str::to_string)).unwrap_or(body);
-        return Err(format!("{what}: HTTP {}: {}", reply.status, cut(&message, 200)));
-    }
-    serde_json::from_str(&reply.text()).map_err(|e| format!("{what}: {e}"))
-}
-
 pub(crate) fn list_jobs(env: &Env) -> Result<Vec<Value>, String> {
     list_jobs_of(env, &env.run)
 }
@@ -209,34 +152,24 @@ fn in_area(job: &Value, area: Option<&str>) -> bool {
 
 pub(crate) fn list_jobs_of(env: &Env, run: &str) -> Result<Vec<Value>, String> {
     let area = if run == env.run { var("WF_CI_AREA") } else { None };
-    let mut jobs: Vec<Value> = Vec::new();
-    for page in 1..=10 {
-        let url = format!("{}/repos/{}/actions/runs/{run}/jobs?per_page=100&page={page}", env.api, env.repo);
-        let body = json_of(send(env, "GET", &url, None)?, "listing the jobs")?;
-        let got = body["jobs"].as_array().cloned().unwrap_or_default();
-        let (empty, total) = (got.is_empty(), body["total_count"].as_u64().unwrap_or(0) as usize);
-        jobs.extend(got.into_iter().filter(|job| in_area(job, area.as_deref())).map(|mut job| {
-            // a matrix job that was skipped before it expanded keeps its template as its name
-            let name = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services"));
-            if let Some(name) = name {
-                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem, or the word a whole-name expression falls back to
-                let fallback = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
-                let unexpanded = fallback.is_some() || name.contains("${{");
-                let name = match (fallback, name.split_once("${{")) {
-                    (Some(fallback), _) => fallback,
-                    (None, Some((stem, _))) => stem.trim().to_string(),
-                    (None, None) => name,
-                };
-                job["name"] = Value::String(wf_bucket::job_name::job_name(&name).to_string());
-                job["unexpanded"] = Value::Bool(unexpanded);
-            }
-            job
-        }));
-        if empty || jobs.len() >= total {
-            break;
-        }
+    Ok(env.host.jobs(run)?.into_iter().filter(|job| in_area(job, area.as_deref())).map(named).collect())
+}
+
+/// The job under its display name. A matrix job that was skipped before it expanded keeps its template as its name: the part before the
+/// template is its stem, or the word a whole-name expression falls back to.
+fn named(mut job: Value) -> Value {
+    if let Some(name) = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services")) {
+        let fallback = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
+        let unexpanded = fallback.is_some() || name.contains("${{");
+        let name = match (fallback, name.split_once("${{")) {
+            (Some(fallback), _) => fallback,
+            (None, Some((stem, _))) => stem.trim().to_string(),
+            (None, None) => name,
+        };
+        job["name"] = Value::String(wf_bucket::job_name::job_name(&name).to_string());
+        job["unexpanded"] = Value::Bool(unexpanded);
     }
-    Ok(jobs)
+    job
 }
 
 /// A docker pull's per-layer progress: hundreds of lines a deploy log carries and none of them is the failure.
@@ -370,11 +303,6 @@ fn analyse(log: &str, token: &str) -> (Vec<String>, Vec<String>) {
     (cause, tail(more, DETAIL_LINES).into_iter().map(shape).collect())
 }
 
-pub(crate) fn read_log(env: &Env, job: &Value) -> Result<String, String> {
-    let url = format!("{}/repos/{}/actions/jobs/{}/logs", env.api, env.repo, job["id"].as_u64().unwrap_or(0));
-    send(env, "GET", &url, None).and_then(|r| if r.ok() { Ok(r.text()) } else { Err(format!("HTTP {}", r.status)) })
-}
-
 fn humanize_cause_line(line: &str) -> Option<String> {
     let trimmed = line.trim();
     if trimmed.is_empty() || is_statistics(trimmed) {
@@ -415,15 +343,15 @@ pub(crate) fn excerpt_of_log(token: &str, job: &Value, log: &str) -> (String, St
 /// comment shows, joined, at most 700 characters. Empty when the log cannot be read.
 pub(crate) fn excerpt_of(env: &Env, job: &Value) -> (String, String) {
     let step = failed_step(job);
-    match read_log(env, job) {
-        Ok(log) => excerpt_of_log(&env.token, job, &log),
+    match env.host.job_log(job) {
+        Ok(log) => excerpt_of_log(env.host.token(), job, &log),
         Err(_) => (step, String::new()),
     }
 }
 
 fn failure(env: &Env, job: &Value, log: &Result<String, String>) -> Failure {
     let (cause, more) = match log {
-        Ok(log) => analyse(log, &env.token),
+        Ok(log) => analyse(log, env.host.token()),
         Err(reason) => (vec![format!("the job log could not be read: {reason}")], Vec::new()),
     };
     Failure { name: text(job, "name"), step: failed_step(job), took: took(job), cause, more, url: text(job, "html_url") }
@@ -926,8 +854,8 @@ fn failures_block(failures: &[Failure], skipped: &[String]) -> String {
 }
 
 fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[Failure], skipped: &[String]) -> String {
-    let (short, base) = (env.sha.chars().take(7).collect::<String>(), format!("{}/{}", env.server, env.repo));
-    let run = format!("{base}/actions/runs/{}", env.run);
+    let (short, base) = (env.sha.chars().take(7).collect::<String>(), env.host.repo_url());
+    let run = env.host.run_url(&env.run);
     let shown: Vec<(&Value, Stats)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).map(|(j, l)| (j, l.as_ref().map(|l| stats(l)).unwrap_or_default())).collect();
     let started = shown.iter().filter_map(|(j, _)| epoch(&j["started_at"])).min();
     let ended = shown.iter().filter_map(|(j, _)| epoch(&j["completed_at"])).max();
@@ -1131,40 +1059,14 @@ fn skipped_after(jobs: &[Value], failed: &[&Value]) -> Vec<String> {
     jobs.iter().filter(|j| j["conclusion"] == "skipped" && after(j)).map(|j| text(j, "name")).collect()
 }
 
-/// The id of the comment under `list` (an API path) that carries `marker`, if any.
-fn find_comment(env: &Env, list: &str) -> Result<Option<u64>, String> {
-    let run = env.run.parse::<u64>().unwrap_or(0);
-    let ours = |c: &Value| c["user"]["login"] == "github-actions[bot]" && c["body"].as_str().and_then(crate::infrastructure::ci_prune::marker_parts).is_some_and(|(f, r)| f.is_empty() && r == run);
-    for page in 1..=5 {
-        let url = format!("{}{list}?per_page=100&page={page}", env.api);
-        let comments = json_of(send(env, "GET", &url, None)?, "listing the comments")?;
-        let comments = comments.as_array().cloned().unwrap_or_default();
-        if let Some(found) = comments.iter().find(|c| ours(c)) {
-            return Ok(found["id"].as_u64());
-        }
-        if comments.len() < 100 {
-            break;
-        }
+/// Creates the report's comment on the commit, or updates the one this run already made, whichever runner wrote it (never another run's).
+fn comment_on_commit(env: &Env, body: &str) -> Result<(&'static str, Value), String> {
+    let (at, run) = (Thread::Commit(&env.sha), env.run.parse::<u64>().unwrap_or(0));
+    let ours = |comment: &Value| bot_marker(comment).is_some_and(|(flavor, of)| flavor.is_empty() && of == run);
+    match env.host.own_comments(at)?.iter().find(|comment| ours(comment)).and_then(|comment| comment["id"].as_u64()) {
+        Some(id) => env.host.edit_comment(at, id, body).map(|()| ("updated", json!(id))),
+        None => env.host.comment(at, body).map(|id| ("created", id)),
     }
-    Ok(None)
-}
-
-/// Creates the comment under `list`, or updates the one this run already made, whichever runner wrote it (never another run's).
-fn post_comment(env: &Env, list: &str, on_commit: bool, body: &str) -> Result<(&'static str, Value), String> {
-    let (method, url, action) = match find_comment(env, list)? {
-        Some(id) => ("PATCH", format!("{}/repos/{}/{}comments/{id}", env.api, env.repo, if on_commit { "" } else { "issues/" }), "updated"),
-        None => ("POST", format!("{}{list}", env.api), "created"),
-    };
-    let posted = json_of(send(env, method, &url, Some(&json!({ "body": body })))?, "posting the comment")?;
-    Ok((action, posted["id"].clone()))
-}
-
-/// The open pull request of the branch: its number and its head sha (absent when GitHub did not say).
-pub(crate) fn open_pr(env: &Env) -> Result<Option<(u64, Option<String>)>, String> {
-    let owner = env.repo.split('/').next().unwrap_or_default();
-    let url = format!("{}/repos/{}/pulls?head={owner}:{}&state=open&per_page=1", env.api, env.repo, env.branch);
-    let found = json_of(send(env, "GET", &url, None)?, "finding the pull request")?;
-    Ok(found.as_array().and_then(|a| a.first()).and_then(|p| Some((p["number"].as_u64()?, p["head"]["sha"].as_str().map(str::to_string)))))
 }
 
 /// A job that is a row of the report: it ran, is running or is waiting for a runner. The jobs of the shared pipeline that the caller's `stages` or
@@ -1185,7 +1087,7 @@ pub(crate) fn cached_log(env: &Env, job: &Value) -> Result<String, String> {
     if let Some(text) = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()) {
         return Ok(text);
     }
-    let log = read_log(env, job)?;
+    let log = env.host.job_log(job)?;
     if let Some(file) = &file {
         let _ = file.parent().map(std::fs::create_dir_all);
         let _ = std::fs::write(file, &log);
@@ -1213,24 +1115,8 @@ pub(crate) fn report(env: &Env) -> Result<Report, String> {
     let failed: Vec<&Value> = jobs.iter().filter(|j| is_failed(j) && !is_meta(j)).collect();
     let logs: Vec<Result<String, String>> = jobs.iter().map(|j| if matches!(j["conclusion"].as_str(), Some("success" | "failure" | "timed_out")) && !is_meta(j) { cached_log(env, j) } else { Err("not run".to_string()) }).collect();
     let failures: Vec<Failure> = jobs.iter().zip(&logs).filter(|(j, _)| is_failed(j) && !is_meta(j)).map(|(j, log)| failure(env, j, log)).collect();
-    let body = redact(&body(env, &jobs, &logs, &failures, &skipped_after(&jobs, &failed)), &env.token);
+    let body = redact(&body(env, &jobs, &logs, &failures, &skipped_after(&jobs, &failed)), env.host.token());
     Ok(Report { body, failed: failed.iter().map(|j| text(j, "name")).collect() })
-}
-
-/// The comments of the pull request with their ids, authors and bodies.
-fn pr_comments(env: &Env, pr: u64) -> Result<Vec<Value>, String> {
-    let mut found = Vec::new();
-    for page in 1..=10 {
-        let url = format!("{}/repos/{}/issues/{pr}/comments?per_page=100&page={page}", env.api, env.repo);
-        let comments = json_of(send(env, "GET", &url, None)?, "listing the comments")?;
-        let comments = comments.as_array().cloned().unwrap_or_default();
-        let full = comments.len() >= 100;
-        found.extend(comments);
-        if !full {
-            break;
-        }
-    }
-    Ok(found)
 }
 
 const DASHBOARD_FLAVOR: &str = ":ci-observatory";
@@ -1244,9 +1130,6 @@ const RETIRED_PIPELINES: &[&str] = &[
 ];
 
 fn bot_marker(comment: &Value) -> Option<(String, u64)> {
-    if !crate::infrastructure::ci_prune::is_bot(comment) {
-        return None;
-    }
     crate::infrastructure::ci_prune::marker_parts(comment["body"].as_str()?)
 }
 
@@ -1260,15 +1143,11 @@ fn mine_of(env: &Env, comments: &[Value]) -> Vec<u64> {
     ids
 }
 
-fn delete_comment(env: &Env, id: u64) -> Result<(), String> {
-    send(env, "DELETE", &format!("{}/repos/{}/issues/comments/{id}", env.api, env.repo), None).map(|_| ())
-}
-
 /// Makes this run's comment the one comment of the run: edited in place (the lowest id when a race made two), created when the run has none
 /// yet and converged to one when another writer created one at the same time; then the comments of older heads are pruned.
 pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> Result<(&'static str, Value), String> {
-    let comments_url = format!("{}/repos/{}/issues/comments", env.api, env.repo);
-    let all = pr_comments(env, pr)?;
+    let at = Thread::Change(pr);
+    let all = env.host.own_comments(at)?;
     let (flavor, run) = (flavor(env), env.run.parse::<u64>().unwrap_or(0));
     let newer = all.iter().any(|comment| bot_marker(comment).is_some_and(|(name, id)| name == flavor && id > run));
     if newer {
@@ -1279,19 +1158,18 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
     let result = match mine.split_first() {
         Some((first, rest)) => {
             for id in rest {
-                let _ = delete_comment(env, *id);
+                let _ = env.host.delete_comment(at, *id);
             }
-            json_of(send(env, "PATCH", &format!("{comments_url}/{first}"), Some(&json!({ "body": body })))?, "updating the comment")?;
+            env.host.edit_comment(at, *first, body)?;
             ("updated", json!(first))
         }
         None => {
-            let posted = json_of(send(env, "POST", &format!("{}/repos/{}/issues/{pr}/comments", env.api, env.repo), Some(&json!({ "body": body })))?, "posting the comment")?;
-            let mut id = posted["id"].clone();
-            if let Ok(now) = pr_comments(env, pr) {
+            let mut id = env.host.comment(at, body)?;
+            if let Ok(now) = env.host.own_comments(at) {
                 let ids = mine_of(env, &now);
                 if let Some(first) = ids.first().filter(|_| ids.len() > 1) {
                     for extra in ids.iter().skip(1) {
-                        delete_comment(env, *extra)?;
+                        env.host.delete_comment(at, *extra)?;
                     }
                     id = json!(first);
                 }
@@ -1302,7 +1180,7 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
     if flavor == DASHBOARD_FLAVOR {
         for comment in all.iter().filter(|comment| bot_marker(comment).is_some_and(|(name, _)| RETIRED_PIPELINES.contains(&name.as_str()))) {
             if let Some(id) = comment["id"].as_u64() {
-                delete_comment(env, id)?;
+                env.host.delete_comment(at, id)?;
             }
         }
     } else if let Some(head) = head {
@@ -1344,12 +1222,11 @@ fn attempt(dry_run: bool, names: &mut Vec<String>) -> Result<Value, String> {
         return Ok(json!({ "ok": true, "posted": false, "dryRun": true, "failedJobs": names, "body": body }));
     }
     let mut out = json!({ "ok": true, "posted": false, "failedJobs": names });
-    if let Some(path) = &env.summary {
-        use std::io::Write;
-        let wrote = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| writeln!(f, "{body}"));
-        out["summary"] = json!(wrote.is_ok());
+    let summarized = job::summarize(&body);
+    if summarized != Ok(false) {
+        out["summary"] = json!(summarized.is_ok());
     }
-    let pr = open_pr(&env);
+    let pr = env.host.open_change(&env.branch);
     if let Ok(Some((_, Some(head)))) = &pr {
         if *head != env.sha {
             out["reason"] = json!(format!("superseded: head moved to {}", head.chars().take(7).collect::<String>()));
@@ -1359,12 +1236,12 @@ fn attempt(dry_run: bool, names: &mut Vec<String>) -> Result<Value, String> {
     if !failed.is_empty() && !matches!(pr, Ok(Some(_))) {
         // with a pull request the live comment holds the failure report; the commit's own comment is for a push nobody has opened a PR for
         let for_commit = body.replacen(&live_marker(&env), &marker(&env), 1);
-        let (action, id) = post_comment(&env, &format!("/repos/{}/commits/{}/comments", env.repo, env.sha), true, &for_commit)?;
+        let (action, id) = comment_on_commit(&env, &for_commit)?;
         (out["posted"], out["action"], out["commentId"]) = (json!(true), json!(action), id);
     }
     match pr.and_then(|pr| pr.map(|(n, head)| update_dashboard_comment(&env, n, head.as_deref(), |_| Ok(body)).map(|(action, id)| json!({ "number": n, "action": action, "commentId": id }))).transpose()) {
         Ok(pr) => out["prComment"] = pr.unwrap_or(Value::Null),
-        Err(reason) => out["prComment"] = json!({ "error": redact(&reason, &env.token) }),
+        Err(reason) => out["prComment"] = json!({ "error": redact(&reason, env.host.token()) }),
     }
     Ok(out)
 }
@@ -1395,7 +1272,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let dry_run = parse_spec(rest, &SPEC)?.flag("dry-run");
     let mut names = Vec::new();
     let out = attempt(dry_run, &mut names).unwrap_or_else(|reason| {
-        let reason = redact(&reason, &var("GITHUB_TOKEN").unwrap_or_default());
+        let reason = redact(&reason, &job::token().unwrap_or_default());
         eprintln!("wf ci comment: {reason}");
         json!({ "ok": false, "posted": false, "failedJobs": names, "reason": reason })
     });
@@ -1405,13 +1282,6 @@ pub fn run(args: &[String]) -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn an_api_path_drops_the_host_the_query_and_the_numbers() {
-        // Given a jobs URL with a run id and a page, when its path is taken, then the numbers read {n} and the query is gone
-        assert_eq!(super::api_path("https://api.github.com/repos/o/r/actions/runs/123/jobs?per_page=100&page=2"), "/repos/o/r/actions/runs/{n}/jobs");
-        assert_eq!(super::api_path("http://127.0.0.1:8080/rate_limit"), "/rate_limit");
-    }
-
     use super::*;
 
     #[test]

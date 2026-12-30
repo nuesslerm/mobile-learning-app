@@ -32,7 +32,6 @@ pub const IMAGES: &[Image] = &[
     image("orca-serve", "clis/orca-serve/Dockerfile", ".", &["clis/orca-serve"]),
     image("rca-exec", "infra/rca-exec/Dockerfile", ".", &["clis/rca-exec"]),
     image("mla-map", "infra/mla-map/Dockerfile", ".", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"]),
-    image("logger-cli", "infra/oracle-cloud/logger-cli/Dockerfile", ".", &[]),
     image("vnc-auth-capture", "clis/vnc-auth-capture/Dockerfile", ".", &[]),
 ];
 

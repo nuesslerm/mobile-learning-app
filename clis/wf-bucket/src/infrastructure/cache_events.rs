@@ -1,11 +1,11 @@
 //! `wf cache event <layer> <restore|save>`: one restore or save of a cache layer of a CI job, recorded in the CI database (`CI_CACHE_EVENT`), logged
-//! (`cache.event`), counted (`ci.cache.events`, `ci.cache.problems`) and, when it failed, shouted: an `::error title=cache restore failed::` annotation and a
+//! (`cache.event`), counted (`ci.cache.events`, `ci.cache.problems`) and, when it failed, shouted: an annotation on the run's page and a
 //! red line in the step summary. The actions run it after `actions/cache`, whose step is `continue-on-error` so a failed restore never fails the job; this
 //! is where the failure stops being silent. It exits 0 whatever it finds.
+use ci_host::job;
 use crate::infrastructure::ci_db::{self, CacheEvent};
 use crate::infrastructure::ci_metrics::{self, Gauges};
 use serde_json::{json, Value};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use wf_kit::args::{Parsed, Positional, Spec};
 
@@ -44,26 +44,8 @@ fn split_stage(stage: &str) -> (String, String) {
     (stage.to_string(), String::new())
 }
 
-/// A workflow command's message: `%`, CR and LF escaped the way the runner reads them.
-fn escaped(text: &str) -> String {
-    text.replace('%', "%25").replace('\r', "%0D").replace('\n', "%0A")
-}
-
 fn annotation(title: &str, layer: &str, key: &str, reason: &str) -> String {
-    format!("::error title={title}::{}", escaped(&format!("layer={layer} key={} reason={reason}", if key.is_empty() { "none" } else { key })))
-}
-
-fn env(key: &str) -> String {
-    std::env::var(key).unwrap_or_default()
-}
-
-fn append(path: &str, line: &str) {
-    if path.is_empty() {
-        return;
-    }
-    if let Ok(mut file) = std::fs::OpenOptions::new().append(true).create(true).open(path) {
-        let _ = writeln!(file, "{line}");
-    }
+    job::error_line(title, &format!("layer={layer} key={} reason={reason}", if key.is_empty() { "none" } else { key }))
 }
 
 fn number(p: &Parsed, name: &str) -> Option<i64> {
@@ -122,11 +104,11 @@ pub(crate) fn record(args: &[String]) -> Result<Value, Option<i32>> {
     }
 
     let event = CacheEvent {
-        run: env("GITHUB_RUN_ID"),
+        run: job::run().unwrap_or_default(),
         ts: wf_kit::time::now_ms() as i64,
-        attempt: env("GITHUB_RUN_ATTEMPT"),
-        workflow: env("GITHUB_WORKFLOW"),
-        job: env("GITHUB_JOB"),
+        attempt: job::attempt().unwrap_or_default(),
+        workflow: job::workflow().unwrap_or_default(),
+        job: job::key().unwrap_or_default(),
         stage,
         shard,
         layer: layer.clone(),
@@ -157,7 +139,10 @@ pub(crate) fn record(args: &[String]) -> Result<Value, Option<i32>> {
     let note = failed.then(|| annotation(&format!("cache {phase} failed"), &layer, &shown_key, &why));
     if let Some(note) = &note {
         println!("{note}");
-        append(&env("GITHUB_STEP_SUMMARY"), &format!("- 🔴 {phase} failed: **{layer}** ({}) {why}; key `{}`", env("GITHUB_JOB"), if shown_key.is_empty() { "none" } else { &shown_key }));
+        let line = format!("- 🔴 {phase} failed: **{layer}** ({}) {why}; key `{}`", event.job, if shown_key.is_empty() { "none" } else { &shown_key });
+        if let Err(why) = job::summarize(&line) {
+            eprintln!("wf: {why}");
+        }
     }
 
     let fields = [

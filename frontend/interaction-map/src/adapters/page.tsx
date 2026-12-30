@@ -8,6 +8,7 @@ import type { ObservedManifest } from '../core/observed-paths';
 import { readReplayLinks } from '../core/recorded-paths';
 import type { RecordedStep, ReplayLinks } from '../core/recorded-paths';
 import { InteractionCanvas } from './canvas';
+import { runUrl } from './ci-host';
 import { ObservedInspector } from './observed-paths';
 import { ActionReplays, ReplayInspector } from './recorded-paths';
 
@@ -86,7 +87,7 @@ function Ranking({ priority, evidence }: { priority: ActionPriority; evidence?: 
         <div key={reason}><dt>{words(reason)}</dt><dd>+{weight}</dd></div>)}
     </dl>
     {evidence && /^\d+$/.test(evidence.sourceRun) &&
-      <a className="map-source" href={`https://github.com/nuesslerm/mobile-learning-app/actions/runs/${evidence.sourceRun}`}>{evidence.label}<ExternalLink size={14} aria-hidden="true" /></a>}
+      <a className="map-source" href={runUrl(evidence.sourceRun)}>{evidence.label}<ExternalLink size={14} aria-hidden="true" /></a>}
   </section>;
 }
 

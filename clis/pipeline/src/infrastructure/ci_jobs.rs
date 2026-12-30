@@ -13,7 +13,7 @@ use wf_bucket::ci_db::{self, CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget, Ledger
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use wf_run::{Engine, Graph, Saved, Target};
 
-const SPEC: Spec = Spec { values: &["sha", "plan-file", "db-file"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["sha", "plan-file", "db-file"], flags: &["step-outputs"], positional: Positional::None, ..Spec::NONE };
 /// The one machine the workflow has jobs for.
 const MACHINE: &str = "linux";
 
@@ -193,7 +193,7 @@ fn keep(plan: &Plan, graph: &Graph, saved: &Saved) {
     let Some(run) = &plan.run else { return };
     let ts = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |now| i64::try_from(now.as_secs()).unwrap_or(0));
     if let Err(why) = ci_db::record_plan_local(&rows(plan, graph, saved, run, ts)) {
-        wf_kit::wf_err!("::warning::the plan is missing from the CI database: {why}");
+        wf_kit::wf_err!("{}", ci_host::job::warning_line("plan not kept", &format!("the plan is missing from the CI database: {why}")));
     }
 }
 
@@ -206,14 +206,13 @@ fn history(file: Option<&str>) -> History {
     match read() {
         Ok(tasks) => History::of(tasks),
         Err(why) => {
-            wf_kit::wf_err!("::warning::no target has a measured time, so the jobs are sized by a default: {why}");
+            wf_kit::wf_err!("{}", ci_host::job::warning_line("no measured times", &format!("no target has a measured time, so the jobs are sized by a default: {why}")));
             History::default()
         }
     }
 }
 
 fn summarize(plan: &Plan) {
-    let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") else { return };
     let unmeasured = plan.targets.iter().filter(|target| !target.measured).count();
     let rows: String = plan.jobs.iter().map(|job| format!("| {} | {} | {} s | {} |\n", job.name, job.targets.len(), job.seconds, job.tools.iter().cloned().collect::<Vec<_>>().join(", "))).collect();
     let text = format!(
@@ -222,9 +221,8 @@ fn summarize(plan: &Plan) {
         plan.jobs.len(),
         plan.saved.len()
     );
-    let written = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut file| std::io::Write::write_all(&mut file, text.as_bytes()));
-    if let Err(why) = written {
-        wf_kit::wf_err!("wf: the plan is missing from the step summary: {why}");
+    if let Err(why) = ci_host::job::summarize(&text) {
+        wf_kit::wf_err!("wf: the plan is missing from the job's summary: {why}");
     }
 }
 
@@ -248,14 +246,14 @@ fn answer(p: &Parsed) -> Result<Value, String> {
     let saved = engine.passed(&candidates)?;
     let mut plan = plan(&graph, &saved, &history, &changes, |platform| fresh_asked(platform, &sha))?;
     plan.sha = sha;
-    plan.run = std::env::var("GITHUB_RUN_ID").ok().filter(|run| !run.is_empty());
+    plan.run = ci_host::job::run();
     if let Some(file) = p.val("plan-file") {
         std::fs::write(file, serde_json::to_string(&plan).map_err(|why| why.to_string())?).map_err(|why| format!("{file}: {why}"))?;
     }
     keep(&plan, &graph, &saved);
     summarize(&plan);
-    if p.flag("github-output") {
-        super::ci_plan::github_output(&outputs(&plan))?;
+    if p.flag("step-outputs") {
+        ci_host::job::set_outputs(&outputs(&plan))?;
     }
     Ok(json!({"schema": "ci-plan/1", "ok": true, "plan": "jobs", "run": plan.targets.len(), "saved": plan.saved.len(), "elsewhere": plan.elsewhere, "jobs": plan.jobs}))
 }

@@ -1,13 +1,13 @@
 //! The operator verbs of `wf cache` (`status`, `gc`, `purge`): through the built binary, over a stub `az` first on PATH and a
 //! stateful loopback bucket behind a PAR URL. No cloud is reached.
+use crate::support::bucket::{with_links, Bucket, TOKEN};
 use crate::support::{create_stub, last_json, run_wf, RunOpts, RunResult};
 use blob_cache::infrastructure::OciParStore;
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::{Cache, Writes};
 use cli_http::Via;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::collections::BTreeSet;
 
 const AZ: &str = r#"here="$(dirname "$0")"
 echo "$*" >> "$here/calls.log"
@@ -123,58 +123,6 @@ fn gc_evicts_the_oldest_objects_first_until_under_the_target_and_never_the_gener
     let prefixed = az.wf(&["cache", "gc", "--prefix", "nx/g0/"]);
     assert_eq!((prefixed.exit_code, last_json(&prefixed)), (0, json!({ "ok": true, "deleted": 3, "freedBytes": 700, "storedBytes": 301 })), "{prefixed:?}");
     assert_eq!(az.deleted(), names(&["nx/g0/a", "nx/g0/c", "nx/g0/d"]));
-}
-
-const TOKEN: &str = "PAR-TOKEN-SECRET";
-
-/// The bucket as a PAR URL sees it, on loopback, with state: `/p/<token>/n/<namespace>/b/<bucket>/o/<object name>`.
-struct Bucket {
-    url: String,
-    objects: Arc<Mutex<BTreeMap<String, Vec<u8>>>>,
-    seen: Arc<Mutex<Vec<String>>>,
-}
-
-impl Bucket {
-    fn start() -> Bucket {
-        let server = tiny_http::Server::http("127.0.0.1:0").expect("a loopback port");
-        let prefix = format!("/p/{TOKEN}/n/ns/b/build-cache/o/");
-        let url = format!("http://127.0.0.1:{}{prefix}", server.server_addr().to_ip().expect("an ip address").port());
-        let bucket = Bucket { url, objects: Arc::default(), seen: Arc::default() };
-        let (held, log) = (bucket.objects.clone(), bucket.seen.clone());
-        std::thread::spawn(move || {
-            for mut request in server.incoming_requests() {
-                let mut body = Vec::new();
-                let _ = request.as_reader().read_to_end(&mut body);
-                let method = request.method().as_str().to_string();
-                log.lock().unwrap().push(format!("{method} {}", request.url()));
-                let name = request.url().strip_prefix(prefix.as_str()).unwrap_or_default().to_string();
-                let found = held.lock().unwrap().get(&name).cloned();
-                let reply = match (method.as_str(), found) {
-                    ("GET" | "HEAD", Some(bytes)) => tiny_http::Response::from_data(bytes),
-                    ("GET" | "HEAD", None) => tiny_http::Response::from_data(Vec::new()).with_status_code(404),
-                    ("PUT", _) => {
-                        held.lock().unwrap().insert(name, body);
-                        tiny_http::Response::from_data(Vec::new())
-                    }
-                    _ => tiny_http::Response::from_data(Vec::new()).with_status_code(405),
-                };
-                let _ = request.respond(reply);
-            }
-        });
-        bucket
-    }
-
-    fn put(&self, name: &str, body: &str) {
-        self.objects.lock().unwrap().insert(name.to_string(), body.as_bytes().to_vec());
-    }
-
-    fn holds(&self, name: &str) -> Option<String> {
-        self.objects.lock().unwrap().get(name).map(|bytes| String::from_utf8_lossy(bytes).into_owned())
-    }
-}
-
-fn with_links(url: &str) -> RunOpts {
-    RunOpts::default().env("WF_CACHE_DEFAULT", "blob").env("BUILD_CACHE_READ_PAR_URL", url).env("BUILD_CACHE_WRITE_PAR_URL", url)
 }
 
 #[test]

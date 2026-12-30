@@ -10,6 +10,7 @@ files:
   - "**/clis/blob-cache/src/domain/**/*.rs"
   - "**/clis/blob-cache/src/infrastructure/**/*.rs"
   - "**/clis/cdp/src/infrastructure/**/*.rs"
+  - "**/clis/ci-host/src/infrastructure/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/infrastructure/**/*.rs"
   - "**/clis/deploy/src/domain/**/*.rs"

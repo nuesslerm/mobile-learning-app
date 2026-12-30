@@ -19,14 +19,14 @@ pub const KEY: &str = "CI_DB_KEY";
 /// The tables a JSON row goes to; the ledger's own tables (`CI_JOB`, `CI_TASK`) are typed and made by `ensure_ledger`.
 pub const ROW_TABLES: [&str; 3] = ["TEST_RESULTS", "WF_USAGE", "HEALTH_REPORTS"];
 
-/// The job's local database: `WF_CI_DB` when set (`off` for none), else `$RUNNER_TEMP/wf-ci-db/rows.sqlite` on a GitHub Actions runner,
-/// else none.
+/// The job's local database: `WF_CI_DB` when set (`off` for none), else a file in the CI job's temporary folder, else
+/// none.
 pub fn local_path() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("WF_CI_DB").filter(|p| !p.is_empty()) {
         return (path != "off").then(|| PathBuf::from(path));
     }
-    let temp = std::env::var_os("RUNNER_TEMP").filter(|_| std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true"))?;
-    Some(PathBuf::from(temp).join("wf-ci-db").join("rows.sqlite"))
+    let temp = ci_host::job::temp_dir().filter(|_| ci_host::job::active())?;
+    Some(temp.join("wf-ci-db").join("rows.sqlite"))
 }
 
 fn open_at(path: &Path) -> Result<Connection, String> {
@@ -119,13 +119,7 @@ impl From<&LedgerTask> for CiTask {
             cpu_s: Some(t.cpu_s),
             workflow: t.workflow.clone(),
             gh_job: t.gh_job.clone(),
-            cache_stage: None,
             attempt: t.attempt.clone(),
-            restored_key: None,
-            dir_has_hash: None,
-            db_has_hash: None,
-            miss_reason: None,
-            miss_detail: None,
             cores_used: None,
             concurrent: None,
             cpu_avg: None,
@@ -426,8 +420,6 @@ impl From<&RunProfile> for CiRun {
             critical_path_job: Some(p.critical_path_job.clone()),
             critical_path_s: Some(p.critical_path_s),
             parallel_efficiency: Some(p.parallel_efficiency),
-            baseline_run_id: None,
-            suggestion: None,
         }
     }
 }

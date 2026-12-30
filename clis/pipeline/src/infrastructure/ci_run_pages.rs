@@ -1,8 +1,7 @@
 //! `wf ci db runs --out <dir> [--runs N]`: the dashboard's run pages (`wf_bucket::run_pages`), with the levels `wf ci resources` stored idle and saturated seconds
-//! with, and each run's commit subject from this checkout, else from the GitHub API (`GITHUB_TOKEN`), else empty.
-use crate::infrastructure::ci_comment::Env;
+//! with, and each run's commit subject from this checkout, else from the CI host, else empty.
 use crate::infrastructure::ci_resources;
-use cli_http::Request;
+use ci_host::Host;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,12 +17,12 @@ const API_DEADLINE: Duration = Duration::from_secs(10);
 /// Commit subjects, each looked up once; the API is dropped after a request that got no answer, so a dead network costs one deadline, not one per run.
 struct Titles {
     seen: RefCell<HashMap<String, String>>,
-    api: RefCell<Option<Env>>,
+    api: RefCell<Option<Host>>,
 }
 
 impl Titles {
     fn new() -> Titles {
-        Titles { seen: RefCell::new(HashMap::new()), api: RefCell::new(Env::lenient().ok()) }
+        Titles { seen: RefCell::new(HashMap::new()), api: RefCell::new(Host::of_job().ok()) }
     }
 
     fn of(&self, sha: &str) -> String {
@@ -39,23 +38,11 @@ impl Titles {
     }
 
     fn fetch_title(&self, sha: &str) -> Option<String> {
-        let env = self.api.borrow().clone()?;
-        let url = format!("{}/repos/{}/commits/{sha}", env.api, env.repo);
-        let request = Request::new("GET", &url)
-            .header("Authorization", &format!("Bearer {}", env.token))
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "ci-run-pages")
-            .timeout(API_DEADLINE);
-        let reply = match request.send() {
-            Ok(reply) => reply,
-            Err(_) => {
-                self.api.borrow_mut().take();
-                return None;
-            }
-        };
-        let commit: Value = serde_json::from_str(&reply.text()).ok().filter(|_| reply.ok())?;
-        commit["commit"]["message"].as_str().and_then(|m| m.lines().next()).map(str::to_string).filter(|s| !s.is_empty())
+        let host = self.api.borrow().clone()?;
+        host.commit_title(sha, API_DEADLINE).unwrap_or_else(|_| {
+            self.api.borrow_mut().take();
+            None
+        })
     }
 }
 

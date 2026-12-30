@@ -1,7 +1,7 @@
 //! The telemetry lines of the CI comment: the run's parallelism, the queue waits, what each runner did, where the fixed cost went and what the repository's
 //! runner pool looked like. The comment is built before `wf ci db merge` (the shared CI database does not hold this run yet), so everything is recomputed here
 //! from the same raw inputs the `wf ci timings|resources|concurrency` verbs read: the jobs, the sampler's `stats-<job>.jsonl` files and the job databases.
-use crate::infrastructure::ci_comment::{cell, json_of, send, text, var, Env};
+use crate::infrastructure::ci_comment::{cell, text, var, Env};
 use crate::ci_insights::span;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -94,7 +94,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
     t.resources = samples.iter().filter_map(|(job, s)| crate::infrastructure::ci_resources::job_resources(&env.run, job, &workflow, s)).collect();
     t.pressure = samples.iter().filter_map(|(job, s)| crate::infrastructure::ci_resources::sustained_pressure(job, s)).collect();
     let owned: Vec<Value> = jobs.iter().map(|j| (*j).clone()).collect();
-    let run = send(env, "GET", &format!("{}/repos/{}/actions/runs/{}", env.api, env.repo, env.run), None).and_then(|r| json_of(r, "reading the run")).unwrap_or(Value::Null);
+    let run = env.host.run(&env.run).unwrap_or(Value::Null);
     t.workflow = run["name"].as_str().unwrap_or_default().to_string();
     if finished {
         t.profile = Some(crate::infrastructure::ci_timings::profile(&run, &env.run, &owned)).filter(|p| p.jobs > 0);

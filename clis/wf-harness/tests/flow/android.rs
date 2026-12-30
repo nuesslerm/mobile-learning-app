@@ -905,7 +905,7 @@ fn stack_uses_the_sealed_map_for_the_requested_update() {
     wf_bucket::eas_maps::write(&s.repo, &key, "g-1", "android", "update-1", map.to_string().as_bytes()).unwrap();
     let sealed = s.repo.join("g-1/android.map.sealed");
     s.stub("gh", r#"case "$1" in
-  api) case "$2" in *name=eas-maps-g-1) echo 123;; esac;;
+  api) case "$2" in *name=eas-maps-g-1\&*) echo '{"artifacts":[{"expired":true,"workflow_run":{"id":9}},{"expired":false,"workflow_run":{"id":123}}]}';; *) echo '{"artifacts":[]}';; esac;;
   run) [ "$*" = "run download 123 --name eas-maps-g-1 --dir $7" ] || exit 1
        cp "$SEALED_MAP" "$7/android.map.sealed";;
 esac"#);

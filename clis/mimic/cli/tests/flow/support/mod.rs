@@ -44,7 +44,7 @@ fn prepared(cwd: Option<&Path>, args: &[&str], env: &[(&str, &Path)]) -> Command
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
     }
-    command.arg("mimic").args(args).env("PATH", path).env_remove("WF_TEST_OUTPUT_DIR").stdin(Stdio::null());
+    command.arg("mimic").args(args).env("PATH", &path).env_remove("WF_TEST_OUTPUT_DIR").stdin(Stdio::null());
     // hermetic: a vault of the machine running the tests must never be reached (a publish would write to the real bucket)
     for (k, _) in std::env::vars_os().filter(|(k, _)| k.to_str().is_some_and(|k| k.starts_with("BWS_") || k.starts_with("VERIFICATION_ARTIFACTS_") || k == "SECRETS_BACKEND")) {
         command.env_remove(k);
@@ -55,7 +55,22 @@ fn prepared(cwd: Option<&Path>, args: &[&str], env: &[(&str, &Path)]) -> Command
     for (k, v) in env {
         command.env(k, v);
     }
+    let path = env.iter().rev().find(|(k, _)| *k == "PATH").map_or(path, |(_, v)| v.display().to_string());
+    command.env("PATH", format!("{}:{path}", empty_keychain().display()));
     command
+}
+
+/// A `security` that holds nothing: a Mac's Keychain opens the real vault without any variable.
+fn empty_keychain() -> &'static Path {
+    static DIR: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = tempfile::tempdir().unwrap();
+        let stub = dir.path().join("security");
+        std::fs::write(&stub, "#!/bin/sh\nexit 44\n").unwrap();
+        std::fs::set_permissions(&stub, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        dir
+    })
+    .path()
 }
 
 fn run_of(out: std::process::Output) -> Run {

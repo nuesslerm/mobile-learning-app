@@ -124,7 +124,7 @@ def preserve_accessibility(udid):
 
 def build_input_runner():
     project = Path(__file__).resolve().parent / "input/Input.xcodeproj"
-    cache = Path(os.getenv("RUNNER_TEMP") or tempfile.gettempdir()) / "wf-ios-input"
+    cache = Path(os.getenv("WF_TEMP_DIR") or tempfile.gettempdir()) / "wf-ios-input"
     subprocess.run(["xcodebuild", "build-for-testing", "-project", str(project), "-scheme", "InputTests",
                     "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", str(cache), "-quiet"],
                    check=True, stdout=sys.stderr)
@@ -295,8 +295,8 @@ def job_companion(runner, udid):
 
 
 async def serve(udid):
-    runner = os.getenv("RUNNER_TEMP")
-    if os.getenv("GITHUB_ACTIONS") == "true" and runner:
+    runner = os.getenv("WF_TEMP_DIR")
+    if os.getenv("WF_CI") == "true" and runner:
         await drive(job_companion(runner, udid), udid)
     else:
         info = describe(udid)

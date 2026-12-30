@@ -592,7 +592,7 @@ fn preflight_names_every_check_that_failed_and_what_to_do_about_it() {
     // Then it fails, naming the checks that failed, each with what to do
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     let failed: Vec<&str> = out["failed"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    assert!(failed.contains(&"github") && failed.contains(&"svc") && failed.contains(&"build-cache"), "{out}");
+    assert!(failed.contains(&"ci-host") && failed.contains(&"svc") && failed.contains(&"build-cache"), "{out}");
     assert!(out["checks"].as_array().unwrap().iter().filter(|c| c["ok"] == false).all(|c| !c["next"].as_str().unwrap().is_empty()), "{out}");
 }
 

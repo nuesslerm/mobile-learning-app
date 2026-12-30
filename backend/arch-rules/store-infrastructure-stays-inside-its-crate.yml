@@ -7,6 +7,7 @@ files:
   - "**/clis/agent-config-sync/src/**/*.rs"
   - "**/clis/blob-cache/src/**/*.rs"
   - "**/clis/cdp/src/**/*.rs"
+  - "**/clis/ci-host/src/**/*.rs"
   - "**/clis/conductor-serve/src/**/*.rs"
   - "**/clis/deploy/src/**/*.rs"
   - "**/clis/device-api/src/**/*.rs"

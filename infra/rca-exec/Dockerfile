@@ -5,13 +5,11 @@
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max` exports and a recreated VM
 # imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
-COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
-RUN cargo-sccache --install
-# Every cargo of the image compiles through sccache into the cache mount (the repo-root .cargo/config.toml copied below names it too).
-ENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
+COPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached
+RUN cargo-cached --install
 RUN --mount=type=cache,id=cargo-registry-rca-exec,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    cargo install cargo-chef --locked --version 0.1.78
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
 COPY .cargo/config.toml /src/.cargo/config.toml
@@ -28,31 +26,21 @@ WORKDIR /src/clis
 RUN sed -i 's|^members = .*|members = ["wf-kit", "serve-lifecycle", "rca-exec", "cdp", "http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-rca-exec,target=/usr/local/cargo/registry \
-    cargo chef prepare --recipe-path /recipe.json --bin rca-exec
+    cargo-cached chef prepare --recipe-path /recipe.json --bin rca-exec
 
 FROM chef AS builder
 WORKDIR /src/clis
 COPY --from=planner /recipe.json /recipe.json
 # No --locked: the recipe's lockfile is cut to this binary's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-rca-exec,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    --mount=type=secret,id=sccache-oidc \
-    --mount=type=secret,id=sccache-client,env=AZURE_CLIENT_ID \
-    --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
-    --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
-    --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
-    cargo-sccache chef cook --release --recipe-path /recipe.json -p rca-exec
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached chef cook --release --recipe-path /recipe.json -p rca-exec
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-rca-exec,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
-    --mount=type=secret,id=sccache-oidc \
-    --mount=type=secret,id=sccache-client,env=AZURE_CLIENT_ID \
-    --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
-    --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
-    --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
     find /src/clis -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
-    && cargo-sccache build --release --locked -p rca-exec --bin rca-exec \
+    && cargo-cached build --release --locked -p rca-exec --bin rca-exec \
     && cp target/release/rca-exec /rca-exec
 
 FROM node:22.14.0-slim AS runtime

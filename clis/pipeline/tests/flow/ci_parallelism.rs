@@ -415,7 +415,7 @@ fn given_an_api_call_log_when_a_ci_command_reads_a_stand_in_server_then_the_log_
     let log = dir.path().join("api-calls.tsv");
 
     // When the concurrency is read from it
-    let r = wf(&server, &["concurrency", "--run", "7"], &[("WF_GITHUB_API_LOG", &log.display().to_string())]);
+    let r = wf(&server, &["concurrency", "--run", "7"], &[("WF_CI_API_LOG", &log.display().to_string())]);
 
     // Then no line is written: only calls to the real API spend the installation's budget
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);

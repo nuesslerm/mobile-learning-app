@@ -168,7 +168,7 @@ const BUILDS: [(&str, &str, &str); 2] = [("browser", "web-export", "export_artif
 fn given_the_groups_the_planner_writes_when_the_workflow_is_read_then_each_has_a_job_that_runs_its_matrix_and_the_gate_waits_for_every_job() {
     // Given a run in which nothing has to run, whose step outputs still name every group of jobs
     let w = Workspace::new("wf-flow-groups-", vec![]);
-    let planned = w.wf(&["ci", "plan", "jobs", "--db-file", &w.path("none.sqlite"), "--github-output"], &[("GITHUB_OUTPUT", w.path("gh-output")), ("WF_CACHE_DEFAULT", "blob".into()), ("WF_BLOB_CACHE", "off".into())]);
+    let planned = w.wf(&["ci", "plan", "jobs", "--db-file", &w.path("none.sqlite"), "--step-outputs"], &[("GITHUB_OUTPUT", w.path("gh-output")), ("WF_CACHE_DEFAULT", "blob".into()), ("WF_BLOB_CACHE", "off".into())]);
     assert_eq!(planned.exit_code, 0, "{}{}", planned.stdout, planned.stderr);
     let outputs = w.read("gh-output");
     let groups: Vec<&str> = outputs.lines().filter_map(|line| line.split_once("_matrix=")).map(|(group, _)| group).collect();

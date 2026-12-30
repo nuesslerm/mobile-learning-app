@@ -102,7 +102,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 }
                 let mut runs: Vec<String> = rest.iter().flat_map(|f| runs_of(std::path::Path::new(f))).collect();
                 // a run whose jobs kept no target row (nothing ran) is still the run being reported: an empty list would send the whole window
-                runs.extend(std::env::var("GITHUB_RUN_ID").ok().filter(|r| !r.is_empty()));
+                runs.extend(ci_host::job::run());
                 runs.sort();
                 runs.dedup();
                 let after = ci_db::row_counts(&work.path)?;

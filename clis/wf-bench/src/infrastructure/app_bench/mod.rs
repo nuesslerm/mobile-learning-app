@@ -380,8 +380,7 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
                 snapshot["comparison"] = json!({ "url": baseline["env"]["url"], "commit": baseline["commit"], "metrics": deltas });
             }
             if parsed.val("journey").is_some() {
-                let ci = std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true");
-                let run = std::env::var("GITHUB_RUN_ID").ok().filter(|_| ci);
+                let run = ci_host::job::run().filter(|_| ci_host::job::active());
                 let profile = std::env::var("WF_FRAME_PROFILE").ok();
                 if let Some(profile) = &profile {
                     snapshot["env"]["profile"] = json!(profile);

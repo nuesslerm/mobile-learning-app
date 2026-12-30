@@ -70,7 +70,7 @@ pub struct LocalDbSink {
 
 impl LocalDbSink {
     pub fn from_env() -> LocalDbSink {
-        LocalDbSink { run: std::env::var("GITHUB_RUN_ID").unwrap_or_default() }
+        LocalDbSink { run: ci_host::job::run().unwrap_or_default() }
     }
 }
 

@@ -115,5 +115,3 @@ export function failuresOf({ jobs }: Pick<CiRunPage, 'jobs'>): JobFailure[] {
   const firstEnd = Math.min(...failed.map((f) => f.toS));
   return failed.filter((f) => f.fromS < firstEnd).map(({ job, step, excerpt }) => ({ job, step, lines: excerpt.split('\n').filter((line) => line.trim() !== '') }));
 }
-
-export const runLogsUrl = (runId: string) => `https://github.com/nuesslerm/mobile-learning-app/actions/runs/${runId}`;

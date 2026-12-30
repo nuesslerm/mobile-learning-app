@@ -129,7 +129,7 @@ if (preview && exportEnv.EXPO_PUBLIC_BUOY !== 'off') {
   const found = process.env.BUOY_LICENSE_KEY?.trim() || [['--backend', 'bitwarden'], []]
     .map(lookup).find((result) => result.status === 0 && result.stdout?.trim())?.stdout.trim();
   if (!found) {
-    console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}BUOY_LICENSE_KEY is required for previews with Buoy. Restore access to the key or set EXPO_PUBLIC_BUOY=off for a Buoy-free update.`);
+    console.error('BUOY_LICENSE_KEY is required for previews with Buoy. Restore access to the key or set EXPO_PUBLIC_BUOY=off for a Buoy-free update.');
     process.exit(1);
   }
   exportEnv.EXPO_PUBLIC_BUOY_KEY = found;

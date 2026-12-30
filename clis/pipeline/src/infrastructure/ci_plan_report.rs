@@ -67,14 +67,14 @@ fn send(jobs: &[JobTime]) {
 
 fn answer(p: &Parsed) -> Result<Value, String> {
     let path = p.val("plan").ok_or("--plan is required")?;
-    let run = p.val("run").map(str::to_string).or_else(|| std::env::var("GITHUB_RUN_ID").ok().filter(|run| !run.is_empty()));
+    let run = p.val("run").map(str::to_string).or_else(ci_host::job::run);
     let run = run.or_else(|| Plan::read(Path::new(path)).ok()?.run).ok_or("the plan names no run: pass --run <id>")?;
     let plan = of_run(path, &run)?;
     let work = p.val("db-file").map_or_else(Working::fetch, Working::open_file)?;
     let jobs = times(&plan, &ci_db::units_of(&work.path, Some(&run))?);
     let differing = hashed_differently(&plan, &ci_db::tasks_in(&work.path, Some(&run), None)?);
     for target in &differing {
-        eprintln!("::warning title=hash differs from the plan::{target} read something in its job that the plan did not see, so its pass is never found");
+        eprintln!("{}", ci_host::job::warning_line("hash differs from the plan", &format!("{target} read something in its job that the plan did not see, so its pass is never found")));
     }
     if p.flag("send") {
         send(&jobs);

@@ -3,6 +3,7 @@
 //! the resource columns of its `CI_TASK` row. Laid over the steps `wf ci timings` kept in `CI_STEP`, the same samples give its sampler columns: what the machine did
 //! during each step. A file's job is the name its first line carries (`WF_CI_JOB_NAME`), else the job the API ran on its runner, so `wf ci timings` runs first.
 //! Rows go to the report job's local database (`wf ci db merge` carries them on); `--send` makes them gauges.
+use ci_host::job;
 use crate::infrastructure::ci_comment::var;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -284,9 +285,9 @@ fn resources(rest: &[String]) -> Option<i32> {
     let Some(stats) = parsed.val("stats").map(str::to_string).or_else(|| var("WF_CI_RUNNER_STATS_DIR")) else {
         return fail("no stats directory: WF_CI_RUNNER_STATS_DIR is not set", "pass --stats <dir> holding the stats-<job>.jsonl files");
     };
-    let run = parsed.val("run").map(str::to_string).or_else(|| var("GITHUB_RUN_ID")).unwrap_or_default();
-    let ledgers: Option<PathBuf> = parsed.val("ledgers").map(PathBuf::from).or_else(|| var("RUNNER_TEMP").map(|t| Path::new(&t).join("ci-db")));
-    let workflow = var("GITHUB_WORKFLOW").unwrap_or_default();
+    let run = parsed.val("run").map(str::to_string).or_else(job::run).unwrap_or_default();
+    let ledgers: Option<PathBuf> = parsed.val("ledgers").map(PathBuf::from).or_else(|| job::temp_dir().map(|dir| dir.join("ci-db")));
+    let workflow = job::workflow().unwrap_or_default();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&stats).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
     files.sort();
     let api_jobs = wf_bucket::ci_db::jobs_local(&run).unwrap_or_else(|why| {

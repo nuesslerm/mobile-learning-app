@@ -22,3 +22,5 @@ export function useCacheCosts() {
   const { ciGateway } = useDashboardsPorts();
   return useQuery({ queryKey: ['dashboards', 'ci-costs'], queryFn: () => ciGateway.getCosts() }).data;
 }
+
+export const useRunLogsUrl = (runId: string) => useDashboardsPorts().ciGateway.runLogsUrl(runId);

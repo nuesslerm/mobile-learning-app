@@ -103,7 +103,7 @@ jobs:
         run: wf check --build-cache
       - name: The targets without an earlier pass, grouped into jobs
         id: plan
-        run: wf ci plan jobs --sha "$GITHUB_SHA" --plan-file "$RUNNER_TEMP/plan.json" --github-output
+        run: wf ci plan jobs --sha "$GITHUB_SHA" --plan-file "$RUNNER_TEMP/plan.json" --step-outputs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-plan

@@ -1,27 +1,26 @@
 //! What the cache layers report: a structured event per operation on stderr and gauges to a metrics source, entered through the
 //! `wf-bucket` binary's argv. The bucket is a loopback fake behind a PAR URL, the metrics source a loopback double of Better Stack's
 //! OTLP ingest, the compiler cache a stub.
+use crate::support::bucket::{with_links, Bucket};
 use crate::support::otlp::{gauges, Gauge};
-use crate::support::{create_stub, run_wf, MockReply, MockServer, RunOpts, RunResult};
+use crate::support::{create_stub, run_wf, MockServer, RunOpts, RunResult};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
-const TOKEN: &str = "PAR-TOKEN-SECRET";
-
-/// A bucket whose every answer is `status`.
-fn bucket(status: u16) -> (MockServer, String) {
-    let server = MockServer::start(None);
-    server.queue(vec![MockReply::text(status, "")], true);
-    let url = format!("http://127.0.0.1:{}/p/{TOKEN}/n/ns/b/build-cache/o/", server.port);
-    (server, url)
+/// The run's environment: both links of the store, and the metrics double as the source gauges go to.
+fn opts(store: &Bucket, source: &MockServer) -> RunOpts {
+    with_links(&store.url).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", source.port))
 }
 
-/// The run's environment: both links, and the metrics double as the source gauges go to.
-fn opts(bucket_url: &str, source: &MockServer) -> RunOpts {
-    RunOpts::default().env("WF_CACHE_DEFAULT", "blob").env("BUILD_CACHE_READ_PAR_URL", bucket_url).env("BUILD_CACHE_WRITE_PAR_URL", bucket_url).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", source.port))
+/// A repository of the test's own: whether a run may write to the store must not depend on the state of this one.
+fn own_repo() -> tempfile::TempDir {
+    let repo = tempfile::tempdir().unwrap();
+    assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(repo.path()).status().unwrap().success());
+    repo
 }
 
 /// A compiler cache that starts, stops and counts nothing, first on PATH.
-fn compiler_cache(dir: &std::path::Path) -> std::path::PathBuf {
+fn compiler_cache(dir: &Path) -> std::path::PathBuf {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     create_stub(&bin.join("sccache"), r#"case "$1" in
@@ -42,17 +41,15 @@ fn has(seen: &[Gauge], metric: &str, scope: &str, name: &str) -> Option<f64> {
 #[test]
 fn a_run_on_a_dirty_tree_says_loudly_which_paths_made_it_read_only() {
     // Given a git repository with an untracked file, a bucket that has nothing, and a metrics source
-    let (_bucket, url) = bucket(404);
+    let store = Bucket::start();
     let source = MockServer::start(None);
-    let repo = tempfile::tempdir().unwrap();
-    let git = |args: &[&str]| assert!(std::process::Command::new("git").args(args).current_dir(repo.path()).status().unwrap().success());
-    git(&["init", "-q"]);
+    let repo = own_repo();
     std::fs::write(repo.path().join("scratch.txt"), "x").unwrap();
 
     let bin = tempfile::tempdir().unwrap();
 
     // When a command runs under the compiler cache there
-    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&url, &source).cwd(repo.path()).bin_dir(&compiler_cache(bin.path())));
+    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&store, &source).cwd(repo.path()).bin_dir(&compiler_cache(bin.path())));
 
     // Then the run reads only, and a warn event names the reason and the dirty path
     assert_eq!(r.exit_code, 0, "{r:?}");
@@ -70,15 +67,15 @@ fn a_run_on_a_dirty_tree_says_loudly_which_paths_made_it_read_only() {
 #[test]
 fn a_metrics_source_that_hangs_or_is_gone_costs_the_run_its_budget_and_nothing_else() {
     // Given an empty bucket and a metrics source that takes twenty seconds to answer
-    let (_bucket, url) = bucket(404);
+    let store = Bucket::start();
     let slow = MockServer::start(None);
     slow.delay(Duration::from_secs(20));
-    let dir = tempfile::tempdir().unwrap();
+    let (dir, repo) = (tempfile::tempdir().unwrap(), own_repo());
     let bin = compiler_cache(dir.path());
     let started = Instant::now();
 
     // When a command runs under the compiler cache
-    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&url, &slow).bin_dir(&bin));
+    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&store, &slow).cwd(repo.path()).bin_dir(&bin));
 
     // Then it still succeeds, says the gauges were not sent, and did not wait for the source's answer
     assert_eq!(r.exit_code, 0, "{r:?}");
@@ -88,21 +85,21 @@ fn a_metrics_source_that_hangs_or_is_gone_costs_the_run_its_budget_and_nothing_e
 
     // And a source that is not listening at all changes nothing about the command's result
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let gone = run_wf(&["cache", "compiler", "--", "true"], &opts(&url, &slow).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{closed}")).bin_dir(&bin));
+    let gone = run_wf(&["cache", "compiler", "--", "true"], &opts(&store, &slow).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{closed}")).cwd(repo.path()).bin_dir(&bin));
     assert_eq!(gone.exit_code, 0, "{gone:?}");
 }
 
 #[test]
 fn a_metrics_source_that_answers_in_a_few_seconds_still_receives_every_reading() {
     // Given an empty bucket and a metrics source that takes three seconds to answer, as a cold runner's first TLS request does
-    let (_bucket, url) = bucket(404);
+    let store = Bucket::start();
     let slow = MockServer::start(None);
     slow.delay(Duration::from_secs(3));
-    let dir = tempfile::tempdir().unwrap();
+    let (dir, repo) = (tempfile::tempdir().unwrap(), own_repo());
     let bin = compiler_cache(dir.path());
 
     // When a command runs under the compiler cache and its readings are flushed at the end
-    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&url, &slow).bin_dir(&bin));
+    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&store, &slow).cwd(repo.path()).bin_dir(&bin));
 
     // Then nothing is reported dropped, and the source received the step's seconds
     assert_eq!(r.exit_code, 0, "{r:?}");
@@ -114,13 +111,13 @@ fn a_metrics_source_that_answers_in_a_few_seconds_still_receives_every_reading()
 #[test]
 fn a_run_with_the_shared_cache_switched_off_says_so_in_a_line_and_a_warn_event() {
     // Given an environment that switches the shared build cache off
-    let (bucket, url) = bucket(200);
+    let store = Bucket::start();
     let source = MockServer::start(None);
-    let dir = tempfile::tempdir().unwrap();
+    let (dir, repo) = (tempfile::tempdir().unwrap(), own_repo());
     let bin = compiler_cache(dir.path());
 
     // When a command runs under the compiler cache
-    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&url, &source).env("WF_BLOB_CACHE", "off").bin_dir(&bin));
+    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&store, &source).env("WF_BLOB_CACHE", "off").cwd(repo.path()).bin_dir(&bin));
 
     // Then the run is cold, not red, one stderr line says the cache is disabled and why, and a warn event carries the reason
     assert_eq!(r.exit_code, 0, "{r:?}");
@@ -129,10 +126,10 @@ fn a_run_with_the_shared_cache_switched_off_says_so_in_a_line_and_a_warn_event()
     assert!(line.contains("level=warn") && line.contains("reason=WF_BLOB_CACHE=off"), "{line}");
 
     // And the store was never asked
-    assert!(bucket.requests().is_empty());
+    assert!(store.seen.lock().unwrap().is_empty());
 }
 
-fn metric_rows(db: &std::path::Path) -> Vec<(String, String, String)> {
+fn metric_rows(db: &Path) -> Vec<(String, String, String)> {
     let mut rows: Vec<(String, String, String)> = wf_bucket::ci_db::metrics_of_run(db, "4242").unwrap().into_iter().map(|m| (m.metric, m.scope, m.name)).collect();
     rows.sort_by(|a, b| (&a.0, &a.2).cmp(&(&b.0, &b.2)));
     rows
@@ -141,16 +138,16 @@ fn metric_rows(db: &std::path::Path) -> Vec<(String, String, String)> {
 #[test]
 fn a_job_whose_metrics_source_is_down_still_leaves_every_reading_as_a_row_of_ci_metric() {
     // Given an empty bucket, a job-local database, and a metrics source that is not listening
-    let (_bucket, url) = bucket(404);
-    let dir = tempfile::tempdir().unwrap();
+    let store = Bucket::start();
+    let (dir, repo) = (tempfile::tempdir().unwrap(), own_repo());
     let bin = compiler_cache(dir.path());
     let db = dir.path().join("rows.sqlite");
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let opts = opts(&url, &MockServer::start(None))
+    let opts = opts(&store, &MockServer::start(None))
         .env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{closed}"))
         .env("WF_CI_DB", &db.display().to_string())
         .env("GITHUB_RUN_ID", "4242")
-        .bin_dir(&bin);
+        .cwd(repo.path()).bin_dir(&bin);
 
     // When a command runs under the compiler cache
     let r = run_wf(&["cache", "compiler", "--", "true"], &opts);
@@ -164,13 +161,13 @@ fn a_job_whose_metrics_source_is_down_still_leaves_every_reading_as_a_row_of_ci_
 #[test]
 fn a_job_with_no_local_database_and_a_working_source_writes_no_rows_and_still_sends() {
     // Given an empty bucket, a working metrics source and no database
-    let (_bucket, url) = bucket(404);
+    let store = Bucket::start();
     let source = MockServer::start(None);
-    let dir = tempfile::tempdir().unwrap();
+    let (dir, repo) = (tempfile::tempdir().unwrap(), own_repo());
     let bin = compiler_cache(dir.path());
 
     // When a command runs under the compiler cache with the database switched off
-    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&url, &source).env("WF_CI_DB", "off").bin_dir(&bin));
+    let r = run_wf(&["cache", "compiler", "--", "true"], &opts(&store, &source).env("WF_CI_DB", "off").cwd(repo.path()).bin_dir(&bin));
 
     // Then the source got the gauges and nothing complained about a missing database
     assert_eq!(r.exit_code, 0, "{r:?}");

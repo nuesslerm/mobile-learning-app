@@ -164,7 +164,7 @@ fn appium_starts_a_new_session_when_the_saved_one_lost_its_simulator() {
     let temp = std::path::Path::new(&temp).parent().unwrap().display().to_string();
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
-    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("WF_TEMP_DIR", temp.as_str())];
     let press = ["ios", "press-key", "Ctrl+End", "--device", "rebooted-sim", "--driver", "appium"];
     service.routes(&[
         ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"before"}}))),
@@ -246,7 +246,7 @@ fn direct_appium_commands_finish_the_same_screen_recording() {
     let video = sandbox.repo.join("clip.mp4");
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
-    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("WF_TEMP_DIR", temp.as_str())];
     service.queue(
         vec![
             MockReply::json(200, json!({"value":{"sessionId":"fixture"}})),

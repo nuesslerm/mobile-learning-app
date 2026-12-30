@@ -141,17 +141,6 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
             } else if b.output != Output::Local {
                 args.extend(strings(&["--cache-from", &cache]));
             }
-            if b.output != Output::Local && !b.fresh && ["t3-serve", "orca-serve"].contains(&image.as_str()) {
-                if let Some(token) = std::env::var("AZURE_FEDERATED_TOKEN_FILE").ok().filter(|path| !path.is_empty()) {
-                    args.extend(strings(&[
-                        "--secret", &format!("id=sccache-oidc,src={token}"),
-                        "--secret", "id=sccache-client,env=AZURE_CLIENT_ID",
-                        "--secret", "id=sccache-tenant,env=AZURE_TENANT_ID",
-                        "--secret", "id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT",
-                        "--secret", "id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER",
-                    ]));
-                }
-            }
             if b.cache_push && b.output == Output::Registry {
                 args.extend(strings(&["--cache-to", &format!("{cache},mode=max")]));
             }

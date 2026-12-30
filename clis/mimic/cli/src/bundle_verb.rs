@@ -2,7 +2,7 @@
 //! masked files of sets (never `raw/`) to the state ref (`refs/wf/state`) in one commit: `records/sets/<set>/<file>`, the run's manifest at
 //! `records/runs/<run>.json` and `records/latest/<set>.json`. Only the newest run of a set keeps its files. `fetch` reads them back with
 //! git, every hash checked, and writes them where they belong in a checkout, so it works from an agent session whose proxy refuses the
-//! GitHub Actions API.
+//! CI host's API.
 use super::{fail, Done, Fail, SetRef};
 use crate::child_env::ChildEnv;
 use mimic_core::json::sha256_label;

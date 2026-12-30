@@ -32,7 +32,7 @@ runs:
         gh api rate_limit -q .resources.core > "${{ runner.temp }}/runner-stats/api-start.json" 2>/dev/null || true
         # every wf GitHub call of the job appends its command and path here
         log="${{ runner.temp }}/runner-stats/api-calls.tsv"
-        echo "WF_GITHUB_API_LOG=$log" >> "$GITHUB_ENV"
+        echo "WF_CI_API_LOG=$log" >> "$GITHUB_ENV"
         # and so does every gh call of the later steps (scripts, the core-tests guard, wf's gh subprocesses), through a gh on PATH that notes its first two words
         real=$(type -P gh) || exit 0
         shim="${{ runner.temp }}/api-shim"; mkdir -p "$shim"

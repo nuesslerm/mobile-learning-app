@@ -33,6 +33,7 @@ wf-harness = { path = "../wf-harness" }
 rca = { path = "../rca" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }
+ci-host = { path = "../ci-host" }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 sourcemap = { version = "9.3.2", default-features = false }

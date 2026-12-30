@@ -86,10 +86,10 @@ fn shut_down_when_stopped(stores: Stores, over: Vec<String>) -> Stores {
 /// The providers the budget check published as over their hard stop. Only a hosted run reads them, once per job (a file in the runner's temp dir keeps the answer for half an hour);
 /// the shared database not answering, a missing table or a list older than three days stops nothing, and says so.
 fn published_stops() -> Vec<String> {
-    if std::env::var_os("GITHUB_ACTIONS").is_none() {
+    if !ci_host::job::active() {
         return Vec::new();
     }
-    let kept = std::env::var_os("RUNNER_TEMP").map(|dir| Path::new(&dir).join("cache-budget.json"));
+    let kept = ci_host::job::temp_dir().map(|dir| dir.join("cache-budget.json"));
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     if let Some(saved) = kept.as_ref().and_then(|file| std::fs::read_to_string(file).ok()).and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
         if saved["at"].as_u64().is_some_and(|at| now.saturating_sub(at) < 1800) {
@@ -354,10 +354,10 @@ fn log_session(kind: &str, seconds: f64, store: Value, compiler: Option<compiler
         "outcome": if result.is_ok() { "ok" } else { "error" },
         "reason": result.as_ref().err(),
         "durationMs": (seconds * 1000.0).round(),
-        "runId": std::env::var("GITHUB_RUN_ID").ok(),
-        "runAttempt": std::env::var("GITHUB_RUN_ATTEMPT").ok().and_then(|value| value.parse::<u32>().ok()),
-        "job": std::env::var("WF_CI_JOB_NAME").or_else(|_| std::env::var("GITHUB_JOB")).ok(),
-        "commit": std::env::var("GITHUB_SHA").ok(),
+        "runId": ci_host::job::run(),
+        "runAttempt": ci_host::job::attempt().and_then(|value| value.parse::<u32>().ok()),
+        "job": ci_host::job::name(),
+        "commit": ci_host::job::commit(),
         "store": store,
         "stoppedProviders": STOPPED.lock().unwrap_or_else(|e| e.into_inner()).clone(),
         "compiler": compiler.map(|counts| json!({"hits": counts.hits, "misses": counts.misses, "writeErrors": counts.write_errors})),

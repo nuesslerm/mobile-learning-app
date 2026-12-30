@@ -46,6 +46,8 @@ export interface CiGateway {
   getRunIndex(): Promise<ReportingResult<CiRunIndex>>;
   getRunPage(runId: string): Promise<ReportingResult<CiRunPage>>;
   getCosts(): Promise<ReportingResult<CacheCosts>>;
+  /** The run's own page on the CI host, which holds its logs. */
+  runLogsUrl(runId: string): string;
 }
 
 export interface FlowGateway {

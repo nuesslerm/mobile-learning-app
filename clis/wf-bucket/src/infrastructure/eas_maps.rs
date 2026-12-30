@@ -1,9 +1,9 @@
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use ci_host::artifacts;
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use std::io::{Read, Write};
 use std::path::Path;
-use std::time::Duration;
 
 const MAGIC: &[u8] = b"WFEASMAP1\n";
 
@@ -114,44 +114,16 @@ pub fn read(group: &str, platform: &str) -> Result<Map, String> {
     open(&bytes, &key, group, platform)
 }
 
-fn gh(args: &[&str], failure: &str) -> Result<String, String> {
-    let args = args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
-    let out = wf_kit::proc::capture("gh", &args, None, Some(Duration::from_secs(60)));
-    if out.code == 0 {
-        return Ok(out.stdout.trim().to_string());
-    }
-    Err(format!(
-        "{failure}: {}",
-        out.stderr.lines().next().unwrap_or("gh failed")
-    ))
-}
-
 fn download(group: &str, file: &str) -> Result<Vec<u8>, String> {
     let name = format!("eas-maps-{group}");
-    let endpoint = format!("repos/{{owner}}/{{repo}}/actions/artifacts?name={name}");
-    let run = gh(
-        &[
-            "api",
-            &endpoint,
-            "--jq",
-            "[.artifacts[] | select(.expired == false) | .workflow_run.id][0] // empty",
-        ],
-        "cannot find the sealed source map on GitHub",
-    )?;
-    if !run.bytes().all(|b| b.is_ascii_digit()) || run.is_empty() {
-        return Err(format!(
-            "no retained source map artifact for update group {group}"
-        ));
-    }
+    let run = artifacts::runs_with(&name)
+        .map_err(|e| format!("cannot find the sealed source map: {e}"))?
+        .into_iter()
+        .next()
+        .ok_or_else(|| format!("no retained source map artifact for update group {group}"))?;
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let dest = dir
-        .path()
-        .to_str()
-        .ok_or("source map temp directory is not UTF-8")?;
-    gh(
-        &["run", "download", &run, "--name", &name, "--dir", dest],
-        "cannot download the sealed source map",
-    )?;
+    artifacts::download(&run, &name, dir.path())
+        .map_err(|e| format!("cannot download the sealed source map: {e}"))?;
     std::fs::read(dir.path().join(file))
         .map_err(|e| format!("artifact {name} has no readable {file}: {e}"))
 }

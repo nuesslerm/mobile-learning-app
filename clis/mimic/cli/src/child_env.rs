@@ -18,10 +18,10 @@ pub fn credential_like(name: &str) -> bool {
     ["TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "PAR_URL", "API_KEY", "PRIVATE_KEY"].iter().any(|s| n.contains(s)) || n.ends_with("_KEY") || n.starts_with("BWS_")
 }
 
-/// The names no child ever gets: the vault token and the GitHub Actions context and token.
+/// The names no child ever gets: the vault token and what the CI host hands a job.
 pub fn never(name: &str) -> bool {
     let n = name.to_ascii_uppercase();
-    n.starts_with("BWS_") || n.starts_with("GITHUB_")
+    n.starts_with("BWS_") || ci_host::job::owns(&n)
 }
 
 fn allowed(name: &str) -> bool {

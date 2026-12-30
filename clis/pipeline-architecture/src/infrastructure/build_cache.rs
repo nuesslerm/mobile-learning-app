@@ -8,7 +8,7 @@
 use crate::infrastructure::known::{self, find, Finding};
 use regex::Regex;
 use serde_json::{json, Value as Json};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const KNOWN: &str = "clis/pipeline/data/build-cache-known.json";
@@ -25,7 +25,7 @@ const FIX_TARGET: &str = "remove `cache: false`: every target is cached by its i
 const FIX_COMPILE_CACHE: &str = "remove the switch: setup-job installs sccache in every job, so the compile cache is always on";
 const FIX_OFF: &str = "remove the switch and keep the shared blob cache enabled";
 const FIX_DIRECT: &str = "use `wf run <package>:<target>`, which replays what passed before and compiles through the shared cache";
-const FIX_DOCKER: &str = "install sccache in the stage (`COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache` and `RUN cargo-sccache --install`) and set `ENV RUSTC_WRAPPER=sccache` before it, or run it as `cargo-sccache <args>`";
+const FIX_DOCKER: &str = "copy the cached cargo into the stage (`COPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached` and `RUN cargo-cached --install`) and run `cargo-cached <args>`";
 
 pub struct Report {
     pub json: Json,
@@ -372,13 +372,9 @@ fn setup_job(root: &Path, out: &mut Vec<Hit>) {
     }
 }
 
-/// Each stage of a Dockerfile that runs cargo has the wrapper: an `ENV RUSTC_WRAPPER=sccache` in it or a stage it is built from, or the
-/// `cargo-sccache` helper, which sets it.
+/// A Dockerfile compiles through `cargo-cached`, never through plain cargo.
 fn dockerfile(path: &str, text: &str, out: &mut Vec<Hit>) {
-    let cargo = Regex::new(r"(?:^|[\s;&|(])cargo\s+[a-z]").expect("cargo command");
-    let wrapper_env = Regex::new(r"\bRUSTC_WRAPPER[=\s]+sccache\b").expect("wrapper env");
-    let mut stages: HashMap<String, bool> = HashMap::new();
-    let (mut stage, mut wrapped) = (String::new(), false);
+    let cargo = Regex::new(r"(?:^|[\s;&|(/])cargo\s+[a-z]").expect("cargo command");
     let lines: Vec<&str> = text.lines().collect();
     let mut i = 0;
     while i < lines.len() {
@@ -391,35 +387,12 @@ fn dockerfile(path: &str, text: &str, out: &mut Vec<Hit>) {
             instruction.push_str(lines[i].trim());
         }
         i += 1;
-        let words: Vec<&str> = instruction.split_whitespace().collect();
-        match words.first().map(|w| w.to_ascii_uppercase()).as_deref() {
-            Some("FROM") => {
-                let image = words.iter().skip(1).find(|w| !w.starts_with("--")).map(|w| w.to_ascii_lowercase()).unwrap_or_default();
-                wrapped = stages.get(&image).copied().unwrap_or(false);
-                stage = words.iter().position(|w| w.eq_ignore_ascii_case("AS")).and_then(|k| words.get(k + 1)).map(|w| w.to_ascii_lowercase()).unwrap_or_default();
-            }
-            Some("ENV") if wrapper_env.is_match(&instruction) => wrapped = true,
-            Some("RUN") => {
-                let argv = instruction.find('[').and_then(|start| serde_json::from_str::<Vec<String>>(&instruction[start..]).ok());
-                let (build, removed) = match argv.as_deref().and_then(|args| args.split_first()) {
-                    Some((program, args)) => match name_of(program) {
-                        "cargo" => (true, false),
-                        "env" => (args.iter().any(|arg| name_of(arg) == "cargo"), args.windows(2).any(|pair| {
-                            matches!(pair[0].as_str(), "-u" | "--unset") && matches!(pair[1].as_str(), "RUSTC_WRAPPER" | "CARGO_BUILD_RUSTC_WRAPPER")
-                        }) || args.iter().any(|arg| matches!(arg.as_str(), "--unset=RUSTC_WRAPPER" | "--unset=CARGO_BUILD_RUSTC_WRAPPER"))),
-                        "sh" | "bash" | "zsh" => (args.iter().any(|arg| cargo.is_match(arg)), false),
-                        _ => (false, false),
-                    },
-                    None => (cargo.is_match(&instruction), false),
-                };
-                if build && (removed || !wrapped && !wrapper_env.is_match(&instruction)) {
-                    out.push(Hit { rule: "docker-without-wrapper", file: path.to_string(), line: first + 1, what: format!("runs cargo without the sccache wrapper; {FIX_DOCKER}") });
-                }
-            }
-            _ => {}
+        if !instruction.split_whitespace().next().is_some_and(|word| word.eq_ignore_ascii_case("RUN")) {
+            continue;
         }
-        if !stage.is_empty() {
-            stages.insert(stage.clone(), wrapped);
+        let argv = instruction.find('[').and_then(|start| serde_json::from_str::<Vec<String>>(&instruction[start..]).ok());
+        if cargo.is_match(&argv.map_or(instruction, |args| args.join(" "))) {
+            out.push(Hit { rule: "docker-uncached-cargo", file: path.to_string(), line: first + 1, what: format!("runs cargo without the compiler cache; {FIX_DOCKER}") });
         }
     }
 }
