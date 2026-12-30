@@ -42,7 +42,8 @@ fn given_agent_clis_that_answer_fail_hang_or_are_not_runnable_when_detected_then
     program(&bin, "claude", &format!("printf '%s|' \"$#\" \"$1\" >> {}\nprintf '2.1.7 (Claude Code)\\nsecond line\\n'", log.display()), 0o755);
     program(&bin, "codex", "echo 'codex-cli 0.9.1' >&2", 0o755);
     program(&bin, "opencode", "echo broken >&2\nexit 3", 0o755);
-    let ex = LocalExecutor::new(&root).unwrap().with_cli_path(&format!("{}:/bin:/usr/bin", bin.display())).with_version_timeout(Duration::from_millis(400));
+    let executor = || LocalExecutor::new(&root).unwrap().with_cli_path(&format!("{}:/bin:/usr/bin", bin.display()));
+    let ex = executor();
     // When all three are detected
     let all = call(&ex, "cli_detect", json!({"programs": ["claude", "codex", "opencode"]})).unwrap();
     // Then the first answers with its first line, the second with what it wrote to stderr, the third as exited with its code and no version
@@ -52,10 +53,10 @@ fn given_agent_clis_that_answer_fail_hang_or_are_not_runnable_when_detected_then
     assert_eq!((found(&all, "opencode")["installed"].clone(), found(&all, "opencode")["error"].clone(), found(&all, "opencode").get("version").cloned()), (json!(true), json!("exited with 3"), None));
     // And the CLI was started once with exactly the one argument `--version`
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "1|--version|");
-    // When a program hangs
+    // When a program hangs, and the executor waits a short time for a version
     program(&bin, "codex", "sleep 30", 0o755);
     let started = Instant::now();
-    let hung = call(&ex, "cli_detect", json!({"programs": ["codex"]})).unwrap();
+    let hung = call(&executor().with_version_timeout(Duration::from_millis(400)), "cli_detect", json!({"programs": ["codex"]})).unwrap();
     // Then it is reported as timed out, installed and without a version, long before it would have ended
     assert_eq!((found(&hung, "codex")["installed"].clone(), found(&hung, "codex")["error"].clone(), found(&hung, "codex").get("version").cloned()), (json!(true), json!("timed out"), None));
     assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
