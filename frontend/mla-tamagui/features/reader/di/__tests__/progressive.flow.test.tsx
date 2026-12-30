@@ -259,7 +259,8 @@ it('Given an unpaired reader, When connecting and preparing a question, Then nei
     restore: async () => undefined,
     clipboard: async () => values.shift(),
     connect: async (url: string, invite: string) => {
-      if (url !== 'https://fixture.invalid' || invite !== 'one-use-invite') throw new Error('Invalid pairing');
+      if (url !== 'https://fixture.invalid' || invite !== 'one-use-invite')
+        throw new Error('Invalid pairing');
       return { url, token: 'fixture', scope: 'test' };
     },
     save: () => undefined,
@@ -289,3 +290,85 @@ it('Given an unpaired reader, When connecting and preparing a question, Then nei
   await app.tap('ReaderCaptureBack');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('Tap +');
 });
+
+it.each(['Dark', 'OLED', 'Light'])(
+  'Given a long %s solution, When adjusting the reader, Then each picker applies the selected value without closing the solution',
+  async (theme) => {
+    const capture = controlledCapture();
+    const app = await isolated.render('/reader', {
+      overrides: {
+        reader: {
+          demos: [ladders, { ...ladders, title: 'Queue', evidence: 'Queue', source: capture.source }],
+        },
+      },
+    });
+    await app.tap('ReaderStart');
+    await app.tap('ReaderDemo');
+    await screen.findByTestId('ReaderCode-find');
+    await app.tap('ReaderToggle');
+    await app.tap('ReaderOptionsSettings');
+    await app.tap('ReaderTab-1');
+    await app.tap('Option-theme');
+    await app.tap('Value-theme-' + theme);
+    await app.tap('ReaderCloseHistory');
+    await app.tap('ReaderAdd');
+    await app.tap('ReaderMode-new');
+    await app.tap('ReaderDemo');
+    act(() =>
+      capture.deliver({
+        question: 'How does the queue change after each step?',
+        code: [
+          { step: 'imports', lines: ['from collections import deque'], highlighted: [] },
+          ...Array.from({ length: 12 }, (_, i) => ({
+            step: 'step-' + i,
+            lines: [
+              'def advance_' + i + '(q):',
+              '  # Move one item. Keep its order.',
+              '  if q:',
+              '    q.append(q.popleft())',
+              '  return q',
+            ],
+            pseudo: ['FUNCTION Advance(q)', '  IF q THEN', '    ROTATE q', '  END IF', 'END FUNCTION'],
+            highlighted: [3],
+            note: 'Rotate the queue once.',
+          })),
+        ],
+      })
+    );
+    await app.tap('ReaderToggle');
+    const text = () => screen.getByTestId('ReaderCode').textContent!;
+    expect(text()).toContain('…  imports');
+    await app.tap('ReaderOptionsCode');
+    async function select(key: string, value: string) {
+      await app.tap('Option-' + key);
+      await app.tap('Value-' + key + '-' + value);
+      expect(screen.queryByTestId('Value-' + key + '-' + value)).toBeNull();
+      expect(screen.getByTestId('Option-' + key)).toBeTruthy();
+    }
+    await select('size', '18');
+    expect(screen.getByTestId('Option-size').textContent).toContain('18 pt');
+    await select('imports', 'Shown');
+    expect(text()).toContain('from collections import deque');
+    await select('indent', '4');
+    expect(text()).toContain('    if q:');
+    await select('length', 'Full');
+    expect(text()).toContain('Keep its order.');
+    await select('density', 'Hidden');
+    expect(text()).not.toContain('Move one item');
+    await select('density', 'Dense');
+    expect(text()).toContain('Keep its order.');
+    await select('language', 'Pseudocode');
+    expect(text()).toContain('END FUNCTION');
+    await app.tap('ReaderCloseHistory');
+    await app.tap('ReaderOptionsColumns');
+    await select('columns', '2');
+    await select('split', 'Loops');
+    expect(screen.getByTestId('Option-split').textContent).toContain('Keep loops together');
+    await select('map', 'Left');
+    expect(screen.getByTestId('ReaderMap')).toBeTruthy();
+    await select('map', 'Off');
+    expect(screen.queryByTestId('ReaderMap')).toBeNull();
+    await app.tap('ReaderCloseHistory');
+    expect(text()).toContain('ROTATE q');
+  }
+);

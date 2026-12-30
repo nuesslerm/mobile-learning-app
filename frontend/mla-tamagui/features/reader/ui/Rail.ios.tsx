@@ -22,11 +22,13 @@ import {
   background,
   buttonStyle,
   contentShape,
+  fixedSize,
   font,
   foregroundStyle,
   frame,
   glassEffect,
   glassEffectId,
+  multilineTextAlignment,
   padding,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
@@ -41,7 +43,13 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Setting } from '../domain/reading';
 import { Glyph, actionLabel, type RailProps } from './Action';
-import { controlsFor, choicesFor, labels, valueLabel } from './Settings';
+import {
+  controlsFor,
+  choicesFor,
+  quickLabel,
+  quickValue,
+  valueLabel,
+} from './Settings';
 
 const ink = '#F1F5FC';
 const mint = '#84E6D1';
@@ -57,12 +65,6 @@ const symbols: Partial<Record<Setting, Row['symbol']>> = {
   split: 'arrow.turn.down.right',
   map: 'map',
 } as const;
-
-function caption(field: Setting, value: string) {
-  return field === 'size' || field === 'indent' || field === 'columns'
-    ? valueLabel(field, value)
-    : value;
-}
 
 type Row = {
   id: string;
@@ -96,21 +98,22 @@ function rows({
   if (!field)
     return controlsFor(menu).map((key) => ({
       id: 'Option-' + key,
-      title: labels[key],
-      value: caption(key, options[key]),
+      title: quickLabel(key),
+      value: quickValue(key, options[key]),
       symbol: symbols[key],
       press: () => show({ menu, field: key }),
     }));
   return [
     {
       id: 'ReaderMenuBack',
-      title: labels[field],
+      title: quickLabel(field),
+      value: quickValue(field, options[field]),
       symbol: 'chevron.left',
       press: () => show({ menu }),
     },
     ...choicesFor(field, counts).map((value) => ({
       id: 'Value-' + field + '-' + value,
-      title: caption(field, value),
+      title: valueLabel(field, value),
       selected: options[field] === value,
       press: () => {
         change({ ...options, [field]: value });
@@ -129,16 +132,23 @@ export function Rail(props: RailProps) {
   const glass = isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
   const entries = rows(props);
   const scale = Math.max(1, fontScale);
-  const rowHeight = Math.max(44, Math.ceil(32 * scale));
   const add = quick?.menu === 'add';
-  const menuInset = add ? 8 : 4;
+  const compact = quick?.field === 'size';
+  const rowHeight = Math.max(
+    44,
+    Math.ceil((add ? 32 : compact ? 44 : 48) * scale)
+  );
+  const menuInset = compact ? 2 : 8;
   const idealWidth = (add ? 280 : 298) * scale;
   const panelWidth = Math.min(
     width - insets.left - insets.right - 20,
     Math.ceil(idealWidth)
   );
   const available = height - Math.max(22, insets.bottom) - insets.top - 8;
-  const menuHeight = rowHeight * entries.length + menuInset * 2 + (add ? 1 : 0);
+  const menuHeight =
+    rowHeight * entries.length +
+    menuInset * 2 +
+    Math.max(0, entries.length - 1);
   const overflow = menuHeight > available || panelWidth < idealWidth;
   // Keep the glass canvas anchored during morphs. Only the visible controls should intercept touches.
   const hostSize = quick
@@ -173,7 +183,7 @@ export function Rail(props: RailProps) {
     <VStack spacing={0}>
       {entries.map(({ id, title, symbol, press, value, selected }, index) => (
         <Fragment key={id}>
-          {add && index === 1 && (
+          {index > 0 && (
             <Divider
               modifiers={[
                 padding({ leading: 54, trailing: 10 }),
@@ -186,7 +196,11 @@ export function Rail(props: RailProps) {
             modifiers={[
               buttonStyle('plain'),
               accessibilityIdentifier(id),
-              accessibilityLabel(value ? title + ', ' + value : title),
+              accessibilityLabel(
+                (symbol === 'chevron.left' ? 'Back, ' : '') +
+                  title +
+                  (value ? ', ' + value : '')
+              ),
               ...(selected ? [accessibilityAddTraits(['isSelected'])] : []),
             ]}
           >
@@ -207,29 +221,36 @@ export function Rail(props: RailProps) {
                 }
                 modifiers={[frame({ width: 20 * scale })]}
               />
-              <Text
-                modifiers={[
-                  font({
-                    size: 16 * scale,
-                    weight: symbol === 'chevron.left' ? 'semibold' : 'regular',
-                  }),
-                  foregroundStyle(selected ? mint : ink),
-                ]}
-              >
-                {title}
-              </Text>
-              <Spacer minLength={0} />
-              {value && (
+              <VStack alignment="leading" spacing={1}>
                 <Text
                   modifiers={[
-                    font({ size: 14 * scale }),
-                    foregroundStyle(secondary),
+                    font({
+                      size: (add ? 16 : 15) * scale,
+                      weight:
+                        symbol === 'chevron.left' ? 'semibold' : 'regular',
+                    }),
+                    foregroundStyle(selected ? mint : ink),
+                    multilineTextAlignment('leading'),
+                    fixedSize({ horizontal: false, vertical: true }),
                   ]}
                 >
-                  {value}
+                  {title}
                 </Text>
-              )}
-              {value && (
+                {value && (
+                  <Text
+                    modifiers={[
+                      font({ size: 13 * scale }),
+                      foregroundStyle(secondary),
+                      multilineTextAlignment('leading'),
+                      fixedSize({ horizontal: false, vertical: true }),
+                    ]}
+                  >
+                    {value}
+                  </Text>
+                )}
+              </VStack>
+              <Spacer minLength={0} />
+              {value && symbol !== 'chevron.left' && (
                 <Image
                   systemName="chevron.right"
                   size={12 * scale}
