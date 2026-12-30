@@ -168,15 +168,18 @@ jobs:
           path: ~/.cache/huggingface/hub
           key: stt-model-tiny.en-v1
       - name: The speech sidecar's python packages and model
+        id: speech
         if: steps.pick.outputs.none != 'true'
         run: |
           source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           python3 -m venv "$RUNNER_TEMP/stt-venv"
           "$RUNNER_TEMP/stt-venv/bin/pip" install --quiet -r backend/remote-chat-agent/stt/requirements.txt
-          # a download is a network call: asked three times here, so the sidecar's start never is one
-          waits_retry "the speech model download from the Hub" --attempts 3 --first 20s --longest 40s -- \
-            "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' \
+          # wf gives the sidecar an isolated HOME, so pass the exact snapshot it should load.
+          model=$(waits_retry "the speech model download from the Hub" --attempts 3 --first 20s --longest 40s -- \
+            "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; print(download_model("tiny.en"))') \
             || { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
+          test -s "$model/model.bin"
+          echo "model=$model" >> "$GITHUB_OUTPUT"
       - name: The emulator's host setup
         if: inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         run: |
@@ -197,12 +200,12 @@ jobs:
         timeout-minutes: 25
         env:
           STT_PYTHON: ${{ runner.temp }}/stt-venv/bin/python
+          STT_MODEL: ${{ steps.speech.outputs.model }}
         run: |
           # from the vault at step time, never the step's env:, which the log header prints; the verb hands it to opencode alone
           OPENCODE_GO_API_KEY=$(wf secret get OPENCODE_GO_API_KEY --backend bitwarden 2>/dev/null) || { echo "::error::the vault gave no OPENCODE_GO_API_KEY for the opencode server"; exit 1; }
           echo "::add-mask::$OPENCODE_GO_API_KEY"
           export OPENCODE_GO_API_KEY
-          # the model loads at the sidecar's start, from the cache the step above filled
           # the Android update dials the runner as 10.0.2.2 on the production ports, so those are the ports there; the browser export bakes the same
           # urls, so one export serves every runner
           ports="--rca-port 8787 --leetcode-port 8789"

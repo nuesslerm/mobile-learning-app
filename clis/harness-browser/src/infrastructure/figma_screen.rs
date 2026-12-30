@@ -214,10 +214,12 @@ mod tests {
             const bar = figma.createComponent(); bar.name = 'Skin=orca, State=default'; bar.resize(300, 48);
             const set = figma.combineAsVariants([bar], page); set.name = 'Bar';
             const screen = figma.createFrame(); screen.name = 'Home / orca'; screen.resize(300, 400); page.appendChild(screen);
-            Object.assign(screen, { layoutMode: 'VERTICAL', itemSpacing: 0, paddingTop: 59, paddingLeft: 0, paddingRight: 0, paddingBottom: 0 });
+            Object.assign(screen, { layoutMode: 'VERTICAL', primaryAxisSizingMode: 'FIXED', itemSpacing: 0, paddingTop: 59, paddingLeft: 0, paddingRight: 0, paddingBottom: 0 });
+            screen.resize(300, 400);
             screen.fills = [figma.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', backdrop)];
             const body = figma.createFrame(); body.name = 'Body'; body.resize(300, 120); body.y = 59; screen.appendChild(body);
-            Object.assign(body, { layoutMode: 'VERTICAL', itemSpacing: 8, paddingTop: 3, paddingLeft: 18, paddingRight: 0, paddingBottom: 0, topLeftRadius: 12, topRightRadius: 12, bottomRightRadius: 0, bottomLeftRadius: 0 });
+            Object.assign(body, { layoutMode: 'VERTICAL', primaryAxisSizingMode: 'FIXED', itemSpacing: 8, paddingTop: 3, paddingLeft: 18, paddingRight: 0, paddingBottom: 0, topLeftRadius: 12, topRightRadius: 12, bottomRightRadius: 0, bottomLeftRadius: 0 });
+            body.resize(300, 120);
             body.fills = [{ type: 'SOLID', color: { r: 0.2, g: 0.2, b: 0.2 } }];
             body.setBoundVariable('paddingLeft', wide); body.setBoundVariable('topLeftRadius', mine); body.setBoundVariable('topRightRadius', mine);
             const placed = bar.createInstance(); placed.componentProperties = { Skin: { value: 'orca' }, State: { value: 'default' } }; placed.y = 3; body.appendChild(placed);

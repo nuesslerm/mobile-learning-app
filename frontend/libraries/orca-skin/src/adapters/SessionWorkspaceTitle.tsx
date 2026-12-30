@@ -76,7 +76,7 @@ export function SessionWorkspaceTitle({
           accessibilityLabel={workspace}
           accessibilityHint="Shows the full workspace name and where it is"
           accessibilityState={{ expanded: phase === 'open' }}
-          style={styles.trigger}
+          style={[styles.trigger, styles.reach]}
           onPress={() => animate('open')}
         >
           <Text
@@ -192,6 +192,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 64,
   },
   trigger: { maxWidth: '100%', alignItems: 'center' },
+  // A 44 pt tap target; the margin takes the padding back so the reconnect strip stays put.
+  reach: { paddingVertical: 5, marginVertical: -5 },
   title: {
     fontSize: 16,
     fontWeight: '600',

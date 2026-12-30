@@ -2,7 +2,7 @@
 
 The app ships to iOS, so the simulator looks like the obvious reference for whether a generated Figma component is faithful. The gate is the **web render** instead: the web export showing one **showcase** item in one **showcase state**, alone on a bare page at its natural size. The generator reads the same page it is compared with, the capture is deterministic and runs in CI, and a simulator capture is neither. Simulator differences are reported and never fail the check.
 
-A component passes when its Figma export differs from the web render in at most 1% of pixels. The threshold lives in the repo beside the fingerprints.
+A component passes when its Figma export differs from the web render in at most 0.2% of pixels. The threshold lives in the repo beside the fingerprints. It started at 1% and was tightened on 30 Dec 2026 from the pilot numbers: the largest of 320 judgements read 0.08%, and the smallest real defect seen (a header whose boxes sat a point off) read 0.22%.
 
 ## Consequences
 

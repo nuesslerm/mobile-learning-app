@@ -1,13 +1,13 @@
 //! `wf figma`: the Figma half of the library generator. `script` packs captured layer trees (`wf browser layers --out`)
 //! into Plugin API scripts for the Figma connector to run; nothing here talks to Figma.
-use crate::domain::figma_tree::{batches, drawn, pairs, State};
+use crate::domain::figma_tree::{arranging, drawn, drawn_placed, pairs, Arranged, State};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const BUILD: &str = include_str!("figma_build.mts");
-pub(super) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page", "font", "out", "max-chars", "fingerprints"], flags: &["bind"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page", "font", "out", "max-chars", "fingerprints"], flags: &["bind", "arrange"], positional: Positional::None, ..Spec::NONE };
 const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
 const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
@@ -74,7 +74,7 @@ fn family(all: &[State]) -> String {
 }
 
 pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
-    let usage = "wf figma script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>";
+    let usage = "wf figma script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir>";
     let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
         return Err(failed("want --layers <dir>, --skin <id> and --out <dir>", usage));
     };
@@ -95,11 +95,23 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
         let drawn = |s: &&State| recorded["skins"][skin][format!("{}.{}", s.item, s.state)] == json!(fingerprint(s, skin));
         both.bound = all.iter().filter(drawn).map(|s| format!("{}.{}", s.item, s.state)).collect();
     }
+    let key = |s: &State| format!("{}.{}", s.item, s.state);
+    let arranged: Arranged = match (p.flag("arrange"), p.flag("bind")) {
+        (true, true) => return Err(failed("--arrange and --bind are two runs: one switches auto-layout on, the other binds paints", usage)),
+        (true, false) => {
+            let recorded = record(p, usage)?.1;
+            // Held as captured: drawn from this capture, with its layouts or before layouts were carried.
+            let held = |s: &&State| [drawn(s, skin), drawn_placed(s, skin)].iter().any(|text| recorded["skins"][skin][key(s)] == json!(hashed(text)));
+            all.iter().filter(held).map(key).collect()
+        }
+        (false, _) => Arranged::new(),
+    };
     let font = p.val("font").map_or_else(|| family(&all), str::to_string);
     let js = runnable(BUILD)?;
     let call = |data: &Value| format!("{js}\nreturn await buildLibrary({data});\n");
-    let room = max.checked_sub(call(&json!({ "page": page, "font": font, "skin": skin })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
-    let parts = batches(&all, skin, room, both.as_ref()).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
+    let dpr = all.first().and_then(|state| state.capture["screen"]["dpr"].as_f64()).unwrap_or(1.0);
+    let room = max.checked_sub(call(&json!({ "page": page, "font": font, "skin": skin, "dpr": dpr })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
+    let parts = arranging(&all, skin, room, both.as_ref(), &arranged).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
     std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {out}: {e}"), "give --out a directory that can be written"))?;
     let (mut scripts, mut skipped, mut colours) = (Vec::new(), Vec::new(), std::collections::BTreeSet::new());
     for (i, part) in parts.into_iter().enumerate() {
@@ -108,6 +120,7 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
         data["page"] = json!(page);
         data["font"] = json!(font);
         data["skin"] = json!(skin);
+        data["dpr"] = json!(dpr);
         let text = call(&data);
         let path = Path::new(out).join(format!("{skin}-{:02}.js", i + 1));
         std::fs::write(&path, &text).map_err(|e| failed(format!("cannot write {}: {e}", path.display()), "give --out a directory that can be written"))?;
@@ -115,6 +128,9 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
         skipped.extend(part.skipped);
     }
     let mut result = json!({ "scripts": scripts, "states": all.len(), "skin": skin, "page": page, "font": font, "skipped": skipped });
+    if p.flag("arrange") {
+        result["arranged"] = json!(all.iter().map(key).filter(|key| arranged.contains(key)).collect::<Vec<_>>());
+    }
     if let Some(both) = both {
         result["colours"] = json!(colours);
         result["bound"] = json!(all.iter().map(|s| format!("{}.{}", s.item, s.state)).filter(|key| both.bound.contains(key)).collect::<Vec<_>>());
@@ -122,8 +138,12 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     Ok(result)
 }
 
+fn hashed(text: &str) -> String {
+    Sha256::digest(text.as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn fingerprint(state: &State, skin: &str) -> String {
-    Sha256::digest(drawn(state, skin).as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
+    hashed(&drawn(state, skin))
 }
 
 /// The record of what Figma was drawn from, or an empty one at the default threshold when there is none yet.
@@ -313,6 +333,202 @@ mod tests {
         let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
         assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
         serde_json::from_str(&out.stdout).unwrap()
+    }
+
+    /// The script run once on a canvas double, then `after`, which may set `then`: `[the answer, then, the pages as drawn]`.
+    fn run_then(script: &str, dir: &Path, after: &str) -> Value {
+        let double = super::super::driver::page_script(CANVAS).unwrap();
+        let program = dir.join("run.mjs");
+        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nconst first = await (async () => {{ {script} }})();\nlet then = null;\n{after}\nconsole.log(JSON.stringify([first, then, canvas.pages()]));")).unwrap();
+        let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
+        let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
+        assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
+        serde_json::from_str(&out.stdout).unwrap()
+    }
+
+    /// A capture of the card `root` written as `card.default` under `dir/layers`, and the arguments that name it.
+    fn card(dir: &Path, root: Value) -> Vec<String> {
+        let layers = dir.join("layers");
+        std::fs::create_dir_all(&layers).unwrap();
+        std::fs::write(layers.join("card.default.json"), json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": root }).to_string()).unwrap();
+        ["--layers", layers.to_str().unwrap(), "--skin", "orca"].iter().map(|s| s.to_string()).collect()
+    }
+
+    fn painted(name: &str, at: [f64; 4], more: Value) -> Value {
+        let mut layer = json!({ "type": "frame", "name": name, "x": at[0], "y": at[1], "width": at[2], "height": at[3], "fill": { "hex": "#1c1c1e", "alpha": 1 } });
+        layer.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        layer
+    }
+
+    /// A bordered card laid out as a row with a gap of 8 inside 12 and 16 of padding: an icon box and a label that grows.
+    fn row_card() -> Value {
+        let side = json!({ "width": 1, "color": { "hex": "#333333", "alpha": 1 } });
+        painted("ShowcaseSpecimen", [0.0, 0.0, 300.0, 62.0], json!({ "border": { "top": side, "right": side, "bottom": side, "left": side },
+            "layout": { "direction": "row", "gap": 8, "padding": [12, 16, 12, 16], "justify": "flex-start", "align": "center", "wrap": false },
+            "children": [painted("Icon", [17.0, 21.0, 20.0, 20.0], json!({})), painted("Label", [45.0, 13.0, 238.0, 36.0], json!({ "grow": 1 }))] }))
+    }
+
+    #[test]
+    fn given_a_card_captured_as_a_flex_row_when_its_script_runs_then_it_is_an_auto_layout_that_widens_its_label_with_it() {
+        // Given the card's capture
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-arrange-{}", std::process::id()));
+        let mut args = card(&dir, row_card());
+        args.extend(["--out".to_string(), dir.join("out").display().to_string()]);
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap();
+
+        // When the script runs, and the drawn card is then made 100 wider
+        let ran = run_then(&draw, &dir, "const card = canvas.figma.root.children[0].children[0].children[0]; then = { label: card.children[1].width }; card.resize(400, 62);");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the script says one frame is auto-laid-out and none had to stay placed
+        assert_eq!(ran[0]["arranged"], json!({ "frames": 1, "placed": [], "unlike": [], "off": 0 }));
+        // And the card is a horizontal auto-layout with the capture's gap and padding, its boxes where they were drawn
+        let drawn = &ran[2][0]["children"][0]["children"][0];
+        assert_eq!((&drawn["layoutMode"], &drawn["itemSpacing"], &drawn["paddingLeft"], &drawn["paddingTop"], &drawn["counterAxisAlignItems"]), (&json!("HORIZONTAL"), &json!(8), &json!(16), &json!(12), &json!("CENTER")), "{drawn}");
+        let (icon, label) = (&drawn["children"][0], &drawn["children"][1]);
+        assert_eq!((&icon["x"], &icon["y"], &label["x"], &label["y"], &ran[1]["label"]), (&json!(17), &json!(21), &json!(45), &json!(13), &json!(238)), "{drawn}");
+        // And the wider card gave the 100 to the label, the icon keeping its size
+        assert_eq!((&label["width"], &icon["width"], &drawn["width"]), (&json!(338), &json!(20), &json!(400)), "{drawn}");
+    }
+
+    #[test]
+    fn given_a_flex_column_inside_a_placed_box_when_its_script_runs_then_the_column_stays_where_it_was_drawn() {
+        // Given a placed card that holds a column, the column's two lines centred in it with a gap of 6
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-arrange-inner-{}", std::process::id()));
+        let line = |y: f64| painted("Line", [0.0, y, 200.0, 20.0], json!({}));
+        let body = painted("Body", [0.0, 0.0, 200.0, 100.0], json!({ "layout": { "direction": "column", "gap": 6, "padding": [0, 0, 0, 0], "justify": "center", "align": "stretch", "wrap": false }, "children": [line(27.0), line(53.0)] }));
+        let mut args = card(&dir, painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 100.0], json!({ "children": [body] })));
+        args.extend(["--out".to_string(), dir.join("out").display().to_string()]);
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap();
+
+        // When the script runs on a canvas where a frame that hugs for a moment keeps its middle
+        let ran = run_then(&draw, &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the column is an auto-layout where it was drawn, its lines where the page had them
+        let body = &ran[2][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!(ran[0]["arranged"], json!({ "frames": 1, "placed": [], "unlike": [], "off": 0 }));
+        assert_eq!((&body["layoutMode"], &body["y"], &body["height"], &body["children"][0]["y"], &body["children"][1]["y"]), (&json!("VERTICAL"), &json!(0), &json!(100), &json!(27), &json!(53)), "{body}");
+    }
+
+    /// The card's script written under `dir` and run once on the canvas double: `[the answer, null, the pages as drawn]`.
+    fn drawn_card(name: &str, root: Value) -> Value {
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-{name}-{}", std::process::id()));
+        let mut args = card(&dir, root);
+        args.extend(["--out".to_string(), dir.join("out").display().to_string()]);
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_then(&std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+        ran
+    }
+
+    #[test]
+    fn given_a_row_that_centres_a_box_half_a_device_pixel_off_where_it_was_drawn_when_its_script_runs_then_the_row_stays_placed() {
+        // Given a row 24 high that centres a 23 high box, so the page has it half a point down, and a mark inside that box
+        let row = json!({ "direction": "row", "gap": 6, "padding": [0, 0, 0, 0], "justify": "flex-start", "align": "center", "wrap": false });
+        let time = painted("Time", [0.0, 0.5, 34.0, 23.0], json!({ "children": [painted("Mark", [0.0, 4.17, 34.0, 15.33], json!({}))] }));
+        let root = painted("ShowcaseSpecimen", [0.0, 0.0, 64.0, 24.0], json!({ "layout": row, "children": [time, painted("Copy", [40.0, 0.0, 24.0, 24.0], json!({}))] }));
+
+        // When the script runs at three device pixels a point: the capture has the box on a whole pixel, the layout would not
+        let ran = drawn_card("arrange-pixel", root);
+
+        // Then the row stays placed and is named, and the mark is on the pixel row it was drawn on
+        let card = &ran[2][0]["children"][0]["children"][0];
+        assert_eq!(ran[0]["arranged"], json!({ "frames": 0, "placed": ["Card/Skin=orca, State=default 0.17"], "unlike": [], "off": 0 }));
+        assert_eq!((&card["layoutMode"], &card["children"][0]["y"], &card["children"][0]["children"][0]["y"]), (&json!("NONE"), &json!(0.67), &json!(3.66)), "{card}");
+    }
+
+    #[test]
+    fn given_a_pill_a_third_of_a_point_wider_than_what_it_holds_when_its_script_runs_then_it_is_an_auto_layout_that_keeps_its_size() {
+        // Given a pill whose box ends a device pixel past its padded content
+        let row = json!({ "direction": "row", "gap": 0, "padding": [5, 5, 5, 5], "justify": "flex-start", "align": "flex-start", "wrap": false });
+        let pill = painted("Pill", [10.0, 10.0, 50.2, 20.0], json!({ "layout": row, "children": [painted("Dot", [15.0, 15.0, 40.0, 10.0], json!({}))] }));
+
+        // When its script runs
+        let ran = drawn_card("arrange-hug", painted("ShowcaseSpecimen", [0.0, 0.0, 100.0, 40.0], json!({ "children": [pill] })));
+
+        // Then the pill is an auto-layout as wide as it was drawn, not one that hugs to a narrower box
+        let pill = &ran[2][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!(ran[0]["arranged"], json!({ "frames": 1, "placed": [], "unlike": [], "off": 0 }));
+        assert_eq!((&pill["layoutMode"], &pill["primaryAxisSizingMode"], &pill["width"]), (&json!("HORIZONTAL"), &json!("FIXED"), &json!(50.33)), "{pill}");
+    }
+
+    #[test]
+    fn given_a_row_whose_box_stands_past_what_its_layout_says_when_its_script_runs_then_the_row_stays_placed_and_is_named() {
+        // Given a row with a gap of 8 whose second box stands 12 further right: a margin the capture does not carry
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-placed-{}", std::process::id()));
+        let row = painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 20.0], json!({ "layout": { "direction": "row", "gap": 8, "padding": [0, 0, 0, 0], "justify": "normal", "align": "normal", "wrap": false },
+            "children": [painted("First", [0.0, 0.0, 20.0, 20.0], json!({ "alignSelf": "flex-start" })), painted("Second", [40.0, 0.0, 20.0, 20.0], json!({ "alignSelf": "flex-start" }))] }));
+        let mut args = card(&dir, row);
+        args.extend(["--out".to_string(), dir.join("out").display().to_string()]);
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap();
+
+        // When the script runs
+        let ran = run_then(&draw, &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the row is named as staying placed, with how far the box would have moved
+        assert_eq!(ran[0]["arranged"], json!({ "frames": 0, "placed": ["Card/Skin=orca, State=default 12"], "unlike": [], "off": 0 }));
+        // And it is no auto-layout, its boxes where the page had them
+        let drawn = &ran[2][0]["children"][0]["children"][0];
+        assert_eq!((&drawn["layoutMode"], &drawn["children"][0]["x"], &drawn["children"][1]["x"], &drawn["width"]), (&json!("NONE"), &json!(0), &json!(40), &json!(200)), "{drawn}");
+    }
+
+    #[test]
+    fn given_a_card_drawn_and_recorded_when_the_arranging_script_runs_then_its_auto_layout_is_switched_on_and_nothing_is_redrawn() {
+        // Given the card drawn from its capture and recorded so
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-arrange-only-{}", std::process::id()));
+        let (named, record) = (card(&dir, row_card()), dir.join("fingerprints.json"));
+        let with = |more: &[&str]| -> Vec<String> { named.iter().cloned().chain(more.iter().map(|s| s.to_string())).collect() };
+        script(&parse_spec(&with(&["--out", dir.join("draw").to_str().unwrap()]), &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        stale(&parse_spec(&with(&["--fingerprints", record.to_str().unwrap(), "--write"]), &STALE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("draw").join("orca-01.js")).unwrap();
+
+        // When the arranging script is written, and run on the card after its auto-layout was switched off by hand
+        let answer = script(&parse_spec(&with(&["--arrange", "--fingerprints", record.to_str().unwrap(), "--out", dir.join("arrange").to_str().unwrap()]), &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let arrange = std::fs::read_to_string(dir.join("arrange").join("orca-01.js")).unwrap();
+        let ran = run_then(&draw, &dir, &format!("const card = canvas.figma.root.children[0].children[0].children[0]; const ids = () => card.children.map((kid) => kid.id).join();\nconst before = ids(); card.layoutMode = 'NONE';\nthen = {{ answer: await (async () => {{ {arrange} }})(), kept: before === ids() }};"));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the verb says which state it only arranges, and the script carries none of its boxes or paints
+        assert_eq!(answer["arranged"], json!(["card.default"]));
+        assert!(!arrange.contains("#1c1c1e") && !arrange.contains("\"b\":"), "an arranged state's boxes and paints are not in the script");
+        // And the card is an auto-layout again, the same variant with the same layers
+        let drawn = &ran[2][0]["children"][0]["children"][0];
+        assert_eq!((&ran[1]["answer"]["arranged"]["frames"], &ran[1]["kept"], &drawn["layoutMode"], &drawn["id"]), (&json!(1), &json!(true), &json!("HORIZONTAL"), &ran[0]["sets"][0]["variants"][0]["id"]), "{}", ran[1]);
+        assert_eq!(ran[1]["answer"]["sets"][0]["variants"][0]["created"], false);
+    }
+
+    #[test]
+    fn given_a_set_whose_backdrop_follows_a_colour_pair_when_the_arranging_script_runs_then_the_backdrop_is_left_as_it_was() {
+        // Given a card drawn on its skin's backdrop and recorded so, the backdrop then pointed at a colour pair as a draw in both schemes does
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-arrange-backdrop-{}", std::process::id()));
+        let (named, record) = (card(&dir, row_card()), dir.join("fingerprints.json"));
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": { "hex": "#0a0a0a", "alpha": 1 }, "root": row_card() });
+        std::fs::write(dir.join("layers").join("card.default.json"), capture.to_string()).unwrap();
+        let with = |more: &[&str]| -> Vec<String> { named.iter().cloned().chain(more.iter().map(|s| s.to_string())).collect() };
+        script(&parse_spec(&with(&["--out", dir.join("draw").to_str().unwrap()]), &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        stale(&parse_spec(&with(&["--fingerprints", record.to_str().unwrap(), "--write"]), &STALE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("draw").join("orca-01.js")).unwrap();
+        script(&parse_spec(&with(&["--arrange", "--fingerprints", record.to_str().unwrap(), "--out", dir.join("arrange").to_str().unwrap()]), &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let arrange = std::fs::read_to_string(dir.join("arrange").join("orca-01.js")).unwrap();
+
+        // When the arranging script runs
+        let ran = run_then(&draw, &dir, &format!("const backdrop = (await figma.variables.getLocalVariablesAsync()).find((one) => one.name === 'backdrop'); const mode = Object.keys(backdrop.valuesByMode)[0];\nbackdrop.setValueForMode(mode, {{ type: 'VARIABLE_ALIAS', id: 'VariableID:pair' }});\nawait (async () => {{ {arrange} }})();\nthen = {{ value: backdrop.valuesByMode[mode], id: backdrop.id }};"));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the backdrop still follows the pair, and the set still stands on the backdrop
+        assert_eq!(ran[1]["value"], json!({ "type": "VARIABLE_ALIAS", "id": "VariableID:pair" }));
+        assert_eq!(ran[2][0]["children"][0]["fills"][0]["boundVariables"]["color"], json!({ "type": "VARIABLE_ALIAS", "id": ran[1]["id"] }));
     }
 
     #[test]

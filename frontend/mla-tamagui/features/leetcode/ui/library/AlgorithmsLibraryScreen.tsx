@@ -124,7 +124,7 @@ function LibraryProblemRow({ row, topic, onOpen, onSave }: { row: LibraryRow; to
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  search: { paddingHorizontal: 18, paddingVertical: 3 },
+  search: { paddingHorizontal: 18, paddingVertical: 4 },
   content: { paddingHorizontal: 18 },
   searchCount: { fontSize: 12, paddingTop: 8 },
   rowLine: { flexDirection: 'row', alignItems: 'center', gap: 9 },
