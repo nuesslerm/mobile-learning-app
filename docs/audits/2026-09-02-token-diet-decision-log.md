@@ -6576,3 +6576,9 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - `wf test backends up` builds through the engine: 46 s cold for four programs on the Mac. leetcode-backend and the agent desktop were compiled without any cache in every browser and Android job before.
 - Agents are refused a direct `nx`, `cargo build|check|clippy`, `tsc`, and a whole suite by `cargo test`, `vitest`, `oxlint` or `pnpm test`; the message names the `wf run` form. A single test by name or file, and an ignored one, still run directly, because no target holds their result. Checked with 13 refused and 12 allowed commands in the guard's tests. No token benchmark: the refusal is one line and only an agent that would have rebuilt something pays for it.
 - Decision: keep. Look at the hook again if its p75 passes the budget.
+
+### 2026-12-30 — Pass the downloaded speech model to the isolated browser and Android backends (#138)
+
+- [Browser shard 4](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52794040176/job/163418299258) restored the model before starting the service. The service had a separate home and failed a second Hub lookup.
+- One local run per setting with a populated runner cache, fresh backend homes and the real speech service. `wf test backends up --only stt --no-build` took 4.53 s and used 76,316 KiB in the service directory with `tiny.en`. Passing the downloaded snapshot path took 0.82 s and used 8 KiB. Both health checks passed. The original service downloaded a byte-identical model into its own home.
+- Keep the explicit path. The workflow resolved it from cache with the Hub offline. The new service reported that exact snapshot. No other runner environment variables need to cross into the service.
