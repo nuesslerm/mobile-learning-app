@@ -17,6 +17,7 @@ packages:
   - frontend/libraries/shadcn-skin
   - frontend/libraries/tamagui-skin
   - frontend/libraries/app-di
+  - frontend/libraries/build-graph
   - frontend/libraries/app-platform
   - frontend/libraries/code-editor-api
   - frontend/libraries/effects

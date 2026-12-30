@@ -91,3 +91,16 @@ fn given_nothing_listening_or_a_stalled_service_when_a_caller_sends_then_it_is_a
     release.send(()).unwrap();
     assert!(error.to_lowercase().contains("timeout") || error.to_lowercase().contains("timed out"), "{error}");
 }
+
+#[test]
+fn given_a_service_that_compresses_when_a_head_is_sent_then_its_answer_is_read_without_a_body() {
+    // Given a service that labels its answer gzip for every client that says it takes gzip, as R2 does
+    let service = FakeService::start(|seen| match seen.header("accept-encoding") {
+        Some("identity") => text("", 200),
+        _ => text("", 200).with_header(tiny_http::Header::from_bytes("Content-Encoding", "gzip").unwrap()),
+    });
+    // When only the headers are asked for
+    let answer = Request::new("HEAD", &format!("{}/object", service.url)).send();
+    // Then the answer is the status, not a failed decompression
+    assert_eq!(answer.map(|a| a.status), Ok(200));
+}

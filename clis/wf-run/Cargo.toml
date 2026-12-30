@@ -1,0 +1,33 @@
+[package]
+name = "wf-run"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "`wf run`: builds, checks and tests a package through the build engine, which replays every target that already passed"
+
+# The test kit hides every secret the registry names from the binary it runs.
+[package.metadata.flow]
+inputs = ["../secrets/src/data/registry.json"]
+
+[lib]
+doctest = false
+
+# Serves only `wf run`, which is all this crate's flow tests spawn.
+[[bin]]
+name = "wf-run"
+path = "src/bin/wf-run.rs"
+test = false
+
+[dependencies]
+wf-kit = { path = "../wf-kit" }
+wf-bucket = { path = "../wf-bucket" }
+waits = { version = "0.3", registry = "mla" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+
+[dev-dependencies]
+wf-testkit = { path = "../wf-testkit" }
+
+[package.metadata.arch]
+type = "rust-cli"

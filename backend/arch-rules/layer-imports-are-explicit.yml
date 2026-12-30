@@ -84,6 +84,8 @@ files:
   - "**/clis/wf-kit/src/domain/**/*.rs"
   - "**/clis/wf-kit/src/infrastructure/**/*.rs"
   - "**/clis/wf-login/src/infrastructure/**/*.rs"
+  - "**/clis/wf-run/src/domain/**/*.rs"
+  - "**/clis/wf-run/src/infrastructure/**/*.rs"
   - "**/clis/wf-tailnet/src/infrastructure/**/*.rs"
   - "**/clis/wf-testkit/src/testing/**/*.rs"
   - "**/clis/wf/src/infrastructure/**/*.rs"

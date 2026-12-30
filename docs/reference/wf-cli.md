@@ -46,6 +46,7 @@ cache                        The build cache: one OCI Object Storage bucket for 
   restore                    Fill an empty local pnpm store (pnpm) or app build directory (metro) from the bucket
   save                       Upload the pnpm store after a green install, or the app build directory after a build
   status                     Bytes stored and requests this month against the caps; exits 1 above either
+run                          Build, check or test a package, or what a change reaches; what already passed is replayed
 check                        Verify a change or the repository
 ci                           What a CI run says about itself: `ci comment` posts what failed on the pushed commit
   comment                    Comment on the pushed commit what failed in this CI run, so whoever watches the commit
@@ -136,7 +137,7 @@ vm                           The VM's neighbours: BetterStack logs and the tailn
 | the `repo` group's `sync [--check]`, and the top-level `mcp-guard` | wf agent-config sync [--check], wf agent-config mcp-guard |
 | the `repo` group's `ladder` verbs | wf rca ladder ... |
 | the `repo` group's `bundle [--check]` | pnpm --filter mla-tamagui run build:editor-bundle (check:editor-bundle) |
-| `wf run <script>` | wf android test <lua> / wf browser test <lua> |
+| `wf run <script.lua>` | wf android test <lua> / wf browser test <lua>; `wf run <package>` now builds, checks and tests a package |
 | android run, browser run (renamed; each an unknown verb since H8) | wf android test <lua>, wf browser test <lua> (`--env`, `--test-output-dir`, `--logpoint` on the browser only; `--goldens` is gone) |
 | browser tap, type, press, navigate, trace, screenshot, snapshot, audio-inject, video-check, open, close, list, debug-set (renamed; each an unknown verb since H8) | wf browser tap-on, input-text, press-key, open-link, draw-strokes-on, take-screenshot (or assert-screenshot), hierarchy, set-microphone-input, check-taps, start-device, stop-device, list-devices, set-breakpoint |
 | browser goldens (renamed; an unknown verb since H8) | wf flow goldens |
@@ -7410,9 +7411,35 @@ Options:
 
 ## run
 
-### `wf run api`
+### `wf run`
 
-`wf run` is gone (it prints the verbs to use). The script API is generated from the device command table: `wf android test --api` and `wf browser test --api` print it, `--json` the table itself.
+Build, check or test a package, or everything a change reaches. A target whose inputs have not changed since it last passed is not run again.
+
+Usage: `wf run <package> [test|build|check]`, `wf run --changed [test|build|check]`
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf run <package> [test|build|check] [options]
+       wf run --changed [test|build|check] [options]
+
+Build, check or test a package. A target whose inputs have not changed since it last passed is not run again: its saved output is
+printed. Without a kind, checks and tests are run.
+
+Arguments:
+  <package>           a package by name (@feature/coding-agent), short name (pipeline) or folder (clis/pipeline)
+
+Options:
+  --changed           every target that reads a file changed since origin/dev, uncommitted changes included
+  --plan              say what would run and why, and run nothing
+  --fresh             run the targets even if they passed before; what they build on is still replayed
+  --parallel <count>  how many targets run at once (default 4)
+  -h, --help          display help for command
+
+The last line of stdout is one JSON object: {"ok", "ran", "replayed", "failed"}, or {"ok", "run", "saved"} with --plan.
+```
+
+</details>
 
 ## secret
 

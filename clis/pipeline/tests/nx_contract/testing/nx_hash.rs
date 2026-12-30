@@ -1,8 +1,7 @@
 //! The Nx cache's hashing contract: the sandbox and the runner hash alike, a sandbox pass replays on CI, a change two crates down
 //! reruns the dependant, and what a task reads outside its project moves its hash. Split from `nx_cache.rs` so the halves are
 //! units the shards deal out separately.
-use crate::nx_cache::{last_line, ran, set, write_script, Workspace};
-use crate::nx_crates::put_file;
+use crate::nx_cache::{last_line, put_file, ran, set, write_script};
 use crate::support::{lane_plan, lane_task, node_path, repo_root, run_wf, RunOpts, RunResult};
 use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Degraded, Generation, Key};
@@ -11,7 +10,6 @@ use blob_cache::{Cache, NxServer, Served, Writes};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -91,30 +89,6 @@ fn drifted(report: &Value) -> BTreeMap<String, BTreeSet<String>> {
 
 fn caused_by(tasks: &[&str], inputs: &[&str]) -> BTreeMap<String, BTreeSet<String>> {
     tasks.iter().map(|t| (t.to_string(), inputs.iter().map(|i| i.to_string()).collect())).collect()
-}
-
-#[test]
-fn typescript_file_inventory_keeps_native_hashes_stable() {
-    // Given a workspace with separate compiler options and a file inventory
-    let site = Site::new("tsconfig", "");
-    for config in ["tsconfig.json", "tsconfig.base.json"] {
-        std::fs::copy(repo_root().join(config), site.ws.join(config)).unwrap();
-    }
-    let table = site.ws.parent().unwrap().join("hashes.json");
-    let drift = |mode: &str| site.drift(&[mode, table.to_str().unwrap(), "--projects", "@fx/pure,crate-fx-crate", "--targets", "typecheck,cargo-clippy"], &[]);
-    let (code, saved) = drift("--save");
-    assert_eq!((code, &saved["tasks"]), (0, &json!(2)), "{saved}");
-
-    // When the TypeScript file inventory changes
-    let inventory = site.ws.join("tsconfig.json");
-    let mut config: Value = serde_json::from_slice(&std::fs::read(&inventory).unwrap()).unwrap();
-    config["include"].as_array_mut().unwrap().push(json!("clis/extra/**/*.mts"));
-    std::fs::write(inventory, config.to_string()).unwrap();
-
-    // Then only the TypeScript target has a different hash
-    let (code, report) = drift("--against");
-    assert_eq!((code, &report["same"]), (1, &json!(1)), "{report}");
-    assert_eq!(drifted(&report).into_keys().collect::<Vec<_>>(), ["@fx/pure:typecheck"], "{report}");
 }
 
 #[test]
@@ -401,57 +375,4 @@ fn a_change_two_crates_down_reruns_the_dependant_and_leaves_an_unrelated_crate_r
     let (r, did) = site.run_plan("rust-flow", &pinned, &[]);
     assert_eq!((r.exit_code, did), (0, flows(&["fx-a", "fx-b", "fx-c"])), "{}\n{}", r.stdout, r.stderr);
     assert_eq!(site.run_plan("rust-flow", &pinned, &[]).1, ran(&[]));
-}
-
-#[test]
-fn the_chromium_a_browser_test_hashes_on_follows_the_pinned_playwright_not_the_installed_build() {
-    // Given a checkout whose lockfile pins Playwright, and two machines that installed different Chromium builds
-    let dir = tempfile::tempdir().unwrap();
-    let lock = |version: &str| format!("lockfileVersion: '9.0'\n\npackages:\n\n  playwright-core@{version}:\n    resolution: {{integrity: sha512-x}}\n");
-    let build = |lockfile: Option<&str>, installed: &str| {
-        let (ws, browsers) = (dir.path().join(format!("ws-{installed}")), dir.path().join(format!("browsers-{installed}")));
-        std::fs::create_dir_all(browsers.join(installed)).unwrap();
-        std::fs::create_dir_all(&ws).unwrap();
-        match lockfile {
-            Some(text) => std::fs::write(ws.join("pnpm-lock.yaml"), text).unwrap(),
-            None => std::fs::remove_file(ws.join("pnpm-lock.yaml")).unwrap_or(()),
-        }
-        let out = Command::new("node").arg("--disable-warning=MODULE_TYPELESS_PACKAGE_JSON").arg(repo_root().join("tooling/nx/chromium-build.ts")).current_dir(&ws).env("PLAYWRIGHT_BROWSERS_PATH", &browsers).env_remove("WF_CHROMIUM").output().unwrap();
-        String::from_utf8(out.stdout).unwrap().trim().to_string()
-    };
-
-    // When each machine names its Chromium, Then the two agree although the installed builds differ
-    assert_eq!(build(Some(&lock("1.62.1")), "chromium-1234"), build(Some(&lock("1.62.1")), "chromium-1243"));
-
-    // And a different pinned Playwright names a different Chromium
-    assert_ne!(build(Some(&lock("1.62.1")), "chromium-1234"), build(Some(&lock("1.63.0")), "chromium-1234"));
-
-    // And without a pinned Playwright the installed build is what counts
-    assert_eq!(build(None, "chromium-1243"), "chromium-1243");
-}
-
-#[test]
-fn a_task_reruns_when_a_file_its_test_reads_outside_the_project_changes_and_not_when_a_flow_run_leaves_goldens() {
-    // Given the repository's real graph, and the hashes of the app's unit tests and export and the browser tests
-    let w = Workspace::copy();
-    let (projects, targets) = ("mla-tamagui,e2e-app-routes", "test:unit,export:web,e2e-browser");
-    let table = w.aside.path().join("hashes.json");
-    let saved = w.wf(&["test", "drift", "--projects", projects, "--targets", targets, "--save", table.to_str().unwrap()], &[]);
-    assert_eq!(saved.exit_code, 0, "{}{}", saved.stdout, saved.stderr);
-    let drifted_by = |w: &Workspace| -> BTreeSet<String> {
-        let r = w.wf(&["test", "drift", "--projects", projects, "--targets", targets, "--against", table.to_str().unwrap()], &[]);
-        let report: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap_or_else(|_| panic!("{}{}", r.stdout, r.stderr));
-        report["drifted"].as_array().unwrap().iter().map(|d| d["task"].as_str().unwrap().to_string()).collect()
-    };
-    assert_eq!(drifted_by(&w), set(&[]), "the same tree hashes alike");
-
-    // When the doc the app's unit test reads changes, Then that test reruns and the export does not
-    w.with_edit("docs/solutions/workflow/eas-publishing.md", || assert_eq!(drifted_by(&w), set(&["mla-tamagui:test:unit"])));
-    // When a flow run left golden screenshots in the app, Then no task reruns
-    w.with_edit("frontend/mla-tamagui/.flow-goldens/light/snapshots/a/final.png", || assert_eq!(drifted_by(&w), set(&[])));
-    // When the app's own source changes, Then the export and the tests that load it rerun
-    w.with_edit("frontend/mla-tamagui/app/_layout.tsx", || {
-        let changed = drifted_by(&w);
-        assert!(changed.contains("mla-tamagui:export:web") && changed.contains("mla-tamagui:test:unit"), "{changed:?}");
-    });
 }

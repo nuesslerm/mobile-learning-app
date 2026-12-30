@@ -44,7 +44,8 @@ fn flow_runners_of(on: &str) -> BTreeSet<String> {
 fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_it() {
     // Given this repository's files as a git checkout
     let w = Workspace::copy();
-    let git = |args: &[&str]| crate::support::git_command().args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).current_dir(w.dir.path()).output().unwrap();
+    // no background repack: it removed loose objects under the next commit on a loaded machine
+    let git = |args: &[&str]| crate::support::git_command().args(["-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).current_dir(w.dir.path()).output().unwrap();
     let write = |args: &[&str]| {
         let result = git(args);
         assert!(result.status.success(), "{args:?}: {}", String::from_utf8_lossy(&result.stderr));
@@ -101,9 +102,9 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
         (got != want).then(|| format!("{file}\n  got      {got:?}\n  expected {want:?}"))
     };
     let wrong: Vec<String> = [
-        by_crate("clis/secrets/src/infrastructure/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-tailnet", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
+        by_crate("clis/secrets/src/infrastructure/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "wf-run", "deploy", "wf-tailnet", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
         by_crate("clis/wf-tailnet/src/infrastructure/tailnet.rs", &["wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
-        by_crate("clis/wf-bucket/src/infrastructure/cache_runs.rs", &["wf-bucket", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
+        by_crate("clis/wf-bucket/src/infrastructure/cache_runs.rs", &["wf-bucket", "wf-run", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
     ].into_iter().flatten().collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     // When a file of the VM crate changes, Then its tests are planned, and the planner's, the `wf vm` crate's and wf's, which build it
@@ -114,7 +115,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     // When only a test file of a crate changes, Then no dependent crate is planned: tests are not compiled into dependents
     assert_eq!(planned("clis/pipeline/tests/nx_contract_support/nx_cache.rs"), set(&["pipeline changed"]));
     // and no e2e runbook: a CLI's tests are not an input of the app they drive
-    let e2e_planned = plan_of("clis/pipeline/tests/nx_contract_support/nx_rerun.rs")["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == "e2e" && task.get("crate").is_none()).count();
+    let e2e_planned = plan_of("clis/pipeline/tests/nx_contract_support/cli_e2e_fixture.rs")["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == "e2e" && task.get("crate").is_none()).count();
     assert_eq!(e2e_planned, 0);
     assert_eq!(planned("clis/deploy/src/infrastructure/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/deploy/src/infrastructure/vm_logs.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));

@@ -1,0 +1,40 @@
+{
+  "name": "@lib/build-graph",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "What every build, test and check target reads, asked of the build engine, and the tests that hold the answers.",
+  "arch": { "type": "ts-tool", "dirs": ["vitest.config.ts", "vitest.flow.config.ts"] },
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test:unit": "vitest run",
+    "test:flow": "vitest run -c vitest.flow.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "oxlint": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "targets": {
+      "test:flow": {
+        "inputs": [
+          "default",
+          "{workspaceRoot}/nx.json",
+          "{workspaceRoot}/.nxignore",
+          "{workspaceRoot}/tooling/nx/**/*",
+          "{workspaceRoot}/**/Cargo.toml",
+          "{workspaceRoot}/**/package.json",
+          "{workspaceRoot}/**/project.json",
+          "{workspaceRoot}/e2e/*.lua",
+          "{workspaceRoot}/clis/arch-rules/nx-contract-module-owns-only-its-tests.yml",
+          "{workspaceRoot}/clis/pipeline/data/package-types.json",
+          "{workspaceRoot}/clis/wf/src/infrastructure/external-binaries.json"
+        ]
+      }
+    }
+  }
+}

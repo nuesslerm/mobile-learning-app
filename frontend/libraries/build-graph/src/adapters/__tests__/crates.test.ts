@@ -1,0 +1,69 @@
+import { describe, expect, inject, it } from 'vitest';
+
+import { readersInRepository } from '../../testing/repository.ts';
+
+const graph = inject('repository');
+
+const SERVICES = ['@app/leetcode-auth-cookie-capture', '@app/leetcode-backend', '@app/remote-chat-agent', '@backend/reporting-service'];
+const CRATES = ['agent-config-sync', 'cdp', 'cli-http', 'harness-flow', 'knowledge', 'rca-core', 'rca-ladder', 'wf', 'rca', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'pipeline', 'secrets', 'deploy', 'wf-tailnet'];
+const WATCHED = [...SERVICES, ...CRATES.map((name) => `crate-${name}`)];
+
+/** The watched crates (bare name) and services whose flow tests read the file. */
+function flowTestsReading(file: string): string[] {
+  const projects = readersInRepository(file).flatMap((id) => /^(.+?):(?:cargo-flow|test:flow)/.exec(id)?.[1] ?? []);
+  return [...new Set(projects)].filter((project) => WATCHED.includes(project)).map((project) => project.replace(/^crate-/, '')).sort();
+}
+
+const WF = ['deploy', 'wf'];
+const BUILDS_KIT = ['agent-config-sync', 'harness-flow', 'knowledge', 'rca', 'secrets', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'wf-tailnet', 'pipeline', ...WF];
+const BUILDS_HARNESS = ['harness-flow', 'wf-harness', 'wf-bench', 'pipeline', ...WF];
+
+describe('which flow tests read a file', () => {
+  it.each<[string, string, string[]]>([
+    ['the bucket crate the publisher and the planner build on', 'clis/wf-bucket/src/infrastructure/cache_runs.rs', ['wf-bucket', ...BUILDS_HARNESS]],
+    ['a crate the CLIs build, and the agent service through its own dependencies', 'clis/http/src/lib.rs', ['@app/remote-chat-agent', 'cli-http', 'cdp', ...BUILDS_KIT]],
+    ['the kit every wf crate builds, and the executor the agent service runs', 'clis/wf-kit/src/infrastructure/args.rs', ['@app/remote-chat-agent', ...BUILDS_KIT]],
+    ['the crate that publishes updates', 'clis/deploy/src/infrastructure/ship_eas.rs', WF],
+    ['the crate that reads VM logs', 'clis/deploy/src/infrastructure/vm_logs.rs', WF],
+    ['the login crate and the desktop listener', 'clis/wf-login/src/infrastructure/vnc/engine.rs', ['wf-login', ...WF]],
+    ['the device harness', 'clis/harness-core/src/infrastructure/device/lua.rs', BUILDS_HARNESS],
+    ['the VM crate', 'clis/wf-tailnet/src/infrastructure/tailnet.rs', ['wf-tailnet', 'rca', 'wf-login', ...BUILDS_HARNESS]],
+    ['the crate that asks other models', 'clis/rca/src/infrastructure/dispatch.rs', ['rca', 'wf-bench', 'wf']],
+    ['the benchmark crate', 'clis/wf-bench/src/infrastructure/bench.rs', ['wf-bench', 'wf']],
+    ['the secrets crate', 'clis/secrets/src/infrastructure/secrets/util.rs', BUILDS_KIT],
+    ['the planner crate', 'clis/pipeline/src/infrastructure/ci_comment.rs', ['pipeline', ...WF]],
+    ['wf itself', 'clis/wf/src/main.rs', ['wf']],
+    ['a crate wf runs as a separate binary', 'clis/t3-serve/src/infrastructure/verbs.rs', []],
+    ['a crate every service takes from the registry', 'backend/service-kit/src/infrastructure/heartbeat.rs', []],
+    ['a library a CLI and a service take from the registry', 'libraries/rca-core/src/domain/opencode.rs', ['rca-core', 'rca-ladder']],
+    ['doubles that flow tests share', 'clis/wf-testkit/src/testing/stubs.rs', BUILDS_KIT],
+    ["one crate's flow test", 'clis/cdp/tests/flow.rs', ['cdp']],
+    ['the flow test of a crate inside a service', 'backend/leetcode-backend/service/tests/flow.rs', ['@app/leetcode-backend']],
+    ['another workspace\'s lockfile, whole', 'libraries/Cargo.lock', ['deploy']],
+    ['the service-kit lockfile, whole', 'backend/Cargo.lock', ['deploy']],
+    ['a TypeScript library', 'tooling/browser-harness/src/core/contracts.ts', []],
+    ['a doc', 'docs/plans/nx-cache/plan.md', []],
+  ])('Given %s, When %s changes, Then exactly the flow tests that build or run it run again', (_what, file, expected) => {
+    expect(flowTestsReading(file)).toEqual([...expected].sort());
+  });
+
+  it('Given a CLI lockfile, When a Rust target depends on part of it, Then the target reads its own entries and not the file', () => {
+    const sliced = graph.targets.filter((target) => target.runtime.some((command) => command.includes('cargo-lock-slice.ts clis/Cargo.lock'))).map((target) => target.id);
+
+    for (const crate of CRATES.filter((name) => !name.startsWith('rca-'))) {
+      expect(sliced.some((id) => id.startsWith(`crate-${crate}:cargo-flow`)), crate).toBe(true);
+    }
+    expect(flowTestsReading('clis/Cargo.lock')).toEqual(['deploy']);
+  });
+
+  it('Given crates that split their end-to-end tests into modules, When one module changes, Then only its target and the lint of its crate run again', () => {
+    const read = (file: string) => readersInRepository(file).filter((id) => id.includes(':cargo-e2e-'));
+    const all = graph.targets.map((target) => target.id).filter((id) => id.startsWith('crate-wf-harness:cargo-e2e-'));
+
+    expect(all.length).toBeGreaterThan(1);
+    expect(read('clis/wf-harness/tests/e2e_units/testing/profiling.rs')).toEqual(['crate-wf-harness:cargo-e2e-profiling']);
+    expect(read('clis/wf-harness/tests/e2e.rs')).toEqual(all);
+    expect(read('clis/wf-kit/src/infrastructure/args.rs')).toEqual(expect.arrayContaining(all));
+    expect(read('docs/plans/nx-cache/plan.md')).toEqual([]);
+  });
+});

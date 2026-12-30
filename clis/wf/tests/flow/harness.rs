@@ -1,5 +1,5 @@
 //! The journeys of the device harness that cross into what only the full `wf` serves: the script API reference with the old spellings
-//! refused (`wf run`, `flow run --help`) and a run published to the bucket (the publisher `wf` sets). The rest of the harness is `clis/wf-harness`. `adb` is an argv-recording stub whose screen is scripted through env vars.
+//! refused (`wf android run`, `flow run --help`) and a run published to the bucket (the publisher `wf` sets). The rest of the harness is `clis/wf-harness`. `adb` is an argv-recording stub whose screen is scripted through env vars.
 use crate::support::{MockReply, MockServer, RunResult, SlotSandbox};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -23,8 +23,8 @@ case "$*" in
   *'ip route'*) echo 'default via 127.0.0.1 dev eth0 table eth0 proto static';;
   *wf-stub-rules-ok*) [ -n "${STUB_RULES_FAIL:-}" ] && { echo "iptables: can't initialize table"; exit 3; }; echo wf-stub-rules-ok;;
   *'iptables -t nat -L OUTPUT'*) echo '    7   420 DNAT tcp -- * * 0.0.0.0/0 0.0.0.0/0 tcp dpt:8789 /* wf-stub */ to:127.0.0.1:1';;
-  *wf-probe*) curl -s -X POST -H 'Host: 100.64.0.9:8789' "http://127.0.0.1:${*##* }/api/leetcode/run";;
-  *wf-forward*) port=$(echo "$*" | awk '{print $(NF-1)}'); curl -s -H "Host: 127.0.0.1:${*##* }" "http://127.0.0.1:$port/api/problems";;
+  *wf-probe*) args="$*"; curl -s -X POST -H 'Host: 100.64.0.9:8789' "http://127.0.0.1:${args##* }/api/leetcode/run";;
+  *wf-forward*) args="$*"; port=$(echo "$args" | awk '{print $(NF-1)}'); curl -s -H "Host: 127.0.0.1:${args##* }" "http://127.0.0.1:$port/api/problems";;
   *'shell sleep 2'*) sleep "${STUB_STOP_HANG:-0}";;
 esac
 exit "${STUB_ADB_EXIT:-0}""#;
@@ -209,12 +209,11 @@ fn an_android_script_reads_the_screen_drives_the_device_and_calls_an_agent() {
     // When the reference and the help are asked for, and the old spellings are used
     let api = s.run(&["android", "test", "--api"], &[]);
     let help = s.run(&["android", "test", "--help"], &[]);
-    let old = s.run(&["run", "t.lua", "--platform", "android"], &[]);
     let old_verb = s.run(&["android", "run", "--script", "t.lua"], &[]);
     let old_flags: Vec<RunResult> = [["--arg", "a=b"], ["--record-dir", "d"], ["--debug", "f.ts:1"], ["--goldens", "x"]].iter().map(|f| s.run(&["android", "test", "t.lua", f[0], f[1]], &[])).collect();
     let flow_help = s.run(&["flow", "run", "--help"], &[]);
-    // Then the reference lists what an agent needs and no name from before the rename, the help names the flags, `wf run`
-    // exits 2 naming what to use, and `wf android run` and run's renamed flags exit 2 as an unknown verb and unknown options
+    // Then the reference lists what an agent needs and no name from before the rename, the help names the flags,
+    // and `wf android run` and run's renamed flags exit 2 as an unknown verb and unknown options
     assert_eq!(api.exit_code, 0);
     for needle in ["device:tap_on(", "device:get_element(", "device:assert_visible(", "device:extended_wait_until{", "device:input_text(", "device:get_device_state(", "device:get_logs(", "device:take_screenshot(", "device:assert_screenshot(", "--update-goldens", "{id="] {
         assert!(api.stdout.contains(needle), "missing {needle}: {}", api.stdout);
@@ -226,10 +225,6 @@ fn an_android_script_reads_the_screen_drives_the_device_and_calls_an_agent() {
         assert!(out(&help).contains(flag), "{flag}: {}", out(&help));
     }
     assert!(!out(&help).contains("[--logpoint") && !out(&help).contains("Hermes") && !out(&help).contains("WF_METRO_URL") && !api.stdout.contains("--logpoint file:line[:cond]]"), "{}", out(&help));
-    assert_eq!(old.exit_code, 2, "{}", out(&old));
-    let gone: Value = serde_json::from_str(old.stdout.trim()).unwrap();
-    assert_eq!(gone["error"], "wf run is gone");
-    assert!(gone["next"].as_str().unwrap().contains("wf android test <script.lua>"), "{gone}");
     let unknown: Value = serde_json::from_str(old_verb.stdout.trim()).unwrap();
     assert!(old_verb.exit_code == 2 && unknown["error"] == "unknown verb 'run'" && unknown["verbs"].as_array().unwrap().contains(&json!("test")), "{unknown}");
     let errors: Vec<(i32, Value, bool)> = old_flags.iter().map(|r| serde_json::from_str::<Value>(r.stdout.trim()).map(|v| (r.exit_code, v["error"].clone(), v["usage"].as_str().is_some_and(|u| u.starts_with("wf android test <script.lua>")))).unwrap_or((r.exit_code, Value::Null, false))).collect();

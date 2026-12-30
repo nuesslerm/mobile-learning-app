@@ -1,7 +1,7 @@
 //! The flow tests of `wf ci plan` (tests, tags, mimic), `wf test run --lane`, `wf test drift`, `wf test publish`, `wf ci`, `wf check --staged`,
 //! `wf check --budget`: they enter through the thin `pipeline` binary's argv, with pnpm, nx, git and gh replaced by stubs, vm-ops-api by a
-//! fake. The Nx cache's contract, proved against the real Nx on a copy of this repository, is its own test binary (`nx_contract.rs`): it
-//! takes minutes, and only a change that can move the contract runs it.
+//! fake. What `wf` plans and replays through the real build engine is its own test binary (`nx_contract.rs`): it takes minutes, and only a
+//! change that can move it runs it. Which target reads which file is asked of the graph in `frontend/libraries/build-graph`.
 #[path = "flow/support/mod.rs"]
 mod support;
 

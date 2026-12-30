@@ -44,6 +44,7 @@ files:
   - "**/clis/wf-harness/src/infrastructure/**/*.rs"
   - "**/clis/wf-kit/src/infrastructure/**/*.rs"
   - "**/clis/wf-login/src/infrastructure/**/*.rs"
+  - "**/clis/wf-run/src/infrastructure/**/*.rs"
   - "**/clis/wf-tailnet/src/infrastructure/**/*.rs"
   - "**/clis/wf/src/infrastructure/**/*.rs"
   - "**/dbs/ci-store/src/infrastructure/**/*.rs"

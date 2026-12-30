@@ -62,6 +62,7 @@ files:
   - "**/clis/wf-kit/src/**/*.rs"
   - "**/clis/wf-lazy/src/**/*.rs"
   - "**/clis/wf-login/src/**/*.rs"
+  - "**/clis/wf-run/src/**/*.rs"
   - "**/clis/wf-tailnet/src/**/*.rs"
   - "**/clis/wf-testkit/src/**/*.rs"
   - "**/clis/wf/src/**/*.rs"

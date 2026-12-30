@@ -32,4 +32,8 @@ fn an_e2e_fresh_trailer_runs_the_stage_fresh() {
     // And at a later commit without it the browser tests are replayed again, and the Android ones run: each loads the update of its own commit
     let later = w.commit("An ordinary commit");
     assert_eq!((w.would_run_at("browser", &later), w.would_run_at("android", &later)), (set(&[]), set(&ANDROID)));
+    // When the stage gets run flags of its own, Then every test runs though its result is saved
+    let plan = w.e2e_plan("browser");
+    let r = w.wf(&["test", "run", "--lane", "browser", "--plan", plan.to_str().unwrap(), "--sha", &later, "--out", w.aside.path().join("flags").to_str().unwrap(), "--", "--update-goldens"], &[]);
+    assert_eq!(last_line(&r)["ran"].as_array().unwrap().len(), BROWSER.iter().map(|name| w.dealt_tests(name).len()).sum::<usize>(), "{}", r.stdout);
 }

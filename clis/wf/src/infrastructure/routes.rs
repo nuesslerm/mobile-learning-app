@@ -2,7 +2,7 @@
 //! There is one spelling for everything; a first word not listed here is an unknown command.
 //!
 //! A handler gets the words after its command word and returns `None` for a shape it does not serve, which is reported as
-//! unsupported. Verbs: `check`, `ship`, `rca` (`run`, `ask`, `plan` and `worker` only say they are gone). Devices: `android`, `browser`. Nouns: `vm`, `secret`, `repo`, `cache`, `lib`, `t3`, `exec`, `mimic`, `ci`.
+//! unsupported. Verbs: `run`, `check`, `ship`, `rca` (`ask`, `plan` and `worker` only say they are gone). Devices: `android`, `browser`. Nouns: `vm`, `secret`, `repo`, `cache`, `lib`, `t3`, `exec`, `mimic`, `ci`.
 //! `t3`, `exec` and `mimic` run separate binaries (`external`), and so does `help` for them.
 use crate::{infrastructure::external, infrastructure::log_emit};
 use pipeline::{arch_rules, dead_refs, e2e_run, export_site, test_results, visual};
@@ -15,7 +15,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("ship", deploy::run),
     ("ask", ask_gone),
     ("plan", plan_gone),
-    ("run", wf_harness::run::gone),
+    ("run", wf_run::run),
     ("flow", harness_flow::COMMANDS[0].1),
     ("fuzzer", fuzzer),
     ("test", test),

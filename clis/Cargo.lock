@@ -5338,6 +5338,7 @@ dependencies = [
  "wf-kit",
  "wf-lib",
  "wf-login",
+ "wf-run",
  "wf-tailnet",
  "wf-testkit",
 ]
@@ -5509,6 +5510,19 @@ dependencies = [
  "wf-bucket",
  "wf-kit",
  "wf-mimic",
+ "wf-testkit",
+]
+
+[[package]]
+name = "wf-run"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "waits 0.3.1",
+ "wf-bucket",
+ "wf-kit",
  "wf-testkit",
 ]
 

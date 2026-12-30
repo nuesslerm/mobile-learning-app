@@ -1,5 +1,5 @@
 //! The contract tests use a copy of the real Nx workspace. Task doubles write a log so tests can distinguish execution from replay.
-use crate::support::{lane_plan, lane_task, repo_root, run_wf, spawn_bin, RunOpts, RunResult};
+use crate::support::{lane_plan, lane_task, repo_root, run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,6 @@ pub(crate) const ANDROID: [&str; 1] = ["tamil-native"];
 pub(crate) const HARNESS: [&str; 2] = ["@tooling/browser-harness", "@tooling/device-frame-ui"];
 const NODE_CHECKS: [(&str, &str); 3] = [("typecheck", "typecheck"), ("lint", "lint"), ("unit", "test:unit")];
 pub(crate) const SERVICES: [&str; 4] = ["@app/leetcode-auth-cookie-capture", "@app/leetcode-backend", "@app/remote-chat-agent", "@backend/reporting-service"];
-pub(crate) const CRATES: [&str; 17] = ["agent-config-sync", "cdp", "cli-http", "harness-flow", "knowledge", "rca-core", "rca-ladder", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"];
 
 /// A dealt unit (`editor-typing--part-1`) counts as its runbook (`editor-typing`): the contract names runbooks, not their shards.
 fn logical_name(test: &str) -> &str {
@@ -134,17 +133,6 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         run_wf(args, &opts)
     }
 
-    pub(crate) fn run_node_checks(&self, projects: &[&str]) -> BTreeSet<String> {
-        let _ = std::fs::remove_file(&self.log);
-        let targets = NODE_CHECKS.map(|(_, target)| target).join(",");
-        let projects = projects.join(",");
-        let args = ["run-many", "-t", &targets, "-p", &projects, "--parallel=4", "--outputStyle=stream"];
-        let opts = self.run_options().env("NX_ISOLATE_PLUGINS", "false").env("NX_NO_CLOUD", "true");
-        let mut nx = spawn_bin(&self.path("node_modules/.bin/nx"), &args, &opts);
-        assert_eq!(nx.wait(Duration::from_secs(300)), Some(0), "{}", nx.out());
-        self.ran_tasks()
-    }
-
     fn ran_tasks(&self) -> BTreeSet<String> {
         match std::fs::read_to_string(&self.log) {
             Ok(log) => log.lines().map(logical_test).collect(),
@@ -213,16 +201,6 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         String::from_utf8_lossy(&git(&["rev-parse", "HEAD"]).stdout).trim().to_string()
     }
 
-    /// Replaces one text in a file, runs `check`, and puts the file back.
-    pub(crate) fn with_replace(&self, rel: &str, from: &str, to: &str, check: impl FnOnce()) {
-        let file = self.path(rel);
-        let before = std::fs::read_to_string(&file).unwrap();
-        assert!(before.contains(from), "{rel} has no {from}");
-        std::fs::write(&file, before.replacen(from, to, 1)).unwrap();
-        check();
-        std::fs::write(&file, before).unwrap();
-    }
-
     /// Edits one file (appends, or creates it), runs `check`, and puts the file back.
     pub(crate) fn with_edit(&self, rel: &str, check: impl FnOnce()) {
         let file = self.path(rel);
@@ -248,31 +226,15 @@ pub(crate) fn checks(projects: &[&str]) -> Vec<Value> {
         .map(|(kind, target)| lane_task(kind, &format!("{project}:{target}"), project))).collect()
 }
 
-pub(crate) fn flow_plan(w: &Workspace) -> PathBuf {
-    let mut tests: Vec<Value> = SERVICES.iter().map(|p| lane_task("flow", &format!("{p}:test:flow"), p)).collect();
-    for krate in CRATES {
-        let project = format!("crate-{krate}");
-        let units = w.path(&format!("clis/{krate}/tests/flow_units"));
-        if units.is_dir() {
-            let mut modules: Vec<_> = std::fs::read_dir(units).unwrap().flat_map(|layer| {
-                std::fs::read_dir(layer.unwrap().path()).unwrap().map(|entry| entry.unwrap().path())
-            }).collect();
-            modules.sort();
-            tests.extend(modules.iter().map(|file| {
-                let module = file.file_stem().unwrap().to_str().unwrap();
-                lane_task("flow", &format!("{project}:cargo-flow-{module}"), &format!("{project}/{module}"))
-            }));
-        } else {
-            tests.push(lane_task("flow", &format!("{project}:cargo-flow"), &project));
-        }
-    }
-    w.plan("flow", &["run:flow"], tests)
-}
-
 pub(crate) fn ran(lines: &[String]) -> BTreeSet<String> {
     lines.iter().cloned().collect()
 }
 
 pub(crate) fn last_line(r: &RunResult) -> Value {
     serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap_or_else(|_| panic!("{}", r.stdout))
+}
+
+pub(crate) fn put_file(ws: &Path, rel: &str, text: &str) {
+    std::fs::create_dir_all(ws.join(rel).parent().unwrap()).unwrap();
+    std::fs::write(ws.join(rel), text).unwrap();
 }

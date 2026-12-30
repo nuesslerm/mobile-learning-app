@@ -11,6 +11,8 @@ Options:
   -h, --help                  display help for command
 
 Commands:
+  run <package> [kind]        Build, check or test a package, or --changed;
+                              what already passed is replayed
   check [options]             Verify a change: --staged, --budget, --visual,
                               --drift
   ship <command>              Build and push images (`ship build`), promote a

@@ -42,6 +42,7 @@ files:
   - "**/clis/t3-serve/core/src/domain/**/*.rs"
   - "**/clis/wf-bucket/src/domain/**/*.rs"
   - "**/clis/wf-kit/src/domain/**/*.rs"
+  - "**/clis/wf-run/src/domain/**/*.rs"
   - "**/dbs/ci-store/src/application/**/*.rs"
   - "**/dbs/ci-store/src/domain/**/*.rs"
   - "**/dbs/fuzzer-store/src/application/**/*.rs"

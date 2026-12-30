@@ -18,6 +18,7 @@ use crate::infrastructure::ci_metrics::{self, Gauges};
 use serde_json::{json, Value};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 /// The providers this process dropped for their hard stop, so the session record can say so.
@@ -338,6 +339,59 @@ fn healthy(stats: &Stats) -> Result<(), String> {
     } else {
         Ok(())
     }
+}
+
+/// Which task results the shared store holds, by hash.
+pub enum SavedResults {
+    Found(BTreeSet<String>),
+    /// No shared store serves this run: the kill switch, this machine's own setting or a provider at its spending stop.
+    Off(String),
+}
+
+/// How many existence questions are open at once.
+const ASKING: usize = 48;
+
+/// Asks the shared store for every hash. A store that cannot answer is an error, never an empty answer.
+pub fn saved_results(hashes: &[String]) -> Result<SavedResults, String> {
+    let budget = Budget::committed();
+    if let Some(why) = switched_off(budget) {
+        return Ok(SavedResults::Off(why.to_string()));
+    }
+    if !matches!(drivers::Drivers::load()?.nx, drivers::Nx::Blob) {
+        return Ok(SavedResults::Off("this machine keeps its task results to itself".to_string()));
+    }
+    let stores = match open_stores(false).map_err(|error| format!("the shared cache is misconfigured: {error}"))? {
+        Some(stores) => stores,
+        None => {
+            let stopped = STOPPED.lock().unwrap_or_else(|e| e.into_inner()).join(", ");
+            return if stopped.is_empty() { Err("no shared cache store is declared".to_string()) } else { Ok(SavedResults::Off(format!("{stopped} reached its spending stop"))) };
+        }
+    };
+    // one question per hash, so the limit that keeps a run's downloads small does not apply
+    let mut budget = budget.clone();
+    budget.requests_per_run = hashes.len() as u64 + 1;
+    let cache = Cache::open(stores, budget, Writes::ReadOnly("a lookup".to_string()));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let ask = || -> Result<Vec<&String>, String> {
+        let mut found = Vec::new();
+        while let Some(hash) = hashes.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            let key = cache.key(Kind::Nx, hash).map_err(|_| format!("{hash} is no cache key"))?;
+            if cache.exists(&key).map_err(|why| format!("the shared cache cannot be asked: {}", why.as_str()))? {
+                found.push(hash);
+            }
+        }
+        Ok(found)
+    };
+    let answers: Vec<Result<Vec<&String>, String>> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..ASKING.min(hashes.len())).map(|_| scope.spawn(ask)).collect();
+        workers.into_iter().map(|worker| worker.join().unwrap_or_else(|_| Err("a lookup of the shared cache crashed".to_string()))).collect()
+    });
+    healthy(&cache.stats())?;
+    let mut found = BTreeSet::new();
+    for answer in answers {
+        found.extend(answer?.into_iter().cloned());
+    }
+    Ok(SavedResults::Found(found))
 }
 
 fn log_session(kind: &str, seconds: f64, store: Value, compiler: Option<CompilerCounts>, webdav: Value, result: &Result<(), String>) {

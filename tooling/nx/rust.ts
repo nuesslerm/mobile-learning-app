@@ -732,7 +732,7 @@ export const createNodes: CreateNodes = [
           .map(({ file }) => `tests/${file}`)
           .flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]);
       // The same rule as `outside_the_contract` in `test_plan.rs`: only the modules that drive Nx or plan its tasks, the contract's own tests and their
-      // support can move it. Every other module of the crate is not an input, so a change to one replays the suite from the cache (the weekly cold run is the backstop).
+      // support can move it. Every other module of the crate is not an input, so a change to one replays the suite from the cache.
       const drivingModules = ['nx.rs', 'e2e_tests.rs', 'task_config.rs', 'test_plan.rs', 'verify.rs', 'lib.rs', 'main.rs'];
       const contractDriving: Input[] = [
         { fileset: '{projectRoot}/Cargo.*' },

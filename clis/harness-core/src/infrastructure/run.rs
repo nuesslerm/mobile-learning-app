@@ -68,12 +68,6 @@ pub fn test_for(platform: &dyn Platform, args: &[String]) -> Option<i32> {
     harness(platform, args)
 }
 
-/// `wf run` was the old spelling of the two harness verbs.
-pub fn gone(_: &[String]) -> Option<i32> {
-    println!("{}", json!({ "error": "wf run is gone", "next": "wf android test <script.lua> | wf browser test <script.lua>" }));
-    Some(2)
-}
-
 fn harness(platform: &dyn Platform, args: &[String]) -> Option<i32> {
     let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed", "cdp-endpoint"], flags: &["no-record", "update-goldens", "publish", "cold-start"], positional: Positional::Any, ..Spec::NONE }) else {
         let e = wf_kit::args::take_error().unwrap_or_default();
