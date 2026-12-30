@@ -1,5 +1,16 @@
 {
   "threshold": 0.01,
+  "sources": {
+    "roots": [
+      "frontend/libraries/skin/src",
+      "frontend/libraries/tamagui-skin/src",
+      "frontend/libraries/orca-skin/src",
+      "frontend/libraries/rn-skin/src",
+      "frontend/libraries/shadcn-skin/src",
+      "frontend/libraries/tamagui-design-system/src"
+    ],
+    "hash": "32665388a133cb16"
+  },
   "skins": {
     "tamagui": {
       "collection-hero.compact": "48362522f176fe33",

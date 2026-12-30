@@ -9,7 +9,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 const BUILD: &str = include_str!("figma_build.mts");
 pub(super) const SPEC: Spec = Spec { values: &["layers", "skin", "page", "font", "out", "max-chars"], positional: Positional::None, ..Spec::NONE };
 const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
-const STALE_SPEC: Spec = Spec { values: &["layers", "skin", "fingerprints"], flags: &["write"], positional: Positional::None, ..Spec::NONE };
+const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
 const CONTRACT: &str = "frontend/libraries/skin/src/ports/Skin.ts";
 const SHOWCASE: &str = "frontend/libraries/skin/src/core/showcase/items";
@@ -120,24 +120,114 @@ pub(super) fn record(p: &wf_kit::args::Parsed, usage: &'static str) -> Result<(s
     Ok((file, stored))
 }
 
-fn stale(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
-    let usage = "wf figma stale --layers <dir> --skin <id>";
-    let (Some(layers), Some(skin)) = (p.val("layers"), p.val("skin")) else {
-        return Err(failed("want --layers <dir> and --skin <id>", usage));
-    };
-    let (file, mut stored) = record(p, usage)?;
-    let all = states(Path::new(layers))?;
+/// Folders under a source root that hold no source of the render.
+const NOT_SOURCES: [&str; 4] = ["__tests__", "testing", "node_modules", "dist"];
+
+/// One hash over every source file under the roots, tests and build output aside, and how many files that is. A file counts
+/// by its path under its root, so the hash is the same on every machine.
+fn source_hash(roots: &[std::path::PathBuf]) -> Result<(String, usize), Failure> {
+    let mut files = Vec::new();
+    for (index, root) in roots.iter().enumerate() {
+        let mut open = vec![root.clone()];
+        while let Some(dir) = open.pop() {
+            let listing = std::fs::read_dir(&dir).map_err(|e| failed(format!("cannot read {}: {e}", dir.display()), "name folders that exist in the record's sources.roots"))?;
+            for path in listing.filter_map(Result::ok).map(|entry| entry.path()) {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                if path.is_dir() {
+                    if !NOT_SOURCES.contains(&name) {
+                        open.push(path);
+                    }
+                } else if !name.contains(".test.") {
+                    let under = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+                    let bytes = std::fs::read(&path).map_err(|e| failed(format!("cannot read {}: {e}", path.display()), "wf figma stale --sources"))?;
+                    files.push((format!("{index}/{under}"), bytes));
+                }
+            }
+        }
+    }
+    files.sort();
+    let mut hash = Sha256::new();
+    for (name, bytes) in &files {
+        hash.update(name.as_bytes());
+        hash.update([0]);
+        hash.update(Sha256::digest(bytes));
+    }
+    Ok((hash.finalize().iter().take(8).map(|byte| format!("{byte:02x}")).collect(), files.len()))
+}
+
+/// One skin's captures against its record: which states differ, are not recorded, or are recorded and no longer captured.
+fn behind(stored: &mut Value, skin: &str, layers: &Path, write: bool) -> Result<Value, Failure> {
+    let all = states(layers)?;
     let now: Map<String, Value> = all.iter().map(|s| (format!("{}.{}", s.item, s.state), json!(fingerprint(s, skin)))).collect();
     let before = stored["skins"][skin].as_object().cloned().unwrap_or_default();
     let changed: Vec<&String> = now.iter().filter(|(name, print)| before.get(*name).is_some_and(|old| old != *print)).map(|(name, _)| name).collect();
     let new: Vec<&String> = now.keys().filter(|name| !before.contains_key(*name)).collect();
     let gone: Vec<&String> = before.keys().filter(|name| !now.contains_key(*name)).collect();
-    let result = json!({ "skin": skin, "states": all.len(), "stale": changed, "new": new, "gone": gone, "fingerprints": file, "written": p.flag("write") });
-    if p.flag("write") {
+    let result = json!({ "skin": skin, "states": all.len(), "stale": changed, "new": new, "gone": gone });
+    if write {
         stored["skins"][skin] = Value::Object(now);
+    }
+    Ok(result)
+}
+
+/// Every recorded skin, or the one named, captured from the export and compared with its record.
+fn behind_in_export(p: &wf_kit::args::Parsed, stored: &mut Value, export: &str, write: bool) -> Result<Value, Failure> {
+    let recorded = || stored["skins"].as_object().map(|skins| skins.keys().cloned().collect()).unwrap_or_default();
+    let skins: Vec<String> = p.val("skin").map_or_else(recorded, |one| vec![one.to_string()]);
+    if skins.is_empty() {
+        return Err(failed("the record names no skin", "name the skin to capture with --skin <id>"));
+    }
+    let kept = p.val("out").map(std::path::PathBuf::from);
+    let out = kept.clone().unwrap_or_else(|| std::env::temp_dir().join(format!("wf-figma-stale-{}", std::process::id())));
+    let captured = super::figma_capture::capture_skins(p, export, &skins, &out);
+    let compared = captured.and_then(|()| skins.iter().map(|skin| behind(stored, skin, &out.join(skin), write)).collect::<Result<Vec<Value>, Failure>>());
+    if kept.is_none() {
+        let _ = std::fs::remove_dir_all(&out);
+    }
+    let compared = compared?;
+    let count = |skin: &Value| ["stale", "new", "gone"].iter().map(|key| skin[*key].as_array().map_or(0, Vec::len)).sum::<usize>();
+    Ok(json!({ "behind": compared.iter().map(count).sum::<usize>(), "skins": compared }))
+}
+
+/// Whether the record's source roots hash as they did when the library was recorded; nothing when it names no roots.
+fn sources(stored: &Value) -> Result<Option<Value>, Failure> {
+    let repo = wf_kit::root::repo_root();
+    let roots: Vec<std::path::PathBuf> = stored["sources"]["roots"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|root| repo.join(root)).collect();
+    if roots.is_empty() {
+        return Ok(None);
+    }
+    let (hash, files) = source_hash(&roots)?;
+    let recorded = &stored["sources"]["hash"];
+    Ok(Some(json!({ "changed": *recorded != json!(hash), "hash": hash, "recorded": recorded, "files": files })))
+}
+
+fn stale(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
+    let usage = "wf figma stale --export <dir> [--skin <id>], wf figma stale --layers <dir> --skin <id>, or wf figma stale --sources";
+    let (file, mut stored) = record(p, usage)?;
+    let write = p.flag("write");
+    let mut result = match (p.val("layers"), p.val("export"), p.val("skin")) {
+        (None, None, None) if p.flag("sources") && !write => json!({}),
+        (Some(layers), None, Some(skin)) => behind(&mut stored, skin, Path::new(layers), write)?,
+        (None, Some(export), _) => behind_in_export(p, &mut stored, export, write)?,
+        _ => return Err(failed("want --export <dir>, --layers <dir> with --skin <id>, or --sources alone", usage)),
+    };
+    match sources(&stored)? {
+        Some(report) => {
+            // Only a record of every skin speaks for the sources as a whole.
+            if write && p.val("export").is_some() && p.val("skin").is_none() {
+                stored["sources"]["hash"] = report["hash"].clone();
+            }
+            result["sources"] = report;
+        }
+        None if p.flag("sources") => return Err(failed(format!("{} names no sources.roots", file.display()), "list the folders the showcase is rendered from under sources.roots")),
+        None => {}
+    }
+    result["fingerprints"] = json!(file);
+    result["written"] = json!(write);
+    if write {
         let text = serde_json::to_string_pretty(&stored).map_err(|e| failed(e.to_string(), usage))?;
-        let write = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, text + "\n"));
-        write.map_err(|e| failed(format!("cannot write {}: {e}", file.display()), "give --fingerprints a file that can be written"))?;
+        let saved = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, text + "\n"));
+        saved.map_err(|e| failed(format!("cannot write {}: {e}", file.display()), "give --fingerprints a file that can be written"))?;
     }
     Ok(result)
 }
@@ -172,6 +262,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "stale" => ("figma stale", stale(&parse_spec(rest, &STALE_SPEC)?), "redraw the stale and new states in Figma (wf figma script), then record them with --write"),
         "sheet" => ("figma sheet", super::figma_fidelity::sheet(&parse_spec(rest, &super::figma_fidelity::SHEET_SPEC)?), "run the script through use_figma and save its answer, screenshot the node it names as `sheet` at its full size, then wf figma fidelity"),
         "fidelity" => ("figma fidelity", super::figma_fidelity::fidelity(&parse_spec(rest, &super::figma_fidelity::FIDELITY_SPEC)?), "look at a failed state's two crops (--out) before changing the builder"),
+        "capture" => ("figma capture", super::figma_capture::capture(&parse_spec(rest, &super::figma_capture::SPEC)?), "wf figma stale --layers <the directory> --skin <the skin> says which of them Figma is behind on"),
         "screen" => ("figma screen", super::figma_screen::screen(&parse_spec(rest, &super::figma_screen::SCREEN_SPEC)?), "run the script through use_figma and save its answer as it is, then wf figma layout once per skin"),
         "layout" => ("figma layout", super::figma_screen::layout(&parse_spec(rest, &super::figma_screen::LAYOUT_SPEC)?), "a defect inside an instance is the library's: fix the capture or the builder and redraw; one between instances is the screen's"),
         _ => return None,
@@ -315,6 +406,34 @@ mod tests {
         let sets = ran[2][0]["children"].as_array().unwrap();
         let placed: Vec<(&str, f64, f64)> = sets.iter().map(|set| (set["name"].as_str().unwrap(), set["y"].as_f64().unwrap(), set["height"].as_f64().unwrap())).collect();
         assert_eq!(placed, [("Icon", 0.0, 400.0), ("SearchPill", 464.0, 100.0)]);
+    }
+
+    #[test]
+    fn given_source_roots_when_a_source_changes_then_their_hash_changes_and_a_test_or_a_build_output_changes_nothing() {
+        // Given a root with one source, a test beside it and a build output under it
+        let dir = std::env::temp_dir().join(format!("wf-figma-sources-{}", std::process::id()));
+        let root = dir.join("src");
+        std::fs::create_dir_all(root.join("__tests__")).unwrap();
+        std::fs::create_dir_all(root.join("dist")).unwrap();
+        std::fs::write(root.join("Button.tsx"), "export const Button = 1;").unwrap();
+        std::fs::write(root.join("Button.test.tsx"), "test 1").unwrap();
+        std::fs::write(root.join("__tests__/row.flow.test.tsx"), "test 2").unwrap();
+        std::fs::write(root.join("dist/Button.js"), "built 1").unwrap();
+        let hashed = || source_hash(std::slice::from_ref(&root)).map_err(|f| f.error).unwrap();
+        let before = hashed();
+
+        // When the tests and the build output change, and then the source
+        std::fs::write(root.join("Button.test.tsx"), "test 3").unwrap();
+        std::fs::write(root.join("__tests__/row.flow.test.tsx"), "test 4").unwrap();
+        std::fs::write(root.join("dist/Button.js"), "built 2").unwrap();
+        let after_tests = hashed();
+        std::fs::write(root.join("Button.tsx"), "export const Button = 2;").unwrap();
+        let after_source = hashed();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then only the source is counted, and only its change moves the hash
+        assert_eq!((before.1, &after_tests), (1, &before));
+        assert_ne!(after_source.0, before.0);
     }
 
     #[test]

@@ -1,0 +1,137 @@
+use crate::browser_support::{browser_session, line, serve_page};
+use serde_json::{json, Value};
+
+// A showcase of one specimen per page: 10 wide at first, at its real width a moment later, and absent for the state `absent`.
+const SHOWCASE_PAGE: &str = r#"<!doctype html><title>showcase</title><body style="margin:0;background:rgb(10,10,11)"><script>
+const asked = new URLSearchParams(location.search);
+if (asked.get('state') !== 'absent') {
+  const box = document.createElement('div');
+  box.dataset.testid = 'ShowcaseSpecimen';
+  box.style.cssText = 'width:10px;height:24px;background:rgb(28,28,30)';
+  document.body.appendChild(box);
+  setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
+}
+</script>"#;
+
+#[test]
+fn given_a_showcase_and_its_catalog_when_a_skin_is_captured_then_each_declared_state_is_on_disk_as_it_settled() {
+    // Given a showcase on a device, and a catalog that declares two states of one item and an item without states.
+    let s = browser_session("wf-figma-capture-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({}));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[\n  { id: 'icon', group: 'basics', title: 'Icon', states: ['default', 'filled'] },\n  { id: 'text', group: 'basics', title: 'Text' },\n]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("figma", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then both states are named, and each is on disk as the tree it settled into with a screen shot beside it.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let result = &line(&ran)["result"];
+    assert_eq!((&result["skin"], &result["states"], &result["captured"]), (&json!("orca"), &json!(2), &json!(["icon.default", "icon.filled"])), "{result}");
+    for (state, width) in [("default", 40), ("filled", 60)] {
+        let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join(format!("icon.{state}.json"))).unwrap()).unwrap();
+        assert_eq!((&tree["root"]["name"], &tree["root"]["width"]), (&json!("ShowcaseSpecimen"), &json!(width)), "{state}: the width it had once it stopped changing");
+        assert!(std::fs::read(out.join(format!("icon.{state}.png"))).unwrap().starts_with(b"\x89PNG"), "{state}: a screen shot");
+    }
+}
+
+#[test]
+fn given_a_declared_state_the_showcase_never_shows_when_captured_then_the_run_fails_and_names_it() {
+    // Given a showcase on a device, and a catalog whose second state shows no specimen.
+    let s = browser_session("wf-figma-capture-absent-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({}));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'icon', group: 'basics', title: 'Icon', states: ['default', 'absent'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured, a state given 300 ms to show.
+    let ran = s.noun("figma", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show", "--timeout", "300"], &[]);
+
+    // Then it fails naming the state that never showed, with the one before it already on disk.
+    assert_eq!(ran.exit_code, 1, "{}{}", ran.stdout, ran.stderr);
+    assert_eq!(line(&ran)["error"], "icon.absent: no ShowcaseSpecimen showed within 300 ms");
+    assert!(out.join("icon.default.json").exists());
+}
+
+#[test]
+fn given_a_web_export_on_disk_when_a_skin_is_captured_from_it_then_the_run_serves_the_showcase_route_itself() {
+    // Given a device that shows some other page, and an export whose showcase route is the showcase page.
+    let s = browser_session("wf-figma-capture-export-", &serve_page("<!doctype html><title>elsewhere</title>"));
+    s.open("show", json!({}));
+    let export = s.root.path().join("dist");
+    std::fs::create_dir_all(&export).unwrap();
+    std::fs::write(export.join("showcase.html"), SHOWCASE_PAGE).unwrap();
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'icon', group: 'basics', title: 'Icon', states: ['default', 'filled'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured from the export, no address given.
+    let ran = s.noun("figma", &["capture", "--export", &at(&export), "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then both states are captured from the page the run served.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    assert_eq!(line(&ran)["result"]["captured"], json!(["icon.default", "icon.filled"]));
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("icon.filled.json")).unwrap()).unwrap();
+    assert_eq!(tree["root"]["width"], json!(60));
+}
+
+#[test]
+fn given_an_export_and_a_record_when_the_library_is_checked_with_no_session_open_then_each_recorded_skin_is_captured_and_compared_and_no_session_is_left() {
+    // Given an export whose showcase route is the showcase page, a catalog of two states, and a record of two skins:
+    // one state of orca recorded from another drawing, nothing recorded for rn. No device is open.
+    let s = browser_session("wf-figma-stale-export-", &serve_page("<!doctype html><title>elsewhere</title>"));
+    let export = s.root.path().join("dist");
+    std::fs::create_dir_all(&export).unwrap();
+    std::fs::write(export.join("showcase.html"), SHOWCASE_PAGE).unwrap();
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'icon', group: 'basics', title: 'Icon', states: ['default', 'filled'] }]").unwrap();
+    let record = s.root.path().join("fingerprints.json");
+    std::fs::write(&record, r#"{ "threshold": 0.01, "skins": { "orca": { "icon.default": "0000000000000000" }, "rn": {} } }"#).unwrap();
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the library is checked against the export.
+    let ran = s.noun("figma", &["stale", "--export", &at(&export), "--catalog", &at(&catalog), "--fingerprints", &at(&record)], &[]);
+
+    // Then each recorded skin is captured and compared with its record,
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let result = &line(&ran)["result"];
+    let orca = json!({ "skin": "orca", "states": 2, "stale": ["icon.default"], "new": ["icon.filled"], "gone": [] });
+    let rn = json!({ "skin": "rn", "states": 2, "stale": [], "new": ["icon.default", "icon.filled"], "gone": [] });
+    assert_eq!((&result["skins"], &result["behind"]), (&json!([orca, rn]), &json!(4)), "{result}");
+    // and the session the check opened is closed again.
+    assert_eq!(line(&s.noun("browser", &["list-devices"], &[]))["result"]["devices"], json!([]));
+}
+
+#[test]
+fn given_a_library_recorded_from_an_export_when_a_source_changes_then_the_source_check_says_so_without_a_browser() {
+    // Given an export, a catalog of one state, and a record that names a source root and one skin.
+    let s = browser_session("wf-figma-stale-sources-", &serve_page("<!doctype html><title>elsewhere</title>"));
+    let (export, sources) = (s.root.path().join("dist"), s.root.path().join("skin-src"));
+    std::fs::create_dir_all(&export).unwrap();
+    std::fs::create_dir_all(&sources).unwrap();
+    std::fs::write(export.join("showcase.html"), SHOWCASE_PAGE).unwrap();
+    std::fs::write(sources.join("Button.tsx"), "export const Button = 1;").unwrap();
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'icon', group: 'basics', title: 'Icon', states: ['default'] }]").unwrap();
+    let record = s.root.path().join("fingerprints.json");
+    let at = |path: &std::path::Path| path.display().to_string();
+    std::fs::write(&record, json!({ "threshold": 0.01, "skins": { "orca": {} }, "sources": { "roots": [at(&sources)] } }).to_string()).unwrap();
+    let check = || line(&s.noun("figma", &["stale", "--sources", "--fingerprints", &at(&record)], &[]))["result"]["sources"].clone();
+
+    // When the library is recorded from the export, and a source changes after that.
+    let before = check();
+    let recorded = s.noun("figma", &["stale", "--export", &at(&export), "--catalog", &at(&catalog), "--fingerprints", &at(&record), "--write"], &[]);
+    assert_eq!(recorded.exit_code, 0, "{}{}", recorded.stdout, recorded.stderr);
+    let unchanged = check();
+    std::fs::write(sources.join("Button.tsx"), "export const Button = 2;").unwrap();
+    let changed = check();
+
+    // Then the sources read as changed until the record is written, unchanged after it, and changed again after the edit.
+    assert_eq!((&before["changed"], &before["recorded"]), (&json!(true), &json!(null)), "{before}");
+    assert_eq!((&unchanged["changed"], &unchanged["files"]), (&json!(false), &json!(1)), "{unchanged}");
+    assert_eq!((&changed["changed"], &changed["recorded"]), (&json!(true), &unchanged["hash"]), "{changed}");
+}

@@ -3,9 +3,11 @@ Usage: wf figma <command>
 The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
 
 Commands:
+  capture --export <dir> --skin <id> --out <dir>
+                         captures every declared showcase state of one skin: its layers and a screen shot
   script --layers <dir> --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets
-  stale --layers <dir> --skin <id> [--write]
+  stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
   sheet --layers <dir> --skin <id> --out <file>

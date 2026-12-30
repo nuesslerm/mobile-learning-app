@@ -461,6 +461,17 @@ fn start_device(p: &Args) -> Result<Value, Out> {
     call_at(&url, "open", m).map_err(|e| failed(e, "wf browser list-devices"))
 }
 
+/// A headless session of the page alone, for a verb that brings its own browser; the daemon is started when none runs.
+pub(crate) fn open_plain_session(name: &str, color_scheme: &str) -> Res<Value> {
+    let url = device_daemon(true)?;
+    let opened = json!({ "name": name, "devicePreset": screen_size(None)?, "orientation": "portrait", "colorScheme": color_scheme, "frame": "screen", "renderMode": "plain", "headless": true });
+    call_at(&url, "open", opened.as_object().cloned().unwrap_or_default())
+}
+
+pub(crate) fn close_session(name: &str) -> Res<Value> {
+    call_at(&device_daemon(false)?, "close", json!({ "name": name }).as_object().cloned().unwrap_or_default())
+}
+
 fn stop_device(p: &Args) -> Result<Value, Out> {
     let names: Vec<String> = if p.flag("all") {
         if p.val("device").is_some() {

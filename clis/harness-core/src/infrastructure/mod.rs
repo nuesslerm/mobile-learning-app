@@ -1,6 +1,7 @@
 pub mod android_logs;
 pub mod browser_debug;
 pub mod device;
+pub mod export_site;
 pub mod golden;
 pub mod platform;
 pub mod run;

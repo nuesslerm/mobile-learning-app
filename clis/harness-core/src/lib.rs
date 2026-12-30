@@ -8,4 +8,4 @@ mod infrastructure;
 
 pub use domain::{pixelmatch, trace};
 
-pub use infrastructure::{android_logs, browser_debug, device, golden, platform, run, run_report, run_stop, spans, staticd, test_goldens, video_check};
+pub use infrastructure::{android_logs, browser_debug, device, export_site, golden, platform, run, run_report, run_stop, spans, staticd, test_goldens, video_check};

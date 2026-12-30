@@ -4,6 +4,7 @@ pub mod browser_launch;
 pub mod browser_tunnel;
 pub mod driver;
 pub mod figma;
+mod figma_capture;
 mod figma_fidelity;
 mod figma_screen;
 pub mod help_table;

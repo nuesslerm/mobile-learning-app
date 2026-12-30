@@ -11,6 +11,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("browser hierarchy", false, include_str!("help/wf__browser__hierarchy.txt")),
     ("browser layers", false, include_str!("help/wf__browser__layers.txt")),
     ("figma", true, include_str!("help/wf__figma.txt")),
+    ("figma capture", false, include_str!("help/wf__figma__capture.txt")),
     ("figma coverage", false, include_str!("help/wf__figma__coverage.txt")),
     ("figma fidelity", false, include_str!("help/wf__figma__fidelity.txt")),
     ("figma layout", false, include_str!("help/wf__figma__layout.txt")),

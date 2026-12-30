@@ -1031,9 +1031,11 @@ Usage: wf figma <command>
 The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
 
 Commands:
+  capture --export <dir> --skin <id> --out <dir>
+                         captures every declared showcase state of one skin: its layers and a screen shot
   script --layers <dir> --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets
-  stale --layers <dir> --skin <id> [--write]
+  stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
   sheet --layers <dir> --skin <id> --out <file>
@@ -1044,6 +1046,48 @@ Commands:
                          writes the script that reads a screen drawn from library instances, one frame per skin
   layout --screens <file> --skin <id> --layers <dir> --real <file>
                          judges one skin's frame of that screen: layout defects, and each box against the real screen
+```
+
+</details>
+
+### `wf figma capture`
+
+Captures every showcase state the catalog declares, in one skin, from the showcase of a web export it serves itself, in an open browser session: the layer tree and a screen shot of each. It fails on the first state that never shows or never settles.
+
+Usage: `wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--device <name>] [--catalog <file>] [--timeout <ms>]`
+
+Examples:
+
+```sh
+wf figma capture --export frontend/mla-tamagui/dist --skin orca --out .context/tmp/shots/orca-dark
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--device <name>]
+                        [--catalog <file>] [--timeout <ms>]
+
+Captures every showcase state the catalog declares, in one skin, from the showcase open in a browser session: for each
+state the page <url>?item=<item>&skin=<skin>&state=<state> is opened, its specimen (test id ShowcaseSpecimen) awaited,
+and its layers read until two reads in a row agree, since a page keeps changing for a moment after the specimen shows.
+The first state that never shows, or never settles within 10 seconds, ends the run with its name.
+
+  --export   a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`): the run serves it on
+             a free loopback port, as `wf test run` does, and captures its showcase route
+  --url      the showcase route of an app someone else serves, instead of --export. A server that drops a script
+             under parallel requests leaves the page as it was rendered ahead of time, with no specimen on it.
+  --skin     the skin to show the states in
+  --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
+             <item>.<state>.png, the screen shot of the same page
+  --device   the browser session (default: the only open one)
+  --catalog  the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in the
+             repository); an item's states are read from its `states: [...]`
+  --timeout  how long a state may take to show its specimen, in ms (default 20000)
+
+Result: {skin, out, states, captured, layers}: `captured` lists <item>.<state> in the catalog's order, `layers` is
+their layers added up. The directory is what --layers takes in `wf figma stale`, `script`, `sheet`, `fidelity` and
+`layout`.
 ```
 
 </details>
@@ -1299,13 +1343,15 @@ again and narrower; `missing` lists the states Figma does not hold. The script i
 
 ### `wf figma stale`
 
-Which showcase states the Figma library is behind on: a fingerprint per captured state, compared with the recorded one. It reports and never fails on a finding.
+Which showcase states the Figma library is behind on: a fingerprint per captured state, compared with the recorded one. With `--export` it captures every recorded skin from the web export itself, in one call. It reports and never fails on a finding.
 
-Usage: `wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]`
+Usage: `wf figma stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]`, `wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]`, `wf figma stale --sources`
 
 Examples:
 
 ```sh
+wf figma stale --export frontend/mla-tamagui/dist
+wf figma stale --sources
 wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui
 wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
 ```
@@ -1313,19 +1359,38 @@ wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
+Usage: wf figma stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]
+       wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
+       wf figma stale --sources [--fingerprints <file>]
 
 Which showcase states the Figma library is behind on. Each captured state gets a fingerprint of everything it would
 draw; a state is stale when its fingerprint differs from the recorded one, new when none is recorded, gone when it is
 recorded but no longer captured. It reports and never fails on a finding.
 
-  --layers        a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
-  --skin          the skin the captures show
+With --export the check is one call and needs no browser session: it serves the web export, opens a headless dark
+session of its own, captures every declared state in each recorded skin as `wf figma capture` does, compares, and
+closes the session. With --layers it compares captures already on disk, one skin a call.
+
+With --sources nothing is captured: it says whether the files the showcase is rendered from changed since the library
+was recorded, by one hash over the record's `sources.roots` (tests and build output aside). That answer is the same on
+every machine, which a capture is not: the showcase sets its text in the system font, so only a machine with the fonts
+Figma is drawn with (a Mac) can name the stale states. CI runs this one and reports it.
+
+  --export        a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`). Nothing else may
+                  replace the directory during the run: an EAS Update exports into the same one.
+  --skin          the skin the captures show; with --export, the one skin to capture instead of every recorded one
+  --out           with --export, a directory that keeps the captures, as <out>/<skin> (default: a temporary one)
+  --layers        a directory of <item>.<state>.json, as `wf figma capture` or `wf browser layers --out` writes them
   --fingerprints  the record (default: frontend/libraries/skin/figma/fingerprints.json in the repository); it also
                   holds `threshold`, the share of pixels a Figma component may differ from the web render
-  --write         record the captures as drawn, after their states were redrawn in Figma
+  --write         record the captures as drawn, after their states were redrawn in Figma; with --export and no --skin
+                  it records the source hash too
+  --catalog, --timeout   with --export, as in `wf figma capture`
 
-Result: {skin, states, stale, new, gone, fingerprints, written}: stale, new and gone list <item>.<state>.
+Result with --export: {behind, skins: [{skin, states, stale, new, gone}], sources, fingerprints, written}: `behind`
+counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
+fingerprints, written}. stale, new and gone list <item>.<state>. `sources` is {changed, hash, recorded, files}, there
+when the record names roots, and all that --sources returns besides fingerprints and written.
 ```
 
 </details>

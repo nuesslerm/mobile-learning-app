@@ -1,18 +1,17 @@
 //! The web export the browser e2e tests run against: `wf test prepare --web` builds it and stamps what it was built
 //! from, `wf test run` serves it on loopback and refuses one that is missing or older than the tree.
 use wf_kit::args::{parse_spec, Positional, Spec};
-use harness_core::staticd::{Listener, Reply};
+pub use harness_core::export_site::{serve, ExportServer, BASE_PATH};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
 const SPEC: Spec = Spec { flags: &["web", "force"], positional: Positional::None, ..Spec::NONE };
 
-/// The app, its export dir and the base path its `experiments.baseUrl` serves it under.
+/// The app whose export this is; `BASE_PATH` is the path its `experiments.baseUrl` serves it under.
 const APP: &str = "frontend/mla-tamagui";
-pub const BASE_PATH: &str = "mla-tamagui";
 const STAMP: &str = "wf-export.json";
 
 /// What an export is built from: the app, its libraries, and what pnpm links them with. The app's other workspace links
@@ -192,90 +191,11 @@ pub fn run(args: &[String]) -> i32 {
 
 /* ---------- the server ---------- */
 
-pub struct ExportServer {
-    listener: Listener,
-    pub base_url: String,
-}
-
-impl ExportServer {
-    pub fn stop(&self) {
-        self.listener.stop();
-    }
-}
-
 /// The current export of the repo, served on a free loopback port; its stamp says what it was built from.
 pub fn serve_current(repo: &Path) -> Result<(ExportServer, Value), Problem> {
     let stamp = check(repo)?;
     let server = serve(&dir(repo), BASE_PATH, 0).map_err(|e| Problem::new(e, "wf test run"))?;
     Ok((server, stamp))
-}
-
-fn bracket_child(dir: &Path, want_dir: bool) -> Option<PathBuf> {
-    let hits: Vec<PathBuf> = std::fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .filter(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            let ft = e.file_type().ok();
-            name.starts_with('[') && name[1..].contains(']') && name.len() > 2 && if want_dir { ft.is_some_and(|t| t.is_dir()) } else { ft.is_some_and(|t| t.is_file()) && name.ends_with(".html") }
-        })
-        .map(|e| e.path())
-        .collect();
-    (hits.len() == 1).then(|| hits[0].clone())
-}
-
-/// Expo writes dynamic routes to literal `[param]` paths; walk segments the way a host rewrite would.
-fn resolve_path(root: &Path, rel: &str) -> Option<PathBuf> {
-    let segs: Vec<&str> = rel.split('/').filter(|s| !s.is_empty()).collect();
-    let mut cur = root.to_path_buf();
-    for (i, seg) in segs.iter().enumerate() {
-        let literal = cur.join(seg);
-        if i == segs.len() - 1 {
-            let html = cur.join(format!("{seg}.html"));
-            for c in [literal.clone(), html, literal.join("index.html")] {
-                if c.is_file() {
-                    return Some(c);
-                }
-            }
-            return bracket_child(&cur, false);
-        }
-        cur = if literal.is_dir() { literal } else { bracket_child(&cur, true)? };
-    }
-    let index = cur.join("index.html");
-    index.is_file().then_some(index)
-}
-
-fn answer(target: &str, root: &Path, base: &str, fallback: &Path) -> Reply {
-    let path = cli_http::decode_uri_component(target.split('?').next().unwrap_or("/"));
-    if !base.is_empty() && path != base && !path.starts_with(&format!("{base}/")) {
-        return Reply::text(404, "");
-    }
-    let rel = path[base.len()..].trim_start_matches(['/', '\\']).to_string();
-    if Path::new(&rel).components().any(|c| c == Component::ParentDir) {
-        return Reply::text(400, "");
-    }
-    let hit = resolve_path(root, &rel);
-    let has_ext = Path::new(&rel).extension().is_some();
-    let Some(file) = hit.or_else(|| (!has_ext).then(|| fallback.to_path_buf())) else {
-        return Reply::text(404, "");
-    };
-    match std::fs::read(&file) {
-        Ok(body) => Reply::file(&file, body),
-        Err(e) => Reply::text(500, e.to_string()),
-    }
-}
-
-/// Serves an export's files under `base_path` on a loopback port (0: any free one): a route's own html, the `[param]`
-/// page of a dynamic route, and for any other path without an extension the SPA fallback (`404.html`, else `index.html`).
-pub fn serve(root: &Path, base_path: &str, port: u16) -> Result<ExportServer, String> {
-    let base = format!("/{}", base_path.trim_matches('/'));
-    let base = base.trim_end_matches('/').to_string();
-    let not_found = root.join("404.html");
-    let fallback = if not_found.is_file() { not_found } else { root.join("index.html") };
-    let (served, prefix) = (root.to_path_buf(), base.clone());
-    let listener = Listener::bind("127.0.0.1", port, move |target| answer(target, &served, &prefix, &fallback))?;
-    let base_url = format!("http://127.0.0.1:{}{base}", listener.port());
-    Ok(ExportServer { listener, base_url })
 }
 
 #[cfg(test)]

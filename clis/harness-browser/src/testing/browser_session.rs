@@ -76,7 +76,12 @@ impl BrowserSession {
     }
 
     pub fn wf_env(&self, args: &[&str], env: &[(&str, &str)]) -> RunResult {
-        let mut full = vec!["browser"];
+        self.noun("browser", args, env)
+    }
+
+    /// A verb of another noun that drives this session's devices, e.g. `figma capture`.
+    pub fn noun(&self, noun: &str, args: &[&str], env: &[(&str, &str)]) -> RunResult {
+        let mut full = vec![noun];
         full.extend_from_slice(args);
         let mut opts = RunOpts::default().cwd(&self.repo).timeout(Duration::from_secs(90)).env("WF_REGISTRY_DIR", &self.reg_dir.display().to_string()).env("WF_BROWSER_DAEMON", "rust");
         for (key, value) in env {
