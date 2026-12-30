@@ -413,6 +413,23 @@ fn run_nx(nx: &Path, root: &Path, targets: &str, projects: &[String], env: &[(&s
     ran.code
 }
 
+fn root_project(root: &Path) -> Option<String> {
+    read_json(&root.join("package.json")).and_then(|m| m["name"].as_str().map(str::to_string))
+}
+
+fn glob_regex(glob: &str) -> Option<regex::Regex> {
+    let body = regex::escape(glob).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*");
+    regex::Regex::new(&format!("^{body}(?:/.*)?$")).ok()
+}
+
+/// Whether the root project's `tsconfig.json` takes one of the files: its `include` globs, less its `exclude` ones.
+fn root_typechecks(root: &Path, files: &[&String]) -> bool {
+    let config = read_json(&root.join("tsconfig.json")).unwrap_or_default();
+    let globs = |key: &str| -> Vec<regex::Regex> { config[key].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(glob_regex).collect() };
+    let (include, exclude) = (globs("include"), globs("exclude"));
+    files.iter().any(|file| include.iter().any(|glob| glob.is_match(file)) && !exclude.iter().any(|glob| glob.is_match(file)))
+}
+
 /// The projects that own a staged file: a file's lint is its own project's, not its dependents'. A file no package owns belongs
 /// to the workspace root's project.
 fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<String> {
@@ -420,7 +437,7 @@ fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<Str
     let mut names: Vec<String> = Vec::new();
     for f in files {
         let owner = owning_dir(f, &dirs);
-        let name = if owner.is_empty() { read_json(&root.join("package.json")).and_then(|m| m["name"].as_str().map(str::to_string)) } else { packages.iter().find(|p| p.dir == owner).map(|p| p.name.clone()) };
+        let name = if owner.is_empty() { root_project(root) } else { packages.iter().find(|p| p.dir == owner).map(|p| p.name.clone()) };
         if let Some(name) = name.filter(|n| !names.contains(n)) {
             names.push(name);
         }
@@ -478,7 +495,13 @@ impl NxGate {
 
 fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Option<NxGate>, String> {
     let packages = workspace_packages(root)?;
-    let reached = affected(code_files, &packages);
+    let mut reached = affected(code_files, &packages);
+    // A file no package owns is the root project's to typecheck when its tsconfig takes it, as it takes the modules in the crates' folders.
+    let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
+    let unowned: Vec<&String> = code_files.iter().filter(|f| owning_dir(f, &dirs).is_empty()).collect();
+    if root_typechecks(root, &unowned) {
+        reached.extend(root_project(root));
+    }
     if reached.is_empty() && !code_files.is_empty() {
         println!("verify: no workspace package affected");
     }

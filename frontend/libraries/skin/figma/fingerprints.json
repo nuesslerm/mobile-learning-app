@@ -9,7 +9,7 @@
       "frontend/libraries/shadcn-skin/src",
       "frontend/libraries/tamagui-design-system/src"
     ],
-    "hash": "32665388a133cb16"
+    "hash": "94b0a74e6acdd065"
   },
   "skins": {
     "tamagui": {
@@ -76,6 +76,7 @@
       "collection-hero.compact": "8296e4db06185eac",
       "collection-hero.default": "cc2fdb08d38e49ad",
       "collection-hero.with-progress": "ead59db4cd681fb4",
+      "colors.theme": "9e5170ec19763b8c",
       "compact-header.back-with-actions": "79d4dbc10ff47e87",
       "compact-header.title": "c1d7e654b15bcf97",
       "compact-icon-button.default": "fb6ac09e6edecd3f",
@@ -105,6 +106,7 @@
       "collection-hero.compact": "3c01afe35971f33f",
       "collection-hero.default": "1ae685aff958746a",
       "collection-hero.with-progress": "b319c721b6947170",
+      "colors.theme": "d4e6f6e360305bf4",
       "compact-header.back-with-actions": "25ee4336440f6a7a",
       "compact-header.title": "fdd850aa1e456d83",
       "compact-icon-button.default": "2fec40b97bde6472",
