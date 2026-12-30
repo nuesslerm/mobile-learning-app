@@ -232,7 +232,8 @@ export function project(state: Snapshot, local: Journal): Journal {
     const id = a.question;
     const old = book.turns[id];
     if (a.parent && !previous && !old) continue;
-    if (a.status !== 'complete' && (old || (prior && prior.thread !== a.thread))) continue;
+    if (a.status !== 'complete' && (old?.code || old?.explanation || (prior && prior.thread !== a.thread)))
+      continue;
     const original = local.turns[id];
     const sources = a.sources.map((s) => ({
       ...s,

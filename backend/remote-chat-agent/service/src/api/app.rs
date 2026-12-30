@@ -22,6 +22,7 @@ use std::time::Duration;
 /// What the composition root registers on `/agent/v1`: the executors the groups reach (the same ones `/exec/v2` and `/mcp` use), the device
 /// bearers that open the socket, the address of the MCP server a turn's CLI is given, the thread engine's adapter (which the service starts), and the groups.
 pub struct AgentApi {
+    pub mobile_chat: Option<Arc<rca_service_core::application::agent_groups::problems::MobileChat>>,
     pub executors: Arc<Registry>,
     pub bearers: Arc<dyn DeviceBearers>,
     pub mcp: Arc<dyn McpAddress>,
@@ -158,7 +159,8 @@ impl App {
         let orch = ports.orch;
         let ask = Ask::new(client.clone(), Arc::clone(&ports.ask_commands), Arc::clone(&ports.ledgers), Arc::clone(&ports.ask_files), Arc::clone(&ports.hosts), orch.engine.ids());
         let planner = Planner::new(client.clone(), ask.clone());
-        let ws = Arc::new(ws::Context { orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
+        let reader = config.api_secret.as_ref().filter(|s| !s.is_empty()).and(agent_api.mobile_chat);
+        let ws = Arc::new(ws::Context { reader, orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
         let edit_stats = EditStats::new(rca_service_core::application::edit_stats::host_name(ports.files.as_ref()));
         Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, invites: Arc::default(), service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }

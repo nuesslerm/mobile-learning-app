@@ -67,4 +67,17 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
   expect(screen.getByTestId('ReaderCode').textContent).toContain('yield i');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Find two numbers.');
+  const failed: RemoteAnswer = { ...done, id: 'later', previous: done.id, parent: done.id, status: 'failed' };
+  const fixed: RemoteAnswer = {
+    ...done,
+    id: 'fix',
+    previous: failed.id,
+    parent: failed.id,
+    status: 'complete',
+  };
+  act(() => send({ seq: 4, selected: failed.id, answers: [done, reply, failed] }));
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('Could not finish');
+  act(() => send({ seq: 5, selected: fixed.id, answers: [done, reply, failed, fixed] }));
+  expect(screen.getByTestId('LandscapeReader').textContent).not.toContain('Could not finish');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
 });

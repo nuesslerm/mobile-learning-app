@@ -149,6 +149,16 @@ impl Generation for Client {
                     _ => {}
                 }
             }
+            let info = &frame["properties"]["info"];
+            if task.steering.is_some()
+                && frame["type"] == "message.updated"
+                && info["role"] == "assistant"
+                && info["finish"] == "stop"
+                && info["time"]["completed"].is_number()
+                && info["error"].is_null()
+            {
+                return Ok(());
+            }
         }
         Err("provider disconnected".into())
     }

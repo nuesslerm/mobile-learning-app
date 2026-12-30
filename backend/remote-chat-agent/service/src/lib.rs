@@ -98,7 +98,8 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Some(dir) => Registry::with_ledger(Arc::new(infrastructure::workspace_ledger::WorkspaceFile::at(std::path::Path::new(dir).join("agent-api").join("workspaces.json")))),
         None => Registry::default(),
     });
-    let threads = Arc::new(EngineThreads::new(thread_engine(config)));
+    let reader_engine = thread_engine(config);
+    let threads = Arc::new(EngineThreads::new(reader_engine.clone()));
     let mcp = Arc::new(LoopbackMcp::new(config.port).with_public(config.agent_public_url.clone()));
     let model_gateway = {
         let gateway = rca_group_gateway::Gateway::new(gateway_parts.store, gateway_parts.keys, gateway_parts.upstream, gateway_parts.ids);
@@ -173,13 +174,14 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(NotificationsGroup::new(notifications)),
         Arc::new(PanesGroup::new(panes)),
     ];
-    if let Some((models, workspace, store)) = reader {
+    let mobile_chat = reader.map(|(models, workspace, store)| {
         let problems = Problems::new(threads.clone(), store, models, workspace).expect("reader state must be readable");
         let slot = groups.iter_mut().find(|g| g.name() == agent_threads.name()).expect("threads group");
         *slot = Arc::new(ChatThreads(agent_threads, problems.clone()));
         let slot = groups.iter_mut().find(|g| g.name() == lifecycle.name()).expect("lifecycle group");
         *slot = Arc::new(ChatLifecycle(lifecycle, problems.clone()));
-        groups.push(Arc::new(ProblemGroup(problems)));
-    }
-    AgentApi { ask_threads, sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }
+        groups.push(Arc::new(ProblemGroup(problems.clone())));
+        Arc::new(rca_service_core::application::agent_groups::problems::MobileChat::new(problems,reader_engine))
+    });
+    AgentApi { mobile_chat, ask_threads, sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }
 }

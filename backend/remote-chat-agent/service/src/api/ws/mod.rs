@@ -29,6 +29,7 @@ const MAX_MISSED_PONGS: u32 = 2;
 /// What every connection needs: the engine behind the thread view, opencode for its models, the version it reports and the secret
 /// the upgrade is checked against (none: anyone may connect).
 pub struct Context {
+    pub reader: Option<Arc<rca_service_core::application::agent_groups::problems::MobileChat>>,
     pub orch: Arc<Orchestrator>,
     pub opencode: Client,
     pub version: &'static str,

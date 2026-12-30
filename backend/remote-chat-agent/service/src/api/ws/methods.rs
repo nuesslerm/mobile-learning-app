@@ -97,6 +97,9 @@ pub async fn handle(ctx: &Context, method: &str, params: &Value) -> Result<Value
             if matches!(&command.body, Body::TurnStart { attachments: Some(files), .. } if !files.is_empty()) {
                 return Err(error("attachments_unsupported", "thread.turn.start does not support message.attachments"));
             }
+            if let Some(receipt) = ctx.reader.as_ref().and_then(|chat| chat.dispatch(&command)) {
+                return receipt.map_err(|e| error("dispatch_failed", e));
+            }
             let receipt = engine.dispatch(command, "client").map_err(|e| error("dispatch_failed", e))?;
             Ok(receipt.to_json())
         }
@@ -104,10 +107,20 @@ pub async fn handle(ctx: &Context, method: &str, params: &Value) -> Result<Value
             let empty = json!({});
             let params = if params.is_null() { &empty } else { params };
             params_of::<ListThreadsParams>(params)?;
-            Ok(json!({ "threads": engine.list_threads() }))
+            let mut rows = engine.list_threads();
+            if let Some(chat) = &ctx.reader {
+                rows.extend(chat.summaries());
+                rows.sort_by(|a,b| b.updated_at.cmp(&a.updated_at));
+            }
+            Ok(json!({ "threads": rows }))
         }
         "orchestration.getThread" => {
             let thread_id = String::from(params_of::<ThreadParams>(params)?.thread_id);
+            if let Some(chat) = &ctx.reader {
+                if let Some(thread) = chat.thread(&thread_id).map_err(|e| error("thread_read_failed", e))? {
+                    return Ok(json!(thread));
+                }
+            }
             match engine.get_thread(&thread_id) {
                 Ok(Some(thread)) => Ok(serde_json::to_value(thread).unwrap_or(Value::Null)),
                 Ok(None) => Err(error("thread_not_found", "Thread not found")),
