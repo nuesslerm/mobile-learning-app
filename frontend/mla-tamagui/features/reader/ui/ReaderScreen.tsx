@@ -164,6 +164,7 @@ function Workspace({
     }
   }
   function close() {
+    if (panel === 'capture') session.dismissMessage();
     setPanel(undefined);
     brighten();
   }

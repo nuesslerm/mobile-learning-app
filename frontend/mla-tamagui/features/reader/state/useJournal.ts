@@ -358,6 +358,7 @@ export function useJournal({
     pick,
     share,
     message,
+    dismissMessage: () => setMessage(''),
     failed,
     jobs,
     retry: run,

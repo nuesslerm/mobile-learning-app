@@ -27,8 +27,14 @@ export function payload(raw: string): unknown {
   if (start < 0 || end <= start) throw new Error('Missing answer');
   return JSON.parse(raw.slice(start, end + 1));
 }
-export function interpret(raw: string) {
-  return z
+const capture = z.object({
+  request: z.string().trim().min(1).max(8192),
+  constraints: z.array(text).max(40),
+  example: z.string().max(4096),
+});
+export function interpret(raw: string, fromPhotos = false) {
+  const value = payload(raw);
+  const task = z
     .object({
       question: text,
       attempt: z.string().optional(),
@@ -37,7 +43,14 @@ export function interpret(raw: string) {
       assumptions: z.array(text).default([]),
       strategies: z.array(text).max(3).default([]),
     })
-    .parse(payload(raw));
+    .parse(value);
+  if (!fromPhotos) return task;
+  const { evidence } = z.object({ evidence: capture }).parse(value);
+  // A paraphrase or suggested strategy can silently change the required output.
+  const question = [
+    ...new Set([evidence.request, ...evidence.constraints, evidence.example].filter(Boolean)),
+  ].join('\n');
+  return { ...task, question, strategies: [], assumptions: [] };
 }
 export function parseAnswer(raw: string) {
   const result = answer.parse(payload(raw));

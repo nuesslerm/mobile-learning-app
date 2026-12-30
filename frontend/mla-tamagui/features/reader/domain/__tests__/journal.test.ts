@@ -38,3 +38,20 @@ it('Given an RCA response, When prose surrounds the JSON, Then parse the questio
   );
   expect(() => parseAnswer('{"title":"No code"}')).toThrow();
 });
+
+it('Given a photo with a single result, When the summary invents an all-results task, Then the visible request and constraints govern generation', () => {
+  const wrong = {
+    kind: 'problem',
+    question: 'Return every pair',
+    strategies: ['Collect all pairs'],
+  };
+  const evidence = {
+    request: 'Return the indices of two different numbers whose sum is the target.',
+    constraints: ['Exactly one pair exists.'],
+    example: '[3, 5, 6, 9], target 11 → [1, 2]',
+  };
+  const result = interpret(JSON.stringify({ ...wrong, evidence }), true);
+  expect(result.question).toBe([evidence.request, ...evidence.constraints, evidence.example].join('\n'));
+  expect(result.strategies).toEqual([]);
+  expect(() => interpret(JSON.stringify(wrong), true)).toThrow();
+});

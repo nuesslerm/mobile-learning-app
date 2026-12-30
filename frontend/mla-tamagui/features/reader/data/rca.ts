@@ -124,16 +124,22 @@ export async function infer(
     })
   );
   const facts = sources.map((s) => [s.at, s.kind, s.text]);
+  const fromPhotos = !prior && files.length > 0 && files.length === sources.length;
+  const grounding = fromPhotos
+    ? 'Read the attached images directly. First extract an "evidence" field containing {"request":"verbatim problem request, including the inputs and expected return value","constraints":["verbatim conditions and guarantees"],"example":"one exact visible input and expected output, or empty string"}. Copy the words that specify how many results to return. Keep array indices and values distinct. Do not solve, generalize or guess missing requirements. If only code is visible, use its signature for request and transcribe the attempt. Include evidence in the same JSON object as the other fields. '
+    : '';
   return interpret(
     await ask(
       pair,
-      'Reconcile the ordered sources. Merge overlaps, prefer later corrections, preserve attempted code and indentation, distinguish a new request from additional context. At most 40 words for the task, no markdown. Only include essential assumptions, at most 12 words each. Do not invent numerical constraints, signatures, languages, or efficiency requirements. Put the visible attempt verbatim in attempt, separate from the task. Include alternates only for genuinely ambiguous interpretations of the request. Each alternate must be a complete standalone question. Never list algorithm choices there. Propose 1 to 3 distinct strategies in increasing complexity, beginning with naive exhaustive enumeration. Return {"kind":"context" or "followup" or "problem","question":"complete inferred task or latest full question","attempt":"","alternates":[],"assumptions":[],"strategies":["brute force technique","specific improvement","advanced if applicable"]}. Prior answer: ' +
+      grounding +
+        'Reconcile the ordered sources. Merge overlaps, prefer later corrections, preserve attempted code and indentation, distinguish a new request from additional context. At most 40 words for the task, no markdown. Only include essential assumptions, at most 12 words each. Do not invent numerical constraints, signatures, languages, or efficiency requirements. Put the visible attempt verbatim in attempt, separate from the task. Include alternates only for genuinely ambiguous interpretations of the request. Each alternate must be a complete standalone question. Never list algorithm choices there. Propose 1 to 3 distinct strategies in increasing complexity, beginning with naive exhaustive enumeration. Return {"kind":"context" or "followup" or "problem","question":"complete inferred task or latest full question","attempt":"","alternates":[],"assumptions":[],"strategies":["brute force technique","specific improvement","advanced if applicable"]}. Prior answer: ' +
         (prior ? contextText(prior) : 'none') +
         ' Inputs: ' +
         JSON.stringify(facts),
       files,
       signal
-    )
+    ),
+    fromPhotos
   );
 }
 export async function generate(
@@ -154,7 +160,7 @@ export async function generate(
   const raw = await ask(
     pair,
     instruction +
-      '. Continue the selected algorithm only for followups from an already optimized version. Be extremely terse. Title names the technique, never literally approach. No type hints or demo code. Keep answer, takeaway, each walkthrough item and cost under 25 words each. One short example. Maximum 30 lines unless necessary. Reuse unchanged helpers and step ids. Explain savings and assumptions. Write complete runnable plain Python, two spaces, explicit operations without libraries. One step per complete function. Each function occurs once. Concatenating steps must yield one correct program. Include a short # comment for each major operation. Each step also includes note, a one sentence rationale for the dense view. Give equivalent pseudocode with explicit END blocks. Highlight decisive operations by zero-based line index. Return {"title":"approach","code":[{"step":"identifier","note":"rationale","lines":["line"],"pseudo":["line"],"highlighted":[0],"pseudoHighlights":[0]}],"focusSteps":["identifier"],"explanation":{"answer":"direct answer","examples":["worked example"],"takeaway":"insight","walkthrough":["explain code"],"cost":"time and space Big O with variables"}}. ' +
+      '. Continue the selected algorithm only for followups from an already optimized version. Be extremely terse. Title names the technique, never literally approach. No type hints or demo code. Keep answer, takeaway, each walkthrough item and cost under 25 words each. Use the supplied example exactly when present. Match its return type and cardinality. Maximum 30 lines unless necessary. Reuse unchanged helpers and step ids. Explain savings and assumptions. Write complete runnable plain Python, two spaces, explicit operations without libraries. One step per complete function. Each function occurs once. Concatenating steps must yield one correct program. Include a short # comment for each major operation. Each step also includes note, a one sentence rationale for the dense view. Give equivalent pseudocode with explicit END blocks. Highlight decisive operations by zero-based line index. Return {"title":"approach","code":[{"step":"identifier","note":"rationale","lines":["line"],"pseudo":["line"],"highlighted":[0],"pseudoHighlights":[0]}],"focusSteps":["identifier"],"explanation":{"answer":"direct answer","examples":["worked example"],"takeaway":"insight","walkthrough":["explain code"],"cost":"time and space Big O with variables"}}. ' +
       (level ? 'Return {} if inapplicable. ' : '') +
       'Prior: ' +
       (prior ? contextText(prior) : 'none') +

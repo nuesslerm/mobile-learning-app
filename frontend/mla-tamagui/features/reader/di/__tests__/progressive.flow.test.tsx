@@ -178,6 +178,9 @@ it('Given overlapping screenshots, When a correction completes first, Then the a
   await add();
   await screen.findByText('These sources are already included.');
   await app.tap('ReaderCloseHistory');
+  await app.tap('ReaderAdd');
+  expect(screen.queryByText('These sources are already included.')).toBeNull();
+  await app.tap('ReaderCloseHistory');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
 });
 
