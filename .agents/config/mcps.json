@@ -180,9 +180,7 @@
         "type": "stdio",
         "command": "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
         "args": [
-          "mcp",
-          "--grant",
-          "existing-profile"
+          "mcp"
         ]
       },
       "codex": {
