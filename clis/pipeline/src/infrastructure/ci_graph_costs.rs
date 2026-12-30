@@ -105,17 +105,17 @@ mod tests {
     }
 
     #[test]
-    fn given_lane_shards_named_without_parentheses_when_the_table_is_built_then_they_are_one_lane_whose_task_rows_apply() {
-        // Given two runs of a two-shard lane named the bare way, one replayed in 20 s and one that ran in 200 s, with the lane's task rows
-        let jobs: Vec<Value> = [("r1", 20), ("r2", 200)].iter().flat_map(|(r, s)| [job(r, "rust-flow 1/2", *s, 1), job(r, "rust-flow 2/2", *s, 1)]).collect();
-        let tasks = [task("r1", "rust-flow", 0), task("r2", "rust-flow", 1)];
+    fn given_group_shards_named_without_parentheses_when_the_table_is_built_then_they_are_one_group_whose_task_rows_apply() {
+        // Given two runs of a two-shard group named the bare way, one replayed in 20 s and one that ran in 200 s, with the group's task rows
+        let jobs: Vec<Value> = [("r1", 20), ("r2", 200)].iter().flat_map(|(r, s)| [job(r, "tests 1/2", *s, 1), job(r, "tests 2/2", *s, 1)]).collect();
+        let tasks = [task("r1", "tests", 0), task("r2", "tests", 1)];
 
         // When the table is built
         let t = table(&jobs, &tasks);
 
-        // Then the shards are one entry of the lane, weighing the replayed median against the miss p75, with both shards counted
-        assert_eq!(t["workflows"]["backend_build"].as_object().unwrap().keys().collect::<Vec<_>>(), ["rust-flow"]);
-        let entry = &t["workflows"]["backend_build"]["rust-flow"];
+        // Then the shards are one entry of the group, weighing the replayed median against the miss p75, with both shards counted
+        assert_eq!(t["workflows"]["backend_build"].as_object().unwrap().keys().collect::<Vec<_>>(), ["tests"]);
+        let entry = &t["workflows"]["backend_build"]["tests"];
         assert_eq!((entry["expected_s"].as_f64(), entry["cold_s"].as_f64(), entry["shards"].as_u64()), (Some(110.0), Some(200.0), Some(2)));
     }
 

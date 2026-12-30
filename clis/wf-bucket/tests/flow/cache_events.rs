@@ -314,7 +314,7 @@ fn given_a_task_that_re_ran_over_an_entry_the_restore_held_when_the_gate_decides
     job.entry("h1");
     let _conn = job.wal_db(&[("h1", "2026-11-22 01:00:00")]);
     job.restored();
-    job.ran("crate-pipeline:cargo-contract", "ran", true);
+    job.ran("crate-pipeline:cargo-flow", "ran", true);
 
     // When the save gate decides
     let (r, out) = job.gate(&[]);
@@ -373,7 +373,7 @@ fn given_every_task_replayed_and_nothing_changed_when_the_gate_decides_then_it_s
     job.entry("h1");
     let _conn = job.wal_db(&[("h1", "2026-11-22 01:00:00")]);
     job.restored();
-    job.ran("crate-pipeline:cargo-contract", "hit", true);
+    job.ran("crate-pipeline:cargo-flow", "hit", true);
 
     // When the save gate decides
     let (r, out) = job.gate(&[]);

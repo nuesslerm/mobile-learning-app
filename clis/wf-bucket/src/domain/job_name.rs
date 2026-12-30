@@ -1,6 +1,6 @@
 //! A job's name as the Actions API renders it: `<caller job> / <job>` when a reusable workflow ran it, and a matrix job's parameters after it, in
-//! parentheses (`deploy (libs-proxy)`, `flow-tests (2/4)`) or as the bare shard the lane jobs use (`rust-flow 16/29`). A matrix job skipped before it
-//! expanded keeps its name expression (`matrix.n && format('rust-flow {0}/{1}', matrix.n, matrix.of) || 'rust-flow'`), which names its lane. Every
+//! parentheses (`deploy (libs-proxy)`, `flow-tests (2/4)`) or as the bare shard the group jobs use (`tests 16/29`). A matrix job skipped before it
+//! expanded keeps its name expression (`matrix.n && format('tests {0}/{1}', matrix.n, matrix.of) || 'tests'`), which names its group. Every
 //! comparison against a job name goes through here.
 
 fn is_shard(s: &str) -> bool {
@@ -20,7 +20,7 @@ fn parameters(name: &str, at: usize) -> &str {
     rest.strip_prefix('(').and_then(|r| r.strip_suffix(')')).unwrap_or(rest)
 }
 
-/// The lane of a job whose name never expanded: the expression's fallback literal (`'rust-flow'`), else the first word of its format string.
+/// The group of a job whose name never expanded: the expression's fallback literal (`'tests'`), else the first word of its format string.
 pub fn unexpanded(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
     let body = trimmed.strip_prefix("${{").and_then(|b| b.strip_suffix("}}")).unwrap_or(trimmed);
@@ -28,14 +28,14 @@ pub fn unexpanded(raw: &str) -> Option<&str> {
         return None;
     }
     let literals: Vec<&str> = body.split('\'').skip(1).step_by(2).collect();
-    let lane = literals.iter().rev().find(|l| !l.is_empty() && !l.contains('{')).or_else(|| literals.first())?;
-    Some(lane.split(" {").next().unwrap_or(lane).trim()).filter(|l| !l.is_empty())
+    let group = literals.iter().rev().find(|l| !l.is_empty() && !l.contains('{')).or_else(|| literals.first())?;
+    Some(group.split(" {").next().unwrap_or(group).trim()).filter(|l| !l.is_empty())
 }
 
-/// The job's own name: everything up to the last ` / ` of the name proper dropped, the matrix parameters kept; an unexpanded name is its lane.
+/// The job's own name: everything up to the last ` / ` of the name proper dropped, the matrix parameters kept; an unexpanded name is its group.
 pub fn job_name(raw: &str) -> &str {
-    if let Some(lane) = unexpanded(raw) {
-        return lane;
+    if let Some(group) = unexpanded(raw) {
+        return group;
     }
     let core = &raw[..parameters_at(raw).unwrap_or(raw.len())];
     core.rfind(" / ").map_or(raw, |at| &raw[at + 3..])
@@ -47,7 +47,7 @@ pub fn split(raw: &str) -> (&str, Option<&str>) {
     parameters_at(name).map_or((name, None), |at| (&name[..at], Some(parameters(name, at))))
 }
 
-/// The job without its shard: `flow-tests` for `run / flow-tests (2/4)` and for `rust-flow 2/4`. Other matrix parameters stay.
+/// The job without its shard: `flow-tests` for `run / flow-tests (2/4)` and for `tests 2/4`. Other matrix parameters stay.
 pub fn stage(raw: &str) -> &str {
     match split(raw) {
         (stage, Some(params)) if is_shard(params) => stage,
@@ -76,27 +76,27 @@ mod tests {
     }
 
     #[test]
-    fn given_a_lane_shard_named_without_parentheses_when_parsed_then_it_reads_like_the_parenthesised_form() {
-        // Given the lane jobs' bare `<lane> i/n`, alone and behind a caller, and the parenthesised form
-        let (bare, called, parenthesised) = ("rust-flow 16/29", "android 1/2 / android-e2e-tests 1/2", "rust-flow (16/29)");
+    fn given_a_group_shard_named_without_parentheses_when_parsed_then_it_reads_like_the_parenthesised_form() {
+        // Given the group jobs' bare `<group> i/n`, alone and behind a caller, and the parenthesised form
+        let (bare, called, parenthesised) = ("tests 16/29", "android 1/2 / android-e2e-tests 1/2", "tests (16/29)");
         // When each is split, staged and named
-        // Then both forms give the lane and the shard, and the caller's own shard is not mistaken for the job's
-        assert_eq!((split(bare), split(parenthesised)), (("rust-flow", Some("16/29")), ("rust-flow", Some("16/29"))));
-        assert_eq!((stage(bare), job_name(bare), job_name(called), stage(called)), ("rust-flow", "rust-flow 16/29", "android-e2e-tests 1/2", "android-e2e-tests"));
+        // Then both forms give the group and the shard, and the caller's own shard is not mistaken for the job's
+        assert_eq!((split(bare), split(parenthesised)), (("tests", Some("16/29")), ("tests", Some("16/29"))));
+        assert_eq!((stage(bare), job_name(bare), job_name(called), stage(called)), ("tests", "tests 16/29", "android-e2e-tests 1/2", "android-e2e-tests"));
         // and a last word that is not a shard stays part of the name
         assert_eq!((split("android-e2e-tests sample 2"), stage("flow 1/x")), (("android-e2e-tests sample 2", None), "flow 1/x"));
     }
 
     #[test]
-    fn given_a_skipped_matrix_job_whose_name_never_expanded_when_parsed_then_it_is_its_lane() {
-        // Given the name expression as the API lists a skipped lane job, bare and in its `${{ }}`
-        let raw = "matrix.n && format('rust-flow {0}/{1}', matrix.n, matrix.of) || 'rust-flow'";
-        let wrapped = "${{ matrix.n && format('node-flow {0}/{1}', matrix.n, matrix.of) || 'node-flow' }}";
+    fn given_a_skipped_matrix_job_whose_name_never_expanded_when_parsed_then_it_is_its_group() {
+        // Given the name expression as the API lists a skipped group job, bare and in its `${{ }}`
+        let raw = "matrix.n && format('tests {0}/{1}', matrix.n, matrix.of) || 'tests'";
+        let wrapped = "${{ matrix.n && format('ios {0}/{1}', matrix.n, matrix.of) || 'ios' }}";
         // When it is named, split and staged
-        // Then every reading is the lane, never the expression
-        assert_eq!((job_name(raw), stage(raw), split(raw)), ("rust-flow", "rust-flow", ("rust-flow", None)));
-        assert_eq!((job_name(wrapped), unexpanded("${{ format('cli-e2e {0}/{1}', matrix.n, matrix.of) }}")), ("node-flow", Some("cli-e2e")));
+        // Then every reading is the group, never the expression
+        assert_eq!((job_name(raw), stage(raw), split(raw)), ("tests", "tests", ("tests", None)));
+        assert_eq!((job_name(wrapped), unexpanded("${{ format('cli-e2e {0}/{1}', matrix.n, matrix.of) }}")), ("ios", Some("cli-e2e")));
         // and an ordinary name is no expression
-        assert_eq!((unexpanded("rust-flow 16/29"), unexpanded("Expo deploy · web export")), (None, None));
+        assert_eq!((unexpanded("tests 16/29"), unexpanded("Expo deploy · web export")), (None, None));
     }
 }

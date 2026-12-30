@@ -163,7 +163,7 @@ carries is inferred:
   Keep command results on stdout. For example, `cache.session.finished` has
   separate structured fields for compiler, WebDAV and store activity.
 - **Proof at the sink**: each service's `tests/deployed_verification.rs`, run
-  by `wf test run --lane deployment-verification` after deployment, requests
+  by `wf test deployed` after deployment, requests
   the deployed service in a fresh trace and polls the backend logs table until
   that request's `http.request` line arrives, carrying the inferred attributes
   above (`service_kit::e2e`).

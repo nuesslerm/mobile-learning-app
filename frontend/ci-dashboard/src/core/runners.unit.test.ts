@@ -14,21 +14,21 @@ const budget = (over: Partial<Budget>): Budget => ({
 });
 
 const doc = {
-  ok: true, schema: "ci-runners/1", generatedAt: 9,
+  ok: true, schema: "ci-runners/2", generatedAt: 9,
   run: { runId: "7", sha: "a".repeat(40), title: "Fix", startedAt: 1000, endedAt: 1400, wallS: 400, conclusion: "success",
     runnerS: 500, setupS: 100, testS: 380, postS: 20, queueS: 10, idleS: 30, saturatedS: 40 },
   thresholds,
   budgets: [budget({}), budget({ key: "queue", verdict: "over", value: 200, limit: 60 })],
-  lanes: [{ lane: "rust-flow", shards: 2, targetS: 300, ceilingS: 600, slowestJob: "rust-flow 2/2", slowestS: 300, previousSlowestS: null,
+  groups: [{ group: "tests", shards: 2, targetS: 300, ceilingS: 600, slowestJob: "tests 2/2", slowestS: 300, previousSlowestS: null,
     runnerS: 500, setupS: 100, testS: 380, idleS: 30, saturatedS: 40, cpuAvg: 70, memPeakMb: 3000 }],
   runners: [
-    { job: "setup", lane: "setup", shard: null, of: null, runner: "GitHub Actions 1", conclusion: "success", queuedS: 0, startedAt: 1000, endedAt: 1100, secs: 100,
+    { job: "setup", group: "setup", shard: null, of: null, runner: "GitHub Actions 1", conclusion: "success", queuedS: 0, startedAt: 1000, endedAt: 1100, secs: 100,
       steps: [step(1, "setup", 1000, 1100)], units: [], tasks: [], samples: null },
-    { job: "rust-flow 2/2", lane: "rust-flow", shard: 2, of: 2, runner: "GitHub Actions 3", conclusion: "success", queuedS: 10, startedAt: 1110, endedAt: 1400, secs: 290,
+    { job: "tests 2/2", group: "tests", shard: 2, of: 2, runner: "GitHub Actions 3", conclusion: "success", queuedS: 10, startedAt: 1110, endedAt: 1400, secs: 290,
       steps: [step(0, "queue", 1100, 1110), step(1, "setup", 1110, 1160), step(8, "tests", 1160, 1390), step(19, "post", 1390, 1400)],
       units: [{ unit: "crate/b", startedMs: 1_200_000, endedMs: 1_300_000, ms: 100_000, outcome: "ran" }, { unit: "crate/a", startedMs: 1_160_000, endedMs: 1_170_000, ms: 10_000, outcome: "hit" }],
       tasks: [], samples: { t0: 1160, t: [0, 5, 10], cpu: [10, 50, 95], memMb: [1, 2, 3], iowait: [0, 1, null], load1: [1, 2, 3], psiCpu: [0, 0, 0], psiMem: [0, 0, 0], psiIo: [0, 0, 0], procs: [1, 1, 1] } },
-    { job: "rust-flow 1/2", lane: "rust-flow", shard: 1, of: 2, runner: "GitHub Actions 2", conclusion: "success", queuedS: 0, startedAt: 1100, endedAt: 1300, secs: 200,
+    { job: "tests 1/2", group: "tests", shard: 1, of: 2, runner: "GitHub Actions 2", conclusion: "success", queuedS: 0, startedAt: 1100, endedAt: 1300, secs: 200,
       steps: [step(8, "tests", 1100, 1300)], units: [], tasks: [], samples: null },
   ],
 };
@@ -44,7 +44,7 @@ describe("runner report", () => {
 
   it("Given documents of another schema, when parsed, then both parsers refuse them", () => {
     expect(() => parseRunnersIndex({ ok: true, schema: "ci-runners-index/2", runs: [] })).toThrow();
-    expect(() => parseRunners({ ...doc, schema: "ci-runners/2" })).toThrow("ci-runners/1");
+    expect(() => parseRunners({ ...doc, schema: "ci-runners/1" })).toThrow("ci-runners/2");
     expect(() => parseRunners({ ...doc, ok: false })).toThrow();
   });
 
@@ -132,13 +132,13 @@ describe("runner report", () => {
     expect(timeTicks(1312)[1]!.pct).toBeCloseTo((180 * 100) / 1312);
   });
 
-  it("Given runners of two lanes, when laid out, then each lane gets a header with its contract's target, ceiling and previous slowest shard, and its runners follow by shard", () => {
+  it("Given runners of two groups, when laid out, then each group gets a header with its contract's target, ceiling and previous slowest shard, and its runners follow by shard", () => {
     const w = waterfall(parseRunners(doc));
     expect(w.spanS).toBe(400);
-    expect(w.rows.map((r) => (r.kind === "lane" ? `# ${r.lane} ${r.runners}` : r.runner.job))).toEqual(["# setup 1", "setup", "# rust-flow 2", "rust-flow 1/2", "rust-flow 2/2"]);
-    const previous = waterfall(parseRunners({ ...doc, lanes: [{ ...doc.lanes[0], previousSlowestS: 280 }] }));
-    expect(previous.rows.filter((r) => r.kind === "lane").map((r) => [r.lane, r.targetS, r.ceilingS, r.previousSlowestS]))
-      .toEqual([["setup", null, null, null], ["rust-flow", 300, 600, 280]]);
+    expect(w.rows.map((r) => (r.kind === "group" ? `# ${r.group} ${r.runners}` : r.runner.job))).toEqual(["# setup 1", "setup", "# tests 2", "tests 1/2", "tests 2/2"]);
+    const previous = waterfall(parseRunners({ ...doc, groups: [{ ...doc.groups[0], previousSlowestS: 280 }] }));
+    expect(previous.rows.filter((r) => r.kind === "group").map((r) => [r.group, r.targetS, r.ceilingS, r.previousSlowestS]))
+      .toEqual([["setup", null, null, null], ["tests", 300, 600, 280]]);
     const shard = w.rows[4]!;
     if (shard.kind !== "runner") throw new Error("expected a runner row");
     expect([shard.left, shard.width]).toEqual([25, 75]);
@@ -167,9 +167,9 @@ describe("runner report", () => {
 
   it("Given no selection or an unknown job, when a runner is picked, then the slowest one is shown", () => {
     const detail = parseRunners(doc);
-    expect(pickRunner(detail, null)?.job).toBe("rust-flow 2/2");
+    expect(pickRunner(detail, null)?.job).toBe("tests 2/2");
     expect(pickRunner(detail, "setup")?.job).toBe("setup");
-    expect(pickRunner(detail, "gone")?.job).toBe("rust-flow 2/2");
+    expect(pickRunner(detail, "gone")?.job).toBe("tests 2/2");
   });
 
   it("Given a runner's units and samples, when drawn on its lifetime, then bars sort by start and samples count from its start", () => {

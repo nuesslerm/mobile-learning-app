@@ -1,6 +1,6 @@
 //! `wf ci cache-health` and the "Cache health" section of the CI comment: what the cache layers said about themselves in the run's
 //! job logs (cache session records and historical cache events), judged. A degraded cache, a refused required write, writes the
-//! store acknowledged but does not hold, a stage the push gate seeded that replayed nothing, drift and a slow pnpm save are problems;
+//! store acknowledged but does not hold, drift and a slow pnpm save are problems;
 //! the command exits 1 on any, so the report job that runs it goes red. Alert rules for the same signals: `docs/runbooks/cache-health-alerts.md`.
 use crate::infrastructure::ci_comment::{cell, list_jobs, log_lines, cached_log, is_meta, text, var, Env};
 use serde_json::{json, Value};
@@ -12,9 +12,6 @@ const SPEC: Spec = Spec { flags: &["json"], positional: Positional::None, ..Spec
 
 /// A pnpm save takes seconds when the store is small and minutes when it is packed for nothing; past this it is a problem.
 const SLOW_PNPM_SAVE_SECONDS: f64 = 60.0;
-
-/// The stages the pre-push gate runs and seeds for a push to dev (`pushed.rs`): CI should replay every task of them.
-const LEGACY_GATE_STAGES: &[&str] = &["typecheck-lint-unit-tests", "flow-tests", "integration-tests", "browser-e2e-tests", "cli-e2e-tests"];
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Finding {
@@ -75,22 +72,16 @@ pub(crate) fn get<'a>(f: &'a BTreeMap<String, String>, key: &str) -> &'a str {
     f.get(key).map_or("", String::as_str)
 }
 
-/// Judges the run: `logs` is (job name, log text) of every finished job; `gate` is whether this run is a push to dev, whose stages the
-/// pre-push gate has already seeded.
-pub(crate) fn assess(logs: &[(String, String)], gate: bool) -> Health {
+/// Judges the run: `logs` is (job name, log text) of every finished job.
+pub(crate) fn assess(logs: &[(String, String)]) -> Health {
     let mut health = Health::default();
     let mut found: BTreeMap<(&'static str, String), String> = BTreeMap::new();
     let mut flag = |kind: &'static str, job: &str, detail: String| {
         found.entry((kind, job.to_string())).or_insert(detail);
     };
     let mut shim: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut stages: BTreeMap<(String, String), (u64, u64, bool)> = BTreeMap::new();
-    // The workspace root's tasks hash every npm package under the name the runner's node_modules hoists it by, so a gate on another install
-    // never seeds the hash CI computes; they are no evidence that the gate's seeding failed.
-    let mut root_ran: BTreeMap<&str, u64> = BTreeMap::new();
+    let mut stages: BTreeMap<(String, String), (u64, u64)> = BTreeMap::new();
     for (job, log) in logs {
-        let root_tasks = crate::infrastructure::nx_ledger::from_log(log).iter().filter(|t| t.outcome == "ran" && t.task.starts_with(&format!("{}:", crate::infrastructure::test_plan::ROOT))).count() as u64;
-        root_ran.insert(job, root_tasks);
         for line in log_lines(log) {
             let mut session = cache_runs::session_from_line(&line);
             let stats = session.as_mut().map(|event| event["store"].take()).or_else(|| cache_runs::stats_from_line(&line));
@@ -170,16 +161,9 @@ pub(crate) fn assess(logs: &[(String, String)], gate: bool) -> Health {
                 }
                 "nx.stage.summary" => {
                     let (ran, replayed) = (number(&f, "ran") as u64, number(&f, "replayed") as u64);
-                    let (stage, lane) = (get(&f, "stage"), get(&f, "lane"));
-                    let (label, seed_expected) = if lane.is_empty() {
-                        (stage, LEGACY_GATE_STAGES.contains(&stage))
-                    } else {
-                        (lane, get(&f, "seed_expected") == "true")
-                    };
-                    let total = stages.entry((job.clone(), label.to_string())).or_default();
+                    let total = stages.entry((job.clone(), get(&f, "stage").to_string())).or_default();
                     total.0 += ran;
                     total.1 += replayed;
-                    total.2 |= seed_expected;
                 }
                 "drift.report" if number(&f, "drifted") > 0.0 => {
                     flag("drift", job, format!("{} of {} task(s) hashed differently ({})", get(&f, "drifted"), get(&f, "compared"), get(&f, "causes")));
@@ -191,12 +175,7 @@ pub(crate) fn assess(logs: &[(String, String)], gate: bool) -> Health {
             }
         }
     }
-    for ((job, stage), (ran, replayed, seed_expected)) in stages {
-        health.stages.push((job.clone(), stage.clone(), replayed, ran + replayed));
-        if gate && seed_expected && replayed == 0 && ran > root_ran.get(job.as_str()).copied().unwrap_or(0) {
-            flag("replayed-nothing", &job, format!("{stage} ran {ran} task(s) and replayed none, though the push gate seeded it"));
-        }
-    }
+    health.stages = stages.into_iter().map(|((job, stage), (ran, replayed))| (job, stage, replayed, ran + replayed)).collect();
     health.findings = found.into_iter().map(|((kind, job), detail)| Finding { kind, job, detail }).collect();
     health.shim = shim;
     health
@@ -369,11 +348,6 @@ pub(crate) fn section(health: &Health) -> String {
     out
 }
 
-/// Whether the stages of this run were seeded by the push gate, so CI should replay them: a push to dev, unless `WF_CI_PUSH_GATE=off` (the pre-push hook runs no stage).
-pub(crate) fn seeded(env: &Env) -> bool {
-    is_push_to_dev(env) && var("WF_CI_PUSH_GATE").is_none_or(|v| v != "off")
-}
-
 pub(crate) fn is_push_to_dev(env: &Env) -> bool {
     var("GITHUB_EVENT_NAME").is_some_and(|e| e == "push") && env.branch == "dev"
 }
@@ -386,7 +360,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         let judged: Vec<&Value> = jobs.iter().filter(|j| matches!(j["conclusion"].as_str(), Some("success" | "failure" | "timed_out")) && !is_meta(j)).collect();
         let logs: Vec<(String, String)> = judged.iter().filter_map(|j| Some((text(j, "name"), cached_log(&env, j).ok()?))).collect();
         let gate = is_push_to_dev(&env);
-        let mut health = assess(&logs, seeded(&env));
+        let mut health = assess(&logs);
         health.unreadable = judged.len() - logs.len();
         for (reason, jobs) in std::mem::take(&mut health.shim) {
             health.notes.push(format!("The shared build cache was disabled in {} job(s): {reason}; every layer ran cold.", jobs.len()));

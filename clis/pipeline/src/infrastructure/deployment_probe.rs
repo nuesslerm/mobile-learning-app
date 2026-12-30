@@ -7,7 +7,6 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 const SPEC: Spec = Spec { values: &["crate", "manifest"], positional: Positional::None, ..Spec::NONE };
 const SUITE: &str = "deployed_verification";
 const ARTIFACTS: &str = ".agents/tmp/deployment-probes";
-pub(crate) const BUILD_TARGET_PREFIX: &str = "cargo-build-deployment-probe-";
 
 pub(crate) fn executable(name: &str) -> Option<PathBuf> {
     (!name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')))
@@ -36,7 +35,7 @@ pub(crate) fn prepare(args: &[String]) -> Option<i32> {
 fn compile(root: &Path, name: &str, manifest: &str) -> Result<PathBuf, String> {
     let path = executable(name).ok_or("invalid probe crate name")?;
     if std::env::var_os("RUSTC_WRAPPER").as_deref().and_then(|wrapper| Path::new(wrapper).file_name()).is_none_or(|wrapper| wrapper != "sccache") {
-        return Err("prepare deployment probes through the Nx and sccache lane".to_string());
+        return Err("the test is compiled through sccache only: run wf test deployed".to_string());
     }
     let mut cargo = Command::new("cargo");
     cargo.current_dir(root).args(["test", "--locked", "-p", name, "--test", SUITE, "--no-run", "--manifest-path", manifest, "--message-format=json"]);
@@ -63,14 +62,10 @@ fn compile(root: &Path, name: &str, manifest: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-pub(crate) fn observe(root: &Path, test: &Value, revisions: &str) -> Result<bool, String> {
-    let name = test["crate"].as_str().ok_or("deployment probe has no crate")?;
-    let task = test["nxTask"].as_str().and_then(|task| task.split_once(':')).ok_or("deployment probe has no Nx task")?;
-    if task.1.strip_prefix(BUILD_TARGET_PREFIX) != Some(name) {
-        return Err(format!("invalid preparation target for {name}"));
-    }
+pub(crate) fn observe(root: &Path, test: &wf_run::Deployment, revisions: &str) -> Result<bool, String> {
+    let name = test.name.as_str();
     let binary = executable(name).ok_or("invalid probe crate name")?;
-    let dir = Path::new(test["dir"].as_str().ok_or("deployment probe has no working directory")?);
+    let dir = Path::new(&test.dir);
     if dir.components().any(|component| !matches!(component, Component::Normal(_))) {
         return Err(format!("invalid working directory for {name}"));
     }

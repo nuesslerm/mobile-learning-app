@@ -1,6 +1,7 @@
 //! Why a task ran instead of replaying: the reason of every miss of a run, decided in the report job from the jobs' databases laid over the sealed history
 //! (`wf ci cache-misses`), stored by the merge (`wf ci db merge`), and the lineage a job records for its tasks. The databases are real SQLite files with the
 //! rows the jobs would have written; the sealed file is made by the merge verb itself.
+use crate::support::workspace::{target, Workspace};
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -207,20 +208,21 @@ fn given_no_readable_history_when_the_misses_are_explained_then_the_verb_says_so
 
 #[test]
 fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_record_the_lineage_and_whether_the_restore_held_their_hash() {
-    // Given a workspace whose Nx stub runs app:typecheck under hash 42, and a restore that left that hash in the cache directory but not in Nx's table
-    let w = crate::pipeline::Workspace::new("wf-flow-lineage-");
-    w.write_checks_plan();
+    // Given a job that runs app:typecheck under hash 42, and a restore that left that hash in the cache directory but not in Nx's table
+    let w = Workspace::new("wf-flow-lineage-", vec![target("app:typecheck", json!({"hash": "42"}))]);
+    let plan = w.plan(&[("tests 1/3", &["app:typecheck"])]);
     let (db, snapshot) = (w.path("rows.sqlite"), w.path("nx-cache.restore.json"));
     std::fs::write(&snapshot, json!({ "outcome": "ok", "matchedKey": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "entries": ["42", "7"], "dbHashes": ["7"], "dbRows": 1, "walBytes": 0, "dbNote": "", "bytes": 5 }).to_string()).unwrap();
 
-    // When the stage runs in a CI job of a workflow, with the lineage the restore exported
+    // When it runs in a CI job of a workflow, with the lineage the restore exported
     let r = w.wf(
-        &["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")],
+        &["ci", "run", "--job", "tests 1/3", "--plan", &plan],
         &[
             ("WF_CI_DB", db.clone()),
             ("GITHUB_RUN_ID", "777".to_string()),
             ("GITHUB_SHA", "abc1234".to_string()),
-            ("GITHUB_JOB", "core-tests".to_string()),
+            ("GITHUB_JOB", "tests".to_string()),
+            ("WF_CI_JOB_NAME", "tests 1/3".to_string()),
             ("GITHUB_WORKFLOW", "Pipeline".to_string()),
             ("GITHUB_RUN_ATTEMPT", "2".to_string()),
             ("WF_CACHE_STAGE", "core-tests-1of3".to_string()),
@@ -230,43 +232,15 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
         ],
     );
 
-    // Then the task's row names the workflow, job, attempt, cache stage and restored key, and says the directory held the hash while Nx's table did not
-    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    assert!(!r.stderr.contains("wf: nx why "), "the lane blocked on input history: {}", r.stderr);
+    // Then the task's row names the workflow, job, shard, attempt, cache stage and restored key, and says the directory held the hash while Nx's table did not
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert!(!r.stderr.contains("wf: nx why "), "the job blocked on input history: {}", r.stderr);
     let rows = Connection::open(Path::new(&db))
         .unwrap()
-        .query("SELECT HASH, WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'")
-        .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
+        .query("SELECT HASH, WORKFLOW, GH_JOB, SHARD, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'")
+        .unwrap_or_else(|e| panic!("{e}: the job wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
     assert_eq!(
         rows,
-        vec![json!({ "hash": "42", "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
+        vec![json!({ "hash": "42", "workflow": "Pipeline", "gh_job": "tests", "shard": "tests 1/3", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
     );
-}
-
-#[test]
-fn given_a_lane_shard_job_when_its_stage_runs_then_each_task_names_the_shard_that_ran_it_beside_its_lane() {
-    // Given a workspace whose Nx stub runs app:typecheck
-    let w = crate::pipeline::Workspace::new("wf-flow-shard-");
-    w.write_checks_plan();
-    let db = w.path("rows.sqlite");
-
-    // When the stage runs in the second of two node-checks shards, a job that names itself the way the generated workflow's job env does
-    let r = w.wf(
-        &["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")],
-        &[
-            ("WF_CI_DB", db.clone()),
-            ("GITHUB_RUN_ID", "778".to_string()),
-            ("GITHUB_SHA", "abc1234".to_string()),
-            ("GITHUB_JOB", "node-checks".to_string()),
-            ("WF_CI_JOB_NAME", "node-checks 2/2".to_string()),
-            ("WF_NX_WHY", "1".to_string()),
-        ],
-    );
-
-    // Then the task's row keeps the lane as its GitHub job and names the shard as the API lists it
-    let rows = Connection::open(Path::new(&db))
-        .unwrap()
-        .query("SELECT GH_JOB, SHARD FROM CI_TASK WHERE TASK = 'app:typecheck'")
-        .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
-    assert_eq!(rows, vec![json!({ "gh_job": "node-checks", "shard": "node-checks 2/2" })]);
 }

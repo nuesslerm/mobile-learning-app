@@ -23,7 +23,7 @@ fn document() -> Vec<u8> {
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
+#[ignore = "against the deployed service: run by wf test deployed"]
 async fn given_the_deployed_service_when_health_is_requested_then_it_names_its_protocol_and_commit() {
     let response = client().get(format!("{}/health", super::base())).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -34,7 +34,7 @@ async fn given_the_deployed_service_when_health_is_requested_then_it_names_its_p
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
+#[ignore = "against the deployed service: run by wf test deployed"]
 async fn given_a_docx_when_uploaded_to_the_deployed_service_then_it_extracts_the_paragraph() {
     let file = Part::bytes(document()).file_name("test.docx").mime_str(DOCX).unwrap();
     let response = client().post(format!("{}/api/convert", super::base())).multipart(Form::new().part("file", file)).send().await.unwrap();
@@ -44,7 +44,7 @@ async fn given_a_docx_when_uploaded_to_the_deployed_service_then_it_extracts_the
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
+#[ignore = "against the deployed service: run by wf test deployed"]
 async fn given_multipart_without_a_file_when_submitted_to_the_deployed_service_then_it_returns_bad_request() {
     let response = client().post(format!("{}/api/convert", super::base()))
         .header("Content-Type", "multipart/form-data; boundary=probe")
@@ -53,7 +53,7 @@ async fn given_multipart_without_a_file_when_submitted_to_the_deployed_service_t
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
+#[ignore = "against the deployed service: run by wf test deployed"]
 async fn given_plain_text_when_uploaded_to_the_deployed_service_then_it_returns_unsupported_media_type() {
     let file = Part::text("plain text").file_name("test.txt").mime_str("text/plain").unwrap();
     let response = client().post(format!("{}/api/convert", super::base())).multipart(Form::new().part("file", file)).send().await.unwrap();

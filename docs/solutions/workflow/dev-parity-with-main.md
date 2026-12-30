@@ -31,8 +31,6 @@ tags: [git, main, dev, squash-merge, rebase, parity]
 3. Conflicts are expected because `main` is a squash of `dev`. If `main`'s tree equals the tree of some `dev` commit (loop `git rev-list origin/dev` comparing `git rev-parse <commit>^{tree}` with `git rev-parse origin/main^{tree}`), `main` has nothing unique and `git merge -s ours origin/main` is correct. Otherwise resolve by hand, and regenerate lockfiles and generated files with the repo's tooling.
 4. Run the gate and push `dev` with plain `git push`; only then start work.
 
-The pre-push gate (`wf check --pushed`) refuses a push to `dev` whose pushed commit lacks `origin/main`.
-
 ## Preserve dev history
 
 A rebase flattened a merge and replayed the squash from `main` on 7 Nov 2026, leaving 95 conflicted files. On `dev`, merge remote updates and push the existing history.

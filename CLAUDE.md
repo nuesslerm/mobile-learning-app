@@ -32,7 +32,7 @@ Search `wf --help` first. A wrapper script for env or flags is a smell; fix the 
 
 ## CI runs on GitHub-hosted runners
 
-Pushing to `dev` runs one workflow, `ci-compiled-graph.yml`, generated from the Nx task graph (`wf ci layout --emit`) on GitHub-hosted runners; every test lane replays through the Nx cache. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. It is the only CI workflow (plus `e2e-tests.yml` it calls and the CI dashboard ones): nothing builds an image, deploys or starts from a commit tag, and agent sessions cannot dispatch workflows. The run's shape: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
+Pushing to `dev` runs one workflow, `ci-compiled-graph.yml`, on GitHub-hosted runners: `wf ci plan jobs` starts jobs only for targets with no earlier pass on the same inputs. By hand: `wf run <package> [test|build|check]`, `--changed`, `--plan`. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. It is the only CI workflow (plus `e2e-tests.yml` it calls and the CI dashboard ones): nothing builds an image, deploys or starts from a commit tag, and agent sessions cannot dispatch workflows. The run's shape: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
 
 ## Commit by batch, never wait on CI
 

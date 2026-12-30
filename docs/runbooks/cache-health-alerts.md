@@ -9,8 +9,7 @@ tier: runbook
 Every cache operation of a CI run leaves one logfmt event (source `ci-cache`) and a few gauges on the Better Stack metrics source
 `vm-health-metrics` (`BETTERSTACK_METRICS_HOST` / `_TOKEN`, see `docs/runbooks/health-alerts.md` for the source). The report job
 runs `wf ci cache-health`, which reads the same events from the job logs and exits 1 on the problems below, so each rule here
-is the second line behind a red report job: it catches the runs the report job never saw (a cancelled run, a drift audit, the
-local pre-push gate) and the silence of a cache that stopped reporting. Cause and cure of each problem: `docs/solutions/ci/cache-layers.md`.
+is the second line behind a red report job: it catches the runs the report job never saw (a cancelled run, a drift audit) and the silence of a cache that stopped reporting. Cause and cure of each problem: `docs/solutions/ci/cache-layers.md`.
 
 If GitHub job logs are unavailable, `wf ci cache-health` uses the job ledgers already downloaded by the report job.
 It reports the available replay counts and still fails on recorded cache errors. A partial verdict without findings
@@ -27,7 +26,6 @@ All gauges have two labels, `scope` and `name`; a metric with one label carries 
 | `ci.cache.seeded` (kind, `checked` or `present`) | writes of the run looked up again after the run, and how many the store holds |
 | `ci.cache.step_seconds` (kind, verb) | seconds of a step; pnpm is `save` and `restore` |
 | `ci.nx.tasks` (stage, `ran` or `hit`) and `ci.nx.replay_ratio` (stage, all) | Nx tasks of a stage and the share replayed |
-| `ci.gate.seeded` (stage, all) | 1 when the pre-push gate's stage seeded the shared cache, 0 when it did not |
 | `ci.drift.tasks_drifted` (all, all) | tasks the drift audit found hashed differently |
 | `ci.vmstate.ok` (app, verb) and `ci.vmstate.age_seconds` (app, all) | 1 when the VM state backup (`backup`) or its verification (`verify`) of the app passed, 0 when it failed; the age of the app's latest backup (`wf vm state`, nightly) |
 
@@ -58,7 +56,7 @@ the rules of `health-alerts.md`.
 - Group by: `scope` (the stage)
 - Aggregate: min per 1 hour
 - Fire when: value < 0.2 on two consecutive hours that had a sample (a stage with no sample is not a breach)
-- Message: `{{scope}} replayed under 20 percent of its tasks: the pre-push gate's entries are not the ones CI looks for`
+- Message: `{{scope}} replayed under 20 percent of its tasks: the entries earlier runs wrote are not the ones CI looks for`
 
 ### 4. pnpm save over 60 seconds
 

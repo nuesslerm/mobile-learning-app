@@ -209,7 +209,7 @@ mod tests {
             source: "gh-log-group".into(), started_ms: None, ended_ms: None, duration_ms: 5, outcome: None,
         };
         let sample = CiSample {
-            run_id: "new".into(), job: "rust-flow 1/29".into(), t: NEWEST, cpu: 91.0, mem_used_mb: 1024.0, mem_total_mb: Some(16_000.0), iowait_pct: None, load1: None, swap_used_mb: None,
+            run_id: "new".into(), job: "tests 1/29".into(), t: NEWEST, cpu: 91.0, mem_used_mb: 1024.0, mem_total_mb: Some(16_000.0), iowait_pct: None, load1: None, swap_used_mb: None,
             psi_cpu: Some(25.0), psi_mem: None, psi_io: None, procs_running: None, read_kb: None, write_kb: None,
         };
         ledger_store::with_store(&work.path, async |store| {
@@ -263,13 +263,13 @@ mod tests {
         // Given a stored sampler reading
         let work = Working::detached().unwrap();
         let sample = CiSample {
-            run_id: "9".into(), job: "rust-flow 2/29".into(), t: 5, cpu: 12.5, mem_used_mb: 100.0, mem_total_mb: None, iowait_pct: None, load1: None, swap_used_mb: None, psi_cpu: None,
+            run_id: "9".into(), job: "tests 2/29".into(), t: 5, cpu: 12.5, mem_used_mb: 100.0, mem_total_mb: None, iowait_pct: None, load1: None, swap_used_mb: None, psi_cpu: None,
             psi_mem: None, psi_io: None, procs_running: None, read_kb: None, write_kb: None,
         };
         ledger_store::with_store(&work.path, async |store| store.record_samples(&[sample]).await).unwrap();
         // When a caller selects from runner_samples
         let rows = rows_in(&work, "SELECT run_id, job, cpu FROM runner_samples").unwrap();
         // Then the reading comes back
-        assert_eq!(rows, [json!({"run_id": "9", "job": "rust-flow 2/29", "cpu": 12.5})]);
+        assert_eq!(rows, [json!({"run_id": "9", "job": "tests 2/29", "cpu": 12.5})]);
     }
 }

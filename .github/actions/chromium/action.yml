@@ -1,0 +1,41 @@
+name: Chromium
+description: >-
+  Chromium and its system packages for Playwright. `start` restores them from the cache and installs them in the background, beside the job's other
+  preparation (it needs the checkout alone); `join`, after pnpm install, waits for that, installs what was not cached and checks that the browser starts.
+inputs:
+  mode:
+    description: start or join
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/playwright-cache
+      id: cache
+      if: ${{ inputs.mode == 'start' }}
+      with:
+        mode: restore
+    - name: Install the restored packages in the background
+      if: ${{ inputs.mode == 'start' && steps.cache.outputs.install-mode == 'restore' }}
+      shell: bash
+      run: |
+        # shellcheck disable=SC2016
+        printf '%s\n' 'bash .github/actions/chromium/install.sh restore > "$RUNNER_TEMP/chromium.log" 2>&1' 'echo $? > "$RUNNER_TEMP/chromium.rc"' > "$RUNNER_TEMP/chromium-run.sh"
+        # the runner kills what still carries the step's tracking id when the step ends
+        env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/chromium-run.sh" > /dev/null 2>&1 &
+    - name: Chromium starts
+      if: ${{ inputs.mode == 'join' }}
+      shell: bash
+      run: |
+        if [ -f "$RUNNER_TEMP/chromium-run.sh" ]; then
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          waits_until "the Chromium packages are installed" --within 5m -- test -f "$RUNNER_TEMP/chromium.rc"
+          cat "$RUNNER_TEMP/chromium.log"
+          [ "$(cat "$RUNNER_TEMP/chromium.rc")" = 0 ] || { echo "::error::the Chromium packages did not install"; exit 1; }
+        else
+          bash .github/actions/chromium/install.sh seed
+        fi
+        bash .github/actions/chromium/install.sh check
+    - uses: ./.github/actions/playwright-cache
+      if: ${{ inputs.mode == 'join' }}
+      with:
+        mode: save

@@ -55,8 +55,8 @@ Example (the `wf ci plan` slice of the layer migration, as proposed; the names a
 
 ```
 clis/pipeline/src/                  (proposed; first slice of the layer migration)
-├─ domain/lanes/            (new) Task · Lane · Shard · pack() · LaneError
-├─ application/lanes/       (new) PlanShards · ShardPlan · PlanShardsHandler
+├─ domain/jobs/            (new) Task · Job · Shard · pack() · JobError
+├─ application/jobs/       (new) PlanShards · ShardPlan · PlanShardsHandler
 ├─ application/ports/       (new) TaskGraph · CostStore · Clock
 ├─ api/ci_plan/             (moved from infrastructure/ci_plan.rs: argv parsing, the JSON line) CiPlanVerb · JsonLinePresenter
 ├─ infrastructure/ci_plan/  (moved from infrastructure/{ci_plan,shard_weights}.rs: the nx and database reads) NxTaskGraph · SqliteCostStore · CostRowMapper
@@ -203,7 +203,7 @@ Its folder tree, Rust layers and `ts/` side: [`clean-architecture.md`](clean-arc
 | Rust folder layout | ls-lint, `.ls-lint.yml` | `pnpm run arch:services` | same | no |
 | Rust `core` cannot use `rs`, axum, reqwest | Cargo | any build | compile | yes |
 | Rust `core` names no I/O crate and builds tokio without `fs`, `net`, `process`, `signal`, `io-util` (the workspace tokio carries none either) | manifests read by `clis/pipeline-architecture/src/infrastructure/core_purity.rs`, the `backend-core-io-violations` budget | `wf check --budget` | every commit | yes, with the budget in `wf check --staged` |
-| Package-feature layers | dependency-cruiser, `frontend/feature-kit/depcruise.presets.cts` | each package's `lint` | no (gap below) | yes, typecheck-lint-unit-tests (`clis/pipeline/src/infrastructure/test_plan.rs:19`) |
+| Package-feature layers | dependency-cruiser, `frontend/feature-kit/depcruise.presets.cts` | each package's `lint` | no (gap below) | yes, the package's `lint` target |
 | What may live in a ring (`ringContent`): Rust rings name no I/O crate, SeaORM stays in `infrastructure`, store crates are used through `domain` and `application`; TypeScript `.tsx` and I/O libraries by ring | ast-grep `backend/arch-rules/{domain,application}-uses-no-io-crate.yml`, `entities-and-migrations-live-in-infrastructure.yml`, `store-infrastructure-stays-inside-its-crate.yml`; dependency-cruiser rules `tsx-only-in-ui-routes-di-testing` and `io-library-only-in-data`; `wf check --layout` pass `content` | `pnpm run arch:services`; each package's `lint`; `wf check --layout` | when a matching file is staged (the rule, the manifest and the rule tests are in the `service-architecture` glob and in the `archRules` Nx inputs) | no |
 | in-app feature layers and the shell | dependency-cruiser presets, `frontend/mla-tamagui/.dependency-cruiser.cts` | `pnpm --filter mla-tamagui run lint` | `wf check --staged` | yes |
 | No `vi.mock` in flow tests | oxlint, `frontend/.oxlintrc.json:125-135` | the package's `lint` | where that lint runs | yes |
@@ -271,7 +271,7 @@ Scoped runs: TypeScript `vitest run <package>/<ring>/` (`test:unit:<ring>`); Rus
 
 A ring needs only the tests that fail when its own behavior breaks; a rule already covered by an inner ring's test is not tested again outside it.
 
-| Ring | Package types | Smallest set | Runs at pre-commit when | Runs at pre-push and in CI |
+| Ring | Package types | Smallest set | Runs at pre-commit when | Runs in CI |
 | --- | --- | --- | --- | --- |
 | domain | TypeScript feature, Rust core | one unit test per rule and edge case (`#[cfg(test)]` beside a Rust function) | a `domain/` file changed (Rust: `cargo test --lib -- domain::` of that crate) | always for the package |
 | application | Rust core | one use-case test per behavior over the package's port fakes | an `application/` file changed: `cargo test --lib -- application::` of that crate | with the crate's tests when `application/` or `domain/` changed |
@@ -288,9 +288,9 @@ A ring needs only the tests that fail when its own behavior breaks; a rule alrea
 | infrastructure | Rust | one contract test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
 | api | Rust service | one `oneshot` flow per route over core fakes | arch rules only | with the crate's tests when `api/` or the core changed |
 
-The Rust `infrastructure`, `api` and `bin` rings run no tests at pre-commit: the staged gate runs the architecture rules (ast-grep, ls-lint) and the budget scan, plus `cargo test --lib` filtered to the `domain::` and `application::` rings of each crate with a staged file in them (`rust_ring_gate`); `wf test run --lane` runs each crate's tests at push through the Nx graph. A pipeline flow test fails when a ring of these package types has no row in this table.
+The Rust `infrastructure`, `api` and `bin` rings run no tests at pre-commit: the staged gate runs the architecture rules (ast-grep, ls-lint) and the budget scan, plus `cargo test --lib` filtered to the `domain::` and `application::` rings of each crate with a staged file in them (`rust_ring_gate`); CI runs each crate's tests at push. A pipeline flow test fails when a ring of these package types has no row in this table.
 
-At pre-commit a change runs lint and unit tests of the layer it touched, plus the contract tests (`data`, `adapters`) of the layers that import it. The other layers that import it run at pre-push and in CI, so a domain edit does not rerun every consumer on each commit. The typecheck stays package-wide, so a type break in a consumer still fails the commit.
+At pre-commit a change runs lint and unit tests of the layer it touched, plus the contract tests (`data`, `adapters`) of the layers that import it. The other layers that import it run in CI, so a domain edit does not rerun every consumer on each commit. The typecheck stays package-wide, so a type break in a consumer still fails the commit.
 
 - A unit test never mounts a route, starts a server or binary, or spawns a process.
 - A flow test boots the real composition root; its only injection is at ports. Frontend: `overrides: { '<key>': Partial<Ports> }` read by the composition root. Rust: the assembly function `main` calls, with core fakes and config passed as a struct. wf: each crate's flow tests spawn its thin binary through argv (the crate-split decision D1; the in-process `run(argv, world, io)` of the older spec is dropped), with the outside world doubled by `wf-testkit` and by the doubles of the crate that owns the port. Target for small tools: the entry function with fake adapter parameters.
@@ -299,7 +299,7 @@ At pre-commit a change runs lint and unit tests of the layer it touched, plus th
 
 ### Which ring change triggers which check (TypeScript features)
 
-Nx targets of an in-app feature are scoped by ring, so a change reruns only the checks that can see it. Each ring-scoped target carries a `ring:<name>` tag beside its lane tags (`on:node`, `run:checks` or `run:flow`); a lane is the set of `on:*` and `run:*` tags only, so the ring tag never changes a lane. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says and what `wf check --layout` enforces (`triggers` and `flowPlacement` passes).
+Nx targets of an in-app feature are scoped by ring, so a change reruns only the checks that can see it. Each ring-scoped target carries a `ring:<name>` tag; tags only filter and report, so they never decide where a target runs. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says and what `wf check --layout` enforces (`triggers` and `flowPlacement` passes).
 
 | Change in | lint | unit (`test:unit:<ring>`) | flow (`test:flow:<ring>`) | e2e (browser, Android, iOS) | typecheck |
 | --- | --- | --- | --- | --- | --- |
@@ -313,9 +313,9 @@ Nx targets of an in-app feature are scoped by ring, so a change reruns only the 
 
 What each unit target reads: `domain` reads domain; `data` reads data, domain, testing; `state` reads state, domain; `ui` reads ui, state, domain; `di` reads di, data, state, domain; `routes` reads routes, ui, di. A flow target reads outer rings only (ui, di, routes, and the doubles in `testing/`), never domain, data or state. The e2e targets read the feature through the named input `outerRings`, which each feature project defines as its production files minus its inner rings. Every target keeps `^production`, `^outerRings` or `^native` for dependency packages, so a library change still triggers it. `check:imports` reads every ring, and the typecheck (the app's `tsc`, a package feature's own) stays unsplit because types cross rings.
 
-A `*.flow.test.*` file in an inner ring is a `flowPlacement` finding. Put rendering flows under `ui/` and keep pure tests under their own ring with the `*.test.*` suffix. Nx infers feature flow targets from the architecture manifest and test paths. It names each target `test:flow:<ring>[:<subfeature>][:<capability>]` and adds `ring:`, `package:`, and `language:typescript` tags alongside the lane tags. A feature with its own Vitest flow config gets one target per skin package in `devDependencies`, with the skin as the final target segment. Each file has one module owner per skin and the target declares its own report output. The checks reject hand-authored feature flow targets.
+A `*.flow.test.*` file in an inner ring is a `flowPlacement` finding. Put rendering flows under `ui/` and keep pure tests under their own ring with the `*.test.*` suffix. Nx infers feature flow targets from the architecture manifest and test paths. It names each target `test:flow:<ring>[:<subfeature>][:<capability>]` and adds `ring:`, `package:`, and `language:typescript` tags. A feature with its own Vitest flow config gets one target per skin package in `devDependencies`, with the skin as the final target segment. Each file has one module owner per skin and the target declares its own report output. The checks reject hand-authored feature flow targets.
 
-App-level flows live in `tests/flow/<layer>/<capability>/`. The app runs every root flow on Tamagui. For each other skin, Nx reads the skin package's public exports and uses Vitest's dependency selector to find the affected app and feature flows. Every selected file belongs to one target per skin. The pinned lane plan uses those target IDs directly.
+App-level flows live in `tests/flow/<layer>/<capability>/`. The app runs every root flow on Tamagui. For each other skin, Nx reads the skin package's public exports and uses Vitest's dependency selector to find the affected app and feature flows. Every selected file belongs to one target per skin. The CI plan uses those target IDs directly.
 
 ## Which rings still lack their tests, and the check that holds the line
 

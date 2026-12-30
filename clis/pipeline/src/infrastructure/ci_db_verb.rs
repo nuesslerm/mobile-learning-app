@@ -71,11 +71,11 @@ const FRAME_POINTS: u64 = 90;
 /// The newest points of each frame metric the dashboard charts: the hosted Android run and the local iOS recording, as the dashboard names them.
 fn dashboard_frames(path: &std::path::Path) -> Result<Vec<Value>, String> {
     use wf_bucket::frame_history::{self, FrameQuery};
-    let lane = |source: &str, platform: &str, metrics: &[&str]| FrameQuery {
+    let of = |source: &str, platform: &str, metrics: &[&str]| FrameQuery {
         source: Some(source.into()), platform: Some(platform.into()), metrics: metrics.iter().map(|m| m.to_string()).collect(), per_series: FRAME_POINTS, ..FrameQuery::default()
     };
-    let mut points = frame_history::trend(&[path], &lane("ci", "android", &["android.frames", "android.jankyPct", "android.frameP95Ms", "android.frameP99Ms"]))?;
-    points.extend(frame_history::trend(&[path], &lane("local", "ios", &["ios.capturedFrames", "ios.captureGapP95Ms"]))?.into_iter().filter(|p| p.metric.samples.len() >= 3));
+    let mut points = frame_history::trend(&[path], &of("ci", "android", &["android.frames", "android.jankyPct", "android.frameP95Ms", "android.frameP99Ms"]))?;
+    points.extend(frame_history::trend(&[path], &of("local", "ios", &["ios.capturedFrames", "ios.captureGapP95Ms"]))?.into_iter().filter(|p| p.metric.samples.len() >= 3));
     points.retain(|p| !p.run.journey.is_empty());
     points.sort_by(|a, b| (b.run.recorded_at, &b.run.id).cmp(&(a.run.recorded_at, &a.run.id)));
     let mut kept = std::collections::HashMap::new();
@@ -88,7 +88,7 @@ fn dashboard_frames(path: &std::path::Path) -> Result<Vec<Value>, String> {
     Ok(points.into_iter().map(|p| json!({
         "recordedAt": frame_history::iso(p.run.recorded_at).replace('Z', ".000Z"),
         "runId": Some(p.run.ci_run_id.as_str()).filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())),
-        "lane": if p.run.source == "ci" { "android" } else { "ios-simulator" },
+        "platform": if p.run.source == "ci" { "android" } else { "ios-simulator" },
         "journey": p.run.journey, "journeyVersion": p.run.journey_version,
         "metric": p.metric.name, "value": p.metric.median, "sampleCount": p.metric.samples.len(),
     })).collect())

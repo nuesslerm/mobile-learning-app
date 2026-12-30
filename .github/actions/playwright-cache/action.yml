@@ -6,9 +6,6 @@ inputs:
   mode:
     description: restore or save
     required: true
-  save:
-    description: Whether this job may save (one shard per key does, the others only restore)
-    default: "true"
 outputs:
   install-mode:
     description: Use the restored archive or seed a cold runner
@@ -23,7 +20,9 @@ runs:
       run: |
         # no ImageVersion (a container job): no key, so debs built for one image are never restored onto another
         [ -n "${ImageVersion:-}" ] || exit 0
-        version=$(pnpm --filter @lib/browser-client exec playwright --version | tr -c '0-9a-z.\n' '_')
+        # from the lockfile, so the restore can run before pnpm install
+        version=$(sed -n 's/^  playwright@\([0-9][0-9.]*\):$/\1/p' pnpm-lock.yaml | sort -u)
+        [ "$(wc -w <<<"$version")" = 1 ] || { echo "::error::pnpm-lock.yaml names no single Playwright version: $version"; exit 1; }
         echo "key=playwright-$version-$ImageVersion-$(uname -m)-v2" >> "$GITHUB_OUTPUT"
     - name: Look up the exact Playwright archive
       id: lookup
@@ -63,7 +62,7 @@ runs:
         paths: ~/.cache/ms-playwright ~/playwright-debs
     - name: Prepare the save
       id: prep
-      if: ${{ inputs.mode == 'save' && inputs.save == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
+      if: ${{ inputs.mode == 'save' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
       shell: bash
       run: |
         f="$RUNNER_TEMP/playwright-cache.env"

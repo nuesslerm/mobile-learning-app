@@ -61,7 +61,7 @@ mod tests {
     use super::*;
 
     fn target(package: &str, dir: &str, name: &str, kind: Kind, files: &[u32]) -> Target {
-        Target { id: format!("{package}:{name}"), package: package.into(), dir: dir.into(), kind, files: files.to_vec(), packages: vec![], runtime: vec![], hash: String::new(), saved: false }
+        Target { id: format!("{package}:{name}"), deployment: None, package: package.into(), dir: dir.into(), kind, files: files.to_vec(), packages: vec![], runtime: vec![], hash: String::new(), suite: None, machine: "linux".into(), tools: BTreeSet::new(), after: None, alone: false, saved: false }
     }
 
     fn graph() -> Graph {

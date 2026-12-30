@@ -32,12 +32,14 @@
         ]
       },
       "test:unit": {
+        "metadata": { "suite": null },
         "inputs": [
           "withoutDeployFiles",
           "^production"
         ]
       },
       "test:flow": {
+        "metadata": { "tools": ["playwright"] },
         "inputs": [
           "cargoFlow",
           "^rustProduction",

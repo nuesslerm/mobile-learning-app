@@ -273,7 +273,7 @@ impl WorkflowStep<'_> {
         }
         let Some((line, value)) = self.field("run") else { return false };
         let depth = indent(self.lines[0]) + 2;
-        let builds = |line: &str| cargo.is_match(line) || line.contains("cargo-build-") || line.contains("wf test run --lane ")
+        let builds = |line: &str| cargo.is_match(line) || line.contains("cargo-build-") || line.contains("wf ci run ")
             || line.contains("wf test backends up ") && !line.split_whitespace().any(|arg| arg.trim_end_matches(['"', '\'']) == "--no-build");
         builds(value) || self.lines[line + 1..].iter().take_while(|line| !significant(line) || indent(line) > depth)
             .any(|line| significant(line) && builds(line))

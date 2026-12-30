@@ -1,5 +1,7 @@
 //! Static checks of the resolved Nx targets used by the local gate and CI.
 use serde_json::{json, Map, Value};
+use crate::infrastructure::verify::{owning_dir, Package};
+use std::collections::HashSet;
 use std::path::Path;
 use std::process::Command;
 
@@ -26,8 +28,14 @@ fn graph(root: &Path) -> Result<Value, String> {
     read(file.path())
 }
 
+/// A file that decides which projects exist, how they depend on each other, or what a task hashes.
+fn shapes_the_nx_graph(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    matches!(file, "nx.json" | ".nxignore" | ".gitignore" | "tsconfig.base.json") || file.starts_with("tooling/nx/") || (file.starts_with("e2e/") && file.ends_with(".lua")) || matches!(name, "package.json" | "project.json" | "Cargo.toml")
+}
+
 pub(crate) fn relevant(file: &str) -> bool {
-    crate::infrastructure::test_plan::shapes_the_nx_graph(file) || matches!(file, EXCEPTIONS | "pnpm-workspace.yaml")
+    shapes_the_nx_graph(file) || matches!(file, EXCEPTIONS | "pnpm-workspace.yaml")
         || file.rsplit('/').next().is_some_and(|name| name.starts_with(".oxlintrc"))
 }
 
@@ -159,12 +167,63 @@ fn audit(graph: &Value, defaults: &Value, exceptions: &Value, packages: &[crate:
     Ok(json!({ "ok": findings.is_empty(), "projects": nodes.len(), "tasks": checked, "findings": findings }))
 }
 
+/// Whether a package opts in to a project per crate (`"nx": {"cargoCrates": true}`): Nx then keys its suites on the crates it builds and runs.
+fn opts_in_to_crate_projects(root: &Path, dir: &str) -> bool {
+    let manifest = std::fs::read_to_string(root.join(dir).join("package.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    manifest.is_some_and(|m| m["nx"]["cargoCrates"] == json!(true))
+}
+
+/// `a/b/../c` as `a/c`: path dependencies climb out of their crate.
+fn normalize(path: &Path) -> std::path::PathBuf {
+    let mut out = std::path::PathBuf::new();
+    for c in path.components() {
+        match c {
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// The Nx projects that must lint Rust: one per crate of the cargo workspaces, unless a package that wraps the crate lints it itself.
+fn cargo_lint_projects(root: &Path, packages: &[Package]) -> Result<Vec<String>, String> {
+    let package_dirs: Vec<&str> = packages.iter().map(|package| package.dir.as_str()).collect();
+    let opted_in: HashSet<&str> = package_dirs.iter().copied().filter(|dir| opts_in_to_crate_projects(root, dir)).collect();
+    Ok(crates(root)?.into_iter().filter_map(|(name, dir)| {
+        let owner = owning_dir(&format!("{dir}/Cargo.toml"), &package_dirs);
+        (owner.is_empty() || opted_in.contains(owner)).then(|| format!("crate-{name}"))
+    }).collect())
+}
+
+/// The name and directory of every crate of the repo's cargo workspaces.
+fn crates(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let listed = waits::output(Command::new("git").args(["ls-files", "*Cargo.toml"]).current_dir(root), std::time::Duration::from_secs(300)).map_err(|e| format!("git ls-files: {e}"))?;
+    let read = |file: &str| -> Result<toml::Table, String> { std::fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?.parse().map_err(|e| format!("{file}: {e}")) };
+    let mut out = Vec::new();
+    for manifest in String::from_utf8_lossy(&listed.stdout).lines().filter(|m| !m.starts_with("references/")) {
+        let table = read(manifest)?;
+        let Some(workspace) = table.get("workspace") else { continue };
+        let home = Path::new(manifest).parent().unwrap_or(Path::new(""));
+        let members = workspace.get("members").and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(|member| home.join(member));
+        for dir in table.contains_key("package").then(|| home.to_path_buf()).into_iter().chain(members) {
+            let dir = normalize(&dir).to_string_lossy().to_string();
+            let member = read(&format!("{dir}/Cargo.toml"))?;
+            let name = member.get("package").and_then(|p| p.get("name")).and_then(toml::Value::as_str).ok_or_else(|| format!("{dir}/Cargo.toml has no package name"))?;
+            out.push((name.to_string(), dir));
+        }
+    }
+    Ok(out)
+}
+
 pub(crate) fn run(root: &Path) -> i32 {
     let report = (|| {
         let defaults = read(&root.join("nx.json"))?;
         let exceptions = read(&root.join(EXCEPTIONS))?;
         let packages = crate::infrastructure::verify::workspace_packages(root)?;
-        let cargo_projects = crate::infrastructure::test_plan::cargo_lint_projects(root, &packages)?;
+        let cargo_projects = cargo_lint_projects(root, &packages)?;
         audit(&graph(root)?, &defaults["namedInputs"], &exceptions, &packages, &cargo_projects)
     })().unwrap_or_else(|error: String| json!({ "ok": false, "findings": [error] }));
     println!("{report}");

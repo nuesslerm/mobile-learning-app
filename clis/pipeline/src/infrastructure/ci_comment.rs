@@ -219,11 +219,11 @@ pub(crate) fn list_jobs_of(env: &Env, run: &str) -> Result<Vec<Value>, String> {
             // a matrix job that was skipped before it expanded keeps its template as its name
             let name = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services"));
             if let Some(name) = name {
-                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem, or the lane a whole-name expression falls back to
-                let lane = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
-                let unexpanded = lane.is_some() || name.contains("${{");
-                let name = match (lane, name.split_once("${{")) {
-                    (Some(lane), _) => lane,
+                // a name that still holds its template never expanded: the job did not run, the part before the template is its stem, or the word a whole-name expression falls back to
+                let fallback = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
+                let unexpanded = fallback.is_some() || name.contains("${{");
+                let name = match (fallback, name.split_once("${{")) {
+                    (Some(fallback), _) => fallback,
                     (None, Some((stem, _))) => stem.trim().to_string(),
                     (None, None) => name,
                 };
@@ -1045,7 +1045,7 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     };
     out.push_str(&crate::ci_skeleton::summary_table(&mut held, CACHE, prev(&|l| &l.cache), &cache, "**Whole run:**", wait("the first finished job", "no job reported a cache")));
     let finished: Vec<(String, String)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), l.as_ref().ok()?.clone()))).collect();
-    let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess(&finished, crate::infrastructure::ci_cache_health::seeded(env)));
+    let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess(&finished));
     out.push_str(&crate::ci_skeleton::blocks(&mut held, CACHE_HEALTH, prev(&|l| &l.health), &health, wait("the first finished job log", "no job log held a cache event")));
     let mut cache_problems = crate::infrastructure::ci_cache_misses::problems_in_logs(&finished);
     if let Some(Ok(found)) = &database {
@@ -1433,13 +1433,12 @@ pub fn run(args: &[String]) -> Option<i32> {
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),
+        "run" => return crate::infrastructure::ci_run::run(rest),
         "tidy" => return crate::infrastructure::ci_tidy::run(rest),
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
         "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
-        "generate" => return crate::infrastructure::ci_emit::run(verb, rest),
-        "layout" => return crate::infrastructure::ci_nx_layout::run(verb, rest),
         _ => {}
     }
     if verb != "comment" {

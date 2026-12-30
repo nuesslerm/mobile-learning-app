@@ -109,7 +109,8 @@ function flowTarget(project: string, target: string, owner: Owner, runtime: Flow
       command: `FLOW_SKIN=${skin} WF_FLOW_TEST_PATHS=${quote(JSON.stringify(files))} WF_TEST_OUTPUT_DIR="$PWD/${relative(runtime.root, report)}" vitest run --config vitest.flow.config.ts --configLoader runner`,
     },
     metadata: {
-      tags: ['on:node', 'run:flow', `ring:${owner.layer}`, `package:${project}`, 'language:typescript', `skin:${skin}`],
+      suite: 'flow',
+      tags: [`ring:${owner.layer}`, `package:${project}`, 'language:typescript', `skin:${skin}`],
       flowFiles: owner.files,
     },
   };

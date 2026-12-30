@@ -5,6 +5,9 @@ edition = "2021"
 publish = false
 description = "Orca mapping crate for the phone's agent sessions: agentSession.*, agent.launch*, nativeChat.* over rca's agent.threads, agent.queue, agent.requests and agent.lifecycle methods, behind the AgentApi port of orca-core"
 
+[package.metadata.unit]
+tools = ["references"]
+
 [lib]
 doctest = false
 

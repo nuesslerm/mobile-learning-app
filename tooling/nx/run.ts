@@ -37,13 +37,13 @@ for (const [target, pairs] of byTarget) {
   for (const key of ['tasks', 'dependencies', 'continuousDependencies'] as const) Object.assign(taskGraph[key], part[key]);
   taskGraph.roots = [...new Set([...taskGraph.roots, ...part.roots])];
 }
-const nxArgs = { targets: [...byTarget.keys()], parallel, outputStyle: 'stream' };
+const nxArgs = { targets: [...byTarget.keys()], parallel, outputStyle: 'stream', specifiedOutputStyle: 'stream' };
 const { taskResults, completed }: { taskResults: Record<string, Result>; completed: boolean } = await runTasksForCommand(
   { taskGraph, initiatingTaskIds: targets }, graph, { nxJson }, nxArgs, overrides, null, {}, { excludeTaskDependencies: false, loadDotEnvFiles: true },
 );
 const passed = ['success', 'local-cache', 'remote-cache', 'local-cache-kept-existing'];
 const rows = Object.entries(taskResults).map(([id, { status, task }]) => ({
-  id, hash: task.hash, outcome: status === 'success' || status === 'failure' ? 'ran' : status === 'skipped' ? 'skipped' : 'replayed', passed: passed.includes(status), ms: Math.max(0, (task.endTime ?? 0) - (task.startTime ?? 0)),
+  id, hash: task.hash, startedMs: task.startTime ?? 0, endedMs: task.endTime ?? 0, outcome: status === 'success' || status === 'failure' ? 'ran' : status === 'skipped' ? 'skipped' : 'replayed', passed: passed.includes(status), ms: Math.max(0, (task.endTime ?? 0) - (task.startTime ?? 0)),
 }));
 writeFileSync(results, JSON.stringify(rows));
 process.exit(completed && rows.every((row) => row.passed) ? 0 : 1);

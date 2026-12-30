@@ -1,4 +1,4 @@
-//! `wf ci db runners --out <dir> [--runs N]`: the CI Observatory's Runners page files (`wf_bucket::runners_export`), with each lane's target and ceiling as
+//! `wf ci db runners --out <dir> [--runs N]`: the CI Observatory's Runners page files (`wf_bucket::runners_export`), with each group's target and ceiling as
 //! `wf ci observatory` judges them, the levels `wf ci resources` stored idle and saturated seconds with, and each run's commit subject from this checkout,
 //! else from the GitHub API (`GITHUB_TOKEN`), else empty.
 use crate::infrastructure::ci_comment::Env;
@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use wf_bucket::runners_page::{LaneLimit, Thresholds};
+use wf_bucket::runners_page::{GroupLimit, Thresholds};
 
 pub const DEFAULT_RUNS: usize = 20;
 const GIT_DEADLINE: Duration = Duration::from_secs(10);
@@ -67,9 +67,9 @@ fn from_git(sha: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|s| !s.is_empty())
 }
 
-fn limit_of(lane: &str) -> LaneLimit {
-    let (target_s, ceiling_s) = ci_observatory::lane_budget(lane);
-    LaneLimit { target_s, ceiling_s }
+fn limit_of(group: &str) -> GroupLimit {
+    let (target_s, ceiling_s) = ci_observatory::group_budget(group);
+    GroupLimit { target_s, ceiling_s }
 }
 
 pub(crate) const THRESHOLDS: Thresholds = Thresholds { idle_cpu_pct: ci_resources::IDLE_CPU, saturated_cpu_pct: ci_resources::SATURATED_CPU, saturated_psi_pct: ci_resources::SATURATED_PSI, sample_s: ci_resources::SAMPLE_S };

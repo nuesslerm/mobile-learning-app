@@ -6489,6 +6489,15 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - Decision: Light/Dark in Figma becomes one variable collection with two modes and a colour variable for each pair of a skin (11 or 12 a skin), bound by a compact script; no second set of variants and no full redraw.
 - Not done: the variables are not in the file yet, and their names are not decided (the skin theme's named colours are the candidate; the capture does not record them).
 
+### 2026-12-30 — CI jobs are packed from measured times, and the workflow is written by hand (#131)
+
+- `wf ci plan jobs` hashes every target, leaves out the saved ones and packs the rest into jobs of about five minutes, at most 40; `wf ci run --job` runs one. The jobs per lane, the shard weights, the pinned costs, the generated YAML and the step templates are gone. Browser tests wait only for the web export, the Android ones only for the EAS update; everything else starts after planning.
+- On the Mac: planning the whole repo took 11.9 s and gave 35 jobs for a commit that changes every target's definition. A job of five small targets took 10.5 s, and 6.6 s when all five replayed (n=1 each). The price of an unmeasured target is a 30 s guess.
+- Deleted because nothing used them any more: `wf ci generate`, `wf ci layout --emit`, `wf ci plan setup|needs|shard-weights|tags`, `wf check --pushed` and `--ci-graph`, `wf test run --lane`, and the contract tests that copied the repo. The deployed services are checked with `wf test deployed`.
+- Found on the way: clippy of the chat agent's 23 crates was in no lane, so CI had never run it. A target now runs because it exists, not because a lane lists its tag.
+- Open: the hosted times. The first run after this change reruns everything, so only the second one shows what a normal push costs.
+- The first hosted run (52691373114, everything reruns, n=1): setup 339 s, of which 232 s built seven binaries when CI uses `wf` alone and 31 s planned; 29 test jobs from 344 s, the slowest 423 s with 56 to 104 s of preparation; the web export ended at 615 s and the EAS update at 639 s, and only then did the browser and Android jobs start their 128 to 177 s of preparation. So the builds now start beside setup, the browser and Android jobs prepare while they build, setup builds `wf` alone, Chromium installs beside `pnpm install`, and the lockfile policy check (10 s) runs once a run instead of once a job.
+
 ### 2026-12-30 — Library paints follow Light and Dark variables, bound in place instead of redrawn (#137)
 
 - Names: the showcase gained an item `colors` that shows every named colour of the skin theme as a swatch (58 in each skin). A pair of a dark and a light colour takes the name of the swatch that shows it; a pair no swatch shows is `unnamed/<dark>_<light>`. Result, all four skins: 59 or 60 pairs a skin, 1 or 2 of them unnamed (the 14 % status tint in every skin, and `#101012` at 82 % in the App skin).

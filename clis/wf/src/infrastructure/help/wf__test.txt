@@ -1,8 +1,6 @@
-Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]
+Usage: wf test [options] <run|deployed|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]
 
-The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
-`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
-`wf test run --lane deployment-verification` prepares cached probe executables and checks deployed services and their expected revisions on a manual run.
+The browser and device tests are Lua scripts in e2e/<name>.lua. To test a package, use `wf run <package> test`.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
@@ -26,17 +24,6 @@ Actions:
                          for 95% exact agreement. --capture <png> replaces --device and --expect for a recorded frame.
   run --performance [--db <file>] [--profile <name>] [--send] [--merge <file> | --catalog | --report <html> | --prune [--keep-days <n>] [--keep-runs <n>] | --serve [--host <addr>] [--port <n>] | --check-screens]
                          Measure Orca and T3 integration workloads, or import CI history.
-  run --lane <lane> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
-                         run a graph lane. Without --plan, plan HEAD~1..HEAD from the current Nx graph. Use a plan from
-                         `wf ci plan tests --lanes` for local execution or a setup plan for an exact shard. --count reads
-                         a pinned deal or sizes the local plan from pinned weights. --probe reports browser or device replays.
-                         Nx replays tasks with matching inputs and runs the rest. Package lanes group exact targets by project set,
-                         with --parallel defaulting to 4. Integration and CLI e2e tasks run one at a time. The lane attempts every
-                         batch and prints {ok, lane, kinds:[{kind, target, projects, verdict, durationS}], expectedRevisions}.
-                         Nx restores or prepares the deployment probe executables. The lane runs them against the live service on every invocation and passes WF_EXPECTED_REVISIONS by service name.
-                         Browser and device lanes print {ok, lane, ran, cached, units, warms}. --probe prints which tests would run
-                         and why. --fresh or test flags after -- give browser and device tests a nonce while keeping Nx and the shared
-                         build cache enabled. --shard <i>/<n> selects the i-th part of the pinned assignment and verifies its count.
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
@@ -62,6 +49,10 @@ Actions:
                          --logpoint file:line[:condition], which is browser only: an Android run refuses it);
                          WF_TEST_PUBLISH=1 publishes each run as a bundle. Prints one line per run and then the summary;
                          exit 0 only when every run passed.
+  deployed [<package>...] [--sha S]
+                         build the tests that look at what is deployed (a saved build is replayed) and run them against the live
+                         services, every time. Each is told in WF_EXPECTED_REVISIONS which commit its service should run. By hand
+                         only: hosted CI cannot reach the services.
   prepare --web [--force]
                          build the web export the browser e2e tests run against, from the tree as it is: `pnpm exec nx run
                          mla-tamagui:export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks

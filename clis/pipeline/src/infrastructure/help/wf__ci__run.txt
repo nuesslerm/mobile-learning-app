@@ -1,0 +1,19 @@
+Usage: wf ci run --job <name> --plan <file> [--out <dir>]
+
+Runs the targets one job of the plan has (`wf ci plan jobs --plan-file`). A target another
+job passed meanwhile is replayed. What the targets print goes to stderr; the job's rows (each
+target and each test that failed or was slow) go to its own part of the CI database, which the
+report job merges. A test that failed and then passed in the same job fails the job: it is
+flaky.
+
+For a browser or device job, every recording lands under --out (default .agents/tmp/ci-run)
+and summary.json there lists them.
+
+Prints {ok, job, ran, replayed, failed: [targets], flaky: [tests], seconds, expectedSeconds};
+exit 0 only when every target passed.
+
+Options:
+  --job <name>         the job's name in the plan, e.g. "tests 3/12"
+  --plan <file>        the plan
+  --out <dir>          where the recordings of a browser or device job go
+  -h, --help           display help for command

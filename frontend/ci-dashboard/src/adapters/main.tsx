@@ -17,7 +17,7 @@ import {
 import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
 import { CostPanel } from "./costs";
 import { CurrentPipeline } from "./current-pipeline";
-import { LanesPanel } from "./lanes";
+import { JobGroupsPanel } from "./jobGroups";
 import { RunnersPage } from "./runners/page";
 import { installDashboardTracing } from "./tracing";
 import "./style.css";
@@ -597,7 +597,7 @@ function RunInspector({
   );
 }
 
-type NativeLane = "ios-simulator" | "android";
+type NativePlatform = "ios-simulator" | "android";
 type Skin = "tamagui" | "orca";
 const nativeLabels = {
   "ios-simulator": { name: "iOS Simulator", metric: "ios.captureGapP95Ms", frameMetric: "ios.capturedFrames", title: "Capture gap p95", unit: "ms" },
@@ -655,10 +655,10 @@ function buildScreenMatrix(frames: Frame[], react: ReactCommit[]): ScreenRow[] {
   const sortedFrames = [...frames].sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt));
   for (const f of sortedFrames) {
     const row = ensure(canonicalScreen(f.journey));
-    if (f.lane === "ios-simulator" && f.metric === "ios.captureGapP95Ms" && row.iosGapMs == null) row.iosGapMs = f.value;
-    if (f.lane === "ios-simulator" && f.metric === "ios.capturedFrames" && row.iosFrames == null) row.iosFrames = f.value;
-    if (f.lane === "android" && f.metric === "android.frameP95Ms" && row.androidP95Ms == null) row.androidP95Ms = f.value;
-    if (f.lane === "android" && f.metric === "android.jankyPct" && row.androidJankyPct == null) row.androidJankyPct = f.value;
+    if (f.platform === "ios-simulator" && f.metric === "ios.captureGapP95Ms" && row.iosGapMs == null) row.iosGapMs = f.value;
+    if (f.platform === "ios-simulator" && f.metric === "ios.capturedFrames" && row.iosFrames == null) row.iosFrames = f.value;
+    if (f.platform === "android" && f.metric === "android.frameP95Ms" && row.androidP95Ms == null) row.androidP95Ms = f.value;
+    if (f.platform === "android" && f.metric === "android.jankyPct" && row.androidJankyPct == null) row.androidJankyPct = f.value;
   }
   const sortedReact = [...react].sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt));
   for (const r of sortedReact) {
@@ -680,7 +680,7 @@ function Dashboard() {
   const location = useLocation();
   const { id, sha } = useParams();
   const [period, setPeriod] = useState("30");
-  const [lane, setLane] = useState<NativeLane>("ios-simulator");
+  const [platform, setPlatform] = useState<NativePlatform>("ios-simulator");
   const [skin, setSkin] = useState<Skin>("tamagui");
   const [selectedJourney, setSelectedJourney] = useState<string>("all");
   const [selectedReactScreen, setSelectedReactScreen] = useState<string>("tamil-review");
@@ -737,8 +737,8 @@ function Dashboard() {
     ? selectedJourney
     : frameJourneys[0] ?? "tamil-review";
 
-  const native = nativeLabels[lane];
-  const journeyFrames = periodFrames.filter((f) => f.lane === lane && f.metric === native.metric && f.journey === activeJourney);
+  const native = nativeLabels[platform];
+  const journeyFrames = periodFrames.filter((f) => f.platform === platform && f.metric === native.metric && f.journey === activeJourney);
   const frameVersion = journeyFrames[0]?.journeyVersion;
   const frameTrendPoints: [number, number][] = journeyFrames
     .filter((p) => p.journeyVersion === frameVersion)
@@ -873,7 +873,7 @@ function Dashboard() {
         {activeTab === "ci" && (
           <div className="stack">
             <CurrentPipeline runs={allRuns} snapshot={snapshot} sha={sha} />
-            <LanesPanel />
+            <JobGroupsPanel />
             <CostPanel />
           </div>
         )}
@@ -884,7 +884,7 @@ function Dashboard() {
               <section className="panel">
                 <div className="panel-heading">
                   <div><h2>Native frame benchmark</h2><p>{journeyLabel(activeJourney)} · {native.name} · {native.title}</p></div>
-                  <Tabs<NativeLane> label="Native platform" value={lane} options={[["ios-simulator", "iOS"], ["android", "Android"]]} onChange={setLane} />
+                  <Tabs<NativePlatform> label="Native platform" value={platform} options={[["ios-simulator", "iOS"], ["android", "Android"]]} onChange={setPlatform} />
                 </div>
                 <div className="pill-row">
                   {frameJourneys.map((j) => (

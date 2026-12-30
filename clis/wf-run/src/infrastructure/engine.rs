@@ -1,9 +1,9 @@
 //! The build engine this repository uses: Nx, reached through `tooling/nx/graph.ts` and `tooling/nx/run.ts`. The only file here that names it.
-use crate::domain::{Engine, Graph, Outcome, Saved, Target};
+use crate::domain::{Engine, Graph, Outcome, Reader, Request, Saved, Target};
 use crate::infrastructure::shared_passes;
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::Duration;
 use wf_bucket::cache;
 
@@ -51,15 +51,15 @@ impl Engine for Nx {
         shared_passes::of(targets)
     }
 
-    fn run(&self, ids: &[String], fresh: bool) -> Result<Vec<Outcome>, String> {
+    fn run(&self, Request { ids, fresh, env, reader }: Request<'_>) -> Result<Vec<Outcome>, String> {
         let dir = tempfile::tempdir().map_err(|why| why.to_string())?;
         let (request, results) = (dir.path().join("request.json"), dir.path().join("results.json"));
         std::fs::write(&request, json!({"targets": ids, "parallel": self.parallel, "fresh": fresh, "results": results}).to_string()).map_err(|why| why.to_string())?;
         let shim = cache::Shim::start(&self.root, cache::Scope::Tree)?;
         let mut command = self.script(RUN);
-        // stdout is this command's JSON, so what the targets print goes to stderr
-        command.arg(&request).envs(cache::env_of(&shim)).stdout(Stdio::from(std::io::stderr()));
-        let status = command.status().map_err(|why| format!("{RUN}: {why}"))?;
+        // stdout is the caller's JSON, so what the targets print goes to stderr or to the reader
+        command.arg(&request).envs(env).envs(cache::env_of(&shim)).stdout(if reader.is_some() { Stdio::piped() } else { Stdio::from(std::io::stderr()) });
+        let status = finish(command, reader).map_err(|why| format!("{RUN}: {why}"))?;
         let cache_code = cache::finish(shim, 0);
         let rows = std::fs::read_to_string(&results).map_err(|_| format!("{RUN} ended with {status} before it ran a target"))?;
         let outcomes: Vec<Outcome> = serde_json::from_str(&rows).map_err(|why| format!("{RUN} left no results: {why}"))?;
@@ -68,6 +68,21 @@ impl Engine for Nx {
         }
         Ok(outcomes)
     }
+}
+
+/// Runs the command to its end. A process a test left behind can hold the pipe open, so the reader gets a moment to finish, not forever.
+fn finish(mut command: Command, reader: Option<Reader>) -> std::io::Result<ExitStatus> {
+    const LEFTOVER: Duration = Duration::from_secs(2);
+    let mut child = command.spawn()?;
+    let Some((output, reader)) = child.stdout.take().zip(reader) else { return child.wait() };
+    let (done, read) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        reader(Box::new(output));
+        let _ = done.send(());
+    });
+    let status = child.wait()?;
+    let _ = read.recv_timeout(LEFTOVER);
+    Ok(status)
 }
 
 #[cfg(test)]

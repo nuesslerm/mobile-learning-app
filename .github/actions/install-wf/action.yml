@@ -1,5 +1,5 @@
 name: Install wf
-description: Restore or build each static CLI executable through Nx and sccache.
+description: Restore or build this commit's static wf through Nx and sccache.
 inputs:
   pin-costs:
     description: Collect provider usage before compiling, using the cache bootstrap
@@ -57,12 +57,9 @@ runs:
         test -x "$WF_CACHE_BOOTSTRAP"
         (
           export PATH="$(dirname "$WF_CACHE_BOOTSTRAP"):$PATH"
-          wf cache sccache -- wf cache nx -- pnpm exec nx run-many -t cargo-build-deploy --parallel=1 --outputStyle=stream
+          wf cache sccache -- wf cache nx -- pnpm exec nx run crate-wf:cargo-build-deploy --outputStyle=stream
         )
-        external=$(jq -er '.[]' clis/wf/src/infrastructure/external-binaries.json)
-        for binary in wf $external; do
-          test -x "$dir/$binary"
-        done
+        test -x "$dir/wf"
         for start in "$CARGO_TARGET_DIR"/cli-deploy-timings/*.start; do
           [ -f "$start" ] || continue
           ("$dir/wf" ci cargo-timings "${start%.start}.html" --started-ms "$(cat "$start")" || true) |

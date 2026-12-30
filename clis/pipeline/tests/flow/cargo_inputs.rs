@@ -1,5 +1,5 @@
 //! `wf check --cargo-inputs`: a package whose cached scripts only run cargo must pin `externalDependencies: []`, or Nx hashes the CPU-specific npm layout
-//! into the task and CI never replays what the push gate seeded (run 1208, `@backend/vm-ops-api:test:integration`). On a throwaway repo, and on this one.
+//! into the task and CI never replays what the gate seeded (run 1208, `@backend/vm-ops-api:test:integration`). On a throwaway repo, and on this one.
 use crate::support::{repo_root, run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::path::Path;

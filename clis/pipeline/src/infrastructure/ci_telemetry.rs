@@ -26,8 +26,8 @@ pub(crate) struct Telemetry {
     /// (job, its tasks, its cores)
     pub tasks: Vec<(String, Vec<TaskResources>, i64)>,
     pub concurrency: Option<String>,
-    /// The run's shard split against what the shards measured (`shard-weights --report`), from the jobs' unit spans.
-    pub shards: Vec<crate::infrastructure::shard_weights::StageReport>,
+    /// What each job was expected to take against what its targets took.
+    pub planned: Vec<crate::infrastructure::ci_plan_report::JobTime>,
     /// Every finished step of the run, and what the job's samples saw during each (the sampler columns of `CI_STEP`, recomputed here like the rows `wf ci resources` keeps).
     pub step_rows: Vec<StepRow>,
     pub steps: Vec<StepResources>,
@@ -119,11 +119,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
             continue;
         }
         let name = text(j, "name");
-        let key = crate::infrastructure::ci_timings::group_of(&crate::infrastructure::ci_timings::stage_name(&name), &crate::infrastructure::ci_timings::shard_of(&name));
-        t.waits.push(match key {
-            Some(key) => format!("{} queued {}; its concurrency group is `{key}`, so it waits while the same shard with identical inputs of another run holds it", cell(&name), span(queued)),
-            None => format!("{} waited {} for a runner", cell(&name), span(queued)),
-        });
+        t.waits.push(format!("{} waited {} for a runner", cell(&name), span(queued)));
     }
     let mut start = None;
     let mut spans: Vec<wf_bucket::ci_db::UnitSpan> = Vec::new();
@@ -155,7 +151,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
     let on_runner: Vec<(&str, Option<&str>)> = jobs.iter().map(|j| (j["name"].as_str().unwrap_or_default(), j["runner_name"].as_str())).collect();
     t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &crate::infrastructure::ci_resources::by_job(&samples, &on_runner));
     t.step_rows = steps;
-    t.shards = std::env::var("WF_CI_TEST_PLAN").ok().filter(|path| !path.is_empty()).and_then(|path| crate::infrastructure::shard_weights::report_from_plan(&path, &env.run, &spans).ok()).unwrap_or_default();
+    t.planned = var("WF_CI_PLAN").and_then(|path| crate::infrastructure::ci_plan_report::of_run(&path, &env.run).ok()).map(|plan| crate::infrastructure::ci_plan_report::times(&plan, &spans)).unwrap_or_default();
     let end = finished.then(|| crate::infrastructure::ci_concurrency::read(env).ok()).flatten().map(|runs| crate::infrastructure::ci_concurrency::count(&runs));
     let end = end.and_then(|c| c.get(crate::infrastructure::ci_concurrency::TOTAL).copied());
     t.concurrency = match (start, end) {
@@ -233,8 +229,8 @@ pub(crate) fn section(t: &Telemetry, failed: &[String]) -> Parts {
         }
         parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (Nx tasks at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
     }
-    if !t.shards.is_empty() {
-        parts.details.push_str(&format!("\n<details><summary>Shard split: predicted vs actual seconds per shard</summary>\n\n{}\n</details>\n", crate::infrastructure::shard_weights::table(&t.shards)));
+    if !t.planned.is_empty() {
+        parts.details.push_str(&format!("\n<details><summary>Jobs: expected and actual seconds of their targets</summary>\n\n{}\n</details>\n", crate::infrastructure::ci_plan_report::table(&t.planned)));
     }
     parts
 }

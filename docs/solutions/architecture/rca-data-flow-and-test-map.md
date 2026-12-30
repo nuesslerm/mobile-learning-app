@@ -224,35 +224,31 @@ What is real and what is double, in short:
 
 ## 4. CI map
 
-One workflow, `.github/workflows/ci-compiled-graph.yml`, generated from the Nx task graph by `wf ci layout --emit`, runs on every push to `dev`. A `setup` job plans the run; the lane jobs (`rust-checks`, `rust-flow`, `node-checks`, `node-flow`, `integration`, `cli-e2e`, `browser`, `android`, `web-export`, `eas-android`) run the tests, and `ci-report` and `ci-gate` close the run. `e2e-tests.yml` is the one workflow it calls (the browser, Android and web-export jobs). No other workflow runs: the per-push callers, the real-backends, mimic-record, track-contracts, github-projects-record, ci-audit and cold-ci workflows and `pipeline.yml` were removed on 16 Dec, so nothing in CI runs the real agent CLIs, deploys, or re-records cassettes.
+One workflow, `.github/workflows/ci-compiled-graph.yml`, runs on every push to `dev`. A `setup` job plans the run; the jobs of the groups `tests`, `browser` and `android` run the tests (`web-export` and `eas-android` build what the last two load), and `ci-report` and `ci-gate` close the run. `e2e-tests.yml` is the one workflow it calls (the browser, Android and web-export jobs). No other workflow runs: the per-push callers, the real-backends, mimic-record, track-contracts, github-projects-record, ci-audit and cold-ci workflows and `pipeline.yml` were removed on 16 Dec, so nothing in CI runs the real agent CLIs, deploys, or re-records cassettes.
 
 How a test becomes a job:
 
-- `setup` runs `wf ci plan setup`: every test whose inputs hash like no earlier pass gets a job, the rest do not (`docs/solutions/ci/ci-pipeline-on-the-vm.md`).
+- `setup` runs `wf ci plan jobs`: every test whose inputs hash like no earlier pass gets a place in a job, the rest do not (`docs/solutions/ci/ci-pipeline-on-the-vm.md`).
 - Every test stage replays through the Nx cache. A task whose inputs are unchanged replays its last pass.
-- orca-serve carries `integration.evidence`, so `wf ci plan tests --changed` always names its chain while its coverage table has pending rows; in CI it runs when its inputs changed.
 
 The local gate, `wf check --staged` in lefthook pre-commit, runs affected typecheck, unit and flow tests only for staged `.ts .tsx .mts .cts .js .mjs .cjs .json` files. A staged `.rs` file triggers no rca crate test at commit time; the always-run `workflows` job (`crate-pipeline:cargo-flow`) and the `secrets` flow test (only when its registry files are staged) are the only Rust tests in pre-commit. A Rust-only change to rca first gets its tests in CI (plus the architecture scan, layout and workflow checks at commit time). The `post-land` hook runs `cargo test --workspace` in `clis/` but is not part of commit.
 
 ## 5. Where does a change get tested
 
-"First job" is the earliest CI job whose plan entry covers the change, by the rules in section 4. The lane named is the one whose tags include it.
+CI has no fixed job per kind of test: a change runs every target whose inputs it reaches, in whichever job the plan puts it. Ask for a change instead of reading a table:
 
-| Change to | First CI job that would catch it | Then |
-| --- | --- | --- |
-| `clis/t3-serve` (any crate) | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: t3-serve flow, t3-core and t3-contracts unit, clippy | the `integration` lane (chain and `replay-t3-core-*` tasks); the selected build in `ci-hosted-backend-build.yml` |
-| `clis/orca-serve` or an `orca-map-*` crate | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: that mapper's flow tests, orca-serve flow | `integration-tests` (chain and `replay-orca_*` tasks); `deployment-verification-tests` only with a deploy |
-| an rca-service group (`rca-group-*`) | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: package `test:unit` (the crate's own tests) and `test:flow` | `integration-tests` for t3-serve and orca-serve if their `uses` reach it (see the hole in 6.4) |
-| `rca-service` itself (`rs/`) | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: `test:flow` | `integration-tests` (voice-edit replay and the mapper chains) |
-| `clis/rca-exec` | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: rca-exec flow and unit | the service flow modules that start the real binary; mapper chains in `integration-tests` |
-| `clis/rca` or `libraries/rca-core` | `core-tests` (cli-core for `clis/rca`, backend-core for `rca-core`): rca flow, rca-core and rca-ladder flow | `cli-e2e-tests` in `ci-hosted-cli-build.yml` (rca groups) |
-| an agent-api or exec contract (`libraries/agent-api/*`) | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: the crate's unit tests, clippy, and the flow of every crate that depends on it (agent-api-client, exec-testkit, and through cargo dependencies the service and mappers) | `integration-tests` and the selected builds in `ci-hosted-backend-build.yml` |
-| `libraries/agent-api/agent-api-proto` or `-attachments` | `integration-tests` for the crate's own replay, after `core-tests` | |
-| a cassette set | no push workflow tests cassette content as a replay. The staged gate runs `wf mimic verify --all` for a staged cassette file. The replays run in `integration-tests` when a mapper is reached. | none: no workflow replays or re-records a set |
-| `clis/mimic` or a `mimic-*` crate | the `rust-flow` and `rust-checks` lanes of `ci-compiled-graph.yml`: `wf-mimic` flow (191) | `integration-tests` because the replay driver is used there |
-| `exec-testkit` or the scripted CLI | `core-tests`: its flow, plus a rerun of the flow entries that list it in `uses` (rca-service, rca-exec, t3-serve, orca-serve) | `integration-tests` |
+```
+wf run --changed --plan
+```
 
-I did not run the planner for each row, so "first job" follows from the rules above, not from a plan output per change. To check one, run `wf run --changed --plan` on the change.
+What reaches further than its own crate:
+
+| Change to | Also reruns |
+| --- | --- |
+| an rca-service group, `clis/rca-exec` or the scripted CLI | the t3-serve and orca-serve chains, when their `uses` reach it (see the hole in 6.3) |
+| an agent-api or exec contract (`libraries/agent-api/*`) | every crate that depends on it: agent-api-client, exec-testkit, the service and the mappers |
+| `clis/mimic` or a `mimic-*` crate | the integration replays, because they use its driver |
+| a cassette set | the staged gate runs `wf mimic verify --all`; the replays that read it run in CI. No workflow re-records a set |
 
 ## 6. Known holes
 
@@ -286,7 +282,6 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 1. **Split gates are partly empty.** `eas-promote` accepts `success` or `skipped` from the test jobs. In `ci-hosted-mobile-build.yml` (`stages: e2e`) those jobs are skipped, so the pointer can move without waiting on tests that run in other workflows. `deploy` in backend-build waits only for that run's integration tests.
 2. **`clis` runs only with `deploy`** (`inputs.ship && inputs.deploy`, and only in `ci-hosted-cli-build.yml` or a run with `stages: all`), so the `wf-latest` release (the source of the `rca-exec` binary) is skipped while `HOSTED_DEPLOY` is off.
 3. **A Rust-only change gets no test at commit.** See section 4.
-4. **Pre-push gate is not wired.** `wf check --pushed` exists; `lefthook.yml` has no pre-push job.
 6. **real-backends internals.** `tooling/real-backends/run_leg.py` and `aggregate.py` were not read, so what each leg asserts beyond the flow test's own assertions is not established.
 7. **Browser and Android e2e.** The `rca-service` they start (`clis/pipeline/src/infrastructure/e2e_backends.rs`) has no `rca-exec` reference that was found. Only voice-edit and tamil-writing touch rca, through the old `/runs` path. They are app tests, not rca tests.
 8. **Which integration job runs a mapper change** depends on `uses` in the mapper's `Cargo.toml` metadata. Whether every rca-service group change reaches the mapper chains through it was not checked per crate.
@@ -306,9 +301,8 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 Regenerate the facts, then diff them against the tables above.
 
 ```
+wf run --changed --plan
 wf ci plan tests --all --json
-wf ci plan tests --changed --base <sha> --sha <sha> --json
-wf ci plan tests --all --lanes --json
 wf ci plan legs --help
 wf test run --help
 wf mimic coverage --help

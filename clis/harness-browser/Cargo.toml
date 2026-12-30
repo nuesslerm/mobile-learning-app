@@ -5,6 +5,9 @@ edition = "2021"
 publish = false
 description = "The browser harness: `wf browser`, the browser daemon that drives a Chromium framed as a device, the tunnel and tailnet forward, and the Browser driver of the device command table"
 
+[package.metadata.unit]
+tools = ["playwright", "browser-harness"]
+
 [lib]
 doctest = false
 

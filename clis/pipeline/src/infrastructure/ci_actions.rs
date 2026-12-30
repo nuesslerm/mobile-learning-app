@@ -49,7 +49,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 10.0,
         red: 25.0,
         higher_is_better: false,
-        action: "Start with the longest job of the critical path and its slowest step; a `core-tests (i/6)` shard far longer than its siblings means the weights need re-measuring (`wf ci plan shard-weights --report`), not another shard count.",
+        action: "Start with the longest job of the critical path and its slowest step; a job far longer than the plan expected means a target's measured time is wrong (`wf ci plan report`).",
     },
     Rule {
         signal: Signal::Overhead,
@@ -76,7 +76,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 0.75,
         red: 0.6,
         higher_is_better: true,
-        action: "The jobs run in a chain or one shard dominates: drop the `needs` edge between independent jobs so they start together, and re-measure the shard weights (`wf ci plan shard-weights --report`).",
+        action: "The jobs run in a chain or one shard dominates: drop the `needs` edge between independent jobs so they start together, and look for the job the plan expected to be shorter (`wf ci plan report`).",
     },
     Rule {
         signal: Signal::Queue,
@@ -187,7 +187,7 @@ pub(crate) fn classify(step: &str) -> Category {
         Category::Setup
     } else if has(&["-cache", "cache restore", "cache save", "restore cache", "save cache", "actions/cache"]) {
         Category::Cache
-    } else if has(&["install-test-deps", "install-wf", "install wf"]) || word(&["install", "pnpm", "bun", "apt", "playwright"]) {
+    } else if has(&["install-test-deps", "install-wf", "install wf", "actions/chromium"]) || word(&["install", "pnpm", "bun", "apt", "playwright"]) {
         Category::Install
     } else if ["how many", "which ", "the test plan", "point ", "hand ", "publish", "upload", "download"].iter().any(|p| n.starts_with(p)) {
         Category::Other
@@ -453,6 +453,8 @@ mod tests {
             ("Set up job", Category::Setup),
             ("Run ./.github/actions/setup-job", Category::Setup),
             ("Run ./.github/actions/install-test-deps", Category::Install),
+            ("Run ./.github/actions/chromium", Category::Install),
+            ("Run ./.github/actions/await-artifact", Category::Other),
             ("Run pnpm install --frozen-lockfile", Category::Install),
             ("Install wf", Category::Install),
             ("Run ./.github/actions/install-wf", Category::Install),

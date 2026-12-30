@@ -1659,7 +1659,7 @@ Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layer
   metro     Metro's transform cache and tsc's      metro/     14 days   wf cache restore|save metro
             build info, one restore-latest object
 
-`wf test run --lane` and `wf check --staged` start a loopback shim that gives
+`wf ci run` and `wf check --staged` start a loopback shim that gives
 Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
 127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. The compiler
 shim sets RUSTC_WRAPPER=sccache and CARGO_INCREMENTAL=0 and starts a loopback
@@ -2297,27 +2297,7 @@ Options:
                      is on origin/dev and nothing unstaged or untracked is in
                      the tree; otherwise it says why on stderr and reads only,
                      so a stale sandbox never seeds it
-  --pushed           the lefthook pre-push gate: what CI would run for the
-                     commits being pushed, in the stages the sandbox can run
-                     (typecheck-lint-unit-tests, flow-tests, integration-tests,
-                     browser-e2e-tests), through the same Nx cache, so CI
-                     replays their passes. It also runs the crates' live-model
-                     e2e (cli-e2e-tests) so CI replays it; a vault without the
-                     model key fails the push before any stage, and only
-                     WF_PUSH_CLI_E2E=0 leaves it out. A browser test that would run needs
-                     the export CI builds, so the gate joins the tailnet
-                     (`wf vm net up`), waits for the services the tests call,
-                     bakes their addresses and the vault's gateway token into
-                     `wf test prepare --web`, and stops the push naming what is
-                     missing. An all-replay browser lane skips the export. Plans
-                     `--changed --base origin/dev --lanes` (`--base <ref>` changes it),
-                     runs each local lane with `wf test run --lane`, and exits 1
-                     when one fails, which stops the push. A push to dev (read
-                     from the ref lines git gives the hook) writes its passes
-                     to the shared cache from a clean tree; any other push
-                     only reads. The deploys, the services' e2e and the browser
-                     and Android tests still run in CI
-  --budget           the simplicity budget only
+  --budget           the simplicity budget only; it also lints the workflows (actionlint)
   --workspace-crossings  JSON list of the path dependencies that cross a Cargo
                      workspace boundary; fails on one not in
                      clis/pipeline/data/workspace-crossings.json or an entry
@@ -2347,6 +2327,30 @@ Options:
                      wf` in a lefthook.yml job or an .lefthook script. Fails on
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
+  --build-cache      JSON report ({ok, findings}) of what lets a Rust compile or
+                     an Nx task run without its cache: the repo-root
+                     .cargo/config.toml must name sccache as rustc-wrapper; a
+                     tracked file must not override or remove the wrapper, skip
+                     the Nx cache, turn a target's cache off, carry a
+                     compile-cache switch or an `off` cache driver; a CI job
+                     that checks out installs sccache (setup-job does); a
+                     Dockerfile stage runs cargo through the wrapper. Each
+                     finding names file:line and the fix. Fails on one not in
+                     clis/pipeline/data/build-cache-known.json (each entry has a
+                     reason; the list only shrinks; --write-known rewrites it).
+                     Docs, references/ and tests/ are not read
+  --waits            JSON report of arbitrary waits (a sleep, a timer promise or
+                     a literal test timeout) outside the helpers in libraries/waits
+                     (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
+                     Fails on any: there is no allowance list
+  --unbounded        JSON report of calls with no deadline (a reqwest client, a
+                     cli_http request, a child process waited on, a fetch, a curl)
+                     in Rust, TS and shell. Fails on one not in clis/pipeline/
+                     data/unbounded-known.json (the list only shrinks;
+                     --write-known rewrites it)
+  --graph-parity     the crate edges the Cargo manifests declare equal the crate
+                     edges of the Nx project graph (runs `nx graph`, or reads
+                     --nx-graph <file>); fails on an edge only one side has
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a
@@ -2388,7 +2392,7 @@ Checks that Cargo uses sccache, Nx targets keep caching enabled, CI jobs install
 
 ### `wf ci`
 
-What a workflow tells people about its own run: `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the CI database and `wf ci observatory` writes the snapshot of the CI Observatory.
+What a workflow decides and tells people about its own run: `wf ci plan` plans its jobs, `wf ci run` runs one of them, `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the CI database and `wf ci observatory` writes the snapshot of the CI Observatory.
 
 Usage: `wf ci [options] [command]`
 
@@ -2403,17 +2407,18 @@ wf ci
 ```text
 Usage: wf ci [options] [command]
 
-What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
+What a workflow decides and tells people about its own run: `wf ci plan` plans the jobs, deploy legs and capture jobs of a push, `wf ci run` runs one of those jobs, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
 everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
-keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-lane snapshot of the CI Observatory.
+keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-group snapshot of the CI Observatory.
 
 Options:
   -h, --help           display help for command
 
 Commands:
-  plan <what> [options] Plan a push: tags, tests, legs, mimic.
+  plan <what> [options] Plan a push: jobs, report, tests, legs, mimic.
+  run [options]        Run the targets one job of the plan has.
   live [start]         Update the run's one comment on the pull request.
   prune [options]      Delete the CI comments of older heads from the pull
                        request.
@@ -2427,7 +2432,6 @@ Commands:
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.
-  generate [options]   One GitHub workflow from a job spec.
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.
@@ -2446,7 +2450,7 @@ Commands:
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
   observatory [options]
-                       The per-lane snapshot of the CI Observatory, read from the shared
+                       The per-group snapshot of the CI Observatory, read from the shared
                        CI database.
   db <merge|record|query>
                        The CI database; its shared copy is a sealed SQLite file on the state ref.
@@ -2459,15 +2463,16 @@ Commands:
 
 ### `wf ci plan`
 
-Plan commit-selected tests, pinned Nx lanes, deploy legs and capture jobs.
+Plan the jobs, deploy legs and capture jobs of a push, and compare a run with its plan.
 
-Usage: `wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]`
+Usage: `wf ci plan <jobs|report|tests|legs|mimic> [options]`
 
 Examples:
 
 ```sh
-wf ci plan tags --sha "$GITHUB_SHA" --github-output
-wf ci plan tests --changed --github-output
+wf ci plan jobs --sha "$GITHUB_SHA" --plan-file plan.json --github-output
+wf ci plan report --plan plan.json --send
+wf ci plan tests --changed
 wf ci plan legs --github-output
 wf ci plan mimic --file - --github-output < message.txt
 ```
@@ -2475,7 +2480,7 @@ wf ci plan mimic --file - --github-output < message.txt
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]
+Usage: wf ci plan <jobs|report|tests|legs|mimic> [options]
 
 Everything the pipeline decides before its jobs run, in one place; the setup job of
 ci-compiled-graph.yml calls it. Each
@@ -2483,31 +2488,21 @@ subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, e
 next} (exit 2 for a refusal); with --github-output it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.
 
-                         --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
-  shard-weights [--db-file <path>]
-                         inspect the unit durations measured in the CI history.
-  shard-weights --pin <path> --from <state|file>
-                         pin weights for the current Nx graph lanes from the shared CI database (`state`, the state ref) or the SQLite file named.
-                         Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
-  shard-weights --pin <path> [--db-file <path>]
-                         pin weights from SQLite history for the current Nx graph lanes; a row labelled by a stage from before lanes names no lane.
-  shard-weights --report --plan <path> [--run <id>] [--send] [--db-file <path>]
-                         compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
-                         observations are null. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
-  needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
-                         the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
-                         --github-output appends the same boolean keys to GITHUB_OUTPUT.
-  setup [--sha S] [--graph-file <file>] [--plan-file <file>] [--pin-weights <file> --weights-from state] [--github-output]
-                         plan the jobs of one run: every test CI knows, without the targets that passed before with the same inputs.
-                         The plan names each target's hash and why it runs, the passed ones under `saved`, and the shards per lane.
-                         A cache store that cannot answer is an error; one its spending stop switched off means everything runs.
-  tests [options]        select the tasks a change needs. Scope: --all, --changed [--base <ref>] (default HEAD~1),
-                         or focused runbook names. [--sha S] selects the head.
-                         Package and crate tasks follow their dependencies. --force all|<a,b> adds matching tasks regardless
-                         of changes. --json prints {sha, base, tasks, tests}. Each task includes its kind and selection reasons.
-                         The tests catalog lists runbooks with a selected flag. --platform android|browser limits the selection
-                         in that catalog. --lanes prints {sha, base, lanes, tests} with exact Nx task IDs, lanes and shard
-                         units for `wf test run --lane`. --github-output appends plan=<json> to GITHUB_OUTPUT.
+  jobs [--sha S] [--plan-file <file>] [--db-file <path>] [--github-output]
+                         the jobs of one run: every target CI runs that has no earlier pass with the same inputs, priced by what it
+                         took in earlier runs and packed into jobs of about five minutes. The plan names each target's hash, why it
+                         runs and whether its time was measured; the targets that passed before are under `saved`. A cache store that
+                         cannot answer is an error; one its spending stop switched off means everything runs. A commit with the
+                         trailer `E2E-Fresh: browser|android|all` runs those tests although they passed. --github-output appends
+                         <group>=true|false and <group>_matrix= for the groups tests, browser and android.
+  report --plan <file> [--run <id>] [--db-file <path>] [--send]
+                         the plan of a run against what its jobs did: each job's expected and actual seconds, and under
+                         `hashedDifferently` the targets that read something in their job the plan did not see, so that their pass is
+                         never found. --send emits the ci.shard.predicted_s and ci.shard.actual_s gauges.
+  tests [<name>...] [--all | --changed [--base <ref>]] [--sha S] [--platform android|browser|ios] [--json]
+                         the browser and device tests (e2e/*.lua), each with whether it is selected: by name, all, or those a change
+                         since <ref> (default HEAD~1) reaches. Prints {sha, tests: [{name, script, platform, against, focus,
+                         selected}]}.
   legs [--force] [--also <a,b>] [--since <sha>] [--image-map <file>] [--github-output]
                          print which services a push must deploy, each with why, and
                          whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
@@ -2524,14 +2519,6 @@ its jobs read to $GITHUB_OUTPUT.
                          append legs= and eas_update= to $GITHUB_OUTPUT).
                          --image-map accepts a complete JSON map of image names to deploy configs
                          ({"app":"<app>"}) or false. Forced legs still respect this map.
-  tags [--sha <commit>] [--services <a,b>] [--github-output]
-                         the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
-                         limits the test jobs, [services:changed] (default) plans what the push changed,
-                         [services:all] every test and service, [services:a,b] also the tests and legs of those
-                         names (--services adds names). No tag turns a cache off: a [cache:] tag is ignored
-                         with a warning. Prints {ci, run: {flow, unit, service, browser, android}, services,
-                         force_tests, force_ship, warnings}; --github-output appends run_<job>=, force_tests=
-                         and force_ship=
   mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans
@@ -2555,6 +2542,45 @@ its jobs read to $GITHUB_OUTPUT.
                          fresh= and matrix=
 
 Options:
+  -h, --help           display help for command
+```
+
+</details>
+
+### `wf ci run`
+
+Run the targets one job of the plan has.
+
+Usage: `wf ci run --job <name> --plan <file> [--out <dir>]`
+
+Examples:
+
+```sh
+wf ci plan jobs --plan-file .agents/tmp/plan.json
+wf ci run --job "tests 3/12" --plan .agents/tmp/plan.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci run --job <name> --plan <file> [--out <dir>]
+
+Runs the targets one job of the plan has (`wf ci plan jobs --plan-file`). A target another
+job passed meanwhile is replayed. What the targets print goes to stderr; the job's rows (each
+target and each test that failed or was slow) go to its own part of the CI database, which the
+report job merges. A test that failed and then passed in the same job fails the job: it is
+flaky.
+
+For a browser or device job, every recording lands under --out (default .agents/tmp/ci-run)
+and summary.json there lists them.
+
+Prints {ok, job, ran, replayed, failed: [targets], flaky: [tests], seconds, expectedSeconds};
+exit 0 only when every target passed.
+
+Options:
+  --job <name>         the job's name in the plan, e.g. "tests 3/12"
+  --plan <file>        the plan
+  --out <dir>          where the recordings of a browser or device job go
   -h, --help           display help for command
 ```
 
@@ -2950,47 +2976,6 @@ Options:
 
 </details>
 
-### `wf ci generate`
-
-One GitHub workflow from a job spec, the YAML the CI graph compiler commits
-
-Usage: `wf ci generate --spec <file> [--name <workflow>] [--out <path>]`
-
-Examples:
-
-```sh
-wf ci generate --spec jobs.json --out .github/workflows/ci.yml
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci generate --spec <file> [--name <workflow>] [--out <path>]
-
-One GitHub workflow from a job spec: the YAML the CI graph compiler commits. The spec file is a JSON array of jobs
-{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}; one of them is `plan`, the root every other job needs.
-`needs:` of a job are `plan` and the producer of every artifact it consumes; the download and upload steps of those artifacts
-are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`; `when` is ANDed into the skip-safe guard
-`!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
-needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
-
-The spec may instead be {jobs, artifacts}: an artifact declared with a `key` (an expression over the inputs it is built from, such as
-a hashFiles of clis/) is built once per key. `plan` looks the key up (cache lookup-only) and exposes `<artifact>_cached`, the
-producer is skipped when the key exists and otherwise saves it, and every consumer restores it and fails on a miss, so no workflow
-rebuilds what another already built. An artifact without a key travels as a run artifact.
-
-Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
-`plan`, prints {ok: false, error, next} and exits 1.
-
-Options:
-  --spec <file>            the job specs (JSON array)
-  --name <workflow>        the workflow's name (default ci)
-  --out <path>             write the YAML here instead of printing it
-  -h, --help               display help for command
-```
-
-</details>
-
 ### `wf ci graph`
 
 The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
@@ -3142,14 +3127,14 @@ stops nothing. The CI Observatory workflow publishes it, because only it can rea
 
 ### `wf ci observatory`
 
-The per-lane snapshot of the CI Observatory, read from the shared CI database.
+The CI Observatory snapshot per group of jobs, read from the shared CI database.
 
-Usage: `wf ci observatory [--out <file>] [--from <SECRET>]`
+Usage: `wf ci observatory [--out <file>] [--from <state|file>]`
 
 Examples:
 
 ```sh
-wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
+wf ci observatory --out frontend/ci-dashboard/dist/ci-job-groups.v1.json
 ```
 
 <details><summary>Full help</summary>
@@ -3157,14 +3142,14 @@ wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
 ```text
 Usage: wf ci observatory [--out <file>] [--from <state|file>]
 
-The snapshot the CI Observatory shows per lane, read from the shared CI database
+The snapshot the CI Observatory shows per group of jobs (tests, browser, android), read from the shared CI database
 (`state`, the state ref, or --from <file>; read only, one
 narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
-document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
-  lanes[]  lane (named from its Nx tags), run (the newest run that ran it),
-           shards, slowestJob and slowestS against targetS (300 s), overTarget,
-           setupS and workS of the slowest shard, avgSetupS and avgWorkS over
-           its shards, sccacheHitRate and nxHitRate (null when no row),
+document, schema ci-job-groups/1, written to --out (replaced atomically) or printed:
+  groups[] group (from the job name, `tests 3/12`), run (the newest run that ran it),
+           shards (its jobs), slowestJob and slowestS against targetS (300 s), overTarget,
+           setupS and workS of the slowest job, avgSetupS and avgWorkS over
+           its jobs, sccacheHitRate and nxHitRate (null when no row),
            oversizedUnits (weight over unitLimitS, 150 s), disagreeingUnits
            (the weight, a median over the runs, is off by 20 s and by half from
            the unit's last real run) and unitsRun
@@ -3193,7 +3178,7 @@ wf ci cache-health
 Usage: wf ci cache-health [options]
 
 Judge what the cache layers said about themselves in this CI run's job logs (the
-`ci-cache` events and the `wf: build cache {...}` lines) and exit 1 when one of
+`cache.session.finished` JSON records and historical cache events) and exit 1 when one of
 these happened, so the report job that runs it goes red:
 
   degraded          a layer went cold: the store was unreachable, its link
@@ -3204,11 +3189,6 @@ these happened, so the report job that runs it goes red:
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  replayed-nothing  on a push to dev, a stage the pre-push gate runs ran tasks and
-                    replayed none: the gate's entries are not the ones CI looks for.
-                    The workspace root's own tasks (the typecheck a docs-only push plans)
-                    are not counted: they hash every installed npm package, so a gate on
-                    another install never seeds CI's hash.
   drift             a drift report in the logs found tasks hashed differently
                     (judged only when a job log carries a `drift.report` event:
                     no CI job runs `wf test drift` yet).
@@ -3221,10 +3201,11 @@ GITHUB_SHA; GITHUB_EVENT_NAME and GITHUB_REF_NAME say whether it is a push to
 dev).
 
 Prints one JSON object: {"ok", "events", "unreadable", "findings": [{"kind", "job", "detail"}],
-"notes", "stages": [{"job", "stage", "replayed", "tasks"}]}. Exit 0 healthy, 1
-a problem. When the run cannot be read, or a job log cannot be downloaded, the
-verdict says so ("ok": null with "reason", or "unreadable" and a note) and the
-exit stays 0: a failure to report never fails the run.
+"notes", "stages": [{"job", "stage", "replayed", "tasks"}]}. Exit 0 for a healthy
+or incomplete report and 1 for a recorded problem. When GitHub job logs are
+unavailable, the command reads published job ledgers in WF_CI_LEDGERS and
+reports source "job-ledgers". A partial report without findings has "ok": null.
+When neither source has evidence, "ok": null includes the reason.
 
 Options:
   -h, --help  display help for command
@@ -3393,10 +3374,10 @@ days dropped.
                            flaky lists
   runners --out <dir> [--runs N]
                            write the Runners page files of the CI Observatory: index.json
-                           (ci-runners-index/1) and one <run>.json (ci-runners/1) for each of the
+                           (ci-runners-index/1) and one <run>.json (ci-runners/2) for each of the
                            newest N runs with runner samples (default 20): every runner's steps by
                            phase, its samples, units and tasks, the run's budgets against the run
-                           before, and each lane's slowest shard against its ceiling
+                           before, and each group's slowest job against its ceiling
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
@@ -9047,11 +9028,10 @@ Options:
 
 ### `wf test`
 
-The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
-`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
-`wf test run --lane deployment-verification` checks deployed services and their expected revisions on a manual run.
+The browser and device tests: scripted Lua tests in e2e/<name>.lua. `wf run` runs every other test.
+`wf test deployed` checks deployed services and their expected revisions.
 
-Usage: `wf test [options] <run|prepare|backends|publish|results|goldens|ios-visual> [args]`
+Usage: `wf test [options] <run|deployed|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]`
 
 Examples:
 
@@ -9067,40 +9047,34 @@ wf test backends up
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios-visual> [args]
+Usage: wf test [options] <run|deployed|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]
 
-The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
-`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
-`wf test run --lane deployment-verification` checks deployed services and their expected revisions on a manual run.
+The browser and device tests are Lua scripts in e2e/<name>.lua. To test a package, use `wf run <package> test`.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
   prepare-ios --build-input   build the XCTest accessibility and keyboard helper and print its xctestrun path before timing journeys.
   prepare-ios --device UDID --orientation portrait|landscape-left|landscape-right   rotate a simulator with an active XCTest session.
-  prepare-ios --stop-automation UDID   close the XCTest session for the selected simulator.
+  prepare-ios --device UDID --reduce-motion on|off   switch the simulator's Reduce Motion; relaunch the app (open-link with relaunch) to apply it.
+  prepare-ios --stop-automation UDID [--shutdown]   close the automation session for the selected simulator and optionally shut down that simulator.
   prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]... [--clear-keychain]
                          a simulator of its own for one piece of work: DEVICE's model and runtime, with the named apps copied from it
                          (DEVICE is only read). A simulator of that name is used again and gets the apps it lacks. --scheme approves
                          an app's link scheme, so open-link meets no system prompt; --reset installs an app anew.
                          --clear-keychain removes all keychain entries only on the disposable target.
                          Prints {device, udid, model, runtime, created, appsFrom, apps, schemes, clearedKeychain?}.
+  prepare-ios --fresh NAME --expo-go
+                         prepare a named local simulator with the pinned, checksum-verified Expo Go and the exp scheme.
   ios-visual <name> --device <udid> --expect <testID> [--update-goldens] [--out <dir>]
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom
                          rectangles. Writes actual and, on a mismatch, expected and diff PNGs. Use --update-goldens to record an intentional baseline.
-  run --lane <lane> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
-                         run a graph lane. Without --plan, plan HEAD~1..HEAD from the current Nx graph. Use a plan from
-                         `wf ci plan tests --lanes` for local execution or a setup plan for an exact shard. --count reads
-                         a pinned deal or sizes the local plan from pinned weights. --probe reports browser or device replays.
-                         Nx replays tasks with matching inputs and runs the rest. Package lanes group exact targets by project set,
-                         with --parallel defaulting to 4. Integration and CLI e2e tasks run one at a time. The lane attempts every
-                         batch and prints {ok, lane, kinds:[{kind, target, projects, verdict, durationS}], expectedRevisions}.
-                         The deployment-verification lane passes WF_EXPECTED_REVISIONS by service name and lists {app, commit, why}.
-                         Browser and device lanes print {ok, lane, ran, cached, units, warms}. --probe prints which tests would run
-                         and why. --fresh or test flags after -- give browser and device tests a nonce while keeping Nx and the shared
-                         build cache enabled. --shard <i>/<n> selects the i-th part of the pinned assignment and verifies its count.
+                         With --reference <png>, always writes a diff and scores unmasked pixels. Use --exact and --max-diff-ratio 0.05
+                         for 95% exact agreement. --capture <png> replaces --device and --expect for a recorded frame.
+  run --performance [--db <file>] [--profile <name>] [--send] [--merge <file> | --catalog | --report <html> | --prune [--keep-days <n>] [--keep-runs <n>] | --serve [--host <addr>] [--port <n>] | --check-screens]
+                         Measure Orca and T3 integration workloads, or import CI history.
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
-                         in this process; [--platform android|browser] [--sha S] [--out DIR] [--serial S] [-- <test flags>]. A test whose header has
+                         in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
                          short). An Android run loads the EAS Update CI published on branch dev (`against: update`;
                          latest-dev.json from the run's eas-pointer dir, else eas/latest-dev.json in refs/wf/state; base exp://u.expo.dev/<projectId>/group/<group>/--, which a cold
@@ -9124,9 +9098,13 @@ Actions:
                          --logpoint file:line[:condition], which is browser only: an Android run refuses it);
                          WF_TEST_PUBLISH=1 publishes each run as a bundle. Prints one line per run and then the summary;
                          exit 0 only when every run passed.
+  deployed [<package>...] [--sha S]
+                         build the tests that look at what is deployed (a saved build is replayed) and run them against the live
+                         services, every time. Each is told in WF_EXPECTED_REVISIONS which commit its service should run. By hand
+                         only: hosted CI cannot reach the services.
   prepare --web [--force]
-                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm --filter
-                         mla-tamagui run export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
+                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm exec nx run
+                         mla-tamagui:export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
                          resolve to original lines) and the EXPO_PUBLIC_* values of the environment baked in (CI sets the backend hosts and
                          token), stamped with a hash of the app inputs it was built from: the app, its libraries and
                          every workspace package the lockfile links it to, tests and docs aside (wf-export.json). An export in place with
@@ -9157,12 +9135,13 @@ Actions:
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,
                          SIGKILL after 5 s) and prints {ok, dir, stopped:[{name, pid, how: term|kill|gone}]}; with nothing running it is ok and stops none
-  drift [--save <file> | --against <file> | --pins] [--targets t,t] [--projects p,p]
+  drift [--save <file> | --against <file> [--blocking] | --pins] [--targets t,t] [--projects p,p]
                          the Nx task hashes of this checkout, which decide whether a sandbox pass replays on CI; runs nothing.
                          Bare: {ok, tasks, runtime, hashes}. --save writes this side's table ({runtime, tasks: {<project>:<target>:
                          {hash, inputs}}}); --against compares it with a table the other side saved and prints {ok, compared, same,
                          drifted:[{task, inputs[]}], causes: {<input>: {kind: runtime|platform|files|env|config|dependencies, mine, theirs,
-                         tasks}}, onlyHere[], onlyThere[], next}, exit 1 on any difference. Checkout path, HOME, PATH and the browsers'
+                         tasks}}, onlyHere[], onlyThere[], blocking[], next}, exit 1 on any difference; --blocking exits 1 only
+                         when a cause other than the platform is named in blocking[] (a task only one side hashes is reported, not blocking). Checkout path, HOME, PATH and the browsers'
                          directory never enter a hash; the platform only the tasks of a crate in the platform tier (below), the Node, pnpm and
                          Rust versions only the tasks that run them, the Chromium build only a browser test. A platform tier crate
                          (`[package.metadata.flow] platform = true`, or CPU-dependent code found by the scan; `platform = false` overrides it) hashes
@@ -9221,8 +9200,7 @@ An e2e test is a Lua file whose first lines are a header:
 A Lua file without one is a helper. Focus alone decides what CI runs: every focused test runs on every push (--changed),
 and only focused tests run at all (--all, or by name); focus the tests you work on and unfocus the rest.
 
-JSON: plan {"sha","tests":[{"name","script","platform","against","focus","selected"}]};
-run: one {"unit","verdict","durationS","bundle","note"} per run, then {"ok","sha","out","units":[{test, args, verdict,
+JSON: run: one {"unit","verdict","durationS","bundle","note"} per run, then {"ok","sha","out","units":[{test, args, verdict,
 note, next?, durationS, timing {wallS, byVerb}, report, recording[], bundle, base,
 updateGroup, updateCommit (update units), export {dir, sha, inputs, builtAt, buildS, baked} (browser units), attempt, dir,
 logTail}], "warms":[{the cold starts, one run each, with the same target fields}]}

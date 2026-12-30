@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { seconds } from "../../core/contracts";
-import { hasPreviousRun, lanesOf, pickRunner, waterfall, type AxisStart, type RunnersDetail, type RunnersIndex, type RunSummary } from "../../core/runners";
+import { hasPreviousRun, groupsOf, pickRunner, waterfall, type AxisStart, type RunnersDetail, type RunnersIndex, type RunSummary } from "../../core/runners";
 import { repository, usePolling } from "../data";
 import { BudgetReport } from "./budgets";
 import { readRunners, readRunnersIndex } from "./data";
@@ -89,7 +89,7 @@ function RunReport({ runId, runs }: { runId: string; runs: RunSummary[] | null }
         <RunnerWaterfall layout={layout} selected={runner?.job ?? null} onSelect={select} />
       </section>
       {runner && <RunnerPanel key={runner.job} runner={runner} thresholds={detail.thresholds} />}
-      <RunnersTable runners={detail.runners} lanes={lanesOf(detail)} selected={runner?.job ?? null} onSelect={selectAndShow} />
+      <RunnersTable runners={detail.runners} groups={groupsOf(detail)} selected={runner?.job ?? null} onSelect={selectAndShow} />
     </>
   );
 }

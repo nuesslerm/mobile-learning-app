@@ -97,7 +97,7 @@ pub struct LedgerTask {
     pub restored_key: Option<String>,
     pub dir_has_hash: Option<bool>,
     pub db_has_hash: Option<bool>,
-    /// The shard job that ran the task as the API names it (`rust-flow 16/29`); `gh_job` stays the lane.
+    /// The shard job that ran the task as the API names it (`tests 16/29`); `gh_job` stays the group.
     pub shard: Option<String>,
 }
 
@@ -1097,17 +1097,17 @@ mod tests {
     }
 
     #[test]
-    fn given_a_task_of_a_lane_shard_when_recorded_then_it_reads_back_naming_that_shard_beside_its_lane() {
-        // Given a task the lane matrix job `rust-flow 16/29` ran, and one with no shard
+    fn given_a_task_of_a_group_shard_when_recorded_then_it_reads_back_naming_that_shard_beside_its_group() {
+        // Given a task the group matrix job `tests 16/29` ran, and one with no shard
         let dir = tempfile::tempdir().unwrap();
         let db = dir.path().join("rows.sqlite");
-        let sharded = LedgerTask { shard: Some("rust-flow 16/29".into()), gh_job: Some("rust-flow".into()), ..task("h1") };
+        let sharded = LedgerTask { shard: Some("tests 16/29".into()), gh_job: Some("tests".into()), ..task("h1") };
         // When both are recorded
         record_tasks_at(&db, &[sharded, task("h2")]).unwrap();
-        // Then each reads back with its own shard and the lane stays the job
+        // Then each reads back with its own shard and the group stays the job
         let mut read: Vec<(String, Option<String>, Option<String>)> = tasks_of(&db).unwrap().into_iter().map(|t| (t.hash, t.shard, t.gh_job)).collect();
         read.sort();
-        assert_eq!(read, [("h1".into(), Some("rust-flow 16/29".into()), Some("rust-flow".into())), ("h2".into(), None, None)]);
+        assert_eq!(read, [("h1".into(), Some("tests 16/29".into()), Some("tests".into())), ("h2".into(), None, None)]);
     }
 
     #[test]
@@ -1139,7 +1139,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (job, stored) = (dir.path().join("rows.sqlite"), dir.path().join("stored.sqlite"));
         let sample = CiSample {
-            run_id: "9".into(), job: "rust-flow 16/29".into(), t: 100, cpu: 95.0, mem_used_mb: 2048.0, mem_total_mb: Some(16_000.0), iowait_pct: Some(1.5), load1: Some(4.0), swap_used_mb: None,
+            run_id: "9".into(), job: "tests 16/29".into(), t: 100, cpu: 95.0, mem_used_mb: 2048.0, mem_total_mb: Some(16_000.0), iowait_pct: Some(1.5), load1: Some(4.0), swap_used_mb: None,
             psi_cpu: Some(30.0), psi_mem: None, psi_io: None, procs_running: Some(5), read_kb: Some(10), write_kb: Some(20),
         };
         ledger_store::with_store(&job, async |s| s.record_samples(std::slice::from_ref(&sample)).await).unwrap();

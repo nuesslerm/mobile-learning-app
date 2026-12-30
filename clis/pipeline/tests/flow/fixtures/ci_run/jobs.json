@@ -118,7 +118,7 @@
     {
      "completed_at": "2026-12-20T02:00:01Z",
      "conclusion": "success",
-     "name": "The affected lanes, the test plan and the shards per lane",
+     "name": "The targets without an earlier pass, grouped into jobs",
      "number": 14,
      "started_at": "2026-12-20T01:59:34Z",
      "status": "completed"

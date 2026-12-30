@@ -1,17 +1,14 @@
 name: CI Observatory
 
+# ci-compiled-graph.yml calls this after its ci-report job, so what is published holds that run
 on:
-  push:
-    branches: [dev]
-  workflow_dispatch:
-
-concurrency:
-  group: ci-observatory-build
-  cancel-in-progress: true
+  workflow_call:
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN:
+        required: true
 
 jobs:
   build:
-    if: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID != '' && vars.CI_DASHBOARD_ENTRA_TENANT_ID != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -30,31 +27,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Locate the hosted dev CLI build
-        id: clis
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # shellcheck disable=SC2016  # the jq variables are jq's own
-          # this push's own wf build carries the verbs of this commit: wait up to 15 minutes for it, else take the newest dev build
-          export newest='[ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev"
-                and .workflow_run.head_repository_id == .workflow_run.repository_id) ]
-                | max_by([.workflow_run.head_sha == $sha, .created_at]) | .workflow_run.id // empty'
-          # shellcheck disable=SC2016
-          export exact='[ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and .workflow_run.head_sha == $sha
-                and .workflow_run.head_repository_id == .workflow_run.repository_id) ] | max_by(.created_at) | .workflow_run.id // empty'
-          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
-          listing() { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=clis&per_page=100"; }
-          probe() { run=$(listing | jq -er --arg sha "$GITHUB_SHA" "$exact") && [ -n "$run" ]; }
-          waits_until "the wf build of $GITHUB_SHA" --within 15m --every 10s -- probe || run=$(listing | jq -er --arg sha "$GITHUB_SHA" "$newest")
-          echo "run-id=$run" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-job
         with:
           job: report
           install: 'false'
-          clis-run-id: ${{ steps.clis.outputs.run-id }}
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
       - uses: ./.github/actions/package-cache
         with:
           manager: pnpm
@@ -84,14 +60,16 @@ jobs:
             > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
           jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
             frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
-      - name: Export the lane snapshot
+      - name: Export the job group snapshot
         run: |
-          wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
-          jq -e '.ok and .schema == "ci-lanes/1" and (.lanes | length > 0)' frontend/ci-dashboard/dist/ci-lanes.v1.json
+          wf ci observatory --out frontend/ci-dashboard/dist/ci-job-groups.v1.json
+          jq -e '.ok and .schema == "ci-job-groups/1" and (.groups | length > 0)' frontend/ci-dashboard/dist/ci-job-groups.v1.json
       - name: Export the latest ledger
         run: |
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }
           jq -e '.ok and .schemaVersion == 1 and (has("commands") | not) and .suggestions == []' "$RUNNER_TEMP/metrics.v1.json"
+          jq -e --arg run "$GITHUB_RUN_ID" 'any(.runs[]; .runId == $run) and any(.jobs[]; .runId == $run)' "$RUNNER_TEMP/metrics.v1.json" > /dev/null \
+            || { echo "::error::the CI database has no rows of this run: its ci-report did not store them"; exit 1; }
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
       - name: Export the perf report
         continue-on-error: true

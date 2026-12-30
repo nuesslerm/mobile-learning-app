@@ -1,9 +1,8 @@
-id: nx-contract-module-owns-only-its-tests
+id: cached-test-module-owns-only-its-tests
 language: Rust
 severity: error
 message: Cached test modules may contain private tests and helpers with no conditional or ignored tests.
 files:
-  - "**/tests/nx_contract/*/*.rs"
   - "**/tests/flow_units/*/*.rs"
   - "**/tests/e2e_units/*/*.rs"
 rule:

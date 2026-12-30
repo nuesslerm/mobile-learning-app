@@ -79,7 +79,7 @@ describe('which flow tests read a file', () => {
 
   it.each([
     ['a fixture another crate compiles in', 'libraries/agent-api/agent-api-agent/tests/fixtures/thread-events.jsonl', 'crate-orca-map-agent:cargo-clippy'],
-    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-build-deploy'],
+    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-build-release'],
     ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-unit'],
   ])('Given %s, When %s changes, Then %s runs again', (_what, file, reader) => {
     expect(readersInRepository(file)).toContain(reader);

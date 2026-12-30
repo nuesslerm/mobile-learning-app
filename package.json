@@ -13,7 +13,7 @@
     "sync:check": "wf agent-config sync --check",
     "arch:services": "ls-lint --config .ls-lint.yml && ast-grep scan --config backend/sgconfig.yml && ast-grep test --config backend/sgconfig.yml --skip-snapshot-tests && ast-grep scan --config clis/sgconfig.yml && ast-grep test --config clis/sgconfig.yml --skip-snapshot-tests",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings --ignore-pattern=frontend/**",
-    "typecheck": "tsc --noEmit && wf check --build-cache && wf check --ci-graph",
+    "typecheck": "tsc --noEmit && wf check --budget",
     "skills:install": "skills experimental_install",
     "audit": "pnpm audit --audit-level=high",
     "checks:post-land": "lefthook run post-land --all-files"

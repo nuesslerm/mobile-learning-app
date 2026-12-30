@@ -1,9 +1,7 @@
-//! The e2e tests (`e2e/*.lua`, each a scripted Lua test with a metadata header) and how a change picks them: `wf ci plan tests` lists
-//! them with every other test a push needs, marking the focused ones a change reaches (or all focused ones, or named focused ones), and
-//! `wf test run --lane` runs the exact tasks of a graph lane (`test_plan.rs`).
-use wf_kit::args::Parsed;
+//! The e2e tests (`e2e/*.lua`, each a scripted Lua test with a metadata header) and which of them a request names: `wf ci plan tests` lists them
+//! all and marks the focused ones it picked.
+use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -64,11 +62,6 @@ fn parse_test(path: &str, text: &str, include_candidates: bool) -> Option<E2eTes
         deal_units: get("deal").is_some_and(|v| v == "units"),
         units,
     })
-}
-
-/// The focused tests with a script: focus alone picks what CI runs (owner, 18 Oct), not the files a change touched.
-fn select(runbooks: &[E2eTest]) -> Vec<&E2eTest> {
-    runbooks.iter().filter(|r| r.script.is_some() && r.focus).collect()
 }
 
 /// The repository the queue reads: `WF_TEST_REPO`, the worker's own clone on the VM, or the checkout we run in.
@@ -143,7 +136,7 @@ fn test_json(r: &E2eTest, selected: bool) -> Value {
     json!({ "name": r.name, "script": r.script, "platform": r.platform, "against": r.against, "focus": r.focus, "selected": selected })
 }
 
-/// Which runbooks a request names: explicit names, `--all`, or those a change touches (`--changed [--base <ref>]`).
+/// Which runbooks a request names: explicit names, or every focused one (`--all`, `--changed`).
 pub fn pick(p: &Parsed, books: &[E2eTest]) -> Result<Vec<usize>, String> {
     let named: Vec<&str> = p.positional.iter().skip(1).map(String::as_str).collect();
     if !named.is_empty() {
@@ -161,192 +154,40 @@ pub fn pick(p: &Parsed, books: &[E2eTest]) -> Result<Vec<usize>, String> {
         }
         return Ok(picked);
     }
-    if p.flag("all") {
+    // focus alone picks what CI runs (owner, 18 Oct), not the files a change touched
+    if p.flag("all") || p.flag("changed") {
         return Ok((0..books.len()).filter(|i| books[*i].script.is_some() && books[*i].focus).collect());
-    }
-    if p.flag("changed") {
-        let picked: HashSet<String> = select(books).iter().map(|r| r.name.clone()).collect();
-        return Ok((0..books.len()).filter(|i| picked.contains(&books[*i].name)).collect());
     }
     Ok(Vec::new())
 }
 
-fn pin_graph_lanes(plan: &mut Value) -> Result<(), String> {
-    let graph = super::verify::nx_project_graph(&repo())?;
-    super::ci_setup::pin_lanes(plan, graph, super::ci_setup::LanePlanScope::Local).map(|_| ())
-}
+const LIST: Spec = Spec { values: &["sha", "platform"], flags: &["json", "changed", "all"], positional: Positional::Any, ..Spec::NONE };
 
-/// `wf ci plan tests`: selected tasks and the runbook catalog, or the pinned Nx lane plan.
-pub(crate) fn plan(p: &Parsed) -> i32 {
-    let sha = p.val("sha").map(str::to_string).unwrap_or_else(head_sha);
+/// `wf ci plan tests`: every e2e test with a script, each with whether the request picks it.
+pub(crate) fn list(args: &[String]) -> Option<i32> {
+    let words: Vec<String> = std::iter::once("tests".to_string()).chain(args.iter().cloned()).collect();
+    let p = parse_spec(&words, &LIST)?;
     let books = e2e_tests();
-    let mut picked = match pick(p, &books) {
-        Ok(v) => v,
-        Err(e) => {
-            wf_kit::wf_err!("wf: {e}");
-            return 1;
+    let mut picked = match pick(&p, &books) {
+        Ok(picked) => picked,
+        Err(why) => {
+            wf_kit::wf_err!("wf: {why}");
+            return Some(1);
         }
     };
     if let Some(platform) = p.val("platform") {
         picked.retain(|i| books[*i].platform == platform);
     }
-    let scripted: Vec<usize> = (0..books.len()).filter(|i| books[*i].script.is_some()).collect();
-    let named: Vec<String> = p.positional.iter().skip(1).cloned().collect();
-    let base = p.val("base").unwrap_or("HEAD~1").to_string();
-    let scope = if !named.is_empty() {
-        crate::infrastructure::test_plan::Scope::Named(named)
-    } else if p.flag("all") {
-        crate::infrastructure::test_plan::Scope::All
-    } else if p.flag("changed") {
-        match git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]) {
-            Some(out) => crate::infrastructure::test_plan::Scope::Changed(out.split_terminator('\0').map(str::to_string).collect()),
-            None => {
-                println!("{}", json!({ "error": format!("cannot plan: git diff {base} {sha} failed") }));
-                return 1;
-            }
-        }
+    let scripted = (0..books.len()).filter(|i| books[*i].script.is_some());
+    if p.flag("json") {
+        let tests: Vec<Value> = scripted.map(|i| test_json(&books[i], picked.contains(&i))).collect();
+        println!("{}", json!({ "sha": p.val("sha").map_or_else(head_sha, str::to_string), "tests": tests }));
     } else {
-        crate::infrastructure::test_plan::Scope::Named(Vec::new())
-    };
-    let packages = match crate::infrastructure::verify::planned_packages(&repo()) {
-        Ok(v) => v,
-        Err(e) => {
-            println!("{}", json!({ "error": format!("cannot plan: the workspace packages are unreadable: {e}") }));
-            return 1;
-        }
-    };
-    let mut planned = match crate::infrastructure::test_plan::plan(&repo(), &sha, p.flag("changed").then_some(base.as_str()), &scope, &books, &packages) {
-        Ok(v) => v,
-        Err(e) => {
-            println!("{}", json!({ "error": format!("cannot plan: {e}") }));
-            return 1;
-        }
-    };
-    if let Some(list) = p.val("force") {
-        let names: Vec<String> = list.split(',').map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).collect();
-        match crate::infrastructure::test_plan::plan(&repo(), &sha, None, &crate::infrastructure::test_plan::Scope::All, &books, &packages) {
-            Ok(everything) => crate::infrastructure::test_plan::force(&mut planned, &everything, &names),
-            Err(e) => {
-                println!("{}", json!({ "error": format!("cannot plan: {e}") }));
-                return 1;
-            }
+        for i in scripted {
+            println!("{} {} {} {}", if picked.contains(&i) { "*" } else { " " }, books[i].name, books[i].platform, books[i].script.as_deref().unwrap_or(""));
         }
     }
-    if let Some(area) = p.val("area").filter(|a| *a != "all") {
-        if !crate::infrastructure::test_plan::AREAS.contains(&area) {
-            println!("{}", json!({ "error": format!("--area {area}: one of all, {}", crate::infrastructure::test_plan::AREAS.join(", ")) }));
-            return 2;
-        }
-        crate::infrastructure::test_plan::retain_area(&mut planned, area);
-    }
-    if p.flag("lanes") {
-        if let Err(why) = pin_graph_lanes(&mut planned) {
-            println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
-            return 1;
-        }
-        if let Some(platform) = p.val("platform") {
-            if let Some(tests) = planned["tests"].as_array_mut() {
-                tests.retain(|test| test["platform"].as_str().is_none_or(|value| value == platform));
-            }
-        }
-    } else {
-        let rows: Vec<Value> = scripted.iter().map(|i| test_json(&books[*i], picked.contains(i))).collect();
-        planned["tests"] = json!(rows);
-    }
-    if p.flag("github-output") {
-        if let Err(why) = super::ci_plan::github_output(&[("plan", planned.to_string())]) {
-            wf_kit::wf_err!("wf: {why}");
-            return 1;
-        }
-    }
-    if p.flag("lanes") || p.flag("json") || p.flag("github-output") {
-        println!("{planned}");
-    } else {
-        for i in &scripted {
-            println!("{} {} {} {}", if picked.contains(i) { "*" } else { " " }, books[*i].name, books[*i].platform, books[*i].script.as_deref().unwrap_or(""));
-        }
-    }
-    0
-}
-
-/// `wf test run --lane <lane> [--plan <file>]`: the lane's tasks from the plan CI wrote (or, without
-/// `--plan`, from a plan of this commit's change against HEAD~1).
-pub(crate) fn run_lane(args: &[String]) -> i32 {
-    let split = args.iter().position(|a| a == "--").unwrap_or(args.len());
-    let (args, forwarded) = args.split_at(split);
-    let usage = |error: &str| {
-        println!("{}", json!({"ok": false, "error": error, "next": "wf test run --lane <lane> [--plan <file>]"}));
-        2
-    };
-    if args.iter().any(|arg| arg == "--stage") {
-        return usage("--stage was removed. Use the lane name from `wf ci plan tests --lanes`");
-    }
-    let mut lane = None;
-    let mut plan_file = None;
-    let mut rest = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            flag @ ("--lane" | "--plan") => {
-                let Some(value) = args.get(i + 1).filter(|value| !value.is_empty() && !value.starts_with("--")) else {
-                    return usage(&format!("{flag} requires a value"));
-                };
-                let destination = if flag == "--lane" { &mut lane } else { &mut plan_file };
-                if destination.replace(value.as_str()).is_some() {
-                    return usage(&format!("{flag} can only be supplied once"));
-                }
-                i += 2;
-            }
-            _ => {
-                rest.push(args[i].clone());
-                i += 1;
-            }
-        }
-    }
-    let Some(lane) = lane else { return usage("--lane requires a graph lane name") };
-    rest.extend_from_slice(forwarded);
-    let mut plan: Value = match plan_file {
-        Some(f) => match std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(&t).ok()) {
-            Some(v) => v,
-            None => {
-                println!("{}", json!({ "error": format!("cannot read the plan {f}"), "next": "wf ci plan tests --changed --base <ref> --lanes > plan.json" }));
-                return 1;
-            }
-        },
-        None => {
-            let sha = head_sha();
-            let Some(changes) = git(&["diff", "--name-only", "--no-renames", "-z", "HEAD~1", &sha]) else {
-                println!("{}", json!({"error": "cannot plan: git diff HEAD~1 HEAD failed"}));
-                return 1;
-            };
-            let files = changes.split_terminator('\0').map(str::to_string).collect();
-            let packages = match super::verify::planned_packages(&repo()) {
-                Ok(packages) => packages,
-                Err(why) => {
-                    println!("{}", json!({"error": format!("cannot plan: {why}")}));
-                    return 1;
-                }
-            };
-            match crate::infrastructure::test_plan::plan(&repo(), &sha, Some("HEAD~1"), &crate::infrastructure::test_plan::Scope::Changed(files), &e2e_tests(), &packages) {
-                Ok(v) => v,
-                Err(e) => {
-                    println!("{}", json!({ "error": format!("cannot plan: {e}") }));
-                    return 1;
-                }
-            }
-        }
-    };
-    if plan_file.is_none() {
-        if let Err(why) = pin_graph_lanes(&mut plan) {
-            println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
-            return 1;
-        }
-    }
-    if !plan["lanes"].is_object() || !plan["tests"].is_array() || plan.get("stages").is_some() {
-        println!("{}", json!({"error": "--lane needs a graph lane plan", "next": "wf ci plan tests --changed --base <ref> --lanes > plan.json"}));
-        return 2;
-    }
-    crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest)
+    Some(0)
 }
 
 #[cfg(test)]

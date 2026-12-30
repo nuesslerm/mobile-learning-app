@@ -110,9 +110,7 @@
   "targetDefaults": {
     "lint": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      },
+      "metadata": { "suite": "lint" },
       "inputs": [
         "default",
         "archRules"
@@ -120,9 +118,7 @@
     },
     "typecheck": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      },
+      "metadata": { "suite": "typecheck" },
       "inputs": [
         "default",
         "^contract"
@@ -156,9 +152,7 @@
     },
     "test:unit": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      },
+      "metadata": { "suite": "unit" },
       "inputs": [
         "default",
         "^contract"
@@ -166,9 +160,7 @@
     },
     "test:flow": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:flow"]
-      },
+      "metadata": { "suite": "flow" },
       "inputs": [
         "default",
         "^outerRings",
@@ -177,9 +169,8 @@
     },
     "test:integration": {
       "cache": true,
-      "metadata": {
-        "tags": ["run:integration"]
-      },
+      "metadata": { "suite": "integration" },
+      "parallelism": false,
       "inputs": [
         "default",
         "^production",
@@ -188,9 +179,6 @@
     },
     "check:editor-bundle": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
@@ -222,9 +210,6 @@
     },
     "check:pyodide": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
@@ -248,9 +233,6 @@
     },
     "check:js-runner": {
       "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
@@ -278,25 +260,8 @@
         }
       ]
     },
-    "lint:*": {
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      }
-    },
-    "test:unit:*": {
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      }
-    },
-    "test:layer-coverage": {
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      }
-    },
     "check:*": {
-      "metadata": {
-        "tags": ["on:node", "run:checks"]
-      }
+      "metadata": { "suite": "lint" }
     }
   },
   "pluginsConfig": {

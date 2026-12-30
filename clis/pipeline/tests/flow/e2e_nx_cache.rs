@@ -7,18 +7,18 @@ fn read(path: &str) -> String {
 }
 
 #[test]
-fn the_e2e_workflow_requires_blob_cache_before_it_probes_for_cached_results() {
+fn the_e2e_workflow_configures_the_shared_cache_before_it_runs_the_tests() {
     // Given the hosted E2E workflow
     let text = read(".github/workflows/e2e-tests.yml");
     let docs = yaml_rust2::YamlLoader::load_from_str(&text).unwrap();
     let workflow = &docs[0];
-    // When the cache configuration and replay probe steps are read
+    // When the cache configuration and run steps are read
     let steps = workflow["jobs"]["e2e-tests"]["steps"].as_vec().unwrap();
     let cache = steps.iter().position(|s| s["uses"].as_str() == Some("./.github/actions/configure-nx-cache")).unwrap();
-    let probe = steps.iter().position(|s| s["name"].as_str() == Some("Which e2e tests")).unwrap();
+    let run = steps.iter().position(|s| s["name"].as_str() == Some("Run the e2e tests")).unwrap();
     let step = &steps[cache];
-    // Then the default shared cache is configured before the probe, with no conditional or permissive failure path
-    assert!(cache < probe);
+    // Then the default shared cache is configured before the run, with no conditional or permissive failure path
+    assert!(cache < run);
     assert!(step["if"].is_badvalue());
     assert!(step["continue-on-error"].is_badvalue() || step["continue-on-error"] == yaml_rust2::Yaml::Boolean(false));
     assert!(step["with"]["driver"].is_badvalue());
@@ -28,7 +28,6 @@ fn the_e2e_workflow_requires_blob_cache_before_it_probes_for_cached_results() {
         assert!(inputs["cache_drivers"].is_badvalue(), "the workflow uses the shared cache");
         assert!(inputs["fresh"].is_badvalue(), "the workflow has no cache-bypass input");
     }
-    assert!(steps[probe]["run"].as_str().unwrap().contains("wf test run $select --probe"));
 }
 
 /// The command of an e2e target the way the generator writes it, for a test `probe` on `platform` in a scratch workspace.
@@ -49,25 +48,17 @@ fn e2e_command(platform: &str) -> String {
     v["target"]["options"]["command"].as_str().unwrap().to_string()
 }
 
-fn run_target(command: &str, wf_exit: i32) -> (bool, bool) {
+/// Runs the target's command with a `wf` that leaves its summary where it is told to: whether it passed, whether it left a result, and what `wf` was asked.
+fn run_target(command: &str, wf_exit: i32, env: &[(&str, &str)]) -> (bool, bool, String) {
     let dir = tempfile::tempdir().expect("a scratch dir");
     let bin = dir.path().join("wf");
-    // the run's own summary is what the target copies out as its cached output
-    std::fs::write(&bin, format!("#!/bin/bash\nmkdir -p \"$WF_E2E_OUT/probe\"\necho '{{}}' > \"$WF_E2E_OUT/probe/summary.json\"\nexit {wf_exit}\n")).unwrap();
+    std::fs::write(&bin, format!("#!/bin/bash\necho \"$*\" > asked\nout=\"${{!#}}\"\nmkdir -p \"$out\"\necho '{{}}' > \"$out/summary.json\"\nexit {wf_exit}\n")).unwrap();
     std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    let status = Command::new("/bin/bash")
-        .arg("-c")
-        .arg(command)
-        .current_dir(dir.path())
-        .env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .env("WF_E2E_BIN", &bin)
-        .env("WF_E2E_OUT", dir.path().join("out"))
-        .env("WF_E2E_SHA", "abc")
-        .env("WF_E2E_FLAGS", "")
-        .status()
-        .expect("bash runs");
-    (status.success(), dir.path().join(".e2e-results/android/probe.json").exists())
+    let mut child = Command::new("/bin/bash");
+    child.arg("-c").arg(command).current_dir(dir.path()).env_clear().env("PATH", format!("{}:/usr/bin:/bin", dir.path().display())).envs(env.iter().copied());
+    let status = child.status().expect("bash runs");
+    let asked = std::fs::read_to_string(dir.path().join("asked")).unwrap_or_default().trim().to_string();
+    (status.success(), dir.path().join(".e2e-results/android/probe.json").exists(), asked)
 }
 
 #[test]
@@ -76,12 +67,17 @@ fn a_failed_e2e_test_leaves_no_result_and_a_failing_exit_so_nx_never_caches_it_a
     let command = e2e_command("android");
 
     // When the test fails
-    let (ok, wrote) = run_target(&command, 1);
+    let (ok, wrote, _) = run_target(&command, 1, &[]);
 
     // Then the target exits non-zero (Nx stores only exit 0) and no result file exists to store
     assert!((ok, wrote) == (false, false), "ok={ok} wrote={wrote}");
 
     // And when the test passes, the result is written and the target succeeds
-    let (ok, wrote) = run_target(&command, 0);
+    let (ok, wrote, asked) = run_target(&command, 0, &[]);
     assert!(ok && wrote, "ok={ok} wrote={wrote}");
+
+    // And a person who runs it by hand has to name neither the commit nor a folder, which a job of CI does
+    assert_eq!(asked, "test run probe --platform android --out .agents/tmp/device-runs/probe");
+    let (_, _, asked) = run_target(&command, 0, &[("WF_E2E_SHA", "abc"), ("WF_E2E_OUT", "runs")]);
+    assert_eq!(asked, "test run probe --platform android --sha abc --out runs/probe");
 }

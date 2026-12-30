@@ -1,4 +1,4 @@
-Usage: wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]
+Usage: wf ci plan <jobs|report|tests|legs|mimic> [options]
 
 Everything the pipeline decides before its jobs run, in one place; the setup job of
 ci-compiled-graph.yml calls it. Each
@@ -6,31 +6,21 @@ subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, e
 next} (exit 2 for a refusal); with --github-output it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.
 
-                         --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
-  shard-weights [--db-file <path>]
-                         inspect the unit durations measured in the CI history.
-  shard-weights --pin <path> --from <state|file>
-                         pin weights for the current Nx graph lanes from the shared CI database (`state`, the state ref) or the SQLite file named.
-                         Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
-  shard-weights --pin <path> [--db-file <path>]
-                         pin weights from SQLite history for the current Nx graph lanes; a row labelled by a stage from before lanes names no lane.
-  shard-weights --report --plan <path> [--run <id>] [--send] [--db-file <path>]
-                         compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
-                         observations are null. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
-  needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
-                         the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
-                         --github-output appends the same boolean keys to GITHUB_OUTPUT.
-  setup [--sha S] [--graph-file <file>] [--plan-file <file>] [--pin-weights <file> --weights-from state] [--github-output]
-                         plan the jobs of one run: every test CI knows, without the targets that passed before with the same inputs.
-                         The plan names each target's hash and why it runs, the passed ones under `saved`, and the shards per lane.
-                         A cache store that cannot answer is an error; one its spending stop switched off means everything runs.
-  tests [options]        select the tasks a change needs. Scope: --all, --changed [--base <ref>] (default HEAD~1),
-                         or focused runbook names. [--sha S] selects the head.
-                         Package and crate tasks follow their dependencies. --force all|<a,b> adds matching tasks regardless
-                         of changes. --json prints {sha, base, tasks, tests}. Each task includes its kind and selection reasons.
-                         The tests catalog lists runbooks with a selected flag. --platform android|browser limits the selection
-                         in that catalog. --lanes prints {sha, base, lanes, tests} with exact Nx task IDs, lanes and shard
-                         units for `wf test run --lane`. --github-output appends plan=<json> to GITHUB_OUTPUT.
+  jobs [--sha S] [--plan-file <file>] [--db-file <path>] [--github-output]
+                         the jobs of one run: every target CI runs that has no earlier pass with the same inputs, priced by what it
+                         took in earlier runs and packed into jobs of about five minutes. The plan names each target's hash, why it
+                         runs and whether its time was measured; the targets that passed before are under `saved`. A cache store that
+                         cannot answer is an error; one its spending stop switched off means everything runs. A commit with the
+                         trailer `E2E-Fresh: browser|android|all` runs those tests although they passed. --github-output appends
+                         <group>=true|false and <group>_matrix= for the groups tests, browser and android.
+  report --plan <file> [--run <id>] [--db-file <path>] [--send]
+                         the plan of a run against what its jobs did: each job's expected and actual seconds, and under
+                         `hashedDifferently` the targets that read something in their job the plan did not see, so that their pass is
+                         never found. --send emits the ci.shard.predicted_s and ci.shard.actual_s gauges.
+  tests [<name>...] [--all | --changed [--base <ref>]] [--sha S] [--platform android|browser|ios] [--json]
+                         the browser and device tests (e2e/*.lua), each with whether it is selected: by name, all, or those a change
+                         since <ref> (default HEAD~1) reaches. Prints {sha, tests: [{name, script, platform, against, focus,
+                         selected}]}.
   legs [--force] [--also <a,b>] [--since <sha>] [--image-map <file>] [--github-output]
                          print which services a push must deploy, each with why, and
                          whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
@@ -47,14 +37,6 @@ its jobs read to $GITHUB_OUTPUT.
                          append legs= and eas_update= to $GITHUB_OUTPUT).
                          --image-map accepts a complete JSON map of image names to deploy configs
                          ({"app":"<app>"}) or false. Forced legs still respect this map.
-  tags [--sha <commit>] [--services <a,b>] [--github-output]
-                         the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
-                         limits the test jobs, [services:changed] (default) plans what the push changed,
-                         [services:all] every test and service, [services:a,b] also the tests and legs of those
-                         names (--services adds names). No tag turns a cache off: a [cache:] tag is ignored
-                         with a warning. Prints {ci, run: {flow, unit, service, browser, android}, services,
-                         force_tests, force_ship, warnings}; --github-output appends run_<job>=, force_tests=
-                         and force_ship=
   mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans

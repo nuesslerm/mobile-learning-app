@@ -12,11 +12,6 @@ these happened, so the report job that runs it goes red:
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  replayed-nothing  on a push to dev, a stage the pre-push gate runs ran tasks and
-                    replayed none: the gate's entries are not the ones CI looks for.
-                    The workspace root's own tasks (the typecheck a docs-only push plans)
-                    are not counted: they hash every installed npm package, so a gate on
-                    another install never seeds CI's hash.
   drift             a drift report in the logs found tasks hashed differently
                     (judged only when a job log carries a `drift.report` event:
                     no CI job runs `wf test drift` yet).
