@@ -41,3 +41,11 @@ A restart of the sandbox (several on 22 Nov, probably memory pressure from build
 ## Protect dev history
 
 A direct push suffices when local `dev` descends from the remote tip. If the remote advanced, fetch it and merge `origin/dev` before pushing. The repository's Lefthook pre-rebase hook rejects a rebase of `dev`, including when the branch is named explicitly from a different branch. Local setup configures pulls on `dev` to merge. Existing checkouts can install the hook with `pnpm exec lefthook install`. GitHub protects the remote branch from non-fast-forward pushes.
+
+## When several sessions share one checkout
+
+Two sessions that edit one checkout commit each other's half-done files, and the staged gate reads the unstaged ones too: it compiles the working tree, not the index. Work in your own tree instead (30 Dec 2026):
+
+1. `git worktree add --detach ../<name> origin/dev`, then install there once (`pnpm install --frozen-lockfile`, which also points the hooks at it).
+2. Commit on the detached head, `git merge origin/dev` when it moved, then `git push origin HEAD:dev`. No branch is created, so none has to be deleted.
+3. Keep only the batch you are about to commit in the tree. Set a later batch aside as a commit, not as a stash: every worktree shares one stash list.
