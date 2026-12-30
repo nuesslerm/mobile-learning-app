@@ -186,8 +186,7 @@ fn given_the_hosted_workflows_when_their_artifacts_are_read_then_only_browser_an
         assert_eq!(job["permissions"]["actions"].as_str(), Some("read"));
         assert_eq!(job["permissions"]["contents"].as_str(), Some("read"));
         assert_eq!(job["permissions"]["id-token"].as_str(), Some("write"));
-        let needs: Vec<&str> = job["needs"].as_vec().unwrap().iter().filter_map(|need| need.as_str()).collect();
-        assert_eq!(needs, ["setup", if platform == "browser" { "web-export" } else { "eas-android" }], "{platform} waits for its own build only");
+        assert_eq!(job["needs"].as_str(), Some("setup"), "{platform} starts beside its build");
     }
     callers.sort();
     assert_eq!(callers, ["android", "browser"]);
@@ -201,8 +200,7 @@ fn given_the_hosted_workflows_when_their_artifacts_are_read_then_only_browser_an
     assert_eq!(upload["with"]["if-no-files-found"].as_str(), Some("error"));
     let reusable = yaml_rust2::YamlLoader::load_from_str(&read("workflows/e2e-tests.yml")).unwrap();
     let download = reusable[0]["jobs"]["e2e-tests"]["steps"].as_vec().unwrap().iter()
-        .find(|s| s["with"]["name"].as_str() == Some("${{ inputs.export_artifact }}")).unwrap();
-    assert!(download["uses"].as_str().unwrap().starts_with("actions/download-artifact@"));
+        .find(|s| s["with"]["name"].as_str() == Some("${{ inputs.export_artifact }}") && s["uses"].as_str().is_some_and(|u| u.starts_with("actions/download-artifact@"))).unwrap();
     assert!(download["with"]["run-id"].is_badvalue(), "the web export comes from this run");
     assert!(download["if"].as_str().unwrap().contains("inputs.platform == 'browser'"));
     assert!(download["continue-on-error"].is_badvalue());
@@ -225,8 +223,8 @@ fn given_the_hosted_workflows_when_their_artifacts_are_read_then_only_browser_an
     }
 }
 
-/// The build of this repository a group of jobs waits for, by the job of the workflow that makes it.
-const BUILDS: [(&str, &str); 2] = [("browser", "web-export"), ("android", "eas-android")];
+/// The build a group of jobs waits for: the group, the job that makes the build, and the input that names its artifact.
+const BUILDS: [(&str, &str, &str); 2] = [("browser", "web-export", "export_artifact"), ("android", "eas-android", "eas_pointer_artifact")];
 
 #[test]
 fn given_the_groups_the_planner_writes_when_the_workflow_is_read_then_each_has_a_job_that_runs_its_matrix_and_the_gate_waits_for_every_job() {
@@ -255,15 +253,25 @@ fn given_the_groups_the_planner_writes_when_the_workflow_is_read_then_each_has_a
         let job = &jobs[*group];
         assert_eq!(job["strategy"]["matrix"].as_str(), Some(format!("${{{{ fromJSON(needs.setup.outputs.{group}_matrix) }}}}").as_str()), "{group}");
         assert_eq!(job["if"].as_str(), Some(format!("needs.setup.outputs.{group} == 'true'").as_str()), "{group}");
-        // And a group that waits for a build starts it only when the group has a job
-        if let Some((_, build)) = BUILDS.iter().find(|(waiting, _)| waiting == group) {
-            assert!(needs(group).contains(&build.to_string()), "{group} waits for {build}");
-            assert_eq!(jobs[*build]["if"], job["if"], "{build}");
-        }
+        assert_eq!(needs(group), ["setup"], "{group}");
     }
 
-    // And the gate and the report wait for every other job
-    let others: Vec<&str> = jobs.as_hash().unwrap().keys().filter_map(|name| name.as_str()).filter(|name| !["ci-gate", "ci-report"].contains(name)).collect();
+    // And each build starts with the run, uploads what its group is given, and is waited for by the name it has in the run
+    let e2e = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/e2e-tests.yml")).unwrap();
+    let e2e = yaml_rust2::YamlLoader::load_from_str(&e2e).unwrap().remove(0);
+    let is = |step: &yaml_rust2::Yaml, action: &str| step["uses"].as_str().is_some_and(|uses| uses.starts_with(action));
+    for (group, build, input) in BUILDS {
+        assert!(needs(build).is_empty() && jobs[build]["if"].is_badvalue(), "{build} starts beside setup");
+        let artifact = &jobs[group]["with"][input];
+        assert!(jobs[build]["steps"].as_vec().unwrap().iter().any(|step| is(step, "actions/upload-artifact@") && step["with"]["name"] == *artifact), "{build} uploads {artifact:?}");
+        let wait = e2e["jobs"]["e2e-tests"]["steps"].as_vec().unwrap().iter()
+            .find(|step| is(step, "./.github/actions/await-artifact") && step["with"]["name"].as_str() == Some(&format!("${{{{ inputs.{input} }}}}"))).unwrap_or_else(|| panic!("no wait for {input}"));
+        assert_eq!(wait["with"]["from"], jobs[build]["name"], "{build}");
+    }
+
+    // And the gate and the report wait for every other job, except the dashboard, which publishes what the report wrote
+    assert_eq!(needs("dashboard"), ["setup", "ci-report"]);
+    let others: Vec<&str> = jobs.as_hash().unwrap().keys().filter_map(|name| name.as_str()).filter(|name| !["ci-gate", "ci-report", "dashboard"].contains(name)).collect();
     for last in ["ci-gate", "ci-report"] {
         let waits_for = needs(last);
         assert!(others.iter().all(|job| waits_for.contains(&job.to_string())), "{last} waits for {waits_for:?}, the run has {others:?}");

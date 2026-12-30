@@ -9,9 +9,6 @@ inputs:
   artifact:
     description: The artifact holding the binaries (clis for x64, clis-arm for arm64)
     default: clis
-  clis-run-id:
-    description: Run that uploaded the CLI artifact, when it was built in a separate workflow
-    default: ""
   await-clis:
     description: Started beside the job that builds the CLI artifact, so everything else is installed first and the artifact is waited for
     default: "false"
@@ -65,7 +62,6 @@ runs:
         job: ${{ inputs.job }}
         install: ${{ inputs.install }}
         clis-artifact: ${{ inputs.artifact }}
-        clis-run-id: ${{ inputs.clis-run-id }}
         await-clis: ${{ inputs.await-clis }}
         keep-android: ${{ inputs.keep-android }}
     - uses: ./.github/actions/install-bws

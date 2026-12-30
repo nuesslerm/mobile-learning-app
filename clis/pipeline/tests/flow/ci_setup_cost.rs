@@ -6,13 +6,11 @@ fn read(path: &str) -> String {
 }
 
 #[test]
-fn given_playwright_and_a_runner_image_when_installing_chromium_then_the_exact_cache_selects_the_install_mode() {
-    // Given the Playwright cache action, its install script, and the two places that install Chromium
+fn given_playwright_and_a_runner_image_when_its_cache_is_read_then_only_an_exact_key_restores_and_only_a_cold_runner_saves() {
+    // Given the Playwright cache action
     let action = read(".github/actions/playwright-cache/action.yml");
-    let script = read(".github/actions/playwright-cache/install.sh");
-    let deps = read(".github/actions/install-test-deps/action.yml");
 
-    // When the cache lookup, restore, save and install call are read
+    // When the cache lookup, restore and save are read
     let key = action.find("id: key").expect("a step keys the cache");
     let lookup = action.find("id: lookup").expect("the exact-key lookup");
     let restore = action.find("name: Restore Chromium and the system packages").expect("the restore step");
@@ -30,41 +28,56 @@ fn given_playwright_and_a_runner_image_when_installing_chromium_then_the_exact_c
     assert!(!action.contains("continue-on-error"));
     assert!(action.contains("[ \"$HIT\" != true ] || exit 0"));
     assert!(action.contains("steps.prep.outputs.save == 'true'"));
-    assert!(script.contains("Dir::Cache::Archives=$debs") && script.contains("--no-download"));
-    // And install-test-deps restores, installs through the script and saves, with no copy of the install of its own
-    let (r, i, s) = (deps.find("mode: restore").expect("restore"), deps.find("playwright-cache/install.sh").expect("install"), deps.find("mode: save").expect("save"));
-    assert!(r < i && i < s);
-    assert!(deps[r..s].contains("steps.playwright-cache.outputs.install-mode"));
-    assert!(deps[r..s].contains("install.sh \"$PLAYWRIGHT_INSTALL_MODE\""));
-    assert!(!deps.contains("install --with-deps"));
 }
 
 #[test]
-fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_its_tests() {
-    // Given the e2e workflow
-    let text = read(".github/workflows/e2e-tests.yml");
+fn given_the_jobs_with_a_browser_when_their_steps_are_read_then_chromium_installs_beside_the_preparation_and_is_joined_before_the_tests() {
+    // Given each workflow job that runs browser tests, and the step that runs them
+    for (path, job, tests) in [("ci-compiled-graph.yml", "tests", "Run the targets of this job"), ("e2e-tests.yml", "e2e-tests", "Run the e2e tests")] {
+        let workflow = yaml_rust2::YamlLoader::load_from_str(&read(&format!(".github/workflows/{path}"))).unwrap().remove(0);
+        let steps = workflow["jobs"][job]["steps"].as_vec().unwrap();
+        let at = |what: &str, found: &dyn Fn(&yaml_rust2::Yaml) -> bool| steps.iter().position(found).unwrap_or_else(|| panic!("{path} has {what}"));
+        let uses = |action: &'static str| move |step: &yaml_rust2::Yaml| step["uses"].as_str() == Some(action);
 
-    // When the steps that start the install, build the export and join the install are located
-    let start = text.find("name: Start the Chromium install").expect("a step starts the install");
-    let export = text.find("name: Export the web app").expect("the export step");
-    let join = text.find("- name: Chromium for the browser harness").expect("a step joins the install");
-    let run = text.find("name: Run the e2e tests").expect("the run step");
-    let apt = text.find("name: Install ffmpeg").expect("the apt step");
+        // When the start of the install, the preparation, the tools and the tests are located
+        let start = at("a Chromium start", &|step| uses("./.github/actions/chromium")(step) && step["with"]["mode"].as_str() == Some("start"));
+        let prepare = at("the job setup", &uses("./.github/actions/setup-job"));
+        let tools = at("the test tools", &uses("./.github/actions/install-test-deps"));
+        let run = at("the tests", &|step| step["name"].as_str() == Some(tests));
 
-    // Then the install starts after the apt steps (the dpkg lock) and detaches before the export, and the join comes after the export and before the tests
-    assert!(apt < start && start < export && export < join && join < run);
-    let start_block = &text[start..export];
-    assert!(start_block.contains("setsid nohup") && start_block.contains("chromium.rc") && start_block.contains("env -u RUNNER_TRACKING_ID"));
-    let join_block = &text[join..run];
-    assert!(join_block.contains("waits_until \"the Chromium install wrote its exit code\"") && !join_block.contains("pnpm --filter @lib/browser-client exec playwright install"));
-    assert!(join_block.contains("wf cache nx -- pnpm exec nx run @tooling/browser-harness:build") && join_block.contains("wf browser stop"));
-    // And the install is the cached one: the cache restores before the detached start, the browser harness job saves after the join (the first job only), and no copy of the install is left
-    let restore = text.find("name: Start the Chromium install").and_then(|at| text[..at].rfind("playwright-cache")).expect("a restore before the start");
-    assert!(restore < start && start_block.contains("playwright-cache/install.sh \"$PLAYWRIGHT_INSTALL_MODE\""));
-    assert!(start_block.contains("steps.playwright-cache.outputs.install-mode"));
-    let saved = &text[join..run];
-    assert!(saved.contains("mode: save\n          save: ${{ inputs.index == 0 }}"), "{saved}");
-    assert_eq!(text.matches("playwright install --with-deps chromium").count(), 0);
+        // Then the install starts before the slow preparation, and the tools join it before the tests
+        assert!(start < prepare && prepare < tools && tools < run, "{path}: {start} {prepare} {tools} {run}");
+    }
+    let tools = yaml_rust2::YamlLoader::load_from_str(&read(".github/actions/install-test-deps/action.yml")).unwrap().remove(0);
+    let join = tools["runs"]["steps"].as_vec().unwrap().iter().find(|step| step["uses"].as_str() == Some("./.github/actions/chromium")).expect("the tools join the install");
+    assert_eq!(join["with"]["mode"].as_str(), Some("join"));
+    assert!(join["if"].as_str().unwrap().contains("'playwright'"));
+}
+
+#[test]
+fn given_a_background_install_of_chromium_when_it_is_joined_then_its_failure_stops_the_job_and_a_cold_runner_seeds() {
+    // Given the join step of the Chromium action
+    let action = yaml_rust2::YamlLoader::load_from_str(&read(".github/actions/chromium/action.yml")).unwrap().remove(0);
+    let join = action["runs"]["steps"].as_vec().unwrap().iter().find(|step| step["name"].as_str() == Some("Chromium starts")).unwrap()["run"].as_str().unwrap().to_string();
+    // And a background install that passed, one that failed, and none
+    for (install, expected_ok, seeds, checks) in [(Some("0"), true, 0, 1), (Some("1"), false, 0, 0), (None, true, 1, 1)] {
+        let runner = Install::new(false);
+        let temp = runner.home.join("temp");
+        std::fs::create_dir_all(&temp).unwrap();
+        if let Some(code) = install {
+            for (name, text) in [("chromium-run.sh", ""), ("chromium.log", "the install log\n"), ("chromium.rc", code)] {
+                std::fs::write(temp.join(name), text).unwrap();
+            }
+        }
+
+        // When it is joined
+        let (ok, calls) = runner.bash(&["-eo", "pipefail", "-c", &join], &[("RUNNER_TEMP", temp.to_str().unwrap()), ("GITHUB_WORKSPACE", repo_root().to_str().unwrap())]);
+
+        // Then only a passed or a seeded install reaches the browser check
+        assert_eq!(ok, expected_ok, "{install:?} {calls:?}");
+        assert_eq!(count(&calls, "--with-deps"), seeds, "{install:?} {calls:?}");
+        assert_eq!(count(&calls, "node --input-type=module"), checks, "{install:?} {calls:?}");
+    }
 }
 
 #[test]
@@ -93,7 +106,7 @@ fn given_a_hosted_job_when_cache_is_configured_then_both_layers_use_blobs() {
 }
 
 struct Install {
-    scratch: tempfile::TempDir,
+    _scratch: tempfile::TempDir,
     home: std::path::PathBuf,
     stubs: std::path::PathBuf,
 }
@@ -121,14 +134,17 @@ impl Install {
             std::fs::write(&path, format!("#!/bin/bash\n{body}")).unwrap();
             std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         }
-        Self { scratch, home, stubs }
+        Self { _scratch: scratch, home, stubs }
     }
 
     fn run(&self, mode: &str, env: &[(&str, &str)]) -> (bool, Vec<String>) {
-        let script = repo_root().join(".github/actions/playwright-cache/install.sh");
+        self.bash(&[".github/actions/chromium/install.sh", mode], env)
+    }
+
+    fn bash(&self, args: &[&str], env: &[(&str, &str)]) -> (bool, Vec<String>) {
         let path = format!("{}:/usr/bin:/bin", self.stubs.display());
-        let output = std::process::Command::new("/bin/bash").arg(script).arg(mode)
-            .current_dir(self.scratch.path()).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
+        let output = std::process::Command::new("/bin/bash").args(args)
+            .current_dir(repo_root()).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
             .output().expect("bash runs");
         let tool_calls = std::fs::read_to_string(self.home.join("calls")).unwrap_or_default();
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -142,13 +158,15 @@ fn count(calls: &[String], needle: &str) -> usize {
 }
 
 #[test]
-fn given_an_exact_restore_when_installing_chromium_then_apt_uses_the_archive_and_playwright_launches_headless() {
+fn given_an_exact_restore_when_installing_chromium_then_apt_uses_the_archive_and_the_check_launches_it_headless() {
     // Given a fresh runner with restored packages
     let hit = Install::new(true);
     // When the exact restore is installed
-    let (ok, calls) = hit.run("restore", &[]);
-    // Then APT reads the restored archive offline before Playwright launches the browser
-    assert!(ok, "{calls:?}");
+    let (ok, _) = hit.run("restore", &[]);
+    // And the browser is checked
+    let (starts, calls) = hit.run("check", &[]);
+    // Then APT read the restored archive offline and Playwright launched the browser
+    assert!(ok && starts, "{calls:?}");
     assert!(calls[0].contains(&format!("Dir::Cache::Archives={}/playwright-debs", hit.home.display())));
     assert!(calls[0].contains("--no-download"));
     assert!(calls[0].contains("playwright-debs/libx.deb"));
@@ -161,14 +179,14 @@ fn given_an_exact_restore_when_installing_chromium_then_apt_uses_the_archive_and
 #[test]
 fn given_an_unusable_exact_restore_when_installing_chromium_then_the_job_stops() {
     // Given an empty archive, rejected archives, or a headless browser that cannot launch
-    for (with_deb, env, apt_calls, launch_calls) in [
-        (false, &[][..], 0, 0),
-        (true, &[("APT_FAILS", "1")][..], 1, 0),
-        (true, &[("LAUNCH_FAILS", "1")][..], 1, 1),
+    for (with_deb, mode, env, apt_calls, launch_calls) in [
+        (false, "restore", &[][..], 0, 0),
+        (true, "restore", &[("APT_FAILS", "1")][..], 1, 0),
+        (true, "check", &[("LAUNCH_FAILS", "1")][..], 0, 1),
     ] {
-        // When the exact restore is installed
-        let (ok, calls) = Install::new(with_deb).run("restore", env);
-        // Then the install fails at the relevant check and never starts a seed
+        // When the exact restore is installed or checked
+        let (ok, calls) = Install::new(with_deb).run(mode, env);
+        // Then it fails and never starts a seed
         assert!(!ok, "{calls:?}");
         assert_eq!(count(&calls, "--no-download"), apt_calls);
         assert_eq!(count(&calls, "node --input-type=module"), launch_calls);
@@ -183,11 +201,10 @@ fn given_a_cold_runner_when_seeding_chromium_then_one_install_keeps_packages_and
     for (env, expected_ok) in [(&[][..], true), (&[("SEED_FAILS", "1")][..], false)] {
         // When Chromium is seeded
         let (ok, calls) = Install::new(false).run("seed", env);
-        // Then the seed runs once, launches Chromium on success and removes its APT configuration
+        // Then the seed runs once and removes its APT configuration
         assert_eq!(ok, expected_ok, "{calls:?}");
         assert_eq!(count(&calls, "tee /etc/apt/apt.conf.d/81ci-debs"), 1);
         assert_eq!(count(&calls, "--with-deps"), 1);
-        assert_eq!(count(&calls, "node --input-type=module"), usize::from(expected_ok));
         assert_eq!(count(&calls, "rm -f /etc/apt/apt.conf.d/81ci-debs"), 1);
         assert_eq!(count(&calls, "--no-download"), 0);
     }

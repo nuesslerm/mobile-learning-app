@@ -388,6 +388,19 @@ jobs:
         timeout-minutes: 3
         run: wf ci plan report --plan "$RUNNER_TEMP/plan.json" --send
 
+  dashboard:
+    name: CI Observatory
+    needs: [setup, ci-report]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && vars.CI_DASHBOARD_ENTRA_CLIENT_ID != '' && vars.CI_DASHBOARD_ENTRA_TENANT_ID != '' }}
+    uses: ./.github/workflows/ci-dashboard.yml
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+      id-token: write
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+
   ci-gate:
     name: ci-gate
     needs: [setup, tests, web-export, browser, eas-android, android]
