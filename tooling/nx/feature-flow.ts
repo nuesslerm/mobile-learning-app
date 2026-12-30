@@ -110,6 +110,7 @@ function flowTarget(project: string, target: string, owner: Owner, runtime: Flow
     },
     metadata: {
       suite: 'flow',
+      tools: [],
       tags: [`ring:${owner.layer}`, `package:${project}`, 'language:typescript', `skin:${skin}`],
       flowFiles: owner.files,
     },

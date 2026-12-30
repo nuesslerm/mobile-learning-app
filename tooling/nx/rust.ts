@@ -458,7 +458,7 @@ const withSuites = (c: Crate, targets: Record<string, RustTask | undefined>): Re
       // a replay reads recordings, so it names what its driver needs apart from what the suite's own tests start
       const tools = name.startsWith('replay-') ? c.replay.tools : suite === 'lint' ? [] : (c.tools[suite] ?? []);
       const alone = suite === 'integration' || suite === 'e2e' ? { parallelism: false as const } : {};
-      return [name, { ...task, ...alone, metadata: { ...task.metadata, suite, tools: ['rust', ...tools] } }];
+      return [name, { ...task, ...alone, metadata: { ...task.metadata, suite, tools: ['rust', ...tools], tags: [...new Set(['language:rust', ...(task.metadata?.tags ?? [])])] } }];
     })
   );
 

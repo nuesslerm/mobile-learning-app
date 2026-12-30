@@ -173,6 +173,7 @@
       },
       "test:layer-coverage": {
         "cache": true,
+        "metadata": { "local": "a part of test:unit" },
         "inputs": [
           "default",
           "{workspaceRoot}/frontend/mla-tamagui/features/**/*",

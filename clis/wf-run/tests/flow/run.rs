@@ -76,6 +76,19 @@ fn given_a_pass_in_the_shared_store_when_a_plan_is_asked_for_then_it_is_left_out
 }
 
 #[test]
+fn given_a_target_that_does_not_say_what_it_is_when_anything_is_run_then_it_is_refused_by_name() {
+    // Given a workspace where one test lost its suite
+    let w = Workspace::new();
+    let graph = std::fs::read_to_string(w.root().join("graph.json")).unwrap();
+    w.write("graph.json", &graph.replacen(r#""suite":"unit""#, r#""suite":null"#, 1));
+    // When another package is run
+    let out = answered(&w.wf(&["run", "lib"], &[]), 2);
+    // Then the test is named and nothing runs
+    assert!(out["error"].as_str().unwrap().contains("app:lint lacks either `suite`"), "{out}");
+    assert!(w.asked().is_empty());
+}
+
+#[test]
 fn given_a_store_that_cannot_answer_when_a_plan_is_asked_for_then_it_fails_instead_of_running_everything() {
     // Given a shared store that is down
     let w = Workspace::new();

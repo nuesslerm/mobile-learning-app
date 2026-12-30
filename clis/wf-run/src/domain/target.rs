@@ -50,15 +50,24 @@ pub struct Target {
     /// The same for as long as nothing it reads changes. Empty for a graph listed without hashes.
     #[serde(default)]
     pub hash: String,
-    /// `lint`, `typecheck`, `unit`, `flow`, `integration` or `e2e`: what CI runs. None for a target that runs for another one or by hand.
+    /// `lint`, `typecheck`, `unit`, `flow`, `integration` or `e2e`: what CI runs.
     #[serde(default)]
     pub suite: Option<String>,
+    /// Why CI does not run this check or test.
+    #[serde(default)]
+    pub local: Option<String>,
+    /// It lists what it reads, so the engine does not have to guess.
+    #[serde(default)]
+    pub inputs: bool,
+    /// `language:rust`, `ring:domain`: for filters and reports.
+    #[serde(default)]
+    pub tags: Vec<String>,
     /// `linux` or `macos`.
     #[serde(default = "linux")]
     pub machine: String,
-    /// What must be installed beside the workspace.
+    /// What must be installed beside the workspace. None when the target does not say.
     #[serde(default)]
-    pub tools: BTreeSet<String>,
+    pub tools: Option<BTreeSet<String>>,
     /// What must be built before it, on another machine.
     #[serde(default)]
     pub after: Option<String>,

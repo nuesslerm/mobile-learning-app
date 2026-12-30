@@ -54,10 +54,10 @@ fn given_targets_that_passed_with_the_same_inputs_when_a_run_is_planned_then_onl
 fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_database_says_which_file_made_it_run_again() {
     // Given a target that passed at the first commit, a file it reads that changed after it, and one that has a saved pass
     let mut flow = target("app:test:flow", json!({"hash": "22"}));
-    flow["files"] = json!([0]);
+    flow["files"] = json!([1]);
     let w = Workspace::new("wf-ci-plan-why-", vec![flow, target("app:typecheck", json!({"hash": "11"}))]);
     let first = w.git(&["rev-parse", "HEAD"]);
-    w.write("repo/graph.json", &w.read("repo/graph.json").replace(r#""files":[],"targets""#, r#""files":["src/app.ts"],"targets""#));
+    w.write("repo/graph.json", &w.read("repo/graph.json").replace(r#""files":["package.json"]"#, r#""files":["package.json","src/app.ts"]"#));
     w.write("repo/src/app.ts", "export const changed = true;\n");
     w.commit("second");
     let (history, local) = (w.path("history.sqlite"), w.path("rows.sqlite"));
@@ -77,6 +77,21 @@ fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_data
         {"target": "app:test:flow", "decision": "run", "why": why, "changed": "src/app.ts", "job": "tests 1/1", "seconds": 90},
         {"target": "app:typecheck", "decision": "saved", "why": "an earlier pass had the same inputs", "changed": "", "job": null, "seconds": null},
     ]), "{}{}", asked.stdout, asked.stderr);
+}
+
+#[test]
+fn given_a_target_that_leaves_out_what_it_needs_when_a_run_is_planned_then_planning_fails_and_names_it() {
+    // Given a target that does not say which tools it needs, and one that needs a tool no job installs
+    for (tools, said) in [(Value::Null, "app:flow lacks `tools`"), (json!(["watchman"]), "app:flow needs watchman")] {
+        let w = Workspace::new("wf-ci-plan-undeclared-", vec![target("app:typecheck", json!({})), target("app:flow", json!({"tools": tools}))]);
+        let store = MockServer::start(None);
+        // When the run is planned
+        let (result, plan, _) = plan_jobs(&w, &store);
+        // Then it fails, says which target and what, and leaves no plan
+        let error = last_json(&result)["error"].as_str().unwrap_or_default().to_string();
+        assert!(result.exit_code == 1 && error.contains(said) && !error.contains("app:typecheck"), "{error}{}", result.stderr);
+        assert_eq!(plan, Value::Null);
+    }
 }
 
 #[test]

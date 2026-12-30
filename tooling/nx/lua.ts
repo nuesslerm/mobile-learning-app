@@ -132,8 +132,10 @@ function project(root: string, file: string, fields: Record<string, string>, nam
       parallelism: false,
       metadata: {
         ...PLATFORMS[platform],
+        tools: [],
+        tags: ['language:lua'],
         // focus alone picks what CI runs (owner, 18 Oct)
-        ...(fields.focus === 'true' ? { suite: 'e2e' } : {}),
+        ...(fields.focus === 'true' ? { suite: 'e2e' } : { local: 'its header does not set focus' }),
         ...(platform === 'android' ? { device: ANDROID_DEVICE } : {}),
       },
       inputs,

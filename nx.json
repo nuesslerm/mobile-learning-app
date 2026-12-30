@@ -110,7 +110,7 @@
   "targetDefaults": {
     "lint": {
       "cache": true,
-      "metadata": { "suite": "lint" },
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "archRules"
@@ -118,7 +118,7 @@
     },
     "typecheck": {
       "cache": true,
-      "metadata": { "suite": "typecheck" },
+      "metadata": { "suite": "typecheck", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "^contract"
@@ -163,7 +163,7 @@
     },
     "test:unit": {
       "cache": true,
-      "metadata": { "suite": "unit" },
+      "metadata": { "suite": "unit", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "^contract"
@@ -171,7 +171,7 @@
     },
     "test:flow": {
       "cache": true,
-      "metadata": { "suite": "flow" },
+      "metadata": { "suite": "flow", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "^outerRings",
@@ -180,7 +180,7 @@
     },
     "test:integration": {
       "cache": true,
-      "metadata": { "suite": "integration" },
+      "metadata": { "suite": "integration", "tools": [], "tags": ["language:typescript"] },
       "parallelism": false,
       "inputs": [
         "default",
@@ -190,6 +190,7 @@
     },
     "check:editor-bundle": {
       "cache": true,
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
@@ -221,6 +222,7 @@
     },
     "check:pyodide": {
       "cache": true,
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
@@ -244,6 +246,7 @@
     },
     "check:js-runner": {
       "cache": true,
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
@@ -271,8 +274,14 @@
         }
       ]
     },
+    "lint:*": {
+      "metadata": { "local": "a part of lint" }
+    },
+    "test:unit:*": {
+      "metadata": { "local": "a part of test:unit" }
+    },
     "check:*": {
-      "metadata": { "suite": "lint" }
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] }
     }
   },
   "pluginsConfig": {

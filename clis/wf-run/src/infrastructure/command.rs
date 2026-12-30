@@ -60,6 +60,7 @@ fn answer(p: &Parsed) -> Result<Answer, Answer> {
     let root = wf_kit::root::repo_root();
     let engine = engine::open(&root, request.parallel);
     let graph = engine.targets().map_err(|why| refusal(why, "pnpm install --frozen-lockfile"))?;
+    domain::declared(&graph).map_err(|why| refusal(why, "add what is missing to the target's metadata"))?;
     let files = if request.package.is_none() { changed_files(&root).map_err(|why| refusal(why, NEXT))? } else { Vec::new() };
     let selected = match &request.package {
         Some(name) => domain::of_package(&graph, name, request.kind).map_err(|why| refusal(why, NEXT))?,

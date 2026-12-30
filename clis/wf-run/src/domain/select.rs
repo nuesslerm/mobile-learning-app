@@ -7,7 +7,11 @@ pub struct Selected<'a> {
     pub reads: Vec<&'a str>,
 }
 
+/// A target CI does not run is a part of another one or needs a person, so it is not run beside the others.
 fn wanted(target: &Target, kind: Option<Kind>) -> bool {
+    if target.local.is_some() {
+        return false;
+    }
     match kind {
         Some(kind) => target.kind == kind,
         None => matches!(target.kind, Kind::Check | Kind::Test),
@@ -61,7 +65,7 @@ mod tests {
     use super::*;
 
     fn target(package: &str, dir: &str, name: &str, kind: Kind, files: &[u32]) -> Target {
-        Target { id: format!("{package}:{name}"), deployment: None, package: package.into(), dir: dir.into(), kind, files: files.to_vec(), packages: vec![], runtime: vec![], hash: String::new(), suite: None, machine: "linux".into(), tools: BTreeSet::new(), after: None, alone: false, saved: false }
+        Target { id: format!("{package}:{name}"), deployment: None, package: package.into(), dir: dir.into(), kind, files: files.to_vec(), packages: vec![], runtime: vec![], hash: String::new(), suite: None, local: None, inputs: true, tags: vec![], machine: "linux".into(), tools: None, after: None, alone: false, saved: false }
     }
 
     fn graph() -> Graph {

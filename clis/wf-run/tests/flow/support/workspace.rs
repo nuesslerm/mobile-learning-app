@@ -22,11 +22,11 @@ pub struct Workspace {
 }
 
 fn target(id: &str, dir: &str, kind: &str, files: &[usize], hash: &str, saved: bool) -> Value {
-    json!({"id": id, "package": id.split(':').next(), "dir": dir, "kind": kind, "files": files, "packages": [], "runtime": [], "hash": hash, "saved": saved})
+    json!({"id": id, "package": id.split(':').next(), "dir": dir, "kind": kind, "suite": "unit", "tools": [], "tags": ["language:typescript"], "inputs": true, "files": files, "packages": [], "runtime": [], "hash": hash, "saved": saved})
 }
 
 impl Workspace {
-    /// Two packages on `origin/dev`: `app` with a check, a test and a build, and `lib` with a test that passed on this machine.
+    /// Two packages on `origin/dev`: `app` with a check, a test, a part of that test and a build, and `lib` with a test that passed on this machine.
     pub fn new() -> Workspace {
         let w = Workspace { dir: tempfile::tempdir().unwrap() };
         w.write("tooling/nx/graph.ts", GRAPH);
@@ -38,6 +38,7 @@ impl Workspace {
             target("app:test", "app", "test", &[0, 1], "12", false),
             target("app:build", "app", "build", &[0], "13", false),
             target("lib:test", "lib", "test", &[1], "14", true),
+            json!({"id": "app:test:core", "package": "app", "dir": "app", "kind": "test", "local": "a part of app:test", "inputs": true, "files": [0]}),
         ];
         w.write("graph.json", &json!({"files": ["app/a.ts", "lib/b.ts"], "targets": targets}).to_string());
         w.write(".gitignore", "ran.log\n");

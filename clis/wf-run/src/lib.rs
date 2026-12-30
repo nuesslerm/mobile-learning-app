@@ -4,7 +4,7 @@
 mod domain;
 mod infrastructure;
 
-pub use domain::{Deployment, Engine, Graph, Kind, Outcome, Reader, Request, Saved, Target};
+pub use domain::{declared, Deployment, Engine, Graph, Kind, Outcome, Reader, Request, Saved, Target};
 pub use infrastructure::engine::open;
 pub use infrastructure::help_table::HELP;
 

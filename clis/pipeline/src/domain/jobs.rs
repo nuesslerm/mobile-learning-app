@@ -120,12 +120,17 @@ fn group_jobs<'a>(group: &Group, work: &[&'a Work], budget_s: u64) -> Vec<Bin<'a
     pack(packages.into_values().flat_map(|targets| pack(targets, budget_s)).collect(), budget_s)
 }
 
-/// The jobs of a run, or the targets that wait for a build no job makes.
+/// The jobs of a run, or the targets that wait for a build no job makes or need a tool no job installs.
 pub fn group(work: &[Work]) -> Result<Vec<Job>, String> {
     let known: BTreeSet<Option<&str>> = GROUPS.iter().map(|group| group.after).collect();
     let stray: Vec<String> = work.iter().filter(|w| !known.contains(&w.after.as_deref())).map(|w| format!("{} waits for {}", w.id, w.after.as_deref().unwrap_or_default())).collect();
     if !stray.is_empty() {
         return Err(format!("no job of the workflow runs after that build: {}", stray.join(", ")));
+    }
+    let installed = |tool: &str| INSTALL_S.iter().any(|(name, _)| *name == tool);
+    let unknown: Vec<String> = work.iter().flat_map(|w| w.tools.iter().filter(|tool| !installed(tool)).map(move |tool| format!("{} needs {tool}", w.id))).collect();
+    if !unknown.is_empty() {
+        return Err(format!("no job of the workflow installs that tool: {}", unknown.join(", ")));
     }
     let groups: Vec<(&Group, Vec<&Work>)> = GROUPS.iter().map(|group| (group, work.iter().filter(|w| w.after.as_deref() == group.after).collect::<Vec<_>>())).filter(|(_, work)| !work.is_empty()).collect();
     // a build other jobs wait for has a job of its own
@@ -258,6 +263,14 @@ mod tests {
         let error = group(&[after("x:e2e", 1, "watch-app")]).unwrap_err();
         assert!(error.contains("x:e2e waits for watch-app"), "{error}");
         assert_eq!(group(&[]).unwrap(), []);
+    }
+
+    #[test]
+    fn given_a_target_that_needs_a_tool_no_job_installs_when_grouped_then_it_is_named() {
+        // Given a target with a tool every job can install and one with a tool none can
+        // When they are grouped, then planning fails and names the second with its tool
+        let error = group(&[with_tools("a:flow", 1, &["rust"]), with_tools("b:flow", 1, &["rust", "watchman"])]).unwrap_err();
+        assert_eq!(error, "no job of the workflow installs that tool: b:flow needs watchman");
     }
 
     #[test]

@@ -154,11 +154,11 @@ fn given_a_failed_flow_test_and_its_binarys_counts_when_reported_then_the_tests_
     ci_db::record_jobs_at(&work.path, &[job("3", "core-tests (3/6)", 300, 120, "failure")]).unwrap();
     ci_db::record_steps_at(&work.path, &[step("3", "core-tests (3/6)", 7, "Flow, typecheck, lint and unit tests", 100)]).unwrap();
     let failed = ci_db::TestRow {
-        run: "3".into(), job: "core-tests (3/6)".into(), stage: "flow-tests".into(), unit: "mla-tamagui".into(), suite: "CI home".into(), test: "given a run, then a chip".into(), ms: 812, outcome: "failed".into(),
+        run: "3".into(), job: "core-tests (3/6)".into(), stage: "flow".into(), unit: "mla-tamagui".into(), suite: "CI home".into(), test: "given a run, then a chip".into(), ms: 812, outcome: "failed".into(),
         basis: "reported".into(), failure: Some("expected 1 to be 2".into()), location: Some("ui/a.flow.test.tsx:42".into()), stack: None,
     };
     ci_db::record_tests_at(&work.path, &[failed]).unwrap();
-    let total = ci_db::CiTestTotal { run_id: "3".into(), job: "core-tests (3/6)".into(), stage: "flow-tests".into(), unit: "mla-tamagui".into(), suite: "vitest".into(), passed: 412, failed: 1, skipped: 0, ms: Some(80_000) };
+    let total = ci_db::CiTestTotal { run_id: "3".into(), job: "core-tests (3/6)".into(), stage: "flow".into(), unit: "mla-tamagui".into(), suite: "vitest".into(), passed: 412, failed: 1, skipped: 0, ms: Some(80_000) };
     ci_db::record_test_totals_at(&work.path, &[total]).unwrap();
     drop(conn);
     let sealed = dir.path().join("ledger.sealed");

@@ -28,9 +28,9 @@ writeFileSync(request.results, JSON.stringify(rows));
 process.exit(rows.every((row) => row.passed) ? 0 : 1);
 "#;
 
-/// A target of the graph: a test of the package before the colon, with `more` on top.
+/// A fully declared target of the graph: a test of the package before the colon that reads `package.json`, with `more` on top.
 pub fn target(id: &str, more: Value) -> Value {
-    let mut whole = json!({"id": id, "package": id.split(':').next(), "dir": "", "kind": "test", "files": [], "hash": format!("hash-{}", id.replace([':', '@', '/'], "-")), "suite": "unit"});
+    let mut whole = json!({"id": id, "package": id.split(':').next(), "dir": "", "kind": "test", "files": [0], "inputs": true, "tools": [], "tags": ["language:rust"], "hash": format!("hash-{}", id.replace([':', '@', '/'], "-")), "suite": "unit"});
     whole.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     whole
 }
@@ -50,7 +50,7 @@ impl Workspace {
         w.write("repo/package.json", r#"{"name":"ws"}"#);
         w.write("repo/tooling/nx/graph.ts", GRAPH);
         w.write("repo/tooling/nx/run.ts", RUN);
-        w.write("repo/graph.json", &json!({"files": [], "targets": targets}).to_string());
+        w.write("repo/graph.json", &json!({"files": ["package.json"], "targets": targets}).to_string());
         w.write("repo/.gitignore", "ran.log\n");
         w.git(&["init", "-q"]);
         w.commit("one");

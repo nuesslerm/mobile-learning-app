@@ -101,7 +101,7 @@ fn plan(graph: &Graph, saved: &Saved, history: &History, changes: &Changes, fres
         let measured = history.typical_s.get(&target.id).copied();
         let seconds = measured.unwrap_or(jobs::UNMEASURED_S);
         plan.targets.push(Planned { id: target.id.clone(), suite, hash: target.hash.clone(), why: reason.why, changed: reason.changed, changed_count: reason.changed_count, seconds, measured: measured.is_some(), fresh });
-        work.push(Work { id: target.id.clone(), package: target.package.clone(), after: target.after.clone(), tools: target.tools.clone(), alone: target.alone, seconds });
+        work.push(Work { id: target.id.clone(), package: target.package.clone(), after: target.after.clone(), tools: target.tools.clone().unwrap_or_default(), alone: target.alone, seconds });
     }
     plan.targets.sort_by(|a, b| b.seconds.cmp(&a.seconds).then_with(|| a.id.cmp(&b.id)));
     plan.jobs = jobs::group(&work)?;
@@ -240,6 +240,7 @@ fn answer(p: &Parsed) -> Result<Value, String> {
         let graph = engine.targets();
         earlier.join().map_err(|_| "reading the earlier runs crashed".to_string()).and_then(|earlier| Ok((earlier, graph?)))
     })?;
+    wf_run::declared(&graph)?;
     let candidates: Vec<&Target> = graph.targets.iter().filter(|target| target.suite.is_some() && target.machine == MACHINE).collect();
     if let Some(target) = candidates.iter().find(|target| target.hash.is_empty()) {
         return Err(format!("{} has no input hash, so it would run on every push", target.id));
