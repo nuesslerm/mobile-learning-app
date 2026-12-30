@@ -2365,19 +2365,20 @@ that mode.
 
 Options:
   --staged           the lefthook pre-commit gate: lint, simplicity budget, dead
-                     references, wf bundle freshness, affected typecheck and
-                     tests, cassette sets, secrets. A staged file of a cassette
+                     references, cassette sets, secrets, and the targets a commit
+                     waits for: lint and unit tests of the packages the staged
+                     files are in, and the type check of whatever reads them. A staged file of a cassette
                      set, of `clis/mimic`, `tooling/mimic-drivers` or the Orca
                      pin runs `wf mimic verify --all` (`--live` too when the
                      reference's code or pin changed and its toolchain is
                      installed), and a staged file under a fixture tree (a
                      directory with a `fixture-provenance.json`) runs `wf
-                     mimic verify --fixtures <dir>`. Lint, typecheck, unit and flow tests run
-                     as `nx run-many`, so a task whose inputs hash like an
-                     earlier pass (this checkout's, or one the shared build
-                     cache holds: `wf cache --help`) replays, and the line
-                     `verify: nx <targets> over <n> projects: <h> of <t> tasks
-                     replayed from the cache` says how many. The run writes to
+                     mimic verify --fixtures <dir>`. A target
+                     with an earlier pass of the same inputs (this checkout's,
+                     or one the shared build cache holds: `wf cache --help`)
+                     replays, and the line `verify: <n> targets, <r> replayed`
+                     says how many. The rest runs in CI, or by hand with
+                     `wf run --changed`. The run writes to
                      the shared cache only when the tools match mise.toml, HEAD
                      is on origin/dev and nothing unstaged or untracked is in
                      the tree; otherwise it says why on stderr and reads only,
@@ -7623,6 +7624,7 @@ Usage: `wf run <package> [test|build|check]`, `wf run --changed [test|build|chec
 
 ```text
 Usage: wf run <package> [test|build|check] [options]
+       wf run <package>:<target>... [options]
        wf run --changed [test|build|check] [options]
 
 Build, check or test a package. A target whose inputs have not changed since it last passed is not run again: its saved output is
@@ -7630,6 +7632,7 @@ printed. Without a kind, checks and tests are run.
 
 Arguments:
   <package>           a package by name (@feature/coding-agent), short name (pipeline) or folder (clis/pipeline)
+  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:cargo-flow)
 
 Options:
   --changed           every target that reads a file changed since origin/dev, uncommitted changes included
@@ -9139,7 +9142,7 @@ Actions:
                          services, every time. Each is told in WF_EXPECTED_REVISIONS which commit its service should run. By hand
                          only: hosted CI cannot reach the services.
   prepare --web [--force]
-                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm exec nx run
+                         build the web export the browser e2e tests run against, from the tree as it is: `wf run
                          mla-tamagui:export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
                          resolve to original lines) and the EXPO_PUBLIC_* values of the environment baked in (CI sets the backend hosts and
                          token), stamped with a hash of the app inputs it was built from: the app, its libraries and
@@ -9152,20 +9155,19 @@ Actions:
   backends up [--only stt,rca-service,rca-exec,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>]
   backends down [--dir <dir>]
                          the services the e2e tests need, on this machine, so no test reaches a deployed one. up builds rca-service
-                         and leetcode-backend-rs (`cargo build --locked` into <CARGO_TARGET_DIR or target>/<name>-build; RCA_SERVICE_BIN or
-                         LEETCODE_BACKEND_BIN names a prebuilt one, --no-build refuses to build), starts each detached in its own process group
+                         and leetcode-backend-rs the way `wf run` does, so a build of the same sources is restored (RCA_SERVICE_BIN or
+                         LEETCODE_BACKEND_BIN names a prebuilt one, --no-build takes what is there), starts each detached in its own process group
                          on a free loopback port (or --rca-port / --leetcode-port) with secrets made for this run, waits up to --wait (default 60) s for
                          its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: stt, rca-service, rca-exec, leetcode-backend); env is
                          what a test or an app export is pointed at it with (RCA_HOST, RCA_PORT, CHAT_AGENT_API_SECRET, WF_TAILNET_SOCKS, SECRETS_BACKEND,
                          EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service answers asks and runs opencode only through an executor (RCA_ASK_EXECUTOR=e2e): a bare up starts neither of the two below; --only
-                         names them. rca-exec is `rca-exec serve` (RCA_EXEC_BIN, else the one beside wf, else built) attached to the rca-service started before it as workspace e2e,
+                         names them. rca-exec is `rca-exec serve` (RCA_EXEC_BIN names a prebuilt one) attached to the rca-service started before it as workspace e2e,
                          rooted at that service's home, with OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
                          naming it), ready when it prints attached; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
                          requirements, STT_MODEL the model, default tiny.en), started before rca-service, which gets its STT_URL. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs
                          (t3-serve over an rca service and executor of its own, AGENT_DESKTOP_BIN names a built one), whose Claude answers every
-                         message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (it builds what
-                         T3_SERVE_BIN, RCA_SERVICE_BIN, RCA_EXEC_BIN and EXEC_TESTKIT_CLI do not name; t3-serve and rca-exec are taken from beside wf,
-                         the rca service from the one started before it), gets 900 s for that first start, and its entry adds mint (the command that
+                         message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (up builds what
+                         T3_SERVE_BIN, RCA_SERVICE_BIN and RCA_EXEC_BIN do not name), and its entry adds mint (the command that
                          mints a pairing link: add --base-url <url>) and reply (the text its agent answers). The same
                          JSON is the state file <dir>/backends.json (default .agents/tmp/e2e-backends, mode 0600: it holds the secrets) with each log
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second

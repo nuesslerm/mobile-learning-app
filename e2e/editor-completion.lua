@@ -50,6 +50,8 @@ end)
 
 run_flow("open the editor and place the caret in the method body", function()
   device:open_link(base .. "/leetcode/two-sum")
+  -- leaving the page above cuts off its Python download, and that page logs the cut as an error
+  device:clear_logs()
   device:assert_visible({id=READY}, {timeout=60000})
   device:extended_wait_until{condition=function() return buffer():find("def twoSum", 1, true) ~= nil end, timeout=30000, label='the starter'}
   device:tap_on({css='.cm-line:last-child'})

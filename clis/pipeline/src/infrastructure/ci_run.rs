@@ -101,7 +101,7 @@ fn answer(p: &Parsed) -> Result<Value, String> {
 
     let rows = JobRows::of_this_job(plan.targets.iter().map(|target| (target.id.clone(), target.suite.clone())));
     let capture = Arc::new(Mutex::new(Capture::default()));
-    let request = Request { ids: &job.targets, fresh: targets.iter().any(|target| target.fresh), env, reader: rows.clone().map(|rows| reader(capture.clone(), rows)) };
+    let request = Request { ids: &job.targets, fresh: targets.iter().any(|target| target.fresh), env, staged: false, reader: rows.clone().map(|rows| reader(capture.clone(), rows)) };
     let (started, (cpu_before, written_before)) = (Instant::now(), children_cost());
     let outcomes = wf_run::open(&root, PARALLEL).run(request)?;
     let (seconds, (cpu_after, written_after)) = (tenths(started.elapsed().as_secs_f64()), children_cost());

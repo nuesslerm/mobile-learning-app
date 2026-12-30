@@ -4,8 +4,6 @@ use crate::infrastructure::ci_units::{self, JobRows};
 use crate::infrastructure::{ci_ledger, ci_tests};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::time::SystemTime;
 use wf_bucket::ci_db::{TestRow, UnitSpan};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,19 +82,6 @@ pub(crate) fn emit(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64, tests: &
     let units = ci_units::spans(rows, tasks);
     ci_units::ended(rows, &units);
     report(rows, tasks, &units, tests);
-}
-
-/// Records the local gate's cache input history and reports a failed diagnosis.
-pub fn why(since: SystemTime) {
-    let Some(home) = std::env::var_os("HOME").filter(|_| wf_bucket::nx_why::enabled()) else { return };
-    let tasks = wf_bucket::nx_why::run_tasks(Path::new(&home), since);
-    if tasks.is_empty() {
-        return;
-    }
-    let report = wf_bucket::nx_why::report(&crate::infrastructure::e2e_tests::repo(), &tasks, true);
-    if report["ok"] != true {
-        eprintln!("wf: nx why {report}");
-    }
 }
 
 /// The share of `cpu_seconds` (the CPU the whole run used, which the engine never reports per task) that a task that ran gets: its share of the milliseconds

@@ -678,36 +678,6 @@ fn the_shape_table_lists_every_type_of_the_manifest_and_follows_an_edit_of_it() 
 }
 
 #[test]
-fn a_layer_scoped_feature_with_a_ring_that_has_no_lint_target_is_reported() {
-    // Given a layer-scoped in-app feature whose ui ring has a lint target and whose domain ring has none
-    let dir = repo();
-    let root = dir.path();
-    let base = "frontend/app/features/scoped";
-    put(root, &format!("{base}/project.json"), &serde_json::json!({
-        "name": "feature-scoped",
-        "arch": { "type": "ts-feature" },
-        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
-        "targets": { "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] } }
-    }).to_string());
-    put(root, &format!("{base}/index.ts"), "");
-    for ring in RINGS {
-        put(root, &format!("{base}/{ring}/index.ts"), "");
-    }
-    for ring in ["state", "di", "routes"] {
-        let path = format!("{base}/project.json");
-        let mut project: Value = serde_json::from_str(&std::fs::read_to_string(root.join(&path)).unwrap()).unwrap();
-        project["targets"][format!("lint:{ring}")] = serde_json::json!({ "inputs": [format!("{{projectRoot}}/{ring}/**/*")] });
-        put(root, &path, &project.to_string());
-    }
-
-    // When the layout check runs
-    let found = report(&run(root, &[]));
-
-    // Then only the ring without a lint target reading its own directory is reported
-    assert_eq!(messages(&found, "layers"), [format!("{base}: ring domain has no lint:domain target reading {{projectRoot}}/domain/**/*")]);
-}
-
-#[test]
 fn the_test_table_names_every_ring_of_the_feature_and_service_types() {
     // Given the rings the package types declare for TypeScript features and Rust cores and services
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
@@ -763,7 +733,6 @@ fn planted_feature(root: &Path, base: &str, targets: Value) {
     put(root, &format!("{base}/project.json"), &serde_json::json!({
         "name": "feature-planted",
         "arch": { "type": "ts-feature" },
-        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
         "targets": targets
     }).to_string());
     put(root, &format!("{base}/index.ts"), "");
@@ -790,25 +759,13 @@ fn a_flow_test_planted_in_an_inner_ring_is_reported_with_its_path_and_the_rule_n
 }
 
 #[test]
-fn a_ring_target_that_reads_the_wrong_rings_or_lacks_its_ring_tag_is_a_triggers_finding() {
-    // Given a feature whose di unit target skips data, whose UI flow target is declared manually, and whose UI lint lacks its tag.
+fn given_a_flow_target_written_by_hand_in_an_in_app_feature_when_checked_then_it_is_to_be_removed() {
+    // Given an in-app feature that writes a unit and a flow target
     let dir = repo();
-    let root = dir.path();
     let base = "frontend/app/features/planted";
-    planted_feature(root, base, serde_json::json!({
-        "test:unit:di": { "inputs": ["{projectRoot}/di/**/*", "{projectRoot}/state/**/*", "{projectRoot}/domain/**/*"], "metadata": { "tags": ["ring:di"] } },
-        "test:flow:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"], "metadata": { "tags": ["ring:ui"] } },
-        "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] }
-    }));
-    put(root, &format!("{base}/routes/__tests__/Route.flow.test.tsx"), "");
+    planted_feature(dir.path(), base, serde_json::json!({ "test:unit": {}, "test:flow:ui": {} }));
     // When the layout check runs
-    let found = report(&run(root, &[]));
-    // Then each wrong or missing trigger is named, and nothing else
-    let mut triggers = messages(&found, "triggers");
-    triggers.sort();
-    assert_eq!(triggers, [
-        format!("{base}: lint:ui lacks the ring:ui tag"),
-        format!("{base}: remove test:flow:ui: Nx infers in-app flow targets from their source modules"),
-        format!("{base}: test:unit:di does not read {{projectRoot}}/data/, a ring di imports"),
-    ]);
+    let found = report(&run(dir.path(), &[]));
+    // Then only the flow target, which is inferred, is a finding
+    assert_eq!(messages(&found, "triggers"), [format!("{base}: remove test:flow:ui: in-app flow targets are inferred from their source modules")]);
 }

@@ -283,7 +283,7 @@ jobs:
           EXPO_PUBLIC_VM_OPS_API_BASE_URL: http://127.0.0.1:1
           WF_EAS_POINTER_DIR: ${{ runner.temp }}/eas-pointer
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps
-        run: wf cache nx -- wf ship eas --platform android --branch e2e --pointer --message "$(git log -1 --format=%s "$GITHUB_SHA")"
+        run: wf ship eas --platform android --branch e2e --pointer --message "$(git log -1 --format=%s "$GITHUB_SHA")"
       - name: Hand the EAS pointers to the e2e jobs
         if: steps.planned.outputs.android == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

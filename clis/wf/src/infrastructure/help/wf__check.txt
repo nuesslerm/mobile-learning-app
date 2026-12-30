@@ -5,19 +5,20 @@ that mode.
 
 Options:
   --staged           the lefthook pre-commit gate: lint, simplicity budget, dead
-                     references, wf bundle freshness, affected typecheck and
-                     tests, cassette sets, secrets. A staged file of a cassette
+                     references, cassette sets, secrets, and the targets a commit
+                     waits for: lint and unit tests of the packages the staged
+                     files are in, and the type check of whatever reads them. A staged file of a cassette
                      set, of `clis/mimic`, `tooling/mimic-drivers` or the Orca
                      pin runs `wf mimic verify --all` (`--live` too when the
                      reference's code or pin changed and its toolchain is
                      installed), and a staged file under a fixture tree (a
                      directory with a `fixture-provenance.json`) runs `wf
-                     mimic verify --fixtures <dir>`. Lint, typecheck, unit and flow tests run
-                     as `nx run-many`, so a task whose inputs hash like an
-                     earlier pass (this checkout's, or one the shared build
-                     cache holds: `wf cache --help`) replays, and the line
-                     `verify: nx <targets> over <n> projects: <h> of <t> tasks
-                     replayed from the cache` says how many. The run writes to
+                     mimic verify --fixtures <dir>`. A target
+                     with an earlier pass of the same inputs (this checkout's,
+                     or one the shared build cache holds: `wf cache --help`)
+                     replays, and the line `verify: <n> targets, <r> replayed`
+                     says how many. The rest runs in CI, or by hand with
+                     `wf run --changed`. The run writes to
                      the shared cache only when the tools match mise.toml, HEAD
                      is on origin/dev and nothing unstaged or untracked is in
                      the tree; otherwise it says why on stderr and reads only,

@@ -303,90 +303,6 @@ fn is_lintable(f: &str) -> bool {
     [".js", ".jsx", ".ts", ".tsx", ".cjs", ".mjs", ".cts", ".mts"].iter().any(|e| f.ends_with(e))
 }
 
-pub fn is_code(f: &str) -> bool {
-    is_lintable(f) || f.ends_with(".json")
-}
-
-pub struct Package {
-    pub name: String,
-    pub(crate) dir: String,
-    pub(crate) deps: Vec<String>,
-}
-
-pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
-    let out = Command::new("pnpm")
-        .args(["ls", "-r", "--depth", "-1", "--json"])
-        .current_dir(root)
-        .stdin(Stdio::null())
-        .stderr(Stdio::inherit())
-        .output()
-        .map_err(|e| format!("cannot run pnpm: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("pnpm ls -r failed with exit {}", out.status.code().unwrap_or(1)));
-    }
-    let listed: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("pnpm ls printed unreadable JSON: {e}"))?;
-    let listed = listed.as_array().cloned().unwrap_or_default();
-    let names: HashSet<String> = listed.iter().filter_map(|p| p["name"].as_str().map(str::to_string)).collect();
-    let mut packages = Vec::new();
-    for p in &listed {
-        let (Some(name), Some(path)) = (p["name"].as_str(), p["path"].as_str()) else { continue };
-        let rel = Path::new(path).strip_prefix(root).ok().map(Path::to_path_buf).or_else(|| {
-            let canonical_root = std::fs::canonicalize(root).ok()?;
-            let canonical_path = std::fs::canonicalize(path).ok()?;
-            canonical_path.strip_prefix(canonical_root).ok().map(Path::to_path_buf)
-        });
-        let Some(rel) = rel else { continue };
-        if rel.as_os_str().is_empty() {
-            continue;
-        }
-        let manifest = read_json(&Path::new(path).join("package.json")).ok_or_else(|| format!("cannot read {path}/package.json"))?;
-        let mut deps: Vec<String> = Vec::new();
-        for key in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
-            for dep in manifest[key].as_object().map(|m| m.keys()).into_iter().flatten() {
-                if dep != name && names.contains(dep) && !deps.contains(dep) {
-                    deps.push(dep.clone());
-                }
-            }
-        }
-        packages.push(Package { name: name.to_string(), dir: rel.to_string_lossy().into_owned(), deps });
-    }
-    Ok(packages)
-}
-
-pub(crate) fn nx_project_graph(root: &Path) -> Result<&'static Value, String> {
-    static GRAPH: std::sync::OnceLock<Result<Value, String>> = std::sync::OnceLock::new();
-    GRAPH.get_or_init(|| read_nx_project_graph(root)).as_ref().map_err(Clone::clone)
-}
-
-fn read_nx_project_graph(root: &Path) -> Result<Value, String> {
-    serde_json::from_str(&super::nx::project_graph_output(root)?).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))
-}
-
-pub(crate) fn owning_dir<'a>(file: &str, dirs: &[&'a str]) -> &'a str {
-    let normalized = file.replace('\\', "/");
-    let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
-    dirs.iter().filter(|d| normalized.starts_with(&format!("{d}/"))).max_by_key(|d| d.len()).copied().unwrap_or("")
-}
-
-pub fn affected(files: &[String], packages: &[Package]) -> Vec<String> {
-    let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
-    let owned: HashSet<&str> = files.iter().map(|f| owning_dir(f, &dirs)).collect();
-    let mut set: HashSet<&str> = packages.iter().filter(|p| owned.contains(p.dir.as_str())).map(|p| p.name.as_str()).collect();
-    loop {
-        let grown: Vec<&str> =
-            packages.iter().filter(|p| !set.contains(p.name.as_str()) && p.deps.iter().any(|d| set.contains(d.as_str()))).map(|p| p.name.as_str()).collect();
-        if grown.is_empty() {
-            break;
-        }
-        set.extend(grown);
-    }
-    packages.iter().filter(|p| set.contains(p.name.as_str())).map(|p| p.name.clone()).collect()
-}
-
-pub fn filters(packages: &[String]) -> String {
-    packages.iter().map(|n| format!("--filter {n}")).collect::<Vec<_>>().join(" ")
-}
-
 /// `sh -c command`, its output shown only when it fails.
 fn exec(command: &str) -> i32 {
     match Command::new("sh").args(["-c", command]).stdin(Stdio::null()).output() {
@@ -401,115 +317,6 @@ fn exec(command: &str) -> i32 {
         }
         Err(_) => 1,
     }
-}
-
-/// `nx run-many -t <targets> -p <projects>`: a task whose inputs hash like an earlier pass (this checkout's, a sandbox's, CI's)
-/// is replayed from the cache, the rest run; the first failure stops the call and its output is shown.
-fn run_nx(nx: &Path, root: &Path, targets: &str, projects: &[String], env: &[(&str, String)]) -> i32 {
-    let ran = crate::infrastructure::nx::run_gate(nx, root, targets, projects, 4, env);
-    if ran.code == 0 {
-        println!("verify: nx {targets} over {} projects: {} of {} tasks replayed from the cache", projects.len(), ran.replayed, ran.tasks);
-    }
-    ran.code
-}
-
-fn root_project(root: &Path) -> Option<String> {
-    read_json(&root.join("package.json")).and_then(|m| m["name"].as_str().map(str::to_string))
-}
-
-fn glob_regex(glob: &str) -> Option<regex::Regex> {
-    let body = regex::escape(glob).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*");
-    regex::Regex::new(&format!("^{body}(?:/.*)?$")).ok()
-}
-
-/// Whether the root project's `tsconfig.json` takes one of the files: its `include` globs, less its `exclude` ones.
-fn root_typechecks(root: &Path, files: &[&String]) -> bool {
-    let config = read_json(&root.join("tsconfig.json")).unwrap_or_default();
-    let globs = |key: &str| -> Vec<regex::Regex> { config[key].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(glob_regex).collect() };
-    let (include, exclude) = (globs("include"), globs("exclude"));
-    files.iter().any(|file| include.iter().any(|glob| glob.is_match(file)) && !exclude.iter().any(|glob| glob.is_match(file)))
-}
-
-/// The projects that own a staged file: a file's lint is its own project's, not its dependents'. A file no package owns belongs
-/// to the workspace root's project.
-fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<String> {
-    let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
-    let mut names: Vec<String> = Vec::new();
-    for f in files {
-        let owner = owning_dir(f, &dirs);
-        let name = if owner.is_empty() { root_project(root) } else { packages.iter().find(|p| p.dir == owner).map(|p| p.name.clone()) };
-        if let Some(name) = name.filter(|n| !names.contains(n)) {
-            names.push(name);
-        }
-    }
-    names
-}
-
-fn run_project_checks(gate: &NxGate, root: &Path, tasks: &[crate::infrastructure::check_projects::CheckTask<'_>], scripts: &[&str]) -> i32 {
-    let mut projects_by_target = std::collections::BTreeMap::<&str, Vec<String>>::new();
-    for task in tasks.iter().filter(|task| scripts.contains(&task.script)) {
-        projects_by_target.entry(task.target).or_default().push(task.project.name.clone());
-    }
-    let mut targets_by_projects = std::collections::BTreeMap::<Vec<String>, Vec<&str>>::new();
-    for (target, projects) in projects_by_target {
-        targets_by_projects.entry(projects).or_default().push(target);
-    }
-    for (projects, targets) in targets_by_projects {
-        let code = run_nx(&gate.nx, root, &targets.join(","), &projects, &gate.env());
-        if code != 0 {
-            return code;
-        }
-    }
-    0
-}
-
-fn run_package_lint(gate: &NxGate, root: &Path, files: &[String]) -> i32 {
-    let projects = lint_projects(root, files, &gate.packages);
-    let (scoped, full): (Vec<_>, _) = projects.into_iter().partition(|name| gate.packages.iter().find(|package| &package.name == name)
-        .and_then(|package| read_json(&root.join(&package.dir).join("package.json")))
-        .is_some_and(|package| package["scripts"]["lint:affected"].is_string()));
-    let mut code = 0;
-    for (target, names) in [("lint", full), ("lint:affected", scoped)] {
-        if !names.is_empty() {
-            code = run_nx(&gate.nx, root, target, &names, &gate.env());
-            if code != 0 { break; }
-        }
-    }
-    code
-}
-
-/// What the gate runs Nx with: the workspace's `nx`, the packages (pnpm's graph), and the shim that serves the shared build cache
-/// (none when its links do not resolve), kept up until the gate is done.
-struct NxGate {
-    nx: PathBuf,
-    packages: Vec<Package>,
-    reached: Vec<String>,
-    shim: Option<wf_bucket::cache::Shim>,
-}
-
-impl NxGate {
-    fn env(&self) -> Vec<(&'static str, String)> {
-        wf_bucket::cache::env_of(&self.shim)
-    }
-}
-
-fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Option<NxGate>, String> {
-    let packages = workspace_packages(root)?;
-    let mut reached = affected(code_files, &packages);
-    // A file no package owns is the root project's to typecheck when its tsconfig takes it, as it takes the modules in the crates' folders.
-    let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
-    let unowned: Vec<&String> = code_files.iter().filter(|f| owning_dir(f, &dirs).is_empty()).collect();
-    if root_typechecks(root, &unowned) {
-        reached.extend(root_project(root));
-    }
-    if reached.is_empty() && !code_files.is_empty() {
-        println!("verify: no workspace package affected");
-    }
-    if reached.is_empty() && !other_checks {
-        return Ok(None);
-    }
-    let nx = crate::infrastructure::nx::bin(root)?;
-    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged)? }))
 }
 
 fn staged_names(root: &Path) -> Result<Vec<String>, String> {
@@ -661,52 +468,6 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     code
 }
 
-/// A staged `.rs` file in a crate's `domain/` or `application/` ring runs that crate's unit tests for the touched rings only
-/// (`cargo test --lib -- domain:: application::`): the outer rings are tested at push and in CI, as the doc's table says.
-fn rust_ring_gate(root: &Path, files: &[String], gate: Option<&NxGate>) -> i32 {
-    let mut crates: std::collections::BTreeMap<String, std::collections::BTreeSet<&str>> = std::collections::BTreeMap::new();
-    for file in files {
-        let Some((dir, rest)) = file.split_once("/src/") else { continue };
-        let Some(ring) = ["domain", "application"].into_iter().find(|ring| rest.starts_with(&format!("{ring}/")) && rest.ends_with(".rs")) else { continue };
-        if root.join(dir).join("Cargo.toml").is_file() {
-            crates.entry(dir.to_string()).or_default().insert(ring);
-        }
-    }
-    if crates.is_empty() {
-        return 0;
-    }
-    let shim = if gate.is_some() {
-        None
-    } else {
-        match wf_bucket::cache::Shim::start_with(root, wf_bucket::cache::Scope::Staged, wf_bucket::cache::Layers { nx: false, sccache: true }) {
-            Ok(shim) => shim,
-            Err(error) => {
-                wf_kit::wf_err!("wf: {error}");
-                return 1;
-            }
-        }
-    };
-    let env = gate.map_or_else(|| wf_bucket::cache::env_of(&shim), NxGate::env);
-    let mut code = 0;
-    for (dir, rings) in crates {
-        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
-        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
-        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml"))
-            .args(["--lib", "--"]).args(&filters).current_dir(root).envs(env.iter().map(|(key, value)| (*key, value))).status();
-        code = match status {
-            Ok(status) => status.code().unwrap_or(1),
-            Err(error) => {
-                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
-                1
-            }
-        };
-        if code != 0 {
-            break;
-        }
-    }
-    wf_bucket::cache::finish(shim, code)
-}
-
 fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
     let files_arg: Option<Vec<String>> = p.flag("files").then(|| p.values("files").into_iter().map(str::to_string).collect());
@@ -733,34 +494,6 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     } else {
         Vec::new()
     };
-    let projects = match crate::infrastructure::check_projects::discover(&root) {
-        Ok(projects) => projects,
-        Err(error) => {
-            wf_kit::wf_err!("wf: {error}");
-            return Some(1);
-        }
-    };
-    let lintable: Vec<String> = files.iter().filter(|f| is_lintable(f)).cloned().collect();
-    let code_files: Vec<String> = files.iter().filter(|f| is_code(f)).cloned().collect();
-    let other_checks = !lintable.is_empty() || crate::infrastructure::check_projects::touches_layers(&files, &projects);
-    let gate = if code_files.is_empty() && !other_checks {
-        None
-    } else {
-        match nx_gate(&root, &code_files, other_checks) {
-            Ok(gate) => gate,
-            Err(message) => {
-                wf_kit::wf_err!("wf: {message}");
-                return Some(1);
-            }
-        }
-    };
-    let checks = gate.as_ref().map(|g| crate::infrastructure::check_projects::select(Some(&files), &g.packages, &projects)).unwrap_or_default();
-    let lint_code = gate.as_ref().map_or(0, |g| {
-        let lintable = crate::infrastructure::check_projects::package_lint_files(&lintable, &projects);
-        let package_code = run_package_lint(g, &root, &lintable);
-        let project_code = run_project_checks(g, &root, &checks, &["lint"]);
-        if package_code != 0 { package_code } else { project_code }
-    });
     let budget_code = report(&budgets, false);
     if budget_code != 0 {
         return Some(budget_code);
@@ -778,25 +511,28 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     if fixtures != 0 {
         return Some(fixtures);
     }
-    let rust = rust_ring_gate(&root, &files, gate.as_ref());
-    if rust != 0 {
-        return Some(wf_bucket::cache::finish(gate.and_then(|g| g.shim), rust));
+    Some(target_gate(&root, &files))
+}
+
+/// The checks, unit tests and type checks a commit of these files waits for. Prose has none.
+fn target_gate(root: &Path, files: &[String]) -> i32 {
+    if files.iter().all(|file| file.ends_with(".md")) {
+        return 0;
     }
-    if let Some(g) = &gate {
-        let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
-        if bundle_code != 0 {
-            return Some(if lint_code != 0 { lint_code } else { bundle_code });
+    let outcomes = match wf_run::before_commit(root, files) {
+        Ok(outcomes) => outcomes,
+        Err(message) => {
+            wf_kit::wf_err!("wf: {message}");
+            return 1;
         }
-    }
-    let tested = match &gate {
-        Some(g) => {
-            let code = if g.reached.is_empty() { 0 } else { run_nx(&g.nx, &root, "typecheck,test:unit", &g.reached, &g.env()) };
-            if code != 0 { return Some(if lint_code != 0 { lint_code } else { code }); }
-            run_project_checks(g, &root, &checks, &["typecheck", "test:unit"])
-        }
-        _ => 0,
     };
-    Some(wf_bucket::cache::finish(gate.and_then(|g| g.shim), if lint_code != 0 { lint_code } else { tested }))
+    let failed: Vec<&str> = outcomes.iter().filter(|outcome| !outcome.passed).map(|outcome| outcome.id.as_str()).collect();
+    if !failed.is_empty() {
+        wf_kit::wf_err!("wf: {} failed; run one again with wf run <target>", failed.join(", "));
+        return 1;
+    }
+    println!("verify: {} targets, {} replayed", outcomes.len(), outcomes.iter().filter(|outcome| outcome.outcome == "replayed").count());
+    0
 }
 
 /* ---------- the apps a path reaches ---------- */

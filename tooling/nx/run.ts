@@ -20,6 +20,8 @@ const { runTasksForCommand } = nx('nx/src/tasks-runner/run-command');
 
 const split = (id: string): [string, string] => [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
 const graph = await createProjectGraphAsync({ exitOnError: true });
+const unknown = targets.filter((id) => !graph.nodes[split(id)[0]]?.data.targets?.[split(id)[1]]);
+if (unknown.length) throw new Error(`no target is called ${unknown.join(', ')}`);
 const nxJson = readNxJson(root);
 if (fresh) {
   // a value of its own among the inputs of what was asked for: that runs again, and what it builds on is still replayed

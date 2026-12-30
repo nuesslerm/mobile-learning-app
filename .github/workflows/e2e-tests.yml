@@ -183,7 +183,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-      # The emulator boots beside the backends' cargo builds (they are independent): it detaches here and the step "Bring the device up" joins it.
+      # The emulator boots beside the backends' builds (they are independent): it detaches here and the step "Bring the device up" joins it.
       # A step's own children are killed when it ends, so it detaches the way the chromium action does.
       - name: Start the device in the background
         if: inputs.platform == 'android' && steps.pick.outputs.none != 'true'
@@ -192,13 +192,6 @@ jobs:
           # shellcheck disable=SC2016
           printf '%s\n' 'wf android start-device --expo-go > "$RUNNER_TEMP/device.log" 2>&1' 'echo $? > "$RUNNER_TEMP/device.rc"' > "$RUNNER_TEMP/device-run.sh"
           env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/device-run.sh" > /dev/null 2>&1 &
-      # rca-service and rca-exec come from the cached Nx target the integration tests use (a cache hit restores the binaries), not a cold cargo build here
-      - name: rca-service and rca-exec, from the Nx cache
-        if: steps.pick.outputs.none != 'true'
-        run: |
-          wf cache sccache -- wf cache nx -- pnpm exec nx run-many -t cargo-build-native -p crate-rca-service,crate-rca-exec
-          echo "RCA_SERVICE_BIN=$PWD/.agents/tmp/rca-bins/rca-service" >> "$GITHUB_ENV"
-          echo "RCA_EXEC_BIN=$PWD/.agents/tmp/rca-bins/rca-exec" >> "$GITHUB_ENV"
       - name: The backends on this runner
         if: steps.pick.outputs.none != 'true'
         timeout-minutes: 25
@@ -216,14 +209,14 @@ jobs:
           # the device suite's paired case pairs the app with a desktop on this runner; a page has no such case
           desktop=$([ "$PLATFORM" = android ] && echo ",agent-desktop" || true)
           # shellcheck disable=SC2086
-          wf cache sccache -- wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
+          wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
           jq -e '.ok' "$RUNNER_TEMP/backends.json" >/dev/null
       - name: The browser harness
         if: inputs.platform == 'browser' && steps.pick.outputs.none != 'true'
         timeout-minutes: 10
         run: |
           # the device-frame page every browser run opens; a fresh runner has none
-          wf cache nx -- pnpm exec nx run @tooling/browser-harness:build
+          wf run @tooling/browser-harness:build
           # a daemon left by an earlier job runs that job's wf; this job's runs start one from this commit's
           wf browser stop || echo "no browser daemon was running"
       - uses: ./.github/actions/await-artifact

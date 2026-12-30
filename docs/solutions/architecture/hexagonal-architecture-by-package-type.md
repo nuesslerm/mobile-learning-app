@@ -254,7 +254,7 @@ Test types are those of `docs/solutions/testing/verification-ladder.md`. "Replac
 
 ### Where tests live
 
-A test lives in the ring it tests, so a staged path maps to one ring and the gate runs that ring's tests only (issue 117, A1). No test sits at a package root outside a ring.
+A test lives in the ring it tests, so a path says which ring it tests. No test sits at a package root outside a ring.
 
 | Package type | Unit | Flow | Contract (adapters) | Stand-ins |
 | --- | --- | --- | --- | --- |
@@ -265,32 +265,30 @@ A test lives in the ring it tests, so a staged path maps to one ring and the gat
 
 Integration tests are not in a ring: a package runs its `test:integration` script (a black-box suite that starts the real binary, process or image) at push and in CI, never at pre-commit. Existing files named `tests/integration*.rs` run in-process against the crate's API, so they are contract tests under this table and are to be renamed `tests/contract*` (issue 117, G1).
 
-Scoped runs: TypeScript `vitest run <package>/<ring>/` (`test:unit:<ring>`); Rust `cargo test -p <crate> --lib <ring>::` for unit tests, `--test flow` and `--test integration` for the other two. Target check: `wf check --layout` fails a test file outside a ring (a planted-violation flow test).
+By hand, one ring at a time: TypeScript `vitest run <package>/<ring>/`; Rust `cargo test -p <crate> --lib <ring>::` for unit tests, `--test flow` and `--test integration` for the other two. Target check: `wf check --layout` fails a test file outside a ring (a planted-violation flow test).
 
 ### The smallest set per ring, and when it runs
 
 A ring needs only the tests that fail when its own behavior breaks; a rule already covered by an inner ring's test is not tested again outside it.
 
-| Ring | Package types | Smallest set | Runs at pre-commit when | Runs in CI |
-| --- | --- | --- | --- | --- |
-| domain | TypeScript feature, Rust core | one unit test per rule and edge case (`#[cfg(test)]` beside a Rust function) | a `domain/` file changed (Rust: `cargo test --lib -- domain::` of that crate) | always for the package |
-| application | Rust core | one use-case test per behavior over the package's port fakes | an `application/` file changed: `cargo test --lib -- application::` of that crate | with the crate's tests when `application/` or `domain/` changed |
-| data | TypeScript feature | one contract test per port, run against the fake and the real adapter | a `data/` file changed | when `data/` or `domain/` changed |
-| state | TypeScript feature | one hook test per behavior, over port fakes | a `state/` file changed | when `state/` or `domain/` changed |
-| ui | TypeScript feature | one flow per route, never one per component | a `ui/` file changed | when `ui/`, `state/` or `domain/` changed |
-| di | TypeScript feature | one wiring smoke: the composition root boots with the real adapters | a `di/` file changed | when any ring below changed |
-| routes | TypeScript feature | covered by the ui flow of the route it mounts | a `routes/` file changed | when `ui/` or `di/` changed |
-| adapters | TypeScript library | one contract test per adapter, as for `infrastructure` | arch rules only | with the crate's or package's tests when `adapters/` changed |
-| bin | Rust | one thin-binary flow per command (a CLI spawns its `src/bin` through argv) or the service's assembly function | arch rules only | with the crate's tests |
-| core | TypeScript library | unit tests as for `domain`: one per rule and edge case | a `core/` file changed | with the package's tests |
-| ports | TypeScript library | types only, no tests; a port is exercised through the adapter contract test | arch rules only | with the package's tests |
-| testing | every ring package | no tests of its own; a double is exercised by the rings that use it, and by one contract test against the real adapter | the ring's arch rule only | with the package's tests |
-| infrastructure | Rust | one contract test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
-| api | Rust service | one `oneshot` flow per route over core fakes | arch rules only | with the crate's tests when `api/` or the core changed |
+| Ring | Package types | Smallest set |
+| --- | --- | --- |
+| domain | TypeScript feature, Rust core | one unit test per rule and edge case (`#[cfg(test)]` beside a Rust function) |
+| application | Rust core | one use-case test per behavior over the package's port fakes |
+| data | TypeScript feature | one contract test per port, run against the fake and the real adapter |
+| state | TypeScript feature | one hook test per behavior, over port fakes |
+| ui | TypeScript feature | one flow per route, never one per component |
+| di | TypeScript feature | one wiring smoke: the composition root boots with the real adapters |
+| routes | TypeScript feature | covered by the ui flow of the route it mounts |
+| adapters | TypeScript library | one contract test per adapter, as for `infrastructure` |
+| bin | Rust | one thin-binary flow per command (a CLI spawns its `src/bin` through argv) or the service's assembly function |
+| core | TypeScript library | unit tests as for `domain`: one per rule and edge case |
+| ports | TypeScript library | types only, no tests; a port is exercised through the adapter contract test |
+| testing | every ring package | no tests of its own; a double is exercised by the rings that use it, and by one contract test against the real adapter |
+| infrastructure | Rust | one contract test per adapter against a loopback server, temp dir or stub binary |
+| api | Rust service | one `oneshot` flow per route over core fakes |
 
-The Rust `infrastructure`, `api` and `bin` rings run no tests at pre-commit: the staged gate runs the architecture rules (ast-grep, ls-lint) and the budget scan, plus `cargo test --lib` filtered to the `domain::` and `application::` rings of each crate with a staged file in them (`rust_ring_gate`); CI runs each crate's tests at push. A pipeline flow test fails when a ring of these package types has no row in this table.
-
-At pre-commit a change runs lint and unit tests of the layer it touched, plus the contract tests (`data`, `adapters`) of the layers that import it. The other layers that import it run in CI, so a domain edit does not rerun every consumer on each commit. The typecheck stays package-wide, so a type break in a consumer still fails the commit.
+A commit waits for the lint and unit tests of each package it touches and for the type check of every package that reads the changed files (`wf check --staged`, chosen in `clis/wf-run/src/domain/select.rs`), plus the architecture rules and the budget. Flow, integration and e2e tests run in CI, each when a file it reads changed. A pipeline flow test fails when a ring of these package types has no row in this table.
 
 - A unit test never mounts a route, starts a server or binary, or spawns a process.
 - A flow test boots the real composition root; its only injection is at ports. Frontend: `overrides: { '<key>': Partial<Ports> }` read by the composition root. Rust: the assembly function `main` calls, with core fakes and config passed as a struct. wf: each crate's flow tests spawn its thin binary through argv (the crate-split decision D1; the in-process `run(argv, world, io)` of the older spec is dropped), with the outside world doubled by `wf-testkit` and by the doubles of the crate that owns the port. Target for small tools: the entry function with fake adapter parameters.
@@ -299,19 +297,17 @@ At pre-commit a change runs lint and unit tests of the layer it touched, plus th
 
 ### Which ring change triggers which check (TypeScript features)
 
-Nx targets of an in-app feature are scoped by ring, so a change reruns only the checks that can see it. Each ring-scoped target carries a `ring:<name>` tag; tags only filter and report, so they never decide where a target runs. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says and what `wf check --layout` enforces (`triggers` and `flowPlacement` passes).
+Lint, unit tests and the type check run for the whole feature: they take seconds, and one target per ring for each was 225 more targets to keep right. Flow tests are split, so a change reruns only those that can see it. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says; tags such as `ring:ui` only filter and report.
 
-| Change in | lint | unit (`test:unit:<ring>`) | flow (`test:flow:<ring>`) | e2e (browser, Android, iOS) | typecheck |
-| --- | --- | --- | --- | --- | --- |
-| domain | `lint:domain` | domain, data, state, ui, di | no | no | whole package |
-| data | `lint:data` | data, di | no | no | whole package |
-| state | `lint:state` | state, ui, di | no | no | whole package |
-| ui | `lint:ui` | ui, routes | `test:flow:ui`, `test:flow:routes` | yes | whole package |
-| di | `lint:di` | di, routes | `test:flow:di`, `test:flow:routes` | yes | whole package |
-| routes | `lint:routes` | routes | `test:flow:routes` | yes | whole package |
-| testing | `lint:testing` | data (and any ring that lists it) | the flow targets that list it | yes | whole package |
+| Change in | flow (`test:flow:<ring>`) | e2e (browser, Android, iOS) |
+| --- | --- | --- |
+| domain, data, state | no | no |
+| ui | `test:flow:ui`, `test:flow:routes` | yes |
+| di | `test:flow:di`, `test:flow:routes` | yes |
+| routes | `test:flow:routes` | yes |
+| testing | the flow targets that list it | yes |
 
-What each unit target reads: `domain` reads domain; `data` reads data, domain, testing; `state` reads state, domain; `ui` reads ui, state, domain; `di` reads di, data, state, domain; `routes` reads routes, ui, di. A flow target reads outer rings only (ui, di, routes, and the doubles in `testing/`), never domain, data or state. The e2e targets read the feature through the named input `outerRings`, which each feature project defines as its production files minus its inner rings. Every target keeps `^production`, `^outerRings` or `^native` for dependency packages, so a library change still triggers it. `check:imports` reads every ring, and the typecheck (the app's `tsc`, a package feature's own) stays unsplit because types cross rings.
+A flow target reads outer rings only (ui, di, routes, and the doubles in `testing/`), never domain, data or state. The e2e targets read the feature through the named input `outerRings`, which each feature project defines as its production files minus its inner rings. Every target keeps `^contract`, `^production` or `^outerRings` for dependency packages, so a library change still triggers it.
 
 A `*.flow.test.*` file in an inner ring is a `flowPlacement` finding. Put rendering flows under `ui/` and keep pure tests under their own ring with the `*.test.*` suffix. Nx infers feature flow targets from the architecture manifest and test paths. It names each target `test:flow:<ring>[:<subfeature>][:<capability>]` and adds `ring:`, `package:`, and `language:typescript` tags. A feature with its own Vitest flow config gets one target per skin package in `devDependencies`, with the skin as the final target segment. Each file has one module owner per skin and the target declares its own report output. The checks reject hand-authored feature flow targets.
 

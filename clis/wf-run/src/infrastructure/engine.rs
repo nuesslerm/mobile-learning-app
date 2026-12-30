@@ -51,11 +51,11 @@ impl Engine for Nx {
         shared_passes::of(targets)
     }
 
-    fn run(&self, Request { ids, fresh, env, reader }: Request<'_>) -> Result<Vec<Outcome>, String> {
+    fn run(&self, Request { ids, fresh, env, staged, reader }: Request<'_>) -> Result<Vec<Outcome>, String> {
         let dir = tempfile::tempdir().map_err(|why| why.to_string())?;
         let (request, results) = (dir.path().join("request.json"), dir.path().join("results.json"));
         std::fs::write(&request, json!({"targets": ids, "parallel": self.parallel, "fresh": fresh, "results": results}).to_string()).map_err(|why| why.to_string())?;
-        let shim = cache::Shim::start(&self.root, cache::Scope::Tree)?;
+        let shim = cache::Shim::start(&self.root, if staged { cache::Scope::Staged } else { cache::Scope::Tree })?;
         let mut command = self.script(RUN);
         // stdout is the caller's JSON, so what the targets print goes to stderr or to the reader
         command.arg(&request).envs(env).envs(cache::env_of(&shim)).stdout(if reader.is_some() { Stdio::piped() } else { Stdio::from(std::io::stderr()) });

@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -56,26 +55,17 @@ if (process.env.DOCKER_BUILD === 'true') {
   process.stderr.write('[postinstall] CI: the wf binary comes from install-wf, not built here\n');
 } else {
   const target = resolve(repoRoot, process.env.CARGO_TARGET_DIR ?? 'clis/target');
-  const bootstrap = join(target, '.wf-cache-bootstrap');
-  const launcher = join(target, 'debug', 'wf-lazy');
-  const args = ['build', '--locked', '--manifest-path', 'clis/Cargo.toml', '--target-dir', target];
-  const cache = ['cache', 'sccache', '--', 'cargo'];
   const opts = { cwd: repoRoot, stdio: 'inherit' as const };
-  if (existsSync(bootstrap)) {
-    execFileSync(bootstrap, [...cache, ...args, '-p', 'wf-lazy'], opts);
-  } else {
-    execFileSync('cargo', [...args, '-p', 'wf-lazy'], opts);
-  }
-  execFileSync(launcher, ['cache', '--help'], { ...opts, stdio: ['ignore', 'ignore', 'inherit'] });
-  const nx = join(repoRoot, 'node_modules/.bin/nx');
-  execFileSync(bootstrap, ['cache', 'sccache', '--', bootstrap, 'cache', 'nx', '--', nx, 'run-many', '-t', 'cargo-build-release', '--parallel=1', '--outputStyle=stream'], opts);
+  execFileSync(join(repoRoot, 'clis/wf-lazy/build.sh'), [], opts);
+  const manifest = new URL('../clis/wf/src/infrastructure/external-binaries.json', import.meta.url);
+  const external: Record<string, string> = JSON.parse(readFileSync(manifest, 'utf8'));
+  const binaries = ['wf', ...new Set(Object.values(external))];
+  execFileSync(join(target, 'debug/wf-lazy'), ['run', ...binaries.map((name) => `crate-${name}:cargo-build-release`), '--parallel', '1'], opts);
   const output = join(repoRoot, 'clis/target/release');
   const installDir = join(target, 'release');
   if (installDir !== output) {
-    const manifest = new URL('../clis/wf/src/infrastructure/external-binaries.json', import.meta.url);
-    const external: Record<string, string> = JSON.parse(readFileSync(manifest, 'utf8'));
     mkdirSync(installDir, { recursive: true });
-    for (const name of ['wf', ...new Set(Object.values(external))]) {
+    for (const name of binaries) {
       const dest = join(installDir, name);
       const pending = `${dest}.${process.pid}.tmp`;
       copyFileSync(join(output, name), pending);

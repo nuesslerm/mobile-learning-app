@@ -40,10 +40,10 @@ No workflow builds or deploys an image, runs the real agent CLIs, records casset
 
 ## The local gate
 
-`wf check --staged` (lefthook pre-commit) runs lint, unit and affected typecheck; flow tests run in CI. A red hook is the failure to fix, never to bypass.
+`wf check --staged` (lefthook pre-commit) runs `wf run` over the staged files: lint, clippy and unit tests of the packages they belong to, and the type check of every package that reads them. The rest runs in CI. What passed before with the same inputs is replayed, from the store CI uses. A red hook is the failure to fix, never to bypass.
 
 Related: `cache-layers.md`, `parallelism-telemetry.md`, `proven-work-skip.md`.
 
 ## Run the same thing by hand
 
-`wf run <package> [test|build|check]` runs a package's targets and replays what passed before; `wf run --changed` does it for what your change reaches, `--plan` only lists it. `wf test deployed` checks the deployed services.
+`wf run <package> [test|build|check]` runs a package's targets and replays what passed before; `wf run --changed` does it for what your change reaches, `--plan` only lists it. `wf run <package>:<target>` runs one exact target, several in one call; the workflows, the git hooks, the postinstall and the `wf` commands that need a build (`wf test backends up`, `wf test prepare --web`, `wf ship eas`) all build this way, so each shares one cache. `wf test deployed` checks the deployed services.

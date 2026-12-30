@@ -52,7 +52,8 @@ fn up(url: &str) -> bool {
 }
 
 fn alive(pid: u64) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| !s.rsplit_once(')').is_some_and(|(_, rest)| rest.trim().starts_with('Z')))
+    let state = std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().unwrap().stdout;
+    String::from_utf8_lossy(&state).trim().chars().next().is_some_and(|s| s != 'Z')
 }
 
 fn health(url: &str) -> u16 {
@@ -291,4 +292,51 @@ fn given_the_agent_desktop_when_up_runs_then_it_serves_with_a_scripted_reply_and
     let (code, down) = sb.wf(&["down"], &rca, &leetcode);
     assert_eq!(code, 0, "{down}");
     assert!(!alive(pid) && !up(&url), "{down}");
+}
+
+/// The build engine's run: it says which targets it was asked for, and leaves a server where the leetcode backend's target does.
+const ENGINE: &str = r#"import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const { targets, results } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+writeFileSync('built.json', JSON.stringify(targets));
+const passed = !process.env.STUB_BUILD_FAILS;
+if (passed) {
+  mkdirSync('.agents/tmp/native-bins', { recursive: true });
+  writeFileSync('.agents/tmp/native-bins/leetcode-backend-rs', readFileSync('server.py'), { mode: 0o755 });
+}
+writeFileSync(results, JSON.stringify(targets.map((id: string) => ({ id, outcome: 'ran', passed, ms: 1 }))));
+process.exit(passed ? 0 : 1);
+"#;
+
+#[test]
+fn given_a_backend_no_variable_names_when_up_runs_then_its_target_is_built_and_started_and_a_failed_build_starts_nothing() {
+    // Given a repository whose build engine makes the leetcode backend, and a prebuilt rca-service
+    let sb = Sandbox::new();
+    let repo = sb.root.path().join("repo");
+    std::fs::create_dir_all(repo.join("tooling/nx")).unwrap();
+    std::fs::write(repo.join("tooling/nx/run.ts"), ENGINE).unwrap();
+    std::fs::write(repo.join("server.py"), SERVER).unwrap();
+    std::fs::write(repo.join("pnpm-workspace.yaml"), "packages: []\n").unwrap();
+    assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(&repo).status().unwrap().success());
+    let rca = sb.stub("rca", SERVER);
+    let state = sb.state().display().to_string();
+    let run = |args: &[&str], env: &[(&str, &str)]| {
+        let mut all = vec!["test", "backends"];
+        all.extend_from_slice(args);
+        all.extend_from_slice(&["--dir", &state]);
+        let opts = env.iter().fold(RunOpts::default().cwd(&repo).env("RCA_SERVICE_BIN", &rca.display().to_string()), |opts, (k, v)| opts.env(k, v));
+        let r = run_wf(&all, &opts);
+        (r.exit_code, last_json(&r))
+    };
+
+    // When both are started, and once more with a build that fails
+    let (code, out) = run(&["up"], &[]);
+    let (stopped, _) = run(&["down"], &[]);
+    let (failed, why) = run(&["up"], &[("STUB_BUILD_FAILS", "1")]);
+
+    // Then only the one no variable names was built, and it answers; the failure names the target and leaves nothing running
+    assert_eq!((code, out["ok"].clone()), (0, json!(true)), "{out}");
+    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(repo.join("built.json")).unwrap()).unwrap(), json!(["@app/leetcode-backend:cargo-build-native"]));
+    assert!(out["backends"][1]["bin"].as_str().unwrap().ends_with(".agents/tmp/native-bins/leetcode-backend-rs"), "{out}");
+    assert_eq!((stopped, failed), (0, 1), "{why}");
+    assert!(why["error"].as_str().unwrap().contains("@app/leetcode-backend:cargo-build-native failed") && why["backends"].is_null(), "{why}");
 }

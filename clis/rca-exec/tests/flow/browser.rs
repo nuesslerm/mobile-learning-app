@@ -35,19 +35,22 @@ fn chromium_processes() -> usize {
     std::fs::read_dir("/proc").unwrap().flatten().filter(|e| std::fs::read(e.path().join("cmdline")).is_ok_and(|c| String::from_utf8_lossy(&c).contains(&needle))).count()
 }
 
-/// Page targets of the browser this test process started, read from its DevTools endpoint.
+/// Page targets of every browser this test process started: an earlier test's directory can outlive its browser.
 fn page_targets() -> usize {
     let prefix = format!("wf-browser-{}-", std::process::id());
-    let port = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&prefix)).find_map(|e| std::fs::read_to_string(e.path().join("DevToolsActivePort")).ok()).and_then(|t| t.lines().next().and_then(|l| l.parse::<u16>().ok()));
-    let Some(port) = port else { return 0 };
+    let dirs = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&prefix));
+    let ports = dirs.filter_map(|e| std::fs::read_to_string(e.path().join("DevToolsActivePort")).ok()?.lines().next()?.parse::<u16>().ok());
+    ports.map(page_targets_on).sum()
+}
+
+fn page_targets_on(port: u16) -> usize {
     // A refused connection is the browser already gone: no page targets.
     let Ok(mut stream) = std::net::TcpStream::connect(("127.0.0.1", port)) else { return 0 };
     std::io::Write::write_all(&mut stream, format!("GET /json/list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
-    stream.set_read_timeout(Some(Duration::from_millis(700))).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     let mut raw = Vec::new();
     let _ = std::io::Read::read_to_end(&mut stream, &mut raw);
-    let body = String::from_utf8_lossy(&raw);
-    body.matches("\"type\": \"page\"").count()
+    String::from_utf8_lossy(&raw).matches("\"type\": \"page\"").count()
 }
 
 /// A loopback listener that counts the connections made to it.

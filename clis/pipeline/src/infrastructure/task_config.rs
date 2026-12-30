@@ -1,9 +1,49 @@
 //! Static checks of the resolved Nx targets used by the local gate and CI.
 use serde_json::{json, Map, Value};
-use crate::infrastructure::verify::{owning_dir, Package};
 use std::collections::HashSet;
 use std::path::Path;
 use std::process::Command;
+
+struct Package {
+    name: String,
+    dir: String,
+}
+
+fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
+    let out = Command::new("pnpm")
+        .args(["ls", "-r", "--depth", "-1", "--json"])
+        .current_dir(root)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .map_err(|e| format!("cannot run pnpm: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("pnpm ls -r failed with exit {}", out.status.code().unwrap_or(1)));
+    }
+    let listed: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("pnpm ls printed unreadable JSON: {e}"))?;
+    let listed = listed.as_array().cloned().unwrap_or_default();
+    let mut packages = Vec::new();
+    for p in &listed {
+        let (Some(name), Some(path)) = (p["name"].as_str(), p["path"].as_str()) else { continue };
+        let rel = Path::new(path).strip_prefix(root).ok().map(Path::to_path_buf).or_else(|| {
+            let canonical_root = std::fs::canonicalize(root).ok()?;
+            let canonical_path = std::fs::canonicalize(path).ok()?;
+            canonical_path.strip_prefix(canonical_root).ok().map(Path::to_path_buf)
+        });
+        let Some(rel) = rel else { continue };
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        packages.push(Package { name: name.to_string(), dir: rel.to_string_lossy().into_owned() });
+    }
+    Ok(packages)
+}
+
+fn owning_dir<'a>(file: &str, dirs: &[&'a str]) -> &'a str {
+    let normalized = file.replace('\\', "/");
+    let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
+    dirs.iter().filter(|d| normalized.starts_with(&format!("{d}/"))).max_by_key(|d| d.len()).copied().unwrap_or("")
+}
 
 pub(crate) const EXCEPTIONS: &str = "clis/pipeline/data/task-config-exceptions.json";
 
@@ -12,9 +52,18 @@ fn read(path: &Path) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// The workspace's own `nx` (`node_modules/.bin/nx`); `WF_NX_BIN` stands in for it in tests.
+fn engine(root: &Path) -> Result<std::path::PathBuf, String> {
+    if let Some(b) = std::env::var_os("WF_NX_BIN").filter(|b| !b.is_empty()) {
+        return Ok(std::path::PathBuf::from(b));
+    }
+    let nx = root.join("node_modules/.bin/nx");
+    if nx.is_file() { Ok(nx) } else { Err(format!("no nx at {}: the workspace is not installed", nx.display())) }
+}
+
 fn graph(root: &Path) -> Result<Value, String> {
     let file = tempfile::Builder::new().suffix(".json").tempfile().map_err(|e| e.to_string())?;
-    let output = waits::output(Command::new(crate::infrastructure::nx::bin(root)?)
+    let output = waits::output(Command::new(engine(root)?)
         .args(["graph", "--file"])
         .arg(file.path())
         .current_dir(root)
@@ -96,7 +145,7 @@ fn dependency_valid(dependency: &Value, own: &Map<String, Value>, nodes: &Map<St
     }
 }
 
-fn audit(graph: &Value, defaults: &Value, exceptions: &Value, packages: &[crate::infrastructure::verify::Package], cargo_projects: &[String]) -> Result<Value, String> {
+fn audit(graph: &Value, defaults: &Value, exceptions: &Value, packages: &[Package], cargo_projects: &[String]) -> Result<Value, String> {
     let nodes = graph["graph"]["nodes"].as_object().filter(|nodes| !nodes.is_empty()).ok_or("Nx graph contains no projects")?;
     let exceptions = exceptions.as_object().ok_or("task config exceptions must be a project-to-reason object")?;
     let mut findings = Vec::new();
@@ -222,7 +271,7 @@ pub(crate) fn run(root: &Path) -> i32 {
     let report = (|| {
         let defaults = read(&root.join("nx.json"))?;
         let exceptions = read(&root.join(EXCEPTIONS))?;
-        let packages = crate::infrastructure::verify::workspace_packages(root)?;
+        let packages = workspace_packages(root)?;
         let cargo_projects = cargo_lint_projects(root, &packages)?;
         audit(&graph(root)?, &defaults["namedInputs"], &exceptions, &packages, &cargo_projects)
     })().unwrap_or_else(|error: String| json!({ "ok": false, "findings": [error] }));
@@ -259,7 +308,7 @@ mod tests {
         }}}}}});
         let defaults = json!({"default":["{projectRoot}/**/*"]});
         let exceptions = json!({});
-        let new = [crate::infrastructure::verify::Package { name: "new".into(), dir: "new".into(), deps: vec![] }];
+        let new = [Package { name: "new".into(), dir: "new".into() }];
 
         // When the lint target is valid, the check passes
         assert_eq!(audit(&graph, &defaults, &exceptions, &[], &[]).unwrap()["ok"], true);

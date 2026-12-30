@@ -42,6 +42,11 @@ pub fn of_package<'a>(graph: &'a Graph, name: &str, kind: Option<Kind>) -> Resul
     Ok(graph.targets.iter().filter(|t| packages.contains(t.package.as_str()) && wanted(t, kind)).map(|target| Selected { target, reads: Vec::new() }).collect())
 }
 
+pub fn by_id<'a>(graph: &'a Graph, ids: &[String]) -> Result<Vec<Selected<'a>>, String> {
+    let target = |id: &String| graph.targets.iter().find(|t| t.id == *id).ok_or(format!("no target is called {id}"));
+    ids.iter().map(|id| Ok(Selected { target: target(id)?, reads: Vec::new() })).collect()
+}
+
 const NPM_LOCK: &str = "pnpm-lock.yaml";
 
 /// The targets that read one of the changed files. A Cargo lock file is read through a command that names it, the npm lock file through the packages.
@@ -56,6 +61,22 @@ pub fn changed<'a>(graph: &'a Graph, files: &'a [String], kind: Option<Kind>) ->
             let mut reads: BTreeSet<&str> = target.files.iter().filter_map(|position| at.get(position).copied()).collect();
             reads.extend(files.iter().map(String::as_str).filter(|file| through(target, file)));
             (!reads.is_empty()).then(|| Selected { target, reads: reads.into_iter().collect() })
+        })
+        .collect()
+}
+
+/// What a commit waits for: the checks and unit tests of the packages it touches, and the type check of whatever reads the changed files.
+/// Everything else those files reach runs in CI.
+pub fn before_commit<'a>(graph: &'a Graph, files: &'a [String]) -> Vec<Selected<'a>> {
+    let dirs: BTreeSet<&str> = graph.targets.iter().map(|target| target.dir.as_str()).collect();
+    let owner = |file: &str| dirs.iter().copied().filter(|dir| file.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'))).max_by_key(|dir| dir.len()).unwrap_or(".");
+    let touched: BTreeSet<&str> = files.iter().map(|file| owner(file)).collect();
+    changed(graph, files, None)
+        .into_iter()
+        .filter(|selected| match selected.target.suite.as_deref() {
+            Some("typecheck") => true,
+            Some("lint" | "unit") => touched.contains(selected.target.dir.as_str()),
+            _ => false,
         })
         .collect()
 }
@@ -91,6 +112,8 @@ mod tests {
         for name in ["crate-cli", "clis/cli", "clis/cli/", "cli"] {
             assert_eq!(ids(&of_package(&graph, name, None).unwrap()), ["crate-cli:cargo-flow"], "{name}");
         }
+        assert_eq!(ids(&by_id(&graph, &["crate-cli:cargo-build".into()]).unwrap()), ["crate-cli:cargo-build"]);
+        assert_eq!(by_id(&graph, &["crate-cli:nothing".into()]).err().unwrap(), "no target is called crate-cli:nothing");
         assert_eq!(ids(&of_package(&graph, "cli", Some(Kind::Build)).unwrap()), ["crate-cli:cargo-build"]);
     }
 
@@ -117,5 +140,27 @@ mod tests {
         assert_eq!(select(&["pnpm-lock.yaml"]), [("@feature/reader:lint".to_string(), "pnpm-lock.yaml".to_string())]);
         assert_eq!(select(&["clis/Cargo.lock"]), [("crate-cli:cargo-flow".to_string(), "clis/Cargo.lock".to_string())]);
         assert!(select(&["README.md"]).is_empty());
+    }
+
+    #[test]
+    fn given_a_commit_when_selected_then_its_packages_are_checked_and_only_type_checks_follow_it_further() {
+        // Given a library with a lint, a unit and a flow test, and an app inside its parent folder that reads the library
+        let suite = |package: &str, dir: &str, name: &str, files: &[u32]| {
+            let mut target = target(package, dir, name, if name == "typecheck" || name == "lint" { Kind::Check } else { Kind::Test }, files);
+            target.suite = Some(name.into());
+            target
+        };
+        let mut targets: Vec<Target> = ["lint", "typecheck", "unit", "flow"].iter().map(|name| suite("lib", "app/lib", name, &[0])).collect();
+        targets.extend(["lint", "typecheck", "unit"].iter().map(|name| suite("app", "app", name, &[0, 1])));
+        targets.push(suite("root", ".", "lint", &[2]));
+        let graph = Graph { files: vec!["app/lib/a.ts".into(), "app/b.ts".into(), "tools.ts".into()], targets };
+        let select = |file: &str| ids(&before_commit(&graph, &[file.to_string()]));
+
+        // When a file of each is committed
+        // Then the library's own checks run with the app's type check, and the flow test is left to CI
+        assert_eq!(select("app/lib/a.ts"), ["lib:lint", "lib:typecheck", "lib:unit", "app:typecheck"]);
+        assert_eq!(select("app/b.ts"), ["app:lint", "app:typecheck", "app:unit"]);
+        assert_eq!(select("tools.ts"), ["root:lint"]);
+        assert!(select("README.md").is_empty());
     }
 }
