@@ -1,13 +1,16 @@
+import type { DeviceInputs } from '@lib/app-platform';
 import type { ProblemFeed, Snapshot } from './problems';
 import type { Journal, Evidence, Turn } from './journal';
 import type { ReaderSource, ReaderAnswer } from './answer';
 import type { interpret, parseAnswer } from './response';
 
 export type Connection = { url: string; token: string; scope: string };
+export type Delivery = 'saving' | 'transcribing' | 'sending' | 'retry' | 'offline';
 export type OpenProblems = (
   pair: Connection,
   receive: (state: Snapshot) => void,
-  warning: (message: string) => void
+  warning: (message: string) => void,
+  progress?: (stage?: Delivery) => void
 ) => ProblemFeed;
 
 export type Demo = {
@@ -43,5 +46,8 @@ export type ReaderPorts = {
   saved: (pair: Connection) => Promise<Journal | undefined>;
   save: (pair: Connection, book: Journal) => void;
   clipboard: (kind: 'address' | 'text', pasted?: string) => Promise<string>;
-  photos: (scope: string) => Promise<Evidence[]>;
+  photos: (scope: string, source?: 'camera' | 'photos') => Promise<Evidence[]>;
+  pasteSource?: (scope: string) => Promise<Evidence[]>;
+  record?: DeviceInputs['record'];
+  pasteButton?: boolean;
 };

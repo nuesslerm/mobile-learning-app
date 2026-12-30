@@ -123,7 +123,11 @@ impl Sessions {
                     stamp,
                 )
                 .map_err(bad),
-            "/v1/report" => Ok(s.queue.report()),
+            "/v1/report" => {
+                let mut report = s.queue.report();
+                report["paired"] = (s.app.is_some() && s.code.is_none()).into();
+                Ok(report)
+            }
             "/v1/end" => {
                 let report = s.queue.report();
                 self.live.remove(id);

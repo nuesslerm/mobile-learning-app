@@ -94,6 +94,39 @@ pub fn launch() -> Result<Value, String> {
     Ok(json!({"ok":true,"launchFile":dest}))
 }
 
+pub fn launch_url(base: &str) -> Result<String, String> {
+    if base.contains("wfInput") || base.contains('#') {
+        return Err("use a clean launch URL".into());
+    }
+    let auth = config(&path("control")?)?;
+    let launch = request(&auth, "code", json!({}))?;
+    let port = auth["url"]
+        .as_str()
+        .and_then(|u| u.strip_prefix("http://127.0.0.1:"))
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or("expected loopback fixtures")?;
+    let session = launch["session"].as_str().ok_or("missing session")?;
+    let code = launch["code"].as_str().ok_or("missing launch code")?;
+    let separator = if base.contains('?') { '&' } else { '?' };
+    Ok(format!("{base}{separator}wfInput={port}.{session}.{code}"))
+}
+
+pub fn wait_paired(ms: u64) -> Result<bool, String> {
+    let auth = config(&path("control")?)?;
+    waits::wait_until(
+        "device lab pairing",
+        Duration::from_millis(ms),
+        || match request(&auth, "report", json!({})) {
+            Ok(report) if report["paired"] == true => Some(Ok(true)),
+            Ok(_) => None,
+            Err(e) => Some(Err(e)),
+        },
+    )
+    .map_err(|_| {
+        "device lab did not pair before capture. Check the test build and launch with a fresh code."
+    })?
+}
+
 pub fn prepare(item: &Value) -> Result<Value, String> {
     let mut input = if let Some(file) = item.as_str() {
         json!({"path":file})

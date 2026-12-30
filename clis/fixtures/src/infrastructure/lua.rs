@@ -38,6 +38,16 @@ fn observe(
 
 pub fn install(lua: &Lua) -> mlua::Result<()> {
     let api = lua.create_table()?;
+    api.set(
+        "launch",
+        lua.create_function(|_, (_, url): (Table, String)| client::launch_url(&url).map_err(err))?,
+    )?;
+    api.set(
+        "wait_until_paired",
+        lua.create_function(|_, (_, ms): (Table, Option<u64>)| {
+            client::wait_paired(ms.unwrap_or(30000)).map_err(err)
+        })?,
+    )?;
     for kind in ["speech", "image", "video"] {
         api.set(
             kind,

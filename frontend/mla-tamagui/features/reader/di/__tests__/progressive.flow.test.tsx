@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { act, createFlowApp, screen } from '@lib/flow-test-harness';
+import { act, createFlowApp, screen, waitFor } from '@lib/flow-test-harness';
 import type { ComponentType } from 'react';
 import { expect, it } from 'vitest';
 
@@ -287,11 +287,9 @@ it('Given an unpaired reader, When connecting and preparing a question, Then nei
   expect(values).toHaveLength(1);
   expect(screen.queryByTestId('ReaderSend')).toBeNull();
   await app.tap('ReaderPaste');
-  await screen.findByText('Can you explain the count?');
-  checkReadOnly();
-  expect(screen.getByTestId('ReaderSend')).toBeTruthy();
-  await app.tap('ReaderCaptureBack');
-  expect(screen.getByTestId('LandscapeReader').textContent).toContain('Tap +');
+  await waitFor(() => expect(values).toHaveLength(0));
+  expect(screen.queryByTestId('ReaderCapture')).toBeNull();
+  expect(screen.queryByTestId('ReaderSend')).toBeNull();
 });
 
 it.each(['Dark', 'OLED', 'Light'])(

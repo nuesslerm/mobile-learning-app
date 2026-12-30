@@ -29,7 +29,11 @@ async function prepare(input: Submission) {
   return { ...input, sources };
 }
 
-export const openProblems: OpenProblems = (pair, receive, warning) => {
+function audioFormat(uri: string) {
+  return /\.(wav|webm|mp3|ogg|flac|m4a)$/i.exec(uri)?.[1]?.toLowerCase() ?? 'm4a';
+}
+
+export const openProblems: OpenProblems = (pair, receive, warning, progress) => {
   const key = 'reader.outbox.v2.' + pair.scope;
   let live = true;
   let state: Snapshot | undefined;
@@ -102,18 +106,21 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
       const recording = item.sources.find((source) => source.kind === 'speech' && source.uri);
       if (recording?.uri) {
         const { File } = await fileSystem();
+        progress?.('transcribing');
         const audio = await new File(recording.uri).base64();
         if (live && state && current === socket) {
           transcribing = true;
-          sending = send('speech.transcribe', { audio, format: 'm4a' });
+          sending = send('speech.transcribe', { audio, format: audioFormat(recording.uri) });
         }
         return;
       }
+      progress?.('sending');
       const prepared = await prepare(item);
       if (live && current === socket && state) sending = send('problem.capture', prepared);
     } catch (error) {
       Logger.withError(error).warn('reader.outbox_failed');
       sending = undefined;
+      progress?.('retry');
       warning('Could not send this capture. It remains on this device.');
     }
   }
@@ -139,6 +146,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
         if (frame.error) {
           warning(frame.error.message || 'RCA could not process this request.');
           if (frame.id === sending) {
+            progress?.('retry');
             transcribing = false;
             sending = undefined;
           }
@@ -168,6 +176,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
             transcribing = false;
             sending = undefined;
             if (typeof text !== 'string' || !text.trim()) {
+              progress?.();
               warning('No speech detected. Record a new question.');
               const silent = queue[0];
               queue = queue
@@ -214,6 +223,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
                 : item
             );
           sending = undefined;
+          progress?.();
           void serialize(key, persist)
             .then(drain)
             .catch((error) => {
@@ -232,6 +242,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
     current.onclose = () => {
       if (!live || socket !== current) return;
       files.clear();
+      if (queue.length) progress?.('offline');
       transcribing = false;
       state = undefined;
       sending = undefined;
@@ -248,7 +259,11 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
       clearTimeout(timer);
       socket?.close();
     },
+    retryDelivery() {
+      void drain();
+    },
     async submit(input) {
+      if (!queue.length) progress?.('saving');
       // Reserve the capture's place before moving audio so later submissions and a reopened feed wait for it.
       await serialize(key, async () => {
         await loaded;
@@ -258,7 +273,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
           const { File, Paths, Directory } = await fileSystem();
           const folder = new Directory(Paths.document, 'reader', pair.scope);
           folder.create({ intermediates: true, idempotent: true });
-          const target = new File(folder, recording.id + '.m4a');
+          const target = new File(folder, recording.id + '.' + audioFormat(recording.uri));
           await new File(recording.uri).move(target);
           input = {
             ...input,
@@ -269,7 +284,7 @@ export const openProblems: OpenProblems = (pair, receive, warning) => {
         await persist();
       });
       if (!live) return;
-      if (!state) warning('Saved on this device. Will send when connected.');
+      if (!state) progress?.('offline');
       await drain();
     },
     select(id) {

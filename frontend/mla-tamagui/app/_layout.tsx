@@ -18,7 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLinkingURL } from 'expo-linking';
 import { Stack, ThemeProvider, router, usePathname, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -56,6 +56,13 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- see above
   require('@/lib/device-lab').installDeviceLab();
 }
+
+const InputSession =
+  process.env.EXPO_PUBLIC_DEVICE_LAB === '1' &&
+  process.env.EXPO_PUBLIC_DEVICE_INPUTS === '1' &&
+  Platform.OS === 'ios'
+    ? require('@/lib/device-lab/InputSession.native').InputSession
+    : Fragment;
 
 /**
  * The toast host, pushed clear of the screen header.
@@ -201,7 +208,7 @@ export default function RootLayout() {
     <ReportingBoundary name="root" fallback={(recover) => <FailureNotice onRetry={recover} />}>
     <SafeAreaProvider>
       <NavigationTouchBoundary>
-        <ContextBoundary name="root-provider"><RootProvider>
+        <ContextBoundary name="root-provider"><RootProvider><InputSession>
             {/* Headers are ON here. The leetcode routes set their own titles
                 and header buttons via Stack.Screen -- the editor's Info button
                 is the only way into the problem description. Only the drawer
@@ -262,7 +269,7 @@ export default function RootLayout() {
                 <BuoyDevTools />
               </ContextBoundary>
             )}
-        </RootProvider></ContextBoundary>
+        </InputSession></RootProvider></ContextBoundary>
       </NavigationTouchBoundary>
     </SafeAreaProvider>
     </ReportingBoundary>

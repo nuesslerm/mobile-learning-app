@@ -86,10 +86,10 @@ function rows({
   if (!quick) return [];
   const { menu, field } = quick;
   if (menu === 'add')
-    return (['new', 'fork'] as const).map((mode) => ({
+    return (['new', 'fork', 'continue'] as const).map((mode) => ({
       id: 'ReaderMode-' + mode,
-      title: mode === 'new' ? 'New problem' : 'New question',
-      symbol: mode === 'new' ? 'plus' : 'questionmark',
+      title: mode === 'new' ? 'New problem' : mode === 'fork' ? 'New question' : 'Follow-up',
+      symbol: mode === 'new' ? 'plus' : mode === 'fork' ? 'questionmark' : 'arrow.turn.down.right',
       press: () => {
         show();
         capture(mode);

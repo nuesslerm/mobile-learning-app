@@ -71,6 +71,28 @@ function ExplanationPane({
   );
 }
 
+function Sending({ session }: { session: Session }) {
+  const { delivery } = session;
+  const labels = {
+    saving: 'Saving…',
+    sending: 'Sending…',
+    transcribing: 'Transcribing…',
+    offline: 'Saved offline',
+    retry: 'Could not send · Retry',
+  };
+  if (!delivery && !session.message) return null;
+  return (
+    <Pressable
+      testID="ReaderDelivery"
+      accessibilityRole="button"
+      onPress={delivery === 'retry' ? session.retryDelivery : session.dismissMessage}
+      style={styles.status}
+    >
+      <PlacedText style={styles.example}>{delivery ? labels[delivery] : session.message}</PlacedText>
+    </Pressable>
+  );
+}
+
 export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
   const session = useJournal(ports);
   const insets = useSafeAreaInsets();
@@ -78,6 +100,7 @@ export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
   if (session.answer) return <Workspace session={session} answer={session.answer} chat={ports.chat} />;
   return (
     <View style={styles.screen} testID="LandscapeReader">
+      {!capture && <Sending session={session} />}
       {capture ? (
         <Capture
           right={Math.max(8, insets.right - insets.left)}
@@ -365,7 +388,8 @@ function Workspace({
           </Animated.View>
         </View>
       )}
-      {!panel && !quick && !!(session.showUpdate || session.failed.length || session.jobs.length) && (
+      {!panel && !quick && <Sending session={session} />}
+      {!session.delivery && !session.message && !panel && !quick && !!(session.showUpdate || session.failed.length || session.jobs.length) && (
         <Pressable
           testID="ReaderStatus"
           onPress={session.showUpdate ?? (() => session.failed.length ? setPanel('retry') : openCapture())}
@@ -497,22 +521,22 @@ function Workspace({
       )}
       {panel === 'sources' && <Sources session={session} add={() => openCapture()} />}
       {panel === 'add' && (
-        <GlassMenu height={104} bottom={bottom + 52} right={right} close={close}>
+        <GlassMenu height={154} bottom={bottom + 52} right={right} close={close}>
           <View style={styles.add}>
-            {(['new', 'fork'] as const).map((next, i) => (
+            {(['new', 'fork', 'continue'] as const).map((next, i) => (
               <Pressable
                 key={next}
                 testID={'ReaderMode-' + next}
                 accessibilityRole="button"
                 accessibilityHint={
-                  i ? 'Branch from the selected answer' : 'Start without the previous code or screenshots'
+                  ['Start without the previous code or screenshots', 'Branch from the selected answer', 'Continue from this answer'][i]
                 }
                 onPress={() => openCapture(next)}
                 style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
               >
-                <PlacedText style={styles.mark}>{i ? '?' : '+'}</PlacedText>
+                <PlacedText style={styles.mark}>{['+', '?', '↳'][i]}</PlacedText>
                 <PlacedText style={[styles.choiceTitle, !!i && styles.separator]}>
-                  {i ? 'New question' : 'New problem'}
+                  {['New problem', 'New question', 'Follow-up'][i]}
                 </PlacedText>
               </Pressable>
             ))}

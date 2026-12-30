@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import type { OpenProblems } from '../../domain/ports';
-import { act, createFlowApp, screen } from '@lib/flow-test-harness';
+import { act, createFlowApp, screen, waitFor } from '@lib/flow-test-harness';
 import type { ComponentType } from 'react';
 import { expect, it } from 'vitest';
 import { applyEvent, type RemoteAnswer, type Snapshot } from '../../domain/problems';
@@ -306,8 +306,7 @@ it('Given an open demo, When pairing with an empty server, Then the answer stays
   await screen.findByTestId('ReaderPick');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('def find');
   await session.tap('ReaderPaste');
-  await session.tap('ReaderSend');
-  expect(submitted).toHaveLength(1);
+  await waitFor(() => expect(submitted).toHaveLength(1));
   expect(submitted[0].parent).toBeUndefined();
   expect(submitted[0].sources[0].text).toContain('def find');
   expect(submitted[0].sources[1].text).toBe('Why is this shortest?');

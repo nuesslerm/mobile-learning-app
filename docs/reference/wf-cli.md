@@ -3386,6 +3386,22 @@ Keep this directory private. Never publish credentials, launch files or clipboar
 Run Lua with `wf fixtures lua path.lua` or use the same namespace in a device test.
 Uploads return unique occurrence IDs. A queue returns IDs in delivery order.
 
+On the iOS simulator, start Metro with both `EXPO_PUBLIC_DEVICE_LAB=1` and
+`EXPO_PUBLIC_DEVICE_INPUTS=1`. Open the app once to warm a cold Metro build before minting a
+60-second invitation. For a manually operated app, use the loopback port from the private launch
+file and append `?wfInput=<port>.<session>.<code>` to the launch URL. Keep that URL private.
+In an iOS test, generate the invitation immediately before opening the app.
+
+```lua
+device:open_link(fixtures:launch(env.APP_URL), {relaunch=true})
+assert(fixtures:wait_until_paired(55000))
+```
+
+The wait checks redemption of the latest invitation. Pairing for device inputs grants no RCA
+access. Use the normal connection controls to pair with RCA. A launch without an invitation
+leaves the normal device adapters in place. A failed pairing blocks capture until relaunch.
+Once paired, missing inputs are errors. To return to device inputs, relaunch without a code.
+
 ```lua
 local clip = fixtures:speech("Why do we need a queue?")
 local id = fixtures:upload("microphone", {path=clip, speed=2})
@@ -3418,7 +3434,7 @@ Errors return `ok: false` and `error` with HTTP 400 for invalid input, 401 for i
 | `/v1/inputs` | Control | Supply a batch. Return items with id, source, ordered hashes and queuedAt. |
 | `/v1/take` | App | Supply source. Consume and return the next item and its input. |
 | `/v1/finish` | App | Supply id and outcome (finished, failed or cancelled). Repeating the same receipt is safe. |
-| `/v1/report` | Control | Read pending and history. Each history entry includes consumedAt, outcome, error and endedAt. Times are Unix milliseconds. |
+| `/v1/report` | Control | Read paired, pending and history. Each history entry includes consumedAt, outcome, error and endedAt. Times are Unix milliseconds. |
 | `/v1/end` | Control | Return a final report and erase this session. |
 | `/v1/shutdown` | Owner | End all sessions and stop the process. |
 

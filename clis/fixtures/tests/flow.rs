@@ -200,6 +200,7 @@ fn lua_driver_and_http_device_observe_separate_events_in_order() {
         "queue.lua",
         br#"
         local root=os.getenv('WF_FIXTURES_DIR')..'/'
+        assert(fixtures:wait_until_paired(1000))
         local first,second=root..'first.m4a',root..'second.m4a'
         local old=fixtures:upload('microphone',first)
         local replacement=fixtures:upload('microphone',second)

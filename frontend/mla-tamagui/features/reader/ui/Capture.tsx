@@ -14,6 +14,10 @@ export function Item({ label, press, id }: { label: string; press: () => void; i
     </Pressable>
   );
 }
+function PasteAction({ id, label, paste }: import('./PasteField').PasteProps) {
+  return <Item id={id} label={label} press={() => paste()} />;
+}
+
 export function Capture({
   session: s,
   pseudo = false,
@@ -35,18 +39,19 @@ export function Capture({
 }) {
   const [host, setHost] = useState('');
   const [code, setCode] = useState('');
-  const [question, setQuestion] = useState('');
+  const [shortcut, setShortcut] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [height, setHeight] = useState(s.paired ? 264 : 166);
   const demo = !s.paired && mode !== 'new' && s.answer?.code && s.demo;
-  const title = mode === 'new' ? 'New problem' : mode === 'fork' ? 'New question' : 'Add context';
+  const title = mode === 'new' ? 'New problem' : mode === 'fork' ? 'New question' : 'Follow-up';
   const hint =
     mode === 'new'
       ? s.answer
         ? 'Start fresh. This answer stays in History.'
         : s.paired
-          ? 'Choose screenshots or paste a problem.'
-          : 'Connect to send screenshots or pasted text.'
+          ? 'Choose an input for this problem.'
+          : 'Connect to send a problem.'
       : mode === 'fork'
         ? demo
           ? 'Try a follow-up on this code. The original stays in History.'
@@ -57,6 +62,17 @@ export function Capture({
     close();
   };
   const native = Platform.OS === 'ios';
+  const Paste = s.pasteButton ? PasteField : PasteAction;
+  async function capture(source: 'photos' | 'camera' | 'clipboard') {
+    if (waiting) return;
+    setShortcut(false);
+    setWaiting(true);
+    try {
+      if (await s.pick(mode, pseudo, source)) start();
+    } finally {
+      setWaiting(false);
+    }
+  }
   const content = (
     <ScrollView
       onContentSizeChange={
@@ -88,7 +104,11 @@ export function Capture({
           <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
         </Pressable>
       </View>
-      {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
+      {!pairing && (
+        <PlacedText style={styles.hint}>
+          {shortcut ? 'Take a screenshot with the desktop shortcut.' : waiting ? 'Reading input…' : hint}
+        </PlacedText>
+      )}
       {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
       {mode === 'continue' &&
         s.failed.map((job) => (
@@ -117,7 +137,7 @@ export function Capture({
         ))}
       {pairing ? (
         <View style={styles.pair}>
-          <PasteField
+          <Paste
             id="ReaderAddress"
             label={host || 'Paste RCA address'}
             paste={(value) => {
@@ -126,7 +146,7 @@ export function Capture({
             }}
           />
           {!!host && (
-            <PasteField
+            <Paste
               id="ReaderInvite"
               label={code ? 'Replace pairing code' : 'Paste pairing code'}
               paste={(value) => void s.paste('text', value).then(setCode)}
@@ -153,42 +173,25 @@ export function Capture({
         <>
           {s.paired && (
             <>
-              <Item
-                id="ReaderPick"
-                label="Choose screenshots"
-                press={() => {
-                  void s.pick(mode, pseudo).then((ok) => {
-                    if (ok) start();
-                  });
-                }}
-              />
-              {native && s.dictate && (
+              <Item id="ReaderScreenshot" label="Screenshot" press={() => setShortcut(true)} />
+              {native && s.dictate && s.record && (
                 <Dictation
+                  record={s.record}
+                  disabled={waiting}
+                  notify={(message) => {
+                    setShortcut(false);
+                    s.showMessage(message);
+                  }}
                   submit={(uri) => {
                     if (s.dictate?.(uri, mode, pseudo)) start();
                   }}
                 />
               )}
-              <PasteField
-                id="ReaderPaste"
-                label={
-                  mode === 'new' ? 'Paste problem' : mode === 'fork' ? 'Paste question' : 'Paste context'
-                }
-                paste={(value) => void s.paste('text', value).then(setQuestion)}
-              />
-              {!!question && <PlacedText style={styles.hint}>{question}</PlacedText>}
-              {!!question.trim() && (
-                <Item
-                  id="ReaderSend"
-                  label={mode === 'new' ? 'Solve problem' : mode === 'fork' ? 'Ask question' : 'Send context'}
-                  press={() => {
-                    if (question.trim()) {
-                      s.text(question, mode, 'chat', pseudo);
-                      start();
-                    }
-                  }}
-                />
-              )}
+              <View style={styles.media}>
+                <Item id="ReaderCamera" label="Camera" press={() => void capture('camera')} />
+                <Item id="ReaderPick" label="Photo library" press={() => void capture('photos')} />
+              </View>
+              <Item id="ReaderPaste" label="Clipboard" press={() => void capture('clipboard')} />
               {mode === 'continue' && chat && !s.demo && s.answer?.code && (
                 <Item
                   label="Discuss this answer in chat"
@@ -311,7 +314,7 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
   const sources = previous?.sources ?? session.answer?.sources ?? [];
-  const labels = { image: 'Screenshot', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
+  const labels = { image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
   return (
     <ScrollView testID="ReaderSourceList" style={styles.pane} contentContainerStyle={styles.sources}>
       <View style={styles.sourceHeader}>
@@ -389,6 +392,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   nativeForm: { flexGrow: 0, flexShrink: 1 },
+  media: { flexDirection: 'row', gap: 14 },
   pair: { gap: 4 },
   header: {
     flexDirection: 'row',
