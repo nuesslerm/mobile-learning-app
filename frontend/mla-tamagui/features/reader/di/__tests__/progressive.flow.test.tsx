@@ -100,3 +100,83 @@ it('Given paired captures, When an upload fails and is retried, Then the previou
   await app.tap('ReaderHistory');
   expect((await screen.findAllByText('Show a faster solution')).length).toBe(1);
 });
+
+it('Given overlapping screenshots, When a correction completes first, Then the answer keeps the correction and each source once', async () => {
+  const shot = (at: number, text: string) => ({
+    id: String(at),
+    at,
+    text,
+    kind: 'image',
+  });
+  const task = shot(1, 'Original statement');
+  const limit = shot(2, 'Initial constraint');
+  const correction = shot(3, 'Corrected constraint');
+  const batches = [[task], [task, limit], [correction, limit], [correction]];
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const source = {
+    restore: async () => ({
+      url: 'https://fixture.invalid',
+      token: 'fixture',
+      scope: 'test',
+    }),
+    saved: async () => undefined,
+    save: () => undefined,
+    photos: async () => batches.shift(),
+    infer: async (_pair: unknown, _prior: unknown, shots: { text: string }[]) => ({
+      kind: 'context',
+      question: shots.map((s) => s.text).join(' → '),
+      assumptions: [],
+      strategies: ['scan'],
+    }),
+    generate: async (_pair: unknown, _prior: unknown, question: string) => {
+      if (question.endsWith(limit.text)) await waiting;
+      return {
+        title: 'scan',
+        code: [
+          {
+            step: 'limit',
+            lines: [question.endsWith(correction.text) ? 'return 10' : 'return 5'],
+            highlighted: [0],
+          },
+        ],
+        explanation: {
+          answer: 'Use the limit.',
+          examples: ['x'],
+          takeaway: 'Check the limit.',
+          walkthrough: ['Return it.'],
+          cost: 'O(1)',
+        },
+      };
+    },
+  };
+  const app = await isolated.render('/reader', {
+    overrides: { reader: source },
+  });
+  await screen.findByText(/Tap \+ to start a problem/);
+  await app.tap('ReaderStart');
+  await app.tap('ReaderPick');
+  await screen.findByTestId('ReaderCode-limit');
+  const add = async () => {
+    await app.tap('ReaderAdd');
+    await app.tap('ReaderPick');
+  };
+  await add();
+  await screen.findByText('Working…');
+  await add();
+  const question = [task.text, limit.text, correction.text].join(' → ');
+  await screen.findByText(question);
+  await act(async () => release());
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain(question);
+  expect(screen.getByTestId('ReaderCode-limit').textContent).toContain('return 10');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
+  await app.tap('ReaderSources');
+  for (const photo of [task, limit, correction]) expect(screen.getAllByText(photo.text)).toHaveLength(1);
+  await app.tap('ReaderCloseHistory');
+  await add();
+  await screen.findByText('These sources are already included.');
+  await app.tap('ReaderCloseHistory');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
+});

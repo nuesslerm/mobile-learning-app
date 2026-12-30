@@ -118,6 +118,7 @@ An explanatory answer can attach comments to those operations without changing t
 - Focus keeps useful context and marks omitted sections with ellipses. Expand or collapse the surrounding code as a unit. Full code shows every operation with the relevant lines still highlighted. Import visibility is independent in both modes.
 - When new breaks are needed, reflow at the current font size, line height and visual indentation. Preserve the code view, comment length, guides and scope shading. Opening Explanation, toggling focus and changing entries must not reset preferences or shrink code to fit. Wrap at word or expression boundaries and scroll when needed.
 - Restore the corresponding algorithm step when the available width changes. Keep each solution’s anchor separate from the shared choice of mode. See [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md).
+- Within that step, resume at the first visible line at or after the saved line. If the step disappeared, use the same rule across the whole solution. When the saved line is past the end, show the last available line.
 
 ### Answer arrival and conversation history
 

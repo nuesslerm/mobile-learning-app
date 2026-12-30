@@ -248,7 +248,7 @@ export function useJournal({
   }
   function submit(inputs: Evidence[], mode: 'new' | 'fork' | 'continue') {
     const auth = connection.current;
-    if (!auth || !inputs.length) return;
+    if (!auth || !inputs.length) return false;
     const prior = mode === 'new' ? undefined : answer;
     const inFlight =
       mode === 'continue'
@@ -270,7 +270,7 @@ export function useJournal({
     });
     if (!fresh.length) {
       setMessage('These sources are already included.');
-      return;
+      return false;
     }
     const order = serial(),
       id = 'turn-' + order;
@@ -278,6 +278,7 @@ export function useJournal({
     const root = origin ? undefined : id;
     if (root) change(start(current.current, blank(root, order, fresh)));
     void run({ id, inputs: orderedSources(inFlight, fresh), order, origin, prior, root, pair: auth });
+    return true;
   }
   function text(value: string, mode: 'new' | 'fork' | 'continue', kind: 'chat' | 'speech' = 'chat') {
     const at = serial();
@@ -288,8 +289,7 @@ export function useJournal({
     if (!auth) return;
     try {
       const inputs = await photos(auth.scope);
-      if (connection.current === auth) submit(inputs, mode);
-      return !!inputs.length;
+      return connection.current === auth && submit(inputs, mode);
     } catch {
       Logger.warn('reader.photos_failed');
       setMessage('Unable to read photos.');

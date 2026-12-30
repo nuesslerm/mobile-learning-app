@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { layout, rowsFor, defaults } from '../reading';
+import { layout, readingRow, rowsFor, defaults } from '../reading';
 import { amend, orderedSources, start, empty, type Turn } from '../journal';
 import { discussionAnswer } from '../discussion';
 import { parseAnswer } from '../response';
@@ -32,6 +32,13 @@ it('Given a short excerpt and a long answer, When switching Auto and manual colu
   expect(auto.pages).toEqual(plan(long, String(auto.n)).pages);
   expect(auto.pages.flat()).toEqual(long);
   expect(auto.pages.every((p) => p.length > 0 && p.length <= auto.capacity)).toBe(true);
+});
+it('Given a reflow, When the saved line or step disappears, Then reading resumes in that step or at the next visible line and clamps at the end', () => {
+  const rows = rowsFor([sample, { ...sample, step: 'result' }], { ...defaults, density: 'Hidden' });
+  expect(readingRow(rows, { step: 'search', line: 5 })).toMatchObject({ step: 'search', line: 3 });
+  expect(readingRow(rows, { step: 'missing', line: 2 })).toMatchObject({ line: 3 });
+  expect(readingRow(rows, { step: 'missing', line: 20 })).toBe(rows.at(-1));
+  expect(readingRow([], { step: 'missing', line: 2 })).toBeUndefined();
 });
 it('Given folded context, When toggling imports and comments, Then the fold, highlighting and actual Python source stay independent', () => {
   const full = [

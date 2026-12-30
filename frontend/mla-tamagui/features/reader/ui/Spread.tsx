@@ -9,7 +9,7 @@ import {
   View,
   type GestureResponderEvent,
 } from 'react-native';
-import type { Options, Row, layout } from '../domain/reading';
+import { readingRow, type Options, type Row, type layout } from '../domain/reading';
 
 type Anchor = { step: string; line: number };
 type Props = {
@@ -196,12 +196,8 @@ export function Spread(s: Props) {
     if (restored.current || !wrapped.length) return;
     restored.current = true;
     if (!anchor) return;
-    const candidates = wrapped.filter((r) => r.step === anchor.step);
-    const row =
-      candidates.find((r) => r.line >= anchor.line) ??
-      candidates[0] ??
-      wrapped.find((r) => r.line >= anchor.line) ??
-      wrapped[0];
+    const row = readingRow(wrapped, anchor);
+    if (!row) return;
     move(vertical ? wrapped.indexOf(row) : pages.findIndex((p) => p.includes(row)));
   }
   const horizontal = o.map === 'Bottom' || (split && o.map === 'Right');

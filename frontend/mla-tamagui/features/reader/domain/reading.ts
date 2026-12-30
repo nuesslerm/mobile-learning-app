@@ -52,6 +52,11 @@ export type Row = {
   fold?: 'imports' | 'context';
   first: boolean;
 };
+export function readingRow(rows: readonly Row[], anchor: { step: string; line: number }) {
+  const same = rows.filter((row) => row.step === anchor.step);
+  const available = same.length ? same : rows;
+  return available.find((row) => row.line >= anchor.line) ?? available.at(-1);
+}
 export function rowsFor(code: readonly CodeSection[], options: Options, focus?: readonly string[]) {
   const rows: Row[] = [];
   let line = 0;
