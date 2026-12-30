@@ -5,7 +5,7 @@ use super::figma::{failed, runnable, states, Failure};
 use super::figma_fidelity::{differing, picture};
 use harness_core::golden::Image;
 use crate::domain::figma_screen::{by_hand, judge, Specimens};
-use crate::domain::figma_tree::set_name;
+use crate::domain::figma_tree::{set_name, State};
 use serde_json::{json, Value};
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -14,7 +14,7 @@ const SCREEN: &str = include_str!("figma_screen.mts");
 /// The skin the app ships in: the other skins' screens are compared with its screen.
 const BASE: &str = "tamagui";
 pub(super) const SCREEN_SPEC: Spec = Spec { values: &["name", "page", "out"], positional: Positional::None, ..Spec::NONE };
-pub(super) const LAYOUT_SPEC: Spec = Spec { values: &["screens", "skin", "base", "layers", "real", "tokens", "figma-shot", "real-shot"], positional: Positional::None, ..Spec::NONE };
+pub(super) const LAYOUT_SPEC: Spec = Spec { values: &["screens", "skin", "base", "base-layers", "layers", "real", "tokens", "figma-shot", "real-shot"], positional: Positional::None, ..Spec::NONE };
 
 pub(super) fn screen(p: &Parsed) -> Result<Value, Failure> {
     let usage = "wf figma screen --name <text> --out <file> [--page <name>]";
@@ -26,6 +26,10 @@ pub(super) fn screen(p: &Parsed) -> Result<Value, Failure> {
     let write = Path::new(out).parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(out, &text));
     write.map_err(|e| failed(format!("cannot write {out}: {e}"), "give --out a file that can be written"))?;
     Ok(json!({ "script": out, "chars": text.chars().count(), "page": page, "name": name }))
+}
+
+fn by_set(captures: &[State]) -> Specimens<'_> {
+    captures.iter().map(|state| ((set_name(&state.item), state.state.clone()), &state.capture["root"])).collect()
 }
 
 fn json_file(path: &str, next: &'static str) -> Result<Value, Failure> {
@@ -49,7 +53,7 @@ fn averaged(image: Image, width: usize, height: usize) -> Image {
 }
 
 pub(super) fn layout(p: &Parsed) -> Result<Value, Failure> {
-    let usage = "wf figma layout --screens <file> --skin <id> --layers <dir> --real <file>";
+    let usage = "wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base-layers <dir>]";
     let (Some(screens), Some(skin), Some(layers), Some(real)) = (p.val("screens"), p.val("skin"), p.val("layers"), p.val("real")) else {
         return Err(failed("want --screens <file>, --skin <id>, --layers <dir> and --real <file>", usage));
     };
@@ -62,9 +66,14 @@ pub(super) fn layout(p: &Parsed) -> Result<Value, Failure> {
         found.ok_or_else(|| failed(format!("no screen drawn in the skin {wanted} alone; the answer holds: {}", held.join(", ")), "draw the screen once per skin, every instance bound to the skin's mode, then read it again"))
     };
     let drawn = of(skin)?;
-    let against = if skin == base { None } else { Some(of(base)?) };
     let captures = states(Path::new(layers))?;
-    let specimens: Specimens = captures.iter().map(|state| ((set_name(&state.item), state.state.clone()), &state.capture["root"])).collect();
+    let base_captures = match (skin == base, p.val("base-layers")) {
+        (true, _) => Vec::new(),
+        (false, Some(dir)) => states(Path::new(dir))?,
+        (false, None) => return Err(failed(format!("want --base-layers <dir>: the captures of the skin {base}, which say what its tap targets are"), usage)),
+    };
+    let (specimens, base_specimens) = (by_set(&captures), by_set(&base_captures));
+    let against = if skin == base { None } else { Some((of(base)?, &base_specimens)) };
     let real = json_file(real, "capture the real screen in this skin with wf browser layers --id <the screen's test id> --out")?;
     if !real["root"].is_object() {
         return Err(failed("the real screen's capture has no root layer", "capture it again with wf browser layers --out"));
@@ -157,6 +166,7 @@ mod tests {
             layout(&parse_spec(&args(&[&named, more].concat()), &LAYOUT_SPEC).unwrap()).map_err(|f| f.error)
         };
         let (judged, absent) = (judging("orca", &[]).unwrap(), judging("rn", &[]).unwrap_err());
+        let unbased = layout(&parse_spec(&args(&["--screens", &at(&answered), "--skin", "orca", "--layers", &at(&layers), "--real", &at(&real)]), &LAYOUT_SPEC).unwrap()).map_err(|f| f.error).unwrap_err();
         // And with the frame's picture of 2 by 2 points and the real screen's at 3 device pixels a point: its blocks
         // white, black where the frame is white, three greys around the frame's grey, and black
         let shot = |name: &str, side: usize, grey: &dyn Fn(usize, usize) -> u8| {
@@ -177,6 +187,8 @@ mod tests {
         // Then it passes 3 points off the app, with no base to compare since it is the base; and a skin not drawn is an error
         assert_eq!((&judged["pass"], &judged["worst"], &judged["skin"], &judged["base"], &judged["pixels"]), (&json!(true), &json!(3.0), &json!("orca"), &Value::Null, &Value::Null), "{judged}");
         assert_eq!(absent, "no screen drawn in the skin rn alone; the answer holds: \"Home / orca\" [\"orca\"]");
+        // And a skin that is not the base wants the base's captures
+        assert_eq!(unbased, "want --base-layers <dir>: the captures of the skin tamagui, which say what its tap targets are");
         // And each block of device pixels counts as the one point it is: one of the four differs
         assert_eq!(pictured["pixels"], json!({ "changed": 1, "of": 4, "share": 0.25 }));
     }

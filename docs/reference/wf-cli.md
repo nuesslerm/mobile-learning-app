@@ -692,6 +692,7 @@ corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha
 width, height} and, where they apply:
   type      frame | text | svg | image | canvas | video | iframe
   id, role  the element's own test id and ARIA role
+  label     its accessible label (aria-label), where that is not already its name
   fill      {hex, alpha}: the background colour, or a text's colour
   border    {top, right, bottom, left}: each {width, color} or null
   radius    [top left, top right, bottom right, bottom left]
@@ -1187,7 +1188,7 @@ higher than the library looks at its own size. `texts` counts the capture's text
 
 Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box and the layers inside it against the same component of the real screen. It exits 1 when the screen does not pass.
 
-Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--tokens <file>] [--figma-shot <png> --real-shot <png>]`
+Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>] [--tokens <file>] [--figma-shot <png> --real-shot <png>]`
 
 Examples:
 
@@ -1198,7 +1199,8 @@ wf figma layout --screens .context/tmp/figma/screen/answer.json --skin orca --la
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--tokens <file>]
+Usage: wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>]
+                       [--tokens <file>]
                        [--figma-shot <png> --real-shot <png>]
 
 Judges one skin's frame of a screen drawn in Figma from library instances, from its geometry alone: nobody looks at
@@ -1212,6 +1214,7 @@ it. It exits 1 when the screen does not pass.
   --real        the layers of the real screen in that skin (`wf browser layers --id <the screen's test id> --out`)
   --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
                 frame is judged without that comparison
+  --base-layers the base's captures, wanted for any other skin: they say what the base's tap targets are
   --tokens      the token source that names the token of a value set by hand (default: the app's, as in `wf figma
                 tokens`)
   --figma-shot, --real-shot
@@ -1220,14 +1223,19 @@ it. It exits 1 when the screen does not pass.
                 differ is reported as a number and judges nothing
 
 Result: {screen, skin, base, skins, instances, layers, overflow, overlap, clippedText, textPastParent, smallTargets,
-order, shape, boxes, worst, inside, missing, unmatched, unbound, foreign, pixels, limits: {box, tap}, pass}. A defect
-is a row in one of these:
+targetsUnderLimit, order, shape, boxes, worst, inside, missing, unmatched, unbound, foreign, pixels,
+limits: {box, tap}, pass}. A defect is a row in one of these:
   overflow      {layer, by: [across, down]}: it stands past the screen's edges, other than the way an ancestor scrolls
   overlap       {a, b, by} between neighbours the author placed in one flow, or {in, a, b, by} inside an instance
                 between neighbours that stood apart in its capture
   clippedText   {in, text, by}: a text past its parent's sides by more than a point that is not so in the base
                 (textPastParent lists every such text of this frame, the base's too, and judges nothing)
-  smallTargets  {in, target, size}: a button, tab, link, checkbox, switch or menu item under `limits.tap` points
+  smallTargets  {in, target, size, base}: a button, tab, link, checkbox, switch or menu item under `limits.tap`
+                points that the base draws larger (`base` is its size there, null when the base has no such
+                target). The check sees the drawn box and no hit slop, so a target the app itself draws under the
+                limit is no defect of the skin (targetsUnderLimit lists every one of this frame, the base's own
+                frame too, and judges nothing)
+                A target is the same one in two skins by its accessible label, else its test id, else its name
   order         {at, here, base}: the first place where the instances' order differs from the base's
   shape         an instance whose layers no longer match its capture, or whose state has none: redraw the library
   inside        {in, layer, figma, app, off}: a layer of an instance more than `limits.box` points from the same layer

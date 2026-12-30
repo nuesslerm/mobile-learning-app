@@ -35,6 +35,7 @@ interface Layer extends Box {
   type: string;
   name: string;
   id?: string;
+  label?: string;
   role?: string;
   fill?: Paint;
   backgroundImage?: string;
@@ -231,9 +232,10 @@ export function readLayers(spec: LayersSpec): LayersRead {
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return null;
     const tag = el.tagName.toLowerCase();
     const rect = el.getBoundingClientRect();
-    const testId = el.getAttribute('data-testid');
-    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || el.getAttribute('aria-label') || tag, ...box(rect) };
+    const [testId, label] = [el.getAttribute('data-testid'), el.getAttribute('aria-label')];
+    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || label || tag, ...box(rect) };
     if (testId && !isRoot) out.id = testId;
+    if (label && label !== out.name) out.label = label;
     const role = el.getAttribute('role');
     if (role) out.role = role;
     if (tag === 'svg') {

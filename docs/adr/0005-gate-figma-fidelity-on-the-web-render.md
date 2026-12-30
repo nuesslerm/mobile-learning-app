@@ -7,5 +7,5 @@ A component passes when its Figma export differs from the web render in at most 
 ## Consequences
 
 - The showcase needs an isolated mode, the way Storybook shows a single story, so a capture is the component's own box with no cropping step.
-- A screen built in the **exploration area** is checked by geometry, with no pixel threshold. It fails on overflow, overlapping siblings, clipped text, a tap target under 44 pt or a changed component order after a skin switch, and when an instance's box differs by more than 4 px from the same component's box in the real screen in that skin. Each design system component therefore marks its root in the rendered page.
+- A screen built in the **exploration area** is checked by geometry, with no pixel threshold. It fails on overflow, overlapping siblings, clipped text, a changed component order after a skin switch or a tap target under 44 pt that the app's own skin draws larger (a target the app itself draws under 44 pt is listed and judges nothing: the check sees the drawn box and no hit slop), and when an instance's box differs by more than 4 px from the same component's box in the real screen in that skin. Each design system component therefore marks its root in the rendered page.
 - A defect that exists only in the native render does not fail this gate. The simulator report is where it shows up.
