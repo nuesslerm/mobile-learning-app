@@ -140,6 +140,14 @@ RCA now records `base_complete` when the required answer, code and complexity ar
 
 The service used a controlled provider and clock. The mounted reader accepted a completed answer with a retryable example and cleared the warning after repair. All 106 service-core tests, 32 reader unit tests and three mounted flows passed. The flow report was published as `flow-0194e5d6700c6274`. Clippy and the app type check passed.
 
+### Repairing a known example
+
+[Live error and manual retry](example-repair.mp4) joins two iPhone 14 Pro simulator recordings. MiniMax M3.1 Flash produced code and an impossible step, `lot → dog`, in the second path. The desktop received its acknowledgement at 131 ms. First solution content arrived at 21.88 s and code at 22.13 s. The validator rejected the example. Neither the provider repair nor either optional improvement finished in budget.
+
+After a service restart with the deterministic repair installed, tapping **Retry** on the saved answer produced `lot → log → cog`. A fresh RCA read returned both shortest paths, one original source, the same answer ID, generation 2 and no missing sections. Removing the Example section from each version yielded identical text. A new T3 read also returned the corrected text, but replay included the previous attempt as an additional question. That duplication requires a separate conversation fix.
+
+For explicit one-letter transformations the checker compares every recognized transition, path length and number of unique paths against a breadth-first search of at most 64 supplied words. It reconstructs at most 16 tied paths of at most 24 words for unambiguous lists. Unknown results stay distinct from contradictions. No captured program runs. A controlled optimization test verified three generation calls with no extra model repair. All 109 service-core tests and 16 RCA integration flows passed, along with Clippy. The metrics receiver rejected the iOS run rows with HTTP 400. The video combines runs `run-9b602fcf396414a2` and `run-80aec3c698add478`.
+
 ## Measuring model attempts
 
 The service emits one `reader.model_attempt` event when a reader call ends or is dropped. Group by answer ID, generation and level. The event records model, repair flag, prompt acknowledgement and provider completion. Times are milliseconds from the start of capture handling. Each section starts when its heading is recognized. Its first content and the next heading or normal end mark the other two times. An interrupted section has no finish time. Only reported input tokens, output tokens and cost are logged. These measurements omit capture and response text. A reported provider cost is not a verified bill.

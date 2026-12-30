@@ -22,30 +22,120 @@ fn step_valid(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).filter(|(l, r)| l != r).count() == 1
 }
 
-fn chains(question: &str, example: &str) -> bool {
-    let Some((_, input)) = question.split_once("given ") else {
-        return true;
-    };
+// A small literal dictionary lets us check path count without executing the supplied solution.
+fn dictionary<'a>(input: &'a str, start: &'a str, end: &str) -> Option<Vec<&'a str>> {
+    let (given, _) = input.split_once("return all shortest")?;
+    let (ends, entries) = given.split_once(" and ")?;
+    if ends.trim() != format!("{start}, {end}") || start.len() > 32 {
+        return None;
+    }
+    let mut words = vec![start];
+    for word in entries
+        .trim()
+        .trim_end_matches([',', '.'])
+        .split(',')
+        .map(str::trim)
+    {
+        if word.len() != start.len() || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return None;
+        }
+        if !words.contains(&word) {
+            words.push(word);
+        }
+        if words.len() > 64 {
+            return None;
+        }
+    }
+    words.contains(&end).then_some(words)
+}
+
+struct Paths {
+    distances: Vec<usize>,
+    end: usize,
+    count: usize,
+}
+
+fn shortest(words: &[&str], end: &str) -> Option<Paths> {
+    let mut queue = std::collections::VecDeque::from([0]);
+    let mut distances = vec![usize::MAX; words.len()];
+    let mut counts = vec![0usize; words.len()];
+    distances[0] = 1;
+    counts[0] = 1;
+    while let Some(i) = queue.pop_front() {
+        if words[i] == end {
+            return Some(Paths {
+                distances,
+                end: i,
+                count: counts[i],
+            });
+        }
+        for (j, other) in words.iter().enumerate() {
+            if !step_valid(words[i], other) {
+                continue;
+            }
+            if distances[j] == usize::MAX {
+                distances[j] = distances[i] + 1;
+                queue.push_back(j);
+            }
+            if distances[j] == distances[i] + 1 {
+                counts[j] = counts[j].saturating_add(counts[i]);
+            }
+        }
+    }
+    None
+}
+
+fn endpoints(question: &str) -> Option<(&str, &str, &str)> {
+    let (_, input) = question.split_once("given ")?;
     let mut words = input
         .split(|c: char| !c.is_ascii_alphabetic())
         .filter(|s| !s.is_empty());
-    let Some(start) = words.next() else {
-        return true;
-    };
-    let Some(end) = words
+    let start = words.next()?;
+    let end = words
         .next()
-        .filter(|s| s.len() == start.len() && *s != start)
-    else {
-        return true;
-    };
+        .filter(|s| s.len() == start.len() && *s != start)?;
+    Some((input, start, end))
+}
+
+pub fn corrected_example(text: &str) -> Option<String> {
+    let question = heading(text, "Question")?.to_lowercase().replace('`', "");
+    if question.contains("correction") || check(text) != Check::Contradicted {
+        return None;
+    }
+    let (input, start, end) = endpoints(&question)?;
+    let words = dictionary(input, start, end)?;
+    let paths = shortest(&words, end)?;
+    if paths.count > 16 || paths.distances[paths.end] > 24 {
+        return None;
+    }
+    let mut pending = vec![(paths.end, end.to_string())];
+    let mut example = String::from("## Example");
+    while let Some((i, suffix)) = pending.pop() {
+        if i == 0 {
+            example.push_str(&format!("\n\n{suffix}"));
+            continue;
+        }
+        for (j, word) in words.iter().enumerate().rev() {
+            if paths.distances[j] == paths.distances[i] - 1 && step_valid(word, words[i]) {
+                pending.push((j, format!("{word} → {suffix}")));
+            }
+        }
+    }
+    Some(example)
+}
+
+fn chains(question: &str, example: &str) -> Option<Check> {
+    let (input, start, end) = endpoints(question)?;
+    let vocabulary = dictionary(input, start, end).filter(|_| !question.contains("correction"));
+    let mut paths = std::collections::BTreeSet::new();
     let mut length = None;
     for field in example.split(['\n', '|', ']']) {
         let Some(i) = field.find(start) else { continue };
         let path = &field[i..];
         if !(path.contains('→')
             || path.contains("->")
-            || path.contains("\",")
-            || path.contains("',"))
+            || path.contains(',')
+                && (field.contains('[') || path.contains('"') || path.contains('\'')))
         {
             continue;
         }
@@ -53,17 +143,29 @@ fn chains(question: &str, example: &str) -> bool {
             .split(|c: char| !c.is_ascii_alphabetic())
             .filter(|s| !s.is_empty())
             .collect();
-        if sequence.len() < 3 || sequence.first() != Some(&start) || sequence.last() != Some(&end) {
+        if sequence.len() < 2 || sequence.first() != Some(&start) || sequence.last() != Some(&end) {
             continue;
         }
         if !sequence.windows(2).all(|p| step_valid(p[0], p[1]))
             || length.is_some_and(|n| n != sequence.len())
+            || vocabulary
+                .as_ref()
+                .is_some_and(|v| sequence.iter().any(|w| !v.contains(w)))
         {
-            return false;
+            return Some(Check::Contradicted);
         }
         length = Some(sequence.len());
+        paths.insert(sequence);
     }
-    true
+    let count = (length?, paths.len());
+    let expected = shortest(&vocabulary?, end)?;
+    Some(
+        if count == (expected.distances[expected.end], expected.count) {
+            Check::Matched
+        } else {
+            Check::Contradicted
+        },
+    )
 }
 
 fn index_pairs(text: &str, trace: &str) -> Option<Check> {
@@ -130,11 +232,8 @@ pub fn check(text: &str) -> Check {
     };
     let task = task.to_lowercase().replace('`', "");
     let trace = trace.to_lowercase().replace('`', "");
-    if (task.contains("one letter") || task.contains("one-letter"))
-        && task.contains("shortest")
-        && !chains(&task, &trace)
-    {
-        return Check::Contradicted;
+    if (task.contains("one letter") || task.contains("one-letter")) && task.contains("shortest") {
+        return chains(&task, &trace).unwrap_or_default();
     }
     if let Some(result) = index_pairs(text, &trace) {
         return result;
@@ -187,10 +286,42 @@ mod tests {
         assert_eq!(check(&clean.replace("[2, 3]", "[3, 5]")), Check::Unknown);
     }
     #[test]
+    fn given_a_literal_word_list_when_a_tied_shortest_path_is_missing_then_the_example_needs_repair(
+    ) {
+        let draft="## Question\nGiven aa, bb and ab, ba, bb, return all shortest paths changing one letter each step\n## Example\naa → ab → bb";
+        assert_eq!(check(draft), Check::Contradicted);
+        assert_eq!(
+            check(&format!("{draft}\naa → ab → bb")),
+            Check::Contradicted
+        );
+        assert_eq!(check(&format!("{draft}\naa → ba → bb")), Check::Matched);
+        assert_eq!(
+            check(&draft.replace("and ab, ba, bb", "and a dictionary")),
+            Check::Unknown
+        );
+    }
+
+    #[test]
+    fn given_an_invalid_step_when_the_dictionary_is_explicit_then_restore_all_ties_without_guessing(
+    ) {
+        let draft="## Question\nGiven hit, cog and hot, dot, dog, lot, log, cog, return ALL shortest sequences. Change one letter each step.\n## Example\nhit → hot → lot → dog → cog";
+        let fixed = corrected_example(draft).unwrap();
+        assert_eq!(
+            fixed,
+            "## Example\n\nhit → hot → dot → dog → cog\n\nhit → hot → lot → log → cog"
+        );
+        assert!(
+            corrected_example(&draft.replace("hot, dot, dog, lot, log, cog", "a list")).is_none()
+        );
+        assert!(corrected_example(&draft.replace("Given", "Correction: Given")).is_none());
+        assert!(corrected_example(&draft.replace("hit, cog", "hit, cog, clues")).is_none());
+    }
+
+    #[test]
     fn given_shortest_one_letter_paths_when_a_step_or_tie_is_impossible_then_flag_only_the_example()
     {
         let draft="## Question\nGiven cat, dog and cat, cot, cog, dog return all shortest paths changing one letter each step\n## Example\ncat → cot → cog → dog";
-        assert_eq!(check(draft), Check::Unknown);
+        assert_eq!(check(draft), Check::Matched);
         assert_eq!(check(&draft.replace("cot → ", "")), Check::Contradicted);
         assert_eq!(
             check(&format!("{draft}\ncat → bat → bot → bog → dog")),

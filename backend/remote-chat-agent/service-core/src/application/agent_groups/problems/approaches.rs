@@ -97,6 +97,18 @@ impl Problems {
                 Ok(())
             })
             .await;
+        if result.is_ok() && !draft.contains("NO_DISTINCT_APPROACH") {
+            let code = !follow_up || draft.contains("## Code");
+            let invalid = parts::problems(&draft, code);
+            if !invalid.is_empty() {
+                if let Some((updated, _)) = self
+                    .repair_parts(&entry, &draft, &invalid, code, start)
+                    .await
+                {
+                    draft = updated;
+                }
+            }
+        }
         let remaining = Duration::from_secs(30)
             .saturating_sub((self.models.now)().saturating_duration_since(start));
         let ready = tokio::time::timeout(remaining, async {

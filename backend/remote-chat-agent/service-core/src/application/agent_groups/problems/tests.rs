@@ -46,7 +46,9 @@ impl Generation for Script {
                 .unwrap();
             return Ok(());
         }
-        let title = if model == "ambiguous" && task.question.is_none() {
+        let title = if model == "ties" {
+            "Given aa, bb and ab, ba, bb, return all shortest paths changing one letter each step"
+        } else if model == "ambiguous" && task.question.is_none() {
             "First pair\nAlternative — Return all pairs"
         } else {
             model
@@ -78,6 +80,10 @@ impl Generation for Script {
         } else {
             1
         };
+        if model == "ties" && value == 2 {
+            output.send("\n## Code\n~~~python\nreturn 2\n~~~\n## Example\naa → ab → bb\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)".into()).await.unwrap();
+            return Ok(());
+        }
         if model == "malformed" {
             output.send("\n## Code\n~~~python\nvalue = 1\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\nstart-->\n## Takeaway\nOne\n## Walkthrough\nOne\n## Cost\nO(1)".into()).await.unwrap();
             return Ok(());
@@ -872,4 +878,29 @@ async fn given_a_pending_diagram_when_reconnecting_at_29_seconds_then_the_base_a
     for i in 0..3 {
         assert_eq!(after["answers"][i], records[i]);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_optimization_omits_a_tied_path_when_repaired_then_keep_the_code_and_publish_one_complete_example(
+) {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "ties", None),
+        "/work".into(),
+    )
+    .unwrap();
+    owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+    let library = owner.lock();
+    let answer = &library.answers[1];
+    assert_eq!(answer.status, "complete");
+    assert_eq!(
+        answer.example_check,
+        crate::domain::problem::examples::Check::Matched
+    );
+    assert!(answer.text.contains("return 2"));
+    assert!(answer.text.contains("aa → ba → bb"));
+    assert_eq!(provider.calls.lock().unwrap().len(), 3);
 }
