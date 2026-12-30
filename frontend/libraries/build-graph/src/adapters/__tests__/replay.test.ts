@@ -22,7 +22,7 @@ function installed(root: string, machine: string, build: string): string {
   return browsers;
 }
 
-const FLOW = ['cargo-flow', 'cargo-flow-alpha', 'cargo-flow-beta', 'cargo-flow-misc'];
+const FLOW = ['flow', 'flow-alpha', 'flow-beta', 'flow-misc'];
 const TOOL = ['alpha', 'beta', 'misc'].map((module) => `test tool flow ${module}::`);
 const moved = (before: Graph, after: Graph) => after.targets.filter((target) => before.targets.find(({ id }) => id === target.id)?.hash !== target.hash).map(({ id }) => id).sort();
 
@@ -41,27 +41,27 @@ describe.concurrent('a target that already passed', () => {
 
   it('Given a test that failed, When it runs again unchanged, Then it really runs, and its pass is what is saved', async (test) => {
     const workspace = sample(test);
-    const failed = await workspace.run(['cargo-flow'], { FAIL: 'test kit flow' });
+    const failed = await workspace.run(['flow'], { FAIL: 'test kit flow' });
     expect(failed.passed).toBe(false);
 
-    expect((await workspace.run(['cargo-flow'])).ran).toContain('test kit flow');
-    expect((await workspace.run(['cargo-flow'])).ran).toEqual([]);
+    expect((await workspace.run(['flow'])).ran).toContain('test kit flow');
+    expect((await workspace.run(['flow'])).ran).toEqual([]);
   });
 
   it('Given an integration test that left run records, When it is replayed in a clean checkout, Then the same records are back', async (test) => {
     const workspace = sample(test);
-    const targets = ['cargo-integration', 'cargo-integration-north', 'cargo-integration-south'];
+    const targets = ['integration', 'integration-north', 'integration-south'];
     const first = await workspace.run(targets);
     expect(first.passed, first.said).toBe(true);
     const records = join(workspace.root, '.agents/tmp/test-output');
-    const north = join(records, 'chain/cargo-integration-north/suite/set/trace.json');
+    const north = join(records, 'chain/integration-north/suite/set/trace.json');
     expect(readFileSync(north, 'utf8')).toContain('sets::north::');
 
     rmSync(records, { recursive: true });
     expect((await workspace.run(targets)).ran).toEqual([]);
 
     expect(readFileSync(north, 'utf8')).toContain('sets::north::');
-    expect(existsSync(join(records, 'svc/cargo-integration/suite/set/trace.json'))).toBe(true);
+    expect(existsSync(join(records, 'svc/integration/suite/set/trace.json'))).toBe(true);
   });
 });
 
@@ -84,8 +84,8 @@ describe.concurrent('the key a target is saved under', () => {
     const before = await loadGraph(workspace.root, { hash: true });
     const after = await workspace.edited(file, (text) => text.replace(from, to), () => loadGraph(workspace.root, { hash: true }));
 
-    const linted = moved(before, after).filter((id) => id.endsWith(':cargo-clippy'));
-    expect(linted).toEqual(crates.map((crate) => `crate-${crate}:cargo-clippy`).sort());
+    const linted = moved(before, after).filter((id) => id.endsWith(':check'));
+    expect(linted).toEqual(crates.map((crate) => `crate-${crate}:check`).sort());
   });
 
   it('Given a pinned Playwright, When two machines have different Chromium builds, Then the browser key follows the pin, and the installed build only without one', (test) => {

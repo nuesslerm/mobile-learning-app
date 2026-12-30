@@ -1,6 +1,6 @@
 use cli_http::Request;
 use crate::domain::costs::{component, measured};
-use crate::domain::r2_billing::{r2_rated_billing, R2RatedBilling, R2RatedComponent};
+use super::r2_rated::{r2_rated_billing, R2RatedBilling, R2RatedComponent};
 use blob_cache::placement::Prices;
 use serde_json::{json, Value};
 use super::{CLOUDFLARE_ACCOUNT, TIMEOUT};

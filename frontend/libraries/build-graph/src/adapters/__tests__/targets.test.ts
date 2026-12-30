@@ -15,14 +15,14 @@ describe('what a cached target leaves behind', () => {
     const binaries = ['rca-service', 'rca-exec'];
 
     for (const binary of binaries) {
-      const build = target(`crate-${binary}:cargo-build-native`);
+      const build = target(`crate-${binary}:build-native`);
       expect(build?.outputs).toEqual([`{workspaceRoot}/.agents/tmp/native-bins/${binary}`]);
       expect(build?.runtime.join()).toContain('process.arch');
     }
     for (const crate of ['crate-t3-serve', 'crate-orca-serve', 'crate-conductor-serve']) {
-      const test = target(`${crate}:cargo-integration`);
-      expect(test?.dependsOn, crate).toEqual(binaries.map((binary) => `crate-${binary}:cargo-build-native`));
-      expect(readersInRepository('backend/remote-chat-agent/service/src/main.rs'), crate).toContain(`${crate}:cargo-integration`);
+      const test = target(`${crate}:integration`);
+      expect(test?.dependsOn, crate).toEqual(binaries.map((binary) => `crate-${binary}:build-native`));
+      expect(readersInRepository('backend/remote-chat-agent/service/src/main.rs'), crate).toContain(`${crate}:integration`);
     }
   });
 
@@ -43,7 +43,7 @@ describe('what a cached target leaves behind', () => {
   it("Given wf's table of separate binaries, When they are built for a machine, and wf alone for CI, Then each has one owner that restores exactly its file", () => {
     const every = [...new Set([...Object.values<string>(readJson('clis/wf/src/infrastructure/external-binaries.json')), 'wf'])];
 
-    for (const [name, dir, binaries] of [['cargo-build-deploy', '.agents/tmp/deploy-bins', ['wf']], ['cargo-build-release', 'clis/target/release', every]] as const) {
+    for (const [name, dir, binaries] of [['build-deploy', '.agents/tmp/deploy-bins', ['wf']], ['build-release', 'clis/target/release', every]] as const) {
       expect(owners(name), name).toEqual(binaries.map((binary) => `crate-${binary}`).sort());
       for (const binary of binaries) {
         const build = target(`crate-${binary}:${name}`);
@@ -54,7 +54,7 @@ describe('what a cached target leaves behind', () => {
   });
 
   it('Given the tests that drive the pinned Orca source, When a job installs their tools, Then each of them gets that source', () => {
-    const drivers = readersInRepository('tooling/mimic-drivers/src/adapters/orca-lib/pin.ts').filter((id) => /^crate-orca-serve:(cargo-integration|replay-)/.test(id));
+    const drivers = readersInRepository('tooling/mimic-drivers/src/adapters/orca-lib/pin.ts').filter((id) => /^crate-orca-serve:(integration|replay-)/.test(id));
 
     expect(drivers.length).toBeGreaterThan(5);
     expect(drivers.filter((id) => !target(id)?.metadata.tools?.includes('references'))).toEqual([]);

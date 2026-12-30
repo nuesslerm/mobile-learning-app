@@ -3,7 +3,7 @@ language: rust
 severity: error
 message: The domain and application layers do no file, socket, process or environment access; an adapter in infrastructure implements the port they declare.
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/domain/**/*.rs"
   - "**/clis/blob-cache/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
@@ -108,7 +108,7 @@ files:
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
   - "**/reporting-service/core/src/application/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
-  # END generated:ast-grep-files
+  # END generated:rule-files
 ignores:
   # A snapshot reader of the tests; the module is only compiled for them.
 rule:

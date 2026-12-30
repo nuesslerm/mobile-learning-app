@@ -57,12 +57,12 @@ runs:
         test -x "$WF_CACHE_BOOTSTRAP"
         (
           export PATH="$(dirname "$WF_CACHE_BOOTSTRAP"):$PATH"
-          wf run crate-wf:cargo-build-deploy
+          wf run crate-wf:build-deploy
         )
         test -x "$dir/wf"
         for start in "$CARGO_TARGET_DIR"/cli-deploy-timings/*.start; do
           [ -f "$start" ] || continue
-          ("$dir/wf" ci cargo-timings "${start%.start}.html" --started-ms "$(cat "$start")" || true) |
+          ("$dir/wf" ci compile-timings "${start%.start}.html" --started-ms "$(cat "$start")" || true) |
             jq -c --arg runId "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" --arg binary "$(basename "$start" .start)" '
               . + {msg:"cargo.build.timings", source:"ci-build", schemaVersion:1, runId:$runId, commit:$commit, binary:$binary,
                    ts:(now * 1000 | floor), level:(if .ok then "info" else "error" end),

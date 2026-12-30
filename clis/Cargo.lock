@@ -3213,6 +3213,7 @@ dependencies = [
  "toml",
  "waits 0.3.1",
  "wf-kit",
+ "yaml-rust2",
 ]
 
 [[package]]

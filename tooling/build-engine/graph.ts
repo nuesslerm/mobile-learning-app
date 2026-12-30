@@ -26,7 +26,7 @@ function positions() {
 function kindOf(target: string, { metadata }: Definition): 'build' | 'check' | 'test' | 'deployment' {
   if (metadata?.deploymentProbe) return 'deployment';
   if (metadata?.job || /^(build|export)\b/.test(target)) return 'build';
-  return /^(typecheck|lint|check|cargo-clippy)\b/.test(target) ? 'check' : 'test';
+  return /^(typecheck|lint|check)\b/.test(target) ? 'check' : 'test';
 }
 
 /** The patterns of the target itself, not of a named input, that search the whole repository. */

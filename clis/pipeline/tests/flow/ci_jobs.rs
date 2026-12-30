@@ -192,7 +192,7 @@ fn given_a_machine_without_a_job_database_when_a_job_runs_then_nothing_is_record
 fn given_tests_of_what_is_deployed_when_run_by_hand_then_each_is_told_its_services_commit_every_time_and_hosted_ci_is_refused() {
     // Given a test of a deployment whose build leaves an executable that records the revisions it is told
     let probe = json!({"kind": "deployment", "suite": null, "runs": "build.mjs", "deployment": {"crate": "orca-serve", "dir": "svc", "owner": "crate-orca-serve"}});
-    let w = Workspace::new("wf-deployed-", vec![target("crate-orca-serve:cargo-build-deployment-probe-orca-serve", probe)]);
+    let w = Workspace::new("wf-deployed-", vec![target("crate-orca-serve:build-deployment-probe-orca-serve", probe)]);
     w.write("repo/svc/.keep", "");
     w.write("repo/build.mjs", r#"import { mkdirSync, writeFileSync } from 'node:fs';
 mkdirSync('.agents/tmp/deployment-probes', { recursive: true });

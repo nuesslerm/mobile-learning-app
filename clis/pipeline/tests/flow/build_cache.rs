@@ -71,7 +71,7 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         ("tooling/env.yml", "env:\n  RUSTC_WRAPPER: \"\"\n", "wrapper-override", 2),
         ("scripts/test.sh", "#!/bin/sh\nNX_SKIP_NX_CACHE=true nx run-many -t test\n", "target-cache-bypass", 2),
         ("scripts/test.sh", "#!/bin/sh\nnx run-many -t test --skip-nx-cache\n", "target-cache-bypass", 2),
-        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache compiler -- pnpm exec nx run crate-wf:cargo-build-deploy\n", "direct-tool", 3),
+        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache compiler -- pnpm exec nx run crate-wf:build-deploy\n", "direct-tool", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: cd clis && cargo +stable clippy --all-targets\n", "direct-tool", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: node_modules/.bin/vitest run\n", "direct-tool", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: npx expo export --platform web\n", "direct-tool", 3),

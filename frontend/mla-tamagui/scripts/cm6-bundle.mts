@@ -28,9 +28,7 @@ const SHIM = [
   '// `s0(undefined, false)` falls back to the second arg (the `__DEV__` literal',
   '// defined below), so the console transport stays off and `logStore` stays',
   '// on — same as production mobile behavior.',
-  '// eslint-disable-next-line no-unused-vars -- local escape; export kept for public API',
   'let process = { env: {} };',
-  '// eslint-disable-next-line no-unused-vars -- local escape; export kept for public API',
   'let __DEV__ = false;',
 ].join('\n');
 

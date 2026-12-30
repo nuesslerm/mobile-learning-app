@@ -1,4 +1,4 @@
-//! The `rule:` body of the ast-grep rules that read `ringContent` (`wf check --layout`, region `ast-grep-forbid`): what a ring may not name is listed
+//! The `rule:` body of the ast-grep rules that read `ringContent` (`wf check --layout`, region `rule-forbid`): what a ring may not name is listed
 //! once in the manifest, and the rule file holds the YAML that matches those paths in every spelling (`use`, a path in code, a type path, a `use` list).
 use serde_json::Value as Json;
 use std::collections::BTreeSet;

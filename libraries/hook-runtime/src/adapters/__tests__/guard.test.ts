@@ -70,7 +70,7 @@ describe('given the committed deny list', () => {
   });
 
   it.each([
-    'pnpm exec nx run crate-wf:cargo-flow',
+    'pnpm exec nx run crate-wf:flow',
     'nx run-many -t test',
     'cd clis && cargo test -q -p pipeline --test flow',
     'cargo test --manifest-path clis/Cargo.toml -p t3-serve -- --test-threads=2',

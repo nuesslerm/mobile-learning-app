@@ -51,7 +51,7 @@ fn given_the_jobs_with_a_browser_when_their_steps_are_read_then_chromium_install
     let tools = yaml_rust2::YamlLoader::load_from_str(&read(".github/actions/install-test-deps/action.yml")).unwrap().remove(0);
     let join = tools["runs"]["steps"].as_vec().unwrap().iter().find(|step| step["uses"].as_str() == Some("./.github/actions/chromium")).expect("the tools join the install");
     assert_eq!(join["with"]["mode"].as_str(), Some("join"));
-    assert!(join["if"].as_str().unwrap().contains("'playwright'"));
+    assert!(join["if"].as_str().unwrap().contains("'browser'"));
 }
 
 #[test]

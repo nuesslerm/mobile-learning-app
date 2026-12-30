@@ -8,7 +8,7 @@ import { REPO } from '../../testing/fixtures/sample.ts';
 const graph = inject('repository');
 
 const T3 = 'clis/t3-serve';
-const chainReaders = (file: string) => readersInRepository(file).filter((id) => /^crate-t3-serve:(cargo-integration$|replay-t3-core-)/.test(id));
+const chainReaders = (file: string) => readersInRepository(file).filter((id) => /^crate-t3-serve:(integration$|replay-t3-core-)/.test(id));
 
 /** The slices of a replay (`replay-x:1`, `replay-x:2`) run again together. */
 const replays = (project: string, file: string) =>
@@ -68,7 +68,7 @@ describe('which replays read a file', () => {
 });
 
 describe('which release builds read a file', () => {
-  const releases = (file: string) => readersInRepository(file).filter((id) => id.endsWith(':cargo-build-release'));
+  const releases = (file: string) => readersInRepository(file).filter((id) => id.endsWith(':build-release'));
 
   it('Given the released binaries, When a test or a nested TypeScript project changes, Then none is rebuilt', () => {
     expect(releases('clis/pipeline/tests/flow.rs')).toEqual([]);
@@ -76,6 +76,6 @@ describe('which release builds read a file', () => {
   });
 
   it('Given the released binaries, When the browser harness changes, Then only wf is rebuilt', () => {
-    expect(releases('clis/harness-browser/src/infrastructure/browser.rs')).toEqual(['crate-wf:cargo-build-release']);
+    expect(releases('clis/harness-browser/src/infrastructure/browser.rs')).toEqual(['crate-wf:build-release']);
   });
 });

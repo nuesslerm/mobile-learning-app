@@ -3,7 +3,7 @@ language: rust
 severity: error
 message: SeaORM entities and migrations (DeriveEntityModel, DeriveMigrationName, MigrationTrait, MigratorTrait, sea_orm::entity, sea_orm_migration) live in the infrastructure ring of a dbs/<name> package only (package type db-package); service stores use sqlx.
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/**/*.rs"
   - "**/clis/blob-cache/src/**/*.rs"
   - "**/clis/cdp/src/**/*.rs"
@@ -127,8 +127,8 @@ files:
   - "**/reporting-service/core/src/**/*.rs"
   - "**/reporting-service/service/src/**/*.rs"
   - "**/service-kit/src/**/*.rs"
-  # END generated:ast-grep-files
-# BEGIN generated:ast-grep-forbid
+  # END generated:rule-files
+# BEGIN generated:rule-forbid
 rule:
   any:
     - kind: scoped_identifier
@@ -174,4 +174,4 @@ rule:
       has:
         field: name
         regex: '^tests?$'
-# END generated:ast-grep-forbid
+# END generated:rule-forbid

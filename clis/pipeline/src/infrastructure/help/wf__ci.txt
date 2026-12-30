@@ -33,7 +33,7 @@ Commands:
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
-  cargo-timings <cargo-timing.html> --started-ms <ms>
+  compile-timings <cargo-timing.html> --started-ms <ms>
                        The crates a cargo build compiled, one CI unit each, so
                        the report breaks the build step down.
   compiler-output <export-dir|bundle.js>

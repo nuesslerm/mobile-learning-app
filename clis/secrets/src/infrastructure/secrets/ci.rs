@@ -11,7 +11,9 @@ use std::sync::Mutex;
 pub const DEPLOY_TOKEN_VAR: &str = "BWS_CI_DEPLOY_ACCESS_TOKEN";
 
 /// The cache and artifact links that can overwrite shared objects (docs/solutions/ci/job-secret-needs.md).
-const WRITE_URL_KEYS: [&str; 6] = ["BUILD_CACHE_WRITE_PAR_URL", "BUILD_CACHE_WRITE_STORES", "BLOB_S3_WRITE_CREDENTIAL", "BLOB_S3_WRITE_CREDENTIAL_R2", "BLOB_S3_WRITE_CREDENTIAL_B2", "BLOB_DAV_WRITE_TOKEN"];
+const WRITE_URL_KEYS: [&str; 3] = ["BUILD_CACHE_WRITE_PAR_URL", "BUILD_CACHE_WRITE_STORES", "BLOB_DAV_WRITE_TOKEN"];
+/// What the write key pair of each store starts with; the store's own name follows.
+const WRITE_CREDENTIAL: &str = "BLOB_S3_WRITE_CREDENTIAL";
 
 fn var(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
@@ -45,7 +47,7 @@ pub fn scoped_mode() -> bool {
 /// `Some(reason)` when this event and ref may not resolve the write URL `key`; only checked in a CI job. A push to `dev`, a dispatch on `dev` (the
 /// dispatcher can push to `dev` too) and a schedule on `main` (the host runs schedules only from the default branch) may; a pull request or another branch may not.
 pub fn write_refusal(key: &str) -> Option<String> {
-    if !job::active() || !WRITE_URL_KEYS.contains(&key) {
+    if !job::active() || !(WRITE_URL_KEYS.contains(&key) || key.starts_with(WRITE_CREDENTIAL)) {
         return None;
     }
     let (trigger, git_ref) = (job::trigger().unwrap_or(Trigger::Other), job::git_ref().unwrap_or_default());

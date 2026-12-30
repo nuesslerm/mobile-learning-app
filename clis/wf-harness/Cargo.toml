@@ -12,7 +12,7 @@ tools = ["java"]
 inputs = ["../secrets/src/data/registry.json", "../../e2e/warm-app.lua", "../../e2e/stop-probe.lua"]
 
 [package.metadata.e2e]
-tools = ["playwright", "ffmpeg"]
+tools = ["browser", "ffmpeg"]
 inputs = ["tests/flow/fixtures/trace/tamil-guide.lua"]
 prerequisites = ["@tooling/browser-harness:build"]
 

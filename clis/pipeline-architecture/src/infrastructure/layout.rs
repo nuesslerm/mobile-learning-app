@@ -509,8 +509,8 @@ fn render(root: &Path, entry: &Json, manifest: &Json, packages: &[Package]) -> O
         "rings" => Some(ring_map(types)),
         "ring-content" => Some(ring_content(types)),
         "shape-table" => Some(shape_table(types)),
-        "ast-grep-forbid" => Some(crate::domain::ast_forbid::render(entry, manifest)),
-        "ast-grep-files" => {
+        "rule-forbid" => Some(crate::domain::ast_forbid::render(entry, manifest)),
+        "rule-files" => {
             let roots: Vec<Vec<String>> = packages.iter().map(|p| std::fs::read_dir(root.join(&p.dir).join("src")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|f| f.ends_with(".rs")).collect()).collect();
             let typed: Vec<_> = packages.iter().zip(&roots).map(|(p, root_files)| crate::domain::ast_globs::Typed { dir: &p.dir, name: &p.name, ty: p.ty.as_deref(), options: &p.options, root_files }).collect();
             Some(crate::domain::ast_globs::render(root, entry, types, &typed))

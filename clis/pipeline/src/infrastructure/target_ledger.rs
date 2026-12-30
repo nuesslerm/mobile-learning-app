@@ -172,9 +172,9 @@ mod tests {
     #[test]
     fn given_ran_and_replayed_tasks_when_the_slow_ones_are_picked_then_only_a_task_that_ran_for_two_seconds_or_more_is_a_series_in_seconds() {
         // Given tasks on both sides of two seconds, one of them replayed
-        let tasks = [task("a:cargo-flow", "ran", 41_500), task("b:cargo-flow", "ran", 1_999), task("c:cargo-flow", "hit", 90_000), task("d:test:flow", "ran", 2_000)];
+        let tasks = [task("a:flow", "ran", 41_500), task("b:flow", "ran", 1_999), task("c:flow", "hit", 90_000), task("d:test:flow", "ran", 2_000)];
         // When the slow ones are picked, then the two that ran that long are left
-        assert_eq!(slow_tasks(&tasks).map(|(t, s)| (t.task.as_str(), s)).collect::<Vec<_>>(), [("a:cargo-flow", 41.5), ("d:test:flow", 2.0)]);
+        assert_eq!(slow_tasks(&tasks).map(|(t, s)| (t.task.as_str(), s)).collect::<Vec<_>>(), [("a:flow", 41.5), ("d:test:flow", 2.0)]);
     }
 
     #[test]
@@ -182,7 +182,7 @@ mod tests {
         // Given a unit test, a flow test and the build both need
         let rows = JobRows::new("1", "tests 1/1", [("a:unit".into(), "unit".into()), ("a:flow".into(), "flow".into())]);
         // When the job ran one, replayed one and built
-        let counted = by_suite(&rows, &[task("a:unit", "ran", 1), task("a:flow", "hit", 1), task("a:cargo-build", "ran", 1)]);
+        let counted = by_suite(&rows, &[task("a:unit", "ran", 1), task("a:flow", "hit", 1), task("a:build", "ran", 1)]);
         // Then the build counts for itself
         assert_eq!(counted, BTreeMap::from([("unit", (1, 0)), ("flow", (0, 1)), (ci_units::BUILD, (1, 0))]));
     }
@@ -190,7 +190,7 @@ mod tests {
     #[test]
     fn given_a_task_id_when_its_target_is_read_then_a_target_with_a_colon_is_whole() {
         assert_eq!(target_of("mla-tamagui:test:flow"), "test:flow");
-        assert_eq!(target_of("crate-wf:cargo-flow"), "cargo-flow");
+        assert_eq!(target_of("crate-wf:flow"), "flow");
         assert_eq!(target_of("noproject"), "");
     }
 }

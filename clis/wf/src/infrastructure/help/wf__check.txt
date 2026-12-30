@@ -71,6 +71,12 @@ Options:
                      clis/pipeline/data/build-cache-known.json (each entry has a
                      reason; the list only shrinks; --write-known rewrites it).
                      Docs, references/ and tests/ are not read
+  --tool-names       JSON report of the build, test and CI tools that code names
+                     outside their adapters. clis/pipeline/data/tools.json lists
+                     each role, its tools' names and the files that may use
+                     them; everything else says the role. Fails on any: there is
+                     no exception list. Comments, docs, tests, .github/, .agents/
+                     and infra/ are not read
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
                      a literal test timeout) outside the helpers in libraries/waits
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.

@@ -206,7 +206,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pipeline::layout::run(&args)
     } else if modes.flag("staged") {
         verify::staged(&args, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("build-cache") || modes.flag("waits") || modes.flag("unbounded") {
+    } else if verify::asks_for_a_report(&modes) {
         verify::budget(&args)
     } else {
         None

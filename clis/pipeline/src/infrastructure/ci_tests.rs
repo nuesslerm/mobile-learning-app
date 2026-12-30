@@ -581,9 +581,9 @@ mod tests {
 
     #[test]
     fn given_an_nx_header_when_a_test_follows_then_the_row_names_that_task_and_the_serial_targets_are_exact() {
-        let seen = feed(&[(0, "> nx run crate-x:cargo-integration"), (0, "crate-x: running 1 test"), (3000, "crate-x: test t ... ok")]);
+        let seen = feed(&[(0, "> nx run crate-x:integration"), (0, "crate-x: running 1 test"), (3000, "crate-x: test t ... ok")]);
         let rows = rows(&job(), &seen, &[], &[]);
-        assert_eq!((rows[0].unit.as_str(), rows[0].basis.as_str(), rows[0].ms), ("crate-x:cargo-integration", "serial", 3000));
+        assert_eq!((rows[0].unit.as_str(), rows[0].basis.as_str(), rows[0].ms), ("crate-x:integration", "serial", 3000));
     }
 
     #[test]
@@ -621,9 +621,9 @@ mod tests {
 
     #[test]
     fn given_a_run_with_no_prefix_when_one_task_header_was_seen_then_its_lines_belong_to_that_task() {
-        let seen = feed(&[(0, "> nx run app:cargo-integration  [local cache]"), (0, "running 1 test"), (3000, "test t ... ok")]);
+        let seen = feed(&[(0, "> nx run app:integration  [local cache]"), (0, "running 1 test"), (3000, "test t ... ok")]);
         let rows = rows(&job(), &seen, &[], &[]);
-        assert_eq!((seen[0].project.as_str(), seen[0].task.as_str(), rows[0].unit.as_str(), rows[0].basis.as_str()), ("app", "app:cargo-integration", "app:cargo-integration", "serial"));
+        assert_eq!((seen[0].project.as_str(), seen[0].task.as_str(), rows[0].unit.as_str(), rows[0].basis.as_str()), ("app", "app:integration", "app:integration", "serial"));
     }
 
     #[test]

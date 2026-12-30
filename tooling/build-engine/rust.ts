@@ -432,11 +432,11 @@ const rustTask = (inputs: Input[], command: string, records?: string): RustTask 
 
 // The suite of a cargo task; CI runs the tasks that have one. Another task (a build, a deployment probe) runs when one of these needs it or by hand.
 const SUITES: [RegExp, Suite | 'lint'][] = [
-  [/^cargo-clippy$/, 'lint'],
-  [/^cargo-unit$/, 'unit'],
-  [/^cargo-flow/, 'flow'],
-  [/^cargo-e2e/, 'e2e'],
-  [/^(cargo-integration|replay-)/, 'integration'],
+  [/^check$/, 'lint'],
+  [/^unit$/, 'unit'],
+  [/^flow/, 'flow'],
+  [/^e2e/, 'e2e'],
+  [/^(integration|replay-)/, 'integration'],
 ];
 // Every other file in a crate's `tests` folder is run by its flow target, so none is left out.
 const OTHER_SUITES = ['integration.rs', 'e2e.rs', 'deployed_verification.rs'];
@@ -444,11 +444,11 @@ const RCA_SERVICE = 'rca-service';
 const RCA_EXEC = 'rca-exec';
 const NATIVE_BINS = '.agents/tmp/native-bins';
 const RCA_BINARIES = [RCA_SERVICE, RCA_EXEC];
-const NATIVE_BUILD = 'cargo-build-native';
+const NATIVE_BUILD = 'build-native';
 // The programs `wf test backends up` starts, by crate: its binary, or an example that starts it
 const BACKENDS: Record<string, { example?: string }> = { [RCA_SERVICE]: {}, [RCA_EXEC]: {}, 'leetcode-backend-rs': {}, 't3-serve': { example: 'chain' } };
-const DEPLOY_BUILD = 'cargo-build-deploy';
-const RELEASE_BUILD = 'cargo-build-release';
+const DEPLOY_BUILD = 'build-deploy';
+const RELEASE_BUILD = 'build-release';
 const DEPLOY_BINS = '.agents/tmp/deploy-bins';
 const WF_EXTERNAL = 'clis/wf/src/infrastructure/external-binaries.json';
 const withModuleTags = (project: string, module: TestModule, task: RustTask): RustTask => ({
@@ -678,7 +678,7 @@ export const createNodes: CreateNodes = [
           ...fileSets([`${c.dir}/tests/deployed_verification.rs`, `${c.dir}/tests/deployed_verification/**/*`], []),
           lockSlice(c.manifest, [c.name]),
         ];
-        probeTargets[`cargo-build-deployment-probe-${c.name}`] = {
+        probeTargets[`build-deployment-probe-${c.name}`] = {
           ...rustTask(inputs, `wf test prepare-deployment-probe --crate ${c.name} --manifest ${c.manifest}`),
           outputs: [`{workspaceRoot}/.agents/tmp/deployment-probes/${c.name}`],
           metadata: {
@@ -690,10 +690,10 @@ export const createNodes: CreateNodes = [
       const tier = platformTier(root, c) ? ['platform'] : [];
       const checks = [...OWN, ...tier, ...extra(c, [], false)];
       const unit = hasUnitTests(root, c.dir)
-        ? { 'cargo-unit': rustTask(checks, `cargo test --locked -p ${c.name} ${existsSync(join(root, c.dir, 'src', 'lib.rs')) ? '--lib' : '--bins'} --manifest-path ${c.manifest}${hasDocTests(root, c.dir) ? ` && cargo test --locked -p ${c.name} --doc --manifest-path ${c.manifest}` : ''}`) }
+        ? { 'unit': rustTask(checks, `cargo test --locked -p ${c.name} ${existsSync(join(root, c.dir, 'src', 'lib.rs')) ? '--lib' : '--bins'} --manifest-path ${c.manifest}${hasDocTests(root, c.dir) ? ` && cargo test --locked -p ${c.name} --doc --manifest-path ${c.manifest}` : ''}`) }
         : {};
       const clippy = {
-        'cargo-clippy': rustTask([...checks, 'archRules'], `cargo clippy --locked -p ${c.name} --all-targets --manifest-path ${c.manifest} -- -D warnings`),
+        'check': rustTask([...checks, 'archRules'], `cargo clippy --locked -p ${c.name} --all-targets --manifest-path ${c.manifest} -- -D warnings`),
       };
       const own = (f: string) => join(c.dir, f);
       const testTarget = (file: string, command: string, inputs: Input[], records?: string): RustTask | null =>
@@ -709,7 +709,7 @@ export const createNodes: CreateNodes = [
       // the built binaries as a black box with every dependency a fake, one test at a time on a port of its own, after the services are deployed
       const integrationCommand = `cargo test --locked -p ${c.name} --test integration --manifest-path ${c.manifest} -- --test-threads=1`;
       // `[package.metadata.integration.groups]` (`{<group> = {filter, files}}`): a slow part of the suite (`filter`, a libtest filter) is one
-      // `cargo-integration-<group>` task keyed by its own `files` (from the crate dir); neither it nor `cargo-integration`, which skips
+      // `integration-<group>` task keyed by its own `files` (from the crate dir); neither it nor `integration`, which skips
       // every group's filter, is keyed by the files of the other groups.
       // when `sources` is set (F36) the task is keyed by those crate files, not by every file of the crate
       const narrowed = c.integration.sources.length > 0;
@@ -729,13 +729,13 @@ export const createNodes: CreateNodes = [
         'integration.rs',
         [integrationCommand, ...integrationGroups.map((g) => `--skip ${c.integration.groups[g].filter}`), ...(c.replay.sets.length ? ['--skip replay_features::'] : [])].join(' '),
         [...baseInputs, ...tier, ...extra(c, sourceFiles, 'integration'), ...withoutGroups(null)],
-        `${c.name}/cargo-integration`
+        `${c.name}/integration`
       );
       const integrationTargets = integration
         ? Object.fromEntries(
             integrationGroups.map((g) => [
-              `cargo-integration-${g}`,
-              rustTask([...baseInputs, ...tier, ...extra(c, [...sourceFiles, ...groupFiles(g)], 'integration'), ...withoutGroups(g)], `${integrationCommand} ${c.integration.groups[g].filter}`, `${c.name}/cargo-integration-${g}`),
+              `integration-${g}`,
+              rustTask([...baseInputs, ...tier, ...extra(c, [...sourceFiles, ...groupFiles(g)], 'integration'), ...withoutGroups(g)], `${integrationCommand} ${c.integration.groups[g].filter}`, `${c.name}/integration-${g}`),
             ])
           )
         : {};
@@ -781,7 +781,7 @@ export const createNodes: CreateNodes = [
         const dependsOn = c.e2e?.prerequisites ?? [];
         const externals = dependsOn.length ? dependsOn.flatMap(viteReads) : [OWN[2]];
         return [
-          `cargo-e2e-${module.name}`,
+          `e2e-${module.name}`,
           withModuleTags(projectOf(c), module, { ...rustTask(
             ['rustProduction', '^rustProduction', 'platform', 'browser', ...externals, ...tier, ...extra(c, files.map(own), 'e2e')],
             `${e2eCommand} ${module.name}::`,
@@ -793,7 +793,7 @@ export const createNodes: CreateNodes = [
         const production = closure(deps).filter((d) => d.name !== c.name).map(projectOf);
         const dependencyInputs: Input[] = production.length ? [{ input: 'rustProduction', projects: [...new Set(production)] }] : [];
         return [
-          `cargo-flow-${module.name}`,
+          `flow-${module.name}`,
           withModuleTags(projectOf(c), module, rustTask(
             ['rustProduction', ...tier, ...dependencyInputs, OWN[2], { fileset: `{workspaceRoot}/${PACKAGE_TYPES}` }, ...extra(c, files.map(own), 'flow')],
             `${flowCommand} ${module.name}::`
@@ -849,9 +849,9 @@ export const createNodes: CreateNodes = [
             }
           : t;
       const targets = {
-        ...(flow ? { 'cargo-flow': flow } : {}),
+        ...(flow ? { 'flow': flow } : {}),
         ...flowTargets,
-        ...(integration ? { 'cargo-integration': withRcaBins(integration) } : {}),
+        ...(integration ? { 'integration': withRcaBins(integration) } : {}),
         ...Object.fromEntries(Object.entries(integrationTargets).map(([k, t]) => [k, withRcaBins(t)])),
         ...(integration ? Object.fromEntries(Object.entries(replayTargets).map(([k, t]) => [k, withRcaBins(t)])) : {}),
         ...probeTargets,

@@ -4,7 +4,7 @@ description: >-
 inputs:
   tools:
     description: >-
-      A JSON list of their names, as a target's `tools` declares them: playwright (Chromium, which the caller may have started with the chromium action), ffmpeg, restic-sqlite, opencode, java, rust (the toolchain
+      A JSON list of their names, as a target's `tools` declares them: browser (Chromium, which the caller may have started with the chromium action), ffmpeg, backup (restic and sqlite3), opencode, java, rust (the toolchain
       on PATH) and references (references/orca and references/t3code, shallow)
     required: true
 runs:
@@ -12,7 +12,7 @@ runs:
   steps:
     # a hosted runner's apt mirror stalled one shard for 17 minutes (run 42737343615): a stalled connection retries instead of waiting
     - name: apt retries and timeouts
-      if: ${{ contains(fromJSON(inputs.tools), 'playwright') || contains(fromJSON(inputs.tools), 'ffmpeg') || contains(fromJSON(inputs.tools), 'restic-sqlite') }}
+      if: ${{ contains(fromJSON(inputs.tools), 'browser') || contains(fromJSON(inputs.tools), 'ffmpeg') || contains(fromJSON(inputs.tools), 'backup') }}
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)
@@ -76,7 +76,7 @@ runs:
         path: .git/modules/references
         key: ${{ steps.refs-key.outputs.key }}
     - uses: ./.github/actions/chromium
-      if: ${{ contains(fromJSON(inputs.tools), 'playwright') }}
+      if: ${{ contains(fromJSON(inputs.tools), 'browser') }}
       with:
         mode: join
     # The pinned static build (see install-ffmpeg); apt stays the fallback when it is unavailable.
@@ -92,7 +92,7 @@ runs:
         $sudo dpkg --configure -a; timeout 240 $sudo apt-get update -qq || echo "::warning::apt update reported errors; installing from the lists that did update"
         timeout 300 $sudo apt-get install -y -qq ffmpeg
     - name: restic and sqlite3
-      if: ${{ contains(fromJSON(inputs.tools), 'restic-sqlite') }}
+      if: ${{ contains(fromJSON(inputs.tools), 'backup') }}
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)

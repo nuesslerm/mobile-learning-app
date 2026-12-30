@@ -1,6 +1,7 @@
 //! What the CI comment says to do about its own numbers: the "Where the idle time is" block (the steps of the run with the most idle seconds, each in a fixed
 //! category, and the overhead share against the median of the last runs) and one action line per signal that is amber or red. The thresholds, the categories and the
 //! actions are the constants below, so a test reads the same table the comment is built from; no action is free text.
+use crate::infrastructure::ci_step_names::installs;
 use crate::infrastructure::ci_comment::{cell, text};
 use crate::infrastructure::ci_resources::{Pressure, PRESSURE_PSI};
 use crate::ci_insights::span;
@@ -187,7 +188,7 @@ pub(crate) fn classify(step: &str) -> Category {
         Category::Setup
     } else if has(&["-cache", "cache restore", "cache save", "restore cache", "save cache", "actions/cache"]) {
         Category::Cache
-    } else if has(&["install-test-deps", "install-wf", "install wf", "actions/chromium"]) || word(&["install", "pnpm", "bun", "apt", "playwright"]) {
+    } else if installs(&n) {
         Category::Install
     } else if ["how many", "which ", "the test plan", "point ", "hand ", "publish", "upload", "download"].iter().any(|p| n.starts_with(p)) {
         Category::Other

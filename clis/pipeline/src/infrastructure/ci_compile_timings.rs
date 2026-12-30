@@ -1,4 +1,4 @@
-//! `wf ci cargo-timings <cargo-timing.html> --started-ms <ms>`: the crates a `cargo build --timings` compiled, one `CI_UNIT` span each, so a long
+//! `wf ci compile-timings <cargo-timing.html> --started-ms <ms>`: the crates a `cargo build --timings` compiled, one `CI_UNIT` span each, so a long
 //! build step shows which crates it spent its time on. Every target of a crate (lib, build script, its run) is one span, first start to last end.
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -34,7 +34,7 @@ pub(crate) fn crates(html: &str, min_s: f64) -> Result<Vec<Crate>, String> {
 pub fn run(rest: &[String]) -> Option<i32> {
     let args = parse_spec(rest, &SPEC)?;
     let fail = |error: String| {
-        println!("{}", json!({ "ok": false, "error": error, "next": "wf ci cargo-timings <target>/cargo-timings/cargo-timing.html --started-ms <epoch ms the build began>" }));
+        println!("{}", json!({ "ok": false, "error": error, "next": "wf ci compile-timings <target>/cargo-timings/cargo-timing.html --started-ms <epoch ms the build began>" }));
         Some(1)
     };
     let Some(started_ms) = args.val("started-ms").and_then(|v| v.parse::<i64>().ok()) else { return fail("--started-ms <epoch ms> is required".into()) };

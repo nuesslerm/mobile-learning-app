@@ -17,6 +17,7 @@ pub use pipeline_architecture::build_cache;
 pub use pipeline_architecture::{unbounded, waits};
 pub use pipeline_architecture::layout;
 pub use pipeline_architecture::db_drift;
+pub use pipeline_architecture::tool_names;
 pub use pipeline_architecture::library_paths;
 pub use pipeline_architecture::library_versions;
 pub use pipeline_architecture::ts_packages;
@@ -67,7 +68,7 @@ fn check(rest: &[String]) -> Option<i32> {
         layout::run(rest)
     } else if modes.flag("staged") {
         verify::staged(rest, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("build-cache") || modes.flag("waits") || modes.flag("unbounded") {
+    } else if verify::asks_for_a_report(&modes) {
         verify::budget(rest)
     } else {
         None

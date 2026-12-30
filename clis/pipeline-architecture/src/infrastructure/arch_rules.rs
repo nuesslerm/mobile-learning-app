@@ -144,7 +144,7 @@ pub fn scan(root: &Path) -> Vec<Finding> {
     let mut out = vec![];
     let ratcheted: Vec<String> = all
         .iter()
-        .filter(|f| f.ends_with(".dependency-cruiser-known-violations.json") || ((f.starts_with("arch-rules/") || f.contains("/arch-rules/")) && f.ends_with(".yml")))
+        .filter(|f| f.ends_with("-known-violations.json") || ((f.starts_with("arch-rules/") || f.contains("/arch-rules/")) && f.ends_with(".yml")))
         .cloned()
         .collect();
     ratchet(root, &ratcheted, &mut out);

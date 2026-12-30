@@ -1,4 +1,4 @@
-//! The `files:` globs of the ast-grep rules, generated from the package types (`wf check --layout`, region `ast-grep-files`): a typed
+//! The `files:` globs of the ast-grep rules, generated from the package types (`wf check --layout`, region `rule-files`): a typed
 //! Rust package gets the rules of its type the day it is typed, and no rule file lists a crate by hand.
 use serde_json::Value as Json;
 use std::collections::BTreeSet;

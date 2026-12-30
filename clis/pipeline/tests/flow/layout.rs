@@ -716,16 +716,16 @@ fn the_ring_content_of_a_type_is_rendered_into_the_ast_grep_rule_and_a_stale_bod
     // Given a rule file whose generated body is empty and a manifest that bans tokio in a domain
     let dir = tempfile::tempdir().unwrap();
     let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["generated"] = serde_json::json!([{ "file": "backend/arch-rules/x.yml", "region": "ast-grep-forbid", "ring": "domain" }]);
+    manifest["generated"] = serde_json::json!([{ "file": "backend/arch-rules/x.yml", "region": "rule-forbid", "ring": "domain" }]);
     manifest["types"]["rust-lib"]["ringContent"]["rings"]["domain"]["forbidUse"] = serde_json::json!(["tokio"]);
     put(dir.path(), "clis/pipeline/data/package-types.json", &manifest.to_string());
-    put(dir.path(), "backend/arch-rules/x.yml", "id: x\n# BEGIN generated:ast-grep-forbid\n# END generated:ast-grep-forbid\n");
+    put(dir.path(), "backend/arch-rules/x.yml", "id: x\n# BEGIN generated:rule-forbid\n# END generated:rule-forbid\n");
     // When the check runs plain and then with --write
     let stale = report(&run(dir.path(), &[]));
     run(dir.path(), &["--write"]);
     let written = std::fs::read_to_string(dir.path().join("backend/arch-rules/x.yml")).unwrap();
     // Then the empty body is drift, and the written one names tokio in every spelling the rule matches
-    assert!(messages(&stale, "drift").iter().any(|m| m.contains("ast-grep-forbid")), "{stale}");
+    assert!(messages(&stale, "drift").iter().any(|m| m.contains("rule-forbid")), "{stale}");
     assert!(written.contains("regex: '^tokio::'") && written.contains("regex: '^tokio$'"), "{written}");
 }
 

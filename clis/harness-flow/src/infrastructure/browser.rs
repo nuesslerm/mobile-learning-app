@@ -20,7 +20,7 @@ fn tailnet_socks_arg(port: Option<&str>) -> Option<String> {
 impl VisualBrowser {
     /// A plain headless Chromium of the given viewport, with `init` run in every new document.
     pub fn open_with(viewport: (i64, i64), init: Option<&str>) -> Res<VisualBrowser> {
-        let exe = find_chromium().ok_or("no Chromium found (set WF_CHROMIUM or install one with Playwright)")?;
+        let exe = find_chromium().ok_or("no Chromium found (set WF_CHROMIUM, or install one)")?;
         let mut chrome_args = vec!["--autoplay-policy=no-user-gesture-required".to_string()];
         chrome_args.extend(tailnet_socks_arg(std::env::var("WF_SOCKS_PORT").ok().as_deref()));
         let launched = launch(&exe, &chrome_args, &[], true, false)?;

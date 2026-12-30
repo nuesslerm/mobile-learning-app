@@ -1,6 +1,7 @@
 //! Provider billing and usage evidence, with partial coverage and estimates kept separate.
 use cli_http::Request;
-use crate::domain::costs::{component, measured, estimate, report, azure_total, graphql_account};
+use crate::domain::costs::{azure_total, component, estimate, measured, report};
+use r2_rated::graphql_account;
 use blob_cache::placement::{Price, Prices};
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
@@ -8,6 +9,7 @@ use std::time::Duration;
 
 mod b2;
 mod r2_billing;
+mod r2_rated;
 
 const GB: f64 = 1e9;
 const CLOUDFLARE_ACCOUNT: &str = "93139439d2cb4fccc37162d404fd4160";

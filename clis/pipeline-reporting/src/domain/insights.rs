@@ -380,7 +380,7 @@ pub fn cost_block(facts: &[(String, LogFacts)], cores: Option<u32>) -> String {
 mod tests {
     use super::*;
 
-    const LOG: &str = "2026-10-30T10:00:00.0000000Z crate-a: test slow::one ... \n2026-10-30T10:02:30.5000000Z crate-a: ok\n2026-10-30T10:02:31.0000000Z crate-a: test quick::two ... \n2026-10-30T10:02:32.0000000Z crate-a: FAILED\n2026-10-30T10:02:33.0000000Z crate-a: test result: FAILED. 1 passed; 1 failed; finished in 152.50s\n2026-10-30T10:02:34.0000000Z crate-b: test result: ok. 3 passed\n2026-10-30T10:02:34.5000000Z crate-b: ; finished in 9.25s\n2026-10-30T10:03:00.0000000Z Task Execution Timings:\n2026-10-30T10:03:00.0000000Z {\n2026-10-30T10:03:00.0000000Z   \"crate-a:cargo-flow\": 152000,\n2026-10-30T10:03:00.0000000Z   \"crate-b:cargo-flow\": 9200\n2026-10-30T10:03:00.0000000Z }\n2026-10-30T10:03:00.0000000Z   Run duration:      2m 35s\n2026-10-30T10:03:00.0000000Z   Cache:             1/3 hit (33%)\n2026-10-30T10:03:00.0000000Z   Critical path:     2m 32s (1 task)\n2026-10-30T10:03:00.0000000Z   Recoverable time:  3.0s (2% of the run)\n2026-10-30T10:03:01.0000000Z phase build: 280 s\n2026-10-30T10:03:02.0000000Z {\"kind\":\"compiler\",\"compiler\":{\"hits\":4,\"misses\":6,\"writeErrors\":0}}\n";
+    const LOG: &str = "2026-10-30T10:00:00.0000000Z crate-a: test slow::one ... \n2026-10-30T10:02:30.5000000Z crate-a: ok\n2026-10-30T10:02:31.0000000Z crate-a: test quick::two ... \n2026-10-30T10:02:32.0000000Z crate-a: FAILED\n2026-10-30T10:02:33.0000000Z crate-a: test result: FAILED. 1 passed; 1 failed; finished in 152.50s\n2026-10-30T10:02:34.0000000Z crate-b: test result: ok. 3 passed\n2026-10-30T10:02:34.5000000Z crate-b: ; finished in 9.25s\n2026-10-30T10:03:00.0000000Z Task Execution Timings:\n2026-10-30T10:03:00.0000000Z {\n2026-10-30T10:03:00.0000000Z   \"crate-a:flow\": 152000,\n2026-10-30T10:03:00.0000000Z   \"crate-b:flow\": 9200\n2026-10-30T10:03:00.0000000Z }\n2026-10-30T10:03:00.0000000Z   Run duration:      2m 35s\n2026-10-30T10:03:00.0000000Z   Cache:             1/3 hit (33%)\n2026-10-30T10:03:00.0000000Z   Critical path:     2m 32s (1 task)\n2026-10-30T10:03:00.0000000Z   Recoverable time:  3.0s (2% of the run)\n2026-10-30T10:03:01.0000000Z phase build: 280 s\n2026-10-30T10:03:02.0000000Z {\"kind\":\"compiler\",\"compiler\":{\"hits\":4,\"misses\":6,\"writeErrors\":0}}\n";
 
     #[test]
     fn given_a_log_when_read_then_tests_suites_tasks_runs_phases_and_compiles_come_out_with_their_numbers() {
@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(f.tests.len(), 2);
         assert_eq!((f.tests[0].0.as_str(), f.tests[0].1.as_str(), f.tests[0].2), ("crate-a", "slow::one", 150.5));
         assert_eq!(f.suites, [("crate-a".to_string(), 152.5), ("crate-b".to_string(), 9.25)]);
-        assert_eq!(f.targets, [("crate-a:cargo-flow".to_string(), 152_000), ("crate-b:cargo-flow".to_string(), 9_200)]);
+        assert_eq!(f.targets, [("crate-a:flow".to_string(), 152_000), ("crate-b:flow".to_string(), 9_200)]);
         assert_eq!(f.engine_runs, [EngineRun { duration: "2m 35s".into(), hits: 1, total: 3, critical: "2m 32s (1 task)".into(), recoverable: "3.0s (2% of the run)".into() }]);
         assert_eq!(f.phases, [("build".to_string(), 280)]);
         assert_eq!(f.compiles, Some((4, 6, 0)));
@@ -405,7 +405,7 @@ mod tests {
         let text = where_time_went(&jobs, &[("b".to_string(), facts(LOG, |line| serde_json::from_str(line).ok()))], false);
         assert!(text.contains("7m 30s wall") && text.contains("1m 00s waiting between them"), "{text}");
         assert!(text.contains("**b** 4m 00s") && text.contains("Waited for the runner: **b** 1m 00s"), "{text}");
-        assert!(text.contains("slow::one") && text.contains("crate-a:cargo-flow"), "{text}");
+        assert!(text.contains("slow::one") && text.contains("crate-a:flow"), "{text}");
     }
 
     #[test]
@@ -413,7 +413,7 @@ mod tests {
         let rows = [CacheFacts { name: "flow".into(), build: Some((9, 1, 1, 63.0)), targets: Some((1, 3)), compiles: Some((4, 6, 2)), layers: Some((3, 33)), ..CacheFacts::default() }];
         let text = cache_section(&rows, &[("flow".to_string(), facts(LOG, |line| serde_json::from_str(line).ok()))]);
         assert!(text.contains("build cache 90% (9/10)") && text.contains("targets replayed 33% (1/3)") && text.contains("compiler cache 40% (4/10)"), "{text}");
-        assert!(text.contains("2 write errors") && text.contains("`crate-a:cargo-flow (flow)` 152.0 s"), "{text}");
+        assert!(text.contains("2 write errors") && text.contains("`crate-a:flow (flow)` 152.0 s"), "{text}");
     }
 
     #[test]

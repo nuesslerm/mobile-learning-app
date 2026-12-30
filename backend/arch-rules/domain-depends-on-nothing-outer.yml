@@ -4,7 +4,7 @@ severity: error
 message: A domain module may not use the application, infrastructure, api or adapters layer.
 note: Dependencies point inward only (api -> application -> domain; infrastructure -> application). See docs/plans/rust-services/standard-crates.md.
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/domain/**/*.rs"
   - "**/clis/blob-cache/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
@@ -85,7 +85,7 @@ files:
   - "**/remote-chat-agent/render/src/domain/**/*.rs"
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
-  # END generated:ast-grep-files
+  # END generated:rule-files
 rule:
   any:
     - matches: names-application

@@ -3,7 +3,7 @@ language: rust
 severity: error
 message: An application module names no database, HTTP or file-system crate (std fs, net, process, env, tokio fs, net, process, signal, io, sea_orm, sqlx, reqwest, axum); reach them through a port.
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/dbs/ci-store/src/application/**/*.rs"
@@ -28,8 +28,8 @@ files:
   - "**/remote-chat-agent/group-workspace/src/application/**/*.rs"
   - "**/remote-chat-agent/service-core/src/application/**/*.rs"
   - "**/reporting-service/core/src/application/**/*.rs"
-  # END generated:ast-grep-files
-# BEGIN generated:ast-grep-forbid
+  # END generated:rule-files
+# BEGIN generated:rule-forbid
 rule:
   any:
     - kind: scoped_identifier
@@ -279,4 +279,4 @@ rule:
       has:
         field: name
         regex: '^tests?$'
-# END generated:ast-grep-forbid
+# END generated:rule-forbid

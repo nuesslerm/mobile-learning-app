@@ -8,6 +8,7 @@ pub mod layout;
 pub mod library_paths;
 pub mod manifests;
 pub mod library_versions;
+pub mod tool_names;
 pub mod ts_packages;
 pub mod unbounded;
 pub mod waits;

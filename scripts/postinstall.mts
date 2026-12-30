@@ -60,7 +60,7 @@ if (process.env.DOCKER_BUILD === 'true') {
   const manifest = new URL('../clis/wf/src/infrastructure/external-binaries.json', import.meta.url);
   const external: Record<string, string> = JSON.parse(readFileSync(manifest, 'utf8'));
   const binaries = ['wf', ...new Set(Object.values(external))];
-  execFileSync(join(target, 'debug/wf-lazy'), ['run', ...binaries.map((name) => `crate-${name}:cargo-build-release`), '--parallel', '1'], opts);
+  execFileSync(join(target, 'debug/wf-lazy'), ['run', ...binaries.map((name) => `crate-${name}:build-release`), '--parallel', '1'], opts);
   const output = join(repoRoot, 'clis/target/release');
   const installDir = join(target, 'release');
   if (installDir !== output) {

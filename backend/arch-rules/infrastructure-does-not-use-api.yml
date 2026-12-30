@@ -3,7 +3,7 @@ language: rust
 severity: error
 message: An infrastructure module may not use the api layer; the api calls infrastructure, never the reverse.
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/infrastructure/**/*.rs"
   - "**/clis/blob-cache/src/infrastructure/**/*.rs"
   - "**/clis/cdp/src/infrastructure/**/*.rs"
@@ -63,6 +63,6 @@ files:
   - "**/remote-chat-agent/speech/src/infrastructure/**/*.rs"
   - "**/reporting-service/service/src/infrastructure/**/*.rs"
   - "**/service-kit/src/infrastructure/**/*.rs"
-  # END generated:ast-grep-files
+  # END generated:rule-files
 rule:
   matches: names-api

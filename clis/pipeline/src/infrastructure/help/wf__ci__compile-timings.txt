@@ -1,4 +1,4 @@
-Usage: wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
+Usage: wf ci compile-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
 
 The crates a `cargo build --timings` compiled, as one CI_UNIT span each in the
 job-local database, so the report breaks a long build step down by crate.
@@ -14,4 +14,4 @@ Output: one JSON line {ok, stage, job, crates, recorded, slowest: [{crate, s}]};
 exit 1 with {ok:false, error, next} when the page cannot be read.
 
 Example:
-  wf ci cargo-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"
+  wf ci compile-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"

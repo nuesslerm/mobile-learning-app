@@ -1,4 +1,4 @@
-//! The `files:` globs of the ast-grep rules come from the package types (`wf check --layout`, region `ast-grep-files`), and the rules
+//! The `files:` globs of the ast-grep rules come from the package types (`wf check --layout`, region `rule-files`), and the rules
 //! they feed catch planted violations in the packages the types name. The ast-grep tests of the rules themselves are `backend/arch-tests`.
 use crate::support::{run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
@@ -7,7 +7,7 @@ use std::process::Command;
 
 const MANIFEST: &str = include_str!("../../data/package-types.json");
 const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-const REGION: &str = "  # BEGIN generated:ast-grep-files\n  # END generated:ast-grep-files\n";
+const REGION: &str = "  # BEGIN generated:rule-files\n  # END generated:rule-files\n";
 
 fn put(root: &Path, rel: &str, content: &str) {
     let path = root.join(rel);
@@ -36,7 +36,7 @@ fn repo_with(entries: &[Value]) -> tempfile::TempDir {
 }
 
 fn entry(file: &str, selector: Value) -> Value {
-    let mut e = json!({ "file": file, "region": "ast-grep-files" });
+    let mut e = json!({ "file": file, "region": "rule-files" });
     e.as_object_mut().unwrap().extend(selector.as_object().unwrap().clone());
     e
 }
@@ -108,7 +108,7 @@ fn a_package_typed_after_the_globs_were_written_is_drift_until_they_are_regenera
     let stale = drift(&layout(root, &["--strict"]));
     layout(root, &["--write"]);
     // Then the stale file is named, and the regenerated one covers the new crate the day it is typed
-    assert!(stale.iter().any(|m| m.starts_with("backend/arch-rules/core.yml: region ast-grep-files is stale")), "{stale:?}");
+    assert!(stale.iter().any(|m| m.starts_with("backend/arch-rules/core.yml: region rule-files is stale")), "{stale:?}");
     assert_eq!(globs(root, "backend/arch-rules/core.yml"), ["**/clis/tool/core/src/**/*.rs", "**/libraries/agent-api/wire/src/**/*.rs", "**/other/core/src/**/*.rs", "**/svc/core/src/**/*.rs", "**/svc/group/src/**/*.rs"]);
     assert!(drift(&layout(root, &["--strict"])).is_empty());
 }
@@ -119,7 +119,7 @@ fn a_hand_listed_glob_inside_the_region_is_overwritten() {
     let dir = repo_with(&[entry("backend/arch-rules/contract.yml", json!({ "option": "kernel" }))]);
     let root = dir.path();
     workspace(root);
-    put(root, "backend/arch-rules/contract.yml", "id: contract\nfiles:\n  # BEGIN generated:ast-grep-files\n  - \"**/libraries/hand/listed/src/**/*.rs\"\n  # END generated:ast-grep-files\nignores:\n  - \"**/src/testing.rs\"\n");
+    put(root, "backend/arch-rules/contract.yml", "id: contract\nfiles:\n  # BEGIN generated:rule-files\n  - \"**/libraries/hand/listed/src/**/*.rs\"\n  # END generated:rule-files\nignores:\n  - \"**/src/testing.rs\"\n");
     // When the region is written
     layout(root, &["--write"]);
     // Then only the typed package is listed, and the lines outside the region are kept
@@ -156,7 +156,7 @@ fn the_real_rules_catch_planted_violations_in_the_packages_the_types_name_and_pa
     // Given the repository's own ast-grep rules and manifest regions in a throwaway repo, and typed packages holding one planted violation each:
     // a trait in a domain and in an api, a glob import in an application, a layer break in a domain, I/O in a contract, a pure group and a flat core
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    let entries: Vec<Value> = manifest["generated"].as_array().unwrap().iter().filter(|e| e["region"] == "ast-grep-files").cloned().collect();
+    let entries: Vec<Value> = manifest["generated"].as_array().unwrap().iter().filter(|e| e["region"] == "rule-files").cloned().collect();
     let dir = repo_with(&entries);
     let root = dir.path();
     for sub in ["backend/arch-rules", "backend/arch-utils", "clis/arch-rules"] {
@@ -168,8 +168,8 @@ fn the_real_rules_catch_planted_violations_in_the_packages_the_types_name_and_pa
     for entry in &entries {
         let file = entry["file"].as_str().unwrap();
         let text = read(root, file);
-        let (head, tail) = (text.split("# BEGIN generated:ast-grep-files").next().unwrap(), text.split("# END generated:ast-grep-files").nth(1).unwrap());
-        put(root, file, &format!("{head}# BEGIN generated:ast-grep-files\n  # END generated:ast-grep-files{tail}"));
+        let (head, tail) = (text.split("# BEGIN generated:rule-files").next().unwrap(), text.split("# END generated:rule-files").nth(1).unwrap());
+        put(root, file, &format!("{head}# BEGIN generated:rule-files\n  # END generated:rule-files{tail}"));
     }
     krate(root, "backend/svc/core", "svc-core", "type = \"rust-service\"\npure = true", &[
         ("lib.rs", ""),

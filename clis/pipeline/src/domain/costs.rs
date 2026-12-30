@@ -24,13 +24,6 @@ pub fn report(provider: &str, scope: &str, from: &str, to: &str, components: Vec
         "storedBytes": null, "egressBytes": null, "placementUsage": null})
 }
 
-pub fn graphql_account(data: Value) -> Result<Value, String> {
-    if data["errors"].as_array().is_some_and(|errors| !errors.is_empty()) {
-        return Err("Cloudflare GraphQL returned errors; usage is unavailable".into());
-    }
-    data["data"]["viewer"]["accounts"].as_array().and_then(|accounts| accounts.first()).cloned().ok_or_else(|| "Cloudflare returned no account".into())
-}
-
 pub fn azure_total(data: &Value) -> Result<(f64, String), String> {
     let columns = data["properties"]["columns"].as_array().ok_or("Azure omitted cost columns")?;
     let index = |names: &[&str]| columns.iter().position(|c| names.iter().any(|name| c["name"].as_str().is_some_and(|s| s.eq_ignore_ascii_case(name))));
@@ -73,15 +66,6 @@ mod tests {
         assert_eq!(azure_total(&rows), Ok((3.5, "EUR".into())));
         assert!(azure_total(&json!({"properties":{"columns":[],"rows":[]}})).is_err());
     }
-    #[test]
-    fn given_http_success_with_graphql_errors_when_read_then_usage_is_unavailable_not_zero() {
-        // Given an HTTP 200 response carrying a query error
-        let response = json!({"data":null,"errors":[{"message":"invalid dimension"}]});
-        // When the collector reads it, Then it rejects the missing evidence
-        assert!(graphql_account(response).is_err());
-        assert!(graphql_account(json!({"data":{"viewer":{"accounts":[]}}})).is_err());
-    }
-
     #[test]
     fn given_billing_rows_in_different_currencies_when_totalled_then_they_are_not_added() {
         // Given billing rows in two currencies

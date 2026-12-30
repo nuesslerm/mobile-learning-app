@@ -61,7 +61,7 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
 #[test]
 fn a_cargo_timing_page_becomes_one_unit_per_crate_under_the_build_job() {
     // Given cargo's timing page of a build that began at 1 000 000 ms, with a crate of 30 s and one of a tenth of a second, and a job-local database
-    let w = Workspace::new("wf-flow-cargo-timings-", vec![]);
+    let w = Workspace::new("wf-flow-compile-timings-", vec![]);
     let dir = tempfile::tempdir().unwrap();
     let local = dir.path().join("rows.sqlite");
     let page = dir.path().join("cargo-timing.html");
@@ -69,7 +69,7 @@ fn a_cargo_timing_page_becomes_one_unit_per_crate_under_the_build_job() {
     let env = vec![("WF_CI_DB", local.display().to_string()), ("GITHUB_RUN_ID", "778".to_string()), ("WF_CI_JOB_NAME", "wf-build (arm64)".to_string())];
 
     // When the page is recorded
-    let r = w.wf(&["ci", "cargo-timings", &page.display().to_string(), "--started-ms", "1000000"], &env);
+    let r = w.wf(&["ci", "compile-timings", &page.display().to_string(), "--started-ms", "1000000"], &env);
 
     // Then the 30 s crate is one span of the build job and stage at its place in time, and the tiny crate is left out
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);

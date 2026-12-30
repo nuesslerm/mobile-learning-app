@@ -58,7 +58,7 @@ pub(crate) fn lang_of(path: &str) -> Option<Lang> {
 }
 
 pub(crate) fn is_test(path: &str) -> bool {
-    path.contains("/tests/") || path.starts_with("tests/") || path.contains("/__tests__/") || path.contains("/testing/") || path.contains(".test.") || path.contains(".spec.") || path.contains("vitest") || path.contains("playwright.config") || path.contains("/e2e/")
+    path.contains("/tests/") || path.starts_with("tests/") || path.contains("/__tests__/") || path.contains("/testing/") || path.contains(".test.") || path.contains(".spec.") || path.contains("vitest") || path.contains("/e2e/")
 }
 
 fn is_vitest_config(path: &str) -> bool {

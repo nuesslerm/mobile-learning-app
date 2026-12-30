@@ -169,11 +169,11 @@ fn components(mask: &[u8], width: usize, height: usize) -> Vec<Vec<usize>> {
             let (x, y) = ((q % width) as i64, (q / width) as i64);
             for dy in -1..=1i64 {
                 for dx in -1..=1i64 {
-                    let (nx, ny) = (x + dx, y + dy);
-                    if nx < 0 || ny < 0 || nx >= width as i64 || ny >= height as i64 {
+                    let (to_x, to_y) = (x + dx, y + dy);
+                    if to_x < 0 || to_y < 0 || to_x >= width as i64 || to_y >= height as i64 {
                         continue;
                     }
-                    let n = ny as usize * width + nx as usize;
+                    let n = to_y as usize * width + to_x as usize;
                     if mask[n] != 0 && !seen[n] {
                         seen[n] = true;
                         stack.push(n);
@@ -273,7 +273,7 @@ fn skeleton_strokes(skeleton: &[u8], width: usize, height: usize) -> Vec<Vec<Pt>
     let set = |x: i64, y: i64| x >= 0 && y >= 0 && x < width as i64 && y < height as i64 && skeleton[y as usize * width + x as usize] != 0;
     let neighbours = |p: usize| -> Vec<usize> {
         let (x, y) = ((p % width) as i64, (p / width) as i64);
-        let idx = |nx: i64, ny: i64| ny as usize * width + nx as usize;
+        let idx = |to_x: i64, to_y: i64| to_y as usize * width + to_x as usize;
         let mut found = Vec::new();
         for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
             if set(x + dx, y + dy) {

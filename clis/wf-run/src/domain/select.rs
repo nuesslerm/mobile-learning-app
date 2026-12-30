@@ -92,11 +92,11 @@ mod tests {
     fn graph() -> Graph {
         let mut lint = target("@feature/reader", "app/reader", "lint", Kind::Check, &[0]);
         lint.packages = vec![3];
-        let mut flow = target("crate-cli", "clis/cli", "cargo-flow", Kind::Test, &[1]);
+        let mut flow = target("crate-cli", "clis/cli", "flow", Kind::Test, &[1]);
         flow.runtime = vec!["node slice.ts clis/Cargo.lock cli".into()];
         Graph {
             files: vec!["app/reader/a.ts".into(), "clis/cli/src/lib.rs".into()],
-            targets: vec![lint, flow, target("crate-cli", "clis/cli", "cargo-build", Kind::Build, &[1]), target("crate-reader", "clis/reader", "cargo-unit", Kind::Test, &[])],
+            targets: vec![lint, flow, target("crate-cli", "clis/cli", "build", Kind::Build, &[1]), target("crate-reader", "clis/reader", "unit", Kind::Test, &[])],
         }
     }
 
@@ -110,11 +110,11 @@ mod tests {
         let graph = graph();
         // When it is asked for by each of its names, then builds are left out unless asked for
         for name in ["crate-cli", "clis/cli", "clis/cli/", "cli"] {
-            assert_eq!(ids(&of_package(&graph, name, None).unwrap()), ["crate-cli:cargo-flow"], "{name}");
+            assert_eq!(ids(&of_package(&graph, name, None).unwrap()), ["crate-cli:flow"], "{name}");
         }
-        assert_eq!(ids(&by_id(&graph, &["crate-cli:cargo-build".into()]).unwrap()), ["crate-cli:cargo-build"]);
+        assert_eq!(ids(&by_id(&graph, &["crate-cli:build".into()]).unwrap()), ["crate-cli:build"]);
         assert_eq!(by_id(&graph, &["crate-cli:nothing".into()]).err().unwrap(), "no target is called crate-cli:nothing");
-        assert_eq!(ids(&of_package(&graph, "cli", Some(Kind::Build)).unwrap()), ["crate-cli:cargo-build"]);
+        assert_eq!(ids(&of_package(&graph, "cli", Some(Kind::Build)).unwrap()), ["crate-cli:build"]);
     }
 
     #[test]
@@ -138,7 +138,7 @@ mod tests {
         // When each changes, then its readers are selected with the reason
         assert_eq!(select(&["app/reader/a.ts"]), [("@feature/reader:lint".to_string(), "app/reader/a.ts".to_string())]);
         assert_eq!(select(&["pnpm-lock.yaml"]), [("@feature/reader:lint".to_string(), "pnpm-lock.yaml".to_string())]);
-        assert_eq!(select(&["clis/Cargo.lock"]), [("crate-cli:cargo-flow".to_string(), "clis/Cargo.lock".to_string())]);
+        assert_eq!(select(&["clis/Cargo.lock"]), [("crate-cli:flow".to_string(), "clis/Cargo.lock".to_string())]);
         assert!(select(&["README.md"]).is_empty());
     }
 

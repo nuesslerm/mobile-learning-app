@@ -7,7 +7,7 @@ printed. Without a kind, checks and tests are run.
 
 Arguments:
   <package>           a package by name (@feature/coding-agent), short name (pipeline) or folder (clis/pipeline)
-  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:cargo-flow)
+  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:flow)
 
 Options:
   --changed           every target that reads a file changed since origin/dev, uncommitted changes included

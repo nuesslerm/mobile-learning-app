@@ -10,7 +10,7 @@ const WATCHED = [...SERVICES, ...CRATES];
 
 /** The watched crates whose flow tests read the file. */
 function flowTestsReading(file: string): string[] {
-  const projects = readersInRepository(file).flatMap((id) => /^crate-(.+?):cargo-flow/.exec(id)?.[1] ?? []);
+  const projects = readersInRepository(file).flatMap((id) => /^crate-(.+?):flow/.exec(id)?.[1] ?? []);
   return [...new Set(projects)].filter((name) => WATCHED.includes(name)).sort();
 }
 
@@ -55,33 +55,33 @@ describe('which flow tests read a file', () => {
     const sliced = graph.targets.filter((target) => target.runtime.some((command) => command.includes('cargo-lock-slice.ts clis/Cargo.lock'))).map((target) => target.id);
 
     for (const crate of CRATES.filter((name) => !name.startsWith('rca-'))) {
-      expect(sliced.some((id) => id.startsWith(`crate-${crate}:cargo-flow`)), crate).toBe(true);
+      expect(sliced.some((id) => id.startsWith(`crate-${crate}:flow`)), crate).toBe(true);
     }
     expect(flowTestsReading('clis/Cargo.lock')).toEqual([]);
   });
 
   it('Given crates that split their end-to-end tests into modules, When one module changes, Then only its target and the lint of its crate run again', () => {
-    const read = (file: string) => readersInRepository(file).filter((id) => id.includes(':cargo-e2e-'));
-    const all = graph.targets.map((target) => target.id).filter((id) => id.startsWith('crate-wf-harness:cargo-e2e-'));
+    const read = (file: string) => readersInRepository(file).filter((id) => id.includes(':e2e-'));
+    const all = graph.targets.map((target) => target.id).filter((id) => id.startsWith('crate-wf-harness:e2e-'));
 
     expect(all.length).toBeGreaterThan(1);
-    expect(read('clis/wf-harness/tests/e2e_units/testing/profiling.rs')).toEqual(['crate-wf-harness:cargo-e2e-profiling']);
+    expect(read('clis/wf-harness/tests/e2e_units/testing/profiling.rs')).toEqual(['crate-wf-harness:e2e-profiling']);
     expect(read('clis/wf-harness/tests/e2e.rs')).toEqual(all);
     expect(read('clis/wf-kit/src/infrastructure/args.rs')).toEqual(expect.arrayContaining(all));
     expect(read('docs/plans/nx-cache/plan.md')).toEqual([]);
   });
 
   it('Given a flow test that reads another project, When that project changes, Then the lint of the crate does not run again', () => {
-    const checked = (file: string) => readersInRepository(file).filter((id) => id === 'crate-wf:cargo-clippy');
+    const checked = (file: string) => readersInRepository(file).filter((id) => id === 'crate-wf:check');
 
     expect(checked('clis/wf/src/main.rs')).toHaveLength(1);
     expect(checked('frontend/mla-tamagui/features/tamil-writing/ui/TamilStack.tsx')).toEqual([]);
   });
 
   it.each([
-    ['a fixture another crate compiles in', 'libraries/agent-api/agent-api-agent/tests/fixtures/thread-events.jsonl', 'crate-orca-map-agent:cargo-clippy'],
-    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-build-release'],
-    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:cargo-unit'],
+    ['a fixture another crate compiles in', 'libraries/agent-api/agent-api-agent/tests/fixtures/thread-events.jsonl', 'crate-orca-map-agent:check'],
+    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:build-release'],
+    ['a Markdown file a crate compiles in', '.opencode/agents/read-only.md', 'crate-knowledge:unit'],
   ])('Given %s, When %s changes, Then %s runs again', (_what, file, reader) => {
     expect(readersInRepository(file)).toContain(reader);
   });

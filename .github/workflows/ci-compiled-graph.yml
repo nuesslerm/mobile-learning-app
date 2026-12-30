@@ -143,7 +143,7 @@ jobs:
           filter: blob:none
           clean: false
       - uses: ./.github/actions/chromium
-        if: contains(matrix.tools, 'playwright')
+        if: contains(matrix.tools, 'browser')
         with:
           mode: start
       - uses: ./.github/actions/setup-job

@@ -6613,3 +6613,10 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Two sessions fixed it at once. `0299749e3` (#131) landed first and stands: a sighting is kept, and after the job's end the list is asked for up to 30 s. The #137 fix (`334f82367`, a remembered sighting and one read after the job's end) was dropped in the merge, with its test.
 - Benchmark of the dropped fix (n=1, flow test with a stubbed `gh`, no model): artifact counts `0 1 0` with the job running failed before with the run's message and passed after; `crate-pipeline:cargo-flow` 276 of 276.
 - Decision: keep `0299749e3` only.
+
+### 2026-12-30 — `wf check --tool-names` runs before every commit (#131, item 3.4)
+
+- The rule: a build, test or CI tool is named only by its adapter (`clis/pipeline/data/tools.json`, by role). It is part of the simplicity budget, so it runs before a commit and in CI.
+- Benchmark (n=3, debug build on the Mac, no model): the first version read all 3,450 code files and took 3.2–3.8 s; `git grep` now finds the 291 files that hold a name, 1.0–1.9 s.
+- First count: 503 findings in 13 roles. Eight roles are at 0 and covered now; the package manager, compiler, test runner, secret store and device driver follow once they are.
+- Decision: keep, in the budget.

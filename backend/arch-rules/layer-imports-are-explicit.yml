@@ -4,7 +4,7 @@ severity: error
 message: "A module of a layer names what it imports. A glob import (`use x::*`), a `self::` path and a `#[path]` module hide which layer a name comes from, so the direction rules cannot see it."
 note: "The globs are generated from package-types.json (`wf check --layout --write`): every ring directory of every typed Rust package. A glob inside a test module (a `mod` named tests, test or testing) is allowed."
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/domain/**/*.rs"
   - "**/clis/agent-config-sync/src/infrastructure/**/*.rs"
   - "**/clis/blob-cache/src/domain/**/*.rs"
@@ -178,7 +178,7 @@ files:
   - "**/reporting-service/service/src/api/**/*.rs"
   - "**/reporting-service/service/src/infrastructure/**/*.rs"
   - "**/service-kit/src/infrastructure/**/*.rs"
-  # END generated:ast-grep-files
+  # END generated:rule-files
 rule:
   any:
     - kind: use_wildcard

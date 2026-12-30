@@ -51,7 +51,7 @@ pre-commit:
           run: >-
             launcher="$(cd "${CARGO_TARGET_DIR:-clis/target}/debug" && pwd)/wf-lazy" &&
             { ! printf '%s\n' {staged_files} | grep -qx 'clis/secrets/src/data/registry.json' || "$launcher" secret doctor --backend bitwarden --if-available; } &&
-            "$launcher" run crate-secrets:cargo-flow
+            "$launcher" run crate-secrets:flow
 
         - name: service-architecture
           # Folder layout (ls-lint) and the direction of imports between the layers (ast-grep) of the Rust services, and the purity of the wire-contract

@@ -7,7 +7,7 @@ description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `s
 
 # Beyond stubs, the flow tests read every Dockerfile, the crates the images build and the script that publishes an update.
 [package.metadata.flow]
-tools = ["restic-sqlite"]
+tools = ["backup"]
 inputs = [
   "../../libraries.json",
   "../../backend/**/Dockerfile*",

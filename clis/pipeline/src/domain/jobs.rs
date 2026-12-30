@@ -13,7 +13,7 @@ pub const UNMEASURED_S: u64 = 30;
 /// The machine has four cores and most targets use more than one, so side by side they take half their time.
 const SIDE_BY_SIDE: u64 = 2;
 /// The seconds a job spends to install each tool.
-const INSTALL_S: [(&str, u64); 7] = [("references", 56), ("playwright", 20), ("rust", 15), ("restic-sqlite", 15), ("opencode", 10), ("java", 5), ("ffmpeg", 5)];
+const INSTALL_S: [(&str, u64); 7] = [("references", 56), ("browser", 20), ("rust", 15), ("backup", 15), ("opencode", 10), ("java", 5), ("ffmpeg", 5)];
 
 /// The jobs of the workflow that run targets, each by what has to be built before it.
 pub struct Group {

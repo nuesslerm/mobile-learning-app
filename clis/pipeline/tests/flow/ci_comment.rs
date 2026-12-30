@@ -21,9 +21,9 @@ const TOKEN: &str = "flowtesttoken-0123456789";
 const OLD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const COMMENTS: &str = "/repos/o/r/commits/0123456789abcdef0123456789abcdef01234567/comments";
 const PR_COMMENTS: &str = "/repos/o/r/issues/7/comments";
-const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:cargo-flow  [local cache]
-2026-10-23T10:00:06.0000000Z > nx run crate-wf-plan:cargo-flow
-2026-10-23T10:00:07.0000000Z ts=1792749607 level=info source=ci-cache msg=\"targets.summary\" stage=tests target=cargo-flow ran=1 replayed=1 replay_ratio=0.50
+const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:flow  [local cache]
+2026-10-23T10:00:06.0000000Z > nx run crate-wf-plan:flow
+2026-10-23T10:00:07.0000000Z ts=1792749607 level=info source=ci-cache msg=\"targets.summary\" stage=tests target=flow ran=1 replayed=1 replay_ratio=0.50
 2026-10-23T10:00:08.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":9,\"misses\":1,\"puts\":1,\"skipped\":0,\"requests\":12,\"bytes\":100,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":10,\"sumMs\":630.0,\"maxMs\":210.0},\"put\":{\"n\":1,\"sumMs\":90.0,\"maxMs\":90.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}}
 2026-10-23T10:00:09.0000000Z #4 CACHED
 2026-10-23T10:00:10.0000000Z #5 DONE 3.1s
@@ -508,16 +508,16 @@ const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_
 2026-10-23T10:03:21.0000000Z crate-slow: test result: ok. 1 passed; 0 failed; finished in 200.00s
 2026-10-23T10:03:30.0000000Z Task Execution Timings:
 2026-10-23T10:03:30.0000000Z {
-2026-10-23T10:03:30.0000000Z   \"crate-slow:cargo-flow\": 200000
+2026-10-23T10:03:30.0000000Z   \"crate-slow:flow\": 200000
 2026-10-23T10:03:30.0000000Z }
 2026-10-23T10:03:30.0000000Z   Run duration:      3m 30s
 2026-10-23T10:03:30.0000000Z   Cache:             0/1 hit (0%)
 2026-10-23T10:03:30.0000000Z   Critical path:     3m 20s (1 task)
 2026-10-23T10:03:30.0000000Z   Recoverable time:  10.0s (5% of the run)
 2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
-2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=flow-tests target=cargo-flow ran=1 replayed=2 replay_ratio=0.67
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=flow-tests target=flow ran=1 replayed=2 replay_ratio=0.67
 2026-10-23T10:03:31.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"compiler\",\"outcome\":\"ok\",\"compiler\":{\"hits\":3,\"misses\":7,\"writeErrors\":0}}
-2026-10-23T10:03:31.0000000Z wf: targets cost {\"target\":\"cargo-flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
+2026-10-23T10:03:31.0000000Z wf: targets cost {\"target\":\"flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
 ";
 
 #[test]
@@ -539,12 +539,12 @@ fn the_report_says_where_the_time_went_what_waited_and_what_the_caches_missed() 
     // Then the wait is named, the slow test and task are named, and the cache misses are listed
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     assert!(body.contains("Waited for the runner: **flow-tests** 1m 40s"), "{body}");
-    assert!(body.contains("ci::very_slow") && body.contains("crate-slow:cargo-flow"), "{body}");
+    assert!(body.contains("ci::very_slow") && body.contains("crate-slow:flow"), "{body}");
     assert!(body.contains("compiler cache 30% (3/10)") && body.contains("target runs"), "{body}");
     assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("targets replayed 57% (4/7)"), "{body}");
     assert!(body.contains("package store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
     assert!(body.lines().any(|line| line.starts_with("| flow-tests |") && line.contains("| fallback |")), "{body}");
-    assert!(body.contains("| flow-tests | cargo-flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
+    assert!(body.contains("| flow-tests | flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
 }
 
 const BASE: i64 = 1_793_000_000;
@@ -897,12 +897,12 @@ fn a_filling_runner_volume_loses_what_can_be_rebuilt_and_nothing_else_and_an_emp
 
 const SICK_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"targets","outcome":"error","store":{"hits":3,"misses":1,"puts":4,"seeded":{"checked":4,"present":3}}}
 2026-10-23T10:00:09.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"compiler","outcome":"error","store":{"hits":0,"misses":3,"puts":0,"droppedPuts":3}}
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=cargo-flow ran=5 replayed=0 replay_ratio=0.00
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=flow ran=5 replayed=0 replay_ratio=0.00
 2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg="cache.shim.disabled" reason="WF_BLOB_CACHE=off"
 "#;
 
 const HEALTHY_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"targets","outcome":"ok","store":{"hits":3,"misses":1,"puts":4,"seeded":{"checked":4,"present":4}}}
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=cargo-flow ran=0 replayed=5 replay_ratio=1.00
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=flow ran=0 replayed=5 replay_ratio=1.00
 "#;
 
 fn health_wf(github: &Github, event: &str) -> RunResult {
@@ -997,7 +997,7 @@ fn given_a_job_with_two_cache_sessions_when_reported_then_target_and_compiler_co
 }
 
 const COLD_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"compiler","outcome":"error","store":{"hits":0,"misses":0,"puts":0,"skipped":9,"degraded":"unreachable"}}
-2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=cargo-flow ran=4 replayed=0 replay_ratio=0.00
+2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=flow ran=4 replayed=0 replay_ratio=0.00
 2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=test:flow ran=0 replayed=6 replay_ratio=1.00
 "#;
 

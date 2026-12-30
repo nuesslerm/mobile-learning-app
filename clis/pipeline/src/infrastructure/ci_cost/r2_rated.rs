@@ -22,6 +22,13 @@ pub(crate) struct R2RatedComponent {
     pub(crate) rated_through: String,
 }
 
+pub(crate) fn graphql_account(data: Value) -> Result<Value, String> {
+    if data["errors"].as_array().is_some_and(|errors| !errors.is_empty()) {
+        return Err("Cloudflare GraphQL returned errors; usage is unavailable".into());
+    }
+    data["data"]["viewer"]["accounts"].as_array().and_then(|accounts| accounts.first()).cloned().ok_or_else(|| "Cloudflare returned no account".into())
+}
+
 fn result(envelope: &Value) -> Result<&Value, String> {
     let clear = match envelope.get("errors") {
         Some(Value::Null) => true,
@@ -346,5 +353,14 @@ mod tests {
         ] {
             assert!(r2_rated_billing(&envelope(json!([row])), &info()).is_err());
         }
+    }
+
+    #[test]
+    fn given_http_success_with_graphql_errors_when_read_then_usage_is_unavailable_not_zero() {
+        // Given an HTTP 200 response carrying a query error
+        let response = json!({"data":null,"errors":[{"message":"invalid dimension"}]});
+        // When the collector reads it, Then it rejects the missing evidence
+        assert!(graphql_account(response).is_err());
+        assert!(graphql_account(json!({"data":{"viewer":{"accounts":[]}}})).is_err());
     }
 }

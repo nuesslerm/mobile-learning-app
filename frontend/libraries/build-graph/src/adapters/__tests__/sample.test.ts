@@ -4,25 +4,25 @@ import { fileReaders } from '../../core/graph.ts';
 
 const graph = inject('sample');
 
-const KIT = 'crate-kit:cargo-flow';
-const HELPER = 'crate-helper:cargo-flow';
-const CHAIN = 'crate-chain:cargo-flow';
-const SVC = 'crate-svc:cargo-flow';
-const [ALPHA, BETA, MISC] = ['alpha', 'beta', 'misc'].map((module) => `crate-tool:cargo-flow-${module}`);
+const KIT = 'crate-kit:flow';
+const HELPER = 'crate-helper:flow';
+const CHAIN = 'crate-chain:flow';
+const SVC = 'crate-svc:flow';
+const [ALPHA, BETA, MISC] = ['alpha', 'beta', 'misc'].map((module) => `crate-tool:flow-${module}`);
 const TOOL = [ALPHA, BETA, MISC];
 const HELPER_USERS = [HELPER, SVC, ...TOOL];
 
-const [NORTH, SOUTH] = ['north', 'south'].map((group) => `crate-chain:cargo-integration-${group}`);
-const CHAIN_INTEGRATION = ['crate-chain:cargo-integration', NORTH, SOUTH];
-const SVC_INTEGRATION = 'crate-svc:cargo-integration';
+const [NORTH, SOUTH] = ['north', 'south'].map((group) => `crate-chain:integration-${group}`);
+const CHAIN_INTEGRATION = ['crate-chain:integration', NORTH, SOUTH];
+const SVC_INTEGRATION = 'crate-svc:integration';
 const INTEGRATION = [SVC_INTEGRATION, ...CHAIN_INTEGRATION];
 
-const clippy = (...crates: string[]) => crates.map((name) => `crate-${name}:cargo-clippy`);
-const unit = (...crates: string[]) => crates.map((name) => `crate-${name}:cargo-unit`);
+const clippy = (...crates: string[]) => crates.map((name) => `crate-${name}:check`);
+const unit = (...crates: string[]) => crates.map((name) => `crate-${name}:unit`);
 
 const kinds = {
-  flow: /:cargo-flow/,
-  integration: /:cargo-integration/,
+  flow: /:flow/,
+  integration: /:integration/,
   check: /:cargo-(clippy|unit)$/,
 };
 const readers = (kind: keyof typeof kinds, file: string) => fileReaders(graph, file).filter((id) => kinds[kind].test(id)).sort();
@@ -105,7 +105,7 @@ describe('which crates of the sample depend on the CPU', () => {
   it('Given crates that differ only in how they name a CPU, When the CPU changes, Then only the one that says so and the one whose code asks run again', () => {
     const tiers = ['plain', 'flagged', 'detected', 'quoted', 'waived', 'leaning'];
     const onCpu = graph.targets.filter((target) => target.runtime.some((command) => command.includes('process.arch'))).map((target) => target.id);
-    const checks = (crate: string) => [`crate-${crate}:cargo-clippy`, `crate-${crate}:cargo-flow`];
+    const checks = (crate: string) => [`crate-${crate}:check`, `crate-${crate}:flow`];
 
     expect(onCpu.filter((id) => tiers.flatMap(checks).includes(id)).sort()).toEqual([...checks('detected'), ...checks('flagged')].sort());
   });

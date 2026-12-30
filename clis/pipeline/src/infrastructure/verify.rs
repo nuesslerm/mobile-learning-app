@@ -1,5 +1,6 @@
 //! `wf check --budget [--strict]` (the simplicity budget) and `wf check --staged [--files ...]` (the pre-commit gate), and the
 //! pnpm workspace graph and the app paths that tier 3 (`wf check <sha>`, in `wf`) plans by.
+use crate::hook_launcher;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use wf_kit::root::repo_root;
 use wf_kit::time::now_ms;
@@ -8,7 +9,6 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
-use yaml_rust2::{Yaml, YamlLoader};
 
 struct Budget {
     name: &'static str,
@@ -55,15 +55,6 @@ fn rust_lines(dir: &Path) -> usize {
 
 fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
-}
-
-fn pre_commit_jobs(root: &Path) -> Option<usize> {
-    let docs = YamlLoader::load_from_str(&std::fs::read_to_string(root.join("lefthook.yml")).ok()?).ok()?;
-    let jobs = &docs.first()?["pre-commit"]["jobs"];
-    Some(match jobs {
-        Yaml::Array(a) => a.len(),
-        _ => 0,
-    })
 }
 
 fn agent_hooks(root: &Path) -> Option<usize> {
@@ -162,6 +153,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &db_drift {
         wf_kit::wf_err!("wf: database package drift ({found})");
     }
+    let tool_names = crate::tool_names::check(root).findings;
+    for found in &tool_names {
+        wf_kit::wf_err!("wf: {found}");
+    }
     let waits = crate::waits::check(root).findings;
     for found in &waits {
         wf_kit::wf_err!("wf: {found}");
@@ -174,8 +169,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &workflow_lint {
         wf_kit::wf_err!("wf: {found}");
     }
-    let hook_launcher = crate::hook_launcher::check(root).findings;
-    for found in &hook_launcher {
+    let bare_launches = hook_launcher::check(root).findings;
+    for found in &bare_launches {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
     }
     let build_cache = crate::build_cache::check(root).findings;
@@ -203,7 +198,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         wf_kit::wf_err!("wf: `secrets: inherit` ({found}): pass each secret the called workflow reads by name");
     }
     Some(vec![
-        Budget { name: "pre-commit-jobs", value: pre_commit_jobs(root)?, limit: 5, gated: true },
+        Budget { name: "pre-commit-jobs", value: hook_launcher::pre_commit_jobs(root)?, limit: 5, gated: true },
         Budget { name: "root-claude-md-bytes", value: byte_count(&root.join("CLAUDE.md"))?, limit: 9216, gated: true },
         Budget { name: "known-gaps-lines", value: line_count(&root.join("docs/known-gaps.md"))?, limit: 200, gated: true },
         Budget { name: "concepts-dangling-links", value: dangling_links(root, "CONCEPTS.md")?, limit: 0, gated: true },
@@ -228,9 +223,11 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         // A reference is recorded by `wf mimic`: no generate/record script into a fixtures path, no cassette without provenance, no RECORD_* test switch.
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
-        Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
+        Budget { name: "hook-launcher-violations", value: bare_launches.len(), limit: 0, gated: true },
         // No Rust compile or target runs without its cache: the root cargo config names the compiler cache and nothing turns a cache off (`build_cache`).
         Budget { name: "build-cache-violations", value: build_cache.len(), limit: 0, gated: true },
+        // A build, test or CI tool is named only by its adapter and by what configures it (`tool_names`).
+        Budget { name: "tool-name-violations", value: tool_names.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
@@ -252,7 +249,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
 
 /// Why `measure` could not run: the first input it reads that is missing or unreadable, in Node's words.
 fn unreadable_input(root: &Path) -> String {
-    for rel in ["package.json", "lefthook.yml", ".agents/config/hooks.json", "CONCEPTS.md"] {
+    for rel in ["package.json", hook_launcher::CONFIG, ".agents/config/hooks.json", "CONCEPTS.md"] {
         if std::fs::read_to_string(root.join(rel)).is_err() {
             return format!("ENOENT: no such file or directory, open '{}'", root.join(rel).display());
         }
@@ -569,7 +566,23 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "db-drift", "write", "bindings", "write-known"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "db-drift", "tool-names", "write", "bindings", "write-known"], positional: Positional::None, ..Spec::NONE };
+
+/// The options that each ask for one of these reports.
+const REPORTS: [&str; 12] = ["budget", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "db-drift", "hook-launcher", "build-cache", "waits", "unbounded", "tool-names"];
+
+pub fn asks_for_a_report(modes: &wf_kit::args::Parsed) -> bool {
+    REPORTS.iter().any(|report| modes.flag(report))
+}
+
+/// Prints a rule's report and its findings. The exit code is 1 when there are any.
+fn answered(json: &serde_json::Value, findings: &[String], rule: &str) -> Option<i32> {
+    println!("{json}");
+    for found in findings {
+        wf_kit::wf_err!("wf: {rule}{found}");
+    }
+    Some(i32::from(!findings.is_empty()))
+}
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -586,60 +599,40 @@ pub fn budget(args: &[String]) -> Option<i32> {
     }
     if p.flag("workspace-crossings") {
         let report = crate::workspace_crossings::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: workspace crossing rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "workspace crossing rule broken (: ");
     }
     if p.flag("ts-packages") {
         let report = crate::ts_packages::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: ts package rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "ts package rule broken (: ");
     }
     if p.flag("waits") {
         let report = crate::waits::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: {found}");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("unbounded") {
         if p.flag("write-known") {
             crate::unbounded::write_known(&root);
         }
         let report = crate::unbounded::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: {found}");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("hook-launcher") {
         if p.flag("write-known") {
-            crate::hook_launcher::write_known(&root);
+            hook_launcher::write_known(&root);
         }
-        let report = crate::hook_launcher::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        let report = hook_launcher::check(&root);
+        return answered(&report.json, &report.findings, "hook launcher rule broken (: ");
     }
     if p.flag("build-cache") {
         if p.flag("write-known") {
             crate::build_cache::write_known(&root);
         }
         let report = crate::build_cache::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: build cache rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "build cache rule broken (: ");
+    }
+    if p.flag("tool-names") {
+        let report = crate::tool_names::check(&root);
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("db-drift") {
         let bindings = p.flag("bindings");
@@ -667,11 +660,7 @@ pub fn budget(args: &[String]) -> Option<i32> {
             crate::library_versions::write_known(&root);
         }
         let report = crate::library_versions::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: library version rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "library version rule broken (: ");
     }
     if p.flag("unused-deps") {
         let found = crate::workspace_deps::unused_dependencies(&root);

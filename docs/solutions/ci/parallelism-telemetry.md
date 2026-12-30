@@ -64,7 +64,7 @@ All timestamps are epoch seconds unless the column says `_MS`. The keys make a r
 
 | `basis` | Meaning |
 |---|---|
-| `serial` | the target runs `--test-threads=1` (`cargo-integration*`, `cargo-e2e*`, `cargo-verify-deployed`, `replay-*`): the time since the previous result is the test's own |
+| `serial` | the target runs `--test-threads=1` (`integration*`, `e2e*`, `cargo-verify-deployed`, `replay-*`): the time since the previous result is the test's own |
 | `gap` | tests run in parallel: the time since the previous result of the same project (or since its binary started). It is the quiet stretch before the result, not the test's own time: a fast test that finishes after a long one's start shows that stretch, and the slow one that finishes right after shows almost none, so the test it names is unreliable (not a lower bound). A `gap` row is never a gauge, and an unknown start (a result before any `Running` line) reads 0 |
 | `reported` | the runner printed the time (`<1.250s>` from `--report-time`, or a vitest `12ms`), exact |
 

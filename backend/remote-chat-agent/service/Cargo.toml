@@ -10,7 +10,7 @@ publish = false
 # the clis workspace, so a change to it reruns the flow: `uses` declares the edge no manifest does.
 # `log_lines` is a test binary of its own, because it reads the subscriber of the whole process.
 [package.metadata.flow]
-tools = ["playwright"]
+tools = ["browser"]
 uses = ["rca-exec"]
 inputs = [
   "../tests/bench/fixtures/**",

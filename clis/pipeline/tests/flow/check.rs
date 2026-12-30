@@ -14,6 +14,9 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+/// The list of tools by role that the budget reads, with one tool.
+const TOOLS: (&str, &str) = ("clis/pipeline/data/tools.json", r#"{"roles": {"build engine": {"words": ["wrench"], "adapters": []}}}"#);
+
 fn put(root: &Path, rel: &str, content: &str) {
     let path = root.join(rel);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -104,6 +107,7 @@ impl Workspace {
     fn new() -> Self {
         let w = Self { repo: tempfile::Builder::new().prefix("wf-flow-staged-").tempdir().unwrap(), stub: tempfile::Builder::new().prefix("wf-flow-staged-stub-").tempdir().unwrap() };
         git(w.repo.path(), &["init", "-q"]);
+        w.put(TOOLS.0, TOOLS.1);
         w.put("lefthook.yml", "pre-commit:\n  jobs:\n    - name: a\n      run: x\n");
         w.put("CLAUDE.md", "one\n");
         w.put("docs/known-gaps.md", "one\n");
@@ -603,6 +607,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     git(root, &["init", "-q"]);
     let reset = || {
         put(root, "lefthook.yml", &lefthook(2));
+        put(root, TOOLS.0, TOOLS.1);
         put(root, "CLAUDE.md", &"x".repeat(7_300));
         put(root, "docs/known-gaps.md", &lines(53));
         put(root, "package.json", &json!({ "scripts": { "a": "1", "b": "2" } }).to_string());
@@ -620,11 +625,18 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     let r = budget(&[]);
     assert_eq!((r.exit_code, r.stderr.as_str()), (0, ""));
     let out: Vec<&str> = r.stdout.trim().split('\n').collect();
-    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("tool-name-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
     assert_eq!(out.len(), expected.len());
     for (line, (name, value, limit, gated)) in out.iter().zip(expected) {
         assert!(measured("info", name, value, limit, gated).is_match(line), "{line}");
     }
+
+    // Given a script that names the build engine's tool outside an adapter, Then the budget fails and says where; asking for the rule alone does too
+    put(root, "scripts/build.sh", "wrench build\n");
+    let (whole, alone) = (budget(&[]), run_wf(&["check", "--tool-names"], &RunOpts::default().cwd(root).clean_env()));
+    std::fs::remove_file(root.join("scripts/build.sh")).unwrap();
+    assert!(whole.exit_code == 1 && whole.stderr.contains("tool-name-violations 1>0"), "{}", whole.stderr);
+    assert!(alone.exit_code == 1 && alone.stdout.contains("scripts/build.sh:1: names `wrench`"), "{}", alone.stdout);
 
     // Given CLAUDE.md over its limit, Then a warn line and the failure name the budget; exactly the limit in bytes still fits
     put(root, "CLAUDE.md", &"x".repeat(9_217));
@@ -758,6 +770,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     std::fs::remove_file(root.join("CONCEPTS.md")).unwrap();
     std::fs::remove_file(root.join("CLAUDE.md")).unwrap();
     std::fs::remove_dir_all(root.join("docs")).unwrap();
+    put(root, TOOLS.0, TOOLS.1);
     put(root, "lefthook.yml", "post-land:\n  jobs:\n    - name: x\n");
     let r = budget(&[]);
     assert_eq!(r.exit_code, 0);
@@ -779,6 +792,7 @@ fn the_budget_counts_unpinned_actions_env_files_in_artifacts_and_inherited_secre
     let root = dir.path();
     git(root, &["init", "-q"]);
     put(root, "lefthook.yml", &lefthook(2));
+    put(root, TOOLS.0, TOOLS.1);
     put(root, "CLAUDE.md", "x");
     put(root, "docs/known-gaps.md", "x");
     put(root, "package.json", "{\"scripts\":{}}");
@@ -831,6 +845,7 @@ fn a_script_that_records_into_a_fixtures_path_fails_the_budget_unless_the_allowl
     let root = dir.path();
     git(root, &["init", "-q"]);
     put(root, "lefthook.yml", &lefthook(2));
+    put(root, TOOLS.0, TOOLS.1);
     put(root, "CLAUDE.md", &lines(73));
     put(root, "docs/known-gaps.md", &lines(53));
     put(root, "package.json", &json!({ "scripts": { "a": "1" } }).to_string());
@@ -955,6 +970,7 @@ fn a_workflow_job_that_no_class_covers_fails_the_budget_and_the_budget_passes_wi
     let root = dir.path();
     git(root, &["init", "-q"]);
     put(root, "lefthook.yml", &lefthook(2));
+    put(root, TOOLS.0, TOOLS.1);
     put(root, "CLAUDE.md", &lines(73));
     put(root, "docs/known-gaps.md", &lines(53));
     put(root, "package.json", &json!({ "scripts": { "a": "1" } }).to_string());

@@ -46,10 +46,10 @@ struct Def {
 // the order is the start order: rca-service reads the url of stt, and rca-exec attaches to rca-service
 const DEFS: [Def; 5] = [
     Def { name: "stt", kind: Kind::Stt, target: "", program: "stt", bin_env: "STT_SERVER", port_flag: "stt-port", health: "/health", default: false },
-    Def { name: "rca-service", kind: Kind::Service, target: "crate-rca-service:cargo-build-native", program: "rca-service", bin_env: "RCA_SERVICE_BIN", port_flag: "rca-port", health: "/health", default: true },
-    Def { name: "rca-exec", kind: Kind::Exec, target: "crate-rca-exec:cargo-build-native", program: "rca-exec", bin_env: "RCA_EXEC_BIN", port_flag: "", health: "", default: false },
-    Def { name: "leetcode-backend", kind: Kind::Service, target: "crate-leetcode-backend-rs:cargo-build-native", program: "leetcode-backend-rs", bin_env: "LEETCODE_BACKEND_BIN", port_flag: "leetcode-port", health: "/health", default: true },
-    Def { name: "agent-desktop", kind: Kind::Desktop, target: "crate-t3-serve:cargo-build-native", program: "chain", bin_env: "AGENT_DESKTOP_BIN", port_flag: "", health: "/.well-known/t3/environment", default: false },
+    Def { name: "rca-service", kind: Kind::Service, target: "crate-rca-service:build-native", program: "rca-service", bin_env: "RCA_SERVICE_BIN", port_flag: "rca-port", health: "/health", default: true },
+    Def { name: "rca-exec", kind: Kind::Exec, target: "crate-rca-exec:build-native", program: "rca-exec", bin_env: "RCA_EXEC_BIN", port_flag: "", health: "", default: false },
+    Def { name: "leetcode-backend", kind: Kind::Service, target: "crate-leetcode-backend-rs:build-native", program: "leetcode-backend-rs", bin_env: "LEETCODE_BACKEND_BIN", port_flag: "leetcode-port", health: "/health", default: true },
+    Def { name: "agent-desktop", kind: Kind::Desktop, target: "crate-t3-serve:build-native", program: "chain", bin_env: "AGENT_DESKTOP_BIN", port_flag: "", health: "/.well-known/t3/environment", default: false },
 ];
 
 /// What the scripted Claude of `agent-desktop` answers every message with (`e2e/rca-native.lua` waits for it).

@@ -30,8 +30,8 @@ mod tests {
     #[test]
     fn given_the_line_a_target_starts_with_when_read_then_its_name_and_whether_it_was_replayed_come_out() {
         for (line, target, replayed) in [
-            ("> nx run crate-x:cargo-flow", "crate-x:cargo-flow", false),
-            ("> nx run crate-x:cargo-flow  [local cache]", "crate-x:cargo-flow", true),
+            ("> nx run crate-x:flow", "crate-x:flow", false),
+            ("> nx run crate-x:flow  [local cache]", "crate-x:flow", true),
             ("> nx run app:\"test:unit\"  [remote cache]", "app:test:unit", true),
         ] {
             assert_eq!(header(line), Some(Header { target: target.into(), replayed }));

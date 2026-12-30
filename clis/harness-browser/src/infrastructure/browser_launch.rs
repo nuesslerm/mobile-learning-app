@@ -155,7 +155,7 @@ pub fn open(args: &Value) -> Res<Session> {
     chrome_args.extend(args.get("launchArgs").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string));
     let launch_env: Vec<(String, String)> =
         args.get("launchEnv").and_then(Value::as_object).into_iter().flatten().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
-    let exe = find_chromium().ok_or("no Chromium found (set WF_CHROMIUM or install one with Playwright)")?;
+    let exe = find_chromium().ok_or("no Chromium found (set WF_CHROMIUM, or install one)")?;
     let launched = launch(&exe, &chrome_args, &launch_env, headless, false)?;
     let attach = (|| -> Res<Attached> {
         let mut page = Attached::attach(&launched.endpoint)?;

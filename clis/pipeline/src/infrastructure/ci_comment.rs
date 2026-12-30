@@ -384,7 +384,7 @@ fn marker(env: &Env) -> String {
 }
 
 /// What one job's log says about the cache and the time: the build cache's stats lines summed, the build engine's replay counts, the crates'
-/// `cargo-flow` and `cargo-e2e` tasks, docker's cached layers and the EAS export, upload and served seconds.
+/// `flow` and `e2e` tasks, docker's cached layers and the EAS export, upload and served seconds.
 #[derive(Default)]
 struct Stats {
     cache: Option<Cache>,
@@ -454,7 +454,7 @@ fn stats(log: &str) -> Stats {
             ));
         }
         if let Some(wf_run::output::Header { target, replayed }) = wf_run::output::header(line) {
-            if let Some((name, "cargo-flow" | "cargo-e2e")) = target.split_once(':') {
+            if let Some((name, "flow" | "e2e")) = target.split_once(':') {
                 out.crates.retain(|(n, _)| *n != name);
                 out.crates.push((name.to_string(), replayed));
             }
@@ -1254,7 +1254,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "cost" => return crate::infrastructure::ci_cost::run_verb(rest),
         "prune" => return crate::infrastructure::ci_prune::run(rest),
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
-        "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),
+        "compile-timings" => return crate::infrastructure::ci_compile_timings::run(rest),
         "db" => return crate::infrastructure::ci_db_verb::run(rest),
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
@@ -1292,7 +1292,7 @@ mod tests {
         });
         let log = concat!(
             "2026-12-04T14:12:00.0Z error: unexpected argument '--report' found\n",
-            "2026-12-04T14:12:01.0Z wf: targets ledger {\"tasks\":[{\"task\":\"crate-wf-mimic:cargo-flow\",\"outcome\":\"ran\",\"ms\":64875,\"passed\":false}]}\n",
+            "2026-12-04T14:12:01.0Z wf: targets ledger {\"tasks\":[{\"task\":\"crate-wf-mimic:flow\",\"outcome\":\"ran\",\"ms\":64875,\"passed\":false}]}\n",
             "2026-12-04T14:12:01.1Z wf: targets why {\"schema\":2,\"ok\":true,\"run\":\"47350429517\",\"misses\":[]}\n",
             "2026-12-04T14:12:02.0Z {\"ok\":true,\"run\":\"47350429517\",\"job\":\"react-performance (tamagui)\",\"failed_steps\":[\"Measure screen commits\"],\"live\":{\"ok\":false}}\n",
             "2026-12-04T14:12:03.0Z ##[error]react-performance (tamagui): Measure screen commits\n"

@@ -55,7 +55,7 @@ describe('which toolchain a target reads', () => {
   });
 
   it('Given a Rust check, When it is keyed, Then the Rust version counts and Node and pnpm do not', () => {
-    const runtime = runtimeOf('crate-cdp:cargo-clippy');
+    const runtime = runtimeOf('crate-cdp:check');
 
     expect(runtime).toContain('rustc --version');
     expect(runtime).not.toContain('node --version');

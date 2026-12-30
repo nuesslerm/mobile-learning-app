@@ -16,7 +16,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("ci failed", false, include_str!("help/wf__ci__failed.txt")),
     ("ci cache-health", false, include_str!("help/wf__ci__cache-health.txt")),
     ("ci cost", false, include_str!("help/wf__ci__cost.txt")),
-    ("ci cargo-timings", false, include_str!("help/wf__ci__cargo-timings.txt")),
+    ("ci compile-timings", false, include_str!("help/wf__ci__compile-timings.txt")),
     ("ci compiler-output", false, include_str!("help/wf__ci__compiler-output.txt")),
     ("ci db", false, include_str!("help/wf__ci__db.txt")),
 ];

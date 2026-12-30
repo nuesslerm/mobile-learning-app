@@ -2188,6 +2188,12 @@ Options:
                      clis/pipeline/data/build-cache-known.json (each entry has a
                      reason; the list only shrinks; --write-known rewrites it).
                      Docs, references/ and tests/ are not read
+  --tool-names       JSON report of the build, test and CI tools that code names
+                     outside their adapters. clis/pipeline/data/tools.json lists
+                     each role, its tools' names and the files that may use
+                     them; everything else says the role. Fails on any: there is
+                     no exception list. Comments, docs, tests, .github/, .agents/
+                     and infra/ are not read
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
                      a literal test timeout) outside the helpers in libraries/waits
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
@@ -2279,7 +2285,7 @@ Commands:
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
-  cargo-timings <cargo-timing.html> --started-ms <ms>
+  compile-timings <cargo-timing.html> --started-ms <ms>
                        The crates a cargo build compiled, one CI unit each, so
                        the report breaks the build step down.
   compiler-output <export-dir|bundle.js>
@@ -2646,22 +2652,22 @@ Options:
 
 </details>
 
-### `wf ci cargo-timings`
+### `wf ci compile-timings`
 
 The crates a cargo --timings build compiled, as one CI unit each
 
-Usage: `wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]`
+Usage: `wf ci compile-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]`
 
 Examples:
 
 ```sh
-"$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms"
+"$dir/wf" ci compile-timings "$page" --started-ms "$started_ms"
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
+Usage: wf ci compile-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
 
 The crates a `cargo build --timings` compiled, as one CI_UNIT span each in the
 job-local database, so the report breaks a long build step down by crate.
@@ -2677,7 +2683,7 @@ Output: one JSON line {ok, stage, job, crates, recorded, slowest: [{crate, s}]};
 exit 1 with {ok:false, error, next} when the page cannot be read.
 
 Example:
-  wf ci cargo-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"
+  wf ci compile-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"
 ```
 
 </details>
@@ -7254,7 +7260,7 @@ printed. Without a kind, checks and tests are run.
 
 Arguments:
   <package>           a package by name (@feature/coding-agent), short name (pipeline) or folder (clis/pipeline)
-  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:cargo-flow)
+  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:flow)
 
 Options:
   --changed           every target that reads a file changed since origin/dev, uncommitted changes included
