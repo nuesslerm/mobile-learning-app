@@ -34,7 +34,7 @@ import { MessageBubble } from './adapters/MessageBubble';
 import { UnpairedHome } from './adapters/UnpairedHome';
 import { PairDesktopButton } from './adapters/PairDesktopButton';
 import { BrandMark } from './adapters/BrandMark';
-import type { Skin } from '@lib/skin';
+import { CollectionHero, TabDock, type Skin } from '@lib/skin';
 import { NotificationChoices } from './core/NotificationChoices';
 import { OnboardingChoice } from './adapters/OnboardingChoice';
 import { BottomSheet } from './adapters/BottomSheet';
@@ -154,6 +154,8 @@ export const orcaSkin: Skin = {
   FloatingBar,
   FloatingSurface,
   MarqueeLabel,
+  TabDock,
+  CollectionHero,
   MenuPanel,
   MenuScreenHeader,
   SearchPill,

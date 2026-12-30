@@ -1,12 +1,12 @@
 import { useSkinTheme } from '@lib/skin';
-import { DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
+import { CollectionHero, DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { exerciseCount, matchesTask, nextTask, reviewExercises } from '../../domain/lessons/course';
 import { useCourse } from '../../state/lessons/useCourse';
-import { backTo, CourseButton, CourseLayout, CourseMessage } from '../library/CourseLayout';
+import { backTo, CourseLayout, CourseMessage } from '../library/CourseLayout';
 
 import { TamilLibraryDock } from '../library/TamilLibraryDock';
 
@@ -51,19 +51,10 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
           <FlatList data={filtered} keyExtractor={({ task }) => task.id} keyboardShouldPersistTaps="handled"
             style={styles.list} contentContainerStyle={styles.content}
             ListHeaderComponent={(
-            <View style={styles.hero}>
-              <View style={[styles.artwork, { backgroundColor: colors.surface }]}>
-                <Icon name="book-open" color={colors.gold} size={24} />
-              </View>
-              <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</PlacedText>
-              <PlacedText style={{ color: colors.muted }}>{completed}/{tasks.length} tasks completed · {exerciseCount(topics).toLocaleString('en-US')} exercises</PlacedText>
-              <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: tasks.length, now: completed }}
-                style={[styles.track, { backgroundColor: colors.raised }]}>
-                <View style={{ backgroundColor: colors.green, height: 4, width: `${100 * completed / Math.max(tasks.length, 1)}%` }} />
-              </View>
-              <CourseButton label={next ? 'Practice' : 'Review'} testID="TamilPractice"
-                onPress={() => { if (practice) openTask(practice.topic.id, practice.task.id); }} />
-            </View>
+            <CollectionHero testID="TamilTopicHero" title={title ?? ''} artwork={<Icon name="book-open" color={colors.gold} size={43} />}
+              meta={[`${completed}/${tasks.length} tasks completed · ${exerciseCount(topics).toLocaleString('en-US')} exercises`]}
+              progress={{ done: completed, total: tasks.length }}
+              action={{ label: next ? 'Practice' : 'Review', testID: 'TamilPractice', onPress: () => { if (practice) openTask(practice.topic.id, practice.task.id); } }} />
             )}
             ListEmptyComponent={<CourseMessage text="No tasks match your search." />}
             renderItem={({ item: { topic, task } }) => {
@@ -100,10 +91,6 @@ const styles = StyleSheet.create({
   search: { paddingHorizontal: 18, paddingVertical: 4 },
   list: { flex: 1 },
   content: { paddingHorizontal: 18, paddingBottom: 8 },
-  hero: { alignItems: 'center', paddingVertical: 8, gap: 6 },
-  artwork: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700' },
-  track: { width: 160, height: 4, borderRadius: 2, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   badge: { borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, fontSize: 11, fontWeight: '700' },
   secondary: { alignSelf: 'flex-start', paddingVertical: 8 },

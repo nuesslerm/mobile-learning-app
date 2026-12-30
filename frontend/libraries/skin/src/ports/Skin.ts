@@ -41,11 +41,13 @@ import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialog
 import type {
   CompactHeaderProps,
   CompactIconButtonProps,
+  CollectionHeroProps,
   CompactTabsProps,
   DenseActionRowProps,
   FloatingBarProps,
   FloatingSurfaceProps,
   MarqueeLabelProps,
+  TabDockProps,
   AppearanceSettingsProps,
   ScreenHeaderProps,
   ScreenScrollProps,
@@ -402,6 +404,8 @@ export interface Skin {
   FloatingBar: ComponentType<FloatingBarProps>;
   FloatingSurface: ComponentType<FloatingSurfaceProps>;
   MarqueeLabel: ComponentType<MarqueeLabelProps>;
+  TabDock: ComponentType<TabDockProps>;
+  CollectionHero: ComponentType<CollectionHeroProps>;
   MenuPanel: ComponentType<MenuPanelProps>;
   /** A top bar with menus, from one description. */
   MenuScreenHeader: ComponentType<ScreenHeaderSpec>;

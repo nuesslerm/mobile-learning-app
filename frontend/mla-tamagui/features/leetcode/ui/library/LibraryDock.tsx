@@ -1,6 +1,7 @@
 import { dockBottomPadding, useSkinTheme } from '@lib/skin';
-import { FloatingBar, FloatingSurface, Icon, MarqueeLabel, PlacedText } from '@lib/skin/ui';
+import { FloatingBar, FloatingSurface, Icon, MarqueeLabel, PlacedText, TabDock } from '@lib/skin/ui';
 import type { useRouteNavigation } from '../useRouteAction';
+import type { ReactNode } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,6 +26,14 @@ export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: Ret
   const resume = libraryContent.rows.find((row) => row.id === lastOpened);
   usePrefetchProblem(resume?.id);
   const dockBottom = dockBottomPadding(bottom);
+  const discuss = <Icon name="message-square" size={16} color={colors.foreground} />;
+  const glyphs: Record<string, ReactNode> = {
+    You: <Image source={libraryArtwork.profile} style={styles.profile} />,
+    Discuss: <View style={styles.discussion}>{discuss}<View style={[styles.bubble, { backgroundColor: colors.surface }]}>{discuss}</View></View>,
+  };
+  const items = tabs.map(({ label, icon }) => ({
+    id: label, label, icon, testID: `AlgorithmsTab-${label}`, disabled: label === 'Calendar', glyph: glyphs[label],
+  }));
   return <>
           {resume && <FloatingBar style={styles.bar} bottom={dockBottom + 74}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Resume ${resume.title}`} testID="AlgorithmsResume" onPress={() => { routeOpened('description', resume.id); pushRoute(`/leetcode/${resume.id}/problem`); }} style={{ flex: 1 }}>
@@ -38,30 +47,12 @@ export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: Ret
               </FloatingSurface>
             </Pressable>
           </FloatingBar>}
-          <FloatingBar style={styles.bar} bottom={dockBottom}>
-            <FloatingSurface testID="AlgorithmsTabBar" tone="overlay" style={styles.tabBar}>
-              {tabs.map(({ label, icon }) => {
-                const selected = label === 'Library';
-                const disabled = label === 'Calendar';
-                const color = selected ? colors.gold : colors.foreground;
-                return (
-                  <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected, disabled }} accessibilityLabel={label} disabled={disabled}
-                    testID={`AlgorithmsTab-${label}`} style={styles.tab} onPress={() => {
-                      if (label === 'Search') onSearch();
-                      else if (label === 'Discuss') void Linking.openURL('https://leetcode.com/discuss/');
-                      else if (label === 'You') pushRoute('/settings');
-                      else onLibrary();
-                    }}>
-                    {selected && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 26, backgroundColor: colors.background, opacity: 0.55 }]} />}
-                    {label === 'You' ? <Image source={libraryArtwork.profile} style={styles.profile} /> :
-                      label === 'Discuss' ? <View style={styles.discussion}><Icon name={icon} size={16} color={color} /><View style={[styles.bubble, { backgroundColor: colors.surface }]}><Icon name={icon} size={16} color={color} /></View></View> :
-                      <Icon name={icon} size={23} color={color} />}
-                    <PlacedText style={{ color, fontSize: 11, fontWeight: '500' }}>{label}</PlacedText>
-                  </Pressable>
-                );
-              })}
-            </FloatingSurface>
-          </FloatingBar>
+          <TabDock testID="AlgorithmsTabBar" bottom={dockBottom} value="Library" items={items} onSelect={(id) => {
+            if (id === 'Search') onSearch();
+            else if (id === 'Discuss') void Linking.openURL('https://leetcode.com/discuss/');
+            else if (id === 'You') pushRoute('/settings');
+            else onLibrary();
+          }} />
   </>;
 }
 
@@ -72,6 +63,4 @@ const styles = StyleSheet.create({
   bubble: { position: 'absolute', left: 8, top: 5, borderRadius: 4 },
   resumeIcon: { height: 31, width: 31, borderRadius: 6 },
   resume: { minHeight: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 20 },
-  tabBar: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderRadius: 32, minHeight: 64 },
-  tab: { flex: 1, minHeight: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center', gap: 2 },
 });

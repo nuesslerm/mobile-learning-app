@@ -116,9 +116,116 @@ function DenseActionRowComfortable() {
   return <DenseRow density="comfortable" />;
 }
 
+/** A problem of a list: its difficulty as a badge before the title, its actions in a menu at the end. */
+function DenseActionRowProblem() {
+  const skin = useSkin();
+  const { compact } = useSkinTheme();
+  return (
+    <skin.DenseActionRow
+      density="comfortable"
+      label="1. Two Sum"
+      onPress={noop}
+      trailing={
+        <skin.MenuPanel
+          icon="ellipsis"
+          size={34}
+          accessibilityLabel="Actions for Two Sum"
+          testID="ShowcaseProblemActions"
+          glass
+          placement="overlap"
+          panelWidth={246}
+          panelRadius={30}
+          items={[
+            { label: 'Share', icon: 'share', testID: 'ShowcaseProblemShare', onPress: noop },
+            { label: 'Add to List', icon: 'star', testID: 'ShowcaseProblemAdd', onPress: noop },
+          ]}
+        />
+      }
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <skin.PlacedText
+          style={{ paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, minWidth: 38, textAlign: 'center', fontSize: 11, fontWeight: '700', color: compact.green, backgroundColor: `${compact.green}23` }}
+        >
+          Easy
+        </skin.PlacedText>
+        <skin.PlacedText numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: '600', color: compact.foreground }}>
+          1. Two Sum
+        </skin.PlacedText>
+      </View>
+    </skin.DenseActionRow>
+  );
+}
+
 export const DenseActionRowItem = stateItem({ id: 'dense-action-row', group: 'navigation', title: 'DenseActionRow' }, [
   { id: 'compact', Component: DenseActionRowCompact, width: 'fill' },
   { id: 'comfortable', Component: DenseActionRowComfortable, width: 'fill' },
+  { id: 'problem', Component: DenseActionRowProblem, width: 'fill' },
+]);
+
+function Dock({ items }: { items: readonly { id: string; icon: 'book-open' | 'message-square' | 'calendar-days' | 'user' | 'search' | 'pencil'; disabled?: boolean }[] }) {
+  const skin = useSkin();
+  return (
+    <View style={{ height: 88 }}>
+      <skin.TabDock bottom={12} value="Library" onSelect={noop} items={items.map((item) => ({ ...item, label: item.id }))} />
+    </View>
+  );
+}
+
+function TabDockFiveTabs() {
+  return (
+    <Dock
+      items={[
+        { id: 'Library', icon: 'book-open' },
+        { id: 'Discuss', icon: 'message-square' },
+        { id: 'Calendar', icon: 'calendar-days', disabled: true },
+        { id: 'You', icon: 'user' },
+        { id: 'Search', icon: 'search' },
+      ]}
+    />
+  );
+}
+
+function TabDockThreeTabs() {
+  return <Dock items={[{ id: 'Library', icon: 'book-open' }, { id: 'All Topics', icon: 'search' }, { id: 'Handwriting', icon: 'pencil' }]} />;
+}
+
+export const TabDockItem = stateItem({ id: 'tab-dock', group: 'navigation', title: 'TabDock' }, [
+  { id: 'five-tabs', Component: TabDockFiveTabs, width: 'fill' },
+  { id: 'three-tabs', Component: TabDockThreeTabs, width: 'fill' },
+]);
+
+function Hero({ compact = false, progress = false }: { compact?: boolean; progress?: boolean }) {
+  const skin = useSkin();
+  const colors = useSkinTheme().compact;
+  return (
+    <skin.CollectionHero
+      testID="ShowcaseCollectionHero"
+      compact={compact}
+      title={progress ? 'Letters' : 'Algorithms'}
+      artwork={<skin.Icon name={progress ? 'book-open' : 'network'} color={colors.gold} size={43} />}
+      meta={progress ? ['3/12 tasks completed · 1,240 exercises'] : ['LeetCode', '150 problems']}
+      progress={progress ? { done: 3, total: 12 } : undefined}
+      action={{ label: 'Practice', onPress: noop }}
+    />
+  );
+}
+
+function CollectionHeroDefault() {
+  return <Hero />;
+}
+
+function CollectionHeroWithProgress() {
+  return <Hero progress />;
+}
+
+function CollectionHeroCompact() {
+  return <Hero compact />;
+}
+
+export const CollectionHeroItem = stateItem({ id: 'collection-hero', group: 'navigation', title: 'CollectionHero' }, [
+  { id: 'default', Component: CollectionHeroDefault, width: 'fill' },
+  { id: 'with-progress', Component: CollectionHeroWithProgress, width: 'fill' },
+  { id: 'compact', Component: CollectionHeroCompact, width: 'fill' },
 ]);
 
 function Surface({ tone }: { tone: 'regular' | 'subtle' | 'overlay' }) {

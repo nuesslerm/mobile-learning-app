@@ -27,6 +27,7 @@ import {
 } from './inputs';
 import { DrawerItem } from './navigation';
 import {
+  CollectionHeroItem,
   CompactHeaderItem,
   CompactIconButtonItem,
   DenseActionRowItem,
@@ -37,6 +38,7 @@ import {
   MenuPanelItem,
   PlacedTextItem,
   SearchPillItem,
+  TabDockItem,
 } from './pilotStates';
 import { AlertDialogItem, PromptDialogItem } from './overlays';
 import { SheetExamples } from './sheets';
@@ -72,6 +74,8 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   SearchPillItem,
   MarqueeLabelItem,
   MenuPanelItem,
+  TabDockItem,
+  CollectionHeroItem,
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
   { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem },
   { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem },

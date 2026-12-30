@@ -1,10 +1,10 @@
 import { dockScrollPaddingBottom, useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
-import { CompactHeader, CompactIconButton, DenseActionRow, FloatingSurface, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
+import { CollectionHero, CompactHeader, CompactIconButton, DenseActionRow, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
 import { router, useNavigation, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, Image, Keyboard, Pressable, StyleSheet, View, type TextInput } from 'react-native';
+import { FlatList, Image, Keyboard, StyleSheet, View, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { filterLibrary, type LibraryRow } from '../../domain/library/library';
@@ -87,21 +87,12 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
         renderItem={({ item }) => <LibraryProblemRow row={item} topic={collection === 'NeetCode 150' ? libraryContent.studyPlan.find((entry) => entry.id === item.id)?.group : undefined} onOpen={() => openProblem(item.id)} onSave={() => { dismissKeyboard(); setSaving(item); }} />}
         ListEmptyComponent={<PlacedText style={[styles.empty, { color: colors.muted }]}>No problems match your search.</PlacedText>}
         ListHeaderComponent={
-        <View style={[styles.hero, searching && styles.searchHero]}>
-          <View style={[styles.artwork, { backgroundColor: colors.surface }]}>
-            {artwork ? <Image source={artwork} style={{ width: 80, height: 80, borderRadius: 10 }} /> : <Icon name="network" color={accent} size={43} />}
-          </View>
-          <PlacedText style={[styles.title, { color: colors.foreground }]}>{collection}</PlacedText>
-          <PlacedText style={[styles.heroMeta, { color: colors.muted }]}>{collection === 'NeetCode 150' ? 'NeetCode' : 'LeetCode'}</PlacedText>
-          <PlacedText style={[styles.heroMeta, { color: colors.muted }]}>{rows.length} {rows.length === 1 ? 'problem' : 'problems'}</PlacedText>
+        <CollectionHero compact={searching} title={collection}
+          artwork={artwork ? <Image source={artwork} style={{ width: 80, height: 80, borderRadius: 10 }} /> : <Icon name="network" color={accent} size={43} />}
+          meta={[collection === 'NeetCode 150' ? 'NeetCode' : 'LeetCode', `${rows.length} ${rows.length === 1 ? 'problem' : 'problems'}`]}
+          action={{ label: 'Practice', testID: 'AlgorithmsPractice', disabled: !filtered.length, onPress: () => openProblem(filtered[0].id) }}>
           {!!query.trim() && <PlacedText style={[styles.searchCount, { color: colors.muted }]}>{filtered.length} {filtered.length === 1 ? 'match' : 'matches'}</PlacedText>}
-          <Pressable accessibilityRole="button" testID="AlgorithmsPractice" disabled={!filtered.length} onPress={() => openProblem(filtered[0].id)}>
-            <FloatingSurface style={styles.practice}>
-              <Icon name="play" size={16} color={colors.green} filled />
-              <PlacedText style={{ color: colors.green, fontSize: 16, fontWeight: '700' }}>Practice</PlacedText>
-            </FloatingSurface>
-          </Pressable>
-        </View>
+        </CollectionHero>
         } />
       {!keyboard.visible && <LibraryDock pushRoute={pushRoute} onSearch={() => searchRef.current?.focus()} onLibrary={() => leave(() => router.dismissTo('/'))} />}
       {saving && <SavedListSheets problemId={saving.id} onClose={() => setSaving(undefined)} />}
@@ -135,13 +126,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   search: { paddingHorizontal: 18, paddingVertical: 3 },
   content: { paddingHorizontal: 18 },
-  hero: { alignItems: 'center', paddingTop: 9, paddingBottom: 14, gap: 4 },
-  searchHero: { paddingTop: 5, paddingBottom: 5, gap: 3 },
-  artwork: { width: 80, height: 80, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 7 },
-  title: { fontSize: 23, fontWeight: '600' },
-  heroMeta: { fontSize: 13 },
   searchCount: { fontSize: 12, paddingTop: 8 },
-  practice: { minWidth: 176, minHeight: 48, borderRadius: 24, marginTop: 10, paddingHorizontal: 32, gap: 6, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
   rowLine: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   difficulty: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, minWidth: 38, textAlign: 'center', fontSize: 11, fontWeight: '700' },
   rowTitle: { flex: 1, fontSize: 15, fontWeight: '600' },

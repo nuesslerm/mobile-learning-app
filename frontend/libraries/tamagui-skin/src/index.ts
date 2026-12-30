@@ -1,4 +1,4 @@
-import type { Skin } from '@lib/skin';
+import { CollectionHero, TabDock, type Skin } from '@lib/skin';
 
 import { HomeSettingsGroup } from './adapters/home/HomeSettingsGroup';
 import { HomeSettingsNote } from './adapters/home/HomeSettingsNote';
@@ -140,6 +140,8 @@ export const tamaguiSkin: Skin = {
   FloatingBar,
   FloatingSurface,
   MarqueeLabel,
+  TabDock,
+  CollectionHero,
   MenuPanel,
   MenuScreenHeader,
   SearchPill,

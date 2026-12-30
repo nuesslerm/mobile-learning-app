@@ -111,6 +111,8 @@ export const GALLERY_ENTRIES = {
   FloatingBar: 'chrome',
   FloatingSurface: 'chrome',
   MarqueeLabel: 'chrome',
+  TabDock: 'chrome',
+  CollectionHero: 'chrome',
   MenuPanel: 'chrome',
   MenuScreenHeader: 'chrome',
   SearchPill: 'chrome',
