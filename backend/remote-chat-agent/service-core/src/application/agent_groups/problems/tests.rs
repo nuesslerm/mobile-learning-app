@@ -82,6 +82,12 @@ fn models(script: &Arc<Script>, name: &str, fallback: Option<&str>) -> Models {
 }
 fn task() -> Task {
     Task {
+        attempt: super::measurement::Attempt::new(
+            &Default::default(),
+            false,
+            TEST_CLOCK(),
+            TEST_CLOCK,
+        ),
         prompt: String::new(),
         sources: vec![],
         steering: None,

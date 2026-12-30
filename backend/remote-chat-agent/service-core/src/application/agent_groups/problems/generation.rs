@@ -1,3 +1,4 @@
+use super::measurement::Attempt;
 use crate::application::opencode_client::Client;
 use crate::domain::problem::{useful, Source};
 use async_trait::async_trait;
@@ -12,6 +13,7 @@ use tokio::time::{Duration, Instant};
 
 #[derive(Clone)]
 pub struct Task {
+    pub(super) attempt: Attempt,
     pub prompt: String,
     pub sources: Vec<Source>,
     pub(super) steering: Option<Binding>,
@@ -83,6 +85,7 @@ impl Generation for Client {
         model: &str,
         output: mpsc::Sender<String>,
     ) -> Result<(), String> {
+        let mut metrics = task.attempt.begin(model);
         let mut events = self.open_stream("/event").await?;
         let local = OnceCell::new();
         let lease = task
@@ -124,6 +127,7 @@ impl Generation for Client {
         if !reply.ok() {
             return Err(format!("prompt refused: {}", reply.status));
         }
+        metrics.accepted = true;
         let mut translator = oc::Translator::default();
         while let Some(frame) = events.next().await {
             let frame: Value = serde_json::from_str(&frame?).map_err(|e| e.to_string())?;
@@ -135,21 +139,28 @@ impl Generation for Client {
             {
                 continue;
             }
+            let info = &frame["properties"]["info"];
+            if frame["type"] == "message.updated" {
+                metrics.usage(info);
+            }
             for step in translator.event(
                 frame["type"].as_str().unwrap_or_default(),
                 &frame["properties"],
             ) {
                 match step {
                     oc::Step::Event(ExecEvent::Text(delta)) => {
+                        metrics.delta(&delta);
                         output.send(delta).await.map_err(|_| "closed")?
                     }
                     oc::Step::Event(ExecEvent::Error(error)) => return Err(error),
-                    oc::Step::Idle => return Ok(()),
+                    oc::Step::Idle => {
+                        metrics.finish();
+                        return Ok(());
+                    }
                     oc::Step::Asked { .. } => return Err("unexpected tool request".into()),
                     _ => {}
                 }
             }
-            let info = &frame["properties"]["info"];
             if task.steering.is_some()
                 && frame["type"] == "message.updated"
                 && info["role"] == "assistant"
@@ -157,6 +168,7 @@ impl Generation for Client {
                 && info["time"]["completed"].is_number()
                 && info["error"].is_null()
             {
+                metrics.finish();
                 return Ok(());
             }
         }

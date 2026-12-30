@@ -1,7 +1,7 @@
 use super::heading;
 use serde::Serialize;
 
-const SECTIONS: [&str; 7] = [
+pub(crate) const SECTIONS: [&str; 7] = [
     "Question",
     "Answer",
     "Code",

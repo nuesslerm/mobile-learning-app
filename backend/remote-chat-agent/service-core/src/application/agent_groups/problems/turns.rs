@@ -254,6 +254,7 @@ impl Problems {
         let owner = self.clone();
         tokio::spawn(async move {
             let task = Task {
+                attempt: super::measurement::Attempt::new(&entry, false, start, owner.models.now),
                 prompt,
                 sources,
                 steering,
@@ -373,6 +374,12 @@ impl Problems {
                 .models
                 .race_optional(
                     Task {
+                        attempt: super::measurement::Attempt::new(
+                            &entry,
+                            true,
+                            start,
+                            self.models.now,
+                        ),
                         prompt,
                         sources: Vec::new(),
                         steering: None,

@@ -1,0 +1,206 @@
+use crate::domain::problem::{parts::SECTIONS, Answer};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use tokio::time::Instant;
+
+#[derive(Clone)]
+pub(super) struct Attempt {
+    answer: String,
+    generation: u64,
+    level: u8,
+    repair: bool,
+    start: Instant,
+    now: fn() -> Instant,
+}
+
+impl Attempt {
+    pub fn new(answer: &Answer, repair: bool, start: Instant, now: fn() -> Instant) -> Self {
+        Self {
+            answer: answer.id.clone(),
+            generation: answer.generation,
+            level: answer.level,
+            repair,
+            start,
+            now,
+        }
+    }
+
+    fn elapsed(&self) -> u64 {
+        (self.now)()
+            .saturating_duration_since(self.start)
+            .as_millis() as u64
+    }
+
+    pub fn begin(&self, model: &str) -> Measurement<'_> {
+        Measurement {
+            attempt: self,
+            model: model.to_owned(),
+            started: self.elapsed(),
+            accepted: false,
+            finished: false,
+            first: None,
+            parts: Parts::default(),
+            usage: Usage::default(),
+        }
+    }
+}
+
+#[derive(Default, Serialize)]
+struct Times {
+    start_ms: u64,
+    first_ms: Option<u64>,
+    finish_ms: Option<u64>,
+}
+
+#[derive(Default)]
+struct Parts {
+    times: BTreeMap<&'static str, Times>,
+    current: Option<&'static str>,
+    heading: String,
+    content: bool,
+}
+
+impl Parts {
+    fn push(&mut self, delta: &str, ms: u64) {
+        for piece in delta.split_inclusive('\n') {
+            if !self.content {
+                let candidate = piece.trim_end_matches('\n');
+                if self.heading.len() + candidate.len() <= 24 {
+                    self.heading.push_str(candidate);
+                    if let Some(part) = self.heading.strip_prefix("## ").and_then(|title| {
+                        SECTIONS.into_iter().find(|name| *name == title.trim_end())
+                    }) {
+                        if piece.ends_with('\n') {
+                            self.finish(ms);
+                            self.current = Some(part);
+                            self.times.entry(part).or_insert(Times {
+                                start_ms: ms,
+                                ..Times::default()
+                            });
+                            self.heading.clear();
+                            continue;
+                        }
+                    }
+                    if !piece.ends_with('\n')
+                        && ("## ".starts_with(&self.heading) || self.heading.starts_with("## "))
+                    {
+                        continue;
+                    }
+                }
+                self.content = true;
+            }
+            if !piece.trim().is_empty() {
+                if let Some(times) = self.current.and_then(|key| self.times.get_mut(key)) {
+                    times.first_ms.get_or_insert(ms);
+                }
+            }
+            if piece.ends_with('\n') {
+                self.content = false;
+                self.heading.clear();
+            }
+        }
+    }
+
+    fn finish(&mut self, ms: u64) {
+        if let Some(times) = self.current.take().and_then(|key| self.times.get_mut(key)) {
+            times.finish_ms = Some(ms);
+        }
+    }
+}
+
+#[derive(Default)]
+struct Usage {
+    input: Option<u64>,
+    output: Option<u64>,
+    cost: Option<f64>,
+}
+
+pub(super) struct Measurement<'a> {
+    attempt: &'a Attempt,
+    model: String,
+    started: u64,
+    pub accepted: bool,
+    finished: bool,
+    first: Option<u64>,
+    parts: Parts,
+    usage: Usage,
+}
+
+impl Measurement<'_> {
+    pub fn delta(&mut self, text: &str) {
+        if !text.is_empty() {
+            let at = self.attempt.elapsed();
+            self.first.get_or_insert(at);
+            self.parts.push(text, at);
+        }
+    }
+
+    pub fn usage(&mut self, info: &Value) {
+        if info["role"] == "assistant" && info["time"]["completed"].is_number() {
+            self.usage = Usage {
+                input: info["tokens"]["input"].as_u64(),
+                output: info["tokens"]["output"].as_u64(),
+                cost: info["cost"].as_f64(),
+            };
+        }
+    }
+
+    pub fn finish(&mut self) {
+        self.finished = true;
+        self.parts.finish(self.attempt.elapsed());
+    }
+}
+
+impl Drop for Measurement<'_> {
+    fn drop(&mut self) {
+        let a = self.attempt;
+        let parts = serde_json::json!(&self.parts.times);
+        tracing::info!(
+            event = "reader.model_attempt",
+            answer = %a.answer, generation = a.generation, level = a.level,
+            repair = a.repair, model = %self.model, accepted = self.accepted,
+            provider_finished = self.finished, start_ms = self.started,
+            first_ms = self.first, end_ms = a.elapsed(), parts = %parts,
+            input_tokens = self.usage.input, output_tokens = self.usage.output,
+            reported_cost = self.usage.cost
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn given_split_headers_when_a_stream_stops_then_only_finished_parts_get_an_end_time() {
+        let mut parts = Parts::default();
+        for (i, text) in [
+            "#",
+            "# Ques",
+            "tion\n",
+            "π\n## ",
+            "Answer\n",
+            "Use ",
+            "BFS\n## Code\n~~~python\nreturn",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            parts.push(text, i as u64);
+        }
+        let question = &parts.times["Question"];
+        assert_eq!(
+            (question.start_ms, question.first_ms, question.finish_ms),
+            (2, Some(3), Some(4))
+        );
+        let answer = &parts.times["Answer"];
+        assert_eq!(
+            (answer.start_ms, answer.first_ms, answer.finish_ms),
+            (4, Some(5), Some(6))
+        );
+        assert_eq!(parts.times["Code"].first_ms, Some(6));
+        assert_eq!(parts.times["Code"].finish_ms, None);
+        parts.finish(8);
+        assert_eq!(parts.times["Code"].finish_ms, Some(8));
+    }
+}

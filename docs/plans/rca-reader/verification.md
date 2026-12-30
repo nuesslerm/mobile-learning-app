@@ -42,6 +42,24 @@ MiniMax M3.1 Flash ran with a maximum of three candidate approaches per revision
 
 A prefix can be a few characters. These measurements do not establish phone paint, readability or correctness at first display. An independent run published one meaningful optimization at 21.43 s from first submission. The model grouped indices by value to avoid checking every pair. No other burst published an optimization. Provider load, cold versus warm cache, billable calls and cost were unavailable. Reporting zero cost would be misleading.
 
+## Measuring model attempts
+
+The service emits one `reader.model_attempt` event when a reader call ends or is dropped. Group by answer ID, generation and level. The event records model, repair flag, prompt acknowledgement and provider completion. Times are milliseconds from the start of capture handling. Each section starts when its heading is recognized. Its first content and the next heading or normal end mark the other two times. An interrupted section has no finish time. Only reported input tokens, output tokens and cost are logged. These measurements omit capture and response text. A reported provider cost is not a verified bill.
+
+A separate live Word Ladder II probe used M3.1 Flash with M3 as the alternate. Both prompts were accepted. RCA launched the alternate at 5,001 ms. Neither emitted solution text, and RCA stopped accepting their output at its deadline. The executor logged cancellation about 58 seconds after submission. The first small control during this stall failed to open provider sessions. A service deadline cannot guarantee that an unresponsive executor has stopped or that billing has ended.
+
+After the executor recovered, a second small control returned a base answer. Flash won. M3 started at 5,000 ms and stopped locally at 17,423 ms. Both higher levels began at 17,423 ms and timed out. Four prompts were accepted in total. The completed call reported 2,466 input and 319 output tokens with a cost field of 0.00116442. The other three calls did not report usage. The table shows actual service events for this one completed call, separate from the paired comparison.
+
+| Section | Start (ms) | First content (ms) | Finish (ms) |
+| --- | ---: | ---: | ---: |
+| Question | 16,934 | 16,934 | 17,406 |
+| Answer | 17,406 | 17,406 | 17,657 |
+| Code | 17,657 | 17,657 | 18,619 |
+| Example | 18,619 | 18,619 | 19,177 |
+| Takeaway | 19,177 | 19,177 | 19,226 |
+| Walkthrough | 19,226 | 19,226 | 19,521 |
+| Cost | 19,521 | 19,521 | 19,671 |
+
 ## Reproduction and limits
 
 Use a paired test service with the executor enabled. Submit a synthetic screenshot with `wf rca capture --new --url <socket-origin> <file>` and the device bearer in `RCA_BEARER`. A second capture uses the selected answer. Pass `--at <answer-id>` for a one-off target. Use `--watch` to refresh the destination and resend queued captures, or `--flush` to drain once. The experimental socket field `steer: true` belongs on each submission of a steering run, including the initial capture.
