@@ -2477,7 +2477,7 @@ Commands:
 
 Plan the jobs, deploy legs and capture jobs of a push, and compare a run with its plan.
 
-Usage: `wf ci plan <jobs|report|tests|legs|mimic> [options]`
+Usage: `wf ci plan <jobs|report|tests|mimic> [options]`
 
 Examples:
 
@@ -2485,14 +2485,13 @@ Examples:
 wf ci plan jobs --sha "$GITHUB_SHA" --plan-file plan.json --github-output
 wf ci plan report --plan plan.json --send
 wf ci plan tests --changed
-wf ci plan legs --github-output
 wf ci plan mimic --file - --github-output < message.txt
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci plan <jobs|report|tests|legs|mimic> [options]
+Usage: wf ci plan <jobs|report|tests|mimic> [options]
 
 Everything the pipeline decides before its jobs run, in one place; the setup job of
 ci-compiled-graph.yml calls it. Each
@@ -2515,22 +2514,6 @@ its jobs read to $GITHUB_OUTPUT.
                          the browser and device tests (e2e/*.lua), each with whether it is selected: by name, all, or those a change
                          since <ref> (default HEAD~1) reaches. Prints {sha, tests: [{name, script, platform, against, focus,
                          selected}]}.
-  legs [--force] [--also <a,b>] [--since <sha>] [--image-map <file>] [--github-output]
-                         print which services a push must deploy, each with why, and
-                         whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
-                         "easUpdate":{"publish","why":[...]}}. A service is planned when the hash of its
-                         images and compose project differs between the commit it runs and HEAD
-                         (or that commit is unknown or not in the checkout). The update is published when the
-                         app's package graph (and the lockfile entries it reaches) changed since
-                         the commit of the branch's latest-dev.json pointer (eas/ in refs/wf/state), when a tailnet name
-                         that update baked in has moved, or when that commit cannot be read or
-                         the changed packages cannot be listed; a rotated backend token is not
-                         seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
-                         --since <sha>: compare with that commit instead of what
-                         the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
-                         append legs= and eas_update= to $GITHUB_OUTPUT).
-                         --image-map accepts a complete JSON map of image names to deploy configs
-                         ({"app":"<app>"}) or false. Forced legs still respect this map.
   mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans
@@ -9066,7 +9049,7 @@ Actions:
                          WF_EAS_UPDATE_RESULT
                          (how this push's eas-update job ended) says failure or cancelled, when the pointer does not name this
                          push's commit after a success, or, when this push published none (skipped, or empty on a dispatch), when the
-                         app's package graph changed since the pointer's commit (the rule `wf ci plan legs` decides to publish by), or
+                         app's package graph changed since the pointer's commit, or
                          when the update has no Android build, does not open on /, or lacks the baked lab flag, backend and agent
                          hosts and backend token, or when EAS does not serve its group to an Android device (the manifest is asked
                          when the pointer saw no 200), or when a tailnet name it baked in is no longer what `wf vm net resolve`

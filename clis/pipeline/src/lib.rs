@@ -1,5 +1,5 @@
-//! The pipeline: which tests, deploy legs and gates a change needs (`wf ci plan jobs` and `wf ci run` through the build engine,
-//! `wf test drift`, `wf check --staged` and `--budget`, the legs `wf ci plan legs` plans, the pnpm workspace graph tier 3 plans by),
+//! The pipeline: which tests and gates a change needs (`wf ci plan jobs` and `wf ci run` through the build engine,
+//! `wf test drift`, `wf check --staged` and `--budget`, the pnpm workspace graph tier 3 plans by),
 //! and what a run leaves for people to read (`wf ci comment` on the pushed commit, the run bundles `wf test publish` uploads with the
 //! metrics row it posts, which `wf test results` reads back).
 //! A change here reruns the crates that plan or ship from it.
@@ -90,4 +90,4 @@ fn publish_verb(rest: &[String]) -> Option<i32> {
 
 pub use domain::{docker_ignore};
 
-pub use infrastructure::{copy_closure, dead_refs, device_run, e2e_backends, e2e_run, e2e_tests, eas, export_site, image_hash, legs, lock_closure, recorders, test_metrics, test_publish, test_results, verify, visual, workflow_hygiene};
+pub use infrastructure::{copy_closure, dead_refs, device_run, e2e_backends, e2e_run, e2e_tests, eas, export_site, image_hash, lock_closure, recorders, test_metrics, test_publish, test_results, verify, visual, workflow_hygiene};

@@ -577,8 +577,10 @@ export const createNodes: CreateNodes = [
         ...['tests/**', 'benches/**', 'target/**', '**/*.md'].map((g) => `!${u.dir}/${g}`),
       ]);
       const read = tests === 'flow' ? c.flow.inputs : tests === 'integration' ? c.integration.inputs : tests === 'e2e' ? c.e2e?.inputs ?? [] : [];
-      const inputs = read.map((f) => join(c.dir, f));
+      const shared = read.filter((f) => Object.hasOwn(context.nxJsonConfiguration.namedInputs ?? {}, f));
+      const inputs = read.filter((f) => !shared.includes(f)).map((f) => join(c.dir, f));
       return [
+        ...shared,
         ...fileSets([...declared, ...inputs, ...sources], [...[...slices.keys()].flatMap(workspaceFiles), ...embedded]),
         ...[...slices].map(([m, names]) => lockSlice(m, names)),
       ];

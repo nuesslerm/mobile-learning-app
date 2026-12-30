@@ -303,7 +303,6 @@ Regenerate the facts, then diff them against the tables above.
 ```
 wf run --changed --plan
 wf ci plan tests --all --json
-wf ci plan legs --help
 wf test run --help
 wf mimic coverage --help
 wf check --dead-refs

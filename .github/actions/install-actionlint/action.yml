@@ -1,5 +1,5 @@
 name: Install actionlint
-description: actionlint at the version mise.toml pins, so `wf check --budget` (the root project's typecheck) lints the workflows in CI as it does locally.
+description: actionlint at the version mise.toml pins, so `wf check --budget` (the root project's `check:repository`) lints the workflows in CI as it does locally.
 runs:
   using: composite
   steps:

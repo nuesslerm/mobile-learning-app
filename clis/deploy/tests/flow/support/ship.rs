@@ -56,9 +56,8 @@ impl Ship {
         for log in ["git.log", "pnpm.log"] {
             let _ = std::fs::remove_file(self.dir.path().join(log));
         }
-        // a build names its images' hashes in the script a golden holds, so it takes a fixed one; a plan hashes the real tree
-        let fixed = [("STUB_HASH", "0123456789abcdef01234567")];
-        let env: Vec<(&str, &str)> = env.iter().copied().chain(fixed.into_iter().filter(|_| !args.contains(&"legs"))).collect();
+        // a build names its images' hashes in the script a golden holds, so it takes a fixed one
+        let env: Vec<(&str, &str)> = env.iter().copied().chain([("STUB_HASH", "0123456789abcdef01234567")]).collect();
         run_wf(args, &self.opts(&env))
     }
 

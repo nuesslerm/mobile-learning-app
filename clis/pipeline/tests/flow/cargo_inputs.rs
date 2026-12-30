@@ -1,6 +1,6 @@
 //! `wf check --cargo-inputs`: a package whose cached scripts only run cargo must pin `externalDependencies: []`, or Nx hashes the CPU-specific npm layout
-//! into the task and CI never replays what the gate seeded (run 1208, `@backend/vm-ops-api:test:integration`). On a throwaway repo, and on this one.
-use crate::support::{repo_root, run_wf, RunOpts, RunResult};
+//! into the task and CI never replays what the gate seeded (run 1208, `@backend/vm-ops-api:test:integration`). On a throwaway repo; `wf check --budget` holds this one to it.
+use crate::support::{run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -66,14 +66,4 @@ fn a_pin_on_the_other_target_does_not_cover_the_flow_script() {
     // Then only test:flow is named
     assert_eq!(r.exit_code, 1, "{}", r.stderr);
     assert!(r.stderr.contains("test:flow runs only cargo") && !r.stderr.contains("test:integration runs only cargo"), "{}", r.stderr);
-}
-
-#[test]
-fn every_cargo_only_package_of_this_repository_pins_its_inputs() {
-    // Given the repository's own packages
-    // When the check runs on them
-    let r = run(&repo_root());
-
-    // Then none is named
-    assert_eq!(r.exit_code, 0, "{}", r.stderr);
 }

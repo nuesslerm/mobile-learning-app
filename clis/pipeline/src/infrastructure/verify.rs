@@ -815,11 +815,24 @@ pub const HTTP_HEALTH_APPS: [&str; 5] = ["leetcode-backend", "remote-chat-agent"
 pub const FRONTEND_APP: &str = "mla-tamagui";
 pub const GATE_STEPS: [&str; 2] = ["typecheck", "test:unit + test:flow"];
 
+/// What the desktop's image is built from besides its own package: the directories of its listener's cargo closure (the path dependencies of
+/// `clis/vnc-auth-capture/listener/Cargo.toml`, transitively) and the registry the secrets crate embeds.
+const DESKTOP_IMAGE_PATHS: [&str; 8] = [
+    "clis/cdp",
+    "clis/http",
+    "clis/wf-kit",
+    "clis/wf-login",
+    "clis/secrets",
+    "clis/wf-testkit",
+    "clis/wf-tailnet",
+    "clis/secrets/src/data/registry.json",
+];
+
 /// The app a path belongs to, one per path: its own package directory, else a directory the desktop's image is built from.
 fn app_of(path: &str) -> Option<&'static str> {
     let under = |dir: &str| path == dir || path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'));
     let own = APP_PATHS.iter().find(|(dir, _)| under(dir)).map(|(_, app)| *app);
-    own.or_else(|| crate::infrastructure::legs::DESKTOP_IMAGE_PATHS.iter().any(|dir| under(dir)).then_some("vnc-auth-session"))
+    own.or_else(|| DESKTOP_IMAGE_PATHS.iter().any(|dir| under(dir)).then_some("vnc-auth-session"))
 }
 
 pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {

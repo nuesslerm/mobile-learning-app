@@ -6,8 +6,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use pipeline::copy_closure::{copy_problems, copy_sources};
 
-const ALL_APPS: [&str; 7] = ["remote-chat-agent", "leetcode-backend", "leetcode-auth-cookie-capture", "reporting-service", "t3-serve", "orca-serve", "vnc-auth-session"];
-
 const PNPM_PUBLISHES: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=frontend/mla-tamagui/dist\nmkdir -p $d/_expo/static/js/ios\n\
     echo '[{\"id\":\"u1\",\"group\":\"g-123\",\"platform\":\"ios\"},{\"id\":\"u2\",\"group\":\"g-123\",\"platform\":\"android\"}]' > $d/eas-update.json\n\
     echo '{\"version\":3}' > $d/_expo/static/js/ios/entry-abc.hbc.map\n\
@@ -453,66 +451,5 @@ fn a_dockerfile_that_lacks_a_crate_of_the_closure_or_copies_one_outside_it_is_re
     let problems = copy_problems(dir.path(), "svc/app/Dockerfile", &["svc/app"], &[]).unwrap();
     assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(problems[0].contains("does not COPY clis/base") && problems[1].contains("copies clis/other"), "{problems:?}");
-}
-
-/// A commit on top of this repository's `HEAD` that appends a line to `file` and changes nothing else, made in a throwaway clone that
-/// shares the object store (no checkout), so the real repository gets no new objects and no ref.
-fn commit_touching(clone: &Path, file: &str) -> String {
-    let run = |args: &[&str], stdin: Option<&str>| -> String {
-        let mut cmd = std::process::Command::new("git");
-        cmd.args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(clone).stdin(if stdin.is_some() { std::process::Stdio::piped() } else { std::process::Stdio::null() }).stdout(std::process::Stdio::piped());
-        let mut child = cmd.spawn().unwrap();
-        if let Some(text) = stdin {
-            use std::io::Write;
-            child.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
-        }
-        let out = child.wait_with_output().unwrap();
-        assert!(out.status.success(), "git {args:?}");
-        String::from_utf8(out.stdout).unwrap().trim().to_string()
-    };
-    let original = run(&["show", &format!("HEAD:{file}")], None);
-    let blob = run(&["hash-object", "-w", "--stdin"], Some(&format!("{original}\n# a change to this file only\n")));
-    run(&["read-tree", "HEAD"], None);
-    run(&["update-index", "--cacheinfo", &format!("100644,{blob},{file}")], None);
-    let tree = run(&["write-tree"], None);
-    run(&["commit-tree", &tree, "-p", "HEAD", "-m", "a change to one file"], None)
-}
-
-#[test]
-fn a_change_to_one_compose_project_moves_the_deploy_hash_of_that_app_alone() {
-    // Given a throwaway clone of this repository at its HEAD (no checkout)
-    let clone = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("git").args(["clone", "-q", "--shared", "--no-checkout"]).arg(repo_root()).arg(clone.path()).status().unwrap();
-    assert!(status.success());
-    let hashes = |rev: &str| -> Vec<(String, String)> { ALL_APPS.iter().map(|app| (app.to_string(), pipeline::image_hash::leg_hash(Some(clone.path()), rev, app).unwrap())).collect() };
-    let before = hashes("HEAD");
-
-    // When only the compose file of remote-chat-agent changes
-    let changed = commit_touching(clone.path(), "backend/remote-chat-agent/docker-compose.prod.yml");
-    let after = hashes(&changed);
-
-    // Then remote-chat-agent's deploy hash moves and no other app's does
-    let moved: Vec<&str> = before.iter().zip(&after).filter(|(b, a)| b.1 != a.1).map(|(b, _)| b.0.as_str()).collect();
-    assert_eq!(moved, ["remote-chat-agent"]);
-}
-
-#[test]
-fn an_app_serves_the_commit_its_own_image_was_built_from_when_only_a_sidecar_image_changed() {
-    // Given a throwaway clone of this repository at its HEAD (no checkout)
-    let clone = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("git").args(["clone", "-q", "--shared", "--no-checkout"]).arg(repo_root()).arg(clone.path()).status().unwrap();
-    assert!(status.success());
-    let unchanged = |rev: &str, image: &str| pipeline::image_hash::unchanged_between(Some(clone.path()), "HEAD", rev, image);
-
-    // When only the stt image's Dockerfile changes, Then remote-chat-agent's own image is unchanged and stt's is not
-    let stt_change = commit_touching(clone.path(), "backend/remote-chat-agent/stt/Dockerfile");
-    assert_eq!((unchanged(&stt_change, "remote-chat-agent"), unchanged(&stt_change, "remote-chat-agent-stt")), (true, false));
-
-    // When the app's own Dockerfile changes, Then its own image is changed
-    let own = commit_touching(clone.path(), "backend/remote-chat-agent/Dockerfile");
-    assert!(!unchanged(&own, "remote-chat-agent"));
-
-    // And a commit the clone does not know cannot be shown unchanged
-    assert!(!unchanged("0000000000000000000000000000000000000000", "remote-chat-agent"));
 }
 

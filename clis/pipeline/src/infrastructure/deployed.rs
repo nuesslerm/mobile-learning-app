@@ -2,13 +2,25 @@
 //! tests themselves run every time, each told which commit its service should run.
 use super::deployment_probe;
 use super::e2e_tests::{head_sha, repo};
-use super::legs::expected_revisions;
 use serde_json::{json, Map, Value};
 use std::time::Instant;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use wf_run::{Deployment, Engine, Request};
 
 const SPEC: Spec = Spec { values: &["sha"], positional: Positional::Any, ..Spec::NONE };
+
+/// The service each package deploys, as its tests look it up in `WF_EXPECTED_REVISIONS`.
+const SERVICES: [(&str, &str); 9] = [
+    ("@app/remote-chat-agent", "remote-chat-agent"),
+    ("@app/leetcode-backend", "leetcode-backend"),
+    ("@app/leetcode-auth-cookie-capture", "leetcode-auth-cookie-capture"),
+    ("@backend/reporting-service", "reporting-service"),
+    ("crate-t3-serve", "t3-serve"),
+    ("crate-orca-serve", "orca-serve"),
+    ("crate-conductor-serve", "mla-map"),
+    ("crate-rca-exec", "rca-exec"),
+    ("@cli/vnc-auth-capture", "vnc-auth-session"),
+];
 
 fn answer(p: &Parsed) -> Result<Value, String> {
     if std::env::var("GITHUB_ACTIONS").is_ok_and(|v| v == "true") {
@@ -25,8 +37,7 @@ fn answer(p: &Parsed) -> Result<Value, String> {
     let tests: Vec<_> = tests.into_iter().filter(|(_, test)| p.positional.is_empty() || p.positional.contains(&test.owner)).collect();
 
     let owners: Vec<&str> = tests.iter().map(|(_, test)| test.owner.as_str()).collect();
-    let expected = expected_revisions(&owners, &sha, &root);
-    let revisions: Map<String, Value> = expected.iter().filter_map(|leg| Some((leg["app"].as_str()?.to_string(), leg["commit"].clone()))).collect();
+    let revisions: Map<String, Value> = SERVICES.iter().filter(|(package, _)| owners.contains(package)).map(|(_, service)| (service.to_string(), json!(sha))).collect();
     let revisions = Value::Object(revisions).to_string();
 
     let ids: Vec<String> = tests.iter().map(|(id, _)| id.to_string()).collect();
@@ -39,7 +50,7 @@ fn answer(p: &Parsed) -> Result<Value, String> {
             json!({ "package": test.owner, "ok": result == Ok(true), "seconds": started.elapsed().as_secs(), "error": result.err() })
         })
         .collect();
-    Ok(json!({ "ok": results.iter().all(|result| result["ok"] == true), "sha": sha, "tests": results, "expectedRevisions": expected }))
+    Ok(json!({ "ok": results.iter().all(|result| result["ok"] == true), "sha": sha, "tests": results }))
 }
 
 pub(crate) fn run(args: &[String]) -> Option<i32> {

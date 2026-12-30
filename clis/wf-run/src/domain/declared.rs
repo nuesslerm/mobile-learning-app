@@ -2,8 +2,9 @@ use super::{Graph, Kind, Target};
 
 /// What a check or a test has to say about itself: whether CI runs it, what a machine needs for it, what it reads and its language.
 /// Without one of these CI would skip it, start it on a machine that cannot run it, or replay a pass that no longer holds.
-fn missing(target: &Target) -> Vec<&'static str> {
+fn missing(target: &Target) -> Vec<String> {
     let ci = target.suite.is_some();
+    let unnamed = target.everywhere.iter().map(|pattern| format!("a named input for {pattern}, which searches the whole repository"));
     [
         (ci == target.local.is_some(), "either `suite` (CI runs it) or `local` (why CI does not)"),
         (ci && target.tools.is_none(), "`tools`, an empty list when it needs none"),
@@ -12,7 +13,9 @@ fn missing(target: &Target) -> Vec<&'static str> {
         (target.files.is_empty(), "inputs that match a file"),
     ]
     .into_iter()
-    .filter_map(|(missing, what)| missing.then_some(what))
+    .filter(|(missing, _)| *missing)
+    .map(|(_, what)| what.to_string())
+    .chain(unnamed)
     .collect()
 }
 
@@ -49,7 +52,7 @@ mod tests {
         // Given a test CI runs, one it does not run and says why, and a build, which only runs for something else
         // When each is checked, then none is refused
         for more in
-            [json!({}), json!({"suite": null, "local": "a part of the flow tests", "tools": null, "tags": []}), json!({"kind": "build", "suite": null, "tools": null, "tags": [], "inputs": false})]
+            [json!({}), json!({"suite": null, "local": "a part of the flow tests", "tools": null, "tags": []}), json!({"kind": "build", "suite": null, "tools": null, "tags": [], "inputs": false}), json!({"everywhere": []})]
         {
             assert_eq!(check(more.clone()), Ok(()), "{more}");
         }
@@ -65,6 +68,7 @@ mod tests {
             (json!({"tags": ["package:a"]}), "a `language:` tag"),
             (json!({"inputs": false}), "`inputs`"),
             (json!({"files": []}), "inputs that match a file"),
+            (json!({"everywhere": ["{workspaceRoot}/**/package.json"]}), "a named input for {workspaceRoot}/**/package.json"),
         ];
         for (more, what) in left_out {
             // When it is checked, then the error names the test and that thing

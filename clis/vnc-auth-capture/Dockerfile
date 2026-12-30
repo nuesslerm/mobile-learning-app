@@ -27,8 +27,7 @@ WORKDIR /src
 COPY .cargo/config.toml /src/.cargo/config.toml
 
 # The listener alone (listener/), compiled with the crates of its cargo closure (wf-login and what it builds on), not the whole
-# wf. The clis/ sources copied here are exactly the vnc-auth-session leg's trigger paths in clis/pipeline/src/infrastructure/legs.rs, which a
-# flow test of deploy compares with this file and with the listener's manifests.
+# wf. A flow test of deploy compares the clis/ sources copied here with the listener's manifests.
 FROM chef AS planner
 COPY clis/cdp ./clis/cdp
 COPY clis/http ./clis/http

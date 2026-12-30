@@ -8,7 +8,7 @@ use infrastructure::vm_logs;
 pub use infrastructure::help_table::HELP;
 pub use infrastructure::ship::run;
 
-/// What the thin binary mounts: `ship`, `ci` (`ci plan legs`), `check` (`--deployed` and `--health`), `vm`, and `secret`, which the health report runs again
+/// What the thin binary mounts: `ship`, `ci`, `vm`, and `secret`, which the health report runs again
 /// through the executable.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("ship", run), ("vm", run_vm), ("secret", secrets::run), ("ci", pipeline::ci)];
 

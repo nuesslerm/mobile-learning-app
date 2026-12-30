@@ -16,7 +16,7 @@ const STARTUP_TARGETS: &[&[&str]] = &[
     &["ci", "plan", "--help"],
     &["check", "--help"],
 ];
-const LIVE_TARGETS: &[&[&str]] = &[&["rca", "ask", "--stats"], &["ci", "plan", "legs"]];
+const LIVE_TARGETS: &[&[&str]] = &[&["rca", "ask", "--stats"]];
 
 struct Sample {
     wall_ms: f64,
