@@ -78,6 +78,30 @@ fn paints(tree: &Value) -> Value {
     Value::Object(out)
 }
 
+/// What a packed layer says of auto-layout: its own, and its place in its parent's.
+const LAID: [&str; 3] = ["l", "z", "ab"];
+
+/// A packed tree as only how it is laid out, in the tree's order.
+fn layouts(tree: &Value) -> Value {
+    let mut out: Map<String, Value> = LAID.iter().filter(|key| !tree[**key].is_null()).map(|key| (key.to_string(), tree[*key].clone())).collect();
+    if let Some(children) = tree["k"].as_array() {
+        out.insert("k".into(), Value::Array(children.iter().map(layouts).collect()));
+    }
+    Value::Object(out)
+}
+
+/// A packed tree as it was drawn before layouts were carried: boxes placed, nothing said of auto-layout.
+fn placed(tree: &mut Value) {
+    let Some(layer) = tree.as_object_mut() else { return };
+    for key in LAID {
+        // The other keys keep their order: the text of the tree is what a fingerprint is of.
+        layer.shift_remove(key);
+    }
+    for child in layer.get_mut("k").and_then(Value::as_array_mut).into_iter().flatten() {
+        placed(child);
+    }
+}
+
 fn shape(layer: &Value) -> Value {
     json!([layer["type"], layer["children"].as_array().map(|all| all.iter().map(shape).collect::<Vec<_>>())])
 }
@@ -172,12 +196,80 @@ fn held(layer: &Value, kind: &str, near: char, far: char) -> Option<char> {
 }
 
 /// What a child's pins are read against: the parent's edges, its padding and border `[top, right, bottom, left]`,
-/// whether it is a flex row, and whether more than one of its boxes grows along it (`shared`).
+/// whether it is a flex row, whether more than one of its boxes grows along it (`shared`), and, where the parent is
+/// auto-laid-out (`flow`), whether its boxes stretch across it unless they say otherwise.
 struct Around {
     edges: [f64; 4],
     padding: [f64; 4],
     row: bool,
     shared: bool,
+    flow: Option<bool>,
+}
+
+impl Around {
+    /// Whether a box in the flow fills the room `[across, down]`: along the parent it does when it grows, across it
+    /// when it stretches and spans the parent inside its padding and border. Text and icons keep their size.
+    fn filled(&self, layer: &Value, [left, top, right, bottom]: [f64; 4]) -> [bool; 2] {
+        let Some(stretch) = self.flow else { return [false; 2] };
+        if layer["type"].as_str().unwrap_or("frame") != "frame" || layer["absolute"] == json!(true) {
+            return [false; 2];
+        }
+        let ([pl, pt, pr, pb], [pad_top, pad_right, pad_bottom, pad_left]) = (self.edges, self.padding);
+        let spans = [(left - pl - pad_left).abs() < 1.0 && (pr - right - pad_right).abs() < 1.0, (top - pt - pad_top).abs() < 1.0 && (pb - bottom - pad_bottom).abs() < 1.0];
+        let stretches = match layer["alignSelf"].as_str() {
+            Some("stretch") => true,
+            None | Some("auto" | "normal") => stretch,
+            Some(_) => false,
+        };
+        let (along, across) = if self.row { (0, 1) } else { (1, 0) };
+        let mut filled = [false; 2];
+        filled[along] = layer["grow"].as_f64().unwrap_or_default() > 0.0;
+        filled[across] = stretches && spans[across];
+        filled
+    }
+}
+
+/// A flex box as the auto-layout a canvas can give it.
+struct Flow {
+    row: bool,
+    gap: f64,
+    padding: [f64; 4],
+    justify: char,
+    align: char,
+    stretch: bool,
+}
+
+/// None for what auto-layout cannot say: a wrapped or reversed flex box, or room spread around the boxes.
+fn flow(layer: &Value) -> Option<Flow> {
+    let layout = layer["layout"].as_object()?;
+    let word = |key: &str| layout.get(key).and_then(Value::as_str).unwrap_or("normal");
+    let row = match layout.get("direction")?.as_str()? {
+        "row" => true,
+        "column" => false,
+        _ => return None,
+    };
+    if layout.get("wrap") == Some(&json!(true)) {
+        return None;
+    }
+    let justify = match word("justify") {
+        "normal" | "flex-start" | "start" | "left" => 'l',
+        "center" => 'c',
+        "flex-end" | "end" | "right" => 'r',
+        "space-between" => 'b',
+        _ => return None,
+    };
+    let align = match word("align") {
+        "center" => 'c',
+        "flex-end" | "end" => 'r',
+        "baseline" if row => 'b',
+        _ => 'l',
+    };
+    // A side drawn as an inner shadow (a second colour) has no stroke for the layout to count: its width is padding.
+    let sides = ["top", "right", "bottom", "left"].map(|side| &layer["border"][side]);
+    let first = sides.iter().find(|side| !side.is_null()).map(|side| &side["color"]);
+    let css: Vec<f64> = layout.get("padding").and_then(Value::as_array).map(|all| all.iter().map(number).collect()).unwrap_or_default();
+    let padding = [0, 1, 2, 3].map(|at| css.get(at).copied().unwrap_or_default() + if !sides[at].is_null() && Some(&sides[at]["color"]) != first { number(&sides[at]["width"]) } else { 0.0 });
+    Some(Flow { row, gap: layout.get("gap").map(number).unwrap_or_default(), padding, justify, align, stretch: matches!(word("align"), "normal" | "stretch") })
 }
 
 struct Packer<'a, 'p> {
@@ -237,7 +329,9 @@ impl Packer<'_, '_> {
         let kind = layer["type"].as_str().unwrap_or("frame");
         let mut out = Map::new();
         out.insert("b".into(), json!([short(left), short(top), short(right - left), short(bottom - top)]));
-        if let Some(Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row, shared }) = parent {
+        // Whether the box takes its size from its parent `[across, down]`; the root is as large as it was captured.
+        let mut resized = [parent.is_none(); 2];
+        if let Some(around @ Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row, shared, flow }) = parent {
             let grows = kind == "frame" && layer["grow"].as_f64().unwrap_or_default() > 0.0;
             let fills = |near: f64, far: f64, pad_near: f64, pad_far: f64| kind == "frame" && (near - pad_near).abs() < 1.0 && (far - pad_far).abs() < 1.0;
             let (near_x, far_x, near_y, far_y) = (left - pl, pr - right, top - pt, pb - bottom);
@@ -256,6 +350,13 @@ impl Packer<'_, '_> {
             if (across, down) != ('l', 'l') {
                 out.insert("p".into(), json!(format!("{across}{down}")));
             }
+            let filled = around.filled(layer, [left, top, right, bottom]);
+            if flow.is_some() && layer["absolute"] == json!(true) {
+                out.insert("ab".into(), json!(1));
+            } else if filled != [false; 2] {
+                out.insert("z".into(), json!(filled.map(|fills| if fills { 'f' } else { '-' }).iter().collect::<String>()));
+            }
+            resized = [filled[0] || matches!(across, 's' | 'x'), filled[1] || matches!(down, 's' | 'x')];
         }
         let name = layer["name"].as_str().unwrap_or_default();
         if !matches!(name, "" | "div" | "svg") {
@@ -322,12 +423,40 @@ impl Packer<'_, '_> {
         let padding: Vec<f64> = layer["layout"]["padding"].as_array().map(|p| p.iter().map(number).collect()).unwrap_or_default();
         // A box's content starts inside its border, so a side's border is room its content never has.
         let inset = |side: usize| padding.get(side).copied().unwrap_or_default() + number(&layer["border"][["top", "right", "bottom", "left"][side]]["width"]);
+        let in_flow: Vec<&Value> = layer["children"].as_array().into_iter().flatten().filter(|c| c["absolute"] != json!(true)).collect();
+        let laid = flow(layer).filter(|_| !in_flow.is_empty());
         let around = Around {
             edges: [left, top, right, bottom],
             padding: [0, 1, 2, 3].map(inset),
             row: layer["layout"]["direction"].as_str().is_some_and(|d| d.starts_with("row")),
             shared: layer["children"].as_array().is_some_and(|all| all.iter().filter(|c| c["type"] == "frame" && c["grow"].as_f64().unwrap_or_default() > 0.0).count() > 1),
+            flow: laid.as_ref().map(|flow| flow.stretch),
         };
+        if let Some(flow) = laid {
+            // The box hugs its content along an axis when nothing else sizes it there and its content is exactly as large.
+            let boxes: Vec<([f64; 4], [bool; 2])> = in_flow.iter().map(|c| (self.edges(c), around.filled(c, self.edges(c)))).collect();
+            let (along, across) = if flow.row { (0, 1) } else { (1, 0) };
+            let length = |edges: &[f64; 4], axis: usize| edges[axis + 2] - edges[axis];
+            let room = |axis: usize| if axis == 0 { around.padding[3] + around.padding[1] } else { around.padding[0] + around.padding[2] };
+            let free = |axis: usize| !resized[axis] && boxes.iter().all(|(_, filled)| !filled[axis]);
+            let size = [right - left, bottom - top];
+            let in_a_line = boxes.iter().map(|(edges, _)| length(edges, along)).sum::<f64>() + flow.gap * (boxes.len() - 1) as f64 + room(along);
+            let tallest = boxes.iter().map(|(edges, _)| length(edges, across)).fold(0.0, f64::max) + room(across);
+            let mut hugs = String::new();
+            if free(along) && flow.justify != 'b' && (in_a_line - size[along]).abs() <= 1.0 {
+                hugs.push('p');
+            }
+            if free(across) && (tallest - size[across]).abs() <= 1.0 {
+                hugs.push('c');
+            }
+            let padding: Vec<Value> = flow.padding.iter().map(|side| short(*side)).collect();
+            let padding = if padding.iter().all(|side| *side == padding[0]) { padding[0].clone() } else { Value::Array(padding) };
+            let mut named = vec![json!(if flow.row { "h" } else { "v" }), short(flow.gap), padding, json!(flow.justify), json!(flow.align)];
+            if !hugs.is_empty() {
+                named.push(json!(hugs));
+            }
+            out.insert("l".into(), Value::Array(named));
+        }
         if let Some(children) = layer["children"].as_array().filter(|c| !c.is_empty()) {
             out.insert("k".into(), Value::Array(children.iter().enumerate().map(|(at, c)| self.pack(c, &light["children"][at], Some(&around))).collect()));
         }
@@ -359,7 +488,10 @@ pub(crate) fn tiles(states: &[State], skin: &str) -> Vec<Value> {
     states.iter().map(tile).collect()
 }
 
-fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>) -> Batch {
+/// The states (`<item>.<state>`) Figma holds as captured, to be auto-laid-out where they stand and not redrawn.
+pub(crate) type Arranged = std::collections::HashSet<String>;
+
+fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>, arranged: &Arranged) -> Batch {
     let (mut icons, mut skipped, mut sets) = (Vec::new(), Vec::new(), Vec::<(String, Option<Value>, Vec<Value>)>::new());
     let mut palette = both.map(|pairs| Palette { named: &pairs.named, used: Vec::new() });
     for s in states {
@@ -367,10 +499,13 @@ fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>) -> Batch {
         let path = format!("{}.{}", s.item, s.state);
         let light = both.and_then(|pairs| pairs.light.get(&path)).unwrap_or(&Value::Null);
         let bind = both.is_some_and(|pairs| pairs.bound.contains(&path));
-        let mut packer = Packer { dpr, palette: palette.as_mut(), bind, icons: &mut icons, skipped: &mut skipped, path };
+        let arrange = arranged.contains(&path);
+        let mut packer = Packer { dpr, palette: palette.as_mut(), bind: bind || arrange, icons: &mut icons, skipped: &mut skipped, path };
         let tree = packer.pack(&s.capture["root"], &light["root"], None);
-        let mut variant = json!({ "name": variant_name(skin, &s.state), "tree": if bind { paints(&tree) } else { tree } });
-        if bind {
+        let mut variant = json!({ "name": variant_name(skin, &s.state), "tree": if arrange { layouts(&tree) } else if bind { paints(&tree) } else { tree } });
+        if arrange {
+            variant["arrange"] = json!(1);
+        } else if bind {
             variant["bind"] = json!(1);
         }
         let name = set_name(&s.item);
@@ -379,8 +514,14 @@ fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>) -> Batch {
             None => sets.push((name, s.capture["backdrop"].as_object().map(|_| packer.ink(&s.capture["backdrop"], &light["backdrop"])), vec![variant])),
         }
     }
+    // A script that draws nothing needs no icon.
+    if states.iter().all(|s| arranged.contains(&format!("{}.{}", s.item, s.state))) {
+        icons.clear();
+    }
     let names = sets.iter().map(|(n, _, _)| n.clone()).collect();
-    let sets: Vec<Value> = sets.into_iter().map(|(name, backdrop, variants)| json!({ "name": name, "backdrop": backdrop, "variants": variants })).collect();
+    // A set that is only arranged keeps the backdrop it stands on.
+    let drawn = |variants: &[Value]| variants.iter().any(|variant| variant.get("arrange").is_none());
+    let sets: Vec<Value> = sets.into_iter().map(|(name, backdrop, variants)| json!({ "name": name, "backdrop": backdrop.filter(|_| drawn(&variants)), "variants": variants })).collect();
     let mut data = json!({ "icons": icons, "sets": sets });
     if let Some(palette) = palette {
         data["colours"] = Value::Array(palette.used);
@@ -390,12 +531,25 @@ fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>) -> Batch {
 
 /// Everything one state draws, as one string: its Figma variant is stale once this differs from what it was drawn from.
 pub(crate) fn drawn(state: &State, skin: &str) -> String {
-    batch_of(&[state], skin, None).data.to_string()
+    batch_of(&[state], skin, None, &Arranged::new()).data.to_string()
+}
+
+/// The same as it was before layouts were carried: what a variant drawn then was drawn from.
+pub(crate) fn drawn_placed(state: &State, skin: &str) -> String {
+    let mut data = batch_of(&[state], skin, None, &Arranged::new()).data;
+    placed(&mut data["sets"][0]["variants"][0]["tree"]);
+    data.to_string()
 }
 
 /// The states as batches no longer than `budget` characters each, an item's states kept together. An item that alone is
 /// over the budget is an error naming it. With `both`, a paint is the place of its dark and light pair in the batch.
+#[cfg(test)]
 pub(crate) fn batches(states: &[State], skin: &str, budget: usize, both: Option<&Pairs>) -> Result<Vec<Batch>, String> {
+    arranging(states, skin, budget, both, &Arranged::new())
+}
+
+/// `batches`, with the `arranged` states carried as their layouts alone.
+pub(crate) fn arranging(states: &[State], skin: &str, budget: usize, both: Option<&Pairs>, arranged: &Arranged) -> Result<Vec<Batch>, String> {
     let mut items: Vec<Vec<&State>> = Vec::new();
     for s in states {
         match items.iter_mut().find(|group| group[0].item == s.item) {
@@ -403,7 +557,7 @@ pub(crate) fn batches(states: &[State], skin: &str, budget: usize, both: Option<
             None => items.push(vec![s]),
         }
     }
-    let size = |group: &[&State]| batch_of(group, skin, both).data.to_string().len();
+    let size = |group: &[&State]| batch_of(group, skin, both, arranged).data.to_string().len();
     let (mut out, mut open): (Vec<Batch>, Vec<&State>) = (Vec::new(), Vec::new());
     for item in items {
         if size(&item) > budget {
@@ -411,14 +565,14 @@ pub(crate) fn batches(states: &[State], skin: &str, budget: usize, both: Option<
         }
         let with: Vec<&State> = open.iter().copied().chain(item.iter().copied()).collect();
         if !open.is_empty() && size(&with) > budget {
-            out.push(batch_of(&open, skin, both));
+            out.push(batch_of(&open, skin, both, arranged));
             open = item;
         } else {
             open = with;
         }
     }
     if !open.is_empty() {
-        out.push(batch_of(&open, skin, both));
+        out.push(batch_of(&open, skin, both, arranged));
     }
     Ok(out)
 }
@@ -470,7 +624,7 @@ mod tests {
         // Then every value is there, and the shadow it cannot carry is named
         let tree = &batch.data["sets"][0]["variants"][0]["tree"];
         assert_eq!(tree["s"], json!([0, 0, [1, "#242426"], 0]));
-        assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "p": "sl", "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"], "r": 20.5, "o": 0.4, "c": 1 }), "it grows along the row: it stretches");
+        assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "p": "sl", "z": "f-", "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"], "r": 20.5, "o": 0.4, "c": 1 }), "it grows along the row: it stretches, and fills the row once that is auto-laid-out");
         assert_eq!(tree["k"][1], json!({ "b": [0, 45, 28, 15], "p": "cr", "n": "Easy", "f": "#929297", "tx": "Easy", "fs": [13, 400], "a": "c" }), "centred text nearer the bottom: it holds the middle and the bottom");
         assert_eq!(batch.skipped, ["dense-action-row.comfortable: shadow"]);
     }
@@ -545,6 +699,87 @@ mod tests {
         // Then the field holds both sides, so a wider card widens it, and the badge keeps the middle
         let boxes = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&boxes[0]["p"], &boxes[1]["p"]), (&json!("ss"), &json!("cs")));
+    }
+
+    #[test]
+    fn given_a_flex_row_when_packed_then_it_names_its_auto_layout_and_which_boxes_fill_it_or_stand_out_of_it() {
+        // Given a bordered card laid out as a row with a gap of 8: an icon, a label box that grows, and a badge placed out of flow
+        let side = json!({ "width": 1, "color": { "hex": "#333333", "alpha": 1 } });
+        let inside = |name: &str, at: [f64; 4], more: Value| {
+            let mut layer = json!({ "type": "frame", "name": name, "x": at[0], "y": at[1], "width": at[2], "height": at[3] });
+            layer.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            layer
+        };
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 300, "height": 62,
+            "border": { "top": side, "right": side, "bottom": side, "left": side },
+            "layout": { "direction": "row", "gap": 8, "padding": [12, 16, 12, 16], "justify": "flex-start", "align": "center", "wrap": false },
+            "children": [inside("Icon", [17.0, 21.0, 20.0, 20.0], json!({})), inside("Label", [45.0, 13.0, 238.0, 36.0], json!({ "grow": 1 })),
+                inside("Badge", [280.0, 4.0, 12.0, 12.0], json!({ "absolute": true, "held": "tr" }))] });
+        // When the tree is packed
+        let batch = &batches(&[state("card", "default", root)], "orca", 45_000, None).unwrap()[0];
+        // Then the card is a horizontal auto-layout with that gap, padding and alignment
+        let tree = &batch.data["sets"][0]["variants"][0]["tree"];
+        assert_eq!(tree["l"], json!(["h", 8, [12, 16, 12, 16], "l", "c"]), "{tree}");
+        // And the icon keeps its size, the label fills the row, and the badge stands out of the flow
+        let kids = &tree["k"];
+        assert_eq!((&kids[0]["z"], &kids[1]["z"], &kids[2]["z"], &kids[2]["ab"]), (&Value::Null, &json!("f-"), &Value::Null, &json!(1)), "{tree}");
+    }
+
+    #[test]
+    fn given_a_flex_row_when_what_it_was_drawn_from_before_layouts_is_asked_then_it_is_the_tree_as_written_then() {
+        // Given a row with a box that grows along it and a badge out of its flow
+        let inside = |name: &str, at: [f64; 4], more: Value| {
+            let mut layer = json!({ "type": "frame", "name": name, "x": at[0], "y": at[1], "width": at[2], "height": at[3] });
+            layer.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            layer
+        };
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 300, "height": 62,
+            "layout": { "direction": "row", "gap": 8, "padding": [12, 16, 12, 16], "justify": "flex-start", "align": "center", "wrap": false },
+            "children": [inside("Label", [16.0, 12.0, 268.0, 38.0], json!({ "grow": 1, "fill": { "hex": "#1c1c1e", "alpha": 1 } })),
+                inside("Badge", [280.0, 4.0, 12.0, 12.0], json!({ "absolute": true, "held": "tr" }))] });
+        let card = state("card", "default", root);
+        // When what a variant drawn before layouts were carried was drawn from is asked
+        let (now, then) = (drawn(&card, "orca"), drawn_placed(&card, "orca"));
+        // Then it is the tree as it was written then: the layout, the fill and the out-of-flow mark gone, every other key in its place
+        let variant = |tree: &str| format!(r##"{{"icons":[],"sets":[{{"name":"Card","backdrop":"#0a0a0b","variants":[{{"name":"Skin=orca, State=default","tree":{tree}}}]}}]}}"##);
+        assert_eq!(now, variant(r##"{"b":[0,0,300,62],"l":["h",8,[12,16,12,16],"l","c"],"k":[{"b":[16,12,268,38],"p":"ss","z":"f-","n":"Label","f":"#1c1c1e"},{"b":[280,4,12,12],"p":"rl","ab":1,"n":"Badge"}]}"##));
+        assert_eq!(then, variant(r##"{"b":[0,0,300,62],"k":[{"b":[16,12,268,38],"p":"ss","n":"Label","f":"#1c1c1e"},{"b":[280,4,12,12],"p":"rl","n":"Badge"}]}"##));
+    }
+
+    #[test]
+    fn given_a_column_with_a_pill_that_wraps_its_label_when_packed_then_the_pill_hugs_and_the_bar_that_spans_the_column_fills_it() {
+        // Given a column whose boxes stretch: a bar as wide as the column, and a pill only as large as its label and padding
+        let label = json!({ "type": "text", "name": "Easy", "x": 10, "y": 44, "width": 40, "height": 16, "characters": "Easy", "lines": 1, "font": { "size": 13, "weight": 400 } });
+        let pill = json!({ "type": "frame", "name": "Pill", "x": 0, "y": 40, "width": 60, "height": 24, "alignSelf": "flex-start",
+            "layout": { "direction": "row", "gap": 0, "padding": [4, 10, 4, 10], "justify": "normal", "align": "center", "wrap": false }, "children": [label] });
+        let bar = json!({ "type": "frame", "name": "Bar", "x": 0, "y": 0, "width": 200, "height": 32, "fill": { "hex": "#101012", "alpha": 1 } });
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 64,
+            "layout": { "direction": "column", "gap": 8, "padding": [0, 0, 0, 0], "justify": "normal", "align": "stretch", "wrap": false }, "children": [bar, pill] });
+        // When the tree is packed
+        let batch = &batches(&[state("card", "default", root)], "orca", 45_000, None).unwrap()[0];
+        // Then the column is a vertical auto-layout of its own size, its bar fills the width and its pill does not
+        let tree = &batch.data["sets"][0]["variants"][0]["tree"];
+        assert_eq!(tree["l"], json!(["v", 8, 0, "l", "l"]), "{tree}");
+        assert_eq!((&tree["k"][0]["z"], &tree["k"][1]["z"]), (&json!("f-"), &Value::Null), "{tree}");
+        // And the pill hugs its label both ways
+        assert_eq!(tree["k"][1]["l"], json!(["h", 0, [4, 10, 4, 10], "l", "c", "pc"]), "{tree}");
+    }
+
+    #[test]
+    fn given_layouts_auto_layout_cannot_say_when_packed_then_they_stay_placed_boxes() {
+        // Given a wrapped row, a reversed row and a row that spreads its room around its boxes
+        let cell = json!({ "type": "frame", "name": "Cell", "x": 0, "y": 0, "width": 40, "height": 40 });
+        let row = |layout: Value| json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 40, "layout": layout, "children": [cell] });
+        let states = [
+            state("row", "wrapped", row(json!({ "direction": "row", "gap": 0, "padding": [0, 0, 0, 0], "justify": "normal", "align": "normal", "wrap": true }))),
+            state("row", "reversed", row(json!({ "direction": "row-reverse", "gap": 0, "padding": [0, 0, 0, 0], "justify": "normal", "align": "normal", "wrap": false }))),
+            state("row", "around", row(json!({ "direction": "row", "gap": 0, "padding": [0, 0, 0, 0], "justify": "space-around", "align": "normal", "wrap": false }))),
+        ];
+        // When they are packed
+        let batch = &batches(&states, "orca", 45_000, None).unwrap()[0];
+        // Then none names an auto-layout
+        let named: Vec<&Value> = batch.data["sets"][0]["variants"].as_array().unwrap().iter().map(|variant| &variant["tree"]["l"]).collect();
+        assert_eq!(named, [&Value::Null; 3]);
     }
 
     #[test]

@@ -22,6 +22,11 @@ interface Tree {
   r?: number | number[];
   o?: number;
   c?: 1;
+  // A flex box as auto-layout: [h | v, gap, padding (one number or top, right, bottom, left), justify, align, hugs].
+  l?: [string, number, number | number[], string, string, string?];
+  // Inside an auto-layout: which way the box fills it (`f-`, `-f`, `ff`), or `ab` where it stands out of the flow.
+  z?: string;
+  ab?: 1;
   k?: Tree[];
 }
 
@@ -30,9 +35,12 @@ interface LibraryData {
   font: string;
   skin: string;
   colours?: [string, Colour, Colour][];
+  // Device pixels a point of the captures: an auto-layout is kept where every box stays on its pixels.
+  dpr?: number;
   icons: (string | [string, Record<string, number>])[];
   // A variant marked `bind` is in the file as captured: its tree holds paints only, and only they are set.
-  sets: { name: string; backdrop: Ink | null; variants: { name: string; tree: Tree; bind?: 1 }[] }[];
+  // A variant marked `arrange` is in the file too: its tree holds layouts only, and only its auto-layout is switched on.
+  sets: { name: string; backdrop: Ink | null; variants: { name: string; tree: Tree; bind?: 1; arrange?: 1 }[] }[];
 }
 
 interface Paint {
@@ -85,6 +93,11 @@ interface CanvasNode {
   height: number;
   opacity: number;
   constraints: { horizontal: string; vertical: string };
+  layoutPositioning?: string;
+  absoluteBoundingBox: { x: number; y: number; width: number; height: number };
+  parent?: { layoutMode?: string } | null;
+  layoutSizingHorizontal?: string;
+  layoutSizingVertical?: string;
   remove(): void;
 }
 
@@ -117,6 +130,9 @@ interface Frame extends Omit<CanvasNode, 'children'>, Parent {
   paddingBottom: number;
   primaryAxisSizingMode: string;
   counterAxisSizingMode: string;
+  primaryAxisAlignItems: string;
+  counterAxisAlignItems: string;
+  strokesIncludedInLayout: boolean;
   resize(width: number, height: number): void;
 }
 
@@ -169,6 +185,9 @@ interface Built {
   sets: { name: string; id: string; created: boolean; variants: { name: string; id: string; created: boolean; width: number; height: number }[] }[];
   texts: TextFit[];
   unbound: string[];
+  // Frames now auto-laid-out, the frames that stay placed because a box left its device pixels (with how far a box
+  // moved), the variants whose layers are not the tree's, and the farthest a box of a kept auto-layout moved.
+  arranged: { frames: number; placed: string[]; unlike: string[]; off: number };
 }
 
 declare const figma: Figma;
@@ -190,6 +209,8 @@ const TRACKING: Record<string, [number, number][]> = {
   'SF Pro': [[6, 82], [9, 38], [10, 24], [11, 12], [12, 0], [13, -12], [14, -22], [15, -32], [16, -40], [17, -52], [20, -46], [22, -24], [24, 6], [28, 28], [32, 26], [36, 21], [50, 14], [64, 7], [80, 0]],
 };
 const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH', x: 'SCALE' };
+const ALONG: Record<string, string> = { l: 'MIN', c: 'CENTER', r: 'MAX', b: 'SPACE_BETWEEN' };
+const ACROSS: Record<string, string> = { l: 'MIN', c: 'CENTER', r: 'MAX', b: 'BASELINE' };
 const SET_GAP = 64;
 const SKINS = 'Skin';
 const SCHEMES = 'Scheme';
@@ -308,6 +329,79 @@ function paintFrame(node: Frame, tree: Tree, inks: Inks): void {
   node.opacity = tree.o ?? 1;
 }
 
+type Spot = Pick<CanvasNode, 'x' | 'y' | 'width' | 'height' | 'constraints'>;
+const spot = (node: CanvasNode): Spot => ({ x: node.x, y: node.y, width: node.width, height: node.height, constraints: node.constraints });
+// A frame placed by pins that hugs for a moment keeps its middle, so it is put back where it was drawn.
+function back(node: CanvasNode, was: Spot): void {
+  const placed = (node.parent?.layoutMode ?? 'NONE') === 'NONE' || node.layoutPositioning === 'ABSOLUTE';
+  if (placed && moved(spot(node), was) > 0) [node.x, node.y, node.constraints] = [was.x, was.y, was.constraints];
+}
+const moved = (now: Spot, was: Spot) => Math.max(Math.abs(now.x - was.x), Math.abs(now.y - was.y), Math.abs(now.width - was.width), Math.abs(now.height - was.height));
+
+type Run = { report: Built['arranged']; root: CanvasNode; dpr: number };
+
+// The device pixels the edges of a box and of every box in it fall on, from the variant's corner: what a picture shows.
+function pixels(node: CanvasNode, run: Run): string {
+  const [from, at] = [run.root.absoluteBoundingBox, node.absoluteBoundingBox];
+  const edges = [at.x - from.x, at.y - from.y, at.x - from.x + at.width, at.y - from.y + at.height].map((edge) => Math.round(edge * run.dpr));
+  return [edges.join(), ...(node.children ?? []).map((kid) => pixels(kid, run))].join(';');
+}
+
+// Switches auto-layout on, innermost frames first, and keeps it only where the canvas leaves every box on the device
+// pixels it was drawn on: what the page's layout held that the capture does not (a margin, a spacer) moves a box.
+function arrange(node: CanvasNode, tree: Tree, path: string, run: Run): void {
+  const [layers, drawn] = [tree.k, node.children];
+  if (!layers || !drawn) return;
+  if (layers.length !== drawn.length) {
+    run.report.unlike.push(path);
+    return;
+  }
+  layers.forEach((layer, at) => arrange(drawn[at], layer, `${path}/${drawn[at].name}`, run));
+  if (!tree.l) return;
+  const frame = node as Frame;
+  const [mode, gap, padding, justify, align, hugs = ''] = tree.l;
+  const [own, kids, before] = [spot(frame), drawn.map(spot), pixels(frame, run)];
+  let off = 0;
+  // Hugging first; where that takes a box off its pixels, the same layout at the size it was drawn.
+  for (const hug of hugs ? [hugs, ''] : ['']) {
+    frame.layoutMode = mode === 'h' ? 'HORIZONTAL' : 'VERTICAL';
+    frame.primaryAxisSizingMode = frame.counterAxisSizingMode = 'FIXED';
+    frame.resize(own.width, own.height);
+    frame.strokesIncludedInLayout = true;
+    frame.itemSpacing = gap;
+    [frame.paddingTop, frame.paddingRight, frame.paddingBottom, frame.paddingLeft] = typeof padding === 'number' ? [padding, padding, padding, padding] : padding;
+    frame.primaryAxisAlignItems = ALONG[justify] ?? 'MIN';
+    frame.counterAxisAlignItems = ACROSS[align] ?? 'MIN';
+    layers.forEach((layer, at) => {
+      const kid = drawn[at];
+      if (layer.ab) {
+        kid.layoutPositioning = 'ABSOLUTE';
+        [kid.x, kid.y, kid.constraints] = [kids[at].x, kids[at].y, kids[at].constraints];
+      } else {
+        if (layer.z?.[0] === 'f') kid.layoutSizingHorizontal = 'FILL';
+        if (layer.z?.[1] === 'f') kid.layoutSizingVertical = 'FILL';
+      }
+    });
+    if (hug.includes('p')) frame.primaryAxisSizingMode = 'AUTO';
+    if (hug.includes('c')) frame.counterAxisSizingMode = 'AUTO';
+    back(frame, own);
+    off = Math.round(Math.max(moved(spot(frame), own), ...drawn.map((kid, at) => moved(spot(kid), kids[at]))) * 100) / 100;
+    if (pixels(frame, run) === before) {
+      run.report.frames += 1;
+      run.report.off = Math.max(run.report.off, off);
+      return;
+    }
+    frame.layoutMode = 'NONE';
+    frame.resize(own.width, own.height);
+    back(frame, own);
+    drawn.forEach((kid, at) => {
+      if (Math.abs(kid.width - kids[at].width) + Math.abs(kid.height - kids[at].height) > 0.01) (kid as Frame).resize(kids[at].width, kids[at].height);
+      [kid.x, kid.y, kid.constraints] = [kids[at].x, kids[at].y, kids[at].constraints];
+    });
+  }
+  run.report.placed.push(`${path} ${off}`);
+}
+
 export async function buildLibrary(data: LibraryData): Promise<Built> {
   const fonts = await loadFonts(data);
   let page = figma.root.children.find((candidate) => candidate.name === data.page);
@@ -390,7 +484,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
 
   const backdrop = data.sets.find((set) => set.backdrop !== null)?.backdrop ?? null;
   const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
-  const built: Built = { page: page.id, sets: [], texts, unbound: [] };
+  const built: Built = { page: page.id, sets: [], texts, unbound: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   for (const spec of data.sets) {
     const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
@@ -403,11 +497,21 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
         else built.unbound.push(`${spec.name}/${variant.name}`);
         continue;
       }
+      if (variant.arrange) {
+        if (kept) {
+          arrange(kept, variant.tree, `${spec.name}/${variant.name}`, { report: built.arranged, root: kept, dpr: data.dpr ?? 1 });
+          report.push({ name: variant.name, id: kept.id, created: false, width: kept.width, height: kept.height });
+        } else built.arranged.unlike.push(`${spec.name}/${variant.name}`);
+        continue;
+      }
       const component = kept ?? figma.createComponent();
       for (const child of [...component.children]) child.remove();
       component.name = variant.name;
+      // A variant redrawn in place may be an auto-layout from its last run: its boxes are placed first, as drawn.
+      component.layoutMode = 'NONE';
       paintFrame(component, variant.tree, pens);
       for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], `${spec.name}/${variant.name}`);
+      arrange(component, variant.tree, `${spec.name}/${variant.name}`, { report: built.arranged, root: component, dpr: data.dpr ?? 1 });
       if (!kept) fresh.push(component);
       report.push({ name: variant.name, id: component.id, created: !kept, width: component.width, height: component.height });
     }
@@ -421,6 +525,8 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       set.name = spec.name;
       stack.push(set);
     }
+    built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
+    if (spec.variants.every((variant) => variant.arrange)) continue;
     const fill = spec.backdrop !== null ? paint(dark(spec.backdrop)) : null;
     set.fills = fill ? [onSkin ? figma.variables.setBoundVariableForPaint(fill, 'color', onSkin) : fill] : [];
     set.layoutMode = 'HORIZONTAL';
@@ -431,7 +537,6 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     set.counterAxisSizingMode = 'AUTO';
     const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
     set.resize(Math.min(row, SET_WIDTH), set.height);
-    built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
   }
   let top = 0;
   for (const set of stack) {

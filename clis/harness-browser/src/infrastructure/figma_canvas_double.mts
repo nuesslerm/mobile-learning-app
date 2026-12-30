@@ -1,5 +1,7 @@
 // A Figma canvas double for the builder's test: nodes keep what the script sets, text is 0.5 em a character wide plus
-// its letter spacing and one line height tall, and only Inter's and SF Pro's own style names load.
+// its letter spacing and one line height tall, only Inter's and SF Pro's own style names load, and a frame or component
+// switched to auto-layout lays its boxes out in a line whenever a layout value or a size is set (a component set does
+// not: its wrapping is not modelled).
 
 interface DoubleNode {
   id: string;
@@ -23,6 +25,24 @@ interface DoubleNode {
   effects?: unknown;
   explicitVariableModes?: Record<string, string>;
   boundVariables?: Record<string, unknown>;
+  layoutMode: string;
+  itemSpacing: number;
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+  primaryAxisAlignItems: string;
+  counterAxisAlignItems: string;
+  primaryAxisSizingMode: string;
+  counterAxisSizingMode: string;
+  layoutPositioning: string;
+  layoutSizingHorizontal: string;
+  layoutSizingVertical: string;
+  strokesIncludedInLayout: boolean;
+  strokeTopWeight?: number;
+  strokeRightWeight?: number;
+  strokeBottomWeight?: number;
+  strokeLeftWeight?: number;
   absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   appendChild(child: DoubleNode): void;
   remove(): void;
@@ -41,6 +61,61 @@ const MISSING_STYLE: Record<string, string> = { Inter: 'Semibold', 'SF Pro': 'Se
 
 let made = 0;
 
+const LAYOUT = {
+  layoutMode: 'NONE',
+  itemSpacing: 0,
+  paddingTop: 0,
+  paddingRight: 0,
+  paddingBottom: 0,
+  paddingLeft: 0,
+  primaryAxisAlignItems: 'MIN',
+  counterAxisAlignItems: 'MIN',
+  primaryAxisSizingMode: 'FIXED',
+  counterAxisSizingMode: 'FIXED',
+  layoutPositioning: 'AUTO',
+  layoutSizingHorizontal: 'FIXED',
+  layoutSizingVertical: 'FIXED',
+  strokesIncludedInLayout: false,
+};
+
+// Auto-layout as the canvas does it, as far as the builder uses it: boxes in a line with a gap inside the padding, a
+// box that fills taking the room left, a frame that hugs taking its content's size.
+function settle(frame: DoubleNode): void {
+  if (frame.layoutMode === 'NONE' || !['FRAME', 'COMPONENT'].includes(frame.type)) return;
+  const kids = frame.children.filter((kid) => kid.layoutPositioning !== 'ABSOLUTE');
+  if (!kids.length) return;
+  const row = frame.layoutMode === 'HORIZONTAL';
+  const [main, cross, at, over] = row ? (['width', 'height', 'x', 'y'] as const) : (['height', 'width', 'y', 'x'] as const);
+  // A stroke counted in the layout is room its content never has, like padding.
+  const inked = (weight: number | undefined) => (frame.strokesIncludedInLayout ? (weight ?? 0) : 0);
+  const before = { width: frame.paddingLeft + inked(frame.strokeLeftWeight), height: frame.paddingTop + inked(frame.strokeTopWeight) };
+  const pads = { width: before.width + frame.paddingRight + inked(frame.strokeRightWeight), height: before.height + frame.paddingBottom + inked(frame.strokeBottomWeight) };
+  const fills = (kid: DoubleNode, side: 'width' | 'height') => (side === 'width' ? kid.layoutSizingHorizontal : kid.layoutSizingVertical) === 'FILL';
+  const between = frame.primaryAxisAlignItems === 'SPACE_BETWEEN' && kids.length > 1;
+  const gaps = between ? 0 : frame.itemSpacing * (kids.length - 1);
+  const stiff = kids.filter((kid) => !fills(kid, main));
+  const taken = stiff.reduce((sum, kid) => sum + kid[main], 0);
+  if (frame.primaryAxisSizingMode === 'AUTO' && stiff.length === kids.length) {
+    // A frame placed by pins that hugs keeps its middle where it was, as the canvas does.
+    if (frame.parent?.layoutMode === 'NONE') frame[at] += (frame[main] - (taken + gaps + pads[main])) / 2;
+    frame[main] = taken + gaps + pads[main];
+  }
+  if (frame.counterAxisSizingMode === 'AUTO' && kids.every((kid) => !fills(kid, cross))) frame[cross] = Math.max(...kids.map((kid) => kid[cross])) + pads[cross];
+  for (const kid of kids) {
+    if (fills(kid, main)) kid[main] = (frame[main] - pads[main] - taken - gaps) / (kids.length - stiff.length);
+    if (fills(kid, cross)) kid[cross] = frame[cross] - pads[cross];
+    if (fills(kid, main) || fills(kid, cross)) settle(kid);
+  }
+  const spare = frame[main] - pads[main] - gaps - kids.reduce((sum, kid) => sum + kid[main], 0);
+  const lead = (free: number, how: string) => (how === 'CENTER' ? free / 2 : how === 'MAX' ? free : 0);
+  let cursor = before[main] + (between ? 0 : lead(spare, frame.primaryAxisAlignItems));
+  for (const kid of kids) {
+    kid[at] = cursor;
+    kid[over] = before[cross] + lead(frame[cross] - pads[cross] - kid[cross], frame.counterAxisAlignItems);
+    cursor += kid[main] + (between ? spare / (kids.length - 1) : frame.itemSpacing);
+  }
+}
+
 function node(type: string): DoubleNode {
   made += 1;
   const self: DoubleNode = {
@@ -54,6 +129,7 @@ function node(type: string): DoubleNode {
     children: [],
     parent: null,
     visible: true,
+    ...LAYOUT,
     get absoluteBoundingBox() {
       const from = self.parent && self.parent.type !== 'PAGE' ? self.parent.absoluteBoundingBox : { x: 0, y: 0 };
       return { x: from.x + self.x, y: from.y + self.y, width: self.width, height: self.height };
@@ -70,6 +146,7 @@ function node(type: string): DoubleNode {
     resize(width, height) {
       self.width = width;
       self.height = height;
+      relaid();
     },
     rescale(scale) {
       // Figma lays auto-width text out again at its new size, in a narrower cut of the system font.
@@ -99,6 +176,26 @@ function node(type: string): DoubleNode {
       self.boundVariables = { ...self.boundVariables, [field]: { type: 'VARIABLE_ALIAS', id: variable.id } };
     },
   };
+  // A layout value shows among the node's own once the script has set it.
+  const laid: Record<string, unknown> = { ...LAYOUT };
+  const relaid = () => {
+    for (let frame: DoubleNode | null = self; frame; frame = frame.parent) settle(frame);
+  };
+  const held = (key: string, shown: boolean) =>
+    Object.defineProperty(self, key, {
+      configurable: true,
+      enumerable: shown,
+      get: () => laid[key],
+      set: (value: unknown) => {
+        if (value === 'FILL' && (self.parent?.layoutMode ?? 'NONE') === 'NONE') throw new Error('a box fills only inside an auto-layout frame');
+        // The canvas makes a frame hug along its line when auto-layout is first switched on.
+        if (key === 'layoutMode' && laid.layoutMode === 'NONE' && value !== 'NONE') laid.primaryAxisSizingMode = 'AUTO';
+        laid[key] = value;
+        if (!shown) held(key, true);
+        relaid();
+      },
+    });
+  for (const key of Object.keys(LAYOUT)) held(key, false);
   return self;
 }
 
