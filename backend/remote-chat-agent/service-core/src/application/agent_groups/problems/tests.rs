@@ -44,6 +44,7 @@ impl Generation for Script {
             .await
             .unwrap();
         let seconds = match model {
+            "reverse" if task.sources.last().is_some_and(|s| s.id == "older") => 9,
             "late" => 10,
             "early" => 4,
             "stalled" | "also-stalled" => 60,
@@ -459,7 +460,19 @@ async fn given_a_reader_fork_when_mobile_chat_continues_then_reconnect_preserves
     assert_eq!(restored.messages[1].text, optimized.text);
     assert_eq!(restored.messages[4].text, "Trace the count");
     assert!(restored.title.contains("Fork from Q1"));
-    assert_eq!(chat.summaries().len(), 4);
+    let levels = |question: &str| {
+        owner
+            .lock()
+            .answers
+            .iter()
+            .filter(|a| a.question == question && a.status == "complete")
+            .map(|a| a.level)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(levels("count"), [1, 2]);
+    assert_eq!(levels("trace"), [1, 2]);
+    assert_eq!(levels("sibling"), [0, 1, 2]);
+    assert_eq!(chat.summaries().len(), 8);
     chat.select(key).unwrap();
     assert_eq!(owner.lock().selected.as_deref(), Some("trace"));
     assert_eq!(
@@ -484,4 +497,92 @@ async fn given_a_reader_fork_when_mobile_chat_continues_then_reconnect_preserves
     .unwrap();
     assert!(chat.summaries().is_empty());
     assert!(chat.thread(key).unwrap().is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_two_queued_corrections_when_the_first_receipt_is_lost_and_the_newer_finishes_first_then_q2_and_the_new_selection_survive(
+) {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "reverse", None),
+        "/work".into(),
+    )
+    .unwrap();
+    let first = owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+    owner
+        .capture(input("q2", Some("root"), Mode::Continue))
+        .unwrap();
+    settle(&owner).await;
+    owner.capture(input("elsewhere", None, Mode::New)).unwrap();
+    settle(&owner).await;
+
+    let original = owner.capture(photo("older", Some("root"), "BAUG")).unwrap();
+    assert_eq!(
+        owner.capture(photo("older", Some("root"), "BAUG")).unwrap(),
+        original
+    );
+    owner.capture(photo("newer", Some("root"), "BwgJ")).unwrap();
+    waits::pace_async("fast revision settles first", Duration::from_secs(2)).await;
+    {
+        let library = owner.lock();
+        assert_eq!(
+            library
+                .answers
+                .iter()
+                .find(|a| a.id == "older")
+                .unwrap()
+                .status,
+            "working"
+        );
+        assert_eq!(
+            library
+                .answers
+                .iter()
+                .find(|a| a.id == "newer")
+                .unwrap()
+                .status,
+            "complete"
+        );
+    }
+    settle(&owner).await;
+    {
+        let library = owner.lock();
+        assert_eq!(library.selected.as_deref(), Some("elsewhere"));
+        assert_eq!(
+            library.tip(first["thread"].as_str().unwrap()).unwrap().id,
+            "q2"
+        );
+        for level in 0..=2 {
+            let answer = library
+                .answers
+                .iter()
+                .rev()
+                .find(|a| a.question == "root" && a.level == level && a.status == "complete")
+                .unwrap();
+            assert_eq!(
+                answer
+                    .sources
+                    .iter()
+                    .map(|s| s.id.as_str())
+                    .collect::<Vec<_>>(),
+                ["root", "older", "newer"]
+            );
+        }
+    }
+    let fork = owner
+        .capture(input("fork", Some("root"), Mode::Continue))
+        .unwrap();
+    assert_ne!(fork["thread"], first["thread"]);
+    settle(&owner).await;
+    assert_eq!(
+        owner
+            .lock()
+            .tip(first["thread"].as_str().unwrap())
+            .unwrap()
+            .id,
+        "q2"
+    );
 }

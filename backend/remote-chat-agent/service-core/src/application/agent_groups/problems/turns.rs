@@ -162,7 +162,7 @@ impl Problems {
             library.selected = Some(entry.id.clone());
         }
         let mut work = vec![entry.clone()];
-        let extra = entry.sources.last().is_some_and(|s| s.kind == "image")
+        let extra = entry.sources.iter().any(|s| s.kind == "image")
             || entry
                 .sources
                 .last()
