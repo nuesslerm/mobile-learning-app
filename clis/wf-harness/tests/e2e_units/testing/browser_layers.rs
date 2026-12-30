@@ -98,3 +98,26 @@ fn given_components_marked_at_their_root_when_layers_are_read_then_each_drawn_ro
     assert_eq!((&children[0]["components"], &children[0]["y"], &children[0]["width"], &children[0]["height"]), (&json!(["Row", "Button"]), &json!(0), &json!(200), &json!(40)));
     assert_eq!((&children[1]["components"], &children[1]["y"]), (&Value::Null, &json!(40)), "an unmarked box names none");
 }
+
+const PLACED_PAGE: &str = r#"<!doctype html><title>placed</title><body style="margin:0">
+<div data-testid="screen" style="position:relative;width:200px;height:100px">
+<div style="position:absolute;left:20px;right:20px;bottom:10px;height:30px;background:rgb(28,28,30)"></div>
+<div style="position:absolute;top:0;left:90px;width:20px;height:20px;background:rgb(1,2,3)"></div>
+<div style="height:20px;background:rgb(4,5,6)"></div>
+</div>"#;
+
+#[test]
+fn given_boxes_placed_out_of_flow_when_layers_are_read_then_each_names_the_edges_its_style_holds() {
+    // Given a bar placed by its left, right and bottom edges, a badge placed by its top and left, and a box in flow.
+    let s = browser_session("wf-browser-layers-placed-", &serve_page(PLACED_PAGE));
+    s.open("placed", json!({}));
+    s.result(&["open-link", &s.base, "--device", "placed"]);
+
+    // When the screen's layers are read.
+    let read = s.result(&["layers", "--id", "screen", "--device", "placed"]);
+
+    // Then each placed box names its held edges, top first then clockwise, and the box in flow names none.
+    let children = read["root"]["children"].as_array().unwrap();
+    let held: Vec<&Value> = children.iter().map(|c| &c["held"]).collect();
+    assert_eq!(held, [&json!("rbl"), &json!("tl"), &Value::Null], "{read}");
+}

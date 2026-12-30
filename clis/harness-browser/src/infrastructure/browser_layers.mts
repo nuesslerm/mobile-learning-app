@@ -46,6 +46,7 @@ interface Layer extends Box {
   backdropFilter?: string;
   clip?: boolean;
   absolute?: boolean;
+  held?: string;
   grow?: number;
   alignSelf?: string;
   layout?: FlexLayout;
@@ -125,8 +126,14 @@ export function readLayers(spec: LayersSpec): LayersRead {
     if (blur && blur !== 'none') out.backdropFilter = blur;
     if (clips(cs.overflowX) || clips(cs.overflowY)) out.clip = true;
   };
-  const layout = (cs: CSSStyleDeclaration, out: Layer) => {
-    if (cs.position === 'absolute' || cs.position === 'fixed') out.absolute = true;
+  const layout = (el: Element, cs: CSSStyleDeclaration, out: Layer) => {
+    if (cs.position === 'absolute' || cs.position === 'fixed') {
+      out.absolute = true;
+      // The computed map keeps `auto` where the style names no edge; getComputedStyle answers a length either way.
+      const placed = el.computedStyleMap();
+      const held = ['top', 'right', 'bottom', 'left'].filter((edge) => String(placed.get(edge)) !== 'auto');
+      if (held.length) out.held = held.map((edge) => edge[0]).join('');
+    }
     if (Number(cs.flexGrow) > 0) out.grow = Number(cs.flexGrow);
     if (cs.alignSelf !== 'auto') out.alignSelf = cs.alignSelf;
     if (!cs.display.includes('flex')) return;
@@ -230,7 +237,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
       return { ...out, type: 'svg', svg: svgMarkup(el) };
     }
     paint(cs, out);
-    layout(cs, out);
+    layout(el, cs, out);
     if (el instanceof HTMLImageElement) {
       count += 1;
       return { ...out, type: 'image', src: el.currentSrc || el.src };

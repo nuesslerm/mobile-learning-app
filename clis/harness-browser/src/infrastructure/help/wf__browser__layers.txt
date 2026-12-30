@@ -16,6 +16,7 @@ width, height} and, where they apply:
   opacity, shadow (CSS box-shadow), backdropFilter (CSS), backgroundImage (CSS), clip (it hides what overflows)
   layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
   absolute, grow, alignSelf   how the element sits in its parent
+  held                        the edges an absolute element's style names, top first: "rbl"
   characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing}, align, decoration, truncated,
             placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
             either of those, whose box is the field's own and not the drawn text's)

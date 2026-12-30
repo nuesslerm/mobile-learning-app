@@ -6,7 +6,7 @@
       "collection-hero.default": "b629de1f5fbe2f70",
       "collection-hero.with-progress": "a542ef7eaef2c6ae",
       "compact-header.back-with-actions": "b58a8c38e9a4733b",
-      "compact-header.title": "f192ce6895c6f43c",
+      "compact-header.title": "d37a1b95b573f72b",
       "compact-icon-button.default": "a60a5668b5eb615d",
       "compact-icon-button.disabled": "34394acb6c5cdf8c",
       "compact-icon-button.emphasis": "e0a5ad5601e7e156",
@@ -14,7 +14,7 @@
       "dense-action-row.comfortable": "92211f0f86691a4b",
       "dense-action-row.compact": "5eab4a6c386565dd",
       "dense-action-row.problem": "ccecff2b00a3e531",
-      "floating-bar.default": "73977fe99bb3218d",
+      "floating-bar.default": "ce84cb527cc2ba2b",
       "floating-surface.overlay": "4ffe2a94e6374ef2",
       "floating-surface.regular": "0a11b40871fd4e07",
       "floating-surface.subtle": "106dd388d83f6810",
@@ -27,15 +27,15 @@
       "search-pill.empty": "2de566ea8a1d8935",
       "search-pill.filled": "41ed6c4b99cb40a3",
       "search-pill.with-cancel": "d756d481d2c31aab",
-      "tab-dock.five-tabs": "d1a0125b9d1e7393",
-      "tab-dock.three-tabs": "71e842fdabd72453"
+      "tab-dock.five-tabs": "c036a8ae7b7a1195",
+      "tab-dock.three-tabs": "0897fa1bdb07ce63"
     },
     "orca": {
       "collection-hero.compact": "b5729a2903f1cb75",
       "collection-hero.default": "e7b483c4f40ef060",
       "collection-hero.with-progress": "7b254349d001e96f",
       "compact-header.back-with-actions": "21517c4a9733d8e2",
-      "compact-header.title": "559b7119b5575715",
+      "compact-header.title": "35802e20d1f88c7f",
       "compact-icon-button.default": "f566a1185debdf2e",
       "compact-icon-button.disabled": "7fe3e0634c7468c7",
       "compact-icon-button.emphasis": "150b2c296780c498",
@@ -43,7 +43,7 @@
       "dense-action-row.comfortable": "ab277fd591ccfa11",
       "dense-action-row.compact": "65e99ec6d5382a2f",
       "dense-action-row.problem": "cff49e5f09faecc0",
-      "floating-bar.default": "fc8efc59805072bd",
+      "floating-bar.default": "374a55578244d389",
       "floating-surface.overlay": "df7cba140472078b",
       "floating-surface.regular": "c96db2ec35992d91",
       "floating-surface.subtle": "19408eb08f53856e",
@@ -56,15 +56,15 @@
       "search-pill.empty": "6d201856cea10ffb",
       "search-pill.filled": "c3b5b7da6f1533c8",
       "search-pill.with-cancel": "ff94c3c28f791b2d",
-      "tab-dock.five-tabs": "f1b2568db698d06b",
-      "tab-dock.three-tabs": "f18e29a2c1c87782"
+      "tab-dock.five-tabs": "b3484960c1a2663e",
+      "tab-dock.three-tabs": "fca84ed4fccf60ab"
     },
     "rn": {
       "collection-hero.compact": "8296e4db06185eac",
       "collection-hero.default": "cc2fdb08d38e49ad",
       "collection-hero.with-progress": "ead59db4cd681fb4",
       "compact-header.back-with-actions": "79d4dbc10ff47e87",
-      "compact-header.title": "2c249e17057f8658",
+      "compact-header.title": "c1d7e654b15bcf97",
       "compact-icon-button.default": "fb6ac09e6edecd3f",
       "compact-icon-button.disabled": "2d60f58fa017e8b5",
       "compact-icon-button.emphasis": "f130ebe072850616",
@@ -72,7 +72,7 @@
       "dense-action-row.comfortable": "af63f814fcd6fc56",
       "dense-action-row.compact": "30525e52020a29a7",
       "dense-action-row.problem": "52df998eb26c683e",
-      "floating-bar.default": "d2f37643afdbdd94",
+      "floating-bar.default": "37bb127b58839fd0",
       "floating-surface.overlay": "a0dbaabcb48fb5c0",
       "floating-surface.regular": "d1b38bc1e0bdd70d",
       "floating-surface.subtle": "74554fad1f2b66c9",
@@ -85,15 +85,15 @@
       "search-pill.empty": "8751895d6f64ef82",
       "search-pill.filled": "840d747a5ea8b2c1",
       "search-pill.with-cancel": "7870d921696a080e",
-      "tab-dock.five-tabs": "21ce86c0b59a17f9",
-      "tab-dock.three-tabs": "4695c1940af7e489"
+      "tab-dock.five-tabs": "ee395842d6f8832e",
+      "tab-dock.three-tabs": "2c7c009fb240f1cd"
     },
     "shadcn": {
       "collection-hero.compact": "3c01afe35971f33f",
       "collection-hero.default": "1ae685aff958746a",
       "collection-hero.with-progress": "b319c721b6947170",
       "compact-header.back-with-actions": "25ee4336440f6a7a",
-      "compact-header.title": "42e4e17635a9a7eb",
+      "compact-header.title": "fdd850aa1e456d83",
       "compact-icon-button.default": "2fec40b97bde6472",
       "compact-icon-button.disabled": "e01e610f32b00664",
       "compact-icon-button.emphasis": "564e7fa82017faa2",
@@ -101,7 +101,7 @@
       "dense-action-row.comfortable": "ebf5cd613cc95549",
       "dense-action-row.compact": "f5575e45cb0974b8",
       "dense-action-row.problem": "fa0d27ad198e1e35",
-      "floating-bar.default": "88f223c0cbdd63e0",
+      "floating-bar.default": "2ae75120458d1e64",
       "floating-surface.overlay": "29ef138d2d878898",
       "floating-surface.regular": "f6e45e7944b95375",
       "floating-surface.subtle": "2f300d1ada8a78b6",
@@ -114,8 +114,8 @@
       "search-pill.empty": "859a4bff40d07bb0",
       "search-pill.filled": "2cbff50c6ff983f5",
       "search-pill.with-cancel": "1c2a94e48831a283",
-      "tab-dock.five-tabs": "c6f759401abced3d",
-      "tab-dock.three-tabs": "75496af6a75ff19e"
+      "tab-dock.five-tabs": "56278e0ae5f766da",
+      "tab-dock.three-tabs": "a1fba4eb3bbdbad4"
     }
   }
 }

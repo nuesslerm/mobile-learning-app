@@ -172,6 +172,8 @@ pub fn run(args: &[String]) -> Option<i32> {
         "stale" => ("figma stale", stale(&parse_spec(rest, &STALE_SPEC)?), "redraw the stale and new states in Figma (wf figma script), then record them with --write"),
         "sheet" => ("figma sheet", super::figma_fidelity::sheet(&parse_spec(rest, &super::figma_fidelity::SHEET_SPEC)?), "run the script through use_figma and save its answer, screenshot the node it names as `sheet` at its full size, then wf figma fidelity"),
         "fidelity" => ("figma fidelity", super::figma_fidelity::fidelity(&parse_spec(rest, &super::figma_fidelity::FIDELITY_SPEC)?), "look at a failed state's two crops (--out) before changing the builder"),
+        "screen" => ("figma screen", super::figma_screen::screen(&parse_spec(rest, &super::figma_screen::SCREEN_SPEC)?), "run the script through use_figma and save its answer as it is, then wf figma layout once per skin"),
+        "layout" => ("figma layout", super::figma_screen::layout(&parse_spec(rest, &super::figma_screen::LAYOUT_SPEC)?), "a defect inside an instance is the library's: fix the capture or the builder and redraw; one between instances is the screen's"),
         _ => return None,
     };
     Some(match outcome {

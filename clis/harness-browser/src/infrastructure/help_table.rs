@@ -13,6 +13,8 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("figma", true, include_str!("help/wf__figma.txt")),
     ("figma coverage", false, include_str!("help/wf__figma__coverage.txt")),
     ("figma fidelity", false, include_str!("help/wf__figma__fidelity.txt")),
+    ("figma layout", false, include_str!("help/wf__figma__layout.txt")),
+    ("figma screen", false, include_str!("help/wf__figma__screen.txt")),
     ("figma script", false, include_str!("help/wf__figma__script.txt")),
     ("figma sheet", false, include_str!("help/wf__figma__sheet.txt")),
     ("figma stale", false, include_str!("help/wf__figma__stale.txt")),

@@ -29,7 +29,7 @@ pub(super) fn sheet(p: &Parsed) -> Result<Value, Failure> {
     Ok(json!({ "script": out, "chars": text.chars().count(), "states": all.len(), "skin": skin, "page": page, "sheet": SHEET_PAGE, "scale": scale }))
 }
 
-fn picture(path: &Path, next: &'static str) -> Result<Image, Failure> {
+pub(super) fn picture(path: &Path, next: &'static str) -> Result<Image, Failure> {
     let bytes = std::fs::read(path).map_err(|e| failed(format!("cannot read {}: {e}", path.display()), next))?;
     golden::decode(&bytes).map_err(|e| failed(format!("{} is not a PNG: {e}", path.display()), next))
 }
@@ -100,7 +100,7 @@ fn blocked(image: &Image, blocks: &[Block]) -> Image {
 }
 
 /// How many pixels differ between two pictures, and the canvas they were compared on.
-fn differing(figma: &Image, web: &Image) -> (usize, usize, usize) {
+pub(super) fn differing(figma: &Image, web: &Image) -> (usize, usize, usize) {
     let (mask, width, height) = golden::compare(figma, web, &Tolerance::default());
     (mask.iter().filter(|differs| **differs).count(), width, height)
 }

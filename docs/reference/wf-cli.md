@@ -694,6 +694,7 @@ width, height} and, where they apply:
   opacity, shadow (CSS box-shadow), backdropFilter (CSS), backgroundImage (CSS), clip (it hides what overflows)
   layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
   absolute, grow, alignSelf   how the element sits in its parent
+  held                        the edges an absolute element's style names, top first: "rbl"
   characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing}, align, decoration, truncated,
             placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
             either of those, whose box is the field's own and not the drawn text's)
@@ -1038,6 +1039,10 @@ Commands:
                          writes the script that lays one skin's drawn states out for a single screenshot
   fidelity --layers <dir> --sheet <png> --boxes <file>
                          how many pixels each drawn state differs from its web render, against the threshold
+  screen --name <text> --out <file>
+                         writes the script that reads a screen drawn from library instances, one frame per skin
+  layout --screens <file> --skin <id> --layers <dir> --real <file>
+                         judges one skin's frame of that screen: layout defects, and each box against the real screen
 ```
 
 </details>
@@ -1114,6 +1119,94 @@ the changed share with text as blocks, which the threshold judges; `glyphs` is t
 the record only: a font with optical sizes (SF Pro) draws the sheet's enlarged text in its display cut, so it reads
 higher than the library looks at its own size. `texts` counts the capture's texts. failed and missing list
 <item>.<state>; a state is missing when it has no screen shot or no tile on the sheet.
+```
+
+</details>
+
+### `wf figma layout`
+
+Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box against the same component of the real screen. It exits 1 when the screen does not pass.
+
+Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--figma-shot <png> --real-shot <png>]`
+
+Examples:
+
+```sh
+wf figma layout --screens .context/tmp/figma/screen/answer.json --skin orca --layers .context/tmp/shots/orca-dark --real .context/tmp/screens/problem-list.orca.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>]
+                       [--figma-shot <png> --real-shot <png>]
+
+Judges one skin's frame of a screen drawn in Figma from library instances, from its geometry alone: nobody looks at
+it. It exits 1 when the screen does not pass.
+
+  --screens     what the script of `wf figma screen` answered, saved as it is
+  --skin        the skin to judge: the frame whose instances all resolve to it
+  --layers      that skin's captures: a directory of <item>.<state>.json, each written by `wf browser layers --id
+                ShowcaseSpecimen --out`. They say what each instance was drawn from: which layer is the component,
+                which are tap targets, and which neighbours stood apart
+  --real        the layers of the real screen in that skin (`wf browser layers --id <the screen's test id> --out`)
+  --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
+                frame is judged without that comparison
+  --figma-shot, --real-shot
+                the frame's screenshot and the real screen's, at the same size: how many pixels differ is reported as
+                a number and judges nothing
+
+Result: {screen, skin, base, skins, instances, layers, overflow, overlap, clippedText, textPastParent, smallTargets,
+order, shape, boxes, worst, missing, unmatched, pixels, limits: {box, tap}, pass}. A defect is a row in one of these:
+  overflow      {layer, by: [across, down]}: it stands past the screen's edges, other than the way an ancestor scrolls
+  overlap       {a, b, by} between neighbours the author placed in one flow, or {in, a, b, by} inside an instance
+                between neighbours that stood apart in its capture
+  clippedText   {in, text, by}: a text past its parent's sides by more than a point that is not so in the base
+                (textPastParent lists every such text of this frame, the base's too, and judges nothing)
+  smallTargets  {in, target, size}: a button, tab, link, checkbox, switch or menu item under `limits.tap` points
+  order         {at, here, base}: the first place where the instances' order differs from the base's
+  shape         an instance whose layers no longer match its capture, or whose state has none: redraw the library
+  missing       an instance whose component the real screen does not have at that place
+boxes holds {component, figma, app, off} for each instance: the box of its component layer, the box of the same
+component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`
+is the largest `off`. `unmatched` counts, by component, what the real screen has beyond the frame (rows further down a
+list). pass: no defect row, one skin in the frame, and worst within `limits.box` points.
+```
+
+</details>
+
+### `wf figma screen`
+
+Writes the Figma script that reads a screen drawn from library instances, one frame per skin, for `wf figma layout` to judge. The script changes nothing.
+
+Usage: `wf figma screen --name <text> --out <file> [--page <name>]`
+
+Examples:
+
+```sh
+wf figma screen --name "Problem list" --out .context/tmp/figma/screen/read.js
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma screen --name <text> --out <file> [--page <name>]
+
+Writes the Figma Plugin API script that reads a screen drawn from library instances: every frame of the page whose name
+starts with <text>, one per skin. The script reads and changes nothing.
+
+  --name  how the screen's frames start, e.g. "Problem list" for "Problem list / orca"
+  --out   the file the script goes to
+  --page  the Figma page the screens are on (default: Exploration)
+
+Result: {script, chars, page, name}. An agent runs the script through the Figma connector's use_figma and saves the
+answer as it is: {page, screens: [{name, id, skins, size: [width, height], layers}]}. `skins` lists the Skin its
+instances resolve to, one when the frame is drawn in one skin. `layers` holds the visible frames, instances and texts
+in reading order, each [parent's place in the list or -1, kind, name, x, y, width, height, more], boxes from the
+frame's corner. Kind `i` is an instance the screen's author placed, with more = [component set, State, Skin, flags];
+`f` is a frame, with more = flags when it has any; `t` is a text, with more = its first 24 characters. Flags: `c` it
+hides what overflows, `v` and `h` it scrolls that way, `a` it is placed out of its parent's flow. `wf figma layout`
+judges that answer. The script is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>

@@ -143,7 +143,7 @@ const STYLES: Record<number, string[]> = {
 const TRACKING: Record<string, [number, number][]> = {
   'SF Pro': [[6, 82], [9, 38], [10, 24], [11, 12], [12, 0], [13, -12], [14, -22], [15, -32], [16, -40], [17, -52], [20, -46], [22, -24], [24, 6], [28, 28], [32, 26], [36, 21], [50, 14], [64, 7], [80, 0]],
 };
-const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH' };
+const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH', x: 'SCALE' };
 const SET_GAP = 64;
 const SET_WIDTH = 1248;
 

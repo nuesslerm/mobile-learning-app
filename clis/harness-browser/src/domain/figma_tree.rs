@@ -74,11 +74,25 @@ fn pin(near: f64, far: f64, stretches: bool) -> char {
     }
 }
 
-/// What a child's pins are read against: the parent's edges, its padding `[top, right, bottom, left]` and whether it is a flex row.
+/// The pin of a box placed out of flow, from the edges its style names (`held`): its room alone cannot tell a bar held by
+/// both sides from a centred one. Nothing when it is in flow or names neither edge of the axis.
+fn held(layer: &Value, kind: &str, near: char, far: char) -> Option<char> {
+    let edges = layer["held"].as_str().filter(|_| kind == "frame")?;
+    match (edges.contains(near), edges.contains(far)) {
+        (true, true) => Some('s'),
+        (true, false) => Some('l'),
+        (false, true) => Some('r'),
+        (false, false) => None,
+    }
+}
+
+/// What a child's pins are read against: the parent's edges, its padding `[top, right, bottom, left]`, whether it is a
+/// flex row, and whether more than one of its boxes grows along it (`shared`).
 struct Around {
     edges: [f64; 4],
     padding: [f64; 4],
     row: bool,
+    shared: bool,
 }
 
 struct Packer<'a> {
@@ -104,18 +118,20 @@ impl Packer<'_> {
         let kind = layer["type"].as_str().unwrap_or("frame");
         let mut out = Map::new();
         out.insert("b".into(), json!([short(left), short(top), short(right - left), short(bottom - top)]));
-        if let Some(Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row }) = parent {
+        if let Some(Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row, shared }) = parent {
             let grows = kind == "frame" && layer["grow"].as_f64().unwrap_or_default() > 0.0;
             let fills = |near: f64, far: f64, pad_near: f64, pad_far: f64| kind == "frame" && (near - pad_near).abs() < 1.0 && (far - pad_far).abs() < 1.0;
             let (near_x, far_x, near_y, far_y) = (left - pl, pr - right, top - pt, pb - bottom);
+            // Boxes that share their parent's growth scale with it: stretched, each would lie over its neighbours.
+            let scales = |along: bool| (grows && along && *shared).then_some('x');
             // A text is drawn at its own width inside the element's box, so its alignment says which edge it keeps.
             let across = match (kind, layer["align"].as_str()) {
                 ("text", Some("center")) => 'c',
                 ("text", Some("right" | "end")) => 'r',
                 ("text", _) => 'l',
-                _ => pin(near_x, far_x, fills(near_x, far_x, *pad_left, *pad_right) || (grows && *row)),
+                _ => held(layer, kind, 'l', 'r').or(scales(*row)).unwrap_or_else(|| pin(near_x, far_x, fills(near_x, far_x, *pad_left, *pad_right) || (grows && *row))),
             };
-            let down = pin(near_y, far_y, fills(near_y, far_y, *pad_top, *pad_bottom) || (grows && !*row));
+            let down = held(layer, kind, 't', 'b').or(scales(!*row)).unwrap_or_else(|| pin(near_y, far_y, fills(near_y, far_y, *pad_top, *pad_bottom) || (grows && !*row)));
             if (across, down) != ('l', 'l') {
                 out.insert("p".into(), json!(format!("{across}{down}")));
             }
@@ -176,6 +192,7 @@ impl Packer<'_> {
             edges: [left, top, right, bottom],
             padding: [0, 1, 2, 3].map(|side| padding.get(side).copied().unwrap_or_default()),
             row: layer["layout"]["direction"].as_str().is_some_and(|d| d.starts_with("row")),
+            shared: layer["children"].as_array().is_some_and(|all| all.iter().filter(|c| c["type"] == "frame" && c["grow"].as_f64().unwrap_or_default() > 0.0).count() > 1),
         };
         if let Some(children) = layer["children"].as_array().filter(|c| !c.is_empty()) {
             out.insert("k".into(), Value::Array(children.iter().map(|c| self.pack(c, Some(&around))).collect()));
@@ -330,6 +347,37 @@ mod tests {
         // Then only the field's text carries the mark
         let texts = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&texts[0]["bx"], &texts[1]["bx"]), (&json!(1), &Value::Null));
+    }
+
+    #[test]
+    fn given_a_box_placed_out_of_flow_when_packed_then_it_holds_the_edges_its_style_names() {
+        // Given a bar with equal room either side, placed by its left, right and bottom edges, and a badge placed by none
+        let placed = |name: &str, held: Option<&str>| {
+            let mut layer = json!({ "type": "frame", "name": name, "x": 21, "y": 12, "width": 328, "height": 64, "absolute": true });
+            if let Some(edges) = held {
+                layer["held"] = json!(edges);
+            }
+            layer
+        };
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 370, "height": 88, "children": [placed("Bar", Some("rbl")), placed("Badge", None)] });
+        // When the tree is packed
+        let batch = &batches(&[state("tab-dock", "five-tabs", root)], "orca", 45_000).unwrap()[0];
+        // Then the bar stretches between its sides and keeps the bottom, and the badge is read from its room as before
+        let boxes = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
+        assert_eq!((&boxes[0]["p"], &boxes[1]["p"]), (&json!("sr"), &json!("cc")));
+    }
+
+    #[test]
+    fn given_cells_that_share_a_row_when_packed_then_each_scales_with_the_row_and_a_lone_one_stretches() {
+        // Given a bar whose three cells each grow along its row, and a bar with one growing cell
+        let cell = |x: f64, width: f64| json!({ "type": "frame", "name": "Cell", "x": x, "y": 0, "width": width, "height": 52, "grow": 1 });
+        let bar = |cells: Vec<Value>| json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 300, "height": 52, "layout": { "direction": "row", "padding": [0, 0, 0, 0] }, "children": cells });
+        // When both are packed
+        let states = [state("tab-dock", "three-tabs", bar(vec![cell(0.0, 100.0), cell(100.0, 100.0), cell(200.0, 100.0)])), state("tab-dock", "one-tab", bar(vec![cell(0.0, 300.0)]))];
+        let batch = &batches(&states, "orca", 45_000).unwrap()[0];
+        // Then the shared cells scale, since stretching would lay each over its neighbours, and the lone cell stretches
+        let pins = |variant: usize| -> Vec<Value> { batch.data["sets"][0]["variants"][variant]["tree"]["k"].as_array().unwrap().iter().map(|cell| cell["p"].clone()).collect() };
+        assert_eq!((pins(0), pins(1)), (vec![json!("xs"), json!("xs"), json!("xs")], vec![json!("ss")]));
     }
 
     #[test]

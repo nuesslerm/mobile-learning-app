@@ -1,0 +1,17 @@
+Usage: wf figma screen --name <text> --out <file> [--page <name>]
+
+Writes the Figma Plugin API script that reads a screen drawn from library instances: every frame of the page whose name
+starts with <text>, one per skin. The script reads and changes nothing.
+
+  --name  how the screen's frames start, e.g. "Problem list" for "Problem list / orca"
+  --out   the file the script goes to
+  --page  the Figma page the screens are on (default: Exploration)
+
+Result: {script, chars, page, name}. An agent runs the script through the Figma connector's use_figma and saves the
+answer as it is: {page, screens: [{name, id, skins, size: [width, height], layers}]}. `skins` lists the Skin its
+instances resolve to, one when the frame is drawn in one skin. `layers` holds the visible frames, instances and texts
+in reading order, each [parent's place in the list or -1, kind, name, x, y, width, height, more], boxes from the
+frame's corner. Kind `i` is an instance the screen's author placed, with more = [component set, State, Skin, flags];
+`f` is a frame, with more = flags when it has any; `t` is a text, with more = its first 24 characters. Flags: `c` it
+hides what overflows, `v` and `h` it scrolls that way, `a` it is placed out of its parent's flow. `wf figma layout`
+judges that answer. The script is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.

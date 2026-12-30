@@ -27,6 +27,7 @@ interface DoubleNode {
   createInstance(): DoubleNode;
   detachInstance(): DoubleNode;
   findAll(wanted: (node: DoubleNode) => boolean): DoubleNode[];
+  getMainComponentAsync?(): Promise<DoubleNode>;
 }
 
 // The spelling of semibold each family lacks, so the builder has to find the one it has.
@@ -74,7 +75,9 @@ function node(type: string): DoubleNode {
       }
     },
     createInstance() {
-      return copy(self, 'INSTANCE');
+      const made = copy(self, 'INSTANCE');
+      made.getMainComponentAsync = async () => self;
+      return made;
     },
     detachInstance() {
       self.type = 'FRAME';
@@ -90,7 +93,7 @@ function node(type: string): DoubleNode {
 // A copy with plain sizes, the way an instance stands apart from the component it shows.
 function copy(from: DoubleNode, type: string): DoubleNode {
   const made = node(type);
-  [made.name, made.x, made.y, made.fills, made.textAutoResize] = [from.name, from.x, from.y, from.fills, from.textAutoResize];
+  [made.name, made.x, made.y, made.fills, made.textAutoResize, made.visible] = [from.name, from.x, from.y, from.fills, from.textAutoResize, from.visible];
   made.resize(from.width, from.height);
   for (const child of from.children) made.appendChild(copy(child, child.type));
   return made;
@@ -108,7 +111,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, getMainComponentAsync: _main, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
