@@ -21,6 +21,7 @@ it.each([
   const session = await app.render('/reader');
   expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Tap +');
   await session.tap('ReaderStart');
+  await session.tap('ReaderDemo');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
   expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
@@ -34,6 +35,7 @@ it.each([
 it('Given two improvements, When switching between them, Then the answer stays at 1/1 and Focus survives the original', async () => {
   const session = await full.render('/reader');
   await session.tap('ReaderStart');
+  await session.tap('ReaderDemo');
   await session.tap('ReaderHistory');
   await screen.findByTestId('ReaderApproach-parents');
   await session.tap('ReaderApproach-parents');
@@ -60,6 +62,7 @@ it('Given two improvements, When switching between them, Then the answer stays a
 it('Given two follow-ups, When reading out of order, Then alternatives share read status and the original sequence stays intact', async () => {
   const app = await isolated.render('/reader');
   await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
   await screen.findByTestId('ReaderCode-find');
   async function send(id: string) {
     if (id === 'ReaderBranch') {
@@ -67,6 +70,7 @@ it('Given two follow-ups, When reading out of order, Then alternatives share rea
       await app.tap('ReaderAdd');
       await app.tap('ReaderMode-fork');
       await app.tap(id);
+      expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open new answer, 1 unread');
       await app.tap('ReaderToggle');
     } else {
       await app.tap('ReaderSources');
@@ -92,14 +96,18 @@ it('Given two follow-ups, When reading out of order, Then alternatives share rea
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('2 / 3');
   expect(screen.getByTestId('ReaderHistory').textContent).toBe('');
   await send('ReaderBranch');
-  expect(screen.getByTestId('LandscapeReader').textContent).toContain('2 / 3');
-  await app.tap('ReaderNext');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('3 / 3');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('How many shortest chains');
+  await app.tap('ReaderHistory');
+  const original = screen.getByText(/Can you show just one/).closest('[data-testid]');
+  await app.tap(original!.getAttribute('data-testid')!);
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Can you show just one');
 });
 
 it('Given a complete solution, When adjusting the rendering, Then language, minimap and defaults have independent effects', async () => {
   const app = await isolated.render('/reader');
   await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
   await screen.findByTestId('ReaderCode-find');
   await app.tap('ReaderComments');
   expect(screen.queryByTestId('Option-language')).toBeNull();
@@ -132,4 +140,50 @@ it('Given a complete solution, When adjusting the rendering, Then language, mini
   expect(screen.getByTestId('Option-size').textContent).toContain('11');
   await app.tap('ReaderCloseHistory');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('END ALGORITHM');
+});
+
+it('Given the demo, When cancelling a new problem, Then nothing is added and the selected answer stays available', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  expect(screen.queryByTestId('ReaderExplanation')).toBeNull();
+  expect(screen.getByTestId('ReaderPair')).toBeTruthy();
+  await app.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderAdd');
+  await app.tap('ReaderMode-new');
+  expect(screen.getByTestId('ReaderCapture').textContent).toContain('Start fresh');
+  expect(screen.getByTestId('ReaderDemo').textContent).toContain('Two Sum');
+  expect(screen.queryByTestId('ReaderBranch')).toBeNull();
+  await app.tap('ReaderCaptureBack');
+  await app.tap('ReaderToggle');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
+});
+
+it('Given Word Ladder, When starting Two Sum and branching, Then each problem keeps its own code, sources and questions', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderAdd');
+  await app.tap('ReaderMode-new');
+  await app.tap('ReaderDemo');
+  expect(screen.getByTestId('ReaderCode-pairs').textContent).toContain('def two_sum');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
+  await app.tap('ReaderSources');
+  expect(screen.queryByText(/Word Ladder/)).toBeNull();
+  expect(screen.getByText(/Two Sum/)).toBeTruthy();
+  await app.tap('ReaderCloseHistory');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderAdd');
+  await app.tap('ReaderMode-fork');
+  expect(screen.getByTestId('ReaderBranch').textContent).toContain('same number');
+  await app.tap('ReaderBranch');
+  await app.tap('ReaderToggle');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('two different indices');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('2 / 2');
+  await app.tap('ReaderHistory');
+  expect(screen.getByText(/Given hit, cog/)).toBeTruthy();
 });

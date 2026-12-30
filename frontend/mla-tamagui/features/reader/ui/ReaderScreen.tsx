@@ -1,5 +1,6 @@
 import { useJournal } from '../state/useJournal';
 import { sequence, hasFork } from '../domain/journal';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Capture, Sources } from './Capture';
 import { useLifetime, useOnUnmount } from '@lib/effects';
 import type { IconName } from '@lib/skin';
@@ -29,11 +30,6 @@ import codeIcon from './assets/CodeView.png';
 import settingsIcon from './assets/Settings.png';
 import columnsIcon from './assets/Columns.png';
 import clockIcon from './assets/History.png';
-import commentsIcon from './assets/Comments.png';
-import collapseIcon from './assets/Collapse.png';
-import expandIcon from './assets/Expand.png';
-import forkIcon from './assets/Fork.png';
-import sourcesIcon from './assets/Sources.png';
 import { History } from './History';
 
 function ExplanationPane({
@@ -84,11 +80,6 @@ const artwork: Partial<Record<IconName, number | string>> = {
   settings: settingsIcon,
   'book-open': columnsIcon,
   clock: clockIcon,
-  'message-square': commentsIcon,
-  'chevron-down': collapseIcon,
-  'maximize-2': expandIcon,
-  image: sourcesIcon,
-  network: forkIcon,
 };
 
 function Action({
@@ -109,8 +100,7 @@ function Action({
   active?: boolean;
 }) {
   const source = icon && artwork[icon];
-  const size =
-    icon === 'clock' ? 22 : icon === 'settings' || icon === 'code' || icon === 'book-open' ? 24 : 44;
+  const size = icon === 'clock' ? 22 : 24;
   return (
     <Pressable
       testID={id}
@@ -126,12 +116,17 @@ function Action({
           source={typeof source === 'string' ? { uri: source } : source}
           style={{ width: size, height: size }}
         />
+      ) : icon === 'network' ? (
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#84e6d1" strokeWidth={2}>
+          <Path d="M5 8v1a3 3 0 003 3h8a3 3 0 003-3V8M12 12v4" />
+          <Circle cx={5} cy={5} r={3} />
+          <Circle cx={19} cy={5} r={3} />
+          <Circle cx={12} cy={19} r={3} />
+        </Svg>
       ) : icon ? (
         <Icon
           name={icon}
-          color={
-            disabled ? '#657487' : active || icon === 'plus' || icon === 'network' ? '#84e6d1' : '#f1f5fc'
-          }
+          color={disabled ? '#657487' : active || icon === 'plus' ? '#84e6d1' : '#f1f5fc'}
           size={21}
         />
       ) : (
@@ -150,26 +145,24 @@ export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
   return (
     <View style={styles.screen} testID="LandscapeReader">
       {capture ? (
-        <GlassMenu
+        <Capture
           right={Math.max(8, insets.right - insets.left)}
-          bottom={46}
-          height={260}
-          close={() => show(false)}
-        >
-          <Capture
-            session={session}
-            close={() => show(false)}
-            reset={() => show(false)}
-            chat={ports.chat}
-            mode="new"
-          />
-        </GlassMenu>
+          bottom={Math.max(22, insets.bottom) + 22}
+          session={session}
+          close={() => {
+            session.dismissMessage();
+            show(false);
+          }}
+          reset={() => show(false)}
+          chat={ports.chat}
+          mode="new"
+        />
       ) : (
         <Pressable
           testID="ReaderStart"
           accessibilityRole="button"
           accessibilityLabel="New problem"
-          onPress={() => (session.paired ? show(true) : session.sample())}
+          onPress={() => show(true)}
           style={[
             styles.actions,
             {
@@ -209,7 +202,15 @@ function Workspace({
   const settings = panel === 'code' || panel === 'columns' || panel === 'comments' || panel === 'defaults';
   const steps = path ? sequence(path) : [];
   const index = steps.findIndex((s) => s.turn === cursor?.turn);
-  const unread = steps.filter((p) => !book.turns[p.turn].seen).length;
+  const replies = book.paths.filter(
+    (p) =>
+      cursor &&
+      p.parent?.turn === cursor.turn &&
+      p.parent.option === cursor.option &&
+      !book.turns[p.local[0]].seen &&
+      !steps.some((step) => step.turn === p.local[0])
+  );
+  const unread = steps.filter((p) => !book.turns[p.turn].seen).length + replies.length;
   function go(to: number) {
     if (path && steps[to]) {
       brighten();
@@ -258,6 +259,12 @@ function Workspace({
   function toggle() {
     brighten();
 
+    if (!expanded && replies.length === 1 && unread === 1) {
+      const reply = replies[0];
+      session.select(reply.id, { turn: reply.local[0] });
+    } else if (!expanded && replies.length) {
+      setPanel('history');
+    }
     setExpanded(!expanded);
     reveal.setValue(expanded ? 1 : -1);
     Animated.timing(reveal, {
@@ -436,7 +443,18 @@ function Workspace({
             </Glass>
             <Glass>
               <Action id="ReaderAdd" label="Add" icon="plus" press={() => setPanel('add')} />
-              <Action id="ReaderToggle" label="Open explanation" badge={unread} press={toggle} />
+              <Action
+                id="ReaderToggle"
+                label={
+                  replies.length
+                    ? unread === 1
+                      ? 'Open new answer'
+                      : 'Review new answers'
+                    : 'Open explanation'
+                }
+                badge={unread}
+                press={toggle}
+              />
             </Glass>
           </View>
         )}
@@ -489,6 +507,9 @@ function Workspace({
                 key={next}
                 testID={'ReaderMode-' + next}
                 accessibilityRole="button"
+                accessibilityHint={
+                  i ? 'Branch from the selected answer' : 'Start without the previous code or screenshots'
+                }
                 onPress={() => openCapture(next)}
                 style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
               >
@@ -502,9 +523,15 @@ function Workspace({
         </GlassMenu>
       )}
       {panel === 'capture' && (
-        <GlassMenu height={mode === 'continue' ? 298 : 254} bottom={bottom + 67} right={right} close={close}>
-          <Capture session={session} mode={mode} close={close} reset={reset} chat={chat} />
-        </GlassMenu>
+        <Capture
+          session={session}
+          mode={mode}
+          close={close}
+          reset={reset}
+          chat={chat}
+          bottom={bottom + 67}
+          right={right}
+        />
       )}
       {sheet && (
         <View style={[styles.actions, { right, bottom }]}>

@@ -1,6 +1,7 @@
-import { PlacedText, TextField } from '@lib/skin/ui';
+import { Icon, PlacedText, TextField } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { GlassMenu } from './GlassMenu';
 import type { useJournal } from '../state/useJournal';
 
 type Session = ReturnType<typeof useJournal>;
@@ -17,7 +18,11 @@ export function Capture({
   reset,
   chat,
   mode,
+  right,
+  bottom,
 }: {
+  right: number;
+  bottom: number;
   session: Session;
   close: () => void;
   reset: () => void;
@@ -28,161 +33,206 @@ export function Capture({
   const [code, setCode] = useState('');
   const [question, setQuestion] = useState('');
   const [pairing, setPairing] = useState(false);
+  const [height, setHeight] = useState(s.paired ? 264 : 166);
+  const demo = !s.paired && mode !== 'new' && s.answer?.code && s.demo;
+  const title = mode === 'new' ? 'New problem' : mode === 'fork' ? 'New question' : 'Add context';
+  const hint =
+    mode === 'new'
+      ? s.answer
+        ? 'Start fresh. This answer stays in History.'
+        : s.paired
+          ? 'Start with screenshots or text.'
+          : 'Connect to send screenshots or text.'
+      : mode === 'fork'
+        ? demo
+          ? 'Try a follow-up on this code. The original stays in History.'
+          : 'Branch from this answer. Keep the original.'
+        : 'Use this answer and its sources.';
   const start = () => {
     if (mode === 'new') reset();
     close();
   };
   return (
-    <ScrollView
-      testID="ReaderCapture"
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-      style={styles.form}
-      contentContainerStyle={styles.content}
-    >
-      {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
-      {s.failed.map((job) => (
-        <Item
-          id="ReaderRetry"
-          key={job.id}
-          label={'Retry · ' + job.inputs[0].text}
-          press={() => {
-            void s.retry(job);
-            close();
-          }}
-        />
-      ))}
-      {s.jobs.map((job) => (
-        <Item
-          key={job.id}
-          id={'ReaderCancel-' + job.id}
-          label={'Cancel · ' + job.inputs[0].text}
-          press={() => {
-            s.cancel(job.id);
-            close();
-          }}
-        />
-      ))}
-      {pairing ? (
-        <View>
-          <TextField
-            testID="ReaderAddress"
-            keyboard="url"
-            value={host}
-            onChangeText={setHost}
-            placeholder="RCA address"
-          />
-          <TextField
-            testID="ReaderInvite"
-            value={code}
-            onChangeText={setCode}
-            secure
-            placeholder="One-time pairing code"
-          />
-          <Item
-            label="Connect"
-            press={() => {
-              void s.pair(host, code).then((ok) => {
-                if (ok) {
-                  if (s.answer) close();
-                  setPairing(false);
-                }
-              });
+    <GlassMenu height={height} bottom={bottom} right={right} close={close}>
+      <ScrollView
+        onContentSizeChange={(_, h) => {
+          if (h > 0) setHeight(Math.ceil(h) + 2);
+        }}
+        testID="ReaderCapture"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        style={styles.form}
+        contentContainerStyle={styles.content}
+      >
+        <View style={styles.header}>
+          <PlacedText style={styles.title}>{pairing ? 'Connect to RCA' : title}</PlacedText>
+          <Pressable
+            testID="ReaderCaptureBack"
+            accessibilityRole="button"
+            accessibilityLabel={pairing ? 'Back' : 'Cancel'}
+            onPress={() => {
+              if (!pairing) return close();
+              s.dismissMessage();
+              setPairing(false);
             }}
-          />
+            style={styles.cancel}
+          >
+            <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
+          </Pressable>
         </View>
-      ) : (
-        <>
-          {s.paired && (
-            <>
-              <Item
-                id="ReaderPick"
-                label="Choose screenshots"
-                press={() => {
-                  void s.pick(mode).then((ok) => {
-                    if (ok) start();
-                  });
-                }}
-              />
-              <TextField
-                testID="ReaderQuestion"
-                value={question}
-                onChangeText={setQuestion}
-                placeholder="Type or dictate a question"
-              />
-              <Item
-                label="Send to RCA"
-                press={() => {
-                  if (question.trim()) {
-                    s.text(question, mode);
-                    start();
-                  }
-                }}
-              />
-              {mode === 'continue' && chat && s.answer?.code && (
-                <Item
-                  label="Discuss this answer in chat"
-                  press={() => {
-                    s.share();
-                    close();
-                    chat();
-                  }}
-                />
-              )}
-            </>
-          )}
-          {mode !== 'new' && s.answer?.sources[0]?.kind === 'example' && s.answer.code && (
-            <>
-              {mode === 'continue' ? (
-                <>
-                  <Item
-                    id="ReaderCount"
-                    label="How many shortest chains are there?"
-                    press={() => {
-                      s.example(false, false);
-                      close();
-                    }}
-                  />
-                  <Item
-                    id="ReaderOne"
-                    label="Show one example"
-                    press={() => {
-                      s.example(true, false);
-                      close();
-                    }}
-                  />
-                </>
-              ) : (
-                <Item
-                  id="ReaderBranch"
-                  label="Ask how many shortest chains exist"
-                  press={() => {
-                    s.example(false, true);
-                    close();
-                  }}
-                />
-              )}
-            </>
-          )}
-          <Item
-            id="ReaderPair"
-            label={s.paired ? 'Pair another RCA device' : 'Pair with RCA'}
-            press={() => setPairing(true)}
-          />
-          {mode === 'new' && (
+        {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
+        {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
+        {mode === 'continue' &&
+          s.failed.map((job) => (
             <Item
-              id="ReaderDemo"
-              label="Try Word Ladder II demo"
+              id="ReaderRetry"
+              key={job.id}
+              label={'Retry · ' + job.inputs[0].text}
               press={() => {
-                reset();
-                s.sample();
+                void s.retry(job);
                 close();
               }}
             />
-          )}
-        </>
-      )}
-    </ScrollView>
+          ))}
+        {mode === 'continue' &&
+          s.jobs.map((job) => (
+            <Item
+              key={job.id}
+              id={'ReaderCancel-' + job.id}
+              label={'Cancel · ' + job.inputs[0].text}
+              press={() => {
+                s.cancel(job.id);
+                close();
+              }}
+            />
+          ))}
+        {pairing ? (
+          <View>
+            <TextField
+              testID="ReaderAddress"
+              keyboard="url"
+              value={host}
+              onChangeText={setHost}
+              placeholder="RCA address"
+            />
+            <TextField
+              testID="ReaderInvite"
+              value={code}
+              onChangeText={setCode}
+              secure
+              placeholder="One-time pairing code"
+            />
+            <Item
+              label="Connect"
+              press={() => {
+                void s.pair(host, code).then((ok) => {
+                  if (ok) {
+                    if (s.paired && s.answer) close();
+                    setPairing(false);
+                  }
+                });
+              }}
+            />
+          </View>
+        ) : (
+          <>
+            {s.paired && (
+              <>
+                <Item
+                  id="ReaderPick"
+                  label="Choose screenshots"
+                  press={() => {
+                    void s.pick(mode).then((ok) => {
+                      if (ok) start();
+                    });
+                  }}
+                />
+                <TextField
+                  testID="ReaderQuestion"
+                  value={question}
+                  onChangeText={setQuestion}
+                  placeholder={
+                    mode === 'new'
+                      ? 'Describe the problem'
+                      : mode === 'fork'
+                        ? 'Ask about this code'
+                        : 'Add a detail or correction'
+                  }
+                />
+                {!!question.trim() && (
+                  <Item
+                    id="ReaderSend"
+                    label={
+                      mode === 'new' ? 'Solve problem' : mode === 'fork' ? 'Ask question' : 'Send context'
+                    }
+                    press={() => {
+                      if (question.trim()) {
+                        s.text(question, mode);
+                        start();
+                      }
+                    }}
+                  />
+                )}
+                {mode === 'continue' && chat && s.answer?.code && (
+                  <Item
+                    label="Discuss this answer in chat"
+                    press={() => {
+                      s.share();
+                      close();
+                      chat();
+                    }}
+                  />
+                )}
+              </>
+            )}
+            {demo && (
+              <>
+                <Item
+                  id={mode === 'fork' ? 'ReaderBranch' : 'ReaderCount'}
+                  label={demo.prompts[0]}
+                  press={() => {
+                    s.example(false, mode === 'fork');
+                    close();
+                  }}
+                />
+                <Item
+                  id="ReaderOne"
+                  label={demo.prompts[1]}
+                  press={() => {
+                    s.example(true, mode === 'fork');
+                    close();
+                  }}
+                />
+              </>
+            )}
+            {(!s.paired || mode === 'continue') && (
+              <Item
+                id="ReaderPair"
+                label={
+                  s.paired
+                    ? 'Pair another RCA device'
+                    : demo
+                      ? 'Connect RCA to ask your own'
+                      : 'Connect to RCA'
+                }
+                press={() => setPairing(true)}
+              />
+            )}
+            {mode === 'new' && (!s.paired || !s.answer) && (
+              <Item
+                id="ReaderDemo"
+                label={'Try ' + s.nextDemo.title + ' demo'}
+                press={() => {
+                  reset();
+                  s.sample();
+                  close();
+                }}
+              />
+            )}
+          </>
+        )}
+      </ScrollView>
+    </GlassMenu>
   );
 }
 export function Sources({ session, add }: { session: Session; add: () => void }) {
@@ -223,6 +273,32 @@ const styles = StyleSheet.create({
     backgroundColor: '#101826fa',
   },
   form: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: -7,
+    marginBottom: -8,
+  },
+  title: {
+    flex: 1,
+    color: '#84e6d1',
+    fontSize: 16,
+    fontWeight: '600',
+    paddingLeft: 7,
+  },
+  cancel: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hint: {
+    color: '#c4d1e4',
+    fontSize: 14,
+    lineHeight: 18,
+    marginHorizontal: 7,
+    marginBottom: 6,
+  },
   content: { padding: 10, gap: 4 },
   item: {
     borderRadius: 13,

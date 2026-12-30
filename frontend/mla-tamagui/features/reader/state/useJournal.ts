@@ -40,7 +40,7 @@ function blank(id: string, order: number, sources: Evidence[]): Turn {
   return { id, path: id, order, seen: false, revision: id, sources };
 }
 export function useJournal({
-  source,
+  demos,
   restore,
   connect,
   infer,
@@ -48,7 +48,6 @@ export function useJournal({
   saved,
   save,
   photos,
-  followup,
 }: ReaderPorts) {
   const [book, setBook] = useState(empty);
   const current = useRef(empty);
@@ -100,12 +99,13 @@ export function useJournal({
       controllers.current.forEach((c) => c.abort());
       disposers.current.forEach((f) => f());
       readerDiscussion.reset();
+      const firstConnection = !connection.current;
       connection.current = next;
       setPaired(true);
       setFailed([]);
       setJobs([]);
       setMessage('');
-      change(empty);
+      change(firstConnection ? current.current : empty);
       return true;
     } catch {
       Logger.warn('reader.pair_failed');
@@ -113,6 +113,11 @@ export function useJournal({
       return false;
     }
   }
+  const exampleSource = answer?.sources[0];
+  const demo = exampleSource?.kind === 'example'
+    ? demos.find((entry) => entry.evidence === exampleSource.text)
+    : undefined;
+  const nextDemo = demos.find((entry) => entry !== demo) ?? demos[0];
   function sample() {
     const order = serial(),
       id = 'example-' + order;
@@ -124,18 +129,18 @@ export function useJournal({
             id,
             kind: 'example',
             at: order,
-            text: 'Word Ladder II · hit → cog · hot, dot, dog, lot, log, cog',
+            text: nextDemo.evidence,
           },
         ])
       )
     );
-    disposers.current.add(source.start((part) => change(update(current.current, id, part))));
+    disposers.current.add(nextDemo.source.start((part) => change(update(current.current, id, part))));
   }
-  function example(single: boolean, fork: boolean) {
-    if (!answer || !path || !cursor) return;
+  function example(second: boolean, fork: boolean) {
+    if (!demo || !answer || !path || !cursor) return;
     const order = serial(),
       id = 'example-' + order;
-    const part = followup(cursor.option ? { ...answer, alternatives: [] } : answer, single);
+    const part = demo.followup(cursor.option ? { ...answer, alternatives: [] } : answer, second);
     change(
       append(
         current.current,
@@ -350,6 +355,8 @@ export function useJournal({
     cursor,
     answer,
     select,
+    demo,
+    nextDemo,
     sample,
     example,
     pair,

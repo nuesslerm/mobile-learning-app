@@ -3,6 +3,7 @@ import { act, createFlowApp, screen } from '@lib/flow-test-harness';
 import type { ComponentType } from 'react';
 import { expect, it } from 'vitest';
 
+import { ladders } from '../../data/examples';
 import { controlledCapture } from '../../testing/capture';
 
 const isolated = createFlowApp({
@@ -16,9 +17,10 @@ it.each(['code', 'explanation'])(
   async (first) => {
     const capture = controlledCapture();
     const session = await isolated.render('/reader', {
-      overrides: { reader: { source: capture.source } },
+      overrides: { reader: { demos: [{ ...ladders, source: capture.source }] } },
     });
     await session.tap('ReaderStart');
+    await session.tap('ReaderDemo');
     const code = {
       code: [{ step: 'sum', lines: ['return a + b'], highlighted: [0] }],
     };

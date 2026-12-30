@@ -3,8 +3,18 @@ import type { ReaderSource, ReaderAnswer } from './answer';
 import type { interpret, parseAnswer } from './response';
 
 export type Connection = { url: string; token: string; scope: string };
-export type ReaderPorts = {
+export type Demo = {
+  title: string;
+  evidence: string;
   source: ReaderSource;
+  prompts: readonly [string, string];
+  followup: (
+    turn: Turn,
+    second: boolean
+  ) => ReaderAnswer & { question: string; focusSteps: readonly string[] };
+};
+export type ReaderPorts = {
+  demos: readonly [Demo, ...Demo[]];
   chat?: () => void;
   restore: () => Promise<Connection | undefined>;
   connect: (host: string, code: string) => Promise<Connection>;
@@ -25,8 +35,4 @@ export type ReaderPorts = {
   saved: (pair: Connection) => Promise<Journal | undefined>;
   save: (pair: Connection, book: Journal) => void;
   photos: (scope: string) => Promise<Evidence[]>;
-  followup: (
-    turn: Turn,
-    single: boolean
-  ) => ReaderAnswer & { question: string; focusSteps: readonly string[] };
 };

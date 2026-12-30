@@ -1,4 +1,5 @@
-import { parents, indexed } from './wordLadder';
+import { parents, indexed, wordLadder } from './wordLadder';
+import type { Demo } from '../domain/ports';
 import type { Turn } from '../domain/journal';
 import type { CodeSection, Approach } from '../domain/answer';
 
@@ -138,7 +139,7 @@ export function followup(base: Turn, single: boolean) {
     pseudoHighlights: [2],
   };
   const code = base.code ?? [];
-  const optimized = !code.some((s) => s.lines.some((l) => l.startsWith('def find_ladders(')));
+  const optimized = !code.some((section) => section.step === 'extend');
   const compact = summed(single, code[0]?.lines.some((l) => l.includes('enumerate')) ? indexed : parents);
   if (optimized)
     return {
@@ -171,3 +172,11 @@ export function followup(base: Turn, single: boolean) {
     alternatives: base.alternatives?.length === 0 ? [] : [parents, indexed].map((a) => summed(single, a)),
   };
 }
+
+export const ladders: Demo = {
+  title: 'Word Ladder II',
+  evidence: 'Word Ladder II · hit → cog · hot, dot, dog, lot, log, cog',
+  prompts: ['How many shortest chains are there?', 'Can I get the count and one path?'],
+  source: wordLadder,
+  followup,
+};

@@ -1,8 +1,8 @@
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
-import { wordLadder } from '../data/wordLadder';
+import { twoSum } from '../data/twoSum';
 import { restore, connect, infer, generate } from '../data/rca';
 import { saved, save, photos } from '../data/library';
-import { followup } from '../data/examples';
+import { ladders } from '../data/examples';
 import type { ReaderPorts } from '../domain/ports';
 
 const reader = overrideKey<ReaderPorts>('reader');
@@ -12,7 +12,7 @@ export function useReaderSource(): ReaderPorts {
   const { chat } = useDependencyOverrides(chatKey);
   return {
     chat,
-    source: wordLadder,
+    demos: [ladders, twoSum],
     restore,
     connect,
     infer,
@@ -20,7 +20,6 @@ export function useReaderSource(): ReaderPorts {
     saved,
     save,
     photos,
-    followup,
     ...useDependencyOverrides(reader),
   };
 }
