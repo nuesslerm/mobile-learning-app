@@ -17,6 +17,7 @@ import { createGatewayCodeRunner } from '../data/gatewayCodeRunner';
 import { createSelectingCodeRunner } from '../data/selectingCodeRunner';
 import { useOptionalDeviceCodeRunner } from '../data/runner/DeviceRunnerProvider';
 import { createUnavailableCodeRunner } from '../data/unavailableCodeRunner';
+import { realTimers } from '../data/timers';
 import { createLiveVoiceEditTransport } from '../data/voiceEditTransport';
 import { createLiveLeetCodeGateway } from '../data/webBridgeClient';
 import { LeetCodeContainerProvider } from '../state/ports';
@@ -38,6 +39,7 @@ export function createDefaultContainer(
   const deviceRunner = overrides.deviceRunner ?? createUnavailableCodeRunner();
   return {
     clock: overrides.clock ?? (() => performance.now()),
+    timers: overrides.timers ?? realTimers,
     editorBridge: overrides.editorBridge ?? createWebViewEditorBridge(),
     codeDrafts: tracedPort(overrides.codeDrafts ?? deviceCodeDrafts, 'code_drafts'),
     libraryStorage: tracedPort(overrides.libraryStorage ?? deviceLibrary, 'library_storage'),

@@ -2,6 +2,7 @@ import { createDeferredEngine, createEditorClient, unwrap, type CallTrace, type 
 import { createFakeEditor } from '@lib/code-editor-api/testing';
 import { describe, expect, it } from 'vitest';
 
+import { createManualTimers } from '../../../testing/manualTimers';
 import { checkpointOf, checkpointWithin, clearErrorLine, ERROR_MARK_ID, errorLineRange, showErrorLine } from '../errorJump';
 
 const FIVE_LINES = ['class Solution:', '    def twoSum(self, nums, target):', '        seen = {}', '        return seen[target]', '        pass'].join('\n');
@@ -92,23 +93,27 @@ describe('checkpointOf', () => {
 });
 
 describe('checkpointWithin', () => {
-  it('given an editor that answers, when the checkpoint is taken within a generous deadline, then it is the checkpoint', async () => {
+  it('given an editor that answers, when the checkpoint is taken before the deadline, then it is the checkpoint', async () => {
     const { client } = editor('abc');
 
-    expect(await checkpointWithin(client, 60_000)).toMatchObject({ text: 'abc', revision: 0 });
+    expect(await checkpointWithin(client, createManualTimers(), 500)).toMatchObject({ text: 'abc', revision: 0 });
   });
 
   it('given an editor that never answers, when the deadline passes, then there is no checkpoint', async () => {
     const silent: EditorEngine = { request: () => new Promise(() => undefined), listen: () => () => undefined };
 
-    expect(await checkpointWithin(createEditorClient(silent), 20)).toBeNull();
+    const timers = createManualTimers();
+    const checkpoint = checkpointWithin(createEditorClient(silent), timers, 500);
+    timers.fire(500);
+
+    expect(await checkpoint).toBeNull();
   });
 
   it('given a write that is still queued, when the checkpoint is taken after it, then the checkpoint holds the written text', async () => {
     const { fake, client } = editor('abc');
     const queued = Promise.resolve().then(() => fake.userTypes('x'));
 
-    expect(await checkpointWithin(client, 60_000, queued)).toMatchObject({ text: 'xabc', revision: 1 });
+    expect(await checkpointWithin(client, createManualTimers(), 500, queued)).toMatchObject({ text: 'xabc', revision: 1 });
   });
 });
 

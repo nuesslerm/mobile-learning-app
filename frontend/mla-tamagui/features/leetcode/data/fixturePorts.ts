@@ -3,6 +3,7 @@ import type { LibrarySnapshot } from '../domain/library/library';
 import type { RunResponse } from '../domain';
 import { createWebViewEditorBridge } from './editor/cm6/webViewEditorBridge';
 import { createGatewayCodeRunner } from './gatewayCodeRunner';
+import { realTimers } from './timers';
 import type { EditAlternative, VoiceEditResponse } from '../domain/voice/commands';
 
 import type {
@@ -192,6 +193,7 @@ export function createFixturePorts(): Omit<LeetCodePorts, 'flags' | 'libraryCove
   let library: LibrarySnapshot | null = null;
   return {
     clock: () => performance.now(),
+    timers: realTimers,
     libraryStorage: { read: async () => library, write: async (next) => { library = next; } },
     libraryContent: bundledLibrary,
     editorBridge: createWebViewEditorBridge(),

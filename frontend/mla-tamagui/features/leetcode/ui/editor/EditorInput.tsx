@@ -175,7 +175,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     const { backgroundColor } = useEditorAppearance(canvas);
 
     // HTML is static — no config injected. All config flows via postMessage.
-    const { editorBridge, clock } = useLeetCodePorts();
+    const { editorBridge, clock, timers } = useLeetCodePorts();
     const { source, htmlBytes } = useMemo(() => {
       const html = editorBridge.html();
       return { source: editorBridge.pageSource?.(html) ?? { html }, htmlBytes: html.length };
@@ -396,7 +396,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             Logger.info('editor_v2.run_error.skipped', { reason: 'not-ready' });
             return null;
           }
-          const taken = await checkpointWithin(apiBridge.client, CHECKPOINT_DEADLINE_MS, writeChainRef.current.catch(() => undefined));
+          const taken = await checkpointWithin(apiBridge.client, timers, CHECKPOINT_DEADLINE_MS, writeChainRef.current.catch(() => undefined));
           if (!taken) Logger.info('editor_v2.run_error.skipped', { reason: 'no-checkpoint' });
           return taken;
         },

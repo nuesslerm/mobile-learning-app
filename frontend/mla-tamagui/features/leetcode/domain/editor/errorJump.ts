@@ -1,5 +1,7 @@
 import type { EditorClient, EditorErrorCode, Range, Revision } from '@lib/code-editor-api';
 
+import type { TimersPort } from '../ports';
+
 export const ERROR_MARK_ID = 'run-error';
 
 /** The editor as a run found it: the text the run is made on, and the instance and revision a later mark is placed at. One read, so a line number always names a line of that text. */
@@ -38,13 +40,13 @@ export async function checkpointOf(client: EditorClient): Promise<ErrorCheckpoin
 }
 
 /** The checkpoint once `after` has settled (the writes still queued), or null when `ms` pass first: a silent editor must not hold a run back. */
-export function checkpointWithin(client: EditorClient, ms: number, after: Promise<unknown> = Promise.resolve()): Promise<ErrorCheckpoint | null> {
+export function checkpointWithin(client: EditorClient, timers: TimersPort, ms: number, after: Promise<unknown> = Promise.resolve()): Promise<ErrorCheckpoint | null> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), ms);
+    const timer = timers.set(() => resolve(null), ms);
     void after
       .then(() => checkpointOf(client))
       .then((checkpoint) => {
-        clearTimeout(timer);
+        timers.clear(timer);
         resolve(checkpoint);
       });
   });

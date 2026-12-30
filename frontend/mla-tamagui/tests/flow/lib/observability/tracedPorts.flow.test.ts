@@ -12,6 +12,7 @@ import { createDefaultPorts as createTamilPorts } from '../../../../features/tam
 const NOT_DATA: Record<string, Record<string, string>> = {
   leetcode: {
     clock: 'a function returning performance.now()',
+    timers: 'setTimeout and clearTimeout',
     editorBridge: 'the WebView editor bridge, UI plumbing that fires per keystroke',
     flags: 'resolved feature flags, plain values',
     audio: 'device microphone capture',

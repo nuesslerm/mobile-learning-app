@@ -4,6 +4,7 @@ import { Logger } from '@lib/logging';
 import type { RunResponse, TestResult } from '../../domain/run/execution';
 import { CodeRunnerError, type CodeRunnerPort, type CodeRunnerStage, type RunCodeParams } from '../../domain/ports';
 import { rawRunSchema, runResponseOf, type RawRun } from '../../domain/run/verdict';
+import { realTimers } from '../timers';
 import { JUDGE_DEFAULTS, type JudgeParams } from './judgeProtocol';
 import type { PageHost, PageSession } from './pageHost';
 
@@ -56,7 +57,6 @@ type Page = { session: PageSession; client: RpcClient; stopLost: () => void };
 type Job = { params: RunCodeParams; resolve: (response: RunResponse) => void; reject: (error: unknown) => void };
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>) };
 
 /** Rejects when `ms` pass; `settle` stops the timer. */
 function deadline(timers: Timers, ms: number, make: () => Error): { promise: Promise<never>; settle: () => void } {

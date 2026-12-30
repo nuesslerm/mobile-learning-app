@@ -196,12 +196,19 @@ export interface CodeDraftPort {
   write(problemId: string, language: string, code: string | null): Promise<void>;
 }
 
+export interface TimersPort {
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+
 export interface LeetCodePorts {
   libraryStorage: LibraryStoragePort;
   libraryContent: LibraryContentPort;
   libraryCover: LibraryCoverPort;
   /** A monotonic clock in milliseconds; the editor's cold start is measured with it. */
   clock: () => number;
+  /** What a time limit runs on; a test fires it instead of waiting. */
+  timers: TimersPort;
   /** The CodeMirror page and the typed editor API over it. */
   editorBridge: EditorBridgePort;
   codeDrafts: CodeDraftPort;

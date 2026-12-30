@@ -8,7 +8,7 @@ import { createPyodideRunner, type PyodideRunner, type RunnerLimits } from '../.
 import type { EditorBridgePort } from '../../../domain/ports';
 import { useResetCodeRequestStore } from '../../../state/resetCodeRequestStore';
 import { useRunnerSettingStore } from '../../../state/runnerSettingStore';
-import { answers, createFakeCodeRunner, createFakePageHost, editorBridgeWith, failingRun, type FakePageHost, type FakePageScript } from '../../../testing';
+import { answers, createFakeCodeRunner, createFakePageHost, createManualTimers, editorBridgeWith, failingRun, type ManualTimers, type FakePageHost, type FakePageScript } from '../../../testing';
 import { exists, fakeGateway, resetConsoleTwin, tap, text, verdict } from './consoleTwinSupport';
 
 // line 2 is the starter's own signature, so a reset leaves it in the part of the text that does not change
@@ -26,10 +26,12 @@ function deviceRunner(script: FakePageScript = {}): { host: FakePageHost; runner
   return { host, runner: createPyodideRunner({ host, limits: LIMITS }) };
 }
 
-async function renderEditor(options: { runner?: CodeRunnerPort; deviceRunner?: CodeRunnerPort; editorBridge?: EditorBridgePort } = {}): Promise<FlowSession> {
+// the editor's own time limits pass only when a test fires them, however slow the machine is
+async function renderEditor(options: { timers?: ManualTimers; runner?: CodeRunnerPort; deviceRunner?: CodeRunnerPort; editorBridge?: EditorBridgePort } = {}): Promise<FlowSession> {
   setStackHeadersRendered(true);
   const ports: LeetCodePortOverrides = {
     gateway: fakeGateway(),
+    timers: options.timers ?? createManualTimers(),
     voice: createFakeVoiceEditTransport() as unknown as VoiceEditTransportPort,
     audio: createFakeAudioRecorder(),
     ...(options.runner ? { runner: options.runner } : {}),
@@ -340,13 +342,16 @@ describe('an editor that cannot give its text, through the console', () => {
   it('given an editor that never answers, when the user taps Submit, then the run goes ahead on the screen\'s text after the deadline, the result is shown and no line is marked', async () => {
     useRunnerSettingStore.setState({ runner: 'device' });
     const { host, runner } = deviceRunner({ judge: (call) => answers.caseError(call, 'KeyError: 9', { line: 4 }, 1) });
-    const session = await renderEditor({ deviceRunner: runner, editorBridge: editorBridgeWith(() => ({ hello: () => new Promise<never>(() => undefined) })) });
+    const timers = createManualTimers();
+    const session = await renderEditor({ timers, deviceRunner: runner, editorBridge: editorBridgeWith(() => ({ hello: () => new Promise<never>(() => undefined) })) });
     const editor = await session.editor();
     await forgetLoggedLines();
 
     await pressSubmit();
+    await waitFor(() => expect(timers.pending).toEqual([500]));
+    act(() => void timers.fire(500));
 
-    await waitFor(() => expect(text('ConsoleResultErrorText')).toContain('KeyError: 9'), { timeout: 10_000 });
+    await waitFor(() => expect(text('ConsoleResultErrorText')).toContain('KeyError: 9'));
     const judged = host.calls.filter((call) => call.method === 'judge').map((call) => call.params as { payload: { code: string } });
     expect(judged[0]?.payload.code).toBe(SEED);
     expect(await loggedText('editor_v2.run_error.skipped')).toContain('no-checkpoint');
