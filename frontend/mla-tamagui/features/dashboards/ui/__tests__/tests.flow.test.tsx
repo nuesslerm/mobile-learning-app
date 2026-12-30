@@ -100,6 +100,16 @@ describe('Tests tab and test page (fixture gateway, no network)', () => {
     await waitFor(() => expect(text('TestsTab-NoKind')).toContain('No e2e test run is in the report yet'));
   });
 
+  it('given a report that holds unit tests, when an address names that kind, then their run is shown', async () => {
+    const doc = structuredClone(real);
+    doc.tests!.kinds.push({ ...doc.tests!.kinds[0]!, kind: 'unit' });
+
+    await open(doc, '/dashboards/tests?kind=unit');
+
+    await waitFor(() => expect(text('TestsRunSummary-Run')).toBe(`Run ${NEWEST}`));
+    expect(screen.getByTestId('TestsKind').textContent).toContain('Unit');
+  });
+
   it('given a picked test run, when the CI tab and then the Tests tab are picked, then the same run is still shown', async () => {
     await open(real, '/dashboards/tests');
     await waitFor(() => expect(screen.getByTestId('TestsRun-48376390211')).toBeTruthy());
