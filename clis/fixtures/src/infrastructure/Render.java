@@ -2,7 +2,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import javax.imageio.ImageIO;
@@ -31,6 +31,9 @@ class Render {
         } finally {
             graphics.dispose();
         }
-        ImageIO.write(image, "png", new File(args[0]));
+        // ImageIO's File overload replaces the inode still held by the cache.
+        try (var dest = new FileOutputStream(args[0])) {
+            if (!ImageIO.write(image, "png", dest)) throw new IllegalStateException("PNG encoder missing");
+        }
     }
 }
