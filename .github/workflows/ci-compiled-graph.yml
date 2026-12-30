@@ -12,6 +12,11 @@ permissions:
   id-token: write
   checks: write
 
+# a run finishes before the next starts, which then reuses its passes; of the pushes that wait, only the newest runs
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
 
@@ -23,7 +28,7 @@ jobs:
     env:
       WF_CI_JOB_NAME: setup
     permissions:
-      actions: write
+      actions: read
       contents: read
       id-token: write
       checks: write
@@ -35,18 +40,6 @@ jobs:
       android: ${{ steps.plan.outputs.android }}
       android_matrix: ${{ steps.plan.outputs.android_matrix }}
     steps:
-      # what an older run finished is saved and not run again; one whose gate has closed is left to publish its report
-      - name: Take over from the older runs of this branch
-        continue-on-error: true
-        timeout-minutes: 1
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          runs="repos/$GITHUB_REPOSITORY/actions"
-          for run in $(gh api "$runs/workflows/ci-compiled-graph.yml/runs?branch=$GITHUB_REF_NAME&per_page=20" --jq ".workflow_runs[] | select(.id < $GITHUB_RUN_ID and .status != \"completed\") | .id"); do
-            gate=$(gh api --paginate "$runs/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == "ci-gate" and .status == "completed") | .id')
-            [ -n "$gate" ] || gh api -X POST "$runs/runs/$run/cancel"
-          done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0

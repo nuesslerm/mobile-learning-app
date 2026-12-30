@@ -14,7 +14,7 @@ const { HashPlanInspector } = nx('nx/src/hasher/hash-plan-inspector');
 const { readNxJson } = nx('nx/src/config/nx-json');
 const { cacheDir } = nx('nx/src/utils/cache-directory');
 
-type Definition = { cache?: boolean; inputs?: (string | { dependentTasksOutputFiles?: string })[]; outputs?: string[]; dependsOn?: unknown[]; parallelism?: boolean; options?: { command?: string }; metadata?: { suite?: string; local?: string; machine?: string; tools?: string[]; after?: string; job?: string; deploymentProbe?: unknown; tags?: string[] } };
+type Definition = { cache?: boolean; inputs?: (string | { dependentTasksOutputFiles?: string; fileset?: string })[]; outputs?: string[]; dependsOn?: unknown[]; parallelism?: boolean; options?: { command?: string }; metadata?: { suite?: string; local?: string; machine?: string; tools?: string[]; after?: string; job?: string; deploymentProbe?: unknown; tags?: string[] } };
 type Reads = { files: string[]; runtime: string[]; environment: string[]; external: string[] };
 
 function positions() {
@@ -27,6 +27,11 @@ function kindOf(target: string, { metadata }: Definition): 'build' | 'check' | '
   if (metadata?.deploymentProbe) return 'deployment';
   if (metadata?.job || /^(build|export)\b/.test(target)) return 'build';
   return /^(typecheck|lint|check|cargo-clippy)\b/.test(target) ? 'check' : 'test';
+}
+
+/** The patterns of the target itself, not of a named input, that search the whole repository. */
+function everywhere({ inputs = [] }: Definition): string[] {
+  return inputs.map((input) => (typeof input === 'string' ? input : (input.fileset ?? ''))).filter((pattern) => pattern.startsWith('{workspaceRoot}/**'));
 }
 
 async function hashes(graph: unknown, ids: string[][]): Promise<Record<string, string>> {
@@ -57,6 +62,7 @@ const targets = cached.map(({ project, dir, target, definition }) => {
     suite: definition.metadata?.suite,
     local: definition.metadata?.local,
     inputs: Boolean(definition.inputs?.length),
+    everywhere: everywhere(definition),
     tags: definition.metadata?.tags ?? [],
     machine: definition.metadata?.machine ?? 'linux',
     tools: definition.metadata?.tools,

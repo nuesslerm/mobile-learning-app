@@ -59,6 +59,9 @@ pub struct Target {
     /// It lists what it reads, so the engine does not have to guess.
     #[serde(default)]
     pub inputs: bool,
+    /// Its own patterns that search the whole repository; a named input's are not listed.
+    #[serde(default)]
+    pub everywhere: Vec<String>,
     /// `language:rust`, `ring:domain`: for filters and reports.
     #[serde(default)]
     pub tags: Vec<String>,

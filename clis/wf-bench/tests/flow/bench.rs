@@ -38,7 +38,7 @@ fn repo_bench_cli_times_every_startup_target_of_a_binary_and_counts_the_reposito
     let r = bench(&["--runs", "1", "--live"]);
     let targets: Vec<&str> = r.stdout.split('\n').skip(2).map(|l| l.split(" | ").next().unwrap()).collect();
     let at = |name: &str| targets.iter().position(|t| *t == name).unwrap_or_else(|| panic!("no {name} in {targets:?}"));
-    assert!(at("rca ask --stats") > at("check --help") && targets.contains(&"ci plan legs"));
+    assert!(at("rca ask --stats") > at("check --help"));
 
     // Given --out, Then the JSON report holds every target without a footprint
     let out = dir.path().join("report.json");

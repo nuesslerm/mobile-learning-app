@@ -24,12 +24,13 @@ const HARNESS: Record<string, string[]> = {
     'clis/harness-core/src/infrastructure/golden.rs',
     'clis/harness-core/src/domain/pixelmatch.rs',
   ],
-  android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
+  android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
   ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**'],
   browser: [
     '.github/actions/chromium/install.sh',
-    '.github/workflows/e2e-tests.yml',
     'clis/harness-browser/src/**/*.rs',
+    '!clis/harness-browser/src/**/figma*',
+    '!clis/harness-browser/src/infrastructure/help_table.rs',
     'clis/harness-browser/src/**/*.js',
     'clis/harness-browser/src/**/*.json',
     'clis/cdp/src/**',
@@ -108,7 +109,7 @@ function project(root: string, file: string, fields: Record<string, string>, nam
       ...(platform === 'android'
         ? [{ fileset: '{workspaceRoot}/e2e/warm-app.lua' }]
         : []),
-      ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: `{workspaceRoot}/${glob}` })),
+      ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: glob.replace(/^!?/, '$&{workspaceRoot}/') })),
       // the feature code it drives and what that code imports: libraries, and npm packages at their locked (patched) version
       ...(platform === 'ios' || platform === 'android' ? [
         { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/e2e_run.rs' },

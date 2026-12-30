@@ -1,5 +1,5 @@
 //! `wf ci plan`: everything the pipeline decides before its jobs run, in one place. `jobs` groups the targets that have to run into jobs and `report`
-//! compares that plan with what the jobs did, `tests` lists the browser and device tests, `legs` the deploy legs and the EAS Update, and `mimic` the
+//! compares that plan with what the jobs did, `tests` lists the browser and device tests, and `mimic` the
 //! capture jobs of a `[record ...]` or `[replay ...]` marker. Each prints one JSON object and, with `--github-output`, writes the step outputs the workflow's jobs read.
 //! The marker grammar and the plan over the sets are `mimic-plan-core`, pure; this adapter reads the commit and the checkout and writes the outputs.
 use mimic_plan_core::{MarkerPlan, Refusal, SetFacts, SetSource};
@@ -10,8 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const WORDS: &str = "jobs | report | tests | legs | mimic";
-const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output"], positional: Positional::None, ..Spec::NONE };
+const WORDS: &str = "jobs | report | tests | mimic";
 const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 
 fn say(value: &Value, code: i32) -> Option<i32> {
@@ -39,7 +38,6 @@ pub fn run(rest: &[String]) -> Option<i32> {
         "jobs" => crate::infrastructure::ci_jobs::run(args),
         "report" => crate::infrastructure::ci_plan_report::run(args),
         "tests" => crate::infrastructure::e2e_tests::list(args),
-        "legs" => legs(args),
         "mimic" => mimic(args),
         other => refused(&format!("wf ci plan {other}: no such plan"), &format!("wf ci plan <{WORDS}> (wf ci plan --help)")),
     }
@@ -51,36 +49,6 @@ fn commit_message(sha: &str) -> Result<String, String> {
         return Err(format!("git log {sha}: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// The commit the latest EAS Update was published from, and the backend hosts it dials that have moved.
-fn latest_update() -> Result<(String, Vec<String>), String> {
-    wf_kit::wf_err!("wf: reading the latest EAS Update pointer from refs/wf/state");
-    let started = std::time::Instant::now();
-    let read = crate::infrastructure::eas::latest_pointer("dev");
-    wf_kit::wf_err!("wf: read the latest EAS Update pointer in {} s ({})", crate::infrastructure::eas::seconds(started.elapsed()), match &read { Ok(_) => "found".to_string(), Err(e) if e.contains(crate::infrastructure::eas::NO_POINTER) => "not found".to_string(), Err(e) => format!("failed: {e}") });
-    let pointer = read?;
-    let commit = pointer["commit"].as_str().ok_or_else(|| "it names no commit".to_string())?;
-    Ok((commit.to_string(), crate::infrastructure::eas::moved_hosts(&pointer)))
-}
-
-fn legs(args: &[String]) -> Option<i32> {
-    let p = parse_spec(args, &LEGS)?;
-    let also: Vec<String> = p.val("also").map(|a| a.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect()).unwrap_or_default();
-    let result = (|| {
-        let images = p.val("image-map").map(|path| {
-            let input = std::fs::read_to_string(path).map_err(|e| format!("cannot read image map {path}: {e}"))?;
-            crate::infrastructure::legs::image_apps(&input).map_err(|e| format!("{path}: {e}"))
-        }).transpose()?;
-        crate::infrastructure::legs::plan(p.flag("force"), &also, p.val("since"), p.flag("github-output"), images.as_ref(), latest_update)
-    })();
-    match result {
-        Ok(code) => code,
-        Err(message) => {
-            wf_kit::wf_err!("wf: {message}");
-            Some(1)
-        }
-    }
 }
 
 fn message_of(p: &wf_kit::args::Parsed) -> Result<String, (String, String)> {

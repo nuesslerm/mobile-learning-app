@@ -28,8 +28,29 @@
       }
     ],
     "native": [],
+    "everyFile": [
+      "{workspaceRoot}/**/*"
+    ],
+    "everyScript": [
+      "{workspaceRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+      "!{workspaceRoot}/frontend/**"
+    ],
+    "envDefaults": [
+      "{workspaceRoot}/**/.env.defaults"
+    ],
+    "buildGraph": [
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/.nxignore",
+      "{workspaceRoot}/tooling/nx/**/*",
+      "{workspaceRoot}/**/Cargo.toml",
+      "{workspaceRoot}/**/package.json",
+      "{workspaceRoot}/**/project.json",
+      "{workspaceRoot}/e2e/*.lua",
+      "{workspaceRoot}/clis/arch-rules/cached-test-module-owns-only-its-tests.yml",
+      "{workspaceRoot}/clis/pipeline/data/package-types.json",
+      "{workspaceRoot}/clis/wf/src/infrastructure/external-binaries.json"
+    ],
     "sharedGlobals": [
-      "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/mise.toml",
@@ -75,6 +96,7 @@
       "!{projectRoot}/**/__tests__/**",
       "!{projectRoot}/tests/**",
       "!{projectRoot}/src/testing/**",
+      "!{projectRoot}/figma/**",
       "!{projectRoot}/**/*.stories.*",
       "!{projectRoot}/**/*.md",
       "!{projectRoot}/vitest*.ts",

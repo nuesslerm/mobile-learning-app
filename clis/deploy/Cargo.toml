@@ -5,26 +5,15 @@ edition = "2021"
 publish = false
 description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `ship promote` for images, `ship eas` for the app as an EAS Update)"
 
-# Flow tests run the deploy planner against repository image and package definitions.
+# Beyond stubs, the flow tests read every Dockerfile, the crates the images build and the script that publishes an update.
 [package.metadata.flow]
 tools = ["restic-sqlite"]
 inputs = [
-  "../secrets/src/data/registry.json",
-  "../vnc-auth-capture/listener/src/**",
-  "../wf-login/src/**",
-  "../cdp/src/**",
-  "../telemetry/src/**",
-  "../../.github/image-maps/default.json",
-  "../../infra/oracle-cloud/vm-apps.json",
   "../../libraries.json",
-  "../../**/Dockerfile",
-  "../../**/*dockerignore",
-  "../../**/docker-compose*.yml",
-  "../../**/Cargo.toml",
-  "../../**/Cargo.lock",
-  "../../**/package.json",
-  "../../pnpm-lock.yaml",
-  "../../pnpm-workspace.yaml",
+  "../../backend/**/Dockerfile*",
+  "../../infra/**/Dockerfile*",
+  "../../clis/**/Dockerfile*",
+  "../../clis/**/Cargo.toml",
   "../../frontend/mla-tamagui/app.config.ts",
   "../../frontend/mla-tamagui/scripts/publish-eas-update.cts",
 ]

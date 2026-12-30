@@ -26,7 +26,7 @@ describe('which flow tests read a file', () => {
     ['the kit every wf crate builds, and the executor the agent service runs', 'clis/wf-kit/src/infrastructure/args.rs', ['@app/remote-chat-agent', ...BUILDS_KIT]],
     ['the crate that publishes updates', 'clis/deploy/src/infrastructure/ship_eas.rs', WF],
     ['the crate that reads VM logs', 'clis/deploy/src/infrastructure/vm_logs.rs', WF],
-    ['the login crate and the desktop listener', 'clis/wf-login/src/infrastructure/vnc/engine.rs', ['wf-login', ...WF]],
+    ['the login crate and the desktop listener', 'clis/wf-login/src/infrastructure/vnc/engine.rs', ['wf-login', 'wf']],
     ['the device harness', 'clis/harness-core/src/infrastructure/device/lua.rs', BUILDS_HARNESS],
     ['the VM crate', 'clis/wf-tailnet/src/infrastructure/tailnet.rs', ['wf-tailnet', 'rca', 'wf-login', ...BUILDS_HARNESS]],
     ['the crate that asks other models', 'clis/rca/src/infrastructure/dispatch.rs', ['rca', 'wf-bench', 'wf']],
@@ -42,9 +42,10 @@ describe('which flow tests read a file', () => {
     ['doubles that flow tests share', 'clis/wf-testkit/src/testing/stubs.rs', BUILDS_KIT],
     ["one crate's flow test", 'clis/cdp/tests/flow.rs', ['cdp']],
     ['the flow test of a crate inside a service', 'backend/leetcode-backend/service/tests/flow.rs', ['@app/leetcode-backend']],
-    ['another workspace\'s lockfile, whole', 'libraries/Cargo.lock', ['deploy']],
-    ['the service-kit lockfile, whole', 'backend/Cargo.lock', ['deploy']],
+    ['another workspace\'s lockfile, whole', 'libraries/Cargo.lock', []],
+    ['the service-kit lockfile, whole', 'backend/Cargo.lock', []],
     ['a TypeScript library', 'tooling/browser-harness/src/core/contracts.ts', []],
+    ['the manifest of a service, which a check of the whole repository reads', 'backend/leetcode-backend/service/Cargo.toml', ['@app/leetcode-backend']],
     ['a doc', 'docs/plans/nx-cache/plan.md', []],
   ])('Given %s, When %s changes, Then exactly the flow tests that build or run it run again', (_what, file, expected) => {
     expect(flowTestsReading(file)).toEqual([...expected].sort());
@@ -56,7 +57,7 @@ describe('which flow tests read a file', () => {
     for (const crate of CRATES.filter((name) => !name.startsWith('rca-'))) {
       expect(sliced.some((id) => id.startsWith(`crate-${crate}:cargo-flow`)), crate).toBe(true);
     }
-    expect(flowTestsReading('clis/Cargo.lock')).toEqual(['deploy']);
+    expect(flowTestsReading('clis/Cargo.lock')).toEqual([]);
   });
 
   it('Given crates that split their end-to-end tests into modules, When one module changes, Then only its target and the lint of its crate run again', () => {

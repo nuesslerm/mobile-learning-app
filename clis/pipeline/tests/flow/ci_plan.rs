@@ -169,31 +169,6 @@ fn every_set_of_the_repository_that_can_record_is_planned_with_its_provision_blo
     }
 }
 
-#[test]
-fn a_legs_plan_lists_every_leg_as_unknown_and_takes_the_update_from_the_pointer() {
-    // Given a pointer directory for the latest update and a checkout with no git history
-    let dir = tempfile::tempdir().unwrap();
-    let pointers = dir.path().join("pointers");
-    std::fs::create_dir_all(&pointers).unwrap();
-    std::fs::write(pointers.join("latest-dev.json"), r#"{"commit":"0000000000000000000000000000000000000000"}"#).unwrap();
-    let gh = dir.path().join("gh-output");
-
-    // When the legs are planned
-    let run = run_wf(
-        &["ci", "plan", "legs", "--github-output"],
-        &RunOpts::default().cwd(dir.path()).env("GITHUB_OUTPUT", &gh.display().to_string()).env("WF_EAS_POINTER_DIR", &pointers.display().to_string()),
-    );
-
-    // Then it succeeds, every leg is listed with its running commit unknown, and the update's decision still comes from the pointer
-    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
-    let plan: Value = serde_json::from_str(run.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", run.stdout, run.stderr));
-    let legs = plan["legs"].as_array().unwrap();
-    assert!(!legs.is_empty());
-    assert!(legs.iter().all(|l| l["why"] == json!(["its running commit is unknown"])), "{plan}");
-    assert!(plan["easUpdate"]["why"][0].as_str().unwrap().contains("0000000000000000000000000000000000000000"), "{plan}");
-    assert!(!run.stderr.contains("status unavailable"), "{}", run.stderr);
-}
-
 const CODEX_PROVISION: &str = "[provision]\nreal_agents = [\"claude\", \"codex\"]\nreal_agents_pin = \"p.json\"\n[provision.toolchain]\nnode = \"24\"\n";
 const OPENCODE_PROVISION: &str = "[provision]\nreal_agents = [\"opencode\"]\nreal_agents_pin = \"p.json\"\n[provision.toolchain]\nnode = \"24\"\n";
 

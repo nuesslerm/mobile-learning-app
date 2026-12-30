@@ -95,11 +95,11 @@ function flowTarget(project: string, target: string, owner: Owner, runtime: Flow
       '!{projectRoot}/**/*.flow.test.tsx',
       ...owner.files.map((file) => `{workspaceRoot}/${file}`),
       runtime.shared,
-      `{workspaceRoot}/${schema}`,
       `{workspaceRoot}/${runtime.root}/vitest.flow.config.ts`,
       ...suiteInputs,
       ...['skin', 'tamagui-skin', 'rn-skin', 'orca-skin', 'shadcn-skin', 'flow-test-harness']
         .map((library) => `{workspaceRoot}/frontend/libraries/${library}/**/*`),
+      '!{workspaceRoot}/frontend/libraries/skin/figma/**',
       '^outerRings',
       '^native',
     ],
