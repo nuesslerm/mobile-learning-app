@@ -1,6 +1,6 @@
-//! `wf ci db merge|record|query|runners`: the CI database of `wf_bucket::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
+//! `wf ci db merge|record|query|report|runs`: the CI database of `wf_bucket::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
 //! jobs' local files into a working copy of the shared sealed file on the state ref and puts it back (the report job), `record` adds one JSON row to the
-//! job's local file, `query` runs one SQL statement on a working copy and `runners` writes the Runners page's files from one. `--db-file <path>` uses a
+//! job's local file, `query` runs one SQL statement on a working copy and `runs` writes the dashboard's run pages from one. `--db-file <path>` uses a
 //! plain SQLite file instead of the shared one (tests).
 use serde_json::{json, Map, Value};
 use wf_bucket::ci_db::{self, Working};
@@ -375,17 +375,17 @@ pub fn run(args: &[String]) -> Option<i32> {
                 Err(e) => fail(e, "check CI_DB_KEY and that this checkout can fetch and push refs/wf/state"),
             }
         }
-        "runners" => {
+        "runs" => {
             let (out, runs) = match (take(&mut rest, "--out"), take(&mut rest, "--runs")) {
                 (Ok(Some(out)), Ok(runs)) => (out, runs),
-                (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db runners --out <dir> [--runs N]")),
-                (Ok(None), _) => return Some(fail("runners wants --out <dir>", "wf ci db runners --out <dir> [--runs N]")),
+                (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db runs --out <dir> [--runs N]")),
+                (Ok(None), _) => return Some(fail("runs wants --out <dir>", "wf ci db runs --out <dir> [--runs N]")),
             };
             let runs = match runs.map(|n| n.parse::<usize>()).transpose() {
-                Ok(n) if n != Some(0) && rest.is_empty() => n.unwrap_or(crate::infrastructure::ci_runners::DEFAULT_RUNS),
-                _ => return Some(fail("runners takes --out <dir>, --runs <N> of at least 1 and --db-file", "wf ci db runners --out <dir> [--runs N]")),
+                Ok(n) if n != Some(0) && rest.is_empty() => n.unwrap_or(crate::infrastructure::ci_run_pages::DEFAULT_RUNS),
+                _ => return Some(fail("runs takes --out <dir>, --runs <N> of at least 1 and --db-file", "wf ci db runs --out <dir> [--runs N]")),
             };
-            match working(&db_file).and_then(|work| crate::infrastructure::ci_runners::export(&work.path, std::path::Path::new(&out), runs)) {
+            match working(&db_file).and_then(|work| crate::infrastructure::ci_run_pages::export(&work.path, std::path::Path::new(&out), runs)) {
                 Ok(written) => {
                     println!("{written}");
                     0

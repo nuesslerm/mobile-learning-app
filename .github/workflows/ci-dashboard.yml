@@ -71,6 +71,10 @@ jobs:
           jq -e --arg run "$GITHUB_RUN_ID" 'any(.runs[]; .runId == $run) and any(.jobs[]; .runId == $run)' "$RUNNER_TEMP/metrics.v1.json" > /dev/null \
             || { echo "::error::the CI database has no rows of this run: its ci-report did not store them"; exit 1; }
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
+      - name: Export the run pages
+        run: |
+          wf ci db runs --out frontend/ci-dashboard/dist/ci/runs --runs 50
+          jq -e --arg run "$GITHUB_RUN_ID" '.schema == 1 and .run.runId == $run and (.jobs | length > 0)' "frontend/ci-dashboard/dist/ci/runs/$GITHUB_RUN_ID.json" > /dev/null
       - name: Export the perf report
         continue-on-error: true
         env:

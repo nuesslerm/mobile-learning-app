@@ -3325,20 +3325,20 @@ Example:
 
 The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|dashboard|report|runners|record-react|suggest> [--db-file <path>] ...`
+Usage: `wf ci db <merge|record|query|dashboard|report|runs|record-react|suggest> [--db-file <path>] ...`
 
 Examples:
 
 ```sh
 wf ci db query "SELECT job, AVG(secs) FROM jobs GROUP BY job"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
-wf ci db runners --out frontend/ci-dashboard/dist/ci/runners --runs 20
+wf ci db runs --out frontend/ci-dashboard/dist/ci/runs --runs 50
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|dashboard|report|runners|record-react|suggest> [--db-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|report|runs|record-react|suggest> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
@@ -3372,12 +3372,12 @@ days dropped.
                            their counts and the jobs and steps they ran in, and at most 200 tests with
                            their time per run, failure, steps, and the slowest, failing, newly failing and
                            flaky lists
-  runners --out <dir> [--runs N]
-                           write the Runners page files of the CI Observatory: index.json
-                           (ci-runners-index/1) and one <run>.json (ci-runners/2) for each of the
-                           newest N runs with runner samples (default 20): every runner's steps by
-                           phase, its samples, units and tasks, the run's budgets against the run
-                           before, and each group's slowest job against its ceiling
+  runs --out <dir> [--runs N]
+                           write the dashboard's run pages: index.json and one <run>.json for each of the
+                           newest N runs (default 50): why each target ran, every job's time split into
+                           waiting, queue, setup, build, tests and upload, the jobs that decided when the
+                           run finished, the machines' CPU and memory, and what the caches answered
+                           (`CiRunIndex` and `CiRunPage` in @db/ci-store)
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 

@@ -305,3 +305,15 @@ fn given_older_runs_of_the_branch_when_a_push_starts_a_run_then_it_cancels_those
     let unstoppable: Vec<&str> = workflow["jobs"].as_hash().unwrap().iter().filter(|(_, job)| job["if"].as_str().is_some_and(|when| when.contains("always()"))).filter_map(|(name, _)| name.as_str()).collect();
     assert_eq!(unstoppable, ["ci-report", "ci-gate"]);
 }
+
+#[test]
+fn given_the_steps_the_dashboard_counts_as_build_and_tests_when_the_workflows_are_read_then_each_is_a_step_of_one() {
+    // Given the step names the run pages tell build and test time apart from setup by
+    let named = wf_bucket::run_pages::BUILDS.iter().chain(&wf_bucket::run_pages::TESTS);
+    // When the workflows' steps are read
+    let read = |file: &str| std::fs::read_to_string(crate::support::repo_root().join(".github/workflows").join(file)).unwrap();
+    let steps = read("ci-compiled-graph.yml") + &read("e2e-tests.yml");
+    // Then no step was renamed without the page knowing
+    let gone: Vec<_> = named.filter(|step| !steps.contains(&format!("- name: {step}\n"))).collect();
+    assert!(gone.is_empty(), "{gone:?}");
+}

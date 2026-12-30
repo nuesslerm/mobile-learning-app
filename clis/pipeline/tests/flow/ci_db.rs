@@ -92,22 +92,21 @@ fn sampled_run(db: &std::path::Path, run: &str, sha: &str, start: i64) {
 }
 
 #[test]
-fn given_a_sampled_run_when_the_runner_timelines_are_exported_then_the_page_files_carry_the_group_ceiling_and_the_commit_subject() {
+fn given_a_sampled_run_when_the_run_pages_are_exported_then_the_run_has_a_page_with_its_commit_subject_and_the_samplers_levels() {
     // Given a database holding one sampled run of this checkout's HEAD
     let dir = tempfile::tempdir().unwrap();
-    let (db, out) = (dir.path().join("ci.sqlite"), dir.path().join("runners"));
+    let (db, out) = (dir.path().join("ci.sqlite"), dir.path().join("runs"));
     let git_out = |args: &[&str]| String::from_utf8(std::process::Command::new("git").args(args).output().unwrap().stdout).unwrap().trim().to_string();
     let (sha, subject) = (git_out(&["rev-parse", "HEAD"]), git_out(&["log", "-1", "--format=%s", "HEAD"]));
     sampled_run(&db, "50500000001", &sha, 1_800_000_000);
-    // When the runner timelines are exported
-    let r = run_wf(&["ci", "db", "runners", "--db-file", &db.display().to_string(), "--out", &out.display().to_string(), "--runs", "3"], &RunOpts::default().env("CI_DB_KEY", KEY));
+    // When the run pages are exported
+    let r = run_wf(&["ci", "db", "runs", "--db-file", &db.display().to_string(), "--out", &out.display().to_string(), "--runs", "3"], &RunOpts::default().env("CI_DB_KEY", KEY));
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    // Then the index lists the run under its schema
+    // Then the index lists the run
     let read = |name: &str| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(out.join(name)).unwrap()).unwrap() };
-    let index = read("index.json");
-    assert_eq!((index["schema"].clone(), index["runs"][0]["runId"].clone()), (json!("ci-runners-index/1"), json!("50500000001")));
-    // And the run file judges tests against its ceiling, uses the levels the sampler's rows were stored with, and is titled by the commit subject
-    let run = read("50500000001.json");
-    let group = run["groups"].as_array().unwrap().iter().find(|l| l["group"] == "tests").cloned().unwrap();
-    assert_eq!((run["schema"].clone(), group["ceilingS"].clone(), run["thresholds"]["idleCpuPct"].clone(), run["run"]["title"].clone()), (json!("ci-runners/2"), json!(600), json!(25.0), json!(subject)));
+    assert_eq!(read("index.json")["runs"][0]["runId"], json!("50500000001"));
+    // And its page is titled by the commit subject, uses the levels the sampler's rows were stored with, and holds the job with its readings
+    let page = read("50500000001.json");
+    assert_eq!((page["run"]["title"].clone(), page["levels"]["idleCpuPct"].clone(), page["plan"].clone()), (json!(subject), json!(25.0), json!(null)));
+    assert_eq!((page["jobs"][0]["jobGroup"].clone(), page["jobs"][0]["readings"]["cpu"].as_array().unwrap().len()), (json!("tests"), 12));
 }

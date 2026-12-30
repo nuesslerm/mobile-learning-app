@@ -22,9 +22,18 @@ pub(crate) fn served(routes: &[(&str, Value)]) -> MockServer {
 }
 
 pub(crate) fn wf(server: &MockServer, args: &[&str], extra: &[(&str, &str)]) -> RunResult {
+    run(RunOpts::default(), server, args, extra)
+}
+
+/// `wf ci <args>` in the checkout at `dir`.
+pub(crate) fn wf_in(dir: &std::path::Path, server: &MockServer, args: &[&str], extra: &[(&str, &str)]) -> RunResult {
+    run(RunOpts { cwd: Some(dir.to_path_buf()), ..RunOpts::default() }, server, args, extra)
+}
+
+fn run(opts: RunOpts, server: &MockServer, args: &[&str], extra: &[(&str, &str)]) -> RunResult {
     let mut argv = vec!["ci"];
     argv.extend(args);
-    let mut opts = RunOpts::default()
+    let mut opts = opts
         .env("GITHUB_TOKEN", TOKEN)
         .env("GITHUB_REPOSITORY", "o/r")
         .env("GITHUB_API_URL", &format!("http://127.0.0.1:{}", server.port))

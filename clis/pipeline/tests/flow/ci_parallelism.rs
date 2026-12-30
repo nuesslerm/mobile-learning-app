@@ -1,6 +1,6 @@
 //! The parallelism telemetry through the built binary: `wf ci resources` (runner samples and Nx task intervals), the run profile and the steps `wf ci timings`
 //! keeps, and `wf ci concurrency`, against a loopback fake of the Actions API and job-local databases merged into a sealed file.
-use crate::ci_timings::{job, line, served, step, wf};
+use crate::ci_timings::{job, line, served, step, wf, wf_in};
 use crate::support::otlp::gauges;
 use crate::support::{run_wf, MockReply, MockServer, RunOpts};
 use serde_json::{json, Value};
@@ -123,6 +123,76 @@ fn given_a_run_of_jobs_in_a_chain_and_two_shards_when_its_timings_are_read_then_
     // and the sealed database has the same row, keyed by the run
     let rows = query(&local, "SELECT RUN_ID, WORKFLOW, PEAK_JOBS, CRITICAL_PATH_S FROM CI_RUN");
     assert_eq!(rows, json!([{"run_id": "90", "workflow": "CI core", "peak_jobs": 2, "critical_path_s": 805.0}]));
+}
+
+const WORKFLOW: &str = "jobs:
+  setup:
+    runs-on: linux
+  build:
+    name: Expo deploy · web export
+    runs-on: linux
+  tests:
+    name: ${{ matrix.job || 'tests' }}
+    needs: setup
+    runs-on: linux
+  browser:
+    name: ${{ matrix.job || 'browser' }}
+    needs: setup
+    uses: ./.github/workflows/e2e.yml
+  gate:
+    needs: [setup, build, tests, browser]
+    runs-on: linux
+";
+
+const CALLED: &str = "jobs:
+  e2e:
+    steps:
+      - uses: ./.github/actions/await-artifact
+        with: { name: android, from: setup }
+      - uses: ./.github/actions/await-artifact
+        with: { name: export, from: Expo deploy · web export }
+";
+
+#[test]
+fn given_a_browser_job_that_stood_waiting_for_a_build_when_the_timings_are_read_then_the_critical_path_follows_what_each_job_waited_for() {
+    // Given a run whose browser job started after setup and then waited for the build, while a test job that nothing waited for ended just before it started testing
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join(".github/workflows")).unwrap();
+    std::fs::write(dir.path().join(".github/workflows/ci.yml"), WORKFLOW).unwrap();
+    std::fs::write(dir.path().join(".github/workflows/e2e.yml"), CALLED).unwrap();
+    let run = |id: i64| json!({"id": id, "name": "CI", "path": ".github/workflows/ci.yml", "status": "in_progress", "created_at": "2026-11-19T10:00:00Z", "run_started_at": "2026-11-19T10:00:00Z", "head_sha": "abc", "workflow_id": 5, "head_branch": "dev"});
+    let awaiting = |from: &str, to: &str| {
+        let mut skipped = step("Run ./.github/actions/await-artifact", from, from);
+        skipped["conclusion"] = json!("skipped");
+        vec![skipped, step("Run ./.github/actions/await-artifact", from, to)]
+    };
+    let jobs = |built: &str, wait: (&str, &str)| {
+        json!({"total_count": 5, "jobs": [
+            timed("setup", "10:00:00", "10:00:02", "10:02:00"),
+            timed("Expo deploy · web export", "10:00:00", "10:00:02", built),
+            timed("tests 1/1", "10:02:01", "10:02:02", "10:04:59"),
+            job("browser 1/1 / browser 1/1", "10:02:01", "10:02:03", "10:08:00", awaiting(wait.0, wait.1)),
+            timed("gate", "10:08:01", "10:08:02", "10:08:05"),
+        ]})
+    };
+    // and a second run in which the build was done before the browser job looked for it
+    let server = served(&[
+        ("/repos/o/r/actions/runs/91", run(91)),
+        ("/repos/o/r/actions/runs/91/jobs?per_page=100&page=1", jobs("10:05:00", ("10:03:00", "10:05:03"))),
+        ("/repos/o/r/actions/runs/92", run(92)),
+        ("/repos/o/r/actions/runs/92/jobs?per_page=100&page=1", jobs("10:02:30", ("10:03:00", "10:03:01"))),
+    ]);
+
+    // When the timings of both are read in a checkout with that workflow
+    let path = |id: &str| {
+        let r = wf_in(dir.path(), &server, &["timings", "--run", id], &[("WF_CI_DB", "off")]);
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        line(&r)["profile"]["critical_path_job"].clone()
+    };
+
+    // Then the first run's finish was decided by the build, the second one's by setup, and by the test job in neither
+    assert_eq!(path("91"), json!("Expo deploy · web export > browser 1/1 > gate"));
+    assert_eq!(path("92"), json!("setup > browser 1/1 > gate"));
 }
 
 #[test]

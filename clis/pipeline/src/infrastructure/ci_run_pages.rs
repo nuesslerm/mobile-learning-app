@@ -1,8 +1,7 @@
-//! `wf ci db runners --out <dir> [--runs N]`: the CI Observatory's Runners page files (`wf_bucket::runners_export`), with each group's target and ceiling as
-//! `wf ci observatory` judges them, the levels `wf ci resources` stored idle and saturated seconds with, and each run's commit subject from this checkout,
-//! else from the GitHub API (`GITHUB_TOKEN`), else empty.
+//! `wf ci db runs --out <dir> [--runs N]`: the dashboard's run pages (`wf_bucket::run_pages`), with the levels `wf ci resources` stored idle and saturated seconds
+//! with, and each run's commit subject from this checkout, else from the GitHub API (`GITHUB_TOKEN`), else empty.
 use crate::infrastructure::ci_comment::Env;
-use crate::infrastructure::{ci_observatory, ci_resources};
+use crate::infrastructure::ci_resources;
 use cli_http::Request;
 use serde_json::Value;
 use std::cell::RefCell;
@@ -10,9 +9,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use wf_bucket::runners_page::{GroupLimit, Thresholds};
+use wf_bucket::run_pages::CiRunLevels;
 
-pub const DEFAULT_RUNS: usize = 20;
+pub const DEFAULT_RUNS: usize = 50;
 const GIT_DEADLINE: Duration = Duration::from_secs(10);
 const API_DEADLINE: Duration = Duration::from_secs(10);
 
@@ -46,7 +45,7 @@ impl Titles {
             .header("Authorization", &format!("Bearer {}", env.token))
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "ci-runners")
+            .header("User-Agent", "ci-run-pages")
             .timeout(API_DEADLINE);
         let reply = match request.send() {
             Ok(reply) => reply,
@@ -67,18 +66,11 @@ fn from_git(sha: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|s| !s.is_empty())
 }
 
-fn limit_of(group: &str) -> GroupLimit {
-    let (target_s, ceiling_s) = ci_observatory::group_budget(group);
-    GroupLimit { target_s, ceiling_s }
-}
+const LEVELS: CiRunLevels = CiRunLevels { idle_cpu_pct: ci_resources::IDLE_CPU, saturated_cpu_pct: ci_resources::SATURATED_CPU, saturated_psi_pct: ci_resources::SATURATED_PSI, sample_s: ci_resources::SAMPLE_S };
 
-pub(crate) const THRESHOLDS: Thresholds = Thresholds { idle_cpu_pct: ci_resources::IDLE_CPU, saturated_cpu_pct: ci_resources::SATURATED_CPU, saturated_psi_pct: ci_resources::SATURATED_PSI, sample_s: ci_resources::SAMPLE_S };
-
-/// Writes the newest `runs` sampled runs of the database at `db` into `out`.
+/// Writes the pages of the newest `runs` runs of the database at `db` into `out`.
 pub(crate) fn export(db: &Path, out: &Path, runs: usize) -> Result<Value, String> {
     let titles = Titles::new();
     let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    let title_of = |sha: &str| titles.of(sha);
-    let options = wf_bucket::runners_export::Options { runs, generated_at, thresholds: THRESHOLDS, limit_of: &limit_of, title_of: &title_of };
-    wf_bucket::runners_export::export(db, out, &options)
+    wf_bucket::run_pages::export(db, out, runs, LEVELS, generated_at, &|sha| titles.of(sha))
 }

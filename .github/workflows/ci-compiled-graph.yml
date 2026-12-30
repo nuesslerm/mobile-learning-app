@@ -330,8 +330,8 @@ jobs:
   ci-report:
     name: ci-report
     needs: [setup, tests, web-export, browser, eas-android, android]
-    # a cancelled run too: what it finished is a result
-    if: always()
+    # a cancelled run too: what it finished is a result. Without a setup there is no wf and no row
+    if: ${{ always() && needs.setup.result != 'cancelled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

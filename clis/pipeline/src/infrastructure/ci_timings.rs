@@ -5,6 +5,7 @@
 //! to Better Stack as gauges (`--send`; best effort, never a failure) and are printed, so a person or an agent reads the same rows. `progress` reads
 //! a running run: which jobs are not done, which step each is in and for how long, against what the same job took in the last green run of the branch.
 use crate::infrastructure::ci_comment::{epoch_of, excerpt_of, excerpt_of_log, json_of, list_jobs_of, read_log, redact, send, text, var, Env};
+use crate::infrastructure::job_needs::JobNeeds;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -540,22 +541,43 @@ pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String,
 /// Jobs closer than this are one hand-over: a job starts within a couple of seconds of the job it waited for ending.
 const HANDOVER_S: i64 = 2;
 
+struct Span<'a> {
+    job: &'a Value,
+    name: &'a str,
+    from: i64,
+    to: i64,
+}
+
+/// The job this one waited for longest: of the jobs it needs, and of those whose artifact it stood waiting for, the last to finish. Without the workflow's file,
+/// whichever job finished last before it started.
+fn awaited<'s, 'a>(job: &Span<'a>, spans: &'s [Span<'a>], needs: Option<&JobNeeds>) -> Option<&'s Span<'a>> {
+    let Some(waits) = needs.and_then(|n| n.of(job.name)) else {
+        return spans.iter().filter(|s| s.from < job.from && s.to <= job.from + HANDOVER_S).max_by_key(|s| s.to);
+    };
+    let is = |span: &Span, name: &str| span.name == name || wf_bucket::job_name::stage(span.name) == name;
+    let steps: Vec<&Value> = job.job["steps"].as_array().into_iter().flatten().collect();
+    // a job's nth step of a name is the nth its definition gives that name; one that did not apply is skipped
+    let stood_waiting = |at: usize, step: &str, builder: &Span| {
+        let nth = waits.awaits[..at].iter().filter(|(name, _)| name == step).count();
+        steps.iter().filter(|s| s["name"] == step).nth(nth).is_some_and(|s| s["conclusion"] != "skipped" && stamp(s, "started_at").is_some_and(|began| builder.to > began))
+    };
+    spans
+        .iter()
+        .filter(|s| waits.needs.iter().any(|need| is(s, need)) || waits.awaits.iter().enumerate().any(|(at, (step, from))| is(s, from) && stood_waiting(at, step, s)))
+        .max_by_key(|s| s.to)
+}
+
 /// The run's parallelism from its jobs' intervals: runner seconds, the most jobs at once, the average, the waits for a runner and the critical path (the chain
-/// of jobs from the last to finish back through whichever finished last before each started; the API does not say which job needs which).
+/// of jobs from the last to finish back through the one each waited for).
 pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> wf_bucket::ci_db::RunProfile {
-    struct Span {
-        name: String,
-        from: i64,
-        to: i64,
-        queue: i64,
-    }
     let spans: Vec<Span> = jobs
         .iter()
         .filter_map(|j| {
             let (from, to) = (stamp(j, "started_at")?, stamp(j, "completed_at")?);
-            (to > from && j["conclusion"] != "skipped").then(|| Span { name: j["name"].as_str().unwrap_or_default().to_string(), from, to, queue: stamp(j, "created_at").map_or(0, |c| (from - c).max(0)) })
+            (to > from && j["conclusion"] != "skipped").then(|| Span { job: j, name: wf_bucket::job_name::job_name(j["name"].as_str().unwrap_or_default()), from, to })
         })
         .collect();
+    let queues: Vec<i64> = spans.iter().map(|s| stamp(s.job, "created_at").map_or(0, |c| (s.from - c).max(0))).collect();
     let mut events: Vec<(i64, i64)> = spans.iter().flat_map(|s| [(s.from, 1), (s.to, -1)]).collect();
     events.sort();
     let (mut now, mut peak) = (0, 0);
@@ -566,13 +588,10 @@ pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> wf_bucket::c
     let runner_s: i64 = spans.iter().map(|s| s.to - s.from).sum();
     let created = stamp(run, "run_started_at").or_else(|| stamp(run, "created_at")).or_else(|| spans.iter().map(|s| s.from).min());
     let wall = created.zip(spans.iter().map(|s| s.to).max()).map_or(0, |(a, b)| (b - a).max(0));
+    let needs = run["path"].as_str().and_then(|path| JobNeeds::read(&wf_kit::root::repo_root(), path));
     let mut chain: Vec<&Span> = spans.iter().max_by_key(|s| s.to).into_iter().collect();
-    while let Some(current) = chain.last().copied() {
-        let before = spans.iter().filter(|s| s.from < current.from && s.to <= current.from + HANDOVER_S).max_by_key(|s| s.to);
-        match before {
-            Some(s) => chain.push(s),
-            None => break,
-        }
+    while let Some(before) = chain.last().and_then(|job| awaited(job, &spans, needs.as_ref())) {
+        chain.push(before);
     }
     chain.reverse();
     let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
@@ -583,10 +602,10 @@ pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> wf_bucket::c
         runner_s: runner_s as f64,
         peak_jobs: peak,
         avg_jobs: ratio(runner_s as f64, wall as f64),
-        queue_s_total: spans.iter().map(|s| s.queue).sum::<i64>() as f64,
-        queue_s_max: spans.iter().map(|s| s.queue).max().unwrap_or(0) as f64,
+        queue_s_total: queues.iter().sum::<i64>() as f64,
+        queue_s_max: queues.iter().max().copied().unwrap_or(0) as f64,
         jobs: spans.len() as i64,
-        critical_path_job: chain.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(" > "),
+        critical_path_job: chain.iter().map(|s| s.name).collect::<Vec<_>>().join(" > "),
         critical_path_s: chain.first().zip(chain.last()).map_or(0.0, |(a, b)| (b.to - a.from) as f64),
         parallel_efficiency: ratio(runner_s as f64, wall as f64 * peak as f64),
     }

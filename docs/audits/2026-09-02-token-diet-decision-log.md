@@ -6529,3 +6529,9 @@ Three hosted runs in a row, with different amounts of work: [everything](https:/
 | gate | 1,213 s | 743 s | 566 s |
 
 Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52696637254), [2](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52696797118), [3](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52697002156)) each planned the same 30 jobs, and the last one's jobs queued. Decision: a newer push cancels the older run of the branch; finished targets stay saved. Recording the plan adds no hosted step.
+
+### 2026-12-30 — #131 a take-over step instead of a `concurrency` group, and one page a run for the dashboard
+
+- Take-over: with `cancel-in-progress`, five runs were cancelled in 40 minutes and none left a row; [one](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52700689947) had been green for 36 s when its report was cut off. Now the first step of a run cancels only the older runs whose gate is still open, and a cancelled run records what it did. Cost: one step of a few seconds, before the checkout.
+- Run pages: `wf ci db runs --runs 50` on the real database takes 16 s, 10 of them the download, and writes 8.5 MB in 51 files, at most 284 kB each. The app read one 11 MB report before; it now needs the index and one page.
+- A flaky flow test, root-caused: `RunErrorLine.console.flow.test.tsx` lost its error mark in the Orca skin because the editor's 500 ms limit ran out while six test targets shared four cores. The limit now runs on the feature's timers, and the test fires them.
