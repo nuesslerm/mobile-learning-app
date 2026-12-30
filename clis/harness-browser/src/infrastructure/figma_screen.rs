@@ -4,7 +4,7 @@
 use super::figma::{failed, runnable, states, Failure};
 use super::figma_fidelity::{differing, picture};
 use harness_core::golden::Image;
-use crate::domain::figma_screen::{judge, Specimens};
+use crate::domain::figma_screen::{by_hand, judge, Specimens};
 use crate::domain::figma_tree::set_name;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -14,7 +14,7 @@ const SCREEN: &str = include_str!("figma_screen.mts");
 /// The skin the app ships in: the other skins' screens are compared with its screen.
 const BASE: &str = "tamagui";
 pub(super) const SCREEN_SPEC: Spec = Spec { values: &["name", "page", "out"], positional: Positional::None, ..Spec::NONE };
-pub(super) const LAYOUT_SPEC: Spec = Spec { values: &["screens", "skin", "base", "layers", "real", "figma-shot", "real-shot"], positional: Positional::None, ..Spec::NONE };
+pub(super) const LAYOUT_SPEC: Spec = Spec { values: &["screens", "skin", "base", "layers", "real", "tokens", "figma-shot", "real-shot"], positional: Positional::None, ..Spec::NONE };
 
 pub(super) fn screen(p: &Parsed) -> Result<Value, Failure> {
     let usage = "wf figma screen --name <text> --out <file> [--page <name>]";
@@ -70,6 +70,12 @@ pub(super) fn layout(p: &Parsed) -> Result<Value, Failure> {
         return Err(failed("the real screen's capture has no root layer", "capture it again with wf browser layers --out"));
     }
     let mut result = judge(drawn, against, &specimens, &real["root"]).map_err(|e| failed(e, usage))?;
+    let [unbound, foreign] = by_hand(drawn, &super::figma_tokens::source(p)?);
+    if !(unbound.is_empty() && foreign.is_empty()) {
+        result["pass"] = json!(false);
+    }
+    result["unbound"] = json!(unbound);
+    result["foreign"] = json!(foreign);
     result["skin"] = json!(skin);
     result["base"] = json!(against.map(|_| base));
     result["pixels"] = match (p.val("figma-shot"), p.val("real-shot")) {
@@ -111,8 +117,8 @@ mod tests {
             const cell = figma.createFrame(); cell.name = 'Cell'; cell.resize(200, 48); bar.appendChild(cell);
             const label = figma.createText(); label.name = 'Go'; label.characters = 'Go'; label.visible = false; cell.appendChild(label);
             const set = figma.combineAsVariants([bar], page); set.name = 'Bar';
-            const screen = figma.createFrame(); screen.name = 'Home / orca'; screen.resize(300, 400); screen.x = 1000; page.appendChild(screen);
-            const list = figma.createFrame(); list.name = 'List'; list.resize(300, 400); list.clipsContent = true; list.overflowDirection = 'VERTICAL'; screen.appendChild(list);
+            const screen = figma.createFrame(); screen.name = 'Home / orca'; screen.resize(300, 400); screen.x = 1000; screen.layoutMode = 'VERTICAL'; page.appendChild(screen);
+            const list = figma.createFrame(); list.name = 'List'; list.resize(300, 400); list.clipsContent = true; list.overflowDirection = 'VERTICAL'; list.layoutMode = 'VERTICAL'; screen.appendChild(list);
             const placed = bar.createInstance(); placed.componentProperties = { Skin: { value: 'orca' }, State: { value: 'default' } };
             placed.resize(300, 48); placed.y = 100; placed.children[0].resize(300, 48); list.appendChild(placed);
             const other = figma.createFrame(); other.name = 'Notes'; page.appendChild(other);
@@ -173,5 +179,74 @@ mod tests {
         assert_eq!(absent, "no screen drawn in the skin rn alone; the answer holds: \"Home / orca\" [\"orca\"]");
         // And each block of device pixels counts as the one point it is: one of the four differs
         assert_eq!(pictured["pixels"], json!({ "changed": 1, "of": 4, "share": 0.25 }));
+    }
+
+    #[test]
+    fn given_a_screen_with_values_set_by_hand_when_judged_then_each_is_named_with_the_token_that_holds_it() {
+        // Given tokens 8 and 18 as spaces and 12 as a radius
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-by-hand-{}", std::process::id()));
+        let layers = dir.join("layers");
+        std::fs::create_dir_all(&layers).unwrap();
+        let tokens = dir.join("tokens.ts");
+        std::fs::write(&tokens, "export const tokens = {\n  space: {\n    2: 8,\n    4.5: 18,\n  },\n  size: {\n    sm: 13,\n  },\n  radius: {\n    lg: 12,\n  },\n};\n").unwrap();
+        // And a screen whose frame follows the skin's backdrop and keeps 59 clear above, holding: a body with a grey
+        // of its own, a gap of 8 and 3 above set by hand, 18 to the left from the token and a corner from a variable
+        // of the author's own; a frame that places its child freely; a rectangle; a text; and a bar from the library
+        let draw = r#"
+            const page = figma.createPage(); page.name = 'Exploration';
+            const held = (collection, name, type, value) => { const one = figma.variables.createVariable(name, collection, type); one.setValueForMode(collection.modes[0].modeId, value); return one; };
+            const backdrop = held(figma.variables.createVariableCollection('Skin'), 'backdrop', 'COLOR', { r: 0, g: 0, b: 0, a: 1 });
+            const wide = held(figma.variables.createVariableCollection('Space'), 'space/4_5', 'FLOAT', 18);
+            const mine = held(figma.variables.createVariableCollection('Mine'), 'corner', 'FLOAT', 12);
+            const bar = figma.createComponent(); bar.name = 'Skin=orca, State=default'; bar.resize(300, 48);
+            const set = figma.combineAsVariants([bar], page); set.name = 'Bar';
+            const screen = figma.createFrame(); screen.name = 'Home / orca'; screen.resize(300, 400); page.appendChild(screen);
+            Object.assign(screen, { layoutMode: 'VERTICAL', itemSpacing: 0, paddingTop: 59, paddingLeft: 0, paddingRight: 0, paddingBottom: 0 });
+            screen.fills = [figma.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', backdrop)];
+            const body = figma.createFrame(); body.name = 'Body'; body.resize(300, 120); body.y = 59; screen.appendChild(body);
+            Object.assign(body, { layoutMode: 'VERTICAL', itemSpacing: 8, paddingTop: 3, paddingLeft: 18, paddingRight: 0, paddingBottom: 0, topLeftRadius: 12, topRightRadius: 12, bottomRightRadius: 0, bottomLeftRadius: 0 });
+            body.fills = [{ type: 'SOLID', color: { r: 0.2, g: 0.2, b: 0.2 } }];
+            body.setBoundVariable('paddingLeft', wide); body.setBoundVariable('topLeftRadius', mine); body.setBoundVariable('topRightRadius', mine);
+            const placed = bar.createInstance(); placed.componentProperties = { Skin: { value: 'orca' }, State: { value: 'default' } }; placed.y = 3; body.appendChild(placed);
+            const loose = figma.createFrame(); loose.name = 'Loose'; loose.resize(300, 40); loose.y = 179; screen.appendChild(loose);
+            const inner = figma.createFrame(); inner.name = 'Inner'; inner.resize(20, 20); loose.appendChild(inner);
+            const line = figma.createRectangle(); line.name = 'Divider'; line.resize(300, 1); line.y = 219; screen.appendChild(line);
+            const words = figma.createText(); words.name = 'Caption'; words.characters = 'By hand'; words.textAutoResize = 'NONE'; words.resize(100, 16); words.y = 220; screen.appendChild(words);
+        "#;
+        let at = |path: &Path| path.to_str().unwrap().to_string();
+
+        // When the screen is read on that canvas and judged against the bar's capture and the app's screen
+        let script = dir.join("screen.js");
+        screen(&parse_spec(&args(&["--name", "Home", "--out", &at(&script)]), &SCREEN_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let read = std::fs::read_to_string(&script).unwrap();
+        let double = super::super::driver::page_script(CANVAS).unwrap();
+        let program = dir.join("run.mjs");
+        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\n{draw}\nconst read = async () => {{ {read} }};\nconsole.log(JSON.stringify(await read()));")).unwrap();
+        let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
+        let ran = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
+        assert_eq!((ran.code, ran.timed_out), (0, false), "{}", ran.stderr);
+        let answered = dir.join("answer.json");
+        std::fs::write(&answered, &ran.stdout).unwrap();
+        std::fs::write(layers.join("bar.default.json"), json!({ "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 300, "height": 48, "components": ["Bar"] } }).to_string()).unwrap();
+        let real = dir.join("real.json");
+        std::fs::write(&real, json!({ "root": { "type": "frame", "name": "Home", "x": 0, "y": 0, "width": 300, "height": 400, "children": [{ "type": "frame", "name": "div", "x": 0, "y": 62, "width": 300, "height": 48, "components": ["Bar"] }] } }).to_string()).unwrap();
+        let named = ["--screens", &at(&answered), "--skin", "orca", "--base", "orca", "--layers", &at(&layers), "--real", &at(&real), "--tokens", &at(&tokens)];
+        let judged = layout(&parse_spec(&args(&named), &LAYOUT_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the body's own grey, its gap and the 3 above are named, the gap with the token that holds 8, and its
+        // corner as following a variable that is not the code's; so is the frame that lays nothing out
+        assert_eq!(judged["unbound"], json!([
+            { "layer": "Body", "what": "fill", "value": "#333333", "follows": null, "token": null },
+            { "layer": "Body", "what": "gap", "value": 8, "follows": null, "token": "Space/space/2" },
+            { "layer": "Body", "what": "padding", "value": 3, "follows": null, "token": null },
+            { "layer": "Body", "what": "radius", "value": 12, "follows": "Mine/corner", "token": "Radius/radius/lg" },
+            { "layer": "Loose", "what": "layout", "value": "none", "follows": null, "token": null },
+        ]), "the screen's bound backdrop, its safe area and the body's bound 18 are not: {judged}");
+        // And the rectangle and the text are foreign: neither is a library component
+        assert_eq!(judged["foreign"], json!([{ "layer": "Divider", "type": "RECTANGLE" }, { "layer": "Caption", "type": "TEXT" }]));
+        // And the screen fails on these alone: its one instance sits where the app's does
+        assert_eq!((&judged["pass"], &judged["worst"], &judged["overflow"], &judged["missing"]), (&json!(false), &json!(0.0), &json!([]), &json!([])), "{judged}");
     }
 }

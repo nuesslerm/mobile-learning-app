@@ -1,5 +1,6 @@
 //! The screen check's judgement: a screen drawn in Figma from library instances, judged from its geometry alone and
 //! against the same screen in the app. Nothing here reads a file or talks to Figma.
+use super::figma_tokens::{Tokens, RADIUS, SPACE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -12,6 +13,8 @@ const SLACK: f64 = 0.5;
 /// Figma keeps a text's box on whole points, so a text may stand up to a point past the box the web gave it.
 const TEXT_SLACK: f64 = 1.0;
 const TAPPABLE: [&str; 6] = ["button", "tab", "link", "checkbox", "switch", "menuitem"];
+/// The variable collections generated from the code: a value that follows one of these is the app's.
+const GENERATED: [&str; 5] = ["Space", "Radius", "Font size", "Scheme", "Skin"];
 
 type Rect = [f64; 4];
 
@@ -336,6 +339,35 @@ pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens,
         "boxes": boxes, "worst": worst, "inside": inside, "missing": missing, "unmatched": unmatched,
         "limits": { "box": BOX_LIMIT, "tap": TAP_LIMIT }, "pass": pass,
     }))
+}
+
+/// What the screen's author set by hand instead of taking it from the library: `unbound`, a colour, gap, padding or
+/// corner of a placed frame that follows no generated variable, or a frame without auto-layout; and `foreign`, a placed
+/// layer that is neither frame nor instance. The screen frame's own padding is the device's safe area and is left out.
+pub(crate) fn by_hand(screen: &Value, tokens: &Tokens) -> [Vec<Value>; 2] {
+    let mut unbound = Vec::new();
+    let mut read = |layer: &Value, uses: &Value, is_screen: bool| {
+        for used in uses.as_array().into_iter().flatten() {
+            let (what, value, follows) = (used[0].as_str().unwrap_or_default(), &used[1], used[2].as_str().unwrap_or_default());
+            let generated = follows.split_once('/').is_some_and(|(collection, _)| GENERATED.contains(&collection));
+            if generated || (is_screen && what == "padding") {
+                continue;
+            }
+            let kind = match what {
+                "gap" | "padding" => Some(&SPACE),
+                "radius" => Some(&RADIUS),
+                _ => None,
+            };
+            let token = kind.zip(value.as_f64()).and_then(|(kind, value)| tokens.named(kind, value));
+            unbound.push(json!({ "layer": layer, "what": what, "value": value, "follows": (!follows.is_empty()).then_some(follows), "token": token }));
+        }
+    };
+    read(&screen["name"], &screen["uses"], true);
+    for row in screen["layers"].as_array().into_iter().flatten().filter(|row| row[1] == "f") {
+        read(&row[2], &row[8], false);
+    }
+    let foreign = screen["foreign"].as_array().into_iter().flatten().map(|one| json!({ "layer": one[0], "type": one[1] })).collect();
+    [unbound, foreign]
 }
 
 #[cfg(test)]

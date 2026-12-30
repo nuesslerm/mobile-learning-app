@@ -1053,7 +1053,11 @@ Commands:
   screen --name <text> --out <file>
                          writes the script that reads a screen drawn from library instances, one frame per skin
   layout --screens <file> --skin <id> --layers <dir> --real <file>
-                         judges one skin's frame of that screen: layout defects, and each box against the real screen
+                         judges one skin's frame of that screen: layout defects, each box against the real screen,
+                         and what its author set by hand
+  tokens --out <file> [--page <name>]
+                         writes the script that makes the app's spacing, radii and font sizes Figma variables and
+                         binds a page's equal values to them
 ```
 
 </details>
@@ -1183,7 +1187,7 @@ higher than the library looks at its own size. `texts` counts the capture's text
 
 Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box and the layers inside it against the same component of the real screen. It exits 1 when the screen does not pass.
 
-Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--figma-shot <png> --real-shot <png>]`
+Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--tokens <file>] [--figma-shot <png> --real-shot <png>]`
 
 Examples:
 
@@ -1194,7 +1198,7 @@ wf figma layout --screens .context/tmp/figma/screen/answer.json --skin orca --la
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>]
+Usage: wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--tokens <file>]
                        [--figma-shot <png> --real-shot <png>]
 
 Judges one skin's frame of a screen drawn in Figma from library instances, from its geometry alone: nobody looks at
@@ -1208,14 +1212,16 @@ it. It exits 1 when the screen does not pass.
   --real        the layers of the real screen in that skin (`wf browser layers --id <the screen's test id> --out`)
   --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
                 frame is judged without that comparison
+  --tokens      the token source that names the token of a value set by hand (default: the app's, as in `wf figma
+                tokens`)
   --figma-shot, --real-shot
                 the frame's screenshot and the real screen's, the second at that size or a whole multiple of it (a
                 device's shot at 3 pixels a point: each block of them is averaged into its point). How many pixels
                 differ is reported as a number and judges nothing
 
 Result: {screen, skin, base, skins, instances, layers, overflow, overlap, clippedText, textPastParent, smallTargets,
-order, shape, boxes, worst, inside, missing, unmatched, pixels, limits: {box, tap}, pass}. A defect is a row in one of
-these:
+order, shape, boxes, worst, inside, missing, unmatched, unbound, foreign, pixels, limits: {box, tap}, pass}. A defect
+is a row in one of these:
   overflow      {layer, by: [across, down]}: it stands past the screen's edges, other than the way an ancestor scrolls
   overlap       {a, b, by} between neighbours the author placed in one flow, or {in, a, b, by} inside an instance
                 between neighbours that stood apart in its capture
@@ -1229,6 +1235,12 @@ these:
                 text is left out, and a layer that is a component of its own is compared and not entered: a slot
                 may hold another component in the app than in the showcase state
   missing       an instance whose component the real screen does not have at that place
+  unbound       {layer, what, value, follows, token}: a fill, stroke, gap, padding or radius of a frame the author
+                placed that follows no variable generated from the code (Space, Radius, Font size, Scheme, Skin), or
+                `layout` `none` for a frame that holds layers without auto-layout. `follows` is the other variable
+                it follows, if any; `token` the variable that holds the value, null when no token does. The screen
+                frame's own padding is the device's safe area and is left out
+  foreign       {layer, type}: a placed layer that is neither frame nor instance, so no library component
 boxes holds {component, figma, app, off} for each instance: the box of its component layer, the box of the same
 component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`
 is the largest `off`. `unmatched` counts, by component, what the real screen has beyond the frame (rows further down a
@@ -1262,13 +1274,17 @@ starts with <text>, one per skin. The script reads and changes nothing.
   --page  the Figma page the screens are on (default: Exploration)
 
 Result: {script, chars, page, name}. An agent runs the script through the Figma connector's use_figma and saves the
-answer as it is: {page, screens: [{name, id, skins, size: [width, height], layers}]}. `skins` lists the Skin its
-instances resolve to, one when the frame is drawn in one skin. `layers` holds the visible frames, instances and texts
-in reading order, each [parent's place in the list or -1, kind, name, x, y, width, height, more], boxes from the
-frame's corner. Kind `i` is an instance the screen's author placed, with more = [component set, State, Skin, flags];
-`f` is a frame, with more = flags when it has any; `t` is a text, with more = its first 24 characters. Flags: `c` it
-hides what overflows, `v` and `h` it scrolls that way, `a` it is placed out of its parent's flow. `wf figma layout`
-judges that answer. The script is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
+answer as it is: {page, screens: [{name, id, skins, size: [width, height], layers, uses, foreign}]}. `skins` lists the
+Skin its instances resolve to, one when the frame is drawn in one skin. `layers` holds the visible frames, instances
+and texts in reading order, each [parent's place in the list or -1, kind, name, x, y, width, height, more], boxes
+from the frame's corner. Kind `i` is an instance the screen's author placed, with more = [component set, State, Skin,
+flags]; `f` is a frame, with more = flags when it has any; `t` is a text, with more = its first 24 characters. Flags:
+`c` it hides what overflows, `v` and `h` it scrolls that way, `a` it is placed out of its parent's flow. A frame the
+author placed is followed by its uses when it has any, and `uses` holds the screen frame's own: each [fill | stroke |
+gap | padding | radius | layout, the value, the variable it follows as <collection>/<name> or ""], `layout` with
+`none` for a frame that holds layers without auto-layout. `foreign` lists [name, type] of each placed layer that is
+neither frame nor instance. `wf figma layout` judges that answer. The script is TypeScript: Node 22.13 or later
+(WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
@@ -1434,6 +1450,52 @@ Result with --export: {behind, skins: [{skin, states, stale, new, gone}], source
 counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
 fingerprints, written}. stale, new and gone list <item>.<state>. `sources` is {changed, hash, recorded, files}, there
 when the record names roots, and all that --sources returns besides fingerprints and written.
+```
+
+</details>
+
+### `wf figma tokens`
+
+Writes the Figma script that makes the app's spacing, radii and font sizes Figma variables, gives the Skin collection each theme colour as one that follows the skin, and binds a page's equal values to the tokens.
+
+Usage: `wf figma tokens --out <file> [--page <name>] [--tokens <file>]`
+
+Examples:
+
+```sh
+wf figma tokens --out .context/tmp/figma/tokens/library.js
+wf figma tokens --page Exploration --out .context/tmp/figma/tokens/exploration.js
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma tokens --out <file> [--page <name>] [--tokens <file>]
+
+Writes the Figma Plugin API script that makes the app's numeric tokens Figma variables: the collections Space, Radius
+and Font size hold the token source's `space`, `radius` and `size`, one variable a token, and nothing else. A variable
+the source no longer has is removed, one whose value changed is set, a new one is added after the ones already there.
+A token key's full stop is written as an underscore (`space/0_5`): Figma takes none in a name.
+
+It also gives the Skin collection one colour for each colour every skin's theme names (`compact/background`): in a
+skin's mode it follows that skin's own colour of the Scheme collection (`orca/compact/background`), so a screen frame
+bound to it changes with its skin. A colour some skin lacks is not made and is named as partial.
+
+The script then binds one page's values to those variables: each gap and padding of an auto-layout frame, each corner
+radius and each font size that equals a token follows that token's variable, the first the source declares when two
+hold the value. An instance is left as its component draws it. A value no token holds stays as it is and is counted.
+
+  --out     the file the script goes to
+  --page    the Figma page whose values are bound (default: Library (generated))
+  --tokens  the token source (default: frontend/libraries/tamagui-design-system/src/core/theme/tokens.ts in the
+            repo): a file that declares the three groups as `<key>: <number>` literals
+
+Result: {script, chars, page, tokens, collections: [{collection, variables}]}. An agent runs the script through the
+Figma connector's use_figma, once a page. It answers {collections: [{collection, variables, created, changed,
+removed}], skin: {variables, created, partial}, page, bound, newly, offToken, resized}: `bound` counts the values that
+follow a variable, `newly` those of them this run bound, `offToken` counts by group (space, radius, size) and value
+what no token holds, and `resized` names each layer whose box changed when it was bound (none is expected). The script
+is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
