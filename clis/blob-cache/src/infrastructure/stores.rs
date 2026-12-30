@@ -12,7 +12,7 @@ use crate::domain::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -434,6 +434,13 @@ impl Stores {
         Stores::of(self.members.iter().filter(|m| !m.label.starts_with(prefix)).map(Member::again).collect(), self.copies)
     }
 
+    /// The stores this process can sign in to, `None` when nothing is left. The login is only asked about when a declared store needs it.
+    pub fn signed_in(self) -> Option<Stores> {
+        let open = self.without("azure://");
+        let stores = if open.len() == self.len() || AzureStore::signed_in() { self } else { open };
+        (!stores.is_empty()).then_some(stores)
+    }
+
     /// The same stores, writing each entry to `copies` of them (at least one).
     pub fn with_copies(&self, copies: usize) -> Stores {
         Stores { copies: copies.max(1), ..self.clone() }
@@ -601,15 +608,6 @@ impl BlobStore for Stores {
         self.write(key, body.len() as u64, |store| store.put(key, body, if_absent))
     }
 
-    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        self.first_hit(key, |store| store.get_file(key, dest), |found| found.then(|| std::fs::metadata(dest).map_or(0, |m| m.len())))
-    }
-
-    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        let bytes = std::fs::metadata(source).map_or(0, |m| m.len());
-        self.write(key, bytes, |store| store.put_file(key, source, if_absent))
-    }
-
     /// What a write of one entry may cost: the dearest `copies` stores, as any of them can be the key's first.
     fn requests_per_put(&self, if_absent: bool) -> u64 {
         let mut each: Vec<u64> = self.members.iter().map(|m| m.store.requests_per_put(if_absent)).collect();
@@ -743,26 +741,26 @@ mod tests {
 
     #[test]
     fn given_an_azure_address_when_parsed_then_it_names_account_container_and_prefix_and_refuses_a_credential() {
-        let items = parse_list("azure://mybuildcache2026/sccache-cache/v1", Plane::Read).unwrap();
-        assert_eq!(items[0].spec, Spec::Azure { account: "mybuildcache2026".into(), container: "sccache-cache".into(), prefix: "v1".into() });
+        let items = parse_list("azure://mybuildcache2026/builds/v1", Plane::Read).unwrap();
+        assert_eq!(items[0].spec, Spec::Azure { account: "mybuildcache2026".into(), container: "builds".into(), prefix: "v1".into() });
         assert!(parse_list("azure://acct@mybuildcache2026/c", Plane::Read).is_err());
         assert!(parse_list("azure://mybuildcache2026", Plane::Read).is_err());
     }
 
     #[test]
     fn given_r2_b2_and_azure_in_one_list_when_opened_then_all_three_are_members_in_order() {
-        let list: &'static str = Box::leak(format!("{TWO_PROVIDERS},azure://mybuildcache2026/sccache-cache").into_boxed_str());
+        let list: &'static str = Box::leak(format!("{TWO_PROVIDERS},azure://mybuildcache2026/builds").into_boxed_str());
         let values: &'static [(&'static str, &'static str)] = Box::leak(Box::new([("BUILD_CACHE_READ_STORES", list), ("BLOB_S3_READ_CREDENTIAL_R2", "id:secret"), ("BLOB_S3_READ_CREDENTIAL_B2", "id:secret")]));
         let lookup = lookup_with(values);
 
         let stores = open(&BUILD_CACHE, false, &lookup, Via::Direct).unwrap().unwrap();
 
-        assert_eq!(stores.labels(), ["s3://a@r2.example", "s3://b@b2.example", "azure://mybuildcache2026/sccache-cache"]);
+        assert_eq!(stores.labels(), ["s3://a@r2.example", "s3://b@b2.example", "azure://mybuildcache2026/builds"]);
     }
 
     #[test]
     fn given_three_providers_when_the_azure_store_is_left_out_then_the_two_s3_stores_remain_in_order() {
-        let list: &'static str = Box::leak(format!("{TWO_PROVIDERS},azure://mybuildcache2026/sccache-cache").into_boxed_str());
+        let list: &'static str = Box::leak(format!("{TWO_PROVIDERS},azure://mybuildcache2026/builds").into_boxed_str());
         let values: &'static [(&'static str, &'static str)] = Box::leak(Box::new([("BUILD_CACHE_READ_STORES", list), ("BLOB_S3_READ_CREDENTIAL_R2", "id:secret"), ("BLOB_S3_READ_CREDENTIAL_B2", "id:secret")]));
         let stores = open(&BUILD_CACHE, false, &lookup_with(values), Via::Direct).unwrap().unwrap();
 
@@ -786,12 +784,6 @@ mod tests {
             self.0.fetch_add(1, Ordering::Relaxed);
             Err(StoreError::Credential("403".into()))
         }
-        fn get_file(&self, _: &Key, _: &Path) -> Result<bool, StoreError> {
-            Err(StoreError::Credential("403".into()))
-        }
-        fn put_file(&self, _: &Key, _: &Path, _: bool) -> Result<PutOutcome, StoreError> {
-            Err(StoreError::Credential("403".into()))
-        }
     }
 
     struct Memory(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
@@ -806,12 +798,6 @@ mod tests {
         }
         fn exists(&self, key: &Key) -> Result<bool, StoreError> {
             Ok(self.0.lock().unwrap().contains_key(&format!("{key:?}")))
-        }
-        fn get_file(&self, _: &Key, _: &Path) -> Result<bool, StoreError> {
-            Ok(false)
-        }
-        fn put_file(&self, _: &Key, _: &Path, _: bool) -> Result<PutOutcome, StoreError> {
-            Ok(PutOutcome::Stored)
         }
     }
 

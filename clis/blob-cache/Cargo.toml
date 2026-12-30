@@ -18,6 +18,3 @@ waits = { version = "0.3", registry = "mla" }
 
 [package.metadata.arch]
 type = "rust-cli"
-
-[package.metadata.flow]
-inputs = ["../../infra/oracle-cloud/*.tf"]

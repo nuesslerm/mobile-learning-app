@@ -9,7 +9,7 @@ use cli_http::Via;
 use std::collections::HashMap;
 
 fn key(name: &str) -> Key {
-    Key::new(Kind::Nx, Generation(0), name).unwrap()
+    Key::new(Kind::Targets, Generation(0), name).unwrap()
 }
 
 fn s3_entry(fake: &S3Fake) -> String {
@@ -320,7 +320,7 @@ fn given_a_store_whose_first_generation_lookup_fails_when_the_cache_opens_then_i
     let store = FailsFirstGet { calls: std::sync::atomic::AtomicUsize::new(0) };
 
     // When the cache opens on it
-    let cache = blob_cache::Cache::open(store, blob_cache::domain::Budget::committed().for_one_entry_of(Kind::Metro), blob_cache::Writes::Allowed);
+    let cache = blob_cache::Cache::open(store, blob_cache::domain::Budget::committed().clone(), blob_cache::Writes::Allowed);
 
     // Then it holds generation 7 and the run is not degraded
     assert_eq!(cache.generation(), Generation(7));

@@ -1,27 +1,21 @@
 Usage: wf cache [options] [command]
 
-Nx results and sccache compiler entries default to the shared blob cache.
-Hosted jobs use this configuration, also supported in ~/.config/wf/cache.json:
-  {"nx":{"driver":"blob"},"sccache":"blob"}
-Nx supports local or blob. sccache supports disk or blob. Use an azure:// entry
-in the shared store profile for Azure Blob Storage. GitHub Actions stores the
-hosted pnpm package downloads and Cargo registry downloads under exact keys.
+Target results and compiler output come from the shared store or stay on this
+machine. Hosted jobs use the first; ~/.config/wf/cache.json holds the choice, each
+layer `local` or `blob`:
+  {"targets":"blob","compiler":"blob"}
 
-Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layers.md`):
-  nx        Nx task results and declared outputs   nx/        14 days   wf cache nx
-  sccache   Rust compile output                    sccache/   7 days    wf cache sccache
-  pnpm      the downloaded npm packages            pnpm/      60 days   wf cache restore|save pnpm
-  metro     Metro's transform cache and tsc's      metro/     14 days   wf cache restore|save metro
-            build info, one restore-latest object
+Layers (one prefix and one expiry each; `docs/solutions/ci/cache-layers.md`):
+  targets    results and declared outputs of targets   14 days
+  compiler   Rust compile output                       7 days
 
-`wf ci run` and `wf check --staged` start a loopback shim that gives
-Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
-127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. The compiler
-shim sets RUSTC_WRAPPER=sccache and CARGO_INCREMENTAL=0 and starts a loopback
-WebDAV endpoint. Both use the store profile below. A required blob cache refuses
+`wf ci run`, `wf run` and `wf check --staged` start loopback servers
+that give the build engine and the compiler the shared store, each with a token of
+this run, and stop them when the command exits (127.0.0.1 and localhost are added to
+NO_PROXY, CARGO_INCREMENTAL is 0). Both use the store profile below. A required blob cache refuses
 to start the command if its store cannot be used and fails the run if writes
 are lost. The final cache.session.finished event carries compiler counts and
-WebDAV requests separately from backing store activity. Keep CARGO_TARGET_DIR
+its requests separately from backing store activity. Keep CARGO_TARGET_DIR
 stable between builds for compiler reuse.
 
 Stores: the backend is a choice made in config, not in code. BUILD_CACHE_READ_STORES
@@ -96,41 +90,34 @@ bucket, never an endpoint), the share of keys it comes first for, and what this 
 sent it.
 
 Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
-`cache.restore` / `cache.save` (pnpm, metro, with `error_class` and `error_status` when
-the store failed), `cache.write.refused` (warn: why the
+`cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
-`gate.seeding`, `nx.stage.summary` and `cache.event` (`wf cache event`: every restore and
+`targets.summary` and `cache.event` (`wf cache event`: every restore and
 save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
 ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
-ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
-ci.gate.seeded{stage}, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.targets.count{stage,outcome}, ci.targets.replay_ratio{stage},
+ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
 (`wf cache event`). Best effort: at most 6 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
-prints a PAR link. `status`, `gc` and `purge` are the operator's. `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
-`save` after `pnpm install --frozen-lockfile`, and neither fails a job.
+prints a PAR link. `status`, `gc` and `purge` are the operator's.
 
 Options:
   -h, --help                  display help for command
 
 Commands:
-  nx <command...>             Run a command with Nx served from the bucket
-  sccache <command...>        Run a command with Rust compiles served from the
-                              bucket (needs sccache on PATH)
+  compiler <command...>       Run a command with Rust compiles served from the
+                              shared store
   status [options]            Bytes stored and requests this month against the
                               caps; exits 1 above either
   gc [options]                Delete cache objects: --evict-to <bytes>,
                               --prefix <p>, or --status
   purge <kind>                Start a new empty generation (every kind starts
                               over; the old entries expire by lifecycle)
-  restore <kind>              Fill an empty local pnpm store (pnpm) or app build
-                              directory (metro) from the bucket
-  save <kind>                 Upload the pnpm store after a green install, or
-                              the app build directory after a build
   event <layer> <phase>       Record one restore or save of a CI cache layer in
                               CI_CACHE_EVENT; loud (an ::error annotation) when
                               it failed, never a failed job

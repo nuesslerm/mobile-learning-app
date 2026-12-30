@@ -10,7 +10,6 @@ export * from './CiJob';
 export * from './CiJobHitRate';
 export * from './CiJobResources';
 export * from './CiMetric';
-export * from './CiMissReason';
 export * from './CiPhase';
 export * from './CiPlan';
 export * from './CiPlanJob';

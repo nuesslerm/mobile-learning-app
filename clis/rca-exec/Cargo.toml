@@ -8,7 +8,7 @@ description = "`rca-exec` (`wf exec`): the executor that runs at a workspace, co
 # The tests are one flow binary (tests/flow.rs): the real adapters on temp directories, real processes and sockets, an in-test WebSocket server as rca.
 # The flow replays the recorded exchanges of the contract crates, so they are its inputs. The hosted tests put exec-testkit's replay double of `gh` and `glab`
 # (its registry version, hosted by the test binary) on the executor's PATH. Each crate's directory is named: a wildcard over
-# the crates would leave them out of the hash, because Nx drops the crate projects from a glob that spans them.
+# the crates would leave them out of the hash, because the build engine drops the crate projects from a glob that spans them.
 [package.metadata.flow]
 tools = ["playwright"]
 inputs = ["../../libraries/agent-api/exec-fs/tests/fixtures/**", "../../libraries/agent-api/exec-proc/tests/fixtures/**", "../../libraries/agent-api/exec-git/tests/fixtures/**", "../../libraries/agent-api/exec-pty/tests/fixtures/**", "../../libraries/agent-api/exec-hosted/tests/cassettes/**", "../../libraries/agent-api/exec-preview/tests/fixtures/**", "../../libraries/agent-api/exec-browser/tests/fixtures/**"]

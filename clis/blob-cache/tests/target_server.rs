@@ -1,9 +1,9 @@
-//! The Nx shim's protocol over a directory store: what it answers, what it sends the store, and that a failing, read-only or slow
-//! store never turns into anything but a 200 or a 404 (real Nx fails its run on any other status).
+//! The the build engine shim's protocol over a directory store: what it answers, what it sends the store, and that a failing, read-only or slow
+//! store never turns into anything but a 200 or a 404 (real the build engine fails its run on any other status).
 use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
-use blob_cache::{Cache, NxServer, Writes};
+use blob_cache::{Cache, TargetServer, Writes};
 use cli_http::{Request, Via};
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -66,17 +66,17 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn nx_key(name: &str) -> Key {
-    Key::new(Kind::Nx, Generation(0), name).unwrap()
+    Key::new(Kind::Targets, Generation(0), name).unwrap()
 }
 
 fn budget(max_nx_entry: u64) -> Budget {
     let mut json: serde_json::Value = serde_json::from_str(include_str!("../data/budget.json")).unwrap();
-    json["kinds"]["nx"]["maxEntryBytes"] = max_nx_entry.into();
+    json["kinds"]["targets"]["maxEntryBytes"] = max_nx_entry.into();
     Budget::parse(&json.to_string()).unwrap()
 }
 
-/// One request as Nx sends it; the status and body, and every status seen goes to `seen`.
-fn call(server: &NxServer, seen: &std::sync::Mutex<Vec<u16>>, method: &str, path: &str, token: &str, body: &[u8]) -> (u16, Vec<u8>, Option<String>) {
+/// One request as the build engine sends it; the status and body, and every status seen goes to `seen`.
+fn call(server: &TargetServer, seen: &std::sync::Mutex<Vec<u16>>, method: &str, path: &str, token: &str, body: &[u8]) -> (u16, Vec<u8>, Option<String>) {
     let response = Request::new(method, &format!("{}{path}", server.url())).via(Via::Direct).header("Authorization", &format!("Bearer {token}")).body(body).send().expect("the shim answers");
     seen.lock().unwrap().push(response.status);
     let kind = response.header("content-type").map(str::to_string);
@@ -84,7 +84,7 @@ fn call(server: &NxServer, seen: &std::sync::Mutex<Vec<u16>>, method: &str, path
 }
 
 /// One request as a keep-alive client sends it: the answer's status and length.
-fn on_one_connection(server: &NxServer, hash: &str) -> (u16, usize) {
+fn on_one_connection(server: &TargetServer, hash: &str) -> (u16, usize) {
     let mut stream = TcpStream::connect(server.url().trim_start_matches("http://")).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     write!(stream, "GET /v1/cache/{hash} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {}\r\n\r\n", server.token()).unwrap();
@@ -101,7 +101,7 @@ fn given_nx_asks_then_stores_when_the_shim_answers_then_it_sends_200_or_404_and_
     let dir = scratch("protocol");
     let spy = Spy::new(DirStore::new(dir.join("store")), Duration::ZERO);
     let cache = Arc::new(Cache::with_generation(spy.clone(), budget(8), Writes::Allowed, Generation(0)));
-    let server = NxServer::start(cache).unwrap();
+    let server = TargetServer::start(cache).unwrap();
     let (seen, token) = (std::sync::Mutex::new(Vec::new()), server.token().to_string());
     let nx = |method: &str, hash: &str, body: &[u8]| call(&server, &seen, method, &format!("/v1/cache/{hash}"), &token, body);
 
@@ -142,8 +142,8 @@ fn given_a_dead_read_only_or_slow_store_when_nx_keeps_asking_then_every_answer_i
     // Given a store that cannot be reached
     let dead = Spy::new(DirStore::new(dir.join("plain-file")), Duration::ZERO);
     let cache = Arc::new(Cache::with_generation(dead.clone(), Budget::committed().clone(), Writes::Allowed, Generation(0)));
-    let server = NxServer::start(cache.clone()).unwrap();
-    // When Nx reads and writes, Then it is told 404 and 200 as if the cache were empty, and the store is asked once, not again
+    let server = TargetServer::start(cache.clone()).unwrap();
+    // When the build engine reads and writes, Then it is told 404 and 200 as if the cache were empty, and the store is asked once, not again
     let token = server.token().to_string();
     let answers: Vec<u16> = [("GET", "1"), ("GET", "2"), ("PUT", "1"), ("PUT", "3")]
         .iter()
@@ -157,9 +157,9 @@ fn given_a_dead_read_only_or_slow_store_when_nx_keeps_asking_then_every_answer_i
     // Given a read-only run
     let store = Spy::new(DirStore::new(dir.join("store")), Duration::ZERO);
     let read_only = Arc::new(Cache::with_generation(store.clone(), Budget::committed().clone(), Writes::ReadOnly("dirty: x".into()), Generation(0)));
-    let server = NxServer::start(read_only).unwrap();
+    let server = TargetServer::start(read_only).unwrap();
     let token = server.token().to_string();
-    // When Nx stores three entries, Then each is answered 200, the shim received all three and the store was sent none
+    // When the build engine stores three entries, Then each is answered 200, the shim received all three and the store was sent none
     let answers: Vec<u16> = (0..3).map(|i| call(&server, &seen, "PUT", &format!("/v1/cache/ro{i}"), &token, b"entry").0).collect();
     assert_eq!((answers, server.served().puts, store.count(&store.puts), store.count(&store.exists)), (vec![200, 200, 200], 3, 0, 0));
     server.stop();
@@ -168,8 +168,8 @@ fn given_a_dead_read_only_or_slow_store_when_nx_keeps_asking_then_every_answer_i
     let slow_dir = DirStore::new(dir.join("slow"));
     (0..91).for_each(|i| assert_eq!(slow_dir.put(&nx_key(&format!("t{i}")), format!("result {i}").as_bytes(), true), Ok(PutOutcome::Stored)));
     let slow = Spy::new(DirStore::new(dir.join("slow")), Duration::from_millis(50));
-    let server = Arc::new(NxServer::start(Arc::new(Cache::with_generation(slow.clone(), Budget::committed().clone(), Writes::Allowed, Generation(0)))).unwrap());
-    // When Nx asks for all of them at once, Then every one is served and the store was asked many at a time
+    let server = Arc::new(TargetServer::start(Arc::new(Cache::with_generation(slow.clone(), Budget::committed().clone(), Writes::Allowed, Generation(0)))).unwrap());
+    // When the build engine asks for all of them at once, Then every one is served and the store was asked many at a time
     let seen = Arc::new(seen);
     let clients: Vec<_> = (0..91)
         .map(|i| {
@@ -187,9 +187,9 @@ fn given_a_dead_read_only_or_slow_store_when_nx_keeps_asking_then_every_answer_i
 
 #[test]
 fn given_many_idle_connections_when_a_real_request_arrives_then_it_is_answered_at_once() {
-    // Given a shim and 32 connections that were opened and never send a byte, as Nx's pre-opened sockets do
+    // Given a shim and 32 connections that were opened and never send a byte, as the build engine's pre-opened sockets do
     let store = Spy::new(DirStore::new(scratch("idle").join("store")), Duration::ZERO);
-    let server = NxServer::start(Arc::new(Cache::with_generation(store, budget(8), Writes::Allowed, Generation(0)))).unwrap();
+    let server = TargetServer::start(Arc::new(Cache::with_generation(store, budget(8), Writes::Allowed, Generation(0)))).unwrap();
     let seen = std::sync::Mutex::new(Vec::new());
     let warm: Vec<u16> = std::thread::scope(|s| {
         let calls: Vec<_> = (0..8).map(|_| s.spawn(|| call(&server, &seen, "GET", "/v1/cache/warm", server.token(), b"").0)).collect();
@@ -213,7 +213,7 @@ fn given_many_idle_connections_when_a_real_request_arrives_then_it_is_answered_a
 fn given_a_served_request_when_the_answer_is_read_then_the_connection_is_closed() {
     // Given a shim and a request sent on a fresh connection
     let store = Spy::new(DirStore::new(scratch("eof").join("store")), Duration::ZERO);
-    let server = NxServer::start(Arc::new(Cache::with_generation(store, budget(8), Writes::Allowed, Generation(0)))).unwrap();
+    let server = TargetServer::start(Arc::new(Cache::with_generation(store, budget(8), Writes::Allowed, Generation(0)))).unwrap();
     let mut stream = TcpStream::connect(server.url().trim_start_matches("http://")).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
     write!(stream, "GET /v1/cache/x HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {}\r\n\r\n", server.token()).unwrap();

@@ -1,4 +1,4 @@
-//! The tools `mise.toml` pins that Nx puts in a task's hash, against what runs here: a run on other versions never shares a cache
+//! The tools `mise.toml` pins that the build engine puts in a task's hash, against what runs here: a run on other versions never shares a cache
 //! entry with the pinned ones, so the build cache refuses its writes.
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -46,7 +46,7 @@ fn installed(root: &Path, bin: &str, path: Option<&OsStr>) -> String {
     word.unwrap_or_default().trim_start_matches('v').to_string()
 }
 
-/// The tools `mise.toml` pins that Nx puts in a task's hash (node, pnpm, and Rust when it is pinned), with what runs here.
+/// The tools `mise.toml` pins that the build engine puts in a task's hash (node, pnpm, and Rust when it is pinned), with what runs here.
 pub fn pins(root: &Path) -> Vec<Pin> {
     measured(root, None)
 }
@@ -65,7 +65,7 @@ fn measured(root: &Path, path: Option<&OsStr>) -> Vec<Pin> {
 }
 
 /// `PATH` with the pinned node and pnpm that `mise` has installed first, for a machine whose shell runs other versions; none when every tool already matches or `mise` cannot provide the pinned one. A missing pinned version is installed first.
-/// Nx hashes `node --version` into each task, so the Nx runs of `wf` use this to replay and write the same cache entries as CI.
+/// The build engine hashes `node --version` into each target, so the target runs of `wf` use this to replay and write the same cache entries as CI.
 pub fn pinned_path(root: &Path) -> Option<OsString> {
     let pinned = mise_pins(&std::fs::read_to_string(root.join("mise.toml")).unwrap_or_default());
     let dirs: Vec<PathBuf> = ["node", "pnpm"]

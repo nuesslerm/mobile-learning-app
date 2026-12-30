@@ -2,7 +2,7 @@
 //! a read link and a write link that each do one thing; this answers sccache's `GET`, `PUT`, `PROPFIND` and `MKCOL` from a `Cache`
 //! over any `BlobStore` (kind `sccache`, one object per compile, named by its hash). Backend failures are distinct from misses.
 use crate::domain::Kind;
-use crate::infrastructure::nx_server::{read_body, Served};
+use crate::infrastructure::target_server::{read_body, Served};
 use crate::domain::ports::BlobStore;
 use crate::{Cache, Put, Skip};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -29,7 +29,7 @@ struct Shared<S> {
     counters: Arc<Counters>,
 }
 
-pub struct SccacheServer {
+pub struct CompileServer {
     port: u16,
     token: String,
     stop: Arc<AtomicBool>,
@@ -37,9 +37,9 @@ pub struct SccacheServer {
     counters: Arc<Counters>,
 }
 
-impl SccacheServer {
+impl CompileServer {
     /// Listens on a random loopback port with a random bearer token, until `stop` or drop.
-    pub fn start<S: BlobStore + 'static>(cache: Arc<Cache<S>>) -> std::io::Result<SccacheServer> {
+    pub fn start<S: BlobStore + 'static>(cache: Arc<Cache<S>>) -> std::io::Result<CompileServer> {
         let server = Arc::new(Server::http("127.0.0.1:0").map_err(|e| std::io::Error::other(e.to_string()))?);
         let port = server.server_addr().to_ip().map(|a| a.port()).ok_or_else(|| std::io::Error::other("the server has no IP address"))?;
         let mut bytes = [0u8; 16];
@@ -54,7 +54,7 @@ impl SccacheServer {
                 std::thread::spawn(move || work(&server, &shared, &stop))
             })
             .collect();
-        Ok(SccacheServer { port, token, stop, workers, counters })
+        Ok(CompileServer { port, token, stop, workers, counters })
     }
 
     pub fn url(&self) -> String {
@@ -85,7 +85,7 @@ impl SccacheServer {
     }
 }
 
-impl Drop for SccacheServer {
+impl Drop for CompileServer {
     fn drop(&mut self) {
         self.shut_down();
     }
@@ -128,7 +128,7 @@ fn answer<S: BlobStore>(shared: &Shared<S>, mut request: Request) {
     let _ = match (method, name) {
         (Method::Get, Some(name)) if name != CHECK => {
             shared.counters.gets.fetch_add(1, Ordering::SeqCst);
-            let body = shared.cache.key(Kind::Sccache, &name).map_err(|_| Skip::Rejected).and_then(|key| shared.cache.fetch(&key));
+            let body = shared.cache.key(Kind::Compiler, &name).map_err(|_| Skip::Rejected).and_then(|key| shared.cache.fetch(&key));
             match body {
                 Ok(Some(body)) => request.respond(Response::from_data(body).with_header(Header::from_bytes("Content-Type", "application/octet-stream").expect("a static header"))),
                 Ok(None) => request.respond(Response::empty(404)),
@@ -139,11 +139,11 @@ fn answer<S: BlobStore>(shared: &Shared<S>, mut request: Request) {
             }
         }
         (Method::Put, Some(name)) => {
-            let cap = shared.cache.max_entry_bytes(Kind::Sccache);
+            let cap = shared.cache.max_entry_bytes(Kind::Compiler);
             let body = read_body(&mut request, cap);
             let status = if name == CHECK {
                 201
-            } else if let (Some(body), Ok(key)) = (body, shared.cache.key(Kind::Sccache, &name)) {
+            } else if let (Some(body), Ok(key)) = (body, shared.cache.key(Kind::Compiler, &name)) {
                 shared.counters.puts.fetch_add(1, Ordering::SeqCst);
                 match shared.cache.put(&key, &body, false) {
                     Put::Stored | Put::Exists => 201,

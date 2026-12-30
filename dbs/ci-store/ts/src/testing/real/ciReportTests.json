@@ -2311,7 +2311,6 @@
    ],
    "run": {
     "avg_jobs": 2.6827160493827162,
-    "baseline_run_id": null,
     "critical_path_job": "trigger > wf-build > plan > core-tests (2/6)",
     "critical_path_s": 808.0,
     "jobs": 9,
@@ -2321,7 +2320,6 @@
     "queue_s_total": 24.0,
     "run_id": "48382571873",
     "runner_s": 2173.0,
-    "suggestion": null,
     "wall_s": 810.0,
     "workflow": "cli_core+lint+pre-release-testing"
    },
@@ -3267,7 +3265,6 @@
    ],
    "run": {
     "avg_jobs": 0.9661016949152542,
-    "baseline_run_id": null,
     "critical_path_job": "trigger > wf-build > plan > core-tests (1/6)",
     "critical_path_s": 292.0,
     "jobs": 4,
@@ -3277,7 +3274,6 @@
     "queue_s_total": 8.0,
     "run_id": "48379130914",
     "runner_s": 285.0,
-    "suggestion": null,
     "wall_s": 295.0,
     "workflow": "cli_core+lint+pre-release-testing"
    },
@@ -5532,7 +5528,6 @@
    ],
    "run": {
     "avg_jobs": 2.8796296296296298,
-    "baseline_run_id": null,
     "critical_path_job": "trigger > wf-build > plan > core-tests (4/6)",
     "critical_path_s": 320.0,
     "jobs": 9,
@@ -5542,7 +5537,6 @@
     "queue_s_total": 24.0,
     "run_id": "48376390211",
     "runner_s": 933.0,
-    "suggestion": null,
     "wall_s": 324.0,
     "workflow": "cli_core+lint+pre-release-testing"
    },
@@ -7799,7 +7793,6 @@
    ],
    "run": {
     "avg_jobs": 2.1812688821752264,
-    "baseline_run_id": null,
     "critical_path_job": "trigger > wf-build > plan > core-tests (4/6)",
     "critical_path_s": 1741.0,
     "jobs": 9,
@@ -7809,7 +7802,6 @@
     "queue_s_total": 26.0,
     "run_id": "48344961071",
     "runner_s": 1444.0,
-    "suggestion": null,
     "wall_s": 662.0,
     "workflow": "cli_core+lint+pre-release-testing"
    },
@@ -9802,7 +9794,6 @@
    ],
    "run": {
     "avg_jobs": 1.2869649805447472,
-    "baseline_run_id": null,
     "critical_path_job": "trigger > wf-build > plan > core-tests (2/6)",
     "critical_path_s": 1025.0,
     "jobs": 8,
@@ -9812,7 +9803,6 @@
     "queue_s_total": 825.0,
     "run_id": "48344261255",
     "runner_s": 1323.0,
-    "suggestion": null,
     "wall_s": 1028.0,
     "workflow": "backend_core+lint+pre-release-testing"
    },

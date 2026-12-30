@@ -1,6 +1,6 @@
 ---
-title: cache-health-alerts - the seven Better Stack alert rules on the CI cache gauges
-verifies: A refused cache write, a cold cache layer, a stage that replays nothing, a slow pnpm save, task drift and a silent cache each raise an alert, and the CI report job fails on the first four.
+title: cache-health-alerts - the five Better Stack alert rules on the CI cache gauges
+verifies: A refused cache write, a cold cache layer, a stage that replays nothing, a silent cache and a stale VM backup each raise an alert, and the CI report job fails on the first two.
 tier: runbook
 ---
 
@@ -9,7 +9,7 @@ tier: runbook
 Every cache operation of a CI run leaves one logfmt event (source `ci-cache`) and a few gauges on the Better Stack metrics source
 `vm-health-metrics` (`BETTERSTACK_METRICS_HOST` / `_TOKEN`, see `docs/runbooks/health-alerts.md` for the source). The report job
 runs `wf ci cache-health`, which reads the same events from the job logs and exits 1 on the problems below, so each rule here
-is the second line behind a red report job: it catches the runs the report job never saw (a cancelled run, a drift audit) and the silence of a cache that stopped reporting. Cause and cure of each problem: `docs/solutions/ci/cache-layers.md`.
+is the second line behind a red report job: it catches the runs the report job never saw (a cancelled run) and the silence of a cache that stopped reporting. Cause and cure of each problem: `docs/solutions/ci/cache-layers.md`.
 
 If GitHub job logs are unavailable, `wf ci cache-health` uses the job ledgers already downloaded by the report job.
 It reports the available replay counts and still fails on recorded cache errors. A partial verdict without findings
@@ -21,11 +21,11 @@ All gauges have two labels, `scope` and `name`; a metric with one label carries 
 
 | Metric (scope, name) | Value |
 | --- | --- |
-| `ci.cache.requests` (kind, result) | requests of one run by result: `hit`, `miss`, `put`, `skipped`, `dropped-put`, `quota-exceeded`, `not-asked` (kind `nx`, `sccache`, `sccache-compiler`, `pnpm`, `metro`) |
+| `ci.cache.requests` (kind, result) | requests of one run by result: `hit`, `miss`, `put`, `skipped`, `dropped-put`, `quota-exceeded`, `not-asked` (kind `targets`, `compiler`, `compiler-store`) |
 | `ci.cache.degraded` (kind, reason) | 1 when the kind went cold: `unreachable`, `credential`, `budget` |
 | `ci.cache.seeded` (kind, `checked` or `present`) | writes of the run looked up again after the run, and how many the store holds |
-| `ci.cache.step_seconds` (kind, verb) | seconds of a step; pnpm is `save` and `restore` |
-| `ci.nx.tasks` (stage, `ran` or `hit`) and `ci.nx.replay_ratio` (stage, all) | Nx tasks of a stage and the share replayed |
+| `ci.cache.step_seconds` (kind, verb) | seconds of a step |
+| `ci.targets.count` (stage, `ran` or `hit`) and `ci.targets.replay_ratio` (stage, all) | targets of a stage and the share replayed |
 | `ci.vmstate.ok` (app, verb) and `ci.vmstate.age_seconds` (app, all) | 1 when the VM state backup (`backup`) or its verification (`verify`) of the app passed, 0 when it failed; the age of the app's latest backup (`wf vm state`, nightly) |
 
 ## Alert rules
@@ -39,7 +39,7 @@ the rules of `health-alerts.md`.
 - Group by: `scope` (the kind)
 - Aggregate: sum per 5 minutes
 - Fire when: value > 0
-- Message: `{{scope}} cache writes were refused or dropped: the tenancy's Object Storage is full or the store said no. Run wf cache guard`
+- Message: `{{scope}} cache writes were refused or dropped: the tenancy's Object Storage is full or the store said no. Run wf cache gc --evict-to <bytes>`
 
 ### 2. Cache layer degraded
 
@@ -49,28 +49,21 @@ the rules of `health-alerts.md`.
 - Fire when: value >= 1
 - Message: `{{scope}} went cold ({{name}}): the store was unreachable, its link expired or the budget ran out`
 
-### 3. Nx replays almost nothing
+### 3. Almost nothing is replayed
 
-- Metric: `ci.nx.replay_ratio`, filter `scope` is `flow-tests`, `integration-tests` or `typecheck-lint-unit-tests`
+- Metric: `ci.targets.replay_ratio`, filter `scope` is `flow-tests`, `integration-tests` or `typecheck-lint-unit-tests`
 - Group by: `scope` (the stage)
 - Aggregate: min per 1 hour
 - Fire when: value < 0.2 on two consecutive hours that had a sample (a stage with no sample is not a breach)
 - Message: `{{scope}} replayed under 20 percent of its tasks: the entries earlier runs wrote are not the ones CI looks for`
 
-### 4. pnpm save over 60 seconds
-
-- Metric: `ci.cache.step_seconds`, filter `scope` is `pnpm` and `name` is `save`
-- Aggregate: max per 15 minutes
-- Fire when: value > 60
-- Message: `the pnpm save took {{value}} s: the store is packed for an entry the bucket may refuse (limit 60 s)`
-
-### 5. No cache metric for 24 hours
+### 4. No cache metric for 24 hours
 
 - Metric: `ci.cache.requests` (any kind)
 - Fire when: no data point for 24 hours (the "no data" condition, not a threshold; a push to dev a day makes this a silence, a weekend is not one: mute Saturday and Sunday)
 - Message: `no cache metric for 24 h: the shim is disabled, the metrics source is unreachable or CI stopped`
 
-### 7. VM state backup failed or stale
+### 5. VM state backup failed or stale
 
 The nightly `vm-state-backup` workflow runs `wf vm state backup` and `verify` and reports through the same path (event `vm.state.backup` / `vm.state.verify`, source `ci-cache`).
 
@@ -84,7 +77,7 @@ The nightly `vm-state-backup` workflow runs `wf vm state backup` and `verify` an
 
 The Telemetry API (`https://telemetry.betterstack.com/api/v2`, `BETTERSTACK_API_TOKEN`) lists alerts (`GET /alerts`) and can create a
 dashboard, a chart with a SQL query on it (`POST /dashboards/{id}/charts`) and an alert on that chart, because an alert there is a
-threshold on a chart's series, not a rule on a metric name. These six rules therefore need a dashboard `CI cache health` with one
+threshold on a chart's series, not a rule on a metric name. These five rules therefore need a dashboard `CI cache health` with one
 chart per rule, written against the metrics table of `vm-health-metrics`; the table's column names are Better Stack's and can only be
 read off a source that holds the `ci.*` gauges, which the first push after this change creates. `BETTERSTACK_API_TOKEN` is a global
 read-write token shared by every team of the account: use it for this and nothing else, and write the dashboard under the team name
@@ -92,7 +85,7 @@ read-write token shared by every team of the account: use it for this and nothin
 
 ## Verify
 
-1. Run `wf cache save pnpm` with a store while the tenancy is full (or `WF_BLOB_CACHE=off wf cache restore pnpm` for rule 6's silence): the event `cache.save` or `cache.shim.disabled` appears on stderr and the gauge on the source within a minute.
-2. Rule 1 fires within 5 minutes of a refused write; resolve it with `wf cache guard`.
+1. Run `WF_BLOB_CACHE=off wf run <package> test`: the event `cache.shim.disabled` appears on stderr and its gauge on the source within a minute.
+2. Rule 1 fires within 5 minutes of a refused write; resolve it with `wf cache gc --evict-to <bytes>`.
 3. `wf ci cache-health` on that run exits 1 and names the problem; the report job is red.
 4. Record the outcome in `docs/audits/2026-09-02-token-diet-decision-log.md` with the time each alert fired.

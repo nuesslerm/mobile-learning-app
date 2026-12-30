@@ -9,7 +9,7 @@ description = "The pipeline: which tests and gates a change needs (`wf ci plan j
 [package.metadata.flow]
 inputs = [
   "../../.github/**/*",
-  "../../tooling/nx/**/*",
+  "../../tooling/build-engine/**/*",
   "../../e2e/*.lua",
   "../../mise.toml",
   "../../package.json",

@@ -1,5 +1,5 @@
 //! What the build engine did with each target of one job: the target, its input hash, whether it ran or was replayed, and its milliseconds.
-//! One `wf: nx ledger {...}` line carries them into the job log and the `CI_TASK` rows into the job's own database.
+//! One `wf: targets ledger {...}` line carries them into the job log and the `CI_TASK` rows into the job's own database.
 use crate::infrastructure::ci_units::{self, JobRows};
 use crate::infrastructure::{ci_ledger, ci_tests};
 use serde_json::{json, Value};
@@ -57,17 +57,17 @@ fn by_suite<'a>(rows: &'a JobRows, tasks: &[TaskRun]) -> BTreeMap<&'a str, (usiz
     suites
 }
 
-/// An event and gauges per suite: `ci.nx.tasks{stage,outcome}`, `ci.nx.replay_ratio{stage}` and `ci.nx.task_s{stage,task}` for each task that ran for 2 s or more.
+/// An event and gauges per suite: `ci.targets.count{stage,outcome}`, `ci.targets.replay_ratio{stage}` and `ci.targets.seconds{stage,task}` for each task that ran for 2 s or more.
 fn report(rows: &JobRows, tasks: &[TaskRun], units: &[UnitSpan], tests: &[TestRow]) {
     use wf_bucket::ci_metrics::{event, Gauges, ALL};
     let mut gauges = Gauges::new();
     for (suite, (ran, hit)) in by_suite(rows, tasks) {
         let ratio = hit as f64 / (ran + hit) as f64;
-        event("info", "nx.stage.summary", &[("stage", suite.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))]);
-        gauges.set("ci.nx.tasks", suite, "ran", ran as f64).set("ci.nx.tasks", suite, "hit", hit as f64).set("ci.nx.replay_ratio", suite, ALL, ratio);
+        event("info", "targets.summary", &[("stage", suite.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))]);
+        gauges.set("ci.targets.count", suite, "ran", ran as f64).set("ci.targets.count", suite, "hit", hit as f64).set("ci.targets.replay_ratio", suite, ALL, ratio);
     }
     for (task, seconds) in slow_tasks(tasks) {
-        gauges.set("ci.nx.task_s", rows.suite_of(&task.task), &task.task, seconds);
+        gauges.set("ci.targets.seconds", rows.suite_of(&task.task), &task.task, seconds);
     }
     ci_units::gauges(&mut gauges, units);
     ci_tests::gauges(&mut gauges, tests);
@@ -77,7 +77,7 @@ fn report(rows: &JobRows, tasks: &[TaskRun], units: &[UnitSpan], tests: &[TestRo
 /// Writes everything a job's run left: the ledger line, the tasks, the spans, the test rows and the gauges.
 pub(crate) fn emit(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64, tests: &[TestRow]) {
     let list: Vec<Value> = tasks.iter().map(|t| json!({ "task": t.task, "hash": t.hash, "outcome": t.outcome, "ms": t.ms, "passed": t.passed })).collect();
-    eprintln!("wf: nx ledger {}", json!({ "tasks": list }));
+    eprintln!("wf: targets ledger {}", json!({ "tasks": list }));
     record(rows, tasks, cpu_seconds);
     let units = ci_units::spans(rows, tasks);
     ci_units::ended(rows, &units);
@@ -127,13 +127,13 @@ fn record(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64) {
         Ok(true) => return,
         Ok(false) => {}
         Err(reason) => {
-            wf_kit::wf_err!("wf: nx ledger not recorded: {reason}");
+            wf_kit::wf_err!("wf: targets ledger not recorded: {reason}");
             return;
         }
     }
     let observed: Vec<ci_ledger::Observed> = local.into_iter().map(|t| ci_ledger::Observed { run: t.run, sha: t.sha, ts, job: t.job, task: t.task, hash: t.hash, outcome: t.outcome, ms: t.ms, passed: t.passed }).collect();
     if let Some(Err(reason)) = ci_ledger::open().map(|ledger| ledger.record_tasks(&observed)) {
-        wf_kit::wf_err!("wf: nx ledger not recorded: {reason}");
+        wf_kit::wf_err!("wf: targets ledger not recorded: {reason}");
     }
 }
 

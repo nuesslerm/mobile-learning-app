@@ -11,8 +11,8 @@ locals {
   cache_kinds = jsondecode(file("${path.module}/../../clis/blob-cache/data/budget.json")).kinds
   retention = merge(
     { "expire-nx-cache" = { prefix = "nx-cache/v1/", days = 14 } },
-    { for kind, budget in local.cache_kinds : "expire-shared-${kind}" => {
-      prefix = "sccache-cache/${kind}/", days = budget.ttlDays
+    { for budget in local.cache_kinds : "expire-shared-${budget.prefix}" => {
+      prefix = "sccache-cache/${budget.prefix}/", days = budget.ttlDays
     } },
     { for hex in split("", "0123456789abcdef") : "expire-legacy-sccache-${hex}" => {
       prefix = "sccache-cache/${hex}/", days = 7

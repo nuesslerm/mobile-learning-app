@@ -1,4 +1,4 @@
-//! `wf check --staged` and `wf check --budget`: the pre-commit gate over what is staged, through Nx and the shared build cache, and the
+//! `wf check --staged` and `wf check --budget`: the pre-commit gate over what is staged, through the build engine and the shared build cache, and the
 //! simplicity budget; and what a CI job and its steps do with the cache and the checkout. Repositories are real throwaway git;
 //! `pnpm`, `node` and `nx` are argv-recording stubs, the bucket is a local server.
 use crate::support::{node_path, repo_root, run_wf, MockReply, MockServer, RunOpts, RunResult};
@@ -107,8 +107,8 @@ impl Workspace {
         w.put("lefthook.yml", "pre-commit:\n  jobs:\n    - name: a\n      run: x\n");
         w.put("CLAUDE.md", "one\n");
         w.put("docs/known-gaps.md", "one\n");
-        w.put("tooling/nx/run.ts", ENGINE);
-        w.put("tooling/nx/graph.ts", GRAPH);
+        w.put("tooling/build-engine/run.ts", ENGINE);
+        w.put("tooling/build-engine/graph.ts", GRAPH);
         w.engine_has(&targets().to_string());
         w.put("package.json", &json!({ "name": "root-ws", "scripts": {} }).to_string());
         w.put("mise.toml", "[tools]\nnode = \"24.13.1\"\npnpm = \"11.5.2\"\n");
@@ -473,7 +473,7 @@ fn a_ci_job_writes_to_the_build_cache_beside_ignored_files_and_reads_only_beside
         r
     };
 
-    // Given what an e2e job leaves in its checkout, both ignored: the record it tees and the result Nx restores on a hit
+    // Given what an e2e job leaves in its checkout, both ignored: the record it tees and the result the build engine restores on a hit
     w.put("e2e-tests.jsonl", "{}\n");
     w.put(".e2e-results/android/t.json", "{}\n");
     // When the job runs, Then the tree is clean for the guard and the result is written

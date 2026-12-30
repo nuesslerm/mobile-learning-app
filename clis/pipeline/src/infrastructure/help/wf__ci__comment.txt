@@ -9,14 +9,14 @@ log lines that say why) and one line naming the jobs skipped because of it; the
 counts (passed, failed, skipped, build cache hit rate, docker layers cached);
 "Where the time went" (wall time split into jobs running and waiting between them,
 the longest jobs, runner waits from created to started, and the slowest steps,
-tests, test suites and Nx tasks, read from the job logs' timestamps); a
+tests, test suites and targets, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
-hit rate, Nx replays, docker layers cached, EAS export, upload and served
-seconds, the slowest step); a Cache section (build cache, Nx replays,
-sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
+hit rate, replayed targets, docker layers cached, EAS export, upload and served
+seconds, the slowest step); a Cache section (replayed targets,
+compiler cache, package store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
-steps per job, slowest tests, test suites, Nx runs (critical path, recoverable
+steps per job, slowest tests, test suites, runs of the build engine (critical path, recoverable
 time), deploy phases, the cache hits, misses, puts and latencies per job and the
 flow tests' crates (replayed or ran).
 
@@ -28,7 +28,7 @@ When the sampler's files cover the run's steps, "Where the idle time is" follows
 step) with their job, idle time, share of the run's idle and a category from a fixed list of step names (setup, install, cache, test wait, e2e boot, teardown, other),
 and the overhead share (setup, install, runner start and stop, teardown over all step seconds) against the median of the same workflow's last 20 successful runs. "What
 to do" then has one line for each signal that is amber or red, from one fixed table (clis/pipeline/src/infrastructure/ci_actions.rs): wall time against that median (10% / 25%
-slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's Nx replay
+slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's replay
 against the median of those runs (10 / 30 points under), I/O wait average (10% / 20%) and sustained pressure (share of a job's seconds in 30 s stretches over 20% memory or I/O pressure, 2% / 10%); each line names the lever. A green signal has no
 line. The blocks and lines that need the database or the step data are left out when it cannot be read or has none, and nothing else changes.
 
@@ -41,7 +41,7 @@ with a collapsed block per failed job holding up to 40 more log lines. The
 charts are vertical bar charts, which a phone in portrait draws whole.
 
 "What went wrong" is read from the job's log: the ##[error] lines, cargo test
-lines ending FAILED and panicked at, the tasks Nx lists as failed, a flow or e2e
+lines ending FAILED and panicked at, the targets listed as failed, a flow or e2e
 unit with a fail verdict and its bundle link, docker build lines starting with
 #N ERROR, JSON {ok: false} errors and HTTP errors (`wf ship`'s returned HTTP 502
 with its exitCode and stderr), and `wf: ...` errors; each line loses its

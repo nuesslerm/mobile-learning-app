@@ -279,7 +279,7 @@ mod tests {
     #[tokio::test]
     async fn given_a_stored_run_when_it_is_recorded_again_then_it_keeps_its_values_and_gains_those_it_lacked() {
         let store = memory().await;
-        let run = CiRun { run_id: "5".into(), workflow: Some("ci".into()), wall_s: Some(30.0), runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+        let run = CiRun { run_id: "5".into(), workflow: Some("ci".into()), wall_s: Some(30.0), runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
         store.record_run(&run).await.unwrap();
         store.record_run(&CiRun { wall_s: Some(99.0), runner_s: Some(60.0), ..run.clone() }).await.unwrap();
         let runs = store.runs().await.unwrap();

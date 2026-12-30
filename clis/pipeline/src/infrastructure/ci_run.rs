@@ -4,7 +4,7 @@ use super::ci_jobs::{Plan, Planned};
 use super::ci_tests::{self, Capture, Captured};
 use super::ci_units::{self, JobRows};
 use super::e2e_tests::repo;
-use super::nx_ledger::{self, TaskRun};
+use super::target_ledger::{self, TaskRun};
 use crate::domain::jobs::{self, Job};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -106,9 +106,9 @@ fn answer(p: &Parsed) -> Result<Value, String> {
     let outcomes = wf_run::open(&root, PARALLEL).run(request)?;
     let (seconds, (cpu_after, written_after)) = (tenths(started.elapsed().as_secs_f64()), children_cost());
     let cpu_seconds = tenths(cpu_after - cpu_before);
-    eprintln!("wf: nx cost {}", json!({ "target": name, "cpuSeconds": cpu_seconds, "writtenBytes": written_after.saturating_sub(written_before), "seconds": seconds }));
+    eprintln!("wf: targets cost {}", json!({ "target": name, "cpuSeconds": cpu_seconds, "writtenBytes": written_after.saturating_sub(written_before), "seconds": seconds }));
 
-    let tasks = nx_ledger::tasks_of(&outcomes);
+    let tasks = target_ledger::tasks_of(&outcomes);
     let flaky = rows.map(|rows| recorded(&rows, &tasks, cpu_seconds, &ci_tests::snapshot(&capture))).unwrap_or_default();
     let failed: Vec<&str> = outcomes.iter().filter(|o| !o.passed).map(|o| o.id.as_str()).collect();
     let ok = failed.is_empty() && flaky.is_empty();
@@ -123,7 +123,7 @@ fn answer(p: &Parsed) -> Result<Value, String> {
 fn recorded(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64, seen: &Captured) -> Vec<String> {
     let replayed: Vec<&str> = tasks.iter().filter(|task| task.outcome == "hit").map(|task| task.task.as_str()).collect();
     let tests = ci_tests::persist(rows, seen, &replayed);
-    nx_ledger::emit(rows, tasks, cpu_seconds, &tests);
+    target_ledger::emit(rows, tasks, cpu_seconds, &tests);
     let flaky: Vec<String> = tests.iter().filter(|test| test.outcome == ci_tests::FLAKY).map(|test| format!("{} {}", test.unit, test.test)).collect();
     for test in &flaky {
         eprintln!("::error::{test} passed after failing earlier in this job: root-cause it, never rerun it");

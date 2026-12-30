@@ -7,7 +7,7 @@ to finish is not live and valid. Checks run in parallel:
   workspace       no file differs from the commit (the build cache refuses
                   writes from a dirty tree)
   toolchain       the node, pnpm and Rust versions mise.toml pins are the ones
-                  installed (Nx hashes them)
+                  installed (target hashes include them)
   env             GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SHA
   secrets         every secret of the `ci` group (groups.json) is present and
                   usable (`wf secret verify --for ci`)

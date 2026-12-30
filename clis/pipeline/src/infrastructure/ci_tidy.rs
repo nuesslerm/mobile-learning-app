@@ -93,7 +93,7 @@ fn cargo_candidates(root: &Path, depth: usize, out: &mut Vec<Candidate>) {
         let name = entry.file_name().to_string_lossy().to_string();
         if name == "incremental" && (root.join(".fingerprint").is_dir() || root.join("deps").is_dir()) {
             out.push(Candidate { bytes: dir_bytes(&path), age_secs: age(&path), path, rank: 3, why: "rust incremental build state", files: Vec::new() });
-        } else if depth < MAX_DEPTH && !matches!(name.as_str(), "node_modules" | ".git" | ".nx" | "deps" | "build" | ".fingerprint") {
+        } else if depth < MAX_DEPTH && !matches!(name.as_str(), "node_modules" | ".git" | "deps" | "build" | ".fingerprint") {
             cargo_candidates(&path, depth + 1, out);
         }
     }

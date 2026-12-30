@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, it } from 'vitest';
 
-import { createNodes } from '../../../../tooling/nx/feature-flow';
+import { createNodes } from '../../../../tooling/build-engine/feature-flow';
 
 type Target = { inputs?: (string | object)[]; metadata?: { suite?: string; tags?: string[] } };
 type Project = { targets: Record<string, Target>; namedInputs: Record<string, string[]> };

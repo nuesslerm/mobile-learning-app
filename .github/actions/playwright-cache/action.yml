@@ -54,7 +54,7 @@ runs:
     - uses: ./.github/actions/cache-summary
       if: ${{ always() && inputs.mode == 'restore' && steps.key.outputs.key != '' }}
       with:
-        layer: playwright
+        layer: browsers
         outcome: ${{ steps.lookup.outputs.cache-hit == 'true' && steps.restore.outcome || steps.lookup.outcome }}
         key: ${{ steps.key.outputs.key }}
         hit: ${{ steps.restore.outputs.cache-hit }}

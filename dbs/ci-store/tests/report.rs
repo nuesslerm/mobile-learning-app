@@ -60,7 +60,7 @@ async fn given_commands_for_a_step_when_the_report_is_built_then_the_step_carrie
 #[tokio::test]
 async fn given_a_run_without_job_rows_when_the_report_is_built_then_it_is_kept_with_a_zero_stamp_and_no_jobs() {
     let store = real_store("bare").await;
-    let bare = CiRun { run_id: "1".into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+    let bare = CiRun { run_id: "1".into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
     store.write(&CiReport { run: Some(bare), ..CiReport::default() }).await.unwrap();
 
     let doc = document(&*store, 0, "ledger").await.unwrap();
@@ -76,7 +76,7 @@ async fn given_more_runs_than_keep_commands_when_the_report_is_built_then_the_ol
     std::fs::create_dir_all(&dir).unwrap();
     let store = ci_store::open(&dir.join("report.sqlite")).await.unwrap();
     let runs = COMMAND_RUNS + 1;
-    let bare = |id: String| CiRun { run_id: id, workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+    let bare = |id: String| CiRun { run_id: id, workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
     let mut job = rows::<CiJob>("CiJob").remove(0);
     let mut step = rows::<CiStep>("CiStep").remove(0);
     for i in 1..=runs {

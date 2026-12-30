@@ -14,7 +14,7 @@
     ],
     "browser": [
       {
-        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"
+        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/build-engine/chromium-build.ts"
       }
     ],
     "nativeToolchain": [
@@ -41,7 +41,7 @@
     "buildGraph": [
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/.nxignore",
-      "{workspaceRoot}/tooling/nx/**/*",
+      "{workspaceRoot}/tooling/build-engine/**/*",
       "{workspaceRoot}/**/Cargo.toml",
       "{workspaceRoot}/**/package.json",
       "{workspaceRoot}/**/project.json",
@@ -62,8 +62,8 @@
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/patches/**/*",
-      "{workspaceRoot}/tooling/nx/expo-env.ts",
-      { "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/expo-env.ts" }
+      "{workspaceRoot}/tooling/build-engine/expo-env.ts",
+      { "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/build-engine/expo-env.ts" }
     ],
     "archRules": [
       "{workspaceRoot}/frontend/.oxlintrc.json",
@@ -124,10 +124,10 @@
     ]
   },
   "plugins": [
-    "./tooling/nx/lua.ts",
-    "./tooling/nx/feature-flow.ts",
-    "./tooling/nx/rust.ts",
-    "./tooling/nx/vite.ts"
+    "./tooling/build-engine/lua.ts",
+    "./tooling/build-engine/feature-flow.ts",
+    "./tooling/build-engine/rust.ts",
+    "./tooling/build-engine/vite.ts"
   ],
   "targetDefaults": {
     "lint": {

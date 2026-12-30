@@ -49,7 +49,7 @@ mod tests {
     use super::*;
 
     fn reading(run: &str, ts: i64, name: &str, value: f64) -> CiMetric {
-        CiMetric { run_id: run.into(), ts, metric: "ci.nx.tasks".into(), scope: "core-tests".into(), name: name.into(), value }
+        CiMetric { run_id: run.into(), ts, metric: "ci.targets.count".into(), scope: "core-tests".into(), name: name.into(), value }
     }
 
     #[tokio::test]

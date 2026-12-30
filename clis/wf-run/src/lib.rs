@@ -6,6 +6,7 @@ mod infrastructure;
 
 pub use domain::{declared, Deployment, Engine, Graph, Kind, Outcome, Reader, Request, Saved, Target};
 pub use infrastructure::engine::open;
+pub use infrastructure::engine_output as output;
 pub use infrastructure::help_table::HELP;
 
 /// What the thin binary mounts.

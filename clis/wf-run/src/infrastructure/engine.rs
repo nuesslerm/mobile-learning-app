@@ -1,4 +1,4 @@
-//! The build engine this repository uses: Nx, reached through `tooling/nx/graph.ts` and `tooling/nx/run.ts`. The only file here that names it.
+//! The build engine this repository uses: Nx, reached through `tooling/build-engine/graph.ts` and `tooling/build-engine/run.ts`. The only file here that names it.
 use crate::domain::{Engine, Graph, Outcome, Reader, Request, Saved, Target};
 use crate::infrastructure::shared_passes;
 use serde_json::json;
@@ -7,8 +7,8 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::Duration;
 use wf_bucket::cache;
 
-const GRAPH: &str = "tooling/nx/graph.ts";
-const RUN: &str = "tooling/nx/run.ts";
+const GRAPH: &str = "tooling/build-engine/graph.ts";
+const RUN: &str = "tooling/build-engine/run.ts";
 const GRAPH_DEADLINE: Duration = Duration::from_secs(600);
 
 /// Git's own environment inside a hook: a test that runs git in a throwaway repository must not see the commit's index.
@@ -91,7 +91,7 @@ mod tests {
 
     fn asked_of(script: &str) -> Result<Graph, String> {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join("tooling/nx")).unwrap();
+        std::fs::create_dir_all(dir.path().join("tooling/build-engine")).unwrap();
         std::fs::write(dir.path().join(GRAPH), script).unwrap();
         open(dir.path(), 1).targets()
     }

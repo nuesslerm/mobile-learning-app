@@ -3,14 +3,22 @@
 use crate::domain::Key;
 use crate::infrastructure::HttpStore;
 use crate::ports::{BlobStore, PutOutcome, StoreError};
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 pub struct AzureStore {
     base: String,
     write: bool,
     store: OnceLock<Result<HttpStore, String>>,
+}
+
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(600);
+
+fn token_command() -> Command {
+    let mut az = Command::new("az");
+    az.args(["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv", "--only-show-errors"]);
+    az
 }
 
 impl AzureStore {
@@ -20,12 +28,15 @@ impl AzureStore {
         AzureStore { base, write, store: OnceLock::new() }
     }
 
+    /// Whether the `az` CLI holds a login it can get a Storage token with.
+    pub fn signed_in() -> bool {
+        waits::output(&mut token_command(), LOGIN_TIMEOUT).is_ok_and(|out| out.status.success())
+    }
+
     fn authenticated(&self) -> Result<&HttpStore, StoreError> {
         self.store
             .get_or_init(|| {
-                let out = waits::output(Command::new("az")
-                    .args(["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv", "--only-show-errors"])
-                    .stdin(Stdio::null()), std::time::Duration::from_secs(600))
+                let out = waits::output(&mut token_command(), LOGIN_TIMEOUT)
                     .map_err(|_| "the az CLI is not available".to_string())?;
                 let token = String::from_utf8_lossy(&out.stdout).trim().to_string();
                 if out.status.success() && !token.is_empty() {
@@ -54,14 +65,6 @@ impl BlobStore for AzureStore {
         self.authenticated()?.exists(key)
     }
 
-    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        self.authenticated()?.get_file(key, dest)
-    }
-
-    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.authenticated()?.put_file(key, source, if_absent)
-    }
-
     fn requests_per_put(&self, _if_absent: bool) -> u64 {
         1
     }
@@ -73,7 +76,7 @@ mod tests {
 
     #[test]
     fn given_an_account_container_and_prefix_when_built_then_the_base_ends_with_a_slash_and_keeps_the_prefix() {
-        assert_eq!(AzureStore::new("acct", "sccache-cache", "/v1/", false).base, "https://acct.blob.core.windows.net/sccache-cache/v1/");
-        assert_eq!(AzureStore::new("acct", "sccache-cache", "", true).base, "https://acct.blob.core.windows.net/sccache-cache/");
+        assert_eq!(AzureStore::new("acct", "builds", "/v1/", false).base, "https://acct.blob.core.windows.net/builds/v1/");
+        assert_eq!(AzureStore::new("acct", "builds", "", true).base, "https://acct.blob.core.windows.net/builds/");
     }
 }

@@ -5,7 +5,7 @@ use ci_store::domain::report::{CiReportJob, CiReportRun, CiReportStep};
 use ci_store::domain::tests_report::{tests_report, CiTestKindReport, MAX_TESTS};
 
 fn run(id: &str, sha: &str, ts: i64) -> CiReportRun {
-    let bare = CiRun { run_id: id.into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+    let bare = CiRun { run_id: id.into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
     let child = CiReportChild { name: "mla-tamagui".into(), stage: "flow".into(), started_ms: 1_000_000, ended_ms: 1_090_000, outcome: "ran".into() };
     let step = CiReportStep { step_no: 7, name: "Run the flow tests".into(), started: Some(999), completed: Some(1100), duration_s: Some(101.0), conclusion: Some("success".into()), idle_s: None, saturated_s: None, commands: vec![], children: Some(vec![child]) };
     CiReportRun { run: bare, sha: sha.into(), ts, jobs: vec![CiReportJob { job: "tests 3/6".into(), secs: 100, conclusion: Some("success".into()), ts, steps: vec![step] }], commands_kept: true }

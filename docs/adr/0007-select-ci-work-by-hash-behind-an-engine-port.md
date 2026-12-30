@@ -15,4 +15,4 @@ CI selected whole packages by what changed since a base commit, sorted their **t
 
 - An undeclared input makes CI skip a target it should run. Complete declarations are a static rule, and the owner decided against a periodic uncached run as a second check.
 - When the cache store is unreachable, planning fails instead of running everything.
-- A move to Bazel would still need new target definitions. The port protects the callers, not the files in `tooling/nx`.
+- A move to Bazel would still need new target definitions. The port protects the callers, not the files in `tooling/build-engine`.

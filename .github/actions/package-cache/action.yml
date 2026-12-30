@@ -53,7 +53,7 @@ runs:
     - uses: ./.github/actions/cache-summary
       if: ${{ always() && inputs.mode == 'restore' && steps.store.outcome == 'success' }}
       with:
-        layer: ${{ inputs.manager }}
+        layer: packages
         outcome: ${{ steps.restore.outcome }}
         hit: ${{ steps.restore.outputs.cache-hit }}
         key: ${{ steps.store.outputs.key }}

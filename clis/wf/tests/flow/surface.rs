@@ -293,7 +293,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert!(missing.is_empty(), "commands without a section in docs/reference/wf-cli.md (regenerate it): {missing:?}");
 }
 
-/// The external binaries that the Nx deployment targets install beside `wf`.
+/// The external binaries that the deployment targets install beside `wf`.
 fn installed_beside_wf() -> Vec<String> {
     let bins: std::collections::BTreeMap<String, String> =
         serde_json::from_str(include_str!("../../src/infrastructure/external-binaries.json")).expect("wf external binaries");

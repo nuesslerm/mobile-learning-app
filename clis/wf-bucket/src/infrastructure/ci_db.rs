@@ -73,7 +73,7 @@ pub fn record(table: &str, row: &Map<String, Value>) -> Result<bool, String> {
     insert_at(&path, table, row).map(|()| true)
 }
 
-/// One task of a CI run's Nx ledger (`CI_TASK`).
+/// One task of a CI run's target ledger (`CI_TASK`).
 #[derive(Debug, Clone, Default)]
 pub struct LedgerTask {
     pub run: String,
@@ -85,7 +85,7 @@ pub struct LedgerTask {
     pub outcome: String,
     pub ms: i64,
     pub passed: bool,
-    /// The interval Nx reports (epoch ms; 0 when unknown) and the task's share of the stage's CPU seconds.
+    /// The interval the build engine reports (epoch ms; 0 when unknown) and the task's share of the stage's CPU seconds.
     pub started_ms: i64,
     pub ended_ms: i64,
     pub cpu_s: f64,
@@ -540,7 +540,7 @@ pub struct TestRow {
     pub stack: Option<String>,
 }
 
-/// Writes test rows to `CI_TEST` of the job's local database; a test a stage's second Nx call runs again replaces its row. `false`, and nothing written, without one.
+/// Writes test rows to `CI_TEST` of the job's local database; a test that a later call in the same job runs again replaces its row. `false`, and nothing written, without one.
 pub fn record_tests_local(rows: &[TestRow]) -> Result<bool, String> {
     let Some(path) = local_path() else { return Ok(false) };
     record_tests_at(&path, rows).map(|()| true)
@@ -734,7 +734,7 @@ pub fn record_job_resources_at(path: &Path, rows: &[JobResources]) -> Result<(),
     ledger_store::with_store(path, async |store| store.set_job_resources(&rows).await)
 }
 
-/// One Nx task that ran, with what the job's samples say about its interval (the resource columns of its `CI_TASK` row); the sample columns are null when no sample overlaps it.
+/// One target that ran, with what the job's samples say about its interval (the resource columns of its `CI_TASK` row); the sample columns are null when no sample overlaps it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TaskResources {
     pub run: String,

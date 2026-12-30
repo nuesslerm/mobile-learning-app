@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 # The flow tests replay the recorded benchmark sessions (tests/flow/harness.rs) and the contract crates' recorded exchanges
-# (tests/flow/contracts.rs). Each crate's directory is named: a wildcard over the crates would leave them out of the hash, because Nx
+# (tests/flow/contracts.rs). Each crate's directory is named: a wildcard over the crates would leave them out of the hash, because the build engine
 # drops the crate projects from a glob that spans them. `agent_threads` (tests/flow/agent_threads.rs) runs the real `rca-exec` binary, built from
 # the clis workspace, so a change to it reruns the flow: `uses` declares the edge no manifest does.
 # `log_lines` is a test binary of its own, because it reads the subscriber of the whole process.

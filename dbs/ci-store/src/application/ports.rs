@@ -1,4 +1,4 @@
-use crate::domain::records::{CiCacheEvent, CiCommand, CiConcurrency, CiJob, CiJobHitRate, CiMissReason, CiRun, CiStep, CiTask, CiTaskResources, CiTest, CiUnit};
+use crate::domain::records::{CiCacheEvent, CiCommand, CiConcurrency, CiJob, CiJobHitRate, CiRun, CiStep, CiTask, CiTaskResources, CiTest, CiUnit};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -40,8 +40,6 @@ pub trait CiWriter: Send + Sync {
     async fn write(&self, report: &CiReport) -> Result<(), StoreError>;
     /// Completes stored task rows (matched by run, task and hash) with what the samples say; a row that is not stored is skipped.
     async fn set_task_resources(&self, rows: &[CiTaskResources]) -> Result<(), StoreError>;
-    /// Sets the miss reason of stored task rows (matched by run, task and hash); a row that is not stored is skipped.
-    async fn set_miss_reasons(&self, rows: &[CiMissReason]) -> Result<(), StoreError>;
 }
 
 #[async_trait::async_trait]
@@ -58,8 +56,6 @@ pub trait CiReader: Send + Sync {
     async fn tasks_ever_replayed(&self, tasks: &[String]) -> Result<Vec<String>, StoreError>;
     /// The tasks of the newest run before `excluding_run` (the rows stored at the latest timestamp among the other runs).
     async fn previous_run_tasks(&self, excluding_run: &str) -> Result<Vec<CiTask>, StoreError>;
-    /// The passed executions of one hash of one task in other runs, no later than `until_ts`, newest first: the earlier runs that made this hash.
-    async fn earlier_executions(&self, task: &str, hash: &str, excluding_run: &str, until_ts: i64, limit: u64) -> Result<Vec<CiTask>, StoreError>;
     /// Per job over the last `runs` runs: how its tasks replayed, ran under a new hash, or ran under a hash seen before.
     async fn job_hit_rates(&self, runs: u64) -> Result<Vec<CiJobHitRate>, StoreError>;
 }

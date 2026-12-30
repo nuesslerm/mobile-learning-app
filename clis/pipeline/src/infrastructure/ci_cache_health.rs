@@ -1,6 +1,6 @@
 //! `wf ci cache-health` and the "Cache health" section of the CI comment: what the cache layers said about themselves in the run's
-//! job logs (cache session records and historical cache events), judged. A degraded cache, a refused required write, writes the
-//! store acknowledged but does not hold, drift and a slow pnpm save are problems;
+//! job logs (cache session records and cache events), judged. A degraded cache, a refused required write, writes the
+//! store acknowledged but does not hold, and drift are problems;
 //! the command exits 1 on any, so the report job that runs it goes red. Alert rules for the same signals: `docs/runbooks/cache-health-alerts.md`.
 use crate::infrastructure::ci_comment::{cell, list_jobs, log_lines, cached_log, is_meta, text, var, Env};
 use serde_json::{json, Value};
@@ -9,9 +9,6 @@ use wf_bucket::cache_runs;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["json"], positional: Positional::None, ..Spec::NONE };
-
-/// A pnpm save takes seconds when the store is small and minutes when it is packed for nothing; past this it is a problem.
-const SLOW_PNPM_SAVE_SECONDS: f64 = 60.0;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Finding {
@@ -83,17 +80,16 @@ pub(crate) fn assess(logs: &[(String, String)]) -> Health {
     let mut stages: BTreeMap<(String, String), (u64, u64)> = BTreeMap::new();
     for (job, log) in logs {
         for line in log_lines(log) {
-            let mut session = cache_runs::session_from_line(&line);
-            let stats = session.as_mut().map(|event| event["store"].take()).or_else(|| cache_runs::stats_from_line(&line));
-            if let Some(v) = stats {
+            if let Some(mut session) = cache_runs::session_from_line(&line) {
+                let v = session["store"].take();
                 health.events += 1;
-                let kind = session.as_ref().and_then(|event| event["kind"].as_str()).unwrap_or("the build cache");
+                let kind = session["kind"].as_str().unwrap_or("the build cache");
                 let degraded = v["degraded"].as_str();
                 if let Some(why) = degraded {
                     flag("degraded", job, format!("{kind} went cold ({why})"));
                 }
                 let (dropped, quota) = (v["droppedPuts"].as_u64().unwrap_or(0), v["quotaExceeded"].as_u64().unwrap_or(0));
-                let compiler_errors = session.as_ref().and_then(|event| event["compiler"]["writeErrors"].as_u64()).unwrap_or(0);
+                let compiler_errors = session["compiler"]["writeErrors"].as_u64().unwrap_or(0);
                 if quota > 0 {
                     flag("rejected-write", job, format!("{quota} cache write(s) refused: the tenancy's Object Storage is full"));
                 } else if dropped > 0 {
@@ -106,14 +102,14 @@ pub(crate) fn assess(logs: &[(String, String)]) -> Health {
                 if present < checked {
                     flag("seeded-lost", job, format!("{kind} seeded {present} of {checked}: the store acknowledged writes it does not hold"));
                 }
-                let webdav_failures = session.as_ref().and_then(|event| event["webdav"]["failures"].as_u64()).unwrap_or(0);
+                let webdav_failures = session["webdav"]["failures"].as_u64().unwrap_or(0);
                 if webdav_failures > 0 {
                     flag("degraded", job, format!("{kind} WebDAV refused {webdav_failures} cache request(s)"));
-                } else if session.as_ref().is_some_and(|event| event["outcome"] == "error")
+                } else if session["outcome"] == "error"
                     && degraded.is_none() && dropped == 0 && quota == 0 && compiler_errors == 0 && present >= checked
                 {
                     let reason = v["lastFailure"]["class"].as_str()
-                        .or_else(|| session.as_ref().and_then(|event| event["reason"].as_str())).unwrap_or("no cause recorded");
+                        .or_else(|| session["reason"].as_str()).unwrap_or("no cause recorded");
                     flag("cache-session-error", job, format!("{kind} cache session failed ({reason})"));
                 }
                 continue;
@@ -123,35 +119,7 @@ pub(crate) fn assess(logs: &[(String, String)]) -> Health {
             }
             health.events += 1;
             let f = fields(&line);
-            let kind = get(&f, "kind");
             match get(&f, "msg") {
-                "cache.run" => {
-                    if get(&f, "degraded") != "no" && !get(&f, "degraded").is_empty() {
-                        flag("degraded", job, format!("{kind} went cold ({})", get(&f, "degraded")));
-                    }
-                    let (checked, present) = (number(&f, "seeded_checked"), number(&f, "seeded_present"));
-                    if present < checked {
-                        flag("seeded-lost", job, format!("{kind} seeded {present} of {checked}: the store acknowledged writes it does not hold"));
-                    }
-                }
-                "cache.put.dropped" => {
-                    let class = get(&f, "error_class");
-                    let status = get(&f, "error_status");
-                    flag("rejected-write", job, format!("{} {kind} write(s) wanted and not stored{}", get(&f, "dropped"), if class.is_empty() { String::new() } else { format!(" ({class}{})", if status.is_empty() { String::new() } else { format!(" HTTP {status}") }) }));
-                }
-                "cache.save" | "cache.restore" => {
-                    let class = get(&f, "error_class");
-                    if matches!(class, "unreachable" | "credential") {
-                        flag("degraded", job, format!("{kind} {} met a store that is {class}", get(&f, "verb")));
-                    }
-                    if get(&f, "verb") == "save" && get(&f, "done") == "false" && (matches!(class, "rejected" | "quota-exceeded") || get(&f, "reason").contains("Object Storage is full")) {
-                        flag("rejected-write", job, format!("the {kind} save was refused ({})", if class.is_empty() { "storage full" } else { class }));
-                    }
-                    let seconds = number(&f, "seconds");
-                    if kind == "pnpm" && get(&f, "verb") == "save" && seconds > SLOW_PNPM_SAVE_SECONDS {
-                        flag("pnpm-save-slow", job, format!("the pnpm save took {seconds:.0} s (limit {SLOW_PNPM_SAVE_SECONDS:.0} s)"));
-                    }
-                }
                 "cache.event" => {
                     let (layer, phase, outcome) = (get(&f, "layer"), get(&f, "phase"), get(&f, "outcome"));
                     let why = if get(&f, "reason").is_empty() { "no reason recorded" } else { get(&f, "reason") };
@@ -159,7 +127,7 @@ pub(crate) fn assess(logs: &[(String, String)]) -> Health {
                         flag(kind, job, detail);
                     }
                 }
-                "nx.stage.summary" => {
+                "targets.summary" => {
                     let (ran, replayed) = (number(&f, "ran") as u64, number(&f, "replayed") as u64);
                     let total = stages.entry((job.clone(), get(&f, "stage").to_string())).or_default();
                     total.0 += ran;
@@ -188,7 +156,7 @@ fn event_finding(layer: &str, phase: &str, outcome: &str, why: &str) -> Option<(
     }
 }
 
-/// The health a finished run's stored cache events and Nx outcomes say (a stored run has no logs): the findings the `cache.event` lines of a log give, and the
+/// The health a finished run's stored cache events and target outcomes say (a stored run has no logs): the findings the `cache.event` lines of a log give, and the
 /// replay as `(job, ran, replayed)`.
 pub(crate) fn assess_events(events: &[wf_bucket::ci_db::CacheEvent], replay: &[(String, u64, u64)]) -> Health {
     let mut found: BTreeMap<(&'static str, String), String> = BTreeMap::new();
@@ -208,17 +176,13 @@ pub(crate) fn assess_events(events: &[wf_bucket::ci_db::CacheEvent], replay: &[(
 }
 
 fn ledger_metrics(file: &std::path::Path, run: &str, job: &str, health: &mut Health) -> Result<(), String> {
-    const STEP_SECONDS: &str = "ci.cache.step_seconds";
-    let wanted = |metric: &str, scope: &str, name: &str| {
-        matches!(metric, "ci.cache.degraded" | "ci.cache.seeded" | "ci.nx.tasks")
+    let wanted = |metric: &str, name: &str| {
+        matches!(metric, "ci.cache.degraded" | "ci.cache.seeded" | "ci.targets.count")
             || (metric == "ci.cache.requests" && name == "dropped-put")
-            || (metric == STEP_SECONDS && scope == "pnpm" && name == "save")
     };
-    // the slowest save of a run counts once, every other reading adds up
     let mut grouped: BTreeMap<(String, String, String), f64> = BTreeMap::new();
-    for reading in wf_bucket::ci_db::metrics_of_run(file, run)?.into_iter().filter(|r| wanted(&r.metric, &r.scope, &r.name)) {
-        let slowest = reading.metric == STEP_SECONDS;
-        grouped.entry((reading.metric, reading.scope, reading.name)).and_modify(|v| *v = if slowest { v.max(reading.value) } else { *v + reading.value }).or_insert(reading.value);
+    for reading in wf_bucket::ci_db::metrics_of_run(file, run)?.into_iter().filter(|r| wanted(&r.metric, &r.name)) {
+        *grouped.entry((reading.metric, reading.scope, reading.name)).or_default() += reading.value;
     }
     let rows = grouped.into_iter().map(|((metric, scope, name), value)| (metric, scope, name, value));
     let mut stages: BTreeMap<String, (u64, u64)> = BTreeMap::new();
@@ -229,11 +193,10 @@ fn ledger_metrics(file: &std::path::Path, run: &str, job: &str, health: &mut Hea
         match (metric.as_str(), name.as_str()) {
             ("ci.cache.degraded", reason) if value > 0.0 => flag("degraded", format!("{scope} went cold ({reason})")),
             ("ci.cache.requests", "dropped-put") if value > 0.0 => flag("rejected-write", format!("{value} {scope} write(s) wanted and not stored")),
-            ("ci.cache.step_seconds", "save") if value > SLOW_PNPM_SAVE_SECONDS => flag("pnpm-save-slow", format!("the pnpm save took {value:.0} s (limit {SLOW_PNPM_SAVE_SECONDS:.0} s)")),
             ("ci.cache.seeded", "checked") => seeded.entry(scope).or_default().0 = value,
             ("ci.cache.seeded", "present") => seeded.entry(scope).or_default().1 = value,
-            ("ci.nx.tasks", "ran") => stages.entry(scope).or_default().0 = value as u64,
-            ("ci.nx.tasks", "hit") => stages.entry(scope).or_default().1 = value as u64,
+            ("ci.targets.count", "ran") => stages.entry(scope).or_default().0 = value as u64,
+            ("ci.targets.count", "hit") => stages.entry(scope).or_default().1 = value as u64,
             _ => {}
         }
     }
@@ -330,7 +293,7 @@ pub(crate) fn section(health: &Health) -> String {
     if health.findings.is_empty() {
         let replayed: u64 = health.stages.iter().map(|s| s.2).sum();
         let total: u64 = health.stages.iter().map(|s| s.3).sum();
-        out.push_str(&format!("🟢 Healthy: no degraded layer, no refused write, no lost entry{}.\n", if total > 0 { format!("; Nx replayed {replayed} of {total} task(s)") } else { String::new() }));
+        out.push_str(&format!("🟢 Healthy: no degraded layer, no refused write, no lost entry{}.\n", if total > 0 { format!("; Targets replayed {replayed} of {total} task(s)") } else { String::new() }));
     } else {
         let (rows, table) = problem_rows(&health.findings);
         out.push_str(&format!("🔴 **{rows} problem(s)**, the report job turns red\n\n| Problem | Job | Detail |\n|---|---|---|\n{table}"));

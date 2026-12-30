@@ -1,5 +1,5 @@
 //! `wf ci resources`: what each job's runner did while it ran, from the sampler's `stats-<job>.jsonl` files, as the sampler columns of `CI_JOB` and every reading as a
-//! `CI_SAMPLE` row; and, joined with the Nx task intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as
+//! `CI_SAMPLE` row; and, joined with the target intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as
 //! the resource columns of its `CI_TASK` row. Laid over the steps `wf ci timings` kept in `CI_STEP`, the same samples give its sampler columns: what the machine did
 //! during each step. A file's job is the name its first line carries (`WF_CI_JOB_NAME`), else the job the API ran on its runner, so `wf ci timings` runs first.
 //! Rows go to the report job's local database (`wf ci db merge` carries them on); `--send` makes them gauges.

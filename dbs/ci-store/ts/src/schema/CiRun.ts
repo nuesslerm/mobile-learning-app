@@ -14,7 +14,5 @@ export const ciRunSchema = z.object({
   critical_path_job: z.string().nullable(),
   critical_path_s: z.number().nullable(),
   parallel_efficiency: z.number().nullable(),
-  baseline_run_id: z.string().nullable(),
-  suggestion: z.string().nullable(),
 });
 export type CiRun = z.infer<typeof ciRunSchema>;

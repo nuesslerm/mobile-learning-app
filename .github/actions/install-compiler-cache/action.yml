@@ -1,5 +1,5 @@
-name: Install sccache
-description: sccache at the version mise.toml pins, so the build-cache shim can serve Rust compiles from the bucket.
+name: Install the compiler cache
+description: sccache at the version mise.toml pins, so `wf` can serve Rust compiles from the shared store.
 runs:
   using: composite
   steps:

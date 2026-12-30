@@ -35,11 +35,11 @@ jobs:
           manager: pnpm
           mode: restore
       - name: Configure shared build cache
-        uses: ./.github/actions/configure-nx-cache
+        uses: ./.github/actions/configure-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+          identity: ${{ vars.CACHE_IDENTITY }}
       - name: Build the dashboards and the interaction map
         env:
           EXPO_PUBLIC_SITE_URL: ${{ vars.CI_DASHBOARD_URL }}
@@ -102,8 +102,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         with:
-          client-id: ${{ fromJSON(vars.AZURE_NX_CACHE_IDENTITY).clientId }}
-          tenant-id: ${{ fromJSON(vars.AZURE_NX_CACHE_IDENTITY).tenantId }}
+          client-id: ${{ fromJSON(vars.CACHE_IDENTITY).clientId }}
+          tenant-id: ${{ fromJSON(vars.CACHE_IDENTITY).tenantId }}
           subscription-id: ${{ vars.AZURE_RCA_TEST_SUBSCRIPTION_ID }}
       - name: Export the cache provider costs
         continue-on-error: true

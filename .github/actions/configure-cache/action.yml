@@ -57,5 +57,5 @@ runs:
         dir="$HOME/.config/wf"
         mkdir -p "$dir"
         config=$(mktemp "$dir/cache.XXXXXX")
-        printf '%s\n' '{"nx":{"driver":"blob"},"sccache":"blob"}' > "$config"
+        printf '%s\n' '{"targets":"blob","compiler":"blob"}' > "$config"
         mv "$config" "$dir/cache.json"

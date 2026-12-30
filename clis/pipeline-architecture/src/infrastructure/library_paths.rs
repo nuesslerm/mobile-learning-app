@@ -5,14 +5,19 @@ use std::path::{Path, PathBuf};
 use toml::Value;
 
 const DEP_TABLES: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
-const SKIP: [&str; 5] = ["target", "node_modules", "references", ".git", ".nx"];
+const SKIP: [&str; 3] = ["target", "node_modules", "references"];
+
+/// A folder no manifest of this repository is in: a build product, or a tool's own hidden folder.
+fn skipped(name: &str) -> bool {
+    name.starts_with('.') || SKIP.contains(&name)
+}
 
 pub(crate) fn manifests(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            if !SKIP.contains(&entry.file_name().to_string_lossy().as_ref()) {
+            if !skipped(&entry.file_name().to_string_lossy()) {
                 manifests(&path, out);
             }
         } else if entry.file_name() == "Cargo.toml" {

@@ -39,7 +39,7 @@ struct Shared<S> {
     counters: Arc<Counters>,
 }
 
-pub struct NxServer {
+pub struct TargetServer {
     port: u16,
     token: String,
     stop: Arc<AtomicBool>,
@@ -47,9 +47,9 @@ pub struct NxServer {
     counters: Arc<Counters>,
 }
 
-impl NxServer {
+impl TargetServer {
     /// Listens on a random loopback port with a random token, until `stop` or drop.
-    pub fn start<S: BlobStore + 'static>(cache: Arc<Cache<S>>) -> std::io::Result<NxServer> {
+    pub fn start<S: BlobStore + 'static>(cache: Arc<Cache<S>>) -> std::io::Result<TargetServer> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let port = listener.local_addr()?.port();
         let mut bytes = [0u8; 16];
@@ -62,7 +62,7 @@ impl NxServer {
             let stop = stop.clone();
             std::thread::spawn(move || accept_loop(listener, shared, stop))
         });
-        Ok(NxServer { port, token, stop, acceptor, counters })
+        Ok(TargetServer { port, token, stop, acceptor, counters })
     }
 
     pub fn url(&self) -> String {
@@ -97,7 +97,7 @@ impl NxServer {
     }
 }
 
-impl Drop for NxServer {
+impl Drop for TargetServer {
     fn drop(&mut self) {
         self.shut_down();
     }
@@ -147,13 +147,13 @@ fn answer<S: BlobStore>(shared: &Shared<S>, mut stream: TcpStream) -> std::io::R
         }
     }
     let started = std::time::Instant::now();
-    let trace = std::env::var_os("WF_NX_TRACE").is_some_and(|v| !v.is_empty());
+    let trace = std::env::var_os("WF_TARGET_CACHE_TRACE").is_some_and(|v| !v.is_empty());
     let hash = hash_of(&target);
     if trace {
-        eprintln!("wf: nx cache request {method} {}", hash.unwrap_or("-"));
+        eprintln!("wf: target cache request {method} {}", hash.unwrap_or("-"));
     }
     let trusted = bearer.as_deref() == Some(shared.token.as_str());
-    let key = hash.filter(|_| trusted).and_then(|h| shared.cache.key(Kind::Nx, h).ok().map(|k| (h.to_string(), k)));
+    let key = hash.filter(|_| trusted).and_then(|h| shared.cache.key(Kind::Targets, h).ok().map(|k| (h.to_string(), k)));
     let mut read_body = |cap: u64| {
         if expect {
             let _ = stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n");
@@ -173,7 +173,7 @@ fn answer<S: BlobStore>(shared: &Shared<S>, mut stream: TcpStream) -> std::io::R
         }
         ("PUT", Some((hash, key))) => {
             shared.counters.puts.fetch_add(1, Ordering::SeqCst);
-            if let Some(body) = read_body(shared.cache.max_entry_bytes(Kind::Nx)) {
+            if let Some(body) = read_body(shared.cache.max_entry_bytes(Kind::Targets)) {
                 let just_missed = shared.missed.lock().unwrap_or_else(PoisonError::into_inner).remove(&hash);
                 let _ = shared.cache.put(&key, &body, !just_missed);
             }
@@ -192,7 +192,7 @@ fn answer<S: BlobStore>(shared: &Shared<S>, mut stream: TcpStream) -> std::io::R
     }
     stream.flush()?;
     if trace {
-        eprintln!("wf: nx cache answered in {} ms", started.elapsed().as_millis());
+        eprintln!("wf: target cache answered in {} ms", started.elapsed().as_millis());
     }
     Ok(())
 }

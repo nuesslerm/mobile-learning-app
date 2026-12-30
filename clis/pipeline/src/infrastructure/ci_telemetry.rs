@@ -31,7 +31,7 @@ pub(crate) struct Telemetry {
     /// Every finished step of the run, and what the job's samples saw during each (the sampler columns of `CI_STEP`, recomputed here like the rows `wf ci resources` keeps).
     pub step_rows: Vec<StepRow>,
     pub steps: Vec<StepResources>,
-    /// (job, tasks that ran, tasks a cache replayed) from the jobs' Nx ledgers.
+    /// (job, tasks that ran, tasks a cache replayed) from the jobs' target ledgers.
     pub replay: Vec<(String, usize, usize)>,
     /// Sustained memory or I/O pressure per job from the sampler's files; the stored rows keep only peaks, so a previous run has none.
     pub pressure: Vec<crate::infrastructure::ci_resources::Pressure>,
@@ -227,7 +227,7 @@ pub(crate) fn section(t: &Telemetry, failed: &[String]) -> Parts {
             let of = if *cores > 0 { format!(" of {cores}") } else { String::new() };
             rows.push_str(&format!("| {} | {concurrent} | {} | {cores_used:.1}{of} |\n", cell(job), if names.is_empty() { "-".to_string() } else { names.join(", ") }));
         }
-        parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (Nx tasks at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
+        parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (targets at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
     }
     if !t.planned.is_empty() {
         parts.details.push_str(&format!("\n<details><summary>Jobs: expected and actual seconds of their targets</summary>\n\n{}\n</details>\n", crate::infrastructure::ci_plan_report::table(&t.planned)));

@@ -83,7 +83,7 @@ fn given_a_background_install_of_chromium_when_it_is_joined_then_its_failure_sto
 #[test]
 fn given_a_hosted_job_when_cache_is_configured_then_both_layers_use_blobs() {
     // Given the composite action and a runner home
-    let source = read(".github/actions/configure-nx-cache/action.yml");
+    let source = read(".github/actions/configure-cache/action.yml");
     let yaml = yaml_rust2::YamlLoader::load_from_str(&source).unwrap();
     let steps = yaml[0]["runs"]["steps"].as_vec().unwrap();
     let write = steps.iter().find(|step| step["name"].as_str() == Some("Write the cache driver config for wf")).unwrap()["run"].as_str().unwrap();
@@ -102,7 +102,7 @@ fn given_a_hosted_job_when_cache_is_configured_then_both_layers_use_blobs() {
     let result = run("false", "skipped");
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
     let written: serde_json::Value = serde_json::from_slice(&std::fs::read(config).unwrap()).unwrap();
-    assert_eq!(written, serde_json::json!({"nx": {"driver": "blob"}, "sccache": "blob"}));
+    assert_eq!(written, serde_json::json!({"targets": "blob", "compiler": "blob"}));
 }
 
 struct Install {

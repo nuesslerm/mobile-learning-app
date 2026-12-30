@@ -135,7 +135,7 @@ function targetsFor(feature: Feature, owned: Map<string, Owner>, runtime: FlowRu
 
 async function appCatalogs(workspaceRoot: string, skins: readonly string[]): Promise<SkinCatalogs> {
   const catalogs = await Promise.all(skins.filter((skin) => skin !== 'tamagui').map(async (skin) => {
-    const { stdout } = await collect(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'tooling/nx/flow-catalog.ts'], {
+    const { stdout } = await collect(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'tooling/build-engine/flow-catalog.ts'], {
       cwd: workspaceRoot, timeout: 60_000,
       env: { ...process.env, NODE_ENV: 'test', TEST: 'true', VITEST: 'true', FLOW_SKIN: skin, WF_FLOW_TEST_PATHS: '' },
     });

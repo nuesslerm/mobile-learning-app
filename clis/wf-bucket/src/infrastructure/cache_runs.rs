@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 const WINDOW_MS: i64 = 15 * 60 * 1000;
 const KEEP: usize = 50;
 
-/// Reads a current cache event from a standalone, timestamped or Nx-prefixed log line.
+/// Reads a current cache event from a standalone, timestamped or the build engine-prefixed log line.
 pub fn session_from_line(line: &str) -> Option<Value> {
     if !line.contains("cache.session.finished") {
         return None;
@@ -16,13 +16,10 @@ pub fn session_from_line(line: &str) -> Option<Value> {
     (event["msg"] == "cache.session.finished" && event["source"] == "ci-cache" && event["schemaVersion"] == 1).then_some(event)
 }
 
-/// Shared-cache stats from the current log or a historical bootstrap.
+/// What a run did against the shared store, from the line its session ends with.
 pub fn stats_from_line(line: &str) -> Option<Value> {
-    if let Some((_, stats)) = line.split_once("wf: build cache ") {
-        return serde_json::from_str(stats).ok();
-    }
     let mut event = session_from_line(line)?;
-    matches!(event["kind"].as_str(), Some("nx" | "shared")).then(|| event["store"].take()).filter(Value::is_object)
+    matches!(event["kind"].as_str(), Some("targets" | "shared")).then(|| event["store"].take()).filter(Value::is_object)
 }
 
 /// Beside the sealed secrets copy: `WF_CACHE_DIR`, else `$XDG_CACHE_HOME/wf`, else `~/.cache/wf`.
@@ -122,15 +119,15 @@ mod tests {
     #[test]
     fn given_runs_over_a_list_of_stores_when_their_block_is_made_then_each_stores_counters_add_up_and_its_share_is_the_last() {
         // Given two runs that spanned R2 and B2, and one over a single store
-        let run = |calls: u64, share: f64| json!({ "stats": { "hits": 1, "stores": { "r2:mla-sccache": { "share": share, "calls": calls, "bytesRead": 10 }, "b2:mla-sccache": { "share": 1.0 - share, "calls": 1, "bytesRead": 0 } } } });
+        let run = |calls: u64, share: f64| json!({ "stats": { "hits": 1, "stores": { "r2:builds": { "share": share, "calls": calls, "bytesRead": 10 }, "b2:builds": { "share": 1.0 - share, "calls": 1, "bytesRead": 0 } } } });
         let single = json!({ "stats": { "hits": 1 } });
 
         // When the bundle's block is made
         let (split, alone) = (block(&[run(3, 0.9), run(4, 0.8)]), block(&[single]));
 
         // Then each store's calls and bytes are summed and its share is the later run's; a run of one store adds no split
-        assert_eq!(split["stores"]["r2:mla-sccache"], json!({ "share": 0.8, "calls": 7, "bytesRead": 20 }));
-        assert_eq!(split["stores"]["b2:mla-sccache"]["calls"], 2);
+        assert_eq!(split["stores"]["r2:builds"], json!({ "share": 0.8, "calls": 7, "bytesRead": 20 }));
+        assert_eq!(split["stores"]["b2:builds"]["calls"], 2);
         assert!(alone.get("stores").is_none(), "{alone}");
     }
 }

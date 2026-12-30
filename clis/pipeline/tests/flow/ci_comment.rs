@@ -1,6 +1,6 @@
 //! `wf ci comment` through the built binary, against a loopback fake of the GitHub API: the jobs of a run, a job log behind the
 //! redirect GitHub answers with, and the commit comments. No request leaves the machine.
-use crate::support::{last_json, run_wf, MockReply, MockRequest, MockServer, RunOpts, RunResult};
+use crate::support::{create_sh_stub, last_json, run_wf, MockReply, MockRequest, MockServer, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -23,8 +23,8 @@ const COMMENTS: &str = "/repos/o/r/commits/0123456789abcdef0123456789abcdef01234
 const PR_COMMENTS: &str = "/repos/o/r/issues/7/comments";
 const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:cargo-flow  [local cache]
 2026-10-23T10:00:06.0000000Z > nx run crate-wf-plan:cargo-flow
-2026-10-23T10:00:07.0000000Z verify: nx lint over 2 projects: 1 of 2 tasks replayed from the cache
-2026-10-23T10:00:08.0000000Z wf: build cache {\"hits\":9,\"misses\":1,\"puts\":1,\"skipped\":0,\"requests\":12,\"bytes\":100,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":10,\"sumMs\":630.0,\"maxMs\":210.0},\"put\":{\"n\":1,\"sumMs\":90.0,\"maxMs\":90.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}
+2026-10-23T10:00:07.0000000Z ts=1792749607 level=info source=ci-cache msg=\"targets.summary\" stage=tests target=cargo-flow ran=1 replayed=1 replay_ratio=0.50
+2026-10-23T10:00:08.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":9,\"misses\":1,\"puts\":1,\"skipped\":0,\"requests\":12,\"bytes\":100,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":10,\"sumMs\":630.0,\"maxMs\":210.0},\"put\":{\"n\":1,\"sumMs\":90.0,\"maxMs\":90.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}}
 2026-10-23T10:00:09.0000000Z #4 CACHED
 2026-10-23T10:00:10.0000000Z #5 DONE 3.1s
 2026-10-23T10:00:11.0000000Z {\"exportS\": 219.5, \"uploadS\": 39.3, \"servedS\": 0.2}
@@ -49,8 +49,8 @@ const FLOW_LOG: &str = "2026-10-23T10:00:01.1234567Z ##[group]Run wf test run --
 2026-10-23T10:02:06.0000000Z 2e9df672078b Pulling fs layer
 2026-10-23T10:02:06.0000000Z 2e9df672078b Pull complete
 2026-10-23T10:02:07.0000000Z Error response from daemon: removal of container 3fb6baf70133 is already in progress
-2026-10-23T10:03:03.0000000Z wf: build cache {\"hits\":0,\"misses\":12,\"puts\":0}
-2026-10-23T10:03:03.5000000Z wf: sccache {\"hits\":\"0\",\"misses\":\"22\"}
+2026-10-23T10:03:03.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":0,\"misses\":12,\"puts\":0}}
+2026-10-23T10:03:03.5000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"compiler\",\"outcome\":\"ok\",\"compiler\":{\"hits\":0,\"misses\":22,\"writeErrors\":0}}
 2026-10-23T10:03:04.0000000Z ##[error]Process completed with exit code 101.
 2026-10-23T10:03:05.0000000Z Post job cleanup.
 ";
@@ -246,7 +246,7 @@ fn a_red_run_gets_one_commit_comment_with_a_table_of_what_failed_and_no_secret_i
     let after_marker = |text: &str| text.split_once('\n').map(|(_, rest)| rest.to_string()).unwrap_or_default();
     assert_eq!(after_marker(shown["body"].as_str().unwrap()), after_marker(&body), "the preview is the body that is posted");
 
-    // And a reader finds the verdict, the commit and the run, and the report: each job's cache hit rate, the Nx replays, the docker
+    // And a reader finds the verdict, the commit and the run, and the report: each job's cache hit rate, the replayed targets, the docker
     // layers, the EAS seconds, what the compiler left in the bundle, and for each crate whether its tests ran or were replayed
     assert!(body.starts_with("<!-- ci-comment run:77 runner:github-actions-1 -->\n"), "{body}");
     assert!(body.lines().nth(1).is_some_and(|title| title.contains("failed") && title.contains("0123456")), "{body}");
@@ -254,16 +254,16 @@ fn a_red_run_gets_one_commit_comment_with_a_table_of_what_failed_and_no_secret_i
         assert!(body.contains(link), "{link} missing: {body}");
     }
     let compiler = "Tamagui compiler (tamagui): 70 + 70 stacks left to the runtime, 365 hoisted styles, 59 theme-bound views, 13729697 bytes of iOS JS";
-    for fact in ["90% hit", "Nx replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s", compiler] {
+    for fact in ["90% hit", "Targets replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s", compiler] {
         assert!(body.contains(fact), "{fact} missing: {body}");
     }
     let line_of = |needle: &str| body.lines().find(|l| l.contains(needle)).unwrap_or_else(|| panic!("{needle} missing: {body}")).to_string();
     assert!(line_of("crate-wf-report").contains("replayed") && line_of("crate-wf-plan").contains(" ran"), "{body}");
     assert!(body.contains("flow-tests") && body.contains("Flow tests") && body.contains("3m 05s"), "the failed job, its step and how long it took: {body}");
     let failure = body.split("### Jobs").next().unwrap();
-    assert!(failure.contains("test ci::posts_one_comment ... FAILED") && !failure.contains("sccache {"), "the cache figures printed at the end of the log are not the cause: {failure}");
+    assert!(failure.contains("test ci::posts_one_comment ... FAILED") && !failure.contains("cache.session.finished"), "the cache figures printed at the end of the log are not the cause: {failure}");
     let first_cause = body.find("test ci::posts_one_comment ... FAILED").expect("the cause");
-    assert!(first_cause < body.find("Nx replayed").expect("the report"), "what failed comes before the figures: {body}");
+    assert!(first_cause < body.find("Targets replayed").expect("the report"), "what failed comes before the figures: {body}");
     for cause in ["test ci::posts_one_comment ... FAILED", "panicked at clis/wf/tests/flow/ci.rs:42:9:", "assertion `left == right` failed: one comment", "test result: FAILED. 1 passed; 1 failed; 0 ignored"] {
         assert!(body.contains(cause), "{cause} missing from {body}");
     }
@@ -382,7 +382,7 @@ fn a_green_run_reports_on_the_pull_request_and_in_the_summary_and_a_refused_comm
 }
 
 const QUOTA_LOG: &str = "2026-10-23T10:00:08.0000000Z wf: build cache storage quota exceeded: the tenancy's Object Storage is full and no write can succeed
-2026-10-23T10:00:09.0000000Z wf: build cache {\"hits\":4,\"misses\":2,\"puts\":0,\"skipped\":0,\"quotaExceeded\":2,\"requests\":8,\"bytes\":0,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":6,\"sumMs\":60.0,\"maxMs\":20.0},\"put\":{\"n\":2,\"sumMs\":40.0,\"maxMs\":30.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}
+2026-10-23T10:00:09.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":4,\"misses\":2,\"puts\":0,\"skipped\":0,\"quotaExceeded\":2,\"requests\":8,\"bytes\":0,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":6,\"sumMs\":60.0,\"maxMs\":20.0},\"put\":{\"n\":2,\"sumMs\":40.0,\"maxMs\":30.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}}
 ";
 
 #[test]
@@ -482,13 +482,13 @@ const NX_LOG: &str = "2026-10-23T10:02:00.0000000Z crate-wf-login: error: proces
 2026-10-23T10:02:00.1000000Z crate-wf-login: --- stderr
 2026-10-23T10:02:00.2000000Z crate-wf-login: sccache: error: Connection to server timed out: Connection refused
 2026-10-23T10:02:05.0000000Z {\"ok\":false,\"stage\":\"flow-tests\",\"fresh\":false}
-2026-10-23T10:02:06.0000000Z wf: build cache {\"hits\":0,\"misses\":12}
+2026-10-23T10:02:06.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":0,\"misses\":12}}
 2026-10-23T10:02:06.5000000Z wf: flow-tests: unit in crate-a, crate-b
 ";
 
 #[test]
 fn a_failure_a_task_prints_behind_nxs_project_label_is_the_cause_and_the_stage_summary_is_not() {
-    // Given a failed job whose log has the error behind Nx's `crate-x: ` label, then the run's summary lines
+    // Given a failed job whose log has the error behind the build engine's `crate-x: ` label, then the run's summary lines
     let github = Github::start();
     github.serve_log(&red_run(), json!([]), json!([]), created(), updated(), NX_LOG);
 
@@ -499,11 +499,11 @@ fn a_failure_a_task_prints_behind_nxs_project_label_is_the_cause_and_the_stage_s
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     let failure = body.split("### Jobs").next().unwrap();
     assert!(failure.contains("Connection to server timed out"), "{failure}");
-    assert!(!failure.contains("\"stage\"") && !failure.contains("build cache {") && !failure.contains("unit in crate-a"), "{failure}");
+    assert!(!failure.contains("\"stage\"") && !failure.contains("cache.session.finished") && !failure.contains("unit in crate-a"), "{failure}");
 }
 
 const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_slow ... 
-2026-10-23T10:00:00.0000000Z - **pnpm** (core-tests): partial (matched restore key `pnpm-Linux-X64-previous`), restored 2095 MB
+2026-10-23T10:00:00.0000000Z - **packages** (core-tests): partial (matched restore key `pnpm-Linux-X64-previous`), restored 2095 MB
 2026-10-23T10:03:20.0000000Z crate-slow: ok
 2026-10-23T10:03:21.0000000Z crate-slow: test result: ok. 1 passed; 0 failed; finished in 200.00s
 2026-10-23T10:03:30.0000000Z Task Execution Timings:
@@ -514,11 +514,10 @@ const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_
 2026-10-23T10:03:30.0000000Z   Cache:             0/1 hit (0%)
 2026-10-23T10:03:30.0000000Z   Critical path:     3m 20s (1 task)
 2026-10-23T10:03:30.0000000Z   Recoverable time:  10.0s (5% of the run)
-2026-10-23T10:03:30.0000000Z verify: nx lint over 2 projects: 1 of 2 tasks replayed from the cache
-2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
-2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=1 replayed=2 replay_ratio=0.67
-2026-10-23T10:03:31.0000000Z - **sccache-flow-tests** (core-tests) before save: 214 MB, Compile requests 10;Cache hits 3;Cache misses 7;Cache misses (Rust) 7;, not saving, exact key hit
-2026-10-23T10:03:31.0000000Z wf: nx cost {\"target\":\"cargo-flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=flow-tests target=cargo-flow ran=1 replayed=2 replay_ratio=0.67
+2026-10-23T10:03:31.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"compiler\",\"outcome\":\"ok\",\"compiler\":{\"hits\":3,\"misses\":7,\"writeErrors\":0}}
+2026-10-23T10:03:31.0000000Z wf: targets cost {\"target\":\"cargo-flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
 ";
 
 #[test]
@@ -541,9 +540,9 @@ fn the_report_says_where_the_time_went_what_waited_and_what_the_caches_missed() 
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     assert!(body.contains("Waited for the runner: **flow-tests** 1m 40s"), "{body}");
     assert!(body.contains("ci::very_slow") && body.contains("crate-slow:cargo-flow"), "{body}");
-    assert!(body.contains("sccache 30% (3/10)") && body.contains("Nx runs"), "{body}");
-    assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("Nx tasks replayed 57% (4/7)"), "{body}");
-    assert!(body.contains("pnpm store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
+    assert!(body.contains("compiler cache 30% (3/10)") && body.contains("target runs"), "{body}");
+    assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("targets replayed 57% (4/7)"), "{body}");
+    assert!(body.contains("package store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
     assert!(body.lines().any(|line| line.starts_with("| flow-tests |") && line.contains("| fallback |")), "{body}");
     assert!(body.contains("| flow-tests | cargo-flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
 }
@@ -598,6 +597,10 @@ fn preflight_names_every_check_that_failed_and_what_to_do_about_it() {
 }
 
 fn build_cache_check(stores: &str) -> Value {
+    build_cache_check_with(stores, &std::env::var("PATH").unwrap())
+}
+
+fn build_cache_check_with(stores: &str, path: &str) -> Value {
     let github = Github::start();
     github.server.routes(&[("GET /rate_limit", MockReply::json(200, json!({ "resources": { "core": { "remaining": 4000 } } })))]);
     let r = run_wf(
@@ -608,6 +611,7 @@ fn build_cache_check(stores: &str) -> Value {
             .env("GITHUB_RUN_ID", "77")
             .env("GITHUB_SHA", SHA)
             .env("GITHUB_API_URL", &github.url())
+            .env("PATH", path)
             .env("BUILD_CACHE_READ_STORES", stores)
             .env("BUILD_CACHE_WRITE_STORES", stores)
             .env("BUILD_CACHE_READ_PAR_URL", "")
@@ -648,6 +652,22 @@ fn preflight_warns_but_does_not_fail_when_one_of_two_declared_stores_is_down() {
     let text = check.to_string();
     assert!(text.contains("1 of 2 stores answered") && text.contains("par+http://127.0.0.1:9") && !text.contains("LINK-SECRET"), "{check}");
     assert_eq!(check["required"], false, "{check}");
+}
+
+#[test]
+fn given_no_declared_store_needs_a_login_when_the_preflight_runs_then_the_login_tool_is_never_started() {
+    // Given one store that is a directory, and an `az` that writes down every call
+    let dir = tempfile::tempdir().unwrap();
+    let calls = dir.path().join("az-calls");
+    create_sh_stub(&dir.path().join("az"), &format!("echo \"$*\" >> '{}'", calls.display()));
+    let path = format!("{}:{}", dir.path().display(), std::env::var("PATH").unwrap());
+
+    // When the preflight runs
+    let check = build_cache_check_with(&format!("file://{}/store", dir.path().display()), &path);
+
+    // Then the store passed its probe and no call was written down
+    assert_eq!(check["ok"], true, "{check}");
+    assert!(!calls.exists(), "{}", std::fs::read_to_string(&calls).unwrap_or_default());
 }
 
 #[test]
@@ -875,16 +895,15 @@ fn a_filling_runner_volume_loses_what_can_be_rebuilt_and_nothing_else_and_an_emp
     let _ = std::fs::remove_dir_all(&root);
 }
 
-const SICK_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=nx hits=3 misses=1 puts=4 skipped=0 requests=9 bytes=10 degraded=no seeded_checked=4 seeded_present=3
-2026-10-23T10:00:09.0000000Z ts=1793000001 level=warn source=ci-cache msg=\"cache.put.dropped\" kind=sccache dropped=3 quota_exceeded=3 error_class=quota-exceeded error_status=400
-2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=75.2
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=5 replayed=0 replay_ratio=0.00
-2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg=\"cache.shim.disabled\" reason=\"WF_BLOB_CACHE=off\"
-";
+const SICK_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"targets","outcome":"error","store":{"hits":3,"misses":1,"puts":4,"seeded":{"checked":4,"present":3}}}
+2026-10-23T10:00:09.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"compiler","outcome":"error","store":{"hits":0,"misses":3,"puts":0,"droppedPuts":3}}
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=cargo-flow ran=5 replayed=0 replay_ratio=0.00
+2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg="cache.shim.disabled" reason="WF_BLOB_CACHE=off"
+"#;
 
-const HEALTHY_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=info source=ci-cache msg=\"cache.run\" kind=nx hits=3 misses=1 puts=4 skipped=0 requests=9 bytes=10 degraded=no seeded_checked=4 seeded_present=4
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=0 replayed=5 replay_ratio=1.00
-";
+const HEALTHY_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"targets","outcome":"ok","store":{"hits":3,"misses":1,"puts":4,"seeded":{"checked":4,"present":4}}}
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=cargo-flow ran=0 replayed=5 replay_ratio=1.00
+"#;
 
 fn health_wf(github: &Github, event: &str) -> RunResult {
     health_wf_with(github, event, &[])
@@ -911,7 +930,7 @@ fn health_wf_with(github: &Github, event: &str, extra: &[(&str, &str)]) -> RunRe
 
 #[test]
 fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_passes_a_healthy_one() {
-    // Given a green run whose flow-tests job logged a lost write, refused sccache writes, a 75 s pnpm save, a stage that replayed nothing
+    // Given a green run whose flow-tests job logged a lost write, dropped compiler writes, a stage that replayed nothing
     // and a disabled shim
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
@@ -924,7 +943,7 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     let out = last_json(&r);
     assert_eq!((r.exit_code, out["ok"].clone()), (1, json!(false)), "{}{}", r.stdout, r.stderr);
     let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["pnpm-save-slow", "rejected-write", "seeded-lost"], "{out}");
+    assert_eq!(kinds, ["rejected-write", "seeded-lost"], "{out}");
     let seeded = out["findings"].as_array().unwrap().iter().find(|f| f["kind"] == "seeded-lost").unwrap();
     assert!(seeded["job"] == "flow-tests" && seeded["detail"].as_str().unwrap().contains("seeded 3 of 4"), "{out}");
     assert!(out["notes"][0].as_str().unwrap().contains("WF_BLOB_CACHE=off"), "{out}");
@@ -933,7 +952,7 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     let other = health_wf(&github, "pull_request");
     // Then a stage that replayed nothing is no problem there, the others still are
     let kinds: Vec<String> = last_json(&other)["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap().to_string()).collect();
-    assert_eq!(kinds, ["pnpm-save-slow", "rejected-write", "seeded-lost"]);
+    assert_eq!(kinds, ["rejected-write", "seeded-lost"]);
 
     // Given a run whose cache did everything it should
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), HEALTHY_LOG);
@@ -945,55 +964,47 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
 }
 
 #[test]
-fn given_legacy_and_wide_cache_sessions_when_reported_then_task_and_compiler_counters_are_counted_once() {
+fn given_a_job_with_two_cache_sessions_when_reported_then_target_and_compiler_counters_are_counted_once() {
+    // Given a job that ended a target session with one lost and one refused write, and a compiler session
     let github = Github::start();
     let jobs = json!([job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
-    let nx = json!({
-        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"nx","outcome":"error",
+    let session = |kind: &str, outcome: &str, store: Value, compiler: Value| json!({
+        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":kind,"outcome":outcome,
         "durationMs":100,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
-        "store":{"hits":1,"misses":3,"puts":2,"quotaExceeded":1,"seeded":{"checked":2,"present":1}},
-        "compiler":null,"webdav":null
+        "store":store,"compiler":compiler,"webdav":null
     });
-    let sccache = json!({
-        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"sccache","outcome":"ok",
-        "durationMs":200,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
-        "store":{"hits":99,"misses":1,"puts":3},
-        "compiler":{"hits":8,"misses":0,"writeErrors":0},"webdav":{"gets":8,"puts":3,"failures":0}
-    });
-    let log = format!(
-        r#"2026-10-23T10:00:08.0000000Z wf: build cache {{"hits":9,"misses":1,"puts":1}}
-2026-10-23T10:00:08.1000000Z ts=1792749608 level=info source=ci-cache msg="cache.run" kind=nx hits=9 misses=1 puts=1 degraded=no seeded_checked=1 seeded_present=1
-2026-10-23T10:00:08.2000000Z wf: sccache {{"hits":"1","misses":"1","writeErrors":"0"}}
-2026-10-23T10:00:08.3000000Z crate-pipeline: {nx}
-2026-10-23T10:00:08.4000000Z crate-pipeline: {sccache}
-"#
-    );
+    let targets = session("targets", "error", json!({"hits":1,"misses":3,"puts":2,"quotaExceeded":1,"seeded":{"checked":2,"present":1}}), Value::Null);
+    let compiler = session("compiler", "ok", json!({"hits":99,"misses":1,"puts":3}), json!({"hits":8,"misses":0,"writeErrors":0}));
+    let log = format!("2026-10-23T10:00:08.3000000Z crate-pipeline: {targets}\n2026-10-23T10:00:08.4000000Z crate-pipeline: {compiler}\n");
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
 
+    // When the run is reported
     let comment = github.comment_wf(&["--dry-run"]);
+
+    // Then each counter stands once, and the compiler's store traffic is not taken for its hits
     assert_eq!(comment.exit_code, 0, "{}{}", comment.stdout, comment.stderr);
     let body = last_json(&comment);
-    assert!(body["body"].as_str().unwrap().contains("build cache 71% (10/14) · Nx tasks replayed - · sccache 90% (9/10)"), "{body}");
+    assert!(body["body"].as_str().unwrap().contains("build cache 25% (1/4) · targets replayed - · compiler cache 100% (8/8)"), "{body}");
+
+    // And its health names the refused and the lost write
     let health = health_wf(&github, "push");
     let health_body = last_json(&health);
     assert_eq!(health.exit_code, 1, "{}{}", health.stdout, health.stderr);
     let findings = health_body["findings"].as_array().unwrap();
     assert_eq!(findings.len(), 2, "{health_body}");
     assert!(findings.iter().any(|f| f["kind"] == "rejected-write" && f["detail"].as_str().unwrap().contains("Object Storage is full")), "{health_body}");
-    assert!(findings.iter().any(|f| f["kind"] == "seeded-lost" && f["detail"].as_str().unwrap().contains("nx seeded 1 of 2")), "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "seeded-lost" && f["detail"].as_str().unwrap().contains("targets seeded 1 of 2")), "{health_body}");
 }
 
-const COLD_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=sccache hits=0 misses=0 puts=0 skipped=9 requests=0 bytes=0 degraded=unreachable seeded_checked=0 seeded_present=0
-2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=3.0 error_class=rejected error_status=503
-2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=4 replayed=0 replay_ratio=0.00
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=test:flow ran=0 replayed=6 replay_ratio=1.00
-wf: build cache {\"degraded\":\"budget\",\"droppedPuts\":0}
-";
+const COLD_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"compiler","outcome":"error","store":{"hits":0,"misses":0,"puts":0,"skipped":9,"degraded":"unreachable"}}
+2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=cargo-flow ran=4 replayed=0 replay_ratio=0.00
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=test:flow ran=0 replayed=6 replay_ratio=1.00
+"#;
 
 #[test]
-fn the_cache_health_verb_names_a_cold_layer_and_judges_a_stage_by_all_its_kinds_and_a_save_by_what_it_stored() {
-    // Given a push to dev whose logs hold a cold sccache, a budget-degraded shim line, a pnpm save that stored fine
-    // after a 503 on an earlier lookup, and a stage whose cargo kind replayed nothing while its other kind replayed everything
+fn the_cache_health_verb_names_a_cold_layer_and_judges_a_stage_by_all_its_kinds() {
+    // Given a push to dev whose logs hold a cold compiler cache and a stage whose cargo kind replayed nothing while its other kind
+    // replayed everything
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), COLD_LOG);
@@ -1001,7 +1012,7 @@ fn the_cache_health_verb_names_a_cold_layer_and_judges_a_stage_by_all_its_kinds_
     // When the health is asked
     let r = health_wf(&github, "push");
 
-    // Then the cold layer is a finding, and neither the stored save nor the half-replayed stage is
+    // Then the cold layer is a finding, and the half-replayed stage is not
     let out = last_json(&r);
     let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
     assert_eq!((r.exit_code, kinds), (1, vec!["degraded"]), "{out}");
@@ -1045,8 +1056,8 @@ fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable(
     db.execute_batch(
         "INSERT INTO CI_METRIC (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
            ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
-           ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
-           ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
+           ('77', 2, 'ci.targets.count', 'flow-tests', 'hit', 3),
+           ('77', 3, 'ci.targets.count', 'flow-tests', 'ran', 1),
            ('76', 4, 'ci.cache.degraded', 'metro', 'unreachable', 1);
          INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
          VALUES ('77', 5, 'core-tests', 'core-tests', '4/6', 'pnpm', 'restore', 'none', 'error', 'HTTP 503');",
@@ -1145,7 +1156,7 @@ fn the_live_comment_has_a_cache_health_section_naming_the_problems_and_a_healthy
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), HEALTHY_LOG);
     github.comment_wf_with(&[], &[("GITHUB_STEP_SUMMARY", clean.to_str().unwrap())]);
     let report = std::fs::read_to_string(&clean).unwrap();
-    assert!(report.contains("🟢 Healthy") && report.contains("Nx replayed 5 of 5"), "{report}");
+    assert!(report.contains("🟢 Healthy") && report.contains("Targets replayed 5 of 5"), "{report}");
 }
 
 #[test]
@@ -1663,7 +1674,7 @@ fn the_runner_table_states_the_sampled_cores_and_memory_not_two_cores() {
 
 fn cache_log(stage: &str) -> String {
     format!(
-        "2026-10-23T10:00:07.0000000Z ts=1 level=info source=ci-cache msg=\"nx.stage.summary\" stage={stage} ran=3 replayed=0\n2026-10-23T10:00:08.0000000Z ts=2 level=warn source=ci-cache msg=\"cache.shim.disabled\" reason=\"WF_BLOB_CACHE=off\"\n"
+        "2026-10-23T10:00:07.0000000Z ts=1 level=info source=ci-cache msg=\"targets.summary\" stage={stage} ran=3 replayed=0\n2026-10-23T10:00:08.0000000Z ts=2 level=warn source=ci-cache msg=\"cache.shim.disabled\" reason=\"WF_BLOB_CACHE=off\"\n"
     )
 }
 
@@ -2182,7 +2193,7 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &w
 
 /// Run 77 of backend_core+publish: plan for 100 s, then core-tests (1/3) from 100 s to 520 s with six steps (30 s setup, 100 s install, 60 s nx-cache, 200 s tests, 10 s and 20 s
 /// of teardown) on the runner the sampler's file for it names (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
-/// its Nx ledger (four tasks: three replayed, one ran). Returns the directory holding both.
+/// its target ledger (four tasks: three replayed, one ran). Returns the directory holding both.
 fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let at = |s: i64| iso(BASE + s);
     let mut plan = job(500, "plan", "success", &at(100), json!([]));
@@ -2279,7 +2290,7 @@ fn every_amber_or_red_signal_has_one_action_line_from_the_fixed_table_and_a_gree
     assert!(line("Idle share").starts_with("- 🔴 **Idle share 74%** (red; amber over 35, red over 55"), "{lines:?}");
     assert!(line("Idle share").contains("Most idle is in install steps: make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing."), "{lines:?}");
     assert!(line("I/O wait average").starts_with("- 🟠 **I/O wait average 12%**") && line("I/O wait average").contains("Worst: core-tests-1."), "{lines:?}");
-    assert!(line("Nx replay").starts_with("- 🟠 **Nx replay 25 points under**") && line("Nx replay").contains("skip the runner"), "{lines:?}");
+    assert!(line("Target replay").starts_with("- 🟠 **Target replay 25 points under**") && line("Target replay").contains("skip the runner"), "{lines:?}");
     // And the green signals say nothing, the 45% peak included (it lasted one sample), and no line tells to merge jobs
     assert!(!body.contains("Parallel efficiency") && !body.contains("Queue wait in total") && !body.contains("pressure"), "{body}");
     assert!(!this_run(&body, "### What to do").contains("merge"), "{body}");
@@ -2337,7 +2348,7 @@ fn a_run_with_no_step_rows_and_no_samples_has_a_none_idle_block_and_no_overhead_
     assert!(row.starts_with("| **Overhead** (setup, install, runner start and stop, teardown): 20% of all step seconds → (median 20% of the last 4 successful runs). |"), "{row}");
     // And with the database unreadable the idle block stays without its median, and the lines that need history (wall, replay) are left out while the idle one remains
     assert!(unreadable.contains("### Where the idle time is") && unreadable.contains("**Overhead** (setup, install, runner start and stop, teardown): 38% of all step seconds. |"), "{unreadable}");
-    assert!(!unreadable.contains("(median") && !unreadable.contains("**Wall time") && !unreadable.contains("**Nx replay"), "{unreadable}");
+    assert!(!unreadable.contains("(median") && !unreadable.contains("**Wall time") && !unreadable.contains("**Target replay"), "{unreadable}");
     assert!(unreadable.contains("**Idle share 74%**"), "{unreadable}");
 }
 
@@ -2503,7 +2514,7 @@ const SPLIT: [&str; 6] = ["### What to do", "### 🗄️ Cache health", "### Cac
 
 #[test]
 fn the_last_run_half_is_filled_from_the_previous_runs_rows_while_this_run_waits_and_then_fills_in_place() {
-    // Given a run in progress of a workflow whose previous run (a commit two hours ago) left its steps, runner samples, Nx tasks and a failed cache restore in the database
+    // Given a run in progress of a workflow whose previous run (a commit two hours ago) left its steps, runner samples, targets and a failed cache restore in the database
     let labelled = [("WF_CI_LABEL", "GitHub-hosted")];
     let partial = skeleton_body_with(true, "backend_core+publish", DB_KEY, &labelled);
 
@@ -2513,12 +2524,12 @@ fn the_last_run_half_is_filled_from_the_previous_runs_rows_while_this_run_waits_
     for heading in SPLIT.iter().chain(&["### 🖥️ Runners during the run"]) {
         assert!(under(&partial, heading).contains(&label), "{heading} {partial}");
     }
-    // And the previous run's halves hold its numbers: the overhead against its own earlier runs, the red Nx replay, the runner of its job, the cache, the failed restore, the slow step
+    // And the previous run's halves hold its numbers: the overhead against its own earlier runs, the red Target replay, the runner of its job, the cache, the failed restore, the slow step
     assert!(under(&partial, "### Where the idle time is").contains("| **Overhead** (setup, install, runner start and stop, teardown): 20% of all step seconds → (median 20% of the last 4 successful runs). |"), "{partial}");
     assert!(under(&partial, "### Where the idle time is").contains("| Flow tests | core-tests (1/3) | 40s | 85% | test wait |"), "{partial}");
-    assert!(under(&partial, "### What to do").contains("- 🔴 **Nx replay 50 points under**"), "{partial}");
+    assert!(under(&partial, "### What to do").contains("- 🔴 **Target replay 50 points under**"), "{partial}");
     assert!(under(&partial, "### 🖥️ Runners during the run").contains("| 🔴 core-tests-1 | 40% | **95%** | 2.0 GB | **3.0 GB** (19%) | 2.5 | 20 |"), "{partial}");
-    assert!(under(&partial, "### 🗄️ Cache").contains("Nx tasks replayed 50% (2/4)"), "{partial}");
+    assert!(under(&partial, "### 🗄️ Cache").contains("targets replayed 50% (2/4)"), "{partial}");
     assert!(under(&partial, "### 🗄️ Cache health").contains("🔴 **1 problem(s)**") && under(&partial, "### 🗄️ Cache health").contains("the nx restore failed (Failed to restore: HTTP 503)"), "{partial}");
     assert!(under(&partial, "### Cache problems").contains("| nx | core-tests (1of3) | restore failed | `nx-key` | Failed to restore: HTTP 503 |"), "{partial}");
     assert!(under(&partial, "### Slowest steps per job").contains("| core-tests (1/3) | Flow tests 1m 20s<br>Run ./.github/actions/install-test-deps 10s |"), "{partial}");
@@ -2588,7 +2599,7 @@ fn a_workflow_with_no_previous_run_says_none_recorded_in_every_last_run_half_and
 
 #[test]
 fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_others() {
-    // Given a previous run that has a profile and jobs but no steps, samples, Nx tasks or cache events (rows never recorded)
+    // Given a previous run that has a profile and jobs but no steps, samples, targets or cache events (rows never recorded)
     let (db, github) = (tempfile::tempdir().unwrap(), Github::start());
     let sealed = sealed_jobs(db.path(), &job_history_runs(3, "backend_core+publish", 10, &|_| vec![("plan", 60)]));
     let dir = actions_run(&github, true);

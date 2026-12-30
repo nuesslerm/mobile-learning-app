@@ -18,8 +18,6 @@ impl From<d::CiRun> for e::ci_run::ActiveModel {
             critical_path_job: Set(r.critical_path_job),
             critical_path_s: Set(r.critical_path_s),
             parallel_efficiency: Set(r.parallel_efficiency),
-            baseline_run_id: Set(r.baseline_run_id),
-            suggestion: Set(r.suggestion),
         }
     }
 }
@@ -39,8 +37,6 @@ impl From<e::ci_run::Model> for d::CiRun {
             critical_path_job: m.critical_path_job,
             critical_path_s: m.critical_path_s,
             parallel_efficiency: m.parallel_efficiency,
-            baseline_run_id: m.baseline_run_id,
-            suggestion: m.suggestion,
         }
     }
 }
@@ -223,13 +219,7 @@ impl From<d::CiTask> for e::ci_task::ActiveModel {
             cpu_s: Set(r.cpu_s),
             workflow: Set(r.workflow),
             gh_job: Set(r.gh_job),
-            cache_stage: Set(r.cache_stage),
             attempt: Set(r.attempt),
-            restored_key: Set(r.restored_key),
-            dir_has_hash: Set(r.dir_has_hash),
-            db_has_hash: Set(r.db_has_hash),
-            miss_reason: Set(r.miss_reason),
-            miss_detail: Set(r.miss_detail),
             cores_used: Set(r.cores_used),
             concurrent: Set(r.concurrent),
             cpu_avg: Set(r.cpu_avg),
@@ -257,13 +247,7 @@ impl From<e::ci_task::Model> for d::CiTask {
             cpu_s: m.cpu_s,
             workflow: m.workflow,
             gh_job: m.gh_job,
-            cache_stage: m.cache_stage,
             attempt: m.attempt,
-            restored_key: m.restored_key,
-            dir_has_hash: m.dir_has_hash,
-            db_has_hash: m.db_has_hash,
-            miss_reason: m.miss_reason,
-            miss_detail: m.miss_detail,
             cores_used: m.cores_used,
             concurrent: m.concurrent,
             cpu_avg: m.cpu_avg,

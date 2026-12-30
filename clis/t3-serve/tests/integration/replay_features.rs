@@ -1,7 +1,7 @@
 //! Every answer the real, pinned T3 server gave on the VM (the sets named in `[package.metadata.integration.replay] sets`, kind `recorded`) replayed
 //! through `wf-mimic mimic replay` against `t3-serve serve` over the whole chain, each interaction against a fresh chain as it was recorded against a
 //! fresh server, one feature's rows at a time. `t3-core` names the rows of each feature (`[package.metadata.integration.replay.<feature>]`) and this
-//! file has a test of its own for each, so a change confined to one feature's files reruns its rows alone (`wf test plan`: the Nx task
+//! file has a test of its own for each, so a change confined to one feature's files reruns its rows alone (`wf test plan`: the target
 //! `replay-t3-core-<feature>`). The inputs and the expected answers are the cassette's; nothing here names a method. A difference that is not a
 //! deliberate divergence (the allowlist) is an adapter bug: it is listed in `known-gaps.json` with its row and severity until the adapter is fixed,
 //! so a new difference fails and a fixed one has to leave the list.
@@ -36,7 +36,7 @@ fn features() -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// `REPLAY_SHARD=<i>/<n>` (1-based): the slice of a feature this run replays, so one long feature is `n` Nx tasks `replay-<feature>:<i>`; unset runs every row.
+/// `REPLAY_SHARD=<i>/<n>` (1-based): the slice of a feature this run replays, so one long feature is `n` targets `replay-<feature>:<i>`; unset runs every row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shard {
     index: usize,

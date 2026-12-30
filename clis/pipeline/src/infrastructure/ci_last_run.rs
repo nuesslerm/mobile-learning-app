@@ -126,7 +126,7 @@ fn step_resources_of(history: &History, run: &str) -> Vec<StepResources> {
         .collect()
 }
 
-/// (job, tasks that ran, tasks a cache replayed) from the run's Nx tasks.
+/// (job, tasks that ran, tasks a cache replayed) from the run's targets.
 fn replay_of(history: &History, run: &str) -> Vec<(String, usize, usize)> {
     let mut by_job: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
     for t in wf_bucket::ci_db::tasks_in(history.path(), Some(run), None).unwrap_or_default() {
@@ -183,7 +183,7 @@ pub(crate) fn read(history: &History, workflow: &str, current: &str, base: &str)
     let todo = if todo.is_empty() && t.profile.is_some() { format!("\n{}\n\n{}\n", crate::ci_skeleton::TODO, crate::ci_skeleton::none("no signal is amber or red")) } else { todo };
 
     let runners = if t.resources.is_empty() { String::new() } else { format!("\n{}\n\n{}", crate::ci_skeleton::RUNNERS, crate::infrastructure::ci_comment::runner_block(&crate::infrastructure::ci_comment::runner_rows_of(&t.resources))) };
-    let cache_rows: Vec<CacheFacts> = t.replay.iter().map(|(job, ran, hit)| CacheFacts { name: job.clone(), nx: Some((*hit as u64, (ran + hit) as u64)), ..CacheFacts::default() }).collect();
+    let cache_rows: Vec<CacheFacts> = t.replay.iter().map(|(job, ran, hit)| CacheFacts { name: job.clone(), targets: Some((*hit as u64, (ran + hit) as u64)), ..CacheFacts::default() }).collect();
     let cache = crate::ci_insights::cache_section(&cache_rows, &[]);
 
     let events = wf_bucket::ci_db::cache_events_of(history.path(), Some(&run)).unwrap_or_default();

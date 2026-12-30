@@ -2,13 +2,10 @@
 //! `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("cache", true, include_str!("help/wf__cache.txt")),
-    ("cache nx", false, include_str!("help/wf__cache__nx.txt")),
-    ("cache sccache", false, include_str!("help/wf__cache__sccache.txt")),
+    ("cache compiler", false, include_str!("help/wf__cache__compiler.txt")),
     ("cache status", false, include_str!("help/wf__cache__status.txt")),
     ("cache gc", false, include_str!("help/wf__cache__gc.txt")),
     ("cache purge", false, include_str!("help/wf__cache__purge.txt")),
-    ("cache restore", false, include_str!("help/wf__cache__restore.txt")),
-    ("cache save", false, include_str!("help/wf__cache__save.txt")),
     ("cache event", false, include_str!("help/wf__cache__event.txt")),
     ("bucket", true, include_str!("help/wf__bucket.txt")),
     ("bucket serve", false, include_str!("help/wf__bucket__serve.txt")),

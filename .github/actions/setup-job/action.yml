@@ -44,8 +44,8 @@ runs:
         echo "BWS_SERVER_URL=https://vault.bitwarden.eu" >> "$GITHUB_ENV"
 
     - uses: ./.github/actions/mla-registry
-    # the repo-root .cargo/config.toml names sccache as rustc-wrapper, so every job's cargo needs it
-    - uses: ./.github/actions/install-sccache
+    # the repo-root .cargo/config.toml names the compiler cache as rustc-wrapper, so every job's cargo needs it
+    - uses: ./.github/actions/install-compiler-cache
     - uses: ./.github/actions/install-actionlint
       if: ${{ inputs.wf-source != 'none' }}
 

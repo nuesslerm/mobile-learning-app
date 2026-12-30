@@ -40,7 +40,7 @@ pub mod export_site;
 pub mod help_table;
 pub mod image_hash;
 pub mod lock_closure;
-pub mod nx_ledger;
+pub mod target_ledger;
 pub mod recorders;
 pub mod test_metrics;
 pub mod test_publish;

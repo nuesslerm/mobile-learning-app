@@ -1,11 +1,11 @@
-//! The ledger of what CI did, kept across runs: every Nx task with its input hash and what became of it (`CI_TASK`), and every job's time
+//! The ledger of what CI did, kept across runs: every target with its input hash and what became of it (`CI_TASK`), and every job's time
 //! (`CI_JOB`): a task's time under one hash is comparable run to run whatever the cache did.
 //!
 //! A hosted job keeps its tasks in its own database file and the report job sends them to the shared database (`wf ci db merge`); outside a job the only store is a JSON lines file
 //! (`WF_CI_LEDGER_FILE`) for replaying a history offline.
 use serde_json::{json, Value};
 
-/// One Nx task of one run.
+/// One target of one run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Observed {
     pub run: String,

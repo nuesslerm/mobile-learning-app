@@ -51,7 +51,7 @@ fn an_app_and_the_sidecars_its_compose_pulls_are_built_and_pushed_on_the_tag_to_
     let pushed: Vec<&String> = log.iter().filter(|c| c.starts_with("buildx build")).collect();
     assert_eq!(pushed.len(), 2);
     for (call, image) in pushed.iter().zip(["remote-chat-agent", "remote-chat-agent-stt"]) {
-        assert!(call.contains(&format!("-t docker.io/nuesslerm/{image}:sha-abc1234 -t docker.io/nuesslerm/{image}:nx-{HASH}")) && call.contains("--push") && call.contains("--platform linux/arm64"), "{call}");
+        assert!(call.contains(&format!("-t docker.io/nuesslerm/{image}:sha-abc1234 -t docker.io/nuesslerm/{image}:inputs-{HASH}")) && call.contains("--push") && call.contains("--platform linux/arm64"), "{call}");
         assert!(!call.contains("--cache-to"), "a build without --cache-push only reads the cache: {call}");
         assert!(call.contains(&format!("--label wf.input-hash={HASH}")) && call.contains(&format!("--cache-from type=registry,ref=docker.io/nuesslerm/{image}:buildcache")), "{call}");
     }
@@ -81,7 +81,7 @@ fn an_image_of_a_hash_the_registry_holds_is_retagged_with_the_commit_and_the_cre
     assert!(retag.ends_with("-t docker.io/nuesslerm/leetcode-backend:sha-abc1234 --push -") && !retag.contains("--cache-from"), "{retag}");
     let stdin = std::fs::read_to_string(s.dir.path().join("docker.stdin")).unwrap();
     assert!(stdin.starts_with(&format!("{TOKEN}--\n")), "the login reads the credential on stdin");
-    assert!(stdin.contains(&format!("FROM docker.io/nuesslerm/leetcode-backend:nx-{HASH}\nENV GIT_COMMIT=")), "{stdin}");
+    assert!(stdin.contains(&format!("FROM docker.io/nuesslerm/leetcode-backend:inputs-{HASH}\nENV GIT_COMMIT=")), "{stdin}");
     assert!(r.stdout.contains("\"reused\": true"), "{}", r.stdout);
 
     // and the credential is in no argument of any call and in no output line

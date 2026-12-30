@@ -229,7 +229,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
         Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
-        // No Rust compile or Nx task runs without its cache: the root cargo config names sccache and nothing turns a cache off (`build_cache`).
+        // No Rust compile or target runs without its cache: the root cargo config names the compiler cache and nothing turns a cache off (`build_cache`).
         Budget { name: "build-cache-violations", value: build_cache.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
@@ -644,7 +644,7 @@ pub fn budget(args: &[String]) -> Option<i32> {
     if p.flag("db-drift") {
         let bindings = p.flag("bindings");
         let shim = if bindings {
-            match wf_bucket::cache::Shim::start_with(&root, wf_bucket::cache::Scope::Tree, wf_bucket::cache::Layers { nx: false, sccache: true }) {
+            match wf_bucket::cache::Shim::start_with(&root, wf_bucket::cache::Scope::Tree, wf_bucket::cache::Layers { targets: false, compiler: true }) {
                 Ok(shim) => shim,
                 Err(error) => {
                     wf_kit::wf_err!("wf: {error}");

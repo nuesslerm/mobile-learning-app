@@ -2,7 +2,6 @@
 //! list or delete: `BlobStore` is the data plane, `BlobAdmin` the operator's.
 use crate::domain::{Key, StoreSplit};
 use std::fmt;
-use std::path::Path;
 use std::sync::Arc;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -52,8 +51,7 @@ pub enum PutOutcome {
     Exists,
 }
 
-/// Blocking reads and writes of whole objects; `get_file` and `put_file` stream one to or from a file for objects too large to
-/// hold in memory.
+/// Blocking reads and writes of whole objects.
 pub trait BlobStore: Send + Sync {
     /// `Ok(None)` is a miss.
     fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError>;
@@ -62,16 +60,6 @@ pub trait BlobStore: Send + Sync {
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError>;
 
     fn exists(&self, key: &Key) -> Result<bool, StoreError>;
-
-    /// The object into `dest`, never held in memory; `Ok(false)` is a miss, and a miss or a broken body leaves no file.
-    fn get_file(&self, _key: &Key, _dest: &Path) -> Result<bool, StoreError> {
-        Err(StoreError::Rejected("this store does not stream objects".into()))
-    }
-
-    /// `put` with the body read from `source` as it is sent.
-    fn put_file(&self, _key: &Key, _source: &Path, _if_absent: bool) -> Result<PutOutcome, StoreError> {
-        Err(StoreError::Rejected("this store does not stream objects".into()))
-    }
 
     /// How many billed requests one `put` costs, for the run budget: a store with no conditional write checks first.
     fn requests_per_put(&self, _if_absent: bool) -> u64 {
@@ -97,14 +85,6 @@ impl<T: BlobStore + ?Sized> BlobStore for Arc<T> {
         (**self).exists(key)
     }
 
-    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        (**self).get_file(key, dest)
-    }
-
-    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        (**self).put_file(key, source, if_absent)
-    }
-
     fn requests_per_put(&self, if_absent: bool) -> u64 {
         (**self).requests_per_put(if_absent)
     }
@@ -112,15 +92,6 @@ impl<T: BlobStore + ?Sized> BlobStore for Arc<T> {
     fn split(&self) -> Vec<StoreSplit> {
         (**self).split()
     }
-}
-
-/// A directory to and from one archive file: how the pnpm store becomes one object.
-pub trait Packer {
-    /// Everything under `dir` as an archive at `archive`.
-    fn pack(&self, dir: &Path, archive: &Path) -> Result<(), String>;
-
-    /// The archive's files into `dir`, which exists.
-    fn unpack(&self, archive: &Path, dir: &Path) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -26,8 +26,8 @@ export const createNodes: CreateNodes = [
             viteBuild: [
               'platform',
               '{workspaceRoot}/patches/**/*',
-              '{workspaceRoot}/tooling/nx/vite-env.ts',
-              { runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/vite-env.ts '${root.replaceAll("'", "'\\''")}'` },
+              '{workspaceRoot}/tooling/build-engine/vite-env.ts',
+              { runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/build-engine/vite-env.ts '${root.replaceAll("'", "'\\''")}'` },
             ],
           },
           targets: {

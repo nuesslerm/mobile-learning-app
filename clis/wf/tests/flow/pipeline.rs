@@ -100,7 +100,7 @@ impl Workspace {
         ] {
             w.write(&format!("e2e/{name}.lua"), &format!("--[[---\n{header}---]]\nlog(1)\n"));
         }
-        w.write("repo/tooling/nx/run.ts", ENGINE);
+        w.write("repo/tooling/build-engine/run.ts", ENGINE);
         w.write("e2e/helper.lua", "-- a helper, no header\n");
         w.write("runner.sh", RUNNER);
         Command::new("chmod").args(["+x", &w.path("runner.sh")]).status().unwrap();

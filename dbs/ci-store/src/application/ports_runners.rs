@@ -1,7 +1,7 @@
 use crate::application::ports::StoreError;
 use crate::domain::records::{CiJob, CiSample, CiStep, CiTask, CiUnit};
 
-/// The rows the runner dashboard draws one run from: each job with its sampler columns, its steps, units, Nx tasks (with their shard job) and sampler readings.
+/// The rows the runner dashboard draws one run from: each job with its sampler columns, its steps, units, targets (with their job) and sampler readings.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RunnerRows {
     pub jobs: Vec<CiJob>,

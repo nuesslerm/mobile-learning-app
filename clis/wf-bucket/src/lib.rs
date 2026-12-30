@@ -1,4 +1,4 @@
-//! The buckets `wf` stores in: `wf cache` and the loopback shim that gives Nx the shared build cache, the pnpm store, the read and
+//! The buckets `wf` stores in: `wf cache` and the loopback shim that gives the build engine and the compiler the shared build cache, the read and
 //! write links of the verification-artifacts bucket, and the `refs/wf/state` ref that keeps small cross-run files in the repository. A change here reruns every crate that publishes, plans or ships.
 
 mod domain;

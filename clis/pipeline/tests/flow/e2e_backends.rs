@@ -312,8 +312,8 @@ fn given_a_backend_no_variable_names_when_up_runs_then_its_target_is_built_and_s
     // Given a repository whose build engine makes the leetcode backend, and a prebuilt rca-service
     let sb = Sandbox::new();
     let repo = sb.root.path().join("repo");
-    std::fs::create_dir_all(repo.join("tooling/nx")).unwrap();
-    std::fs::write(repo.join("tooling/nx/run.ts"), ENGINE).unwrap();
+    std::fs::create_dir_all(repo.join("tooling/build-engine")).unwrap();
+    std::fs::write(repo.join("tooling/build-engine/run.ts"), ENGINE).unwrap();
     std::fs::write(repo.join("server.py"), SERVER).unwrap();
     std::fs::write(repo.join("pnpm-workspace.yaml"), "packages: []\n").unwrap();
     assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(&repo).status().unwrap().success());

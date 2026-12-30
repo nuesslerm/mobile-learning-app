@@ -17,9 +17,9 @@ pub const SPEC: Spec = Spec {
 };
 
 const OUTCOMES: [&str; 5] = ["ok", "miss", "timeout", "error", "skipped"];
-const LAYERS: [&str; 6] = ["nx", "sccache", "pnpm", "metro", "playwright", "references"];
+const LAYERS: [&str; 6] = ["targets", "compiler", "packages", "bundler", "browsers", "references"];
 
-/// The layer a caller's name belongs to (`sccache-flow-tests` is the `sccache` layer, its `flow-tests` the stage), `other` for a name no layer owns.
+/// The layer a caller's name belongs to (`packages-flow-tests` is the `packages` layer, its `flow-tests` the stage), `other` for a name no layer owns.
 fn split_layer(name: &str) -> (String, String) {
     for layer in LAYERS {
         if name == layer {

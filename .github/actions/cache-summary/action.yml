@@ -6,7 +6,7 @@ description: >-
   is never silent. Never fails the job.
 inputs:
   layer:
-    description: The layer's name (pnpm, metro, nx)
+    description: The layer's name (packages, browsers, references)
     required: true
   hit:
     description: The restore step's cache-hit output

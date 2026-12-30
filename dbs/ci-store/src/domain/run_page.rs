@@ -217,7 +217,7 @@ pub const TESTS: [&str; 2] = ["Run the targets of this job", "Run the e2e tests"
 pub const BUILDS: [&str; 4] = ["This commit's wf", "Export the web app", "Publish the EAS Update the Android e2e tests load", "The backends on this runner"];
 const WAITS: &str = "/await-artifact";
 /// (the scope of the readings, the name the page gives the cache).
-const CACHES: [(&str, &str); 3] = [("nx", "targets"), ("sccache-compiler", "compiler"), ("sccache", "compiler store")];
+const CACHES: [(&str, &str); 3] = [("targets", "targets"), ("compiler", "compiler"), ("compiler-store", "compiler store")];
 
 /// The phase of each step: what comes before the job's last build or test is its setup, what comes after is its upload.
 fn phases(steps: &[&CiStep]) -> Vec<CiPhase> {

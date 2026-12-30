@@ -90,7 +90,7 @@ describe.concurrent('the key a target is saved under', () => {
 
   it('Given a pinned Playwright, When two machines have different Chromium builds, Then the browser key follows the pin, and the installed build only without one', (test) => {
     const { root } = sample(test);
-    const chromium = () => execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'tooling/nx/chromium-build.ts'], { cwd: root, encoding: 'utf8', env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsers } }).trim();
+    const chromium = () => execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'tooling/build-engine/chromium-build.ts'], { cwd: root, encoding: 'utf8', env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsers } }).trim();
     let browsers = installed(root, 'one', 'chromium-1234');
     pin(root, '1.62.1');
     const first = chromium();

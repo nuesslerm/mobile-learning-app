@@ -44,7 +44,7 @@ Shorthand used in the table.
 | Name | Keys | Where in code |
 | --- | --- | --- |
 | usage pair | `WF_USAGE_ORDS_BASE_URL`, `HEALTH_REPORTS_ORDS_PASSWORD` | `clis/wf/src/infrastructure/usage_row.rs:8-9,61-67`: every `wf` command posts one row unless `WF_USAGE=off`; the password is a database user's password that inserts rows |
-| ledger pair | `HEALTH_REPORTS_ORDS_BASE_URL`, `HEALTH_REPORTS_ORDS_PASSWORD` | `clis/pipeline/src/infrastructure/ci_ledger.rs:218`: `wf ci preflight`, `wf ci audit`, and the Nx ledger of `wf test run` (`nx_ledger.rs:134`) |
+| ledger pair | `HEALTH_REPORTS_ORDS_BASE_URL`, `HEALTH_REPORTS_ORDS_PASSWORD` | `clis/pipeline/src/infrastructure/ci_ledger.rs:218`: `wf ci preflight`, `wf ci audit`, and the Nx ledger of `wf test run` (`target_ledger.rs:134`) |
 | test-run pair | `TEST_RUNS_ORDS_BASE_URL`, `HEALTH_REPORTS_ORDS_PASSWORD` | `clis/pipeline/src/infrastructure/test_metrics.rs:9-10,233`: `wf test run` and `wf test publish` write a row per run |
 | cache pair | `BUILD_CACHE_READ_PAR_URL`, `BUILD_CACHE_WRITE_PAR_URL` | `clis/wf-bucket/src/infrastructure/cache.rs:189`, `cache/pnpm.rs:49`: both are always loaded; the cache is off if either is missing. Whether a run may write is decided afterwards by git facts (`cache.rs:68`: a clean checkout of a commit on `origin/dev` with the pinned node and pnpm), not by the event or a token Since wave 2 (U2.5) the write link is asked for only when git facts allow a write, and in GitHub Actions only on `push` to `dev`; on any other event the shim loads the read link alone and runs read-only |
 | metrics pair | `BETTERSTACK_METRICS_HOST`, `BETTERSTACK_METRICS_TOKEN` | `clis/wf-bucket/src/infrastructure/ci_metrics.rs:16-17,85`: cache events; the token is an ingest (write) token |

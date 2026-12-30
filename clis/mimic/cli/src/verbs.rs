@@ -624,7 +624,7 @@ fn diff(p: &Parsed) -> Done {
     Ok((out, i32::from(!ok)))
 }
 
-const SKIP: &[&str] = &[".git", "node_modules", "target", "references", ".nx", ".agents"];
+const SKIP: &[&str] = &[".git", "node_modules", "target", "references", ".agents"];
 
 fn find_sets(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };

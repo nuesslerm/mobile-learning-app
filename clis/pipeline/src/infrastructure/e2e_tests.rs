@@ -24,7 +24,7 @@ pub struct E2eTest {
     pub deal_units: bool,
 }
 
-/// The name of one unit dealt on its own: the test and the unit's `k=v` pairs (`skin-gallery--skin-tamagui`), which is also its Nx project's name without `e2e-`.
+/// The name of one unit dealt on its own: the test and the unit's `k=v` pairs (`skin-gallery--skin-tamagui`), which is also its project's name without `e2e-`.
 pub fn unit_test_name(test: &str, pairs: &[String]) -> String {
     let tail: String = pairs.iter().map(|a| a.replace(['=', '/', ' '], "-")).collect::<Vec<_>>().join("-");
     format!("{test}--{tail}")

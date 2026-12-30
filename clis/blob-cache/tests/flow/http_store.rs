@@ -7,7 +7,7 @@ use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;
 
 fn key(name: &str) -> Key {
-    Key::new(Kind::Nx, Generation(0), name).unwrap()
+    Key::new(Kind::Targets, Generation(0), name).unwrap()
 }
 
 fn s3_side(endpoint: &str, bucket: &str, secret: &str) -> Side {
@@ -27,24 +27,18 @@ fn given_a_signing_s3_double_over_http_when_objects_are_put_and_read_then_every_
     let store = s3_store(&fake.endpoint, SECRET_KEY);
     let k = key("roundtrip");
 
-    // When a body is put, read, checked and streamed through files in both directions
+    // When a body is put, read and checked
     assert_eq!(store.put(&k, b"hello s3", false), Ok(PutOutcome::Stored));
     let read = store.get(&k);
     let exists = (store.exists(&k), store.exists(&key("absent")));
-    let dir = std::env::temp_dir().join(format!("http-store-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
     let big: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
-    std::fs::write(dir.join("up"), &big).unwrap();
-    let streamed = store.put_file(&key("big"), &dir.join("up"), false);
-    let fetched = store.get_file(&key("big"), &dir.join("down"));
-    let down = std::fs::read(dir.join("down")).unwrap();
-    let missing = store.get_file(&key("nothing"), &dir.join("never"));
-    let _ = std::fs::remove_dir_all(&dir);
+    let large = (store.put(&key("big"), &big, false), store.get(&key("big")));
+    let missing = store.get(&key("nothing"));
 
     // Then all succeed, a miss is a miss, and plain http signs the real body hash, never UNSIGNED-PAYLOAD
     assert_eq!(read, Ok(Some(b"hello s3".to_vec())));
     assert_eq!(exists, (Ok(true), Ok(false)));
-    assert_eq!((streamed, fetched, down == big, missing), (Ok(PutOutcome::Stored), Ok(true), true, Ok(false)));
+    assert_eq!((large, missing), ((Ok(PutOutcome::Stored), Ok(Some(big))), Ok(None)));
     assert!(fake.seen().iter().all(|s| s.payload_hash != UNSIGNED_PAYLOAD && s.payload_hash.len() == 64), "{:?}", fake.seen());
 }
 
@@ -167,7 +161,7 @@ fn given_azure_create_only_access_when_two_puts_use_one_key_then_only_the_first_
         ("HEAD", "nx/g0/absent", None, 404, "BlobNotFound"),
         ("PUT", "nx/g0/hidden", Some("*"), 403, "AuthorizationPermissionMismatch"),
         ("HEAD", "nx/g0/hidden", None, 403, "AuthorizationPermissionMismatch"),
-        ("PUT", "metro/g0/entry", None, 403, "AuthorizationPermissionMismatch"),
+        ("PUT", "sccache/g0/entry", None, 403, "AuthorizationPermissionMismatch"),
     ];
     let worker = std::thread::spawn(move || {
         for (method, name, conditional, status, code) in replies {
@@ -193,7 +187,7 @@ fn given_azure_create_only_access_when_two_puts_use_one_key_then_only_the_first_
     // A denied write remains an error when the result is absent or unreadable, or an overwrite of a mutable key was requested
     assert!(matches!(store.put(&key("absent"), b"denied", true), Err(StoreError::Credential(_))));
     assert!(matches!(store.put(&key("hidden"), b"denied", true), Err(StoreError::Credential(_))));
-    let mutable = Key::new(Kind::Metro, Generation(0), "entry").unwrap();
+    let mutable = Key::new(Kind::Compiler, Generation(0), "entry").unwrap();
     assert!(matches!(store.put(&mutable, b"denied", false), Err(StoreError::Credential(_))));
     worker.join().unwrap();
 }

@@ -402,7 +402,7 @@ const workspaceFiles = (manifest: string) => [manifest, join(dirname(manifest), 
 
 // The workspace's lockfile entries the crates reach, an input and not a dependency: another workspace building them has its own
 const lockSlice = (manifest: string, names: string[]): Input => ({
-  runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/cargo-lock-slice.ts ${join(dirname(manifest), 'Cargo.lock')} ${[...new Set(names)].sort().join(' ')}`,
+  runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/build-engine/cargo-lock-slice.ts ${join(dirname(manifest), 'Cargo.lock')} ${[...new Set(names)].sort().join(' ')}`,
 });
 
 // the directory part of a glob, under which everything it matches lies
@@ -512,7 +512,7 @@ export const createNodes: CreateNodes = [
       const reason = `${where} names "${name}", which is no crate of the repository's cargo workspaces (their \`members\`)`;
       // `run-many` shows a plugin's error only under --verbose, so the reason goes out first (`wf test run` runs plugins in process:
       // an isolated worker's stderr can be lost when Nx exits)
-      process.stderr.write(`tooling/nx/rust.ts: ${reason}\n`);
+      process.stderr.write(`tooling/build-engine/rust.ts: ${reason}\n`);
       throw new Error(reason);
     };
     const deployBins = new Set<string>();

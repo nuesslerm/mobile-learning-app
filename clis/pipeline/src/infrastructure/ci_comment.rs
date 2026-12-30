@@ -23,7 +23,7 @@ const CAUSE_LINES: usize = 8;
 const DETAIL_LINES: usize = 40;
 const SKIPPED_NAMES: usize = 5;
 const UNIT_ROWS: usize = 200;
-const CAUSE: &str = r#"^##\[error\]|\bsccache: error\b|^wf: |returned HTTP \d{3}|\bexitCode"?\s*[=:]\s*"?[1-9]|^#\d+ ERROR|^ERROR: |^Error response from daemon|^test .* FAILED$|^test result: FAILED|^error(\[E\d+\])?: |^\w*Error: |^FAIL |\berror TS\d+|^NX .*\bfailed\b|^Failed tasks:$|"verdict"\s*:\s*"(fail|error)"|"ok"\s*:\s*false|panicked at|^--- script (stdout|stderr|output) ---$"#;
+const CAUSE: &str = r#"^##\[error\]|^wf: |returned HTTP \d{3}|\bexitCode"?\s*[=:]\s*"?[1-9]|^#\d+ ERROR|^ERROR: |^Error response from daemon|^test .* FAILED$|^test result: FAILED|^error(\[E\d+\])?: |^\w*Error: |^FAIL |\berror TS\d+|"verdict"\s*:\s*"(fail|error)"|"ok"\s*:\s*false|panicked at|^--- script (stdout|stderr|output) ---$"#;
 
 #[derive(Clone)]
 pub(crate) struct Env {
@@ -272,12 +272,9 @@ fn is_statistics(line: &str) -> bool {
     static STAGE_LINE: OnceLock<Regex> = OnceLock::new();
     [
         "wf: build cache ",
-        "wf: storage guard ",
-        "wf: nx cost ",
-        "wf: nx ledger ",
-        "wf: nx why ",
-        "wf: sccache ",
-        "wf: compile cache ",
+        "wf: targets cost ",
+        "wf: targets ledger ",
+        "wf: targets why ",
         "{\"ok\":false,\"stage\":",
         "{\"schema\":",
     ]
@@ -288,7 +285,7 @@ fn is_statistics(line: &str) -> bool {
         || re(&STAGE_LINE, r"^wf: [\w-]+: [\w-]+ in ").is_match(line)
 }
 
-/// A line without the label Nx puts before every line a task prints (`crate-wf-login: `, `@backend/reporting-service: `): the marker patterns
+/// A line without the label the build engine puts before every line a task prints (`crate-wf-login: `, `@backend/reporting-service: `): the marker patterns
 /// are written for the tools' own lines.
 fn untagged(line: &str) -> &str {
     static TAG: OnceLock<Regex> = OnceLock::new();
@@ -299,14 +296,14 @@ fn untagged(line: &str) -> &str {
 }
 
 /// The lines that carry the failure, as indexes: a marker line, plus the lines that belong to it (a panic's message, a failed
-/// script's stderr, the tasks Nx lists).
+/// script's stderr, the tasks the build engine lists).
 fn causes(lines: &[String]) -> Vec<usize> {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
-    let markers = re(&MARKERS, CAUSE);
+    let markers = MARKERS.get_or_init(|| Regex::new(&format!("{CAUSE}|{}|{}", wf_run::output::FAILED, wf_bucket::cache::COMPILER_FAILED)).expect("a valid pattern"));
     let (mut hits, mut follow, mut listing) = (Vec::new(), 0usize, false);
     for (at, line) in lines.iter().enumerate() {
         let item = listing && line.starts_with("- ");
-        listing = line == "Failed tasks:" || item;
+        listing = wf_run::output::is_headline(line) || item;
         let bare = untagged(line);
         let own = (markers.is_match(bare) && !is_statistics(bare)).then(|| {
             if bare.contains("panicked at") {
@@ -333,14 +330,14 @@ fn tail<T>(mut items: Vec<T>, keep: usize) -> Vec<T> {
     items.split_off(from)
 }
 
-/// A line of Nx's list of failed tasks, or its headline: they say which tasks failed, not why.
+/// A line of the build engine's list of failed tasks, or its headline: they say which tasks failed, not why.
 fn is_task_listing(line: &str) -> bool {
     let bare = untagged(line);
-    bare.starts_with("- ") || bare == "Failed tasks:" || bare.starts_with("NX ")
+    bare.starts_with("- ") || wf_run::output::is_headline(bare)
 }
 
 /// What went wrong in a job log (the lines for the table) and up to 40 lines of context before it (for the details block). The lines
-/// that say why come first, a line that twelve tasks printed once with its count, and Nx's list of failed tasks as one line after.
+/// that say why come first, a line that twelve tasks printed once with its count, and the build engine's list of failed tasks as one line after.
 fn analyse(log: &str, token: &str) -> (Vec<String>, Vec<String>) {
     let lines = log_lines(log);
     let hits = causes(&lines);
@@ -361,7 +358,7 @@ fn analyse(log: &str, token: &str) -> (Vec<String>, Vec<String>) {
     }
     let mut cause: Vec<String> = texts.iter().map(|(t, n)| if *n > 1 { format!("{t} (x{n})") } else { t.clone() }).collect();
     cause = tail(cause, CAUSE_LINES);
-    let tasks: Vec<String> = listing.iter().map(|&at| untagged(&lines[at]).trim_start_matches("- ").to_string()).filter(|l| !l.starts_with("NX ") && l != "Failed tasks:").collect();
+    let tasks: Vec<String> = listing.iter().map(|&at| untagged(&lines[at]).trim_start_matches("- ").to_string()).filter(|l| !wf_run::output::is_headline(l)).collect();
     if !tasks.is_empty() {
         cause.push(cut(&format!("Failed tasks: {}", tasks.join(", ")), LINE_CAP));
     }
@@ -458,12 +455,12 @@ fn marker(env: &Env) -> String {
     format!("<!-- ci-comment run:{} runner:{} -->", env.run, env.runner)
 }
 
-/// What one job's log says about the cache and the time: the build cache's stats lines summed, Nx's replay counts, the crates'
+/// What one job's log says about the cache and the time: the build cache's stats lines summed, the build engine's replay counts, the crates'
 /// `cargo-flow` and `cargo-e2e` tasks, docker's cached layers and the EAS export, upload and served seconds.
 #[derive(Default)]
 struct Stats {
     cache: Option<Cache>,
-    nx: Option<(u64, u64)>,
+    targets: Option<(u64, u64)>,
     crates: Vec<(String, bool)>,
     layers: Option<(u64, u64)>,
     eas: Option<String>,
@@ -501,27 +498,21 @@ fn cache_of(lines: &[String]) -> Option<Cache> {
 }
 
 fn stats(log: &str) -> Stats {
-    static REPLAYED: OnceLock<Regex> = OnceLock::new();
-    static CRATE: OnceLock<Regex> = OnceLock::new();
     static CACHED: OnceLock<Regex> = OnceLock::new();
     static BUILT: OnceLock<Regex> = OnceLock::new();
     static EAS: OnceLock<Regex> = OnceLock::new();
     let lines = log_lines(log);
-    let (replayed, krate) = (re(&REPLAYED, r"(\d+) of (\d+) tasks replayed from the cache"), re(&CRATE, r"nx run (crate-[A-Za-z0-9_-]+):cargo-(?:flow|e2e)\s*(\[[^\]]*\])?"));
     let (cached, built) = (re(&CACHED, r"^#\d+ CACHED$"), re(&BUILT, r"^#\d+ DONE "));
     let eas = re(&EAS, r#""(exportS|uploadS|servedS)"\s*:\s*([0-9.]+)"#);
     let mut out = Stats { cache: cache_of(&lines), ..Stats::default() };
-    let (mut nx, mut layers, mut times) = ((0u64, 0u64, false), (0u64, 0u64), Vec::<(String, String)>::new());
-    let mut nx_stages: Option<(u64, u64)> = None;
+    let (mut layers, mut times) = ((0u64, 0u64), Vec::<(String, String)>::new());
+    let mut target_stages: Option<(u64, u64)> = None;
     for line in &lines {
-        if let Some(c) = replayed.captures(line) {
-            nx = (nx.0 + c[1].parse::<u64>().unwrap_or(0), nx.1 + c[2].parse::<u64>().unwrap_or(0), true);
-        }
-        if line.contains("source=ci-cache msg=\"nx.stage.summary\"") {
+        if line.contains("source=ci-cache msg=\"targets.summary\"") {
             let fields = crate::infrastructure::ci_cache_health::fields(line);
             let count = |key| crate::infrastructure::ci_cache_health::get(&fields, key).parse::<u64>();
             if let (Ok(ran), Ok(replayed)) = (count("ran"), count("replayed")) {
-                let totals = nx_stages.get_or_insert((0, 0));
+                let totals = target_stages.get_or_insert((0, 0));
                 totals.0 += replayed;
                 totals.1 += ran + replayed;
             }
@@ -534,10 +525,11 @@ fn stats(log: &str) -> Stats {
                 get("skin"), get("runtime_xstack"), get("runtime_ystack"), get("hoisted_styles"), get("stable_style_views"), get("bundle_bytes")
             ));
         }
-        if let Some(c) = krate.captures(line) {
-            let (name, hit) = (c[1].to_string(), c.get(2).is_some_and(|m| m.as_str().contains("cache")));
-            out.crates.retain(|(n, _)| *n != name);
-            out.crates.push((name, hit));
+        if let Some(wf_run::output::Header { target, replayed }) = wf_run::output::header(line) {
+            if let Some((name, "cargo-flow" | "cargo-e2e")) = target.split_once(':') {
+                out.crates.retain(|(n, _)| *n != name);
+                out.crates.push((name.to_string(), replayed));
+            }
         }
         if cached.is_match(line) {
             layers.0 += 1;
@@ -550,7 +542,7 @@ fn stats(log: &str) -> Stats {
             times.push((c[1].to_string(), c[2].to_string()));
         }
     }
-    out.nx = nx_stages.or_else(|| nx.2.then_some((nx.0, nx.1)));
+    out.targets = target_stages;
     out.layers = (layers.1 > 0).then_some(layers);
     let find = |key: &str| times.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
     out.eas = (!times.is_empty()).then(|| format!("EAS export {} s, upload {} s, served {} s", find("exportS").unwrap_or("-".into()), find("uploadS").unwrap_or("-".into()), find("servedS").unwrap_or("-".into())));
@@ -608,7 +600,7 @@ fn notes(job: &Value, s: &Stats) -> String {
     let mut notes: Vec<String> = Vec::new();
     notes.extend(s.cache.and_then(|c| percent(c.hits, c.hits + c.misses)).map(|p| format!("build cache {p}% hit")));
     notes.extend(s.cache.filter(|c| c.quota > 0).map(|c| format!("⚠️ Object Storage quota exceeded: {} cache write(s) refused", c.quota)));
-    notes.extend(s.nx.map(|(r, t)| format!("Nx replayed {r} of {t}")));
+    notes.extend(s.targets.map(|(r, t)| format!("Targets replayed {r} of {t}")));
     notes.extend(s.layers.map(|(c, t)| format!("docker layers cached {c} of {t}")));
     notes.extend(s.eas.clone());
     notes.extend(s.compiler.clone());
@@ -1119,10 +1111,10 @@ fn cache_rows(shown: &[(&Value, Stats)], facts: &[(String, crate::ci_insights::L
             let facts = facts.iter().find(|(n, _)| *n == name).map(|(_, facts)| facts);
             crate::ci_insights::CacheFacts {
                 build: s.cache.map(|c| (c.hits, c.misses, c.puts, if c.gets == 0 { 0.0 } else { c.get_ms / c.gets as f64 })),
-                nx: s.nx,
+                targets: s.targets,
                 layers: s.layers,
-                sccache: facts.and_then(|f| f.sccache),
-                pnpm: facts.and_then(|f| f.pnpm),
+                compiles: facts.and_then(|f| f.compiles),
+                packages: facts.and_then(|f| f.packages),
                 name,
             }
         })
@@ -1430,16 +1422,16 @@ mod tests {
         });
         let log = concat!(
             "2026-12-04T14:12:00.0Z error: unexpected argument '--report' found\n",
-            "2026-12-04T14:12:01.0Z wf: nx ledger {\"tasks\":[{\"task\":\"crate-wf-mimic:cargo-flow\",\"outcome\":\"ran\",\"ms\":64875,\"passed\":false}]}\n",
-            "2026-12-04T14:12:01.1Z wf: nx why {\"schema\":2,\"ok\":true,\"run\":\"47350429517\",\"misses\":[]}\n",
+            "2026-12-04T14:12:01.0Z wf: targets ledger {\"tasks\":[{\"task\":\"crate-wf-mimic:cargo-flow\",\"outcome\":\"ran\",\"ms\":64875,\"passed\":false}]}\n",
+            "2026-12-04T14:12:01.1Z wf: targets why {\"schema\":2,\"ok\":true,\"run\":\"47350429517\",\"misses\":[]}\n",
             "2026-12-04T14:12:02.0Z {\"ok\":true,\"run\":\"47350429517\",\"job\":\"react-performance (tamagui)\",\"failed_steps\":[\"Measure screen commits\"],\"live\":{\"ok\":false}}\n",
             "2026-12-04T14:12:03.0Z ##[error]react-performance (tamagui): Measure screen commits\n"
         );
         let (step, excerpt) = excerpt_of_log("tok", &job, log);
         assert_eq!(step, "Measure screen commits");
         assert!(excerpt.contains("error: unexpected argument '--report' found"), "{excerpt}");
-        assert!(!excerpt.contains("nx ledger"), "{excerpt}");
-        assert!(!excerpt.contains("nx why"), "{excerpt}");
+        assert!(!excerpt.contains("targets ledger"), "{excerpt}");
+        assert!(!excerpt.contains("targets why"), "{excerpt}");
         assert!(!excerpt.contains("failed_steps"), "{excerpt}");
         assert!(!excerpt.contains("react-performance (tamagui): Measure screen commits"), "{excerpt}");
     }

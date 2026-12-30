@@ -1,4 +1,4 @@
-//! The e2e Nx targets are `cache: true`; the e2e workflow has to carry the Nx cache between runs for that to mean anything.
+//! The e2e targets are `cache: true`; the e2e workflow has to carry the target cache between runs for that to mean anything.
 use crate::support::repo_root;
 use std::process::Command;
 
@@ -14,7 +14,7 @@ fn the_e2e_workflow_configures_the_shared_cache_before_it_runs_the_tests() {
     let workflow = &docs[0];
     // When the cache configuration and run steps are read
     let steps = workflow["jobs"]["e2e-tests"]["steps"].as_vec().unwrap();
-    let cache = steps.iter().position(|s| s["uses"].as_str() == Some("./.github/actions/configure-nx-cache")).unwrap();
+    let cache = steps.iter().position(|s| s["uses"].as_str() == Some("./.github/actions/configure-cache")).unwrap();
     let run = steps.iter().position(|s| s["name"].as_str() == Some("Run the e2e tests")).unwrap();
     let step = &steps[cache];
     // Then the default shared cache is configured before the run, with no conditional or permissive failure path
@@ -37,7 +37,7 @@ fn e2e_command(platform: &str) -> String {
     std::fs::write(dir.path().join("e2e/probe.lua"), format!("--[[---\nplatform: {platform}\nfeatures: *\n---]]\nprint('x')\n")).unwrap();
     let script = format!(
         "const g = require({:?}); const [, fn] = g.createNodesV2; const out = fn(['e2e/probe.lua'], {{}}, {{ workspaceRoot: {:?} }}); const p = Object.values(out[0][1].projects)[0]; process.stdout.write(JSON.stringify({{ target: p.targets['e2e-{platform}'] }}));",
-        repo_root().join("tooling/nx/lua.ts"),
+        repo_root().join("tooling/build-engine/lua.ts"),
         dir.path()
     );
     let out = Command::new("node").arg("-e").arg(script).output().expect("node runs");
@@ -69,7 +69,7 @@ fn a_failed_e2e_test_leaves_no_result_and_a_failing_exit_so_nx_never_caches_it_a
     // When the test fails
     let (ok, wrote, _) = run_target(&command, 1, &[]);
 
-    // Then the target exits non-zero (Nx stores only exit 0) and no result file exists to store
+    // Then the target exits non-zero (the build engine stores only exit 0) and no result file exists to store
     assert!((ok, wrote) == (false, false), "ok={ok} wrote={wrote}");
 
     // And when the test passes, the result is written and the target succeeds

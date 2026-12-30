@@ -29,8 +29,8 @@ impl Workspace {
     /// Two packages on `origin/dev`: `app` with a check, a test, a part of that test and a build, and `lib` with a test that passed on this machine.
     pub fn new() -> Workspace {
         let w = Workspace { dir: tempfile::tempdir().unwrap() };
-        w.write("tooling/nx/graph.ts", GRAPH);
-        w.write("tooling/nx/run.ts", RUN);
+        w.write("tooling/build-engine/graph.ts", GRAPH);
+        w.write("tooling/build-engine/run.ts", RUN);
         w.write("app/a.ts", "1");
         w.write("lib/b.ts", "1");
         let targets = [

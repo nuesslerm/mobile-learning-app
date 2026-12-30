@@ -34,8 +34,8 @@ mod ci_plan;
 mod ci_setup_cost;
 #[path = "flow/e2e_backends.rs"]
 mod e2e_backends;
-#[path = "flow/e2e_nx_cache.rs"]
-mod e2e_nx_cache;
+#[path = "flow/e2e_target_cache.rs"]
+mod e2e_target_cache;
 #[path = "flow/hook_launcher.rs"]
 mod hook_launcher;
 #[path = "flow/build_cache.rs"]

@@ -1,9 +1,9 @@
-//! The sccache shim's WebDAV protocol over a directory store: what a compile's object round trip looks like, what the start-up
+//! The compiler cache server's WebDAV protocol over a directory store: what a compile's object round trip looks like, what the start-up
 //! check and directory calls get, and that a request without the token, or an entry over its cap, never reaches the store.
 use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::ports::BlobStore;
-use blob_cache::{Cache, SccacheServer, Writes};
+use blob_cache::{Cache, CompileServer, Writes};
 use cli_http::{Request, Via};
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -21,17 +21,17 @@ fn scratch(name: &str) -> PathBuf {
 
 fn budget(max_entry: u64) -> Budget {
     let mut json: serde_json::Value = serde_json::from_str(include_str!("../data/budget.json")).unwrap();
-    json["kinds"]["sccache"]["maxEntryBytes"] = max_entry.into();
+    json["kinds"]["compiler"]["maxEntryBytes"] = max_entry.into();
     Budget::parse(&json.to_string()).unwrap()
 }
 
-fn up(dir: &std::path::Path, max_entry: u64) -> (SccacheServer, Arc<DirStore>) {
+fn up(dir: &std::path::Path, max_entry: u64) -> (CompileServer, Arc<DirStore>) {
     let store = Arc::new(DirStore::new(dir.join("store")));
     let cache = Arc::new(Cache::with_generation(store.clone(), budget(max_entry), Writes::Allowed, Generation(0)));
-    (SccacheServer::start(cache).expect("the server listens"), store)
+    (CompileServer::start(cache).expect("the server listens"), store)
 }
 
-fn call(server: &SccacheServer, method: &str, path: &str, token: Option<&str>, body: &[u8]) -> (u16, Vec<u8>) {
+fn call(server: &CompileServer, method: &str, path: &str, token: Option<&str>, body: &[u8]) -> (u16, Vec<u8>) {
     let mut request = Request::new(method, &format!("{}{path}", server.url())).via(Via::Direct);
     if let Some(token) = token {
         request = request.header("Authorization", &format!("Bearer {token}"));
@@ -41,7 +41,7 @@ fn call(server: &SccacheServer, method: &str, path: &str, token: Option<&str>, b
 }
 
 /// A WebDAV request the HTTP client refuses to build (`PROPFIND`, `MKCOL`), sent by hand: the status and the body.
-fn raw(server: &SccacheServer, method: &str, path: &str, token: &str) -> (u16, String) {
+fn raw(server: &CompileServer, method: &str, path: &str, token: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(server.url().trim_start_matches("http://")).unwrap();
     write!(stream, "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {token}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
     let mut text = String::new();
@@ -64,7 +64,7 @@ fn a_compiles_object_round_trips_under_its_hash_and_is_stored_in_the_sccache_nam
 
     // Then the first read is a 404, the write 201, the second read the body, and the store holds it under sccache/<hash> only
     assert_eq!((miss.0, put.0, hit.0, hit.1.as_slice()), (404, 201, 200, &b"rlib bytes"[..]));
-    let key = Key::new(Kind::Sccache, Generation(0), HASH).unwrap();
+    let key = Key::new(Kind::Compiler, Generation(0), HASH).unwrap();
     assert_eq!(key.as_str(), format!("sccache/g0/{HASH}"));
     assert_eq!(store.get(&key).unwrap(), Some(b"rlib bytes".to_vec()));
     assert_eq!(server.served().gets, 2);
@@ -88,7 +88,7 @@ fn the_start_up_check_and_the_directory_calls_are_answered_without_touching_the_
     assert_eq!((read.0, write.0, listing.0, made.0), (404, 201, 207, 201));
     assert!(listing.1.contains("<D:collection/>"));
     assert_eq!(server.served().puts, 0);
-    assert!(store.get(&Key::new(Kind::Sccache, Generation(0), HASH).unwrap()).unwrap().is_none());
+    assert!(store.get(&Key::new(Kind::Compiler, Generation(0), HASH).unwrap()).unwrap().is_none());
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn a_request_without_the_token_is_refused_and_an_entry_over_its_cap_is_dropped()
 
     // Then the first two are 401, the third is refused and the store never holds it
     assert_eq!((none.0, wrong.0, big.0), (401, 401, 413));
-    assert!(store.get(&Key::new(Kind::Sccache, Generation(0), HASH).unwrap()).unwrap().is_none());
+    assert!(store.get(&Key::new(Kind::Compiler, Generation(0), HASH).unwrap()).unwrap().is_none());
     assert_eq!(server.served().puts, 0);
 }
 
@@ -123,7 +123,7 @@ fn given_a_broken_store_when_reading_and_writing_then_errors_are_not_misses_or_s
         fn exists(&self, _: &Key) -> Result<bool, blob_cache::ports::StoreError> { Ok(false) }
     }
     let cache = Arc::new(Cache::with_generation(Refused, budget(1 << 20), Writes::Allowed, Generation(0)));
-    let server = SccacheServer::start(cache).unwrap();
+    let server = CompileServer::start(cache).unwrap();
     // When a compiler reads and writes its object
     let read = call(&server, "GET", &format!("/{HASH}"), Some(server.token()), b"");
     let write = call(&server, "PUT", &format!("/{HASH}"), Some(server.token()), b"object");
@@ -137,10 +137,10 @@ fn given_read_only_policy_when_writing_then_the_store_is_unchanged_without_failu
     let dir = scratch("read-only");
     let store = Arc::new(DirStore::new(dir.join("store")));
     let cache = Arc::new(Cache::with_generation(store.clone(), budget(1 << 20), Writes::ReadOnly("PR".into()), Generation(0)));
-    let server = SccacheServer::start(cache).unwrap();
+    let server = CompileServer::start(cache).unwrap();
     // When sccache attempts a write after a miss
     let write = call(&server, "PUT", &format!("/{HASH}"), Some(server.token()), b"object");
     // Then policy allows the build without storing untrusted output or declaring a backend failure
     assert_eq!((write.0, server.failures()), (201, 0));
-    assert!(store.get(&Key::new(Kind::Sccache, Generation(0), HASH).unwrap()).unwrap().is_none());
+    assert!(store.get(&Key::new(Kind::Compiler, Generation(0), HASH).unwrap()).unwrap().is_none());
 }

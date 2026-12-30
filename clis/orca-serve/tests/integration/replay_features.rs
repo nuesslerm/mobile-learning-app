@@ -1,7 +1,7 @@
 //! Every answer the real headless Orca host (`orcad`, built at the pin on the VM) gave to the phone's transport (the sets named in
 //! `[package.metadata.integration.replay] sets`, kind `recorded`) replayed against `orca-serve`, one mapping crate's rows at a time. Each mapping
 //! crate names the rows it answers in its own `[package.metadata.integration.replay] rows`, and this file has a test of its own for each, so a change
-//! to one crate reruns its rows alone (`wf test plan`: the Nx task `replay-<crate>`). Inputs and expected answers are the cassette's. A difference that
+//! to one crate reruns its rows alone (`wf test plan`: the target `replay-<crate>`). Inputs and expected answers are the cassette's. A difference that
 //! is not deliberate (the allowlist) is an adapter bug: it is listed in `known-gaps.json` with its row until fixed, so a new difference fails and a
 //! fixed one must leave.
 use crate::mimic_x6::{mimic, out_dir, read_json, root, scratch};
@@ -56,7 +56,7 @@ fn features() -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// `REPLAY_SHARD=<i>/<n>` (1-based): the slice of a crate's rows this run replays, so one long crate is `n` Nx tasks `replay-<crate>:<i>`; unset runs every row.
+/// `REPLAY_SHARD=<i>/<n>` (1-based): the slice of a crate's rows this run replays, so one long crate is `n` targets `replay-<crate>:<i>`; unset runs every row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Shard {
     index: usize,

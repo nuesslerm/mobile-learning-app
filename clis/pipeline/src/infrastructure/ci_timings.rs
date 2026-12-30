@@ -244,7 +244,7 @@ pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static st
     if p.starts_with("post ") || p == "complete job" || c.starts_with("post ") {
         let sub = if combined.contains("checkout") {
             "post-checkout"
-        } else if combined.contains("cache") || combined.contains("pnpm") || combined.contains("sccache") {
+        } else if combined.contains("cache") || combined.contains("pnpm") {
             "post-cache-save"
         } else if combined.contains("stats") || combined.contains("upload") {
             "stats-upload"
@@ -267,21 +267,17 @@ pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static st
         };
         return ("checkout", sub);
     }
-    if combined.contains("cache") || combined.contains("sccache") || combined.contains("azure-nx-cache") || combined.contains("azure/login") {
-        let sub = if combined.contains("pnpm") {
-            "pnpm-cache"
-        } else if combined.contains("sccache") {
-            "sccache"
-        } else if combined.contains("nx") || combined.contains("azure") {
-            "nx-cache"
+    if combined.contains("cache") || combined.contains("azure/login") {
+        let sub = if combined.contains("package-cache") || combined.contains("pnpm") || combined.contains("cargo") {
+            "packages-cache"
+        } else if combined.contains("compiler-cache") {
+            "compiler-cache"
+        } else if combined.contains("configure-cache") || combined.contains("azure") {
+            "targets-cache"
         } else if combined.contains("playwright") {
-            "playwright-cache"
-        } else if combined.contains("metro") {
-            "metro-cache"
+            "browsers-cache"
         } else if combined.contains("references") {
             "references-cache"
-        } else if combined.contains("cargo") {
-            "cargo-cache"
         } else {
             "cache-misc"
         };
@@ -741,7 +737,7 @@ fn progress(rest: &[String]) -> Option<i32> {
 
 const FAILED: Spec = Spec { flags: &["notify"], values: &["run", "runner"], positional: Positional::None, ..Spec::NONE };
 
-/// The first Nx task of this job that failed, from the job-local database the stage's ledger wrote (empty outside a hosted job or before any task finished red).
+/// The first target of this job that failed, from the job-local database the stage's ledger wrote (empty outside a hosted job or before any task finished red).
 fn failing_task() -> String {
     let Some(path) = wf_bucket::ci_db::local_path().filter(|p| p.exists()) else { return String::new() };
     wf_bucket::ci_db::tasks_of(&path).unwrap_or_default().into_iter().find(|t| !t.passed).map(|t| t.task).unwrap_or_default()

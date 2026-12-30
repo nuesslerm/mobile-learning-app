@@ -10,7 +10,7 @@ export function CacheCard({ bars }: { bars: CacheBar[] }) {
       <CardTitle>Cache hit rate by job</CardTitle>
       <CardContent gap="sm">
         {bars.length === 0 ? (
-          <Text variant="muted" testID="CiCacheCard-Empty">No Nx task has been recorded for a job yet.</Text>
+          <Text variant="muted" testID="CiCacheCard-Empty">No target has been recorded for a job yet.</Text>
         ) : (
           bars.map((bar) => (
             <Stack key={bar.job} gap="xs" testID={`CiCache-${bar.job}`}>

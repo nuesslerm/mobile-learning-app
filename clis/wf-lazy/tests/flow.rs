@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 const CACHE_BOOTSTRAP: &str = r#"#!/bin/sh
-if [ "$1" = cache ] && [ "$2" = sccache ] && [ "$3" = -- ]; then
+if [ "$1" = cache ] && [ "$2" = compiler ] && [ "$3" = -- ]; then
     shift 3
     export RUSTC_WRAPPER=sccache SCCACHE_WEBDAV_ENDPOINT=http://127.0.0.1:40321
     exec "$@"
@@ -21,8 +21,8 @@ impl Bench {
         let p = dir.path();
         std::fs::create_dir_all(p.join("target/debug")).unwrap();
         std::fs::write(p.join("cache-bootstrap"), CACHE_BOOTSTRAP).unwrap();
-        std::fs::write(p.join("target/.wf-cache-bootstrap"), CACHE_BOOTSTRAP).unwrap();
-        Command::new("chmod").arg("+x").arg(p.join("target/.wf-cache-bootstrap")).status().unwrap();
+        std::fs::write(p.join("target/.wf-compile-bootstrap"), CACHE_BOOTSTRAP).unwrap();
+        Command::new("chmod").arg("+x").arg(p.join("target/.wf-compile-bootstrap")).status().unwrap();
         let script = format!(
             "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_INCREMENTAL-}}\" > \"{log}.incremental\"\nprintf '%s' \"$PWD\" > \"{log}.cwd\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\necho cargo-progress >&2\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nwhile [ $# -gt 0 ]; do\n    if [ \"$1\" = --bin ]; then\n        bin=$2\n        if [ \"$bin\" = wf-bucket ]; then\n            cp \"{fixture}/cache-bootstrap\" \"{target}/debug/$bin\"\n        else\n            printf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\n        fi\n        chmod +x \"{target}/debug/$bin\"\n    fi\n    shift\ndone\n",
             fixture = p.display(),
@@ -62,7 +62,7 @@ fn stdout(o: &Output) -> String {
 fn a_fresh_checkout_builds_the_cache_bridge_before_the_requested_binary() {
     // Given a checkout with no compiler cache bootstrap executable
     let b = Bench::new(0);
-    let bootstrap = b.dir.path().join("target/.wf-cache-bootstrap");
+    let bootstrap = b.dir.path().join("target/.wf-compile-bootstrap");
     std::fs::remove_file(&bootstrap).unwrap();
     // When the launcher runs a knowledge command
     let out = b.run(&["knowledge", "--help"]);
@@ -81,7 +81,7 @@ fn a_fresh_checkout_builds_the_cache_bridge_before_the_requested_binary() {
 fn the_launcher_does_not_compile_if_the_shared_cache_refuses_to_start() {
     // Given an installed compiler cache bridge that refuses the session
     let b = Bench::new(0);
-    std::fs::write(b.dir.path().join("target/.wf-cache-bootstrap"), "#!/bin/sh\necho 'cache refused' >&2\nexit 23\n").unwrap();
+    std::fs::write(b.dir.path().join("target/.wf-compile-bootstrap"), "#!/bin/sh\necho 'cache refused' >&2\nexit 23\n").unwrap();
     // When a command needs a build
     let out = b.run(&["knowledge", "--help"]);
     // Then the command propagates the cache failure before invoking Cargo

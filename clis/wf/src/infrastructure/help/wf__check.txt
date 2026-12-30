@@ -56,12 +56,12 @@ Options:
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
   --build-cache      JSON report ({ok, findings}) of what lets a Rust compile or
-                     an Nx task run without its cache: the repo-root
-                     .cargo/config.toml must name sccache as rustc-wrapper; a
+                     a target run without its cache: the repo-root
+                     .cargo/config.toml must name the compiler cache as wrapper; a
                      tracked file must not override or remove the wrapper, skip
-                     the Nx cache, turn a target's cache off, carry a
+                     the results of targets, turn a target's cache off, carry a
                      compile-cache switch or an `off` cache driver; a CI job
-                     that checks out installs sccache (setup-job does); a
+                     that checks out installs it (setup-job does); a
                      Dockerfile stage runs cargo through the wrapper; a
                      workflow, an action or a git hook builds, tests and
                      checks only through wf run; a workflow or an action

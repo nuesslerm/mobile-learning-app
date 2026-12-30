@@ -4,15 +4,12 @@ use super::sigv4::{self, Credentials, Parts, UNSIGNED_PAYLOAD};
 use crate::domain::{Key, Kind};
 use crate::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::{Request, Response, Via};
-use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 const CONNECT: Duration = Duration::from_secs(3);
 const RESPONSE: Duration = Duration::from_secs(10);
 // A ceiling over the two above, so a body that stalls mid-transfer cannot hang a run.
 const TRANSFER: Duration = Duration::from_secs(120);
-// The same ceiling for an object streamed to or from a file (the pnpm store, about 0.6 GB).
-const FILE_TRANSFER: Duration = Duration::from_secs(15 * 60);
 
 /// Pauses before the retries of a request that failed in transit or was answered 408, 429 or 5xx: a blip of the store or the network must not turn a
 /// whole run's cache cold (the breaker opens on the first failure that reaches it), and a store that is down still fails within a second.
@@ -85,14 +82,6 @@ impl Side {
     }
 }
 
-/// What a request sends.
-#[derive(Clone, Copy)]
-enum Payload<'a> {
-    Empty,
-    Bytes(&'a [u8]),
-    File(&'a Path),
-}
-
 pub struct HttpStore {
     read: Side,
     write: Option<Side>,
@@ -122,15 +111,11 @@ impl HttpStore {
         self
     }
 
-    fn payload_hash(side: &Side, payload: Payload) -> Result<String, String> {
+    fn payload_hash(side: &Side, body: Option<&[u8]>) -> String {
         if !matches!(side.auth, Auth::SigV4 { .. }) || side.base.starts_with("https://") {
-            return Ok(UNSIGNED_PAYLOAD.to_string());
+            return UNSIGNED_PAYLOAD.to_string();
         }
-        match payload {
-            Payload::Empty => Ok(sigv4::sha256_hex(b"")),
-            Payload::Bytes(body) => Ok(sigv4::sha256_hex(body)),
-            Payload::File(path) => sigv4::sha256_file_hex(path).map_err(|e| format!("{}: {e}", path.display())),
-        }
+        sigv4::sha256_hex(body.unwrap_or_default())
     }
 
     fn request(&self, method: &str, side: &Side, key: &Key, ceiling: Duration, payload_hash: &str) -> Request {
@@ -175,14 +160,13 @@ impl HttpStore {
         }
     }
 
-    fn send(&self, method: &str, side: &Side, key: &Key, payload: Payload, if_none_match: bool) -> Result<Response, StoreError> {
-        let hash = Self::payload_hash(side, payload).map_err(|error| self.unreachable(side, method, key, &error))?;
+    fn send(&self, method: &str, side: &Side, key: &Key, body: Option<&[u8]>, if_none_match: bool) -> Result<Response, StoreError> {
+        let hash = Self::payload_hash(side, body);
         self.with_retries(|| {
-            let mut request = match payload {
-                Payload::Empty => self.request(method, side, key, TRANSFER, &hash),
-                Payload::Bytes(body) => self.request(method, side, key, TRANSFER, &hash).header("Content-Type", "application/octet-stream").body(body),
-                Payload::File(path) => self.request(method, side, key, FILE_TRANSFER, &hash).header("Content-Type", "application/octet-stream").body_file(path),
-            };
+            let mut request = self.request(method, side, key, TRANSFER, &hash);
+            if let Some(body) = body {
+                request = request.header("Content-Type", "application/octet-stream").body(body);
+            }
             if if_none_match {
                 request = request.header("If-None-Match", "*");
             }
@@ -193,31 +177,6 @@ impl HttpStore {
 
     fn unreachable(&self, side: &Side, method: &str, key: &Key, error: &str) -> StoreError {
         StoreError::Unreachable(format!("{method} {key}: {}", self.scrub(side, error)))
-    }
-
-    fn put_payload(&self, key: &Key, payload: Payload, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        let Some(write) = &self.write else {
-            return Err(StoreError::Rejected(format!("PUT {key}: no write link is configured")));
-        };
-        // Nx skips the first-writer check after a miss, but Azure can gain the same result while the task runs.
-        let azure_nx = matches!(write.auth, Auth::AzureBlob(_)) && key.kind() == Some(Kind::Nx);
-        let if_absent = if_absent || azure_nx;
-        let conditional = self.conditional_put || azure_nx;
-        if if_absent && !conditional && self.exists(key)? {
-            return Ok(PutOutcome::Exists);
-        }
-        let response = self.send("PUT", write, key, payload, if_absent && conditional)?;
-        match response.status {
-            200 | 201 | 204 => Ok(PutOutcome::Stored),
-            412 if if_absent => Ok(PutOutcome::Exists),
-            403 if if_absent && matches!(write.auth, Auth::AzureBlob(_)) => {
-                // Azure can deny a create-only write after another runner creates the same key.
-                let exists = response.header("x-ms-error-code") == Some("UnauthorizedBlobOverwrite") || matches!(self.exists(key), Ok(true));
-                if exists { Ok(PutOutcome::Exists) } else { Err(self.failure("PUT", key, &response)) }
-            }
-            400 if String::from_utf8_lossy(&response.body).contains("StorageQuotaExceeded") => Err(StoreError::Rejected(format!("PUT {key}: HTTP 400 StorageQuotaExceeded"))),
-            _ => Err(self.failure("PUT", key, &response)),
-        }
     }
 
     /// An error text never carries a link or a credential: the token, the secret key and the access key are scrubbed with the URLs.
@@ -261,7 +220,7 @@ impl HttpStore {
 
 impl BlobStore for HttpStore {
     fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError> {
-        let response = self.send("GET", &self.read, key, Payload::Empty, false)?;
+        let response = self.send("GET", &self.read, key, None, false)?;
         match response.status {
             200 => Ok(Some(response.body)),
             _ if Self::missing_object(&response) => Ok(None),
@@ -270,7 +229,7 @@ impl BlobStore for HttpStore {
     }
 
     fn exists(&self, key: &Key) -> Result<bool, StoreError> {
-        let response = self.send("HEAD", &self.read, key, Payload::Empty, false)?;
+        let response = self.send("HEAD", &self.read, key, None, false)?;
         match response.status {
             200 => Ok(true),
             _ if Self::missing_object(&response) => Ok(false),
@@ -279,28 +238,28 @@ impl BlobStore for HttpStore {
     }
 
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.put_payload(key, Payload::Bytes(body), if_absent)
-    }
-
-    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        let side = &self.read;
-        let hash = Self::payload_hash(side, Payload::Empty).map_err(|error| self.unreachable(side, "GET", key, &error))?;
-        let response = self.with_retries(|| self.request("GET", side, key, FILE_TRANSFER, &hash).send_to_file(dest)).map_err(|error| self.unreachable(side, "GET", key, &error))?;
-        match response.status {
-            200 => Ok(true),
-            _ if Self::missing_object(&response) => Ok(false),
-            status => {
-                if (200..300).contains(&status) {
-                    // saved by the stream, and not an object
-                    let _ = std::fs::remove_file(dest);
-                }
-                Err(self.failure("GET", key, &response))
-            }
+        let Some(write) = &self.write else {
+            return Err(StoreError::Rejected(format!("PUT {key}: no write link is configured")));
+        };
+        // the build engine skips the first-writer check after a miss, but Azure can gain the same result while the task runs.
+        let azure_target = matches!(write.auth, Auth::AzureBlob(_)) && key.kind() == Some(Kind::Targets);
+        let if_absent = if_absent || azure_target;
+        let conditional = self.conditional_put || azure_target;
+        if if_absent && !conditional && self.exists(key)? {
+            return Ok(PutOutcome::Exists);
         }
-    }
-
-    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.put_payload(key, Payload::File(source), if_absent)
+        let response = self.send("PUT", write, key, Some(body), if_absent && conditional)?;
+        match response.status {
+            200 | 201 | 204 => Ok(PutOutcome::Stored),
+            412 if if_absent => Ok(PutOutcome::Exists),
+            403 if if_absent && matches!(write.auth, Auth::AzureBlob(_)) => {
+                // Azure can deny a create-only write after another runner creates the same key.
+                let exists = response.header("x-ms-error-code") == Some("UnauthorizedBlobOverwrite") || matches!(self.exists(key), Ok(true));
+                if exists { Ok(PutOutcome::Exists) } else { Err(self.failure("PUT", key, &response)) }
+            }
+            400 if String::from_utf8_lossy(&response.body).contains("StorageQuotaExceeded") => Err(StoreError::Rejected(format!("PUT {key}: HTTP 400 StorageQuotaExceeded"))),
+            _ => Err(self.failure("PUT", key, &response)),
+        }
     }
 
     fn requests_per_put(&self, if_absent: bool) -> u64 {
@@ -329,9 +288,9 @@ mod tests {
 
     #[test]
     fn given_a_sigv4_side_when_the_endpoint_is_https_or_http_then_the_payload_is_unsigned_or_hashed() {
-        let body = Payload::Bytes(b"abc");
-        assert_eq!(HttpStore::payload_hash(&s3("https://h", "", false), body).unwrap(), UNSIGNED_PAYLOAD);
-        assert_eq!(HttpStore::payload_hash(&s3("http://h", "", false), body).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        let body = Some(b"abc".as_slice());
+        assert_eq!(HttpStore::payload_hash(&s3("https://h", "", false), body), UNSIGNED_PAYLOAD);
+        assert_eq!(HttpStore::payload_hash(&s3("http://h", "", false), body), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 
     #[test]

@@ -8,8 +8,8 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { baselineChange, runStatus, waterfallOf, type Waterfall } from '../../domain/ci/ciView';
-import { formatDelta, formatDuration } from '../../domain/figures';
+import { runStatus, waterfallOf, type Waterfall } from '../../domain/ci/ciView';
+import { formatDuration } from '../../domain/figures';
 import { formatStamp } from '../../domain/timeWindow';
 import { countLabel, failingTestsOf, jobTestCounts, testRouteId, testsHref, testsOfStep } from '../../domain/ci/testView';
 import { useCiReport } from '../../state/ciQueries';
@@ -29,9 +29,8 @@ function Fact({ label, value, testID }: { label: string; value: string; testID: 
   return <Tile label={label} value={value} testID={testID} minWidth={132} strong />;
 }
 
-function RunSummary({ doc, run, waterfall }: { doc: CiReportDocument; run: CiReportRun; waterfall: Waterfall }) {
+function RunSummary({ run, waterfall }: { run: CiReportRun; waterfall: Waterfall }) {
   const secs = (v: number | null) => (v === null ? '-' : formatDuration(v));
-  const baseline = baselineChange(doc, run);
   const hidden = waterfall.hiddenSkipped + waterfall.hiddenUntimed;
   return (
     <Stack gap="sm" testID="CiRunSummary">
@@ -48,7 +47,6 @@ function RunSummary({ doc, run, waterfall }: { doc: CiReportDocument; run: CiRep
         <Fact label="Queue" value={secs(run.run.queue_s_total)} testID="CiRunFact-queue" />
         <Fact label="Critical path" value={secs(run.run.critical_path_s)} testID="CiRunFact-critical" />
         <Fact label="Parallel efficiency" value={run.run.parallel_efficiency === null ? '-' : `${Math.round(run.run.parallel_efficiency * 100)}%`} testID="CiRunFact-efficiency" />
-        {baseline ? <Fact label={`Wall vs ${baseline.runId.slice(-6)}`} value={formatDelta(baseline.changePct)} testID="CiRunFact-baseline" /> : null}
       </Row>
       {waterfall.criticalPath.length === 0 ? null : (
         <Text variant="muted" testID="CiRunSummary-CriticalPath">{`Critical path, in the accent: ${waterfall.criticalPath.join(' → ')}`}</Text>
@@ -138,7 +136,7 @@ function RunBody({ doc, run, focus }: { doc: CiReportDocument; run: CiReportRun;
   };
   return (
     <Stack gap="md">
-      <RunSummary doc={doc} run={run} waterfall={waterfall} />
+      <RunSummary run={run} waterfall={waterfall} />
       <FailingTests doc={doc} run={run} />
       <TestChips doc={doc} run={run} />
       <RunTrace run={run} onStep={setSelected} openedJob={focus?.job ?? null} selectedStep={selected} />

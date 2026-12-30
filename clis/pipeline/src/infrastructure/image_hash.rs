@@ -1,6 +1,6 @@
 //! The content hash of a service image: its Dockerfile, every file the Dockerfile COPYs from the build context, and for a Rust image
 //! the locked dependencies of the crates it builds (not the whole lockfile, and not the workspace crates it only needs on disk). The
-//! hash tags the image `nx-<hash>`: an image with that tag in the registry is never rebuilt. The base image tag is part of the Dockerfile.
+//! hash tags the image `inputs-<hash>`: an image with that tag in the registry is never rebuilt. The base image tag is part of the Dockerfile.
 use crate::infrastructure::copy_closure::{copy_sources, path_closure_by};
 use crate::domain::docker_ignore::DockerIgnore;
 use std::cell::RefCell;

@@ -3,7 +3,7 @@
   "include": [
     "*.ts",
     "*.mjs",
-    "tooling/nx/*.ts",
+    "tooling/build-engine/*.ts",
     "clis/**/src/infrastructure/*.mts"
   ],
   "exclude": [

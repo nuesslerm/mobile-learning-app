@@ -71,7 +71,7 @@ struct Disk {
     root: PathBuf,
 }
 
-const SKIP: [&str; 7] = ["node_modules", "target", ".git", "references", "dist", "tmp", ".nx"];
+const SKIP: [&str; 5] = ["node_modules", "target", "references", "dist", "tmp"];
 
 fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -80,7 +80,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     for e in entries {
         let Ok(kind) = e.file_type() else { continue };
         let name = e.file_name();
-        if kind.is_dir() && !SKIP.iter().any(|s| name == *s) {
+        if kind.is_dir() && !name.to_string_lossy().starts_with('.') && !SKIP.iter().any(|s| name == *s) {
             walk(root, &e.path(), out);
         } else if kind.is_file() && name == "mimic.toml" {
             out.push(dir.strip_prefix(root).unwrap_or(dir).to_path_buf());

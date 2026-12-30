@@ -58,7 +58,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 30.0,
         red: 45.0,
         higher_is_better: false,
-        action: "Every runner pays the fixed cost, six times for six shards: make the dependency install a cache hit (`install-test-deps`, `nx-cache`) and trim `setup-job`, so each shard pays only what it cannot cache.",
+        action: "Every runner pays the fixed cost, six times for six shards: make the dependency install a cache hit (`install-test-deps`, `package-cache`) and trim `setup-job`, so each shard pays only what it cannot cache.",
     },
     Rule {
         signal: Signal::Idle,
@@ -67,7 +67,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 35.0,
         red: 55.0,
         higher_is_better: false,
-        action: "The CPUs wait: raise `--parallel` of the Nx run in the step that idles, and drop the `needs` edge that holds the next stage back while a wait runs.",
+        action: "The CPUs wait: raise `--parallel` of the target run in the step that idles, and drop the `needs` edge that holds the next stage back while a wait runs.",
     },
     Rule {
         signal: Signal::Efficiency,
@@ -89,7 +89,7 @@ pub(crate) const RULES: [Rule; 8] = [
     },
     Rule {
         signal: Signal::Replay,
-        label: "Nx replay",
+        label: "Target replay",
         unit: " points under the median of the last runs",
         amber: 10.0,
         red: 30.0,
@@ -112,7 +112,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 2.0,
         red: 10.0,
         higher_is_better: false,
-        action: "The job stalled on memory or I/O for long stretches: lower `--parallel` in that job's test step so fewer Nx tasks hold memory at once, keeping the six shards; for I/O, shrink the cache entry it restores or saves.",
+        action: "The job stalled on memory or I/O for long stretches: lower `--parallel` in that job's test step so fewer targets hold memory at once, keeping the six shards; for I/O, shrink the cache entry it restores or saves.",
     },
 ];
 
@@ -162,7 +162,7 @@ impl Category {
         match self {
             Category::Setup => "setup is paid once per runner: keep the toolchain in the runner image or cache it in `setup-job`",
             Category::Install => "make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing",
-            Category::Cache => "compare package-cache restore time with install time and check blob transfer times for Nx and compiler outputs",
+            Category::Cache => "compare package-cache restore time with install time and check blob transfer times for the build engine and compiler outputs",
             Category::TestWait => "the machine waits inside the test or build step: run more tasks at once in it, or split what is serial",
             Category::E2eBoot => "start the device or the browser while the build runs, not after it",
             Category::Teardown => "check package-cache saves and artifact uploads in the job's final steps",
@@ -224,7 +224,7 @@ fn past_overheads(history: &History, runs: &[&str]) -> Vec<f64> {
 /// A job's history run with fewer tasks than this says nothing about how much of it a cache can replay.
 const MIN_CEILING_TASKS: i64 = 3;
 
-/// The median replay share each job reached in those runs, from the Nx ledgers in the shared CI database; a run with few tasks is left out, so one lucky or
+/// The median replay share each job reached in those runs, from the target ledgers in the shared CI database; a run with few tasks is left out, so one lucky or
 /// docs-only run does not set the bar.
 fn replay_ceilings(history: &History, runs: &[&str]) -> Vec<(String, f64)> {
     if runs.is_empty() {
@@ -460,10 +460,9 @@ mod tests {
             ("Run ./.github/actions/install-wf", Category::Install),
             ("Run apt-get install -y jq", Category::Install),
             ("Install Playwright browsers", Category::Install),
-            ("Run ./.github/actions/nx-cache", Category::Cache),
-            ("Run ./.github/actions/sccache-cache", Category::Cache),
+            ("Run ./.github/actions/configure-cache", Category::Cache),
+            ("Run ./.github/actions/package-cache", Category::Cache),
             ("Run ./.github/actions/playwright-cache", Category::Cache),
-            ("Run ./.github/actions/metro-cache", Category::Cache),
             ("Install ffmpeg", Category::Install),
             ("Start the Chromium install for the browser harness", Category::Install),
             ("How many machines per test stage", Category::Other),
@@ -481,7 +480,7 @@ mod tests {
             ("Build the images", Category::TestWait),
             ("Start the Android emulator", Category::E2eBoot),
             ("Start browser", Category::E2eBoot),
-            ("Post Run ./.github/actions/nx-cache", Category::Teardown),
+            ("Post Run ./.github/actions/configure-cache", Category::Teardown),
             ("Complete job", Category::Teardown),
             ("Run actions/checkout@v4", Category::Other),
             ("Capture the adapter", Category::Other),
@@ -495,7 +494,7 @@ mod tests {
     #[test]
     fn given_steps_with_overhead_when_the_share_is_taken_then_setup_install_and_teardown_count_and_tests_and_caches_do_not() {
         // Given 10 s of setup, 20 s of install, 10 s of teardown, 50 s of tests and 10 s of cache
-        let steps = [("Set up job", 10.0), ("Run pnpm install", 20.0), ("Complete job", 10.0), ("Flow tests", 50.0), ("Run ./.github/actions/nx-cache", 10.0)];
+        let steps = [("Set up job", 10.0), ("Run pnpm install", 20.0), ("Complete job", 10.0), ("Flow tests", 50.0), ("Run ./.github/actions/configure-cache", 10.0)];
         // When the share is taken, then 40 of 100 s are overhead, and no seconds give none
         assert_eq!(overhead_share(steps.into_iter()), Some(40.0));
         assert_eq!(overhead_share(std::iter::empty()), None);

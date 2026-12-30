@@ -174,7 +174,7 @@ fn link_target(target: &str, file: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// The names of every package.json and Nx project.json in the tree.
+/// The names of every package.json and project.json in the tree.
 fn workspace_packages(files: &[String], text: &dyn Fn(&str) -> Option<String>) -> HashSet<String> {
     files
         .iter()

@@ -38,14 +38,12 @@ browser                      The browser harness: Chromium framed as a phone, dr
   tunnel                     Publishes the deployed VM services (vm-ops-api, remote-chat-agent, leetcode-back
 figma                        The Figma library, generated from the showcase: code is the source, nothing here talks to Figma
   script                     Packs captured layer trees into the scripts that draw them as component sets
-cache                        The build cache: one OCI Object Storage bucket for every cache layer
-  nx                         Run a command with Nx served from the bucket
-  sccache                    Run a command with Rust compiles served from the bucket
+cache                        The build cache: results of targets and compiler output in one shared store
+  compiler                   Run a command with Rust compiles served from the shared store
+  status                     Bytes stored against the cap; exits 1 above it
   gc                         Delete cache objects: --evict-to <bytes>, --prefix <p>, or --status
   purge                      Start a new empty generation (every kind starts over; the old entries expire by lifecycle)
-  restore                    Fill an empty local pnpm store (pnpm) or app build directory (metro) from the bucket
-  save                       Upload the pnpm store after a green install, or the app build directory after a build
-  status                     Bytes stored and requests this month against the caps; exits 1 above either
+  event                      Record one restore or save of a CI cache layer
 run                          Build, check or test a package, or what a change reaches; what already passed is replayed
 check                        Verify a change or the repository
 ci                           What a CI run says about itself: `ci comment` posts what failed on the pushed commit
@@ -1735,7 +1733,7 @@ Options:
 
 ### `wf cache`
 
-Shared storage for Nx results and Rust compiler entries
+Shared storage for the results of targets and for compiler output
 
 Usage: `wf cache [options] [command]`
 
@@ -1744,28 +1742,22 @@ Usage: `wf cache [options] [command]`
 ```text
 Usage: wf cache [options] [command]
 
-Nx results and sccache compiler entries default to the shared blob cache.
-Hosted jobs use this configuration, also supported in ~/.config/wf/cache.json:
-  {"nx":{"driver":"blob"},"sccache":"blob"}
-Nx supports local or blob. sccache supports disk or blob. Use an azure:// entry
-in the shared store profile for Azure Blob Storage. GitHub Actions stores the
-hosted pnpm package downloads and Cargo registry downloads under exact keys.
+Target results and compiler output come from the shared store or stay on this
+machine. Hosted jobs use the first; ~/.config/wf/cache.json holds the choice, each
+layer `local` or `blob`:
+  {"targets":"blob","compiler":"blob"}
 
-Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layers.md`):
-  nx        Nx task results and declared outputs   nx/        14 days   wf cache nx
-  sccache   Rust compile output                    sccache/   7 days    wf cache sccache
-  pnpm      the downloaded npm packages            pnpm/      60 days   wf cache restore|save pnpm
-  metro     Metro's transform cache and tsc's      metro/     14 days   wf cache restore|save metro
-            build info, one restore-latest object
+Layers (one prefix and one expiry each; `docs/solutions/ci/cache-layers.md`):
+  targets    results and declared outputs of targets   14 days
+  compiler   Rust compile output                       7 days
 
-`wf ci run` and `wf check --staged` start a loopback shim that gives
-Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
-127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. The compiler
-shim sets RUSTC_WRAPPER=sccache and CARGO_INCREMENTAL=0 and starts a loopback
-WebDAV endpoint. Both use the store profile below. A required blob cache refuses
+`wf ci run`, `wf run` and `wf check --staged` start loopback servers
+that give the build engine and the compiler the shared store, each with a token of
+this run, and stop them when the command exits (127.0.0.1 and localhost are added to
+NO_PROXY, CARGO_INCREMENTAL is 0). Both use the store profile below. A required blob cache refuses
 to start the command if its store cannot be used and fails the run if writes
 are lost. The final cache.session.finished event carries compiler counts and
-WebDAV requests separately from backing store activity. Keep CARGO_TARGET_DIR
+its requests separately from backing store activity. Keep CARGO_TARGET_DIR
 stable between builds for compiler reuse.
 
 Stores: the backend is a choice made in config, not in code. BUILD_CACHE_READ_STORES
@@ -1840,81 +1832,38 @@ bucket, never an endpoint), the share of keys it comes first for, and what this 
 sent it.
 
 Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
-`cache.restore` / `cache.save` (pnpm, metro, with `error_class` and `error_status` when
-the store failed), `cache.write.refused` (warn: why the
+`cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
-`gate.seeding`, `nx.stage.summary` and `cache.event` (`wf cache event`: every restore and
+`targets.summary` and `cache.event` (`wf cache event`: every restore and
 save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
 ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
-ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
-ci.gate.seeded{stage}, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.targets.count{stage,outcome}, ci.targets.replay_ratio{stage},
+ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
 (`wf cache event`). Best effort: at most 6 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
-prints a PAR link. `status`, `gc` and `purge` are the operator's. `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
-`save` after `pnpm install --frozen-lockfile`, and neither fails a job.
+prints a PAR link. `status`, `gc` and `purge` are the operator's.
 
 Options:
   -h, --help                  display help for command
 
 Commands:
-  nx <command...>             Run a command with Nx served from the bucket
-  sccache <command...>        Run a command with Rust compiles served from the
-                              bucket (needs sccache on PATH)
+  compiler <command...>       Run a command with Rust compiles served from the
+                              shared store
   status [options]            Bytes stored and requests this month against the
                               caps; exits 1 above either
   gc [options]                Delete cache objects: --evict-to <bytes>,
                               --prefix <p>, or --status
   purge <kind>                Start a new empty generation (every kind starts
                               over; the old entries expire by lifecycle)
-  restore <kind>              Fill an empty local pnpm store (pnpm) or app build
-                              directory (metro) from the bucket
-  save <kind>                 Upload the pnpm store after a green install, or
-                              the app build directory after a build
   event <layer> <phase>       Record one restore or save of a CI cache layer in
                               CI_CACHE_EVENT; loud (an ::error annotation) when
                               it failed, never a failed job
   help [command]              display help for command
-```
-
-</details>
-
-#### `wf cache nx`
-
-Run a command with Nx served from the bucket
-
-Usage: `wf cache nx [options] <command...>`
-
-Examples:
-
-```sh
-wf cache nx -- wf run mla-tamagui:typecheck
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache nx [options] <command...>
-
-Run a command with the Nx task cache served from the bucket: a loopback server
-starts, NX_SELF_HOSTED_REMOTE_CACHE_SERVER and a per-run token go into the
-command's environment (and 127.0.0.1,localhost into NO_PROXY), and the server
-stops when the command exits. The command's exit code is this verb's. Needs
-the build cache stores (BUILD_CACHE_READ_STORES and BUILD_CACHE_WRITE_STORES, or the
-legacy BUILD_CACHE_*_PAR_URL; the environment, then the vault); without them the command runs on Nx's local cache alone. A run writes only
-from a clean tree on origin/dev with pinned tools (see `wf cache --help`).
-
-Output: the command's own, then one stderr JSON event `cache.session.finished`.
-
-Arguments:
-  command     the command to run, after an optional --
-
-Options:
-  -h, --help  display help for command
 ```
 
 </details>
@@ -1951,8 +1900,8 @@ stdout, before its JSON, and a red line in the job's step summary:
   ::error title=cache restore failed::layer=<layer> key=<key> reason=<text>
   ::error title=cache save failed::layer=<layer> key=<key> reason=<text>
 
-Layers: sccache, pnpm, metro, playwright, references; a name with a stage after
-the layer (`sccache-flow-tests`) is that layer with that stage, any other name is the
+Layers: targets, compiler, packages, bundler, browsers, references; a name with a stage after
+the layer (`packages-flow-tests`) is that layer with that stage, any other name is the
 layer `other`. The lineage columns come from the job (GITHUB_WORKFLOW, GITHUB_JOB,
 GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT) and --stage: a stage ending in `-<n>of<m>` is the
 stage and its shard (`core-tests-1of3`).
@@ -1963,7 +1912,7 @@ keyRequested, keyMatched, matchKind, sizeBytes, durationMs, outcome, reason}}.
 problem is null, or restore-error, restore-timeout, save-error or save-timeout.
 
 Arguments:
-  layer       the cache layer, or layer-stage (sccache-flow-tests, pnpm, ...)
+  layer       the cache layer, or layer-stage (packages, packages-flow-tests, ...)
   phase       restore or save
 
 Options:
@@ -1986,38 +1935,38 @@ Options:
 
 </details>
 
-#### `wf cache sccache`
+#### `wf cache compiler`
 
-Run a command with Rust compiles served from the bucket
+Run a command with Rust compiles served from the shared store
 
-Usage: `wf cache sccache [options] <command...>`
+Usage: `wf cache compiler [options] <command...>`
 
 Examples:
 
 ```sh
-wf cache sccache -- cargo test -p wf-kit
+wf cache compiler -- cargo build -p wf-kit
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf cache sccache [options] <command...>
+Usage: wf cache compiler [options] <command...>
 
-Run a command with Rust compiles served from the bucket. A loopback WebDAV server
-starts (sccache's backend uses one endpoint, the bucket has a read link and a
-write link, so the server routes between them), and RUSTC_WRAPPER=sccache,
-CARGO_INCREMENTAL=0, SCCACHE_WEBDAV_ENDPOINT, SCCACHE_WEBDAV_TOKEN and a free
-SCCACHE_SERVER_PORT go into the command's environment. When the command exits the
-run's own sccache server is stopped and its hit and miss counts printed. The
-command's exit code is this verb's. Needs sccache on PATH and the two links; without
-either the command runs with uncompiled-cache semantics and one line says why.
+Run a command with Rust compiles served from the shared store. A loopback server
+starts in front of the store, the compiler cache starts behind a free port of this
+run, and the command gets the environment that sends its compiles there. When the
+command exits both stop. The command's exit code is this verb's. A store that cannot
+be used, or a compiler cache that is not installed, fails the verb before the
+command starts.
 
 A hit costs one request, a miss one read and one write; the run is capped by
-`sccache.requestsPerRun` and `bytesPerRun` in clis/blob-cache/data/budget.json.
-Keep CARGO_TARGET_DIR the same between runs: a compile's key includes it.
+`requestsPerRun` and `bytesPerRun` of the `compiler` row in
+clis/blob-cache/data/budget.json. Keep CARGO_TARGET_DIR the same between runs: a
+compile's key includes it.
 
-Output: the command's own, then stderr lines `wf: compile cache {gets, puts, store}`
-and `wf: sccache {hits, misses, writeErrors}`.
+Output: the command's own, then one stderr JSON event `cache.session.finished` of
+kind `compiler`. `compiler` has hits, misses and writeErrors. `webdav` has gets, puts
+and failures. `store` has provider counters, latency and write verification.
 
 Arguments:
   command     the command to run, after an optional --
@@ -2045,21 +1994,17 @@ wf cache status --json
 ```text
 Usage: wf cache status [options]
 
-What the build cache holds and has used against its caps: the bytes stored in the
-bucket and the requests this month, against clis/blob-cache/data/budget.json.
-Exits 1 above either cap. Needs the operator's `oci` and ~/.oci, so it runs in
-the sandbox; nothing unattended depends on it.
-
-The bytes are the bucket's approximate size (`oci os bucket get`); the requests
-are OCI Monitoring's AllRequests for the dedicated bucket, summed from the first
-of this month (UTC), which lags by about a day.
+What the build cache holds against its caps: the bytes stored in the Azure
+container `clis/blob-cache/data/store-prices.json` names, against
+clis/blob-cache/data/budget.json. Exits 1 above the cap. Needs the `az` CLI and
+`az login`; nothing unattended depends on it.
 
 Output: one JSON object on stdout, with or without --json: {ok, storedBytes,
 storedBytesCap, objects, requestsThisMonth (null when the store reports none),
 requestsPerMonthCap, layers, over: ["storedBytes" | "requestsPerMonth"]}. ok is false
-when over is not empty. layers is one row per cache layer (nx, pnpm, probe, sccache,
-metro) with {bytes, objects, ttlDays} from one object listing, or null when the
-listing is unavailable. A failure (no oci, no key, a call refused) prints
+when over is not empty. layers is one row per layer (targets, compiler, probe)
+with {bytes, objects, ttlDays} from one object listing, or null when the listing
+is unavailable. A failure (no az, no login, a call refused) prints
 {ok: false, error} and exits 1.
 
 Options:
@@ -2086,7 +2031,7 @@ wf cache gc --evict-to 1500000000
 Usage: wf cache gc [options]
 
 Delete cache objects. The bucket's lifecycle rules expire entries by age on
-their own; this is for an overrun. Needs the operator's `oci` and ~/.oci. Give
+their own; this is for an overrun. Needs the operator's `az` login. Give
 exactly one option. The generation pointer (meta/generation) is never deleted by
 --evict-to, nor by a --prefix that does not start with meta/: losing it would
 send every reader back to generation 0.
@@ -2094,7 +2039,7 @@ send every reader back to generation 0.
 Output: one JSON object on stdout {ok, deleted, freedBytes, storedBytes}, the
 bytes counted from the object listing; ok is false, with exit 1, when --evict-to
 could not reach its target. With --status {ok, storedBytes, objects}, counted the
-same way, and nothing is deleted. A failure (no oci, no key, a call refused)
+same way, and nothing is deleted. A failure (no login, a call refused)
 prints {ok: false, error} and exits 1; a malformed line exits 2.
 
 Options:
@@ -2116,7 +2061,7 @@ Usage: `wf cache purge [options] <kind>`
 Examples:
 
 ```sh
-wf cache purge nx
+wf cache purge targets
 ```
 
 <details><summary>Full help</summary>
@@ -2127,7 +2072,7 @@ Usage: wf cache purge [options] <kind>
 Start a new, empty generation: every reader and writer moves to it at once, with
 no list and no delete, and the old entries expire by the bucket's lifecycle. Use
 it for a cached wrong result. The generation is one number in meta/generation, so
-a purge starts every kind over; <kind> (nx, sccache, pnpm or metro) names what it is for and is
+a purge starts every kind over; <kind> (targets or compiler) names what it is for and is
 checked. Needs both planes of the build cache stores (BUILD_CACHE_READ_STORES to read the number and
 BUILD_CACHE_WRITE_STORES to write the next one to every store, or the legacy
 BUILD_CACHE_*_PAR_URL; the environment, then the vault). Unlike a run it does not ask for a clean tree on origin/dev: it writes no
@@ -2137,106 +2082,7 @@ Output: one JSON object on stdout {ok, kind, generation}. A failure prints
 {ok: false, error} and exits 1; an unknown kind exits 2. No verb prints a link.
 
 Arguments:
-  kind        nx | sccache | pnpm | metro
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf cache restore`
-
-Fill an empty local pnpm store (pnpm) or app build directory (metro) from the bucket
-
-Usage: `wf cache restore [options] <kind>`
-
-Examples:
-
-```sh
-wf cache restore pnpm
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache restore [options] <kind>
-
-Fill an empty local pnpm store from the bucket before `pnpm install`, or (kind metro) the app's build directory
-(frontend/mla-tamagui/node_modules/.cache/app-build: Metro's transform cache and tsc's build info) before an export or a typecheck, so a
-recreated VM or a fresh checkout fetches nothing it already has. It does nothing
-when the local store (metro: the app-build directory) is not empty, as it is on a runner whose checkout persists, and then asks the bucket nothing. Needs only
-the read stores (BUILD_CACHE_READ_STORES or BUILD_CACHE_READ_PAR_URL: the environment, then the vault). The
-store is the path `pnpm store path` prints, so npm_config_store_dir applies. The
-object is unpacked beside the store and moved into place whole, so a download or
-archive that breaks leaves the store as it was.
-
-Any problem with the bucket (no link, unreachable, no object, over budget) is a
-cold run: exit 0. Only a step on this machine that failed (pnpm missing, tar
-failed, no room) exits 1.
-
-Output: one JSON object on stdout {ok, kind, restored, bytes, reason, ms} where
-reason says why nothing was restored (local store not empty, no object, store
-not used: no link, unreachable, credential, budget or disabled, or the failed
-step) and null when the store was filled.
-
-Arguments:
-  kind        pnpm | metro
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf cache save`
-
-Upload the pnpm store after a green install, or the app build directory after a build
-
-Usage: `wf cache save [options] <kind>`
-
-Examples:
-
-```sh
-wf cache save pnpm
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache save [options] <kind>
-
-Upload the pnpm store as its one object (store-<layout>.tar.gz, overwritten in
-place, at most 1 GiB) and then the sidecar beside it that records the lockfile.
-Run it right after `pnpm install --frozen-lockfile`. It saves only when all of
-these hold, and asks the bucket nothing until the first three do:
-  the write guard allows it (clean tree, HEAD on origin/dev, pinned node and
-    pnpm; see `wf cache --help`)
-  node_modules/.pnpm/lock.yaml, which pnpm writes when an install completes, is
-    the same file as pnpm-lock.yaml (so the install was a green one of this
-    lockfile)
-  the local store has content
-  the lockfile's sha256 differs from the one in the sidecar, or the object is
-    missing (it expired by lifecycle)
-Needs both planes of the build cache stores (BUILD_CACHE_READ_STORES and
-BUILD_CACHE_WRITE_STORES, or the legacy BUILD_CACHE_*_PAR_URL); the object goes to every store.
-
-Any problem with the bucket is a cold run: exit 0. Only a step on this machine
-that failed (pnpm missing, tar failed) exits 1.
-
-Output: one JSON object on stdout {ok, kind, saved, bytes, lockfileSha256,
-reason, ms} where bytes is the archive's size and reason says why nothing was
-saved (guard refused, no green install of this lockfile, local store empty,
-lockfile unchanged since the saved object, over the size cap, store not used: no
-link, unreachable, credential, budget or disabled, or the failed step) and null
-when the store was saved.
-
-Kind metro: uploads frontend/mla-tamagui/node_modules/.cache/app-build as app-build.tar.gz (at most 256 MiB,
-overwritten in place) when the write guard allows it, the directory has content and its fingerprint (file names
-and sizes) differs from the saved one.
-
-Arguments:
-  kind        pnpm | metro
+  kind        targets | compiler
 
 Options:
   -h, --help  display help for command
@@ -2327,12 +2173,12 @@ Options:
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
   --build-cache      JSON report ({ok, findings}) of what lets a Rust compile or
-                     an Nx task run without its cache: the repo-root
-                     .cargo/config.toml must name sccache as rustc-wrapper; a
+                     a target run without its cache: the repo-root
+                     .cargo/config.toml must name the compiler cache as wrapper; a
                      tracked file must not override or remove the wrapper, skip
-                     the Nx cache, turn a target's cache off, carry a
+                     the results of targets, turn a target's cache off, carry a
                      compile-cache switch or an `off` cache driver; a CI job
-                     that checks out installs sccache (setup-job does); a
+                     that checks out installs it (setup-job does); a
                      Dockerfile stage runs cargo through the wrapper; a
                      workflow, an action or a git hook builds, tests and
                      checks only through wf run; a workflow or an action
@@ -2379,7 +2225,7 @@ Options:
 
 ### `wf check --build-cache`
 
-Checks that Cargo uses sccache, Nx targets keep caching enabled, CI jobs install the compiler cache, and Docker build stages use it. Prints stable JSON with findings, file/line locations, and fixes; exits nonzero for an unrecorded violation. The explicit exceptions in `clis/pipeline/data/build-cache-known.json` may only shrink. Also runs in the local budget gate and CI root typecheck.
+Checks that Cargo uses the compiler cache, targets keep caching enabled, CI jobs install the compiler cache, and Docker build stages use it. Prints stable JSON with findings, file/line locations, and fixes; exits nonzero for an unrecorded violation. The explicit exceptions in `clis/pipeline/data/build-cache-known.json` may only shrink. Also runs in the local budget gate and CI root typecheck.
 
 ## ci
 
@@ -2421,7 +2267,7 @@ Commands:
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
   resources [options]  What each job's runner did (CPU, memory, I/O, pressure) and
-                       what each Nx task saw of it.
+                       what each target saw of it.
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.
@@ -2737,7 +2583,7 @@ to finish is not live and valid. Checks run in parallel:
   workspace       no file differs from the commit (the build cache refuses
                   writes from a dirty tree)
   toolchain       the node, pnpm and Rust versions mise.toml pins are the ones
-                  installed (Nx hashes them)
+                  installed (target hashes include them)
   env             GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SHA
   secrets         every secret of the `ci` group (groups.json) is present and
                   usable (`wf secret verify --for ci`)
@@ -2745,11 +2591,9 @@ to finish is not live and valid. Checks run in parallel:
                   all of them and read back from each; an unreachable store
                   fails and names itself, no store declared passes
   ledger          the database answers and the ledger's tables exist (a
-                  warning only: the audit skips its task checks without it)
+                  warning only: the budget skips its task checks without it)
   remote-chat-agent
                   /health answers (a warning only)
-  runner-disk     10 GB free on the checkout's volume
-  runner-memory   1 GB available
   github          the token is valid and 200 API calls are left
 
 Prints one JSON line {ok, failed: [names], checks: [{check, ok, required,
@@ -2763,7 +2607,7 @@ WF_BLOB_CACHE=off.
 
 Options:
   --skip <names>  comma separated checks to leave out (workspace, toolchain,
-                  env, secrets, build-cache, ledger, services, runner, github)
+                  env, secrets, build-cache, ledger, services, github)
   -h, --help      display help for command
 ```
 
@@ -2870,7 +2714,7 @@ Options:
 
 ### `wf ci resources`
 
-What each job's runner did and what each Nx task saw of it
+What each job's runner did and what each target saw of it
 
 Usage: `wf ci resources [--stats <dir>] [--ledgers <dir>] [--run <id>] [--send]`
 
@@ -2888,9 +2732,9 @@ Usage: wf ci resources [--stats <dir>] [--ledgers <dir>] [--run <id>] [--send]
 What each job's runner did while it ran, from the sampler's stats-<job>.jsonl files (the report job downloads them to
 WF_CI_RUNNER_STATS_DIR): one row per job in CI_JOB, in its sampler columns (cores, CPU average / p95 / max, I/O wait, memory and swap
 peaks, load, PSI cpu / memory / io peaks, disk read and write MB, duration, idle_s with the CPU under 25%, saturated_s with
-the CPU over 90% or CPU pressure over 20). The tasks Nx ran in a job (the CI_TASK rows in the job's own database,
+the CPU over 90% or CPU pressure over 20). The targets that ran in a job (the CI_TASK rows in the job's own database,
 <--ledgers>/ci-db-<job>/rows.sqlite, default $RUNNER_TEMP/ci-db) are joined with the samples over their interval:
-the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx reports CPU per run, so it is split by
+the same rows get, per task, seconds, its share of the stage's CPU seconds (CPU is reported per run, so it is split by
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
 steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
 the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
@@ -3055,18 +2899,16 @@ wf ci cache-health
 Usage: wf ci cache-health [options]
 
 Judge what the cache layers said about themselves in this CI run's job logs (the
-`cache.session.finished` JSON records and historical cache events) and exit 1 when one of
+`cache.session.finished` JSON records and the cache events) and exit 1 when one of
 these happened, so the report job that runs it goes red:
 
   degraded          a layer went cold: the store was unreachable, its link
                     expired, or the run's request or byte budget ran out.
-  rejected-write    a write the run needed was refused or dropped: the tenancy's
-                    Object Storage is full (StorageQuotaExceeded) or the store
-                    said no. An entry over its per-kind size cap is a deliberate
+  rejected-write    a write the run needed was refused or dropped: the store
+                    is full (StorageQuotaExceeded) or said no. An entry over its per-kind size cap is a deliberate
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  pnpm-save-slow    the pnpm save took longer than 60 seconds.
 
 A disabled shared cache is a note, not a problem. The same verdict is the "Cache
 health" section of `wf ci comment` and the live pull request comment. Reads the
@@ -3248,14 +3090,14 @@ log lines that say why) and one line naming the jobs skipped because of it; the
 counts (passed, failed, skipped, build cache hit rate, docker layers cached);
 "Where the time went" (wall time split into jobs running and waiting between them,
 the longest jobs, runner waits from created to started, and the slowest steps,
-tests, test suites and Nx tasks, read from the job logs' timestamps); a
+tests, test suites and targets, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
-hit rate, Nx replays, docker layers cached, EAS export, upload and served
-seconds, the slowest step); a Cache section (build cache, Nx replays,
-sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
+hit rate, replayed targets, docker layers cached, EAS export, upload and served
+seconds, the slowest step); a Cache section (replayed targets,
+compiler cache, package store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
-steps per job, slowest tests, test suites, Nx runs (critical path, recoverable
+steps per job, slowest tests, test suites, runs of the build engine (critical path, recoverable
 time), deploy phases, the cache hits, misses, puts and latencies per job and the
 flow tests' crates (replayed or ran).
 
@@ -3267,7 +3109,7 @@ When the sampler's files cover the run's steps, "Where the idle time is" follows
 step) with their job, idle time, share of the run's idle and a category from a fixed list of step names (setup, install, cache, test wait, e2e boot, teardown, other),
 and the overhead share (setup, install, runner start and stop, teardown over all step seconds) against the median of the same workflow's last 20 successful runs. "What
 to do" then has one line for each signal that is amber or red, from one fixed table (clis/pipeline/src/infrastructure/ci_actions.rs): wall time against that median (10% / 25%
-slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's Nx replay
+slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's replay
 against the median of those runs (10 / 30 points under), I/O wait average (10% / 20%) and sustained pressure (share of a job's seconds in 30 s stretches over 20% memory or I/O pressure, 2% / 10%); each line names the lever. A green signal has no
 line. The blocks and lines that need the database or the step data are left out when it cannot be read or has none, and nothing else changes.
 
@@ -3280,7 +3122,7 @@ with a collapsed block per failed job holding up to 40 more log lines. The
 charts are vertical bar charts, which a phone in portrait draws whole.
 
 "What went wrong" is read from the job's log: the ##[error] lines, cargo test
-lines ending FAILED and panicked at, the tasks Nx lists as failed, a flow or e2e
+lines ending FAILED and panicked at, the targets listed as failed, a flow or e2e
 unit with a fail verdict and its bundle link, docker build lines starting with
 #N ERROR, JSON {ok: false} errors and HTTP errors (`wf ship`'s returned HTTP 502
 with its exitCode and stderr), and `wf: ...` errors; each line loses its
@@ -8516,15 +8358,17 @@ Usage: wf ship build [options] <app>
 
 Build the images of an app, and the sidecar images its compose pulls on the same
 tag, with the docker CLI against whatever DOCKER_HOST names, and push them to
-docker.io/nuesslerm. In CI that is the local daemon of the hosted runner (the
-build-image action). It touches no deployed service. An image whose input hash (nx-<hash>) is already in the registry is
+docker.io/nuesslerm. In CI that is the local
+daemon of the hosted runner (the build-image action). It touches no deployed service. An image whose input hash (inputs-<hash>) is already in the registry is
 re-tagged for the commit, never rebuilt. Prints one JSON line:
 {"app","tag","commit","images":[{"image","ref","reused","pushed"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
 environment and given to `docker login` on stdin; they are never printed.
+A failed build (a registry 504 on a base image) is run again, up to 4 attempts
+with 15 s, 30 s, 45 s backoff; only the last attempt's failure fails the verb.
 
 Options:
-  --tag <tag>        Docker tag to push (required)
+  --tag <tag>        Docker tag for the image (required)
   --ref <ref>        Commit of this checkout to hash and label the images with
                      (default HEAD)
   --platform <p>     Target platform (default linux/arm64, what the VM runs)
@@ -8535,9 +8379,11 @@ Options:
                      no cache export, no re-tag of an image whose hash the
                      registry holds. The GitHub-hosted twin of the CI uses it
                      to time the builds without shipping (its images are x64)
-  --fresh            Rebuild every image with no layer cache and no reuse of an
-                     image of the same hash, and push it as usual (a commit tag
-                     `[cache:no]` sets it in CI)
+  --load             Load each built image into the selected Docker engine.
+                     Reports "loaded":true. Uses the local builder and cache.
+                     No Docker Hub login, registry cache, or push.
+  --fresh            Rebuild every image with no layer cache or hash reuse
+                     (a commit tag `[cache:no]` sets it in CI)
   --images           Print {"app","images":[...]} (empty for an app with no image)
                      and exit: no credential, no docker call
   -h, --help         display help for command

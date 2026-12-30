@@ -253,12 +253,9 @@ impl Capture {
     /// Reads one complete output line that finished at `now_ms`. The answer is the target whose header it is.
     pub(crate) fn line(&mut self, now_ms: i64, raw: &str) -> Option<String> {
         let clean = strip_ansi(raw);
-        let trimmed = clean.trim_start_matches(|c: char| !c.is_alphanumeric()).trim_end();
-        if let Some(task) = trimmed.strip_prefix("nx run ") {
-            // a target with a colon is quoted: `nx run app:"test:unit"`
-            let task = task.split_whitespace().next().unwrap_or_default().replace('\x22', "");
-            self.tasks.insert(task.split(':').next().unwrap_or_default().to_string(), task.clone());
-            return Some(task);
+        if let Some(wf_run::output::Header { target, .. }) = wf_run::output::header(clean.trim_end()) {
+            self.tasks.insert(target.split(':').next().unwrap_or_default().to_string(), target.clone());
+            return Some(target);
         }
         let (prefixed, rest) = split_prefix(clean.trim_end());
         // a single-task run prints no prefix: its lines belong to the one task seen
@@ -394,14 +391,14 @@ pub(crate) fn tee<R: Read, W: Write>(mut out: R, mut sink: W, capture: &Mutex<Ca
     }
 }
 
-/// A test runs alone when its target is one of the `--test-threads=1` suites (`tooling/nx/rust.ts`): then the time since the previous result is its own.
+/// A test runs alone when its target is one of the `--test-threads=1` suites (`tooling/build-engine/rust.ts`): then the time since the previous result is its own.
 fn serial(task: &str) -> bool {
-    let target = crate::infrastructure::nx_ledger::target_of(task);
+    let target = crate::infrastructure::target_ledger::target_of(task);
     ["integration", "e2e", "verify", "replay-"].iter().any(|k| target.contains(k))
 }
 
-/// The rows of a stage's stream: the slow tests and every failed one (and a passing one that replaces a failed row of an earlier call), each in the unit its Nx task
-/// belongs to. A task Nx replayed from its cache printed old results: it has none. The same test twice keeps the failed one, else the longer.
+/// The rows of a stage's stream: the slow tests and every failed one (and a passing one that replaces a failed row of an earlier call), each in the unit its target
+/// belongs to. A task Targets replayed from its cache printed old results: it has none. The same test twice keeps the failed one, else the longer.
 /// The outcome of a test that failed earlier in the same job and passed on a later call: a bug in the test or the product (owner rule: no flaky tests), never a green row.
 pub(crate) const FLAKY: &str = "flaky";
 const FLAKY_NOTE: &str = "passed after failing earlier in this job: root-cause it, never rerun it";

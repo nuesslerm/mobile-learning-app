@@ -76,11 +76,11 @@ fn given_a_restore_that_failed_when_it_is_recorded_then_the_job_stays_green_and_
     let job = Job::new();
 
     // When the failure is recorded
-    let r = job.event(&["pnpm", "restore", "--outcome", "error", "--key", KEY, "--stage", "core-tests-1of3", "--reason", "Failed to restore: HTTP 503 from the cache service", "--duration-ms", "2100"]);
+    let r = job.event(&["packages", "restore", "--outcome", "error", "--key", KEY, "--stage", "core-tests-1of3", "--reason", "Failed to restore: HTTP 503 from the cache service", "--duration-ms", "2100"]);
 
     // Then the verb does not fail the job, and prints the error annotation with the layer, the key and the reason before its JSON
     assert_eq!(r.exit_code, 0, "{r:?}");
-    let annotation = format!("::error title=cache restore failed::layer=pnpm key={KEY} reason=Failed to restore: HTTP 503 from the cache service");
+    let annotation = format!("::error title=cache restore failed::layer=packages key={KEY} reason=Failed to restore: HTTP 503 from the cache service");
     assert_eq!(r.stdout.lines().next(), Some(annotation.as_str()), "{r:?}");
     let out = last_json(&r);
     assert_eq!((out["outcome"].clone(), out["problem"].clone(), out["recorded"].clone()), (json!("error"), json!("restore-error"), json!(true)), "{out}");
@@ -89,16 +89,16 @@ fn given_a_restore_that_failed_when_it_is_recorded_then_the_job_stays_green_and_
     let rows = job.events(None, &["run_id", "attempt", "workflow", "job", "stage", "shard", "layer", "phase", "key_requested", "key_matched", "match_kind", "outcome", "reason", "duration_ms"]);
     assert_eq!(
         rows,
-        vec![json!({ "run_id": "4242", "attempt": "1", "workflow": "CI core", "job": "core-tests", "stage": "core-tests", "shard": "1of3", "layer": "pnpm", "phase": "restore", "key_requested": KEY, "key_matched": null, "match_kind": "none", "outcome": "error", "reason": "Failed to restore: HTTP 503 from the cache service", "duration_ms": 2100 })]
+        vec![json!({ "run_id": "4242", "attempt": "1", "workflow": "CI core", "job": "core-tests", "stage": "core-tests", "shard": "1of3", "layer": "packages", "phase": "restore", "key_requested": KEY, "key_matched": null, "match_kind": "none", "outcome": "error", "reason": "Failed to restore: HTTP 503 from the cache service", "duration_ms": 2100 })]
     );
 
     // And the step summary has a red line, the log line is a warn event with the reason, and the source got the problem gauge
-    assert!(read(&job.path("summary.md")).contains("🔴 restore failed: **pnpm** (core-tests) Failed to restore: HTTP 503"), "{}", read(&job.path("summary.md")));
+    assert!(read(&job.path("summary.md")).contains("🔴 restore failed: **packages** (core-tests) Failed to restore: HTTP 503"), "{}", read(&job.path("summary.md")));
     let line = r.stderr.lines().find(|l| l.contains("source=ci-cache") && l.contains("msg=\"cache.event\"")).unwrap_or_else(|| panic!("no cache.event line: {r:?}"));
     assert!(line.contains("level=warn") && line.contains("outcome=error") && line.contains("HTTP 503"), "{line}");
     let seen = job.gauges();
-    assert_eq!(has(&seen, "ci.cache.problems", "pnpm", "restore-error"), Some(1.0), "{seen:?}");
-    assert_eq!(has(&seen, "ci.cache.events", "pnpm", "restore-error"), Some(1.0), "{seen:?}");
+    assert_eq!(has(&seen, "ci.cache.problems", "packages", "restore-error"), Some(1.0), "{seen:?}");
+    assert_eq!(has(&seen, "ci.cache.events", "packages", "restore-error"), Some(1.0), "{seen:?}");
 }
 
 #[test]
@@ -107,15 +107,15 @@ fn given_a_restore_cancelled_by_its_time_limit_when_it_is_recorded_then_it_is_a_
     let job = Job::new();
 
     // When it is recorded as a timeout
-    let r = job.event(&["sccache-flow-tests", "restore", "--outcome", "timeout", "--key", "sccache-flow-tests-Linux-X64-2026-W47-abc", "--started-ms", "1"]);
+    let r = job.event(&["compiler-flow-tests", "restore", "--outcome", "timeout", "--key", "sccache-flow-tests-Linux-X64-2026-W47-abc", "--started-ms", "1"]);
 
     // Then the annotation is an error naming the layer, the row says timeout with a reason that says why, and the stage is split from the layer
     assert_eq!(r.exit_code, 0, "{r:?}");
-    assert!(r.stdout.lines().next().unwrap().starts_with("::error title=cache restore failed::layer=sccache key=sccache-flow-tests-Linux-X64-2026-W47-abc reason=the cache step was cancelled"), "{r:?}");
+    assert!(r.stdout.lines().next().unwrap().starts_with("::error title=cache restore failed::layer=compiler key=sccache-flow-tests-Linux-X64-2026-W47-abc reason=the cache step was cancelled"), "{r:?}");
     let rows = job.events(None, &["layer", "stage", "shard", "outcome", "reason", "timed"]);
-    assert_eq!((rows[0]["layer"].clone(), rows[0]["stage"].clone(), rows[0]["outcome"].clone(), rows[0]["timed"].clone()), (json!("sccache"), json!("flow-tests"), json!("timeout"), json!(true)), "{rows:?}");
+    assert_eq!((rows[0]["layer"].clone(), rows[0]["stage"].clone(), rows[0]["outcome"].clone(), rows[0]["timed"].clone()), (json!("compiler"), json!("flow-tests"), json!("timeout"), json!(true)), "{rows:?}");
     assert!(rows[0]["reason"].as_str().unwrap().contains("time limit"), "{rows:?}");
-    assert_eq!(has(&job.gauges(), "ci.cache.problems", "sccache", "restore-timeout"), Some(1.0));
+    assert_eq!(has(&job.gauges(), "ci.cache.problems", "compiler", "restore-timeout"), Some(1.0));
 }
 
 #[test]
@@ -126,13 +126,13 @@ fn given_a_restore_that_matched_an_older_key_when_it_is_recorded_then_it_is_a_qu
     std::fs::write(job.path("store/pkg/file"), "x").unwrap();
 
     // When it is recorded with the directory it filled
-    let r = job.event(&["pnpm", "restore", "--outcome", "ok", "--hit", "false", "--key", KEY, "--matched-key", "pnpm-Linux-X64-old", "--path", &job.path("store").display().to_string()]);
+    let r = job.event(&["packages", "restore", "--outcome", "ok", "--hit", "false", "--key", KEY, "--matched-key", "pnpm-Linux-X64-old", "--path", &job.path("store").display().to_string()]);
 
     // Then nothing is shouted, and the row is a restore-key match with a size
     assert_eq!(r.exit_code, 0, "{r:?}");
     assert!(!r.stdout.contains("::"), "{r:?}");
     assert_eq!(job.events(None, &["match_kind", "key_matched", "outcome", "sized"]), vec![json!({ "match_kind": "restore-key", "key_matched": "pnpm-Linux-X64-old", "outcome": "ok", "sized": true })]);
-    assert_eq!(has(&job.gauges(), "ci.cache.events", "pnpm", "restore-ok"), Some(1.0));
+    assert_eq!(has(&job.gauges(), "ci.cache.events", "packages", "restore-ok"), Some(1.0));
 }
 
 #[test]
@@ -141,11 +141,11 @@ fn given_a_save_that_failed_when_it_is_recorded_then_the_annotation_says_save() 
     let job = Job::new();
 
     // When it is recorded
-    let r = job.event(&["pnpm", "save", "--outcome", "error", "--key", "pnpm-Linux-X64-abc", "--reason", "Unable to reserve cache with key pnpm-Linux-X64-abc"]);
+    let r = job.event(&["packages", "save", "--outcome", "error", "--key", "pnpm-Linux-X64-abc", "--reason", "Unable to reserve cache with key pnpm-Linux-X64-abc"]);
 
     // Then the annotation is an error titled cache save failed
-    assert_eq!(r.stdout.lines().next(), Some("::error title=cache save failed::layer=pnpm key=pnpm-Linux-X64-abc reason=Unable to reserve cache with key pnpm-Linux-X64-abc"), "{r:?}");
-    assert_eq!(has(&job.gauges(), "ci.cache.problems", "pnpm", "save-error"), Some(1.0));
+    assert_eq!(r.stdout.lines().next(), Some("::error title=cache save failed::layer=packages key=pnpm-Linux-X64-abc reason=Unable to reserve cache with key pnpm-Linux-X64-abc"), "{r:?}");
+    assert_eq!(has(&job.gauges(), "ci.cache.problems", "packages", "save-error"), Some(1.0));
 }
 
 #[test]
@@ -154,11 +154,11 @@ fn given_a_clean_miss_when_it_is_recorded_then_it_is_a_row_and_nothing_is_shoute
     let job = Job::new();
 
     // When it is recorded
-    let r = job.event(&["metro-app-web", "restore", "--outcome", "miss", "--key", "metro-app-web-Linux-X64-2026-W47-abc"]);
+    let r = job.event(&["bundler-app-web", "restore", "--outcome", "miss", "--key", "metro-app-web-Linux-X64-2026-W47-abc"]);
 
     // Then the row is a miss with no match, and no annotation or summary line was written
     assert!(!r.stdout.contains("::"), "{r:?}");
-    assert_eq!(job.events(None, &["layer", "stage", "match_kind", "outcome", "reason"]), vec![json!({ "layer": "metro", "stage": "app-web", "match_kind": "none", "outcome": "miss", "reason": null })]);
+    assert_eq!(job.events(None, &["layer", "stage", "match_kind", "outcome", "reason"]), vec![json!({ "layer": "bundler", "stage": "app-web", "match_kind": "none", "outcome": "miss", "reason": null })]);
     assert_eq!(read(&job.path("summary.md")), "");
 }
 
@@ -166,19 +166,19 @@ fn given_a_clean_miss_when_it_is_recorded_then_it_is_a_row_and_nothing_is_shoute
 fn given_no_job_database_when_an_event_is_recorded_then_nothing_is_kept_and_the_failure_is_still_shouted() {
     // Given a run outside a CI job (the kit's default WF_CI_DB=off)
     // When a failed restore is recorded
-    let r = run_wf(&["cache", "event", "pnpm", "restore", "--outcome", "error", "--reason", "boom"], &RunOpts::default());
+    let r = run_wf(&["cache", "event", "packages", "restore", "--outcome", "error", "--reason", "boom"], &RunOpts::default());
 
     // Then the exit is 0, nothing was recorded, and the annotation is printed all the same
     assert_eq!(r.exit_code, 0, "{r:?}");
     assert_eq!(last_json(&r)["recorded"], json!(false));
-    assert!(r.stdout.starts_with("::error title=cache restore failed::layer=pnpm key=none reason=boom"), "{r:?}");
+    assert!(r.stdout.starts_with("::error title=cache restore failed::layer=packages key=none reason=boom"), "{r:?}");
 }
 
 #[test]
 fn given_an_outcome_the_table_does_not_know_when_it_is_recorded_then_the_command_line_is_refused() {
     // Given an outcome that is not one of ok, miss, timeout, error or skipped
     // When it is recorded
-    let r = run_wf(&["cache", "event", "pnpm", "restore", "--outcome", "great"], &RunOpts::default());
+    let r = run_wf(&["cache", "event", "packages", "restore", "--outcome", "great"], &RunOpts::default());
 
     // Then the only non-zero exit of the verb says what is accepted
     assert_eq!(r.exit_code, 1, "{r:?}");

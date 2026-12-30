@@ -1,5 +1,5 @@
 //! The reporting service's binary: the HTTP API over the VM's health rows, series and plan files, wired here to its real adapters.
-//! Its image keeps `cargo-chef` and the registry layer cache: sccache built it in 223 s cold and 99 s warm, against 174-192 s and 14 s (decision log, 26 Oct).
+//! Its image keeps `cargo-chef` and the registry layer cache: a compiler cache built it in 223 s cold and 99 s warm, against 174-192 s and 14 s (decision log, 26 Oct).
 use axum::serve::ListenerExt;
 use clap::Parser;
 use reporting_core::application::{Heartbeat, NoHeartbeat, NoPublisher, RunnerSource, SamplePublisher};

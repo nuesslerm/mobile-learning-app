@@ -51,7 +51,7 @@ fn no_workflow_or_action_sets_the_nx_cache_environment_wf_gives_nx() {
     let github = crate::support::repo_root().join(".github");
     let mut files: Vec<PathBuf> = std::fs::read_dir(github.join("workflows")).unwrap().flatten().map(|e| e.path()).collect();
     files.extend(std::fs::read_dir(github.join("actions")).unwrap().flatten().map(|e| e.path().join("action.yml")));
-    // When each is read for the variables that point Nx at a cache, skip its cache, or name the bucket's links
+    // When each is read for the variables that point the build engine at a cache, skip its cache, or name the bucket's links
     let named: Vec<String> = files
         .iter()
         .filter_map(|f| std::fs::read_to_string(f).ok().map(|text| (f, text)))
@@ -68,7 +68,7 @@ fn no_workflow_or_action_sets_the_nx_cache_environment_wf_gives_nx() {
 fn cache_authentication_follows_the_enabled_store_profile() {
     // Given the composite cache action and a vault double
     let root = crate::support::repo_root();
-    let path = root.join(".github/actions/configure-nx-cache/action.yml");
+    let path = root.join(".github/actions/configure-cache/action.yml");
     let action = yaml_rust2::YamlLoader::load_from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let steps = action[0]["runs"]["steps"].as_vec().unwrap();
     let decision = steps.iter().find(|step| step["id"].as_str() == Some("provider")).unwrap()["run"].as_str().unwrap();
@@ -104,9 +104,9 @@ fn given_the_hosted_workflows_when_their_artifacts_are_read_then_only_browser_an
     let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
     // Given the workflows that run targets
     for path in ["ci-compiled-graph.yml", "e2e-tests.yml"] {
-        // When their cache steps are read, Then each configures the shared cache without restoring an Nx archive
+        // When their cache steps are read, Then each configures the shared cache without restoring an the build engine archive
         let workflow = read(&format!("workflows/{path}"));
-        assert!(workflow.contains("uses: ./.github/actions/configure-nx-cache"), "{path}");
+        assert!(workflow.contains("uses: ./.github/actions/configure-cache"), "{path}");
         assert!(!workflow.contains("uses: ./.github/actions/nx-cache"), "{path}");
         assert!(!workflow.contains("path: .nx/cache"), "{path}");
     }

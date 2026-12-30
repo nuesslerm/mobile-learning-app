@@ -1,4 +1,4 @@
-use super::BUCKET;
+use super::store;
 use cli_http::Request;
 use serde_json::Value;
 use std::time::{Duration, Instant};
@@ -34,7 +34,7 @@ fn storage_api(auth: &Value) -> Result<StorageApi<'_>, String> {
     let [bucket] = scope.as_slice() else {
         return Err("B2 key must be restricted to the cache bucket".into());
     };
-    if bucket["name"] != BUCKET {
+    if bucket["name"] != store("b2").container.as_str() {
         return Err("B2 key is restricted to a different bucket".into());
     }
     let bucket = bucket["id"].as_str().filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()))
@@ -119,7 +119,7 @@ mod tests {
             "authorizationToken": "fixture",
             "apiInfo": {"storageApi": {
                 "apiUrl": "https://api123.backblazeb2.com",
-                "allowed": {"buckets": [{"id":"bucket1","name":BUCKET}], "namePrefix":null,"capabilities":["listFiles"]}
+                "allowed": {"buckets": [{"id":"bucket1","name":store("b2").container}], "namePrefix":null,"capabilities":["listFiles"]}
             }}
         })
     }
@@ -138,7 +138,7 @@ mod tests {
             data["apiInfo"]["storageApi"]["apiUrl"] = json!(origin);
             assert!(storage_api(&data).is_err());
         }
-        for (field, value) in [("namePrefix", json!("sccache/")), ("buckets", Value::Null), ("capabilities", json!(["readFiles"])), ("buckets", json!([{"id":"other","name":"wrong"}]))] {
+        for (field, value) in [("namePrefix", json!("compiles/")), ("buckets", Value::Null), ("capabilities", json!(["readFiles"])), ("buckets", json!([{"id":"other","name":"wrong"}]))] {
             let mut data = auth();
             data["apiInfo"]["storageApi"]["allowed"][field] = value;
             assert!(storage_api(&data).is_err());

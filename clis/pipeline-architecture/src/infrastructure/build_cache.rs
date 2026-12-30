@@ -1,6 +1,6 @@
-//! No Rust compile and no Nx task runs without its cache, here or in CI (`wf check --build-cache`). The repo-root `.cargo/config.toml` names
+//! No Rust compile and no target runs without its cache, here or in CI (`wf check --build-cache`). The repo-root `.cargo/config.toml` names
 //! sccache as the compiler wrapper, and cargo reads it for every workspace below the root, so a missing sccache fails the build instead of
-//! compiling uncached. No tracked file may turn the wrapper, the Nx cache or a CI cache layer off: an override of the wrapper, an Nx cache
+//! compiling uncached. No tracked file may turn the wrapper, the target cache or a CI cache layer off: an override of the wrapper, a target cache
 //! bypass, a `cache: false` target, a `compile-cache` switch or an `off` driver, a CI job that checks out without installing sccache, and a
 //! Dockerfile stage that runs cargo without the wrapper are findings. So is a workflow, an action or a git hook that starts a build, test or
 //! check tool itself instead of `wf run`, or a declared Node or pnpm that `mise.toml` does not pin. Read from the text, no toolchain; an exception is recorded with its
@@ -14,14 +14,14 @@ use std::path::Path;
 pub const KNOWN: &str = "clis/pipeline/data/build-cache-known.json";
 const ROOT_CONFIG: &str = ".cargo/config.toml";
 const SETUP_JOB: &str = ".github/actions/setup-job/action.yml";
-const INSTALL_SCCACHE: &str = "./.github/actions/install-sccache";
+const INSTALL_SCCACHE: &str = "./.github/actions/install-compiler-cache";
 const BLOB_BUDGET: &str = "blob-cache/data/budget.json";
 /// This check names every pattern it looks for.
 const OWN: [&str; 2] = ["clis/pipeline-architecture/src/infrastructure/build_cache.rs", KNOWN];
 
 const FIX_WRAPPER: &str = "remove it: the repo-root .cargo/config.toml makes every cargo compile go through sccache";
-const FIX_NX: &str = "remove it: a task that must run again hashes a nonce `env` input of its own, so its dependencies still replay from the cache";
-const FIX_TARGET: &str = "remove `cache: false`: every Nx target is cached by its inputs";
+const FIX_BYPASS: &str = "remove it: a task that must run again hashes a nonce `env` input of its own, so its dependencies still replay from the cache";
+const FIX_TARGET: &str = "remove `cache: false`: every target is cached by its inputs";
 const FIX_COMPILE_CACHE: &str = "remove the switch: setup-job installs sccache in every job, so the compile cache is always on";
 const FIX_OFF: &str = "remove the switch and keep the shared blob cache enabled";
 const FIX_DIRECT: &str = "use `wf run <package>:<target>`, which replays what passed before and compiles through the shared cache";
@@ -87,8 +87,8 @@ fn is_cargo_config(path: &str) -> bool {
     path.ends_with(".cargo/config.toml") || path.ends_with(".cargo/config")
 }
 
-fn is_nx_config(path: &str) -> bool {
-    matches!(name_of(path), "nx.json" | "project.json" | "package.json") || path.starts_with("tooling/nx/")
+fn is_engine_config(path: &str) -> bool {
+    matches!(name_of(path), "nx.json" | "project.json" | "package.json") || path.starts_with("tooling/build-engine/")
 }
 
 fn is_sccache(value: &str) -> bool {
@@ -102,7 +102,7 @@ struct Patterns {
     pair: Regex,
     remove: Regex,
     config_flag: Regex,
-    nx_skip: Regex,
+    engine_skip: Regex,
     target_off: Regex,
     compile_cache: Regex,
     driver_off: Regex,
@@ -124,7 +124,7 @@ fn patterns() -> Patterns {
         pair: re(&format!(r#"\(\s*"{var}"\s*,\s*([^,)]*)"#)),
         remove: re(&format!(r#"(?:env_remove|remove_var)\(\s*"{var}"|\bunset\s[^;&|\n]*\b{var}\b|\benv\s+(?:-\S+\s+)*-u\s*{var}\b|\bdelete\s+process\.env(?:\.|\[["']){var}"#)),
         config_flag: re(r"build\.rustc-wrapper"),
-        nx_skip: re(r"NX_SKIP_NX_CACHE|NX_DISABLE_NX_CACHE|NX_SKIP_REMOTE_CACHE|--skip-nx-cache|--skipNxCache|\bskipNxCache\b|--skip-remote-cache|\bskipRemoteCache\b"),
+        engine_skip: re(r"NX_SKIP_NX_CACHE|NX_DISABLE_NX_CACHE|NX_SKIP_REMOTE_CACHE|--skip-nx-cache|--skipNxCache|\bskipNxCache\b|--skip-remote-cache|\bskipRemoteCache\b"),
         target_off: re(r#"(?:^|[^A-Za-z0-9_.])["']?cache["']?\s*:\s*false\b|\.cache\s*=\s*false\b"#),
         compile_cache: re(r"\bcompile-cache\b"),
         driver_off: re(r#"(?:^|[\s"'{,])(?:[a-z-]*driver|sccache|nx|pnpm)["']?\s*:\s*["']?off["']?(?:\s|,|\}|$)"#),
@@ -138,10 +138,10 @@ fn patterns() -> Patterns {
     }
 }
 
-/// The text rules: an override of the compiler wrapper, an Nx cache bypass, and a CI cache switched off.
+/// The text rules: an override of the compiler wrapper, a target cache bypass, and a CI cache switched off.
 fn scan_text(path: &str, text: &str, syntax: Syntax, p: &Patterns, out: &mut Vec<Hit>) {
     let cargo_config = is_cargo_config(path);
-    let nx_config = is_nx_config(path);
+    let engine_config = is_engine_config(path);
     for (n, line) in text.lines().enumerate() {
         if is_comment(line, syntax) {
             continue;
@@ -159,11 +159,11 @@ fn scan_text(path: &str, text: &str, syntax: Syntax, p: &Patterns, out: &mut Vec
         if !cargo_config && p.config_flag.is_match(line) {
             hit("wrapper-override", format!("overrides `build.rustc-wrapper`; {FIX_WRAPPER}"));
         }
-        if let Some(m) = p.nx_skip.find(line) {
-            hit("nx-cache-bypass", format!("skips the Nx cache (`{}`); {FIX_NX}", m.as_str()));
+        if let Some(m) = p.engine_skip.find(line) {
+            hit("target-cache-bypass", format!("skips the target cache (`{}`); {FIX_BYPASS}", m.as_str()));
         }
-        if nx_config && p.target_off.is_match(line) {
-            hit("nx-cache-off", format!("turns a target's Nx cache off; {FIX_TARGET}"));
+        if engine_config && p.target_off.is_match(line) {
+            hit("target-cache-off", format!("turns a target's target cache off; {FIX_TARGET}"));
         }
         if p.compile_cache.is_match(line) {
             hit("ci-compile-cache", format!("has a `compile-cache` switch; {FIX_COMPILE_CACHE}"));
@@ -320,7 +320,7 @@ fn workflow_steps<'a>(lines: &'a [&'a str]) -> Vec<WorkflowStep<'a>> {
     boundaries.windows(2).map(|pair| WorkflowStep { at: pair[0], lines: &lines[pair[0]..pair[1]] }).collect()
 }
 
-/// Every job of a workflow that checks the repository out installs sccache: through setup-job, or the install-sccache action.
+/// Every job of a workflow that checks the repository out installs sccache: through setup-job, or the install-compiler-cache action.
 fn workflow_jobs(path: &str, text: &str, out: &mut Vec<Hit>) {
     let lines: Vec<&str> = text.lines().collect();
     let Some(start) = lines.iter().position(|l| l.trim_end() == "jobs:") else { return };

@@ -100,7 +100,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<Package>) {
         let manifest = crate::infrastructure::manifests::read(&dir.join("Cargo.toml"));
         out.extend(manifest.and_then(|m| cargo_package(at.clone(), &m)));
     }
-    // A package.json next to a Cargo.toml is the Nx wrapper of that crate, not a package of its own.
+    // A package.json next to a Cargo.toml is the build engine's wrapper of that crate, not a package of its own.
     if !at.is_empty() && !has_cargo {
         if here.contains("package.json") {
             out.extend(read_json(&dir.join("package.json")).map(|m| node_package(at.clone(), &m)));
@@ -339,7 +339,7 @@ fn reach<'a>(by_name: &BTreeMap<&'a str, &'a Package>) -> BTreeMap<&'a str, BTre
 }
 
 /// A type with `noConsumerDeps` (an adapter library) names nothing that consumes it, not even as a dev-dependency: Cargo allows that cycle,
-/// and it would make the consumer's types part of the library's own tests and its crate graph part of the library's Nx inputs.
+/// and it would make the consumer's types part of the library's own tests and its crate graph part of the library's target inputs.
 fn consumers(packages: &[Package], types: &Json, out: &mut Vec<Finding>) {
     let by_name: BTreeMap<&str, &Package> = packages.iter().map(|p| (p.name.as_str(), p)).collect();
     let reached = reach(&by_name);

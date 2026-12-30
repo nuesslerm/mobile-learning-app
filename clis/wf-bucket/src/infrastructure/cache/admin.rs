@@ -1,9 +1,8 @@
 //! The operator's verbs of `wf cache`: where the bucket stands against its caps, making room, and starting a new empty generation.
-//! `status` and `gc` go through the `az` CLI and its login (the Nx container of the Azure storage account); `purge` needs only the two
+//! `status` and `gc` go through the `az` CLI and its login (the target container of the Azure storage account); `purge` needs only the two
 //! PAR links. Every verb prints one JSON object on stdout and never a link.
 use super::open_stores;
 use wf_kit::args::{Parsed, Positional, Spec};
-use blob_cache::infrastructure::azure_cli::ACCOUNT;
 use blob_cache::infrastructure::AzureCli;
 use blob_cache::stores::ConfigError;
 use blob_cache::admin::{clear, standing, Clear, Standing};
@@ -34,7 +33,7 @@ fn usage(verb: &str, error: &str) -> Option<i32> {
 
 pub fn status(_: &Parsed) -> Option<i32> {
     let budget = Budget::committed();
-    match standing(&AzureCli::new(ACCOUNT), budget) {
+    match standing(&AzureCli::committed(), budget) {
         Ok(Standing { usage, over }) => {
             print(&json!({
                 "ok": over.is_empty(),
@@ -54,12 +53,12 @@ pub fn status(_: &Parsed) -> Option<i32> {
 
 /// What each cache layer (kind) holds: bytes and objects by prefix, one listing. `null` when the listing is not available.
 fn layers() -> Value {
-    let Ok(all) = AzureCli::new(ACCOUNT).list("") else { return Value::Null };
+    let Ok(all) = AzureCli::committed().list("") else { return Value::Null };
     let mut rows = serde_json::Map::new();
     for kind in Kind::ALL {
         let prefix = format!("{}/", kind.prefix());
         let mine: Vec<_> = all.iter().filter(|object| object.name.starts_with(&prefix)).collect();
-        rows.insert(kind.prefix().to_string(), json!({ "bytes": mine.iter().map(|o| o.bytes).sum::<u64>(), "objects": mine.len(), "ttlDays": kind.ttl_days() }));
+        rows.insert(kind.name().to_string(), json!({ "bytes": mine.iter().map(|o| o.bytes).sum::<u64>(), "objects": mine.len(), "ttlDays": kind.ttl_days() }));
     }
     Value::Object(rows)
 }
@@ -69,7 +68,7 @@ pub fn gc(p: &Parsed) -> Option<i32> {
     if [report, evict.is_some(), prefix.is_some()].into_iter().filter(|given| *given).count() != 1 {
         return usage("gc", "give exactly one of --status, --evict-to <bytes> or --prefix <p>");
     }
-    let admin = AzureCli::new(ACCOUNT);
+    let admin = AzureCli::committed();
     if report {
         return match admin.list("") {
             Ok(all) => {
@@ -104,8 +103,8 @@ pub fn gc(p: &Parsed) -> Option<i32> {
 /// result, so unlike a run it does not ask for a clean tree on `origin/dev`.
 pub fn purge(p: &Parsed) -> Option<i32> {
     let name = p.positional.first()?;
-    let Some(kind) = Kind::from_prefix(name).filter(|kind| matches!(kind, Kind::Nx | Kind::Pnpm)) else {
-        return usage("purge", &format!("kind is nx or pnpm, got {name:?}"));
+    let Some(kind) = Kind::named(name).filter(|kind| *kind != Kind::Probe) else {
+        return usage("purge", &format!("kind is targets or compiler, got {name:?}"));
     };
     let stores = match open_stores(true) {
         Ok(Some(stores)) => stores,
@@ -116,7 +115,7 @@ pub fn purge(p: &Parsed) -> Option<i32> {
     let mut cache = Cache::with_generation(stores, Budget::committed().clone(), Writes::Allowed, Generation::default());
     match cache.purge() {
         Ok(next) => {
-            print(&json!({ "ok": true, "kind": kind.prefix(), "generation": next.0 }));
+            print(&json!({ "ok": true, "kind": kind.name(), "generation": next.0 }));
             Some(0)
         }
         Err(error) => fail("purge", &error.to_string()),

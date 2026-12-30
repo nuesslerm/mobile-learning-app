@@ -46,7 +46,7 @@
   "nx": {
     "targets": {
       "typecheck": {
-        "inputs": ["{workspaceRoot}/*.{ts,mjs}", "{workspaceRoot}/tsconfig*.json", "{workspaceRoot}/tooling/nx/**/*", "{workspaceRoot}/clis/**/src/infrastructure/*.mts", "sharedGlobals", "^contract"]
+        "inputs": ["{workspaceRoot}/*.{ts,mjs}", "{workspaceRoot}/tsconfig*.json", "{workspaceRoot}/tooling/build-engine/**/*", "{workspaceRoot}/clis/**/src/infrastructure/*.mts", "sharedGlobals", "^contract"]
       },
       "lint": {
         "inputs": ["everyScript", "sharedGlobals", "archRules", "^production"]

@@ -21,7 +21,7 @@ Commands:
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
   resources [options]  What each job's runner did (CPU, memory, I/O, pressure) and
-                       what each Nx task saw of it.
+                       what each target saw of it.
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.

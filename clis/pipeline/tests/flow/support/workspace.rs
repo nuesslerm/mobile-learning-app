@@ -48,8 +48,8 @@ impl Workspace {
         let w = Workspace { s, root };
         w.write("home/.keep", "");
         w.write("repo/package.json", r#"{"name":"ws"}"#);
-        w.write("repo/tooling/nx/graph.ts", GRAPH);
-        w.write("repo/tooling/nx/run.ts", RUN);
+        w.write("repo/tooling/build-engine/graph.ts", GRAPH);
+        w.write("repo/tooling/build-engine/run.ts", RUN);
         w.write("repo/graph.json", &json!({"files": ["package.json"], "targets": targets}).to_string());
         w.write("repo/.gitignore", "ran.log\n");
         w.git(&["init", "-q"]);

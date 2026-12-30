@@ -134,7 +134,7 @@ fn install_cache_bootstrap(target: &Path, bootstrap: &Path) -> std::io::Result<(
     if bootstrap.metadata().is_ok_and(|installed| installed.len() == metadata.len() && installed.modified().ok() == Some(modified)) {
         return Ok(());
     }
-    let pending = target.join(format!(".wf-cache-bootstrap-{}", std::process::id()));
+    let pending = target.join(format!(".wf-compile-bootstrap-{}", std::process::id()));
     std::fs::copy(binary, &pending)?;
     std::fs::File::open(&pending)?.set_times(std::fs::FileTimes::new().set_modified(modified))?;
     std::fs::rename(pending, bootstrap)
@@ -152,7 +152,7 @@ fn main() {
     let manifest = root.join("clis/Cargo.toml");
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), |dir| root.join(dir));
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
-    // The target dir goes as a flag: sccache hashes every CARGO_* variable into its key, so a per-checkout CARGO_TARGET_DIR would give each worktree its own keys and no hits.
+    // The target dir goes as a flag: the compiler cache hashes every CARGO_* variable into its key, so a per-checkout CARGO_TARGET_DIR would give each worktree its own keys and no hits.
     let manifest = manifest.display().to_string();
     let target_arg = target.display().to_string();
     let cargo_args = |package, bin| ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest, "--target-dir", &target_arg];
@@ -167,14 +167,14 @@ fn main() {
         }
     };
     let log_path = target.join(".wf-lazy-build.log");
-    let bootstrap = target.join(".wf-cache-bootstrap");
+    let bootstrap = target.join(".wf-compile-bootstrap");
     if !bootstrap.try_exists().unwrap_or_else(|error| bootstrap_error(error)) {
         // The native cache bridge is the one build needed before a new checkout can reach the shared compiler cache.
         build(Command::new(&cargo).args(cargo_args("wf-bucket", "wf-bucket")), &root, &log_path);
         install_cache_bootstrap(&target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
     let mut command = Command::new(&bootstrap);
-    command.args(["cache", "sccache", "--", &cargo]).args(cargo_args(package, bin));
+    command.args(["cache", "compiler", "--", &cargo]).args(cargo_args(package, bin));
     build(&mut command, &root, &log_path);
     if package == "wf-bucket" {
         install_cache_bootstrap(&target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));

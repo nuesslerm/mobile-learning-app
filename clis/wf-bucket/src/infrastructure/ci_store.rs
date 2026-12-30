@@ -20,7 +20,7 @@ fn now_s() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// Seconds of the newest job or Nx task, where the window ends (jobs count seconds, tasks milliseconds).
+/// Seconds of the newest job or target, where the window ends (jobs count seconds, tasks milliseconds).
 async fn newest_s(store: &dyn CiStore) -> Result<Option<i64>, StoreError> {
     let job = store.jobs(None).await?.iter().map(|j| j.ts).max();
     // no run is named "", so this is the newest task of every run
@@ -28,7 +28,7 @@ async fn newest_s(store: &dyn CiStore) -> Result<Option<i64>, StoreError> {
     Ok(job.max(task))
 }
 
-/// Drops what the shared file does not keep: every command line, every CI row older than `days` before the newest job or Nx task (a run is kept while a job
+/// Drops what the shared file does not keep: every command line, every CI row older than `days` before the newest job or target (a run is kept while a job
 /// or a task of it is; sampler readings only for the newest runs), and the perf runs recorded before that window.
 pub fn prune(path: &Path, days: i64) -> Result<(), String> {
     let newest = ledger_store::with_store(path, async |store| {
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn given_a_run_with_tasks_and_no_job_rows_when_sealed_then_it_stays_in_the_window() {
-        // Given a seeded run that kept Nx tasks only
+        // Given a seeded run that kept targets only
         let work = Working::detached().unwrap();
         let task = ci_db::LedgerTask { run: "seeded".into(), sha: "a".into(), ts: 5_000_000_000, job: "j".into(), task: "t".into(), hash: "h".into(), outcome: "ran".into(), ms: 1, passed: true, ..Default::default() };
         ci_db::record_tasks_at(&work.path, &[task]).unwrap();

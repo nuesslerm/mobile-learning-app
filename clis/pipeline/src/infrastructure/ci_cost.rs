@@ -1,7 +1,7 @@
 //! Provider billing and usage evidence, with partial coverage and estimates kept separate.
 use cli_http::Request;
 use crate::domain::costs::{component, measured, estimate, report, azure_total, graphql_account};
-use blob_cache::placement::Prices;
+use blob_cache::placement::{Price, Prices};
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -11,9 +11,7 @@ mod r2_billing;
 
 const GB: f64 = 1e9;
 const CLOUDFLARE_ACCOUNT: &str = "93139439d2cb4fccc37162d404fd4160";
-const AZURE_ACCOUNT: &str = "mybuildcache2026";
 const AZURE_GROUP: &str = "rg-build-cache";
-const BUCKET: &str = "mla-sccache";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 fn run(program: &str, args: &[&str]) -> Result<String, String> {
@@ -29,6 +27,10 @@ fn run(program: &str, args: &[&str]) -> Result<String, String> {
             else { "command failed" };
         Err(format!("{program}: {reason} (exit {})", out.status))
     }
+}
+
+fn store(provider: &str) -> &'static Price {
+    &Prices::committed().providers[provider]
 }
 
 fn month_start() -> Result<String, String> {
@@ -64,7 +66,7 @@ fn azure(now: &str) -> Value {
     let attempt = || -> Result<Value, String> {
         let from = month_start()?;
         let sub = run("az", &["account", "show", "--query", "id", "-o", "tsv"])?;
-        let account = format!("/subscriptions/{sub}/resourceGroups/{AZURE_GROUP}/providers/Microsoft.Storage/storageAccounts/{AZURE_ACCOUNT}");
+        let account = format!("/subscriptions/{sub}/resourceGroups/{AZURE_GROUP}/providers/Microsoft.Storage/storageAccounts/{}", store("azure").account);
         let url = format!("https://management.azure.com/subscriptions/{sub}/providers/Microsoft.CostManagement/query?api-version=2023-11-01");
         let body = json!({"type":"ActualCost", "timeframe":"MonthToDate", "dataset":{"granularity":"None", "aggregation":{"cost":{"name":"Cost","function":"Sum"}}, "filter":{"dimensions":{"name":"ResourceId","operator":"In","values":[account]}}}});
         let policy = waits::Backoff { first: Duration::from_secs(20), longest: Duration::from_secs(60), attempts: 4 };
@@ -92,7 +94,7 @@ fn azure(now: &str) -> Value {
             item["basis"] = json!(if category == "storage" { "latest-daily-average" } else { "month-to-date" });
             components.push(item);
         }
-        let mut row = report("azure", AZURE_ACCOUNT, &format!("{from}T00:00:00Z"), now, components);
+        let mut row = report("azure", &store("azure").account, &format!("{from}T00:00:00Z"), now, components);
         for (category, value) in usage { if category != "requests" { row[if category == "storage" { "storedBytes" } else { "egressBytes" }] = json!(value); } }
         match billed {
             Ok((spend, currency)) => { row["ok"] = json!(true); row["source"] = json!("billed"); row["spend"] = json!(spend); row["currency"] = json!(currency); row["totalSource"] = json!("Azure Cost Management ActualCost, exact storage account"); row["reason"] = json!("Provider month-to-date billing may lag; collected timestamp is not an invoice finalization time"); }
@@ -100,7 +102,7 @@ fn azure(now: &str) -> Value {
         }
         Ok(row)
     };
-    attempt().unwrap_or_else(|why| unavailable("azure", AZURE_ACCOUNT, &why, now))
+    attempt().unwrap_or_else(|why| unavailable("azure", &store("azure").account, &why, now))
 }
 
 fn graphql(token: &str, query: &str) -> Result<Value, String> {
@@ -174,22 +176,22 @@ fn r2(token: Option<String>, now: &str) -> Value {
 }
 
 fn b2(credential: Option<String>, now: &str) -> Value {
-    let Some(credential) = credential else { return unavailable("b2", BUCKET, "BLOB_S3_READ_CREDENTIAL_B2 does not resolve", now) };
+    let Some(credential) = credential else { return unavailable("b2", &store("b2").container, "BLOB_S3_READ_CREDENTIAL_B2 does not resolve", now) };
     b2_report(b2::live_bytes(&credential), now)
 }
 
 fn b2_report(total: Result<u64, String>, now: &str) -> Value {
     let total = match total {
         Ok(bytes) => bytes,
-        Err(reason) => return unavailable("b2", BUCKET, &reason, now),
+        Err(reason) => return unavailable("b2", &store("b2").container, &reason, now),
     };
     let Some(cost) = Prices::committed().storage_list_cost("b2", total as f64 / GB) else {
-        return unavailable("b2", BUCKET, "B2 price unavailable", now);
+        return unavailable("b2", &store("b2").container, "B2 price unavailable", now);
     };
     let storage = estimate(measured(component("storage", "B2 Native b2_list_file_names + shared price catalog", "Live-object snapshot only; excludes versions/multipart uploads and account-wide allowances"), total as f64, "bytes", now), cost, "monthly-run-rate");
     let requests = estimate(component("requests", "Backblaze B2 pricing", "Transactions are free; request counts unavailable without usage reports"), 0.0, "month-to-date");
     let egress = component("egress", "Backblaze usage reports", "Bucket-scoped object key does not supply billing-account usage reports; egress and 3x allowance consumption unknown");
-    let mut row = report("b2", BUCKET, &format!("{}-01T00:00:00Z", &now[..7]), now, vec![storage, requests, egress]);
+    let mut row = report("b2", &store("b2").container, &format!("{}-01T00:00:00Z", &now[..7]), now, vec![storage, requests, egress]);
     row["storedBytes"] = json!(total);
     row
 }

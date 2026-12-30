@@ -52,7 +52,7 @@ fn workspace() -> Check {
 fn toolchain() -> Check {
     let pins = wf_bucket::pins::pins(&wf_kit::root::repo_root());
     let wrong: Vec<String> = pins.iter().filter(|p| !p.ok()).map(|p| format!("{} {} (pinned {})", p.tool, if p.actual.is_empty() { "missing" } else { &p.actual }, p.pinned)).collect();
-    if wrong.is_empty() { pass("toolchain", format!("{} pinned tools match", pins.len())) } else { fail("toolchain", wrong.join(", "), "install the versions mise.toml pins: Nx hashes them, so other versions never share a cache entry") }
+    if wrong.is_empty() { pass("toolchain", format!("{} pinned tools match", pins.len())) } else { fail("toolchain", wrong.join(", "), "install the versions mise.toml pins: the build engine hashes them, so other versions never share a cache entry") }
 }
 
 fn environment(env: &[&str]) -> Check {
@@ -80,7 +80,7 @@ fn build_cache() -> Check {
         Ok(None) => return pass("build-cache", "no store declared (every entry of the store list is disabled): the run has no shared cache"),
         Err(error) => return unresolved(error),
     };
-    let Some(stores) = reachable(stores) else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
+    let Some(stores) = stores.signed_in() else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
     let cache = Cache::open(stores.clone(), Budget::committed().clone(), Writes::Allowed);
     let name = format!("preflight-{}", var("GITHUB_RUN_ID").unwrap_or_else(|| "local".into()));
     let Ok(key) = cache.key(Kind::Probe, &name) else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
@@ -103,14 +103,6 @@ fn build_cache() -> Check {
     warn(fail("build-cache", format!("{} of {} stores answered ({}); unavailable: {}", answered.len(), answered.len() + unavailable.len(), answered.join(", "), unavailable.join("; ")), "the named store's credential is expired, revoked or over its provider's cap; the run uses the others"))
 }
 
-/// The stores a probe can reach: an `azure://` entry is signed with the `az` CLI, which only the jobs that log in have, so the plan job leaves it out
-/// (the shards that use it sign in first). `None` when nothing is left.
-fn reachable(stores: Stores) -> Option<Stores> {
-    let signed_in = std::process::Command::new("az").args(["account", "get-access-token", "--resource", "https://storage.azure.com/", "--only-show-errors"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success());
-    let stores = if signed_in { stores } else { stores.without("azure://") };
-    (!stores.is_empty()).then_some(stores)
-}
-
 fn unresolved(error: ConfigError) -> Check {
     match error {
         ConfigError::Missing(keys) => fail("build-cache", format!("{} in the environment or the vault", ConfigError::Missing(keys)), "wf secret get BUILD_CACHE_READ_STORES BUILD_CACHE_WRITE_STORES (or the legacy BUILD_CACHE_*_PAR_URL); mint a new link if it expired"),
@@ -125,7 +117,7 @@ fn read_only_build_cache(why: &str) -> Check {
         Ok(None) => return pass("build-cache", "no store declared (every entry of the store list is disabled): the run has no shared cache"),
         Err(error) => return unresolved(error),
     };
-    let Some(stores) = reachable(stores) else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
+    let Some(stores) = stores.signed_in() else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
     let cache = Cache::open(stores.clone(), Budget::committed().clone(), Writes::ReadOnly(why.to_string()));
     let Ok(key) = cache.key(Kind::Probe, "preflight-read") else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
     let (mut answered, mut unavailable) = (0, Vec::new());

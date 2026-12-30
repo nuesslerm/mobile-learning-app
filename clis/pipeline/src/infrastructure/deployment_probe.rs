@@ -34,8 +34,8 @@ pub(crate) fn prepare(args: &[String]) -> Option<i32> {
 
 fn compile(root: &Path, name: &str, manifest: &str) -> Result<PathBuf, String> {
     let path = executable(name).ok_or("invalid probe crate name")?;
-    if std::env::var_os("RUSTC_WRAPPER").as_deref().and_then(|wrapper| Path::new(wrapper).file_name()).is_none_or(|wrapper| wrapper != "sccache") {
-        return Err("the test is compiled through sccache only: run wf test deployed".to_string());
+    if std::env::var_os("RUSTC_WRAPPER").as_deref().and_then(|wrapper| Path::new(wrapper).file_name()).is_none_or(|wrapper| wrapper != wf_bucket::cache::COMPILER_WRAPPER) {
+        return Err("the test is compiled through the compiler cache only: run wf test deployed".to_string());
     }
     let mut cargo = Command::new("cargo");
     cargo.current_dir(root).args(["test", "--locked", "-p", name, "--test", SUITE, "--no-run", "--manifest-path", manifest, "--message-format=json"]);

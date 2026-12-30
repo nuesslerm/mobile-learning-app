@@ -215,7 +215,7 @@ fn needs_warm(unit: &Unit, warm: &Warm, key: &str) -> bool {
     unit.platform == "android" && (warm.at.as_deref() != Some(key) || (!warm.ok && !unit.is_native_learner()))
 }
 
-/// `WF_E2E_STATE`: the file a stage keeps the warm state in, so each test's own `wf test run` (one per Nx task) starts
+/// `WF_E2E_STATE`: the file a stage keeps the warm state in, so each test's own `wf test run` (one per target) starts
 /// from the app the last one left instead of starting it cold again.
 fn load_warm() -> Warm {
     let state = std::env::var("WF_E2E_STATE").ok().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok());

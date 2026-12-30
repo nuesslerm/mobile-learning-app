@@ -71,7 +71,7 @@ mod tests {
     fn task(run: &str, name: &str, started_ms: i64, shard: &str) -> CiTask {
         CiTask {
             run_id: run.into(), area: String::new(), task: name.into(), hash: "h".into(), sha: "abc".into(), ts: 100_000, job: "rust-flow".into(), outcome: "ran".into(), ms: 5, passed: 1, started_ms: Some(started_ms),
-            ended_ms: Some(started_ms + 5), cpu_s: Some(3.5), workflow: None, gh_job: None, cache_stage: None, attempt: None, restored_key: None, dir_has_hash: None, db_has_hash: None, miss_reason: None, miss_detail: None,
+            ended_ms: Some(started_ms + 5), cpu_s: Some(3.5), workflow: None, gh_job: None, attempt: None, 
             cores_used: None, concurrent: None, cpu_avg: None, mem_peak_mb: None, shard: Some(shard.into()),
         }
     }

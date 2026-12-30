@@ -77,7 +77,7 @@ pub fn node_path() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join("node")).find(|candidate| candidate.is_file())
 }
 
-/// `node -e <script>` for a helper whose stdout a test parses: Nx runs tasks with FORCE_COLOR set, and node then colours a
+/// `node -e <script>` for a helper whose stdout a test parses: target runs tasks with FORCE_COLOR set, and node then colours a
 /// logged number.
 pub fn node_script(script: &str) -> Command {
     let mut command = Command::new(node_path().expect("node on PATH"));
@@ -108,7 +108,7 @@ fn isolate(command: &mut Command) {
         if ["GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"].contains(&&*name) {
             command.env_remove(&key);
         }
-        // the outer `wf test run` hands its Nx the build-cache shim: a fixture's own Nx must not replay from the real bucket
+        // the outer `wf test run` hands its the build engine the build-cache shim: a fixture's own the build engine must not replay from the real bucket
         if ["BWS_", "AWS_", "CLOUDSDK_", "NX_SELF_HOSTED_"].iter().any(|p| name.starts_with(p)) || ["GH_TOKEN", "GITHUB_TOKEN"].contains(&&*name) || registered.iter().any(|r| *r == name) {
             command.env_remove(&key);
         }
@@ -118,7 +118,7 @@ fn isolate(command: &mut Command) {
     for channel in ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"] {
         command.env_remove(channel);
     }
-    // a `--fresh` outer Nx hands its tasks NX_SKIP_NX_CACHE=true: a fixture's own Nx would never replay under it
+    // a `--fresh` run hands this to its targets, and a fixture's own run would never replay under it
     for skip in ["NX_SKIP_NX_CACHE", "NX_DISABLE_NX_CACHE"] {
         command.env_remove(skip);
     }
@@ -127,9 +127,7 @@ fn isolate(command: &mut Command) {
     // CI's e2e job exports a speed; only a test that sets one runs faster than a user
     command.env_remove("WF_TEST_SPEED");
     // Fixture stores are selected by the test, independently of the outer job's cache configuration.
-    for key in ["WF_BLOB_CACHE", "WF_NX_AZURE_ACCOUNT"] {
-        command.env_remove(key);
-    }
+    command.env_remove("WF_BLOB_CACHE");
     command.env("WF_CACHE_DEFAULT", "local");
     // inside a hosted job a fixture's `wf` would write its usage rows into that job's real CI database
     command.env("WF_CI_DB", "off");
@@ -324,7 +322,7 @@ mod tests {
 
     #[test]
     fn given_an_outer_fresh_nx_run_when_wf_is_spawned_then_the_nx_skip_switches_are_dropped() {
-        // Given a test process an outer `--fresh` Nx run left NX_SKIP_NX_CACHE=true in
+        // Given a test process an outer `--fresh` target run left NX_SKIP_NX_CACHE=true in
         std::env::set_var("NX_SKIP_NX_CACHE", "true");
         // When a command is isolated
         let mut command = Command::new("true");

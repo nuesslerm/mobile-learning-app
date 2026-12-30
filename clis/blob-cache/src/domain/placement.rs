@@ -46,6 +46,10 @@ pub struct Policy {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Price {
     pub label: String,
+    /// Where the cache lives on this provider: its storage account, when it has one, and its container or bucket.
+    #[serde(default)]
+    pub account: String,
+    pub container: String,
     pub storage_gb_month: f64,
     pub class_a_per_million: f64,
     pub class_b_per_million: f64,
@@ -255,10 +259,10 @@ mod tests {
     use serde_json::json;
 
     const COMMITTED: &str = include_str!("../../data/store-prices.json");
-    const PINNED: [[usize; 3]; 8] = [[1, 0, 2], [2, 0, 1], [2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 0, 2], [2, 0, 1], [0, 1, 2]];
+    const PINNED: [[usize; 3]; 8] = [[2, 1, 0], [1, 2, 0], [0, 1, 2], [1, 2, 0], [1, 0, 2], [1, 2, 0], [1, 2, 0], [2, 1, 0]];
 
     fn keys(n: usize) -> impl Iterator<Item = String> {
-        (0..n).map(|i| format!("sccache/g0/{i:016x}"))
+        (0..n).map(|i| format!("compiles/g0/{i:016x}"))
     }
 
     fn firsts(stores: &[(&str, f64)], n: usize) -> Vec<usize> {
@@ -272,7 +276,7 @@ mod tests {
     #[test]
     fn given_the_same_key_and_store_list_when_ordered_on_any_machine_then_the_order_is_the_same() {
         // Given three stores of equal weight, so that every order is as likely as the next
-        let stores = [("s3://mla-sccache@r2", 1.0), ("s3://mla-sccache@b2", 1.0), ("azure://mybuildcache2026/sccache-cache", 1.0)];
+        let stores = [("s3://builds@r2", 1.0), ("s3://builds@b2", 1.0), ("azure://mybuildcache2026/builds", 1.0)];
 
         // When eight keys are ordered, twice
         let orders: Vec<Vec<usize>> = keys(8).map(|key| order(&key, &stores)).collect();

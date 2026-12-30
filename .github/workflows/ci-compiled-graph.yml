@@ -75,11 +75,11 @@ jobs:
           manager: cargo
           mode: restore
       - name: Configure shared build cache
-        uses: ./.github/actions/configure-nx-cache
+        uses: ./.github/actions/configure-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+          identity: ${{ vars.CACHE_IDENTITY }}
       - name: pnpm install, joined
         run: |
           source libraries/waits/sh/wait.sh
@@ -150,11 +150,11 @@ jobs:
         with:
           job: tests-${{ strategy.job-index }}
       - name: Configure shared build cache
-        uses: ./.github/actions/configure-nx-cache
+        uses: ./.github/actions/configure-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+          identity: ${{ vars.CACHE_IDENTITY }}
       - uses: ./.github/actions/install-test-deps
         with:
           tools: ${{ toJSON(matrix.tools) }}
@@ -188,11 +188,11 @@ jobs:
           job: web-export
           await-clis: 'true'
       - name: Configure shared build cache
-        uses: ./.github/actions/configure-nx-cache
+        uses: ./.github/actions/configure-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+          identity: ${{ vars.CACHE_IDENTITY }}
       - name: The urls the backends will have
         run: >-
           jq -n --arg bearer e2e-loopback-bearer
@@ -255,11 +255,11 @@ jobs:
           job: eas-android
           await-clis: 'true'
       - name: Configure shared build cache
-        uses: ./.github/actions/configure-nx-cache
+        uses: ./.github/actions/configure-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+          identity: ${{ vars.CACHE_IDENTITY }}
       - uses: ./.github/actions/await-artifact
         with:
           name: test-plan

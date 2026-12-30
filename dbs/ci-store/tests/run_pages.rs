@@ -43,7 +43,7 @@ fn step(run: &str, job: &str, no: i64, name: &str, from: i64, to: i64) -> CiStep
 
 fn task(run: &str, job: &str, name: &str, from: i64, to: i64, outcome: &str, passed: i64) -> CiTask {
     row(
-        json!({"area": "", "sha": "s", "ts": START, "job": "flow", "cpu_s": null, "workflow": null, "gh_job": null, "cache_stage": null, "attempt": null, "restored_key": null, "dir_has_hash": null, "db_has_hash": null, "miss_reason": null, "miss_detail": null, "cores_used": null, "concurrent": null, "cpu_avg": null, "mem_peak_mb": null}),
+        json!({"area": "", "sha": "s", "ts": START, "job": "flow", "cpu_s": null, "workflow": null, "gh_job": null, "attempt": null, "cores_used": null, "concurrent": null, "cpu_avg": null, "mem_peak_mb": null}),
         json!({"run_id": run, "task": name, "hash": format!("hash of {name}"), "outcome": outcome, "ms": (to - from) * 1000, "passed": passed, "started_ms": (START + from) * 1000, "ended_ms": (START + to) * 1000, "shard": job}),
     )
 }
@@ -79,8 +79,6 @@ fn run_of(run: &str, chain: &str) -> CiRun {
         critical_path_job: Some(chain.into()),
         critical_path_s: None,
         parallel_efficiency: None,
-        baseline_run_id: None,
-        suggestion: None,
     }
 }
 
@@ -128,7 +126,7 @@ async fn planned_run(store: &dyn CiStore, run: &str) {
     };
     store.record_samples(&[sample(110, 5.0), sample(200, 95.0)]).await.unwrap();
     let request = |ts: i64, scope: &str, name: &str, value: f64| CiMetric { run_id: run.into(), ts, metric: "ci.cache.requests".into(), scope: scope.into(), name: name.into(), value };
-    store.record_metrics(&[request(1, "nx", "hit", 3.0), request(2, "nx", "hit", 1.0), request(1, "nx", "miss", 2.0), request(1, "nx", "skipped", 1.0)]).await.unwrap();
+    store.record_metrics(&[request(1, "targets", "hit", 3.0), request(2, "targets", "hit", 1.0), request(1, "targets", "miss", 2.0), request(1, "targets", "skipped", 1.0)]).await.unwrap();
     let plan = CiPlan { run_id: run.into(), sha: "s".into(), ts: START, work_s: 210, at_once: 40, unmeasured_s: 30, cache_off: None };
     let targets = vec![
         planned(run, "e2e-a:e2e-browser", Some(browser), "run"),

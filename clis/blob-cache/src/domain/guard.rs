@@ -58,7 +58,7 @@ fn same_version(found: &Option<String>, pinned: &Option<String>, tool: &'static 
 }
 
 /// Whether this run may write to the shared cache: a first write is kept for days, so only a clean checkout of a commit on the
-/// trunk, running the pinned node and pnpm (both are in every Nx hash), may seed it. The first refusal is the one reported.
+/// trunk, running the pinned node and pnpm (both are in every target hash), may seed it. The first refusal is the one reported.
 pub fn write_allowed(facts: &WriteFacts) -> Result<(), Refusal> {
     if !facts.changed.is_empty() {
         return Err(Refusal::Dirty { files: facts.changed.clone() });

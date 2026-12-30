@@ -1,7 +1,7 @@
 //! The rows one CI job writes about the targets it runs (`CI_UNIT`): a row when a target starts and its span when it ends, so a long step shows
 //! which target it is in. The rows go to the job-local database; the report job's merge sends them to the shared database, and no job holds a
 //! database credential.
-use crate::infrastructure::nx_ledger::TaskRun;
+use crate::infrastructure::target_ledger::TaskRun;
 use std::collections::{BTreeMap, BTreeSet};
 use wf_bucket::ci_db::{self, UnitSpan};
 use wf_bucket::ci_metrics::Gauges;

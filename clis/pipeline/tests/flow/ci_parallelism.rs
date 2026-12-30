@@ -1,4 +1,4 @@
-//! The parallelism telemetry through the built binary: `wf ci resources` (runner samples and Nx task intervals), the run profile and the steps `wf ci timings`
+//! The parallelism telemetry through the built binary: `wf ci resources` (runner samples and target intervals), the run profile and the steps `wf ci timings`
 //! keeps, and `wf ci concurrency`, against a loopback fake of the Actions API and job-local databases merged into a sealed file.
 use crate::ci_timings::{job, line, served, step, wf, wf_in};
 use crate::support::otlp::gauges;

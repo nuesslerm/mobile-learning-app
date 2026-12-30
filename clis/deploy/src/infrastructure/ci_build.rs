@@ -118,7 +118,7 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
     for (image, hash) in &b.images {
         let spec = pipeline::image_hash::IMAGES.iter().find(|i| i.name == image).ok_or_else(|| format!("{image} has no build spec"))?;
         let reference = format!("docker.io/{NAMESPACE}/{image}");
-        let existing = format!("{reference}:nx-{hash}");
+        let existing = format!("{reference}:inputs-{hash}");
         let reused = b.output == Output::Registry && !b.fresh && docker.run(&strings(&["buildx", "imagetools", "inspect", &existing]), None)? == 0;
         let tagged = format!("{reference}:{}", b.tag);
         if reused {

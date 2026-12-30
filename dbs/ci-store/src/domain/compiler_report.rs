@@ -92,7 +92,7 @@ mod tests {
     fn given_the_readings_of_two_runs_when_pointed_then_each_run_is_one_point_newest_first_with_the_stacks_summed() {
         let mut rows = build("1", 10, 484.0);
         rows.extend(build("2", 20, 619.0));
-        rows.push(CiMetric { run_id: "2".into(), ts: 20, metric: "ci.nx.tasks".into(), scope: "x".into(), name: "hit".into(), value: 1.0 });
+        rows.push(CiMetric { run_id: "2".into(), ts: 20, metric: "ci.targets.count".into(), scope: "x".into(), name: "hit".into(), value: 1.0 });
 
         let points = compiler_points(&rows);
 

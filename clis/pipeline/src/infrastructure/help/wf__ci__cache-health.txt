@@ -1,18 +1,16 @@
 Usage: wf ci cache-health [options]
 
 Judge what the cache layers said about themselves in this CI run's job logs (the
-`cache.session.finished` JSON records and historical cache events) and exit 1 when one of
+`cache.session.finished` JSON records and the cache events) and exit 1 when one of
 these happened, so the report job that runs it goes red:
 
   degraded          a layer went cold: the store was unreachable, its link
                     expired, or the run's request or byte budget ran out.
-  rejected-write    a write the run needed was refused or dropped: the tenancy's
-                    Object Storage is full (StorageQuotaExceeded) or the store
-                    said no. An entry over its per-kind size cap is a deliberate
+  rejected-write    a write the run needed was refused or dropped: the store
+                    is full (StorageQuotaExceeded) or said no. An entry over its per-kind size cap is a deliberate
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  pnpm-save-slow    the pnpm save took longer than 60 seconds.
 
 A disabled shared cache is a note, not a problem. The same verdict is the "Cache
 health" section of `wf ci comment` and the live pull request comment. Reads the

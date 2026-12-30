@@ -1,4 +1,4 @@
-// `node tooling/nx/cargo-lock-slice.ts <Cargo.lock> <crate>...`, an Nx runtime input: the hash of the lock entries the crates'
+// `node tooling/build-engine/cargo-lock-slice.ts <Cargo.lock> <crate>...`, an Nx runtime input: the hash of the lock entries the crates'
 // closure reaches (as `wf ship` keys images), or of the whole file when it does not parse or lacks a crate.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';

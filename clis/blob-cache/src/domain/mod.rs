@@ -5,7 +5,6 @@ mod breaker;
 mod budget;
 mod guard;
 mod kind;
-pub mod pnpm;
 mod stats;
 
 pub use breaker::{Breaker, Degraded};
@@ -16,4 +15,3 @@ pub use stats::{Failure, Seeded, Stats, StoreSplit, Timing};
 pub mod admin;
 pub mod placement;
 pub mod ports;
-pub mod storage_policy;
