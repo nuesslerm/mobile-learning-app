@@ -84,14 +84,14 @@ fn read_all(dir: &Path) -> BTreeMap<String, String> {
 
 /// Re-exports one package's bindings from its Rust types into `scratch` (ts-rs writes them while its export tests run).
 fn export_bindings(root: &Path, package: &str, scratch: &Path, env: &[(&str, String)]) -> Result<(), String> {
-    let out = waits::output(std::process::Command::new("cargo")
-        .args(["test", "--quiet", "--manifest-path", "dbs/Cargo.toml", "-p", package, "export_bindings"])
+    let out = waits::output(toolchain::compiler::test(Path::new("dbs/Cargo.toml"))
+        .args(["--quiet", "-p", package, "export_bindings"])
         .env("TS_RS_EXPORT_DIR", scratch)
         .envs(env.iter().map(|(key, value)| (*key, value)))
         .current_dir(root)
         .stdin(std::process::Stdio::null()), std::time::Duration::from_secs(600))
-        .map_err(|e| format!("cargo test: {e}"))?;
-    if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("cargo test failed").to_string()) }
+        .map_err(|e| format!("cannot export the bindings of {package}: {e}"))?;
+    if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("the export failed").to_string()) }
 }
 
 fn bindings_drift(root: &Path, package: &str, write: bool, env: &[(&str, String)], findings: &mut Vec<String>) {

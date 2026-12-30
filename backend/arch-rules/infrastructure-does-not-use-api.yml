@@ -40,6 +40,7 @@ files:
   - "**/clis/serve-lifecycle/src/infrastructure/**/*.rs"
   - "**/clis/t3-serve/http/src/infrastructure/**/*.rs"
   - "**/clis/t3-serve/src/infrastructure/**/*.rs"
+  - "**/clis/toolchain/src/infrastructure/**/*.rs"
   - "**/clis/wf-bench/src/infrastructure/**/*.rs"
   - "**/clis/wf-bucket/src/infrastructure/**/*.rs"
   - "**/clis/wf-harness/src/infrastructure/**/*.rs"

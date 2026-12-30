@@ -15,7 +15,7 @@ SKIP_SECRETS_SYNC="${SKIP_SECRETS_SYNC:-false}"
 # Which `wf secret` backend resolves prod secrets on the VM. Defaults to
 # bitwarden (Bitwarden Secrets Manager, via the `bws` CLI + BWS_ACCESS_TOKEN /
 # BWS_PROJECT_ID in the VM env). bitwarden is currently the only production backend.
-SECRETS_BACKEND="${SECRETS_BACKEND:-bitwarden}"
+SECRETS_BACKEND="${SECRETS_BACKEND:-vault}"
 
 if [[ -z "${VM_HOST:-}" ]]; then
   cat >&2 <<'MSG'

@@ -158,6 +158,96 @@
         "clis/pipeline/src/infrastructure/ci_step_names.rs",
         "clis/pipeline-architecture/src/infrastructure/build_cache.rs"
       ]
+    },
+    "package manager": {
+      "words": [
+        "\"pnpm\"",
+        "'pnpm'",
+        "\"npx\"",
+        "'npx'",
+        "\"yarn\"",
+        "'yarn'",
+        "pnpm-lock",
+        "pnpm-workspace"
+      ],
+      "adapters": [
+        "clis/toolchain/",
+        "tooling/build-engine/",
+        "frontend/mla-tamagui/scripts/packages.mts",
+        "tooling/mimic-drivers/src/adapters/lock.ts",
+        "tooling/mimic-drivers/src/adapters/orca/orcad.ts",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs",
+        "libraries/hook-runtime/src/guards/"
+      ]
+    },
+    "compiler": {
+      "words": [
+        "\"cargo\"",
+        "'cargo'",
+        "\"rustc\"",
+        "'rustc'",
+        "\"rustup\""
+      ],
+      "adapters": [
+        "clis/toolchain/",
+        "clis/wf-lazy/",
+        "tooling/real-backends/run_leg.py",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs",
+        "clis/lib/"
+      ]
+    },
+    "test runner": {
+      "words": [
+        "vitest",
+        "Vitest",
+        "VITEST",
+        "\"jest\"",
+        "'jest'",
+        "nextest"
+      ],
+      "adapters": [
+        "clis/toolchain/",
+        "tooling/build-engine/",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs",
+        "clis/pipeline-architecture/src/infrastructure/waits.rs",
+        "clis/pipeline/src/infrastructure/ci_tests.rs",
+        "libraries/hook-runtime/src/guards/",
+        "**/vitest*.ts",
+        "frontend/libraries/flow-test-harness/"
+      ]
+    },
+    "secret store": {
+      "words": [
+        "bitwarden",
+        "Bitwarden",
+        "\"bws\"",
+        "BWS",
+        "bws secret"
+      ],
+      "adapters": [
+        "clis/secrets/src/infrastructure/secrets/",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs"
+      ]
+    },
+    "device driver": {
+      "words": [
+        "\"appium\"",
+        "\"adb\"",
+        "\"idb\"",
+        "\"simctl\"",
+        "uiautomator"
+      ],
+      "adapters": [
+        "clis/harness-android/",
+        "clis/wf-harness/ios_simulator.py",
+        "clis/wf-harness/src/infrastructure/ios.rs",
+        "clis/wf-harness/src/infrastructure/ios/",
+        "clis/wf-bench/src/drivers/",
+        "clis/fuzzer/__main__.py",
+        "clis/fuzzer/infrastructure/driver.py",
+        "clis/device-api/src/domain/verbs.rs"
+      ]
     }
   }
 }

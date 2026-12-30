@@ -172,26 +172,24 @@ struct Android {
 }
 
 impl Android {
-    fn adb(&self, args: &[&str]) -> Res<String> {
-        let mut full = vec!["-s", self.serial.as_str()];
-        full.extend_from_slice(args);
-        sh("adb", &full)
+    fn shell(&self, words: &[&str]) -> Res<String> {
+        wf_harness::android::shell(&self.serial, words)
     }
 }
 
 impl Target for Android {
     fn open(&self, route: &str) -> Res<()> {
-        self.adb(&["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &format!("{}{route}", self.url)]).map(|_| ())
+        self.shell(&["am", "start", "-a", "android.intent.action.VIEW", "-d", &format!("{}{route}", self.url)]).map(|_| ())
     }
     fn swipe(&self, up: bool, ms: u64) -> Res<()> {
         let (from, to) = if up { ("1400", "500") } else { ("500", "1400") };
-        self.adb(&["shell", "input", "swipe", "540", from, "540", to, &ms.to_string()]).map(|_| ())
+        self.shell(&["input", "swipe", "540", from, "540", to, &ms.to_string()]).map(|_| ())
     }
     fn begin_frames(&mut self, _seconds: u64) -> Res<()> {
-        self.adb(&["shell", "dumpsys", "gfxinfo", &self.package, "reset"]).map(|_| ())
+        self.shell(&["dumpsys", "gfxinfo", &self.package, "reset"]).map(|_| ())
     }
     fn end_frames(&mut self, _dir: &Path) -> Res<Vec<(&'static str, &'static str, f64)>> {
-        let g = parse_gfxinfo(&self.adb(&["shell", "dumpsys", "gfxinfo", &self.package])?)?;
+        let g = parse_gfxinfo(&self.shell(&["dumpsys", "gfxinfo", &self.package])?)?;
         Ok(vec![
             ("frames", "frames", g.total),
             ("jankyFrames", "frames", g.janky),
@@ -202,7 +200,7 @@ impl Target for Android {
         ])
     }
     fn memory_bytes(&self) -> Res<f64> {
-        Ok(parse_meminfo_pss_kb(&self.adb(&["shell", "dumpsys", "meminfo", &self.package])?)? * 1024.0)
+        Ok(parse_meminfo_pss_kb(&self.shell(&["dumpsys", "meminfo", &self.package])?)? * 1024.0)
     }
 }
 

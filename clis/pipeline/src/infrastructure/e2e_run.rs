@@ -140,8 +140,8 @@ fn run_on_harness(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
         ("ios", Some(s)) => Some(s.to_string()),
         ("ios", None) => return ("error", "select an iOS simulator with --device <UDID>".into(), 0),
         ("android", Some(s)) if std::env::var("WF_TEST_NO_ADB").is_ok() => Some(s.to_string()),
-        ("android", Some(s)) => match device_run::connect_serial(s) {
-            Ok(s) => Some(s),
+        ("android", Some(s)) => match wf_harness::android::connect(s) {
+            Ok(()) => Some(s.to_string()),
             Err(e) => return ("error", e, 0),
         },
         _ => None,

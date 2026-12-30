@@ -436,7 +436,8 @@ impl Platform for Ios {
     }
 }
 
-pub(crate) fn appium_simulator(id: &str, driver: Option<&str>) -> Result<Option<impl Device>, String> {
+/// The simulator through the driver that keeps a session, or none when the other driver is chosen: `screen_tree` and `screen_image` read it then.
+pub(crate) fn live_simulator(id: &str, driver: Option<&str>) -> Result<Option<impl Device>, String> {
     Ok(match Driver::selected(driver)? {
         Driver::Appium => Some(Simulator::new(id.into(), Driver::Appium)),
         Driver::Idb => None,
@@ -560,4 +561,25 @@ pub fn run(args: &[String]) -> Option<i32> {
         "tap-button" => Some(tap_button(driver, &rest)),
         _ => Some(cli::run(&ios, verb, &rest)),
     }
+}
+
+fn idb(device: &str, args: &[&str]) -> Result<Vec<u8>, String> {
+    let output = waits::output(Command::new("idb")
+        .args(args)
+        .args(["--udid", device]), std::time::Duration::from_secs(600))
+        .map_err(|err| format!("cannot run idb, the local iOS simulator driver: {err}"))?;
+    if !output.status.success() {
+        return Err(format!("idb {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(output.stdout)
+}
+
+/// The accessibility tree of the simulator's screen.
+pub(crate) fn screen_tree(device: &str) -> Result<Value, String> {
+    serde_json::from_slice(&idb(device, &["ui", "describe-all", "--json"])?).map_err(|err| format!("cannot read idb accessibility tree: {err}"))
+}
+
+/// The simulator's screen as a PNG.
+pub(crate) fn screen_image(device: &str) -> Result<Vec<u8>, String> {
+    idb(device, &["screenshot", "-"])
 }

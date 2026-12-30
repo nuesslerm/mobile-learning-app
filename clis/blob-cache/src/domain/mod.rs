@@ -9,7 +9,7 @@ mod stats;
 
 pub use breaker::{Breaker, Degraded};
 pub use budget::{Budget, Meter};
-pub use guard::{write_allowed, Pins, Refusal, WriteFacts};
+pub use guard::{write_allowed, Refusal, Tool, WriteFacts};
 pub use kind::{BadName, Generation, Key, Kind};
 pub use stats::{Failure, Seeded, Stats, StoreSplit, Timing};
 pub mod admin;

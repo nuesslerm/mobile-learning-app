@@ -38,12 +38,15 @@ pub(super) fn run(profile: &str, args: &[String]) -> Option<i32> {
     let executable = std::env::current_exe().ok()?;
     let sibling = executable.with_file_name("wf");
     let wf = if sibling.is_file() { sibling } else { PathBuf::from("wf") };
+    let archiver = toolchain::packages::published("@electron/asar@4.3.4");
+    let archiver: Vec<_> = std::iter::once(archiver.get_program()).chain(archiver.get_args()).map(|word| word.to_string_lossy()).collect();
     let error = crate::child_env::command("python3")
         .args(["-c", include_str!("launcher.py")])
         .arg(wf)
         .arg(executable)
         .args([profile, patch, offscreen_errors, bridge])
         .env("WF_MIMIC_PF_LEASE_SOURCE", PF_LEASE_SOURCE)
+        .env("WF_MIMIC_ARCHIVER", serde_json::json!(archiver).to_string())
         .args(args)
         .exec();
     finish("mimic-conductor/1", Err(fail(error.to_string(), "install Python 3.11 or later")))

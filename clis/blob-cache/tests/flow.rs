@@ -10,7 +10,7 @@ mod s3_fake;
 mod stores;
 
 use blob_cache::infrastructure::{DirStore, OciParStore};
-use blob_cache::domain::{write_allowed, Budget, Degraded, Generation, Key, Kind, Pins, Refusal, WriteFacts};
+use blob_cache::domain::{write_allowed, Budget, Degraded, Generation, Key, Kind, Refusal, Tool, WriteFacts};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use blob_cache::{Cache, Put, Skip, Writes};
 use cli_http::Via;
@@ -327,8 +327,8 @@ fn given_a_run_that_spent_its_request_budget_when_its_writes_are_verified_then_n
 #[test]
 fn given_the_facts_of_a_checkout_when_writing_is_decided_then_only_a_clean_trunk_commit_on_the_pinned_tools_may_write() {
     // Given a clean checkout of a commit on origin/dev, on the pinned node and pnpm
-    let pins = Pins { node: Some("22.22.0".into()), pnpm: Some("11.5.2".into()) };
-    let clean = WriteFacts { changed: vec![], head_on_origin_dev: Some(true), node: Some("v22.22.0".into()), pnpm: Some("11.5.2".into()), pins };
+    let tool = |name: &str, found: &str, pinned: &str| Tool { name: name.into(), found: Some(found.into()), pinned: Some(pinned.into()) };
+    let clean = WriteFacts { changed: vec![], head_on_origin_dev: Some(true), tools: vec![tool("node", "v22.22.0", "22.22.0"), tool("pnpm", "11.5.2", "11.5.2")] };
     let with = |change: &dyn Fn(&mut WriteFacts)| {
         let mut facts = clean.clone();
         change(&mut facts);
@@ -341,9 +341,9 @@ fn given_the_facts_of_a_checkout_when_writing_is_decided_then_only_a_clean_trunk
     assert_eq!((dirty.reason(), dirty.to_string()), ("dirty", "dirty: the work tree has changes: ?? scratch.txt".to_string()));
     assert_eq!(with(&|f| f.head_on_origin_dev = Some(false)), Err(Refusal::OffDev));
     assert_eq!(with(&|f| f.head_on_origin_dev = None), Err(Refusal::OffDev));
-    assert_eq!(with(&|f| f.node = Some("24.13.1".into())).unwrap_err().to_string(), "tools-unpinned: node 24.13.1 is not the pinned 22.22.0");
-    assert_eq!(with(&|f| f.pnpm = None).unwrap_err().to_string(), "tools-unpinned: pnpm is not installed");
-    assert_eq!(with(&|f| f.pins.node = None).unwrap_err().to_string(), "tools-unpinned: mise.toml pins no node");
+    assert_eq!(with(&|f| f.tools[0].found = Some("24.13.1".into())).unwrap_err().to_string(), "tools-unpinned: node 24.13.1 is not the pinned 22.22.0");
+    assert_eq!(with(&|f| f.tools[1].found = None).unwrap_err().to_string(), "tools-unpinned: pnpm is not installed");
+    assert_eq!(with(&|f| f.tools[0].pinned = None).unwrap_err().to_string(), "tools-unpinned: mise.toml pins no node");
     assert_eq!(with(&|f| { f.changed = vec!["M a".into()]; f.head_on_origin_dev = Some(false) }).unwrap_err().reason(), "dirty");
 }
 

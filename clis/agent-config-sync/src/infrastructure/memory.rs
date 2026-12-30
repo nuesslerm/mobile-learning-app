@@ -108,7 +108,7 @@ fn seal(cipher: &XChaCha20Poly1305, notes: &Notes) -> Result<Vec<u8>> {
 
 fn sync(root: &Path, save: bool, warning: &mut String) -> Result<usize> {
     sync_with_key(root, save, warning, || {
-        secrets::secret_from(KEY, "bitwarden")
+        secrets::from_vault(KEY)
     })
 }
 
@@ -147,10 +147,10 @@ fn sync_with_key(
     let key = match key() {
         Ok(Some(key)) => key,
         _ if !save => {
-            warning.push_str("Basic Memory restore skipped: BASIC_MEMORY_ENCRYPTION_KEY unavailable from Bitwarden\n");
+            warning.push_str("Basic Memory restore skipped: BASIC_MEMORY_ENCRYPTION_KEY unavailable from the vault\n");
             return Ok(0);
         }
-        _ => return Err("Basic Memory requires BASIC_MEMORY_ENCRYPTION_KEY from Bitwarden".into()),
+        _ => return Err("Basic Memory requires BASIC_MEMORY_ENCRYPTION_KEY from the vault".into()),
     };
     let cipher = XChaCha20Poly1305::new_from_slice(&hex::decode(key.trim())?)
         .map_err(|_| "expected a 32-byte Basic Memory key")?;

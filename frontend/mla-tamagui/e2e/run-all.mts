@@ -23,6 +23,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { script } from '../scripts/packages.mts';
 import { withServedApp } from './lib/servedApp.mts';
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -172,8 +173,7 @@ async function startBackendIfNeeded() {
   }
   console.log('› starting the leetcode backend');
   const child = spawn(
-    'pnpm',
-    ['--filter', '@app/leetcode-backend', 'run', 'dev'],
+    ...script('dev', '@app/leetcode-backend'),
     {
       cwd: REPO_ROOT,
       env: { ...process.env, ...BACKEND_ENV },
@@ -242,7 +242,7 @@ if (existsSync(join(APP_DIR, 'dist'))) {
   console.log('› dist/ already present, reusing the existing web export');
 } else {
   console.log('› exporting web bundle');
-  if (!run('pnpm', ['run', 'export:web'])) {
+  if (!run(...script('export:web'))) {
     console.error('FAIL: the web export did not build');
     process.exit(1);
   }

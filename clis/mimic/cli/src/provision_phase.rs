@@ -74,7 +74,7 @@ fn toolchain_ok(tool: &str, want: &str) -> Result<(), String> {
         "node" => ("node", &["--version"]),
         "python" => ("python3", &["--version"]),
         "go" => ("go", &["version"]),
-        _ => ("rustc", &["--version"]),
+        _ => (toolchain::compiler::PROGRAM, &["--version"]),
     };
     if want == "stable" {
         return Ok(());
@@ -252,8 +252,8 @@ pub fn phase(p: &Parsed, set: &SetRef, cfg: &Config, action: &str, mode: Mode) -
         }
         if drivers {
             let started = Instant::now();
-            let mut cmd = Command::new("pnpm");
-            cmd.args(["install", "--frozen-lockfile", "--filter", "mimic-drivers..."]).current_dir(&vars[0].1);
+            let mut cmd = toolchain::packages::install(Path::new(&vars[0].1));
+            cmd.args(["--filter", "mimic-drivers..."]);
             run(cmd, &ChildEnv::base(), Duration::from_secs(DRIVERS_MINUTES * 60), "the install of the mimic drivers").map_err(|e| failed(&out, "drivers", &e))?;
             ran.push(json!({"name": "drivers", "seconds": started.elapsed().as_secs()}));
         }

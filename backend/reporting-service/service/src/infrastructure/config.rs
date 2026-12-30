@@ -110,5 +110,5 @@ impl Config {
 }
 
 fn find_repo_root(start: &std::path::Path) -> PathBuf {
-    start.ancestors().find(|dir| dir.join("pnpm-workspace.yaml").exists()).unwrap_or(start).to_path_buf()
+    start.ancestors().find(|dir| dir.join(".git").exists()).unwrap_or(start).to_path_buf()
 }

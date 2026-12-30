@@ -311,7 +311,7 @@ fn target(dir: &Path, name: &str, t: TargetFile) -> Result<Target, String> {
     let observed = t.driver == "wire";
     for declared in t.env_from_vault.iter().flat_map(|(env, key)| [env, key]).chain(t.script.iter().flat_map(|s| &s.env_pass)) {
         if crate::child_env::never(declared) || !declared.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_') {
-            return Err(format!("[{name}] declares {declared:?}: an UPPER_SNAKE name, and never a BWS_* or GITHUB_* one (no child gets those)"));
+            return Err(format!("[{name}] declares {declared:?}: an UPPER_SNAKE name, and never one that opens the vault or that the CI host sets (no child gets those)"));
         }
     }
     if !t.env_from_vault.is_empty() && name != "reference" {

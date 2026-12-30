@@ -9,7 +9,6 @@ pub mod ci_metrics;
 pub mod eas_maps;
 pub mod help_table;
 pub mod ledger_store;
-pub mod pins;
 pub mod raw_db;
 pub mod run_pages;
 pub mod seal_filter;

@@ -5,7 +5,7 @@
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The device an adb call is for: `ANDROID_SERIAL`, else `WF_ANDROID_SERIAL`.
 fn env_serial() -> Option<String> {
@@ -15,6 +15,22 @@ fn env_serial() -> Option<String> {
 /// The serial a call is for: the one given, else `ANDROID_SERIAL`, else `WF_ANDROID_SERIAL`.
 pub(crate) fn serial_or_env(given: Option<&str>) -> Option<String> {
     given.filter(|s| !s.is_empty()).map(str::to_string).or_else(env_serial)
+}
+
+/// Connects to the device at a network serial (`127.0.0.1:5555`) and waits up to 60 s for it to answer.
+pub fn connect(serial: &str) -> Result<(), String> {
+    let adb = |args: &[&str]| waits::output(Command::new("adb").args(args), Duration::from_secs(60)).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let policy = waits::Backoff { first: Duration::from_secs(3), longest: Duration::from_secs(3), attempts: 21 };
+    waits::retry("the device to answer", policy, || {
+        adb(&["connect", serial]);
+        if adb(&["-s", serial, "get-state"]) == "device" { Ok(()) } else { Err(()) }
+    })
+    .map_err(|_| format!("adb cannot reach the device at {serial}"))
+}
+
+/// What a command prints in the device's shell; a non-zero exit is an error naming it.
+pub fn shell(serial: &str, words: &[&str]) -> Result<String, String> {
+    crate::infrastructure::android_input::adb_text(serial, &[&["shell"], words].concat())
 }
 
 /// `wf android adb <args>`: everything after `adb` goes to adb verbatim, with the device's serial in front when one is set.

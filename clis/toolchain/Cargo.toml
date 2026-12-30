@@ -1,0 +1,22 @@
+[package]
+name = "toolchain"
+version = "0.1.0"
+edition = "2021"
+description = "The package manager, the compiler and the test runner behind one interface, and the versions of them this repository pins"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+serde_json = "1"
+waits = { version = "0.3", registry = "mla" }
+yaml-rust2 = { version = "0.10", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.arch]
+type = "rust-lib"
+noConsumerDeps = true
+io = true

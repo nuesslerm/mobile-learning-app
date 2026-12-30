@@ -34,6 +34,7 @@ path = "src/bin/pipeline.rs"
 test = false
 
 [dependencies]
+toolchain = { path = "../toolchain" }
 waits = { version = "0.3", registry = "mla" }
 pipeline-architecture = { path = "../pipeline-architecture" }
 pipeline-reporting = { path = "../pipeline-reporting" }

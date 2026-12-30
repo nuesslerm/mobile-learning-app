@@ -1007,6 +1007,7 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
+ "toolchain",
  "waits 0.3.1",
  "wf-kit",
  "yaml-rust2",
@@ -1310,6 +1311,15 @@ dependencies = [
  "chunked_transfer",
  "httpdate",
  "log",
+]
+
+[[package]]
+name = "toolchain"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "waits 0.3.1",
+ "yaml-rust2",
 ]
 
 [[package]]

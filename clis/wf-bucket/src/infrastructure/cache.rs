@@ -10,7 +10,7 @@ use wf_kit::args::parse_spec;
 use wf_kit::proc::git_out;
 use blob_cache::stores::{self, ConfigError, BUILD_CACHE};
 use blob_cache::Stores;
-use blob_cache::domain::{self, Budget, Generation, Kind, Pins, Refusal, WriteFacts};
+use blob_cache::domain::{self, Budget, Generation, Kind, Refusal, Tool, WriteFacts};
 use blob_cache::domain::Stats;
 use blob_cache::{placement, Cache, CompileServer, Put, TargetServer, Writes};
 use drivers::Driver;
@@ -135,11 +135,15 @@ fn facts(root: &Path, scope: Scope) -> WriteFacts {
             Some(1) => Some(false),
             _ => None,
         });
-    let tools = crate::infrastructure::pins::run_pins(root);
-    let tool = |name: &str| tools.iter().find(|p| p.tool == name);
-    let pinned = |name: &str| tool(name).map(|p| p.pinned.clone());
-    let found = |name: &str| tool(name).map(|p| p.actual.clone()).filter(|version| !version.is_empty());
-    WriteFacts { changed, head_on_origin_dev: ancestor, node: found("node"), pnpm: found("pnpm"), pins: Pins { node: pinned("node"), pnpm: pinned("pnpm") } }
+    let pins = toolchain::pins::run_pins(root);
+    let tools = toolchain::pins::HASHED
+        .iter()
+        .map(|name| {
+            let pin = pins.iter().find(|pin| pin.tool == *name);
+            Tool { name: name.to_string(), found: pin.map(|pin| pin.actual.clone()).filter(|version| !version.is_empty()), pinned: pin.map(|pin| pin.pinned.clone()) }
+        })
+        .collect();
+    WriteFacts { changed, head_on_origin_dev: ancestor, tools }
 }
 
 /// Whether this run may write to the shared cache: a clean checkout of a commit on `origin/dev` (as the local ref knows it, so no

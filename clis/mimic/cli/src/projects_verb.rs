@@ -122,7 +122,7 @@ fn find_gh(override_path: Option<&str>) -> Result<PathBuf, Fail> {
 
 fn token() -> Result<String, Fail> {
     secrets::load_values(&[TOKEN_KEY]).remove(TOKEN_KEY).flatten().filter(|v| !v.is_empty()).ok_or_else(|| {
-        fail(format!("{TOKEN_KEY} is neither in the environment nor in the vault"), format!("put a classic token with the scopes project and read:org in the vault as {TOKEN_KEY} (scope ci-deploy), then run the step with SECRETS_BACKEND=bitwarden and the vault token"))
+        fail(format!("{TOKEN_KEY} is neither in the environment nor in the vault"), format!("put a classic token with the scopes project and read:org in the vault as {TOKEN_KEY} (scope ci-deploy), then run the step with the vault token"))
     })
 }
 

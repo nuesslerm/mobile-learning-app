@@ -159,9 +159,7 @@ fn ensure_harness_ui() -> Result<(), String> {
     if index.exists() {
         return Ok(());
     }
-    let built = Command::new("pnpm")
-        .args(["--config.verify-deps-before-run=false", "--filter", "@tooling/browser-harness", "run", "build"])
-        .current_dir(&root)
+    let built = toolchain::packages::script_as_installed(&root, "@tooling/browser-harness", "build")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()

@@ -30,6 +30,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { script } from '../scripts/packages.mts';
 import { APP_DIR, fail, withServedApp } from './lib/servedApp.mts';
 
 const OUT_DIR = join(APP_DIR, '.report', 'leetcode');
@@ -267,7 +268,7 @@ async function walkLight(ctx) {
 
 function exportWebWithFixtures() {
   console.log('› exporting web build with EXPO_PUBLIC_LEETCODE_FIXTURES=1');
-  const { status } = spawnSync('pnpm', ['run', 'export:web'], {
+  const { status } = spawnSync(...script('export:web'), {
     cwd: APP_DIR,
     stdio: 'inherit',
     env: { ...process.env, EXPO_PUBLIC_LEETCODE_FIXTURES: '1' },

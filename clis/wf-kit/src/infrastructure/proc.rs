@@ -14,20 +14,27 @@ pub struct Out {
 pub fn capture(program: &str, args: &[String], cwd: Option<&Path>, timeout: Option<Duration>) -> Out {
     let span = match program {
         "gh" => Some(crate::infrastructure::performance::external("gh")), "oci" => Some(crate::infrastructure::performance::external("oci")),
-        "bws" => Some(crate::infrastructure::performance::external("bws")), "curl" => Some(crate::infrastructure::performance::external("curl")),
+        "curl" => Some(crate::infrastructure::performance::external("curl")),
         _ => None,
     };
     let mut cmd = Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(args);
     if let Some(c) = cwd {
         cmd.current_dir(c);
     }
+    let out = finish(cmd, timeout);
+    if let Some(span) = span {
+        span.record("api.outcome", if out.timed_out { "timeout" } else if out.code == 0 { "ok" } else { "error" });
+    }
+    out
+}
+
+/// Runs a command to its end, or to `timeout`, and takes what it printed.
+pub fn finish(mut cmd: Command, timeout: Option<Duration>) -> Out {
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => {
-            if let Some(span) = span.as_ref() { span.record("api.outcome", "error"); }
-            return Out { code: 1, stdout: String::new(), stderr: e.to_string(), timed_out: false };
-        }
+        Err(e) => return Out { code: 1, stdout: String::new(), stderr: e.to_string(), timed_out: false },
     };
     let (mut out_pipe, mut err_pipe) = (child.stdout.take(), child.stderr.take());
     let t_out = std::thread::spawn(move || {
@@ -59,9 +66,6 @@ pub fn capture(program: &str, args: &[String], cwd: Option<&Path>, timeout: Opti
     let stdout = String::from_utf8_lossy(&t_out.join().unwrap_or_default()).into_owned();
     let stderr = String::from_utf8_lossy(&t_err.join().unwrap_or_default()).into_owned();
     let code = status.and_then(|s| s.code()).unwrap_or(1);
-    if let Some(span) = span {
-        span.record("api.outcome", if timed_out { "timeout" } else if code == 0 { "ok" } else { "error" });
-    }
     Out { code, stdout, stderr, timed_out }
 }
 

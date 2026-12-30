@@ -21,6 +21,7 @@ path = "src/bin/wf-bucket.rs"
 test = false
 
 [dependencies]
+toolchain = { path = "../toolchain" }
 waits = { version = "0.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }

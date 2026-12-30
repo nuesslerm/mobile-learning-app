@@ -288,7 +288,7 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
                 s("RCA_PORT", port.to_string()),
                 s("CHAT_AGENT_API_SECRET", secret),
                 s("WF_TAILNET_SOCKS", String::new()),
-                s("SECRETS_BACKEND", "bitwarden".into()),
+                s("SECRETS_BACKEND", secrets::VAULT.into()),
                 s("EXPO_PUBLIC_AGENT_BASE_URL", url),
             ];
             (server, consumer)

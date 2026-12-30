@@ -24,7 +24,7 @@ fn associated_data(group: &str, platform: &str) -> String {
 
 pub fn key() -> Result<[u8; 32], String> {
     crate::infrastructure::ci_db::key().or_else(|original| {
-        let text = secrets::secret_from("CI_DB_KEY", "bitwarden")?.ok_or(original)?;
+        let text = secrets::from_vault("CI_DB_KEY")?.ok_or(original)?;
         crate::infrastructure::ci_db::decode_key(&text)
     })
 }

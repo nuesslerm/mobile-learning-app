@@ -51,7 +51,7 @@ fn workspace() -> Check {
 }
 
 fn toolchain() -> Check {
-    let pins = wf_bucket::pins::pins(&wf_kit::root::repo_root());
+    let pins = toolchain::pins::pins(&wf_kit::root::repo_root());
     let wrong: Vec<String> = pins.iter().filter(|p| !p.ok()).map(|p| format!("{} {} (pinned {})", p.tool, if p.actual.is_empty() { "missing" } else { &p.actual }, p.pinned)).collect();
     if wrong.is_empty() { pass("toolchain", format!("{} pinned tools match", pins.len())) } else { fail("toolchain", wrong.join(", "), "install the versions mise.toml pins: the build engine hashes them, so other versions never share a cache entry") }
 }

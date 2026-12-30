@@ -21,6 +21,7 @@ path = "src/bin/rca.rs"
 test = false
 
 [dependencies]
+toolchain = { path = "../toolchain" }
 tracing = "0.1"
 waits = { version = "0.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }

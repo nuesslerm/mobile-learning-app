@@ -1,3 +1,4 @@
+use crate::infrastructure::ios;
 use harness_core::device::Device;
 use harness_core::golden::{self, Outcome, Tolerance};
 use serde_json::{json, Value};
@@ -54,7 +55,7 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
     } else {
         let device = args.val("device").ok_or("give --device and --expect to capture the simulator")?;
         let expected_id = args.val("expect").ok_or("give --device and --expect to capture the simulator")?;
-        let screenshot = if let Some(driver) = crate::infrastructure::ios::appium_simulator(device, args.val("driver"))? {
+        let screenshot = if let Some(driver) = ios::live_simulator(device, args.val("driver"))? {
             let frame = tempfile::Builder::new().suffix(".png").tempfile().map_err(|error| error.to_string())?;
             let path = frame.path().to_str().ok_or("invalid screenshot path")?;
             let result = (|| {
@@ -65,10 +66,8 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
             driver.shutdown();
             result?
         } else {
-            let tree = serde_json::from_slice(&idb(device, &["ui", "describe-all", "--json"])?)
-                .map_err(|err| format!("cannot read idb accessibility tree: {err}"))?;
-            has_expected(&tree, expected_id)?;
-            idb(device, &["screenshot", "-"])?
+            has_expected(&ios::screen_tree(device)?, expected_id)?;
+            ios::screen_image(device)?
         };
         (screenshot, json!({ "platform": "ios", "expectedTestID": expected_id }))
     };
@@ -169,17 +168,6 @@ fn rect(area: &str, width: usize, height: usize) -> Result<(usize, usize, usize,
         }
     }
     Err(format!("invalid --ignore rectangle '{area}': use left,top,right,bottom in screenshot pixels"))
-}
-
-fn idb(device: &str, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = waits::output(Command::new("idb")
-        .args(args)
-        .args(["--udid", device]), std::time::Duration::from_secs(600))
-        .map_err(|err| format!("cannot run idb, the local iOS simulator driver: {err}"))?;
-    if !output.status.success() {
-        return Err(format!("idb {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
-    }
-    Ok(output.stdout)
 }
 
 #[cfg(test)]

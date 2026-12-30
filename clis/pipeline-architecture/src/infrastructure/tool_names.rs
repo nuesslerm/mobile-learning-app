@@ -9,7 +9,7 @@ use std::time::Duration;
 const TOOLS: &str = "clis/pipeline/data/tools.json";
 const CODE: [&str; 13] = ["*.rs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.py", "*.sh", "*.lua", "*.jsx", "*.bash"];
 /// No code the rule is about: what sets a machine up, what tests drive, and what a generator wrote.
-const LEFT_OUT: [&str; 19] = [".github/", ".agents/", "infra/", "docs/", "references/", "tests/", "test/", "testing/", "__tests__/", "fixtures/", "cassettes/", "goldens/", "examples/", "benches/", "evidence/", "generated/", "migrations/", "node_modules/", "registry/"];
+const LEFT_OUT: [&str; 20] = [".github/", ".agents/", "infra/", "docs/", "references/", "e2e/", "tests/", "test/", "testing/", "__tests__/", "fixtures/", "cassettes/", "goldens/", "examples/", "benches/", "evidence/", "generated/", "migrations/", "node_modules/", "registry/"];
 
 pub struct Report {
     pub json: Value,

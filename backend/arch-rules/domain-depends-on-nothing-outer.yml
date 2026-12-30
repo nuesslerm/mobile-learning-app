@@ -39,6 +39,7 @@ files:
   - "**/clis/rca/src/domain/**/*.rs"
   - "**/clis/t3-serve/contracts/src/domain/**/*.rs"
   - "**/clis/t3-serve/core/src/domain/**/*.rs"
+  - "**/clis/toolchain/src/domain/**/*.rs"
   - "**/clis/wf-bucket/src/domain/**/*.rs"
   - "**/clis/wf-kit/src/domain/**/*.rs"
   - "**/clis/wf-run/src/domain/**/*.rs"

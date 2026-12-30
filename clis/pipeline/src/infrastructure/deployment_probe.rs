@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::json;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -37,27 +37,12 @@ fn compile(root: &Path, name: &str, manifest: &str) -> Result<PathBuf, String> {
     if std::env::var_os("RUSTC_WRAPPER").as_deref().and_then(|wrapper| Path::new(wrapper).file_name()).is_none_or(|wrapper| wrapper != wf_bucket::cache::COMPILER_WRAPPER) {
         return Err("the test is compiled through the compiler cache only: run wf test deployed".to_string());
     }
-    let mut cargo = Command::new("cargo");
-    cargo.current_dir(root).args(["test", "--locked", "-p", name, "--test", SUITE, "--no-run", "--manifest-path", manifest, "--message-format=json"]);
-    let output = waits::output(&mut cargo, Duration::from_secs(600)).map_err(|error| format!("cannot prepare {name}: {error}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let messages = stdout.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok());
-    if !output.status.success() {
-        let diagnostics = messages.filter_map(|message| message["message"]["rendered"].as_str().map(str::to_string)).collect::<Vec<_>>().join("\n");
-        return Err(format!("cargo test --no-run failed for {name}: {}\n{diagnostics}", String::from_utf8_lossy(&output.stderr)));
-    }
-    let candidates: Vec<_> = messages
-        .filter(|message| message["reason"] == "compiler-artifact" && message["target"]["name"] == SUITE && message["profile"]["test"] == true)
-        .filter_map(|message| message["executable"].as_str().map(PathBuf::from))
-        .collect();
-    let [built] = candidates.as_slice() else {
-        return Err(format!("{name}: expected one {SUITE} executable, found {}", candidates.len()));
-    };
+    let built = toolchain::compiler::test_executable(root, Path::new(manifest), name, SUITE)?;
     let destination = root.join(&path);
     let directory = destination.parent().expect("probe artifacts have a directory");
     std::fs::create_dir_all(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     let file = tempfile::NamedTempFile::new_in(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
-    std::fs::copy(root.join(built), file.path()).map_err(|error| format!("{}: {error}", built.display()))?;
+    std::fs::copy(root.join(&built), file.path()).map_err(|error| format!("{}: {error}", built.display()))?;
     file.persist(&destination).map_err(|error| format!("{}: {error}", destination.display()))?;
     Ok(path)
 }

@@ -296,7 +296,9 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
         with_app_config(&ctx.cwd, "mla-tamagui");
         let scripts = ctx.cwd.join("frontend/mla-tamagui/scripts");
         std::fs::create_dir_all(&scripts).unwrap();
-        std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts/publish-eas-update.cts"), scripts.join("publish-eas-update.cts")).unwrap();
+        for file in ["publish-eas-update.cts", "packages.mts"] {
+            std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts").join(file), scripts.join(file)).unwrap();
+        }
         let (missing, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m"], Some("tok"), &[
             ("BUOY_LICENSE_KEY", ""), ("EXPO_PUBLIC_APP_ENV", "staging"), ("EXPO_PUBLIC_BUOY", "on"),
         ]);

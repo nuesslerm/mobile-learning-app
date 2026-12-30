@@ -155,7 +155,7 @@ fn env_ok(what: &str, env: &BTreeMap<String, String>, has_source: bool) -> Resul
         if HIJACK_EXACT.contains(&k.as_str()) || k.starts_with("LD_") || k.starts_with("DYLD_") || k.ends_with("_PROXY") {
             return Err(format!("{what}: env {k} changes how programs are found, loaded or networked: a set cannot set it"));
         }
-        if SECRETISH.iter().any(|s| k.contains(s)) || k.starts_with("BWS_") || k.starts_with("GITHUB_") {
+        if SECRETISH.iter().any(|s| k.contains(s)) || secrets::opens_vault(k) || k.starts_with("GITHUB_") {
             return Err(format!("{what}: env {k} looks like a credential, and a mimic.toml is committed: the reference runs on a throwaway home with no secrets"));
         }
         if v.contains('\n') {

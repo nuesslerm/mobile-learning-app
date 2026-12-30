@@ -163,15 +163,14 @@ impl Server {
         let root = wf_kit::root::repo_root();
         let package = pinned_package(&root)?;
         let project = root.join("frontend/mla-tamagui");
-        let mut child = Command::new("npx")
-            .args(["-y", &package])
+        let mut child = toolchain::packages::published(&package)
             .current_dir(&project)
             .env("BUOY_PROJECT_DIR", &project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| format!("cannot start npx: {error}"))?;
+            .map_err(|error| format!("cannot start {package}: {error}"))?;
         let lines = forward(BufReader::new(child.stdout.take().ok_or("no stdout")?));
         let stderr = forward(BufReader::new(child.stderr.take().ok_or("no stderr")?));
         let mut server = Server { child, lines, stderr, next_id: 0 };

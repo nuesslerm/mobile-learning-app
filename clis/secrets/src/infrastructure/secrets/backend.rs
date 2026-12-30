@@ -374,13 +374,15 @@ impl Backend for Bitwarden {
 }
 
 const ONLY_BACKEND: &str = "bitwarden";
+/// What everything outside this package calls the one backend.
+pub const VAULT: &str = "vault";
 
 /// Bitwarden Secrets Manager is the only source of a secret's value; the Keychain holds just the tokens that open it.
 pub fn build(name: &str) -> Result<Box<dyn Backend>, String> {
-    if name == ONLY_BACKEND {
+    if [VAULT, ONLY_BACKEND].contains(&name) {
         Ok(Box::new(Bitwarden::new()?))
     } else {
-        Err(format!("unknown secrets backend \"{name}\": the only backend is \"{ONLY_BACKEND}\" (Bitwarden Secrets Manager); a value in the Keychain or a file is never read as a secret"))
+        Err(format!("unknown secrets backend \"{name}\": the only backend is \"{VAULT}\" (also \"{ONLY_BACKEND}\": Bitwarden Secrets Manager); a value in the Keychain or a file is never read as a secret"))
     }
 }
 

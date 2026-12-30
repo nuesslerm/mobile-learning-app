@@ -47,12 +47,10 @@ pub fn by_id<'a>(graph: &'a Graph, ids: &[String]) -> Result<Vec<Selected<'a>>, 
     ids.iter().map(|id| Ok(Selected { target: target(id)?, reads: Vec::new() })).collect()
 }
 
-const NPM_LOCK: &str = "pnpm-lock.yaml";
-
 /// The targets that read one of the changed files. A Cargo lock file is read through a command that names it, the npm lock file through the packages.
 pub fn changed<'a>(graph: &'a Graph, files: &'a [String], kind: Option<Kind>) -> Vec<Selected<'a>> {
     let at: std::collections::BTreeMap<u32, &str> = files.iter().filter_map(|file| Some((u32::try_from(graph.files.iter().position(|f| f == file)?).ok()?, file.as_str()))).collect();
-    let through = |target: &Target, file: &str| target.runtime.iter().any(|command| command.split_whitespace().any(|word| word == file)) || (file == NPM_LOCK && !target.packages.is_empty());
+    let through = |target: &Target, file: &str| target.runtime.iter().any(|command| command.split_whitespace().any(|word| word == file)) || (file == toolchain::packages::LOCK_FILE && !target.packages.is_empty());
     graph
         .targets
         .iter()

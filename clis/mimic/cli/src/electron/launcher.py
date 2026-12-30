@@ -22,7 +22,7 @@ WF, MIMIC, PROFILE_SOURCE, PATCH_SOURCE, OFFSCREEN_SOURCE, NATIVE_BRIDGE = sys.a
 profile = ModuleType("electron_profile")
 exec(compile(PROFILE_SOURCE, "profile.py", "exec"), profile.__dict__)
 PF_LEASE_SOURCE = os.environ.pop("WF_MIMIC_PF_LEASE_SOURCE", None)
-ASAR = ["pnpm", "--package=@electron/asar@4.3.4", "dlx", "asar"]
+ASAR = json.loads(os.environ.pop("WF_MIMIC_ARCHIVER", "[]"))
 
 
 def sha256(file):

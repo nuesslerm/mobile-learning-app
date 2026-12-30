@@ -1,6 +1,5 @@
 use serde_json::{json, Value};
 use ci_host::artifacts;
-use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent"];
@@ -299,24 +298,8 @@ fn renders(args: &[String]) -> Option<i32> {
     let jsonl = report_dir.as_ref().map(|d| d.path().join("screens.jsonl"));
     let mut failed = Vec::new();
     for package in RENDER_PACKAGES {
-        let mut cmd = Command::new("pnpm");
-        cmd.current_dir(&root)
-            .args([
-                "--filter",
-                package,
-                "--fail-if-no-match",
-                "exec",
-                "vitest",
-                "run",
-            ])
-            .args([
-                "--config",
-                "vitest.flow.config.ts",
-                "--configLoader",
-                "runner",
-                "renderBudgets.flow.test.tsx",
-            ])
-            .env("FLOW_SKIN", skin);
+        let mut cmd = toolchain::suite_runner::flow_of(&root, package, &["renderBudgets.flow.test.tsx"]);
+        cmd.env("FLOW_SKIN", skin);
         if let Some(path) = &jsonl {
             cmd.env("WF_REACT_BUDGETS_REPORT", path);
         }
@@ -325,7 +308,7 @@ fn renders(args: &[String]) -> Option<i32> {
             Ok(status) if status.success() => {}
             Ok(_) => failed.push(*package),
             Err(error) => {
-                eprintln!("cannot run pnpm: {error}");
+                eprintln!("cannot run the flow tests: {error}");
                 return Some(1);
             }
         }
@@ -370,13 +353,10 @@ fn renders(args: &[String]) -> Option<i32> {
 fn review_renders(skin: &str, output: Option<&str>) -> Result<Value, String> {
     let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
     let report = temp.path().join("review-performance.json");
-    let status = waits::status(Command::new("pnpm")
-        .current_dir(wf_kit::root::repo_root())
-        .args(["--dir", "frontend/mla-tamagui", "exec", "vitest", "run"])
-        .args(["--config", "vitest.flow.config.ts", "--configLoader", "runner"])
-        .arg("features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx")
+    let app = wf_kit::root::repo_root().join("frontend/mla-tamagui");
+    let status = waits::status(toolchain::suite_runner::flow_in(&app, &["features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx"])
         .env("FLOW_SKIN", skin)
-        .env("WF_REACT_PERF_REPORT", &report), std::time::Duration::from_secs(1800)).map_err(|error| format!("cannot run pnpm: {error}"))?;
+        .env("WF_REACT_PERF_REPORT", &report), std::time::Duration::from_secs(1800)).map_err(|error| format!("cannot run the flow tests: {error}"))?;
     if !status.success() {
         return Err(format!("Tamil Review benchmark exited with {status}"));
     }

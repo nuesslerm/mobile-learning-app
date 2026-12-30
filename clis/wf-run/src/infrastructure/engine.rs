@@ -31,7 +31,7 @@ impl Nx {
         for key in GIT_ENV {
             command.env_remove(key);
         }
-        if let Some(path) = wf_bucket::pins::pinned_path(&self.root) {
+        if let Some(path) = toolchain::pins::pinned_path(&self.root) {
             command.env("PATH", path);
         }
         command

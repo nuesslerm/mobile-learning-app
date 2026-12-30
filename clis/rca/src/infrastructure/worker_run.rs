@@ -231,7 +231,13 @@ fn keep(buf: &mut String, add: &str) {
 }
 
 fn run_cmd(program: &str, args: &[String], cwd: &Path, abort: &AtomicBool, timeout_ms: u64) -> CmdResult {
-    let spawned = Command::new(program).args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn();
+    let mut command = Command::new(program);
+    command.args(args).current_dir(cwd);
+    run_to_end(command, abort, timeout_ms)
+}
+
+fn run_to_end(mut command: Command, abort: &AtomicBool, timeout_ms: u64) -> CmdResult {
+    let spawned = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn();
     let mut child = match spawned {
         Ok(c) => c,
         Err(e) => return CmdResult { code: 1, output: format!("\n{e}"), stdout: String::new() },
@@ -750,7 +756,9 @@ impl Run {
         };
         *added = true;
         self.throw_if_stopped(unit)?;
-        let install = run_cmd("pnpm", &["install".into(), "--prefer-offline".into(), "--frozen-lockfile".into()], path, &unit.abort, 15 * 60_000);
+        let mut install = toolchain::packages::install(path);
+        install.arg("--prefer-offline");
+        let install = run_to_end(install, &unit.abort, 15 * 60_000);
         self.throw_if_stopped(unit)?;
         if install.code != 0 {
             self.emit_unit("worker.unit.released", unit, vec![("reason", json!("install-failed"))]);

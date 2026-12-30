@@ -104,7 +104,7 @@ fn the_visual_tier_screenshots_changed_routes_and_judges_them_against_baselines(
         wf_testkit::MockReply::json(200, json!({ "ok": true, "output": { "text": text, "toolEvents": [], "structured": true }, "attempt": attempt, "attempts": [attempt] }))
     };
     let judge_env = vec![
-        ("VITEST", "true".to_string()),
+        ("WF_UNDER_TEST", "true".to_string()),
         ("SECRETS_BACKEND", "bitwarden".to_string()),
         ("SECRETS_LOG_BETTERSTACK", "false".to_string()),
         ("OPENCODE_DISPATCH_RUN_LOG", work.join("runs.jsonl").display().to_string()),

@@ -1,5 +1,6 @@
 //! The web export the browser e2e tests run against: `wf test prepare --web` builds it and stamps what it was built
 //! from, `wf test run` serves it on loopback and refuses one that is missing or older than the tree.
+use toolchain::packages;
 use wf_kit::args::{parse_spec, Positional, Spec};
 pub use harness_core::export_site::{serve, ExportServer, BASE_PATH};
 use serde_json::{json, Value};
@@ -15,9 +16,9 @@ const APP: &str = "frontend/mla-tamagui";
 const STAMP: &str = "wf-export.json";
 const TARGET: &str = "mla-tamagui:export:web";
 
-/// What an export is built from: the app, its libraries, and what pnpm links them with. The app's other workspace links
+/// What an export is built from: the app, its libraries, and what links them. The app's other workspace links
 /// (the lockfile names them, e.g. `frontend/libraries/remote-chat-agent-contracts`) come on top.
-const INPUT_ROOTS: [&str; 9] = ["frontend", "libraries", "patches", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "tsconfig.base.json", "babel.config.cjs"];
+const INPUT_ROOTS: [&str; 9] = ["frontend", "libraries", "patches", "package.json", packages::LOCK_FILE, packages::WORKSPACE_FILE, "tsconfig.json", "tsconfig.base.json", "babel.config.cjs"];
 
 /// Source maps go into the export: the browser debugger resolves logpoints and failure stacks through them.
 const SOURCE_MAPS: &str = "--source-maps";
@@ -47,14 +48,14 @@ pub fn dir(repo: &Path) -> PathBuf {
 fn is_input(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     let output = path.strip_prefix(APP).is_some_and(|rest| rest.starts_with("/dist/") || rest.starts_with("/dist.rejected/"));
-    !(output || path.ends_with(".md") || path.contains("/__tests__/") || path.contains("/tests/") || name.contains(".test.") || name.contains(".stories.") || name.starts_with("vitest"))
+    !(output || path.ends_with(".md") || path.contains("/__tests__/") || path.contains("/tests/") || name.contains(".test.") || name.contains(".stories.") || toolchain::suite_runner::configures(name))
 }
 
 /// The input roots: the fixed ones, and every workspace directory the app links to in the lockfile (none without one).
 fn input_roots(repo: &Path) -> Result<Vec<String>, String> {
     let mut roots: Vec<String> = INPUT_ROOTS.iter().map(|r| r.to_string()).collect();
-    if let Ok(lock) = std::fs::read_to_string(repo.join("pnpm-lock.yaml")) {
-        roots.extend(crate::infrastructure::lock_closure::linked_dirs(&lock, APP)?);
+    if let Ok(lock) = std::fs::read_to_string(repo.join(packages::LOCK_FILE)) {
+        roots.extend(toolchain::linked_dirs(&lock, APP).map_err(|e| format!("{}: {e}", packages::LOCK_FILE))?);
     }
     Ok(roots)
 }

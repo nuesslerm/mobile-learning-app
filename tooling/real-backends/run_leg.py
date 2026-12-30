@@ -41,7 +41,7 @@ LEG = [None]
 
 
 def vault(key):
-    out = subprocess.run(["wf", "secret", "get", key, "--backend", "bitwarden"], capture_output=True, text=True, timeout=120)
+    out = subprocess.run(["wf", "secret", "get", key, "--backend", "vault"], capture_output=True, text=True, timeout=120)
     raw = out.stdout.strip()
     if out.returncode != 0 or not raw:
         fail(f"the vault has no value for {key}", missing_key=key)

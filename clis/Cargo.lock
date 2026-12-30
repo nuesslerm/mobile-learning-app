@@ -1224,6 +1224,7 @@ dependencies = [
  "secrets",
  "serde_json",
  "tempfile",
+ "toolchain",
  "waits 0.3.1",
  "wf-bucket",
  "wf-kit",
@@ -1833,6 +1834,7 @@ dependencies = [
  "cdp",
  "harness-core",
  "serde_json",
+ "toolchain",
  "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
@@ -2283,6 +2285,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
+ "toolchain",
  "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
@@ -3193,6 +3196,7 @@ dependencies = [
  "sourcemap",
  "tempfile",
  "toml",
+ "toolchain",
  "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
@@ -3211,6 +3215,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "toolchain",
  "waits 0.3.1",
  "wf-kit",
  "yaml-rust2",
@@ -3452,6 +3457,7 @@ dependencies = [
  "serve-lifecycle",
  "signal-hook",
  "tempfile",
+ "toolchain",
  "tracing",
  "tungstenite 0.30.0",
  "waits 0.3.1",
@@ -3948,6 +3954,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "toolchain",
  "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
@@ -4887,6 +4894,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
+name = "toolchain"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "waits 0.3.1",
+ "yaml-rust2",
+]
+
+[[package]]
 name = "tower"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5349,6 +5366,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tokio",
+ "toolchain",
  "waits 0.3.1",
  "wf-bench",
  "wf-bucket",
@@ -5376,6 +5394,7 @@ dependencies = [
  "serde_json",
  "sourcemap",
  "tempfile",
+ "toolchain",
  "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
@@ -5405,6 +5424,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "tokio",
+ "toolchain",
  "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
@@ -5526,6 +5546,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "toml",
+ "toolchain",
  "waits 0.3.1",
  "webpki-roots",
  "wf-bucket",
@@ -5541,6 +5562,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "toolchain",
  "waits 0.3.1",
  "wf-bucket",
  "wf-kit",

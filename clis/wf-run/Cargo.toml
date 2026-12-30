@@ -19,6 +19,7 @@ path = "src/bin/wf-run.rs"
 test = false
 
 [dependencies]
+toolchain = { path = "../toolchain" }
 wf-kit = { path = "../wf-kit" }
 wf-bucket = { path = "../wf-bucket" }
 waits = { version = "0.3", registry = "mla" }

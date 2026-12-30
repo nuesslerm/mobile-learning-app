@@ -6618,5 +6618,5 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 
 - The rule: a build, test or CI tool is named only by its adapter (`clis/pipeline/data/tools.json`, by role). It is part of the simplicity budget, so it runs before a commit and in CI.
 - Benchmark (n=3, debug build on the Mac, no model): the first version read all 3,450 code files and took 3.2–3.8 s; `git grep` now finds the 291 files that hold a name, 1.0–1.9 s.
-- First count: 503 findings in 13 roles. Eight roles are at 0 and covered now; the package manager, compiler, test runner, secret store and device driver follow once they are.
+- First count: 503 findings in 13 roles. Eight roles are at 0 and covered now; the package manager, compiler, test runner, secret store and device driver followed the same day, so all 13 are covered (1.3 s, n=3).
 - Decision: keep, in the budget.

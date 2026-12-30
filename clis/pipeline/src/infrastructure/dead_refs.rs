@@ -15,7 +15,7 @@ const TOP: [&str; 9] = ["clis", "libraries", "backend", "tooling", "frontend", "
 const OUTPUT_DIRS: [&str; 6] = ["target", "target-musl", "dist", "build", "node_modules", ".flow-report"];
 const SKIP: [&str; 14] = [
     "docs/archive/", "docs/audits/", "docs/benchmarks/", "docs/plans/", "docs/goals/", "references/", ".claude/", ".codex/", ".opencode/", "node_modules/",
-    "pnpm-lock.yaml", "docs/runbooks/.results/", "docs/gemini-context/", "clis/wf/tests/",
+    toolchain::packages::LOCK_FILE, "docs/runbooks/.results/", "docs/gemini-context/", "clis/wf/tests/",
 ];
 // prose that follows "wf" in a sentence, not a command
 const NOT_COMMANDS: [&str; 24] = [

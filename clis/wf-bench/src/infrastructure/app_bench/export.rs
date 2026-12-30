@@ -93,22 +93,21 @@ impl Exporter {
     pub fn run_export(&self, platform: &str) -> Result<ExportRun, String> {
         let dir = self.dir_for(platform);
         let _ = fs::remove_dir_all(&dir);
-        let mut args: Vec<String> = ["--config.verify-deps-before-run=false", "exec", "expo", "export", "--platform", platform, "--output-dir"].map(String::from).to_vec();
+        let mut args: Vec<String> = ["export", "--platform", platform, "--output-dir"].map(String::from).to_vec();
         args.push(dir.to_string_lossy().into_owned());
         if self.params.source_maps {
             args.push("--source-maps".into());
         }
         let started = Instant::now();
-        let mut child = Command::new("pnpm")
+        let mut child = toolchain::packages::exec_as_installed(&self.app_dir, "expo")
             .args(&args)
-            .current_dir(&self.app_dir)
             .envs(self.params.env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0)
             .spawn()
-            .map_err(|e| format!("cannot run pnpm: {e}"))?;
+            .map_err(|e| format!("cannot run the export: {e}"))?;
         let group = child.id() as i32;
         let (tx, rx) = mpsc::channel::<String>();
         for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)].into_iter().flatten() {

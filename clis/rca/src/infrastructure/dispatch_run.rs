@@ -790,7 +790,7 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
     });
     let caller = o.caller.clone().unwrap_or_else(|| "dispatch".into());
     let session = std::env::var("CLAUDE_CODE_SESSION_ID").ok().filter(|s| !s.is_empty()).or_else(|| std::env::var("CLAUDE_SESSION_ID").ok().filter(|s| !s.is_empty()));
-    let under_test = std::env::var("VITEST").as_deref() == Ok("true");
+    let under_test = std::env::var("WF_UNDER_TEST").as_deref() == Ok("true");
     let ladders = model_ladders();
 
     let overrides = opencode_env_overrides(&|k| std::env::var(k).ok());

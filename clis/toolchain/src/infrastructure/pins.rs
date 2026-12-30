@@ -1,8 +1,14 @@
 //! The tools `mise.toml` pins that the build engine puts in a task's hash, against what runs here: a run on other versions never shares a cache
 //! entry with the pinned ones, so the build cache refuses its writes.
+use super::{compiler, packages};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+/// What runs the TypeScript code.
+const RUNTIME: &str = "node";
+/// The tools whose version is in every target's hash.
+pub const HASHED: [&str; 2] = [RUNTIME, packages::TOOL];
 
 /// One tool `mise.toml` pins, against the version installed here.
 pub struct Pin {
@@ -33,7 +39,7 @@ pub fn mise_pins(text: &str) -> Vec<(String, String)> {
     pins
 }
 
-/// The version `<bin> --version` prints: `v24.13.1` (node), `11.5.2` (pnpm), `rustc 1.97.0 (...)` (rustc).
+/// The version `<bin> --version` prints: `v24.13.1`, `11.5.2` or `<name> 1.97.0 (...)`.
 fn installed(root: &Path, bin: &str, path: Option<&OsStr>) -> String {
     let mut command = Command::new(bin);
     if let Some(path) = path {
@@ -42,11 +48,11 @@ fn installed(root: &Path, bin: &str, path: Option<&OsStr>) -> String {
     let out = waits::output(command.arg("--version").current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(600)).ok().filter(|o| o.status.success());
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let mut words = text.split_whitespace();
-    let word = if bin == "rustc" { words.nth(1) } else { words.next() };
+    let word = words.find(|word| word.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit()));
     word.unwrap_or_default().trim_start_matches('v').to_string()
 }
 
-/// The tools `mise.toml` pins that the build engine puts in a task's hash (node, pnpm, and Rust when it is pinned), with what runs here.
+/// The tools `mise.toml` pins that the build engine puts in a task's hash (those it pins), with what runs here.
 pub fn pins(root: &Path) -> Vec<Pin> {
     measured(root, None)
 }
@@ -58,17 +64,17 @@ pub fn run_pins(root: &Path) -> Vec<Pin> {
 
 fn measured(root: &Path, path: Option<&OsStr>) -> Vec<Pin> {
     let pinned = mise_pins(&std::fs::read_to_string(root.join("mise.toml")).unwrap_or_default());
-    [("node", "node"), ("pnpm", "pnpm"), ("rust", "rustc")]
+    [(RUNTIME, RUNTIME), (packages::TOOL, packages::TOOL), (compiler::TOOL, compiler::PROGRAM)]
         .into_iter()
         .filter_map(|(tool, bin)| pinned.iter().find(|(k, _)| k == tool).map(|(_, version)| Pin { tool, pinned: version.clone(), actual: installed(root, bin, path) }))
         .collect()
 }
 
-/// `PATH` with the pinned node and pnpm that `mise` has installed first, for a machine whose shell runs other versions; none when every tool already matches or `mise` cannot provide the pinned one. A missing pinned version is installed first.
+/// `PATH` with the pinned runtime and package manager that `mise` has installed first, for a machine whose shell runs other versions; none when every tool already matches or `mise` cannot provide the pinned one. A missing pinned version is installed first.
 /// The build engine hashes `node --version` into each target, so the target runs of `wf` use this to replay and write the same cache entries as CI.
 pub fn pinned_path(root: &Path) -> Option<OsString> {
     let pinned = mise_pins(&std::fs::read_to_string(root.join("mise.toml")).unwrap_or_default());
-    let dirs: Vec<PathBuf> = ["node", "pnpm"]
+    let dirs: Vec<PathBuf> = HASHED
         .into_iter()
         .filter_map(|tool| {
             let version = &pinned.iter().find(|(k, _)| k == tool)?.1;

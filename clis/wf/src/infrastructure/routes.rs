@@ -217,9 +217,7 @@ fn check(rest: &[String]) -> Option<i32> {
 fn drift() -> i32 {
     let config = agent_config_sync::verb::run(&words(&["sync", "--check"], &[])).unwrap_or(2);
     let check = |package: &str, script: &str| {
-        waits::status(std::process::Command::new("pnpm")
-            .args(["--filter", package, "run", script])
-            .current_dir(wf_kit::root::repo_root()), std::time::Duration::from_secs(1800))
+        waits::status(&mut toolchain::packages::script(&wf_kit::root::repo_root(), package, script), std::time::Duration::from_secs(1800))
             .map_or(2, |s| s.code().unwrap_or(2))
     };
     let (keyboard, bundle, pyodide, js_runner) = (
@@ -267,7 +265,7 @@ fn test(rest: &[String]) -> Option<i32> {
         Some("drift" | "backends" | "deployed" | "prepare-deployment-probe") => return pipeline::run_test(rest),
         Some("publish") => return pipeline::run_test(rest),
         Some("goldens" | "ios-visual" | "prepare-ios") => return wf_harness::run_test(rest),
-        Some("run") if rest.get(1).is_some_and(|a| a == "--performance") => return wf_kit::performance::integration(&rest[1..]),
+        Some("run") if rest.get(1).is_some_and(|a| a == "--performance") => return crate::infrastructure::perf_capture::integration(&rest[1..]),
         Some("run") => return Some(e2e_run::run(&rest[1..])),
         Some("record") => {
             println!("wf test record is gone: the published bundles are the record, and the test-report skill writes the report");

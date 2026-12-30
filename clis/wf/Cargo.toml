@@ -20,6 +20,7 @@ name = "wf"
 path = "src/main.rs"
 
 [dependencies]
+toolchain = { path = "../toolchain" }
 wf-kit = { path = "../wf-kit" }
 rca = { path = "../rca" }
 wf-bench = { path = "../wf-bench" }

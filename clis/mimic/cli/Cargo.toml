@@ -37,6 +37,7 @@ inputs = ["../../../docs/reference/wf-cli.md", "../../../docs/plans/orca-mobile-
 testing = ["mimic-core/testing"]
 
 [dependencies]
+toolchain = { path = "../../toolchain" }
 wf-kit = { path = "../../wf-kit" }
 wf-bucket = { path = "../../wf-bucket" }
 secrets = { path = "../../secrets" }

@@ -2,7 +2,6 @@
 //! test loads. `e2e_run.rs` uses them.
 use serde_json::Value;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 /// The package files a result carries: `recording: <file>` lines of the harness run.
@@ -142,17 +141,4 @@ pub fn update_target(sha: &str, platform: &str) -> Result<UpdateTarget, UpdatePr
         *g = Some((key, answer.clone()));
     }
     answer
-}
-
-/// Connects adb to a TCP serial (`127.0.0.1:5555`) and waits up to 60 s for the device to answer.
-pub fn connect_serial(serial: &str) -> Result<String, String> {
-    let serial = serial.to_string();
-    let adb = |args: &[&str]| Command::new("adb").args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    let policy = waits::Backoff { first: Duration::from_secs(3), longest: Duration::from_secs(3), attempts: 21 };
-    waits::retry("the device answers adb", policy, || {
-        adb(&["connect", &serial]);
-        if adb(&["-s", &serial, "get-state"]) == "device" { Ok(()) } else { Err(()) }
-    })
-    .map(|()| serial.clone())
-    .map_err(|_| format!("adb cannot reach the device at {serial}"))
 }

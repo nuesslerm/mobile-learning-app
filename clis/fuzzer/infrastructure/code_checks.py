@@ -162,5 +162,5 @@ def check(root: Path) -> dict[str, Any]:
             findings.append({"file": str(package), "line": 1, "error": "Missing Python package rings: " + ", ".join(missing)})
         for file in files:
             findings.extend(_source_violations(file, package, (root / file).read_text(encoding="utf-8")))
-    _output(root, ["pnpm", "exec", "tsc", "-p", "clis/fuzzer/analysis"])
+    _output(root, [str(root / "node_modules/.bin/tsc"), "-p", "clis/fuzzer/analysis"])
     return {"ok": not findings, "findings": findings, "knownPythonDiagnostics": known_count}

@@ -145,7 +145,7 @@ fn locked(tree: &Tree, roots: &[&str], lock_file: &str) -> Result<String, String
         })
         .collect::<Result<Vec<_>, _>>()?;
     let lock: toml::Table = tree.show(lock_file)?.parse().map_err(|e| format!("{lock_file}: {e}"))?;
-    Ok(crate::infrastructure::lock_closure::cargo_closure(&lock, &names).into_iter().collect::<Vec<_>>().join("\n"))
+    Ok(crate::infrastructure::lock_closure::crate_closure(&lock, &names).into_iter().collect::<Vec<_>>().join("\n"))
 }
 
 /// The names a crate takes from its workspace (`dep.workspace = true` or `dep = { workspace = true, ... }`), in any dependency table.

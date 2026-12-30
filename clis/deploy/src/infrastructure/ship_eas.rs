@@ -21,11 +21,12 @@ pub(crate) fn token() -> Option<String> {
 
 /// `platform` reaches the script only when given, so it keeps its own default (iOS) otherwise.
 fn publish_for(root: &Path, frontend: &str, branch: &str, route: &str, message: &str, platform: Option<&str>) -> Published {
-    let mut args = ["--filter", frontend, "run", "publish:eas", "--", "--initial-route", route, "--branch", branch, "--message", message].map(str::to_string).to_vec();
+    let mut publish = toolchain::packages::script(root, frontend, "publish:eas");
+    publish.args(["--", "--initial-route", route, "--branch", branch, "--message", message]);
     if let Some(p) = platform {
-        args.extend(["--platform".to_string(), p.to_string()]);
+        publish.args(["--platform", p]);
     }
-    let out = wf_kit::proc::capture("pnpm", &args, Some(root), Some(TIMEOUT));
+    let out = wf_kit::proc::finish(publish, Some(TIMEOUT));
     let text = if out.stderr.is_empty() { out.stdout } else { out.stderr };
     Published { code: out.code, text }
 }
@@ -202,7 +203,7 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
     let route = p.opts.get("initial-route").map_or("/", String::as_str);
     let message = p.opts.get("message").cloned().unwrap_or_else(|| last_commit_subject(&root));
     let Some(token) = token() else {
-        wf_kit::wf_err!("wf: EXPO_TOKEN is not resolvable (`wf secret get EXPO_TOKEN --backend bitwarden` must succeed)");
+        wf_kit::wf_err!("wf: EXPO_TOKEN is not resolvable (`wf secret get EXPO_TOKEN` must succeed)");
         return Some(1);
     };
     // the publish script reads the token from its environment

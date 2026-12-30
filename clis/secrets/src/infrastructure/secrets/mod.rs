@@ -2,6 +2,7 @@
 //! the dispatcher reports as unsupported.
 mod audit;
 mod backend;
+pub use backend::VAULT;
 mod cache;
 mod ci;
 mod dotenv;
@@ -532,16 +533,16 @@ fn registry_sync() -> i32 {
         err(&format!("{e}\n"));
         return 1;
     }
-    match waits::status(std::process::Command::new("cargo").args(["build", "--release", "-p", "wf", "--manifest-path"]).arg(root.join("clis/Cargo.toml")), std::time::Duration::from_secs(1800)) {
+    match waits::status(toolchain::compiler::release(&root.join("clis/Cargo.toml")).args(["-p", "wf"]), std::time::Duration::from_secs(1800)) {
         Ok(status) if status.success() => {}
         Ok(status) => return status.code().unwrap_or(1),
         Err(e) => {
-            err(&format!("cannot run cargo: {e}\n"));
+            err(&format!("cannot build wf: {e}\n"));
             return 1;
         }
     }
     waits::status(std::process::Command::new(root.join("clis/target/release/wf"))
-        .args(["secret", "doctor", "--backend", "bitwarden", "--if-available"]), std::time::Duration::from_secs(1800))
+        .args(["secret", "doctor", "--backend", backend::VAULT, "--if-available"]), std::time::Duration::from_secs(1800))
         .map_or(1, |s| s.code().unwrap_or(1))
 }
 
@@ -649,6 +650,19 @@ pub fn secret(key: &str) -> Result<Option<String>, String> {
     };
     let entry = ctx.registry[idx].clone();
     ctx.get(&entry)
+}
+
+/// What a message tells a person who has no access to the vault to set.
+pub const ACCESS: &str = "BWS_ACCESS_TOKEN (or BWS_ADMIN_ACCESS_TOKEN)";
+
+/// Whether the environment variable `name` opens the vault.
+pub fn opens_vault(name: &str) -> bool {
+    name.starts_with("BWS_")
+}
+
+/// The value of `key` in the vault, whatever backend the environment names.
+pub fn from_vault(key: &str) -> Result<Option<String>, String> {
+    secret_from(key, backend::VAULT)
 }
 
 /// One registry secret through a named backend.

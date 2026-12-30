@@ -45,11 +45,10 @@ struct Packed {
 }
 
 fn repomix(root: &Path, extra: &[&str], output: &Path) -> Result<Packed, String> {
-    let run = Command::new("pnpm")
-        .args(["exec", "repomix", "--style", "markdown", "--output"])
+    let run = toolchain::packages::exec(root, "repomix")
+        .args(["--style", "markdown", "--output"])
         .arg(output)
         .args(extra)
-        .current_dir(root)
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("repomix failed to start: {e}"))?;

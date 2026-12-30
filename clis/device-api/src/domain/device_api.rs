@@ -590,7 +590,7 @@ pub fn verb_help(platform: &str, cmd: &Command) -> String {
         s.push_str(&format!("  {name:<30} {}{default}\n", p.doc));
     }
     let device = match platform {
-        "android" => "the adb serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)",
+        "android" => "the device's serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)",
         "ios" => "the selected iOS simulator UDID",
         _ => "the browser session (default: the only one)",
     };

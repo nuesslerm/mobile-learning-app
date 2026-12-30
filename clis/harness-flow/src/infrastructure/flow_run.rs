@@ -43,12 +43,8 @@ pub fn run(args: &[String]) -> Option<i32> {
     harness_core::run_stop::arm();
     let mut code = 0;
     for theme in themes {
-        let mut cmd = Command::new("pnpm");
-        cmd.args(["exec", "vitest", "run", "--config", "vitest.flow.config.ts", "--configLoader", "runner", "--passWithNoTests"]);
-        if let Some(f) = &file {
-            cmd.arg(f);
-        }
-        cmd.current_dir(&dir).env("FLOW_DEBUG_OUT", report_dir.join("debug.jsonl"));
+        let mut cmd = toolchain::suite_runner::flow_in(&dir, &file.as_deref().into_iter().collect::<Vec<_>>());
+        cmd.env("FLOW_DEBUG_OUT", report_dir.join("debug.jsonl"));
         // each test freezes its screenshots as HTML; jsdom cannot paint, so Chromium renders the frozen pages after
         let snapshots = dir.join(".flow-goldens").join(theme).join("snapshots");
         let _ = std::fs::remove_dir_all(dir.join(".flow-goldens").join(theme));
@@ -56,14 +52,14 @@ pub fn run(args: &[String]) -> Option<i32> {
         if goldens {
             cmd.env("FLOW_GOLDENS", "1");
         }
-        let vitest = wf_kit::performance::HarnessSpan::begin("flow", "vitest");
+        let tests = wf_kit::performance::HarnessSpan::begin("flow", "tests");
         let status = waits::status(&mut cmd, std::time::Duration::from_secs(1800));
-        vitest.finish(if status.as_ref().is_ok_and(|s| s.success()) { "ok" } else { "error" });
-        drop(vitest);
+        tests.finish(if status.as_ref().is_ok_and(|s| s.success()) { "ok" } else { "error" });
+        drop(tests);
         let status = match status {
             Ok(s) => s,
             Err(e) => {
-                println!("{}", json!({ "error": format!("cannot run vitest in {}: {e}", dir.display()), "next": "pnpm install, then wf flow run" }));
+                println!("{}", json!({ "error": format!("cannot run the flow tests in {}: {e}", dir.display()), "next": "pnpm install, then wf flow run" }));
                 return Some(1);
             }
         };
