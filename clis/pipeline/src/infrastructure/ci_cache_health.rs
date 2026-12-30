@@ -165,9 +165,6 @@ pub(crate) fn assess(logs: &[(String, String)]) -> Health {
                     total.0 += ran;
                     total.1 += replayed;
                 }
-                "drift.report" if number(&f, "drifted") > 0.0 => {
-                    flag("drift", job, format!("{} of {} task(s) hashed differently ({})", get(&f, "drifted"), get(&f, "compared"), get(&f, "causes")));
-                }
                 "cache.shim.disabled" => {
                     shim.entry(get(&f, "reason").to_string()).or_default().insert(job.clone());
                 }

@@ -3,7 +3,7 @@
 //! compiling uncached. No tracked file may turn the wrapper, the Nx cache or a CI cache layer off: an override of the wrapper, an Nx cache
 //! bypass, a `cache: false` target, a `compile-cache` switch or an `off` driver, a CI job that checks out without installing sccache, and a
 //! Dockerfile stage that runs cargo without the wrapper are findings. So is a workflow, an action or a git hook that starts a build, test or
-//! check tool itself instead of `wf run`. Read from the text, no toolchain; an exception is recorded with its
+//! check tool itself instead of `wf run`, or a declared Node or pnpm that `mise.toml` does not pin. Read from the text, no toolchain; an exception is recorded with its
 //! reason in the shrink-only `data/build-cache-known.json`.
 use crate::infrastructure::known::{self, find, Finding};
 use regex::Regex;
@@ -209,6 +209,34 @@ fn ci_cache_input(line: &str) -> Option<(&'static str, String)> {
     None
 }
 
+/// The version `mise.toml` pins for a tool: a job on another one hashes every target anew and replays nothing.
+fn pinned(root: &Path, tool: &str) -> Option<String> {
+    let pins = std::fs::read_to_string(root.join("mise.toml")).ok()?.parse::<toml::Table>().ok()?;
+    pins.get("tools")?.get(tool)?.as_str().map(str::to_string)
+}
+
+/// Every `node-version:` of a workflow or an action, and the `packageManager` of the root package.json, is the pinned version.
+fn tool_versions(root: &Path, paths: &[String], out: &mut Vec<Hit>) {
+    let mut check = |tool: &str, file: &str, declared: &dyn Fn(&str) -> Option<String>| {
+        let (Some(pin), Ok(text)) = (pinned(root, tool), std::fs::read_to_string(root.join(file))) else { return };
+        for (n, line) in text.lines().enumerate() {
+            if let Some(version) = declared(line).filter(|version| *version != pin) {
+                out.push(Hit { rule: "tool-version", file: file.to_string(), line: n + 1, what: format!("uses {tool} {version}, and mise.toml pins {pin}; set it to the pinned version, or no target replays") });
+            }
+        }
+    };
+    for path in paths.iter().filter(|p| p.starts_with(".github/")) {
+        check("node", path, &|line| {
+            let value = line.trim().trim_start_matches("- ").strip_prefix("node-version:")?;
+            Some(value.split('#').next().unwrap_or_default().trim().trim_matches(['"', '\'']).to_string())
+        });
+    }
+    check("pnpm", "package.json", &|line| {
+        let value = line.trim().strip_prefix("\"packageManager\":")?.trim().trim_end_matches(',').trim_matches('"');
+        value.strip_prefix("pnpm@").map(|version| version.split('+').next().unwrap_or_default().to_string())
+    });
+}
+
 fn wrapper_line(text: &str) -> usize {
     text.lines().position(|l| l.trim_start().starts_with("rustc-wrapper")).or_else(|| text.lines().position(|l| l.trim() == "[build]")).map_or(1, |i| i + 1)
 }
@@ -407,6 +435,7 @@ fn gather(root: &Path) -> (Vec<Hit>, usize) {
     let mut hits = Vec::new();
     cargo_configs(root, &paths, &mut hits);
     setup_job(root, &mut hits);
+    tool_versions(root, &paths, &mut hits);
     for path in &paths {
         let Some(syntax) = syntax_of(path) else { continue };
         let Ok(text) = std::fs::read_to_string(root.join(path)) else { continue };

@@ -189,10 +189,7 @@ pub(crate) fn read(history: &History, workflow: &str, current: &str, base: &str)
     let events = wf_bucket::ci_db::cache_events_of(history.path(), Some(&run)).unwrap_or_default();
     let replay: Vec<(String, u64, u64)> = t.replay.iter().map(|(job, ran, hit)| (job.clone(), *ran as u64, *hit as u64)).collect();
     let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess_events(&events, &replay));
-    let found = wf_bucket::miss_reason::classify_db(history.path(), Some(&run), false)
-        .map(|misses| crate::infrastructure::ci_cache_misses::Findings { misses, rates: Vec::new(), events: events.clone() });
-    let problems = crate::infrastructure::ci_cache_misses::problems_in_events(&events);
-    let mut problems_text = crate::infrastructure::ci_cache_misses::problems_section(&problems, Some(&found), false);
+    let mut problems_text = crate::infrastructure::ci_cache_problems::problems_section(&crate::infrastructure::ci_cache_problems::problems_in_events(&events));
     if problems_text.is_empty() && (!events.is_empty() || !t.replay.is_empty()) {
         problems_text = format!("\n{}\n\n{}\n", crate::ci_skeleton::CACHE_PROBLEMS, crate::ci_skeleton::none("no cache restore failed"));
     }

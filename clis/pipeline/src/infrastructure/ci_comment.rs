@@ -1030,33 +1030,12 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     if env.label.is_some() {
         out.push_str(&crate::ci_skeleton::summary_table(&mut held, RUNNERS, prev(&|l| &l.runners), &runner_section(env, running), "Runners as sampled:", wait("the first runner samples", "no runner samples were stored for this run")));
     }
-    // the report job (it has the jobs' databases, or a history file) reads the database for why tasks ran and how each stage replayed over the last runs
-    let reads_database = !running && (var("WF_CI_LEDGERS").is_some() || var("WF_CI_DB_FILE").is_some());
-    let database = reads_database.then(|| crate::infrastructure::ci_cache_misses::Analysis::open(&env.run, &crate::infrastructure::ci_cache_misses::local_files()).and_then(|a| crate::infrastructure::ci_cache_misses::analyse(&a)));
-    let rates = match &database {
-        Some(Ok(found)) => crate::infrastructure::ci_cache_misses::rates_block(&found.rates),
-        _ => String::new(),
-    };
     let cache = crate::ci_insights::cache_section(&cache_rows(&shown, &facts), &facts);
-    let cache = match (cache.is_empty(), rates.is_empty()) {
-        (_, true) => cache,
-        (true, false) => format!("\n{CACHE}\n{rates}"),
-        (false, false) => format!("{cache}{rates}"),
-    };
     out.push_str(&crate::ci_skeleton::summary_table(&mut held, CACHE, prev(&|l| &l.cache), &cache, "**Whole run:**", wait("the first finished job", "no job reported a cache")));
     let finished: Vec<(String, String)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), l.as_ref().ok()?.clone()))).collect();
     let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess(&finished));
     out.push_str(&crate::ci_skeleton::blocks(&mut held, CACHE_HEALTH, prev(&|l| &l.health), &health, wait("the first finished job log", "no job log held a cache event")));
-    let mut cache_problems = crate::infrastructure::ci_cache_misses::problems_in_logs(&finished);
-    if let Some(Ok(found)) = &database {
-        // the log names the job the reader knows; the database only adds a failure whose log was not read
-        for p in crate::infrastructure::ci_cache_misses::problems_in_events(&found.events) {
-            if !cache_problems.iter().any(|q| (&q.layer, &q.phase, &q.key) == (&p.layer, &p.phase, &p.key)) {
-                cache_problems.push(p);
-            }
-        }
-    }
-    let problems = crate::infrastructure::ci_cache_misses::problems_section(&cache_problems, database.as_ref(), running);
+    let problems = crate::infrastructure::ci_cache_problems::problems_section(&crate::infrastructure::ci_cache_problems::problems_in_logs(&finished));
     out.push_str(&crate::ci_skeleton::blocks(&mut held, CACHE_PROBLEMS, prev(&|l| &l.problems), &problems, wait("the first finished job log", "no cache restore failed")));
     out.push_str(&crate::ci_skeleton::blocks(&mut held, SLOWEST_STEPS, prev(&|l| &l.steps), &crate::ci_insights::slowest_steps(&times), wait("the first finished job", "no job has a step of five seconds or more")));
     let (units, _) = units_table(env);
@@ -1404,7 +1383,6 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "cache-health" => return crate::infrastructure::ci_cache_health::run(rest),
         "cost" => return crate::infrastructure::ci_cost::run_verb(rest),
-        "cache-misses" => return crate::infrastructure::ci_cache_misses::run(rest),
         "prune" => return crate::infrastructure::ci_prune::run(rest),
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
         "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),

@@ -1,4 +1,4 @@
-//! The flow tests of `wf ci`, `wf check --staged`, `wf check --budget`, `wf test drift` and `wf test publish`: they enter through the thin `pipeline`
+//! The flow tests of `wf ci`, `wf check --staged`, `wf check --budget`, `wf test publish`: they enter through the thin `pipeline`
 //! binary's argv, with pnpm, git, gh and the build engine replaced by stubs, vm-ops-api by a fake. Which target reads which file is asked of the graph in
 //! `frontend/libraries/build-graph`.
 #[path = "flow/support/mod.rs"]
@@ -12,8 +12,6 @@ mod ast_rules;
 mod cargo_inputs;
 #[path = "flow/check.rs"]
 mod check;
-#[path = "flow/ci_cache_misses.rs"]
-mod ci_cache_misses;
 #[path = "flow/ci_comment.rs"]
 mod ci_comment;
 #[path = "flow/ci_report.rs"]

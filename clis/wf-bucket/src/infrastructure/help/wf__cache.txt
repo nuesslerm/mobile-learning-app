@@ -100,15 +100,14 @@ Each operation also leaves one structured event on stderr (logfmt, source `ci-ca
 the store failed), `cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
-`gate.seeding`, `nx.stage.summary`, `drift.report`, and `cache.event` (`wf cache event`: every restore and
+`gate.seeding`, `nx.stage.summary` and `cache.event` (`wf cache event`: every restore and
 save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
 ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
 ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
-ci.gate.seeded{stage}, ci.drift.tasks_drifted, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
-(`wf cache event`), and, from the report job, ci.nx.miss_tasks{stage,reason}, ci.nx.miss_s{stage,reason},
-ci.nx.exact_replay_ratio{stage} (`wf ci cache-misses`). Best effort: at most 6 seconds, never
+ci.gate.seeded{stage}, ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+(`wf cache event`). Best effort: at most 6 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
@@ -135,6 +134,4 @@ Commands:
   event <layer> <phase>       Record one restore or save of a CI cache layer in
                               CI_CACHE_EVENT; loud (an ::error annotation) when
                               it failed, never a failed job
-  gate <layer>                Decide whether a CI job's Nx cache is saved:
-                              a task ran, or Nx's table or entries changed
   help [command]              display help for command

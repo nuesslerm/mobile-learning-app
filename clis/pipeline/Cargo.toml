@@ -3,7 +3,7 @@ name = "pipeline"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "The pipeline: which tests and gates a change needs (`wf ci plan jobs`, `wf ci run`, `wf test drift`, `wf check --staged` and `--budget`), and what a run leaves for people to read (`wf ci comment`, `wf test publish`, the run bundles and metrics rows), and `pnpm --filter mla-tamagui run build:editor-bundle` until it is dissolved"
+description = "The pipeline: which tests and gates a change needs (`wf ci plan jobs`, `wf ci run`, `wf check --staged` and `--budget`), and what a run leaves for people to read (`wf ci comment`, `wf test publish`, the run bundles and metrics rows), and `pnpm --filter mla-tamagui run build:editor-bundle` until it is dissolved"
 
 # What shapes the graph or a task's hash is an input of the flow tests (keep in step with shapes_the_nx_graph in task_config.rs);
 # the static scans read the workflows and mise.toml.

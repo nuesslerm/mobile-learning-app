@@ -26,7 +26,6 @@ All gauges have two labels, `scope` and `name`; a metric with one label carries 
 | `ci.cache.seeded` (kind, `checked` or `present`) | writes of the run looked up again after the run, and how many the store holds |
 | `ci.cache.step_seconds` (kind, verb) | seconds of a step; pnpm is `save` and `restore` |
 | `ci.nx.tasks` (stage, `ran` or `hit`) and `ci.nx.replay_ratio` (stage, all) | Nx tasks of a stage and the share replayed |
-| `ci.drift.tasks_drifted` (all, all) | tasks the drift audit found hashed differently |
 | `ci.vmstate.ok` (app, verb) and `ci.vmstate.age_seconds` (app, all) | 1 when the VM state backup (`backup`) or its verification (`verify`) of the app passed, 0 when it failed; the age of the app's latest backup (`wf vm state`, nightly) |
 
 ## Alert rules
@@ -65,16 +64,7 @@ the rules of `health-alerts.md`.
 - Fire when: value > 60
 - Message: `the pnpm save took {{value}} s: the store is packed for an entry the bucket may refuse (limit 60 s)`
 
-### 5. Task drift
-
-No CI job runs `wf test drift` yet, so only a manual or future run feeds this metric, and the report job judges drift only when a job log carries the event.
-
-- Metric: `ci.drift.tasks_drifted`
-- Aggregate: max per 1 day
-- Fire when: value > 0
-- Message: `{{value}} Nx tasks hash differently on two machines; run wf test drift`
-
-### 6. No cache metric for 24 hours
+### 5. No cache metric for 24 hours
 
 - Metric: `ci.cache.requests` (any kind)
 - Fire when: no data point for 24 hours (the "no data" condition, not a threshold; a push to dev a day makes this a silence, a weekend is not one: mute Saturday and Sunday)

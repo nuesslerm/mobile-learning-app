@@ -8,9 +8,7 @@ days dropped.
 
   merge <rows.sqlite>...   fold the jobs' local databases into the working copy
                            and put the file back on the state ref (the report
-                           job); a row already held is kept once;
-                           each task that ran in the merged runs is given its
-                           reason (tasks.miss_reason, miss_detail)
+                           job); a row already held is kept once
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -42,8 +40,7 @@ Tables of `query` (plain SQL, read only; every column is a real one):
   runs                 one per CI run: its wall-clock time and parallelism
   jobs                 one per job: secs, queued_s, runner, cores, cpu_avg, mem_peak_mb, idle_s, saturated_s
   steps, commands      each step of a job, and each categorized command in it
-  tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, miss_reason,
-                       miss_detail (`wf ci cache-misses --help`), cores_used, concurrent
+  tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, cores_used, concurrent
   units                one per unit a target runs: stage, unit, ms, outcome running|ran|hit|failed
   plans                one per planned run: the seconds of work aimed at per job, jobs at once, cache_off
   plan_jobs            the jobs the plan asked for: job_group, tools, seconds, install_s
