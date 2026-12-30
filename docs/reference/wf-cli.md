@@ -1288,7 +1288,10 @@ the page is redrawn in place, so its instances keep pointing at it.
                captures were set in, the system font as SF Pro, or Inter when they hold no text)
   --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
 
-An item's states stay in one script. Its set is filled with the backdrop of the skin drawn last, and after every run
+An item's states stay in one script. Its set's fill is bound to the colour variable `backdrop` of the variable
+collection `Skin`, which the run creates if the file lacks it: a mode per skin, holding the skin's name (`skin`) and the
+backdrop its states were captured on. A set so shows the backdrop of the skin whose mode it stands in, whichever skin
+was drawn last. After every run
 the sets on the page are stacked top to bottom, so a set that gained variants pushes the ones below it down. Boxes are
 snapped to device pixels the way the browser paints them and are placed, not auto-laid-out: each holds on to its
 parent's edges (both when it fills the parent inside its padding or grows along a flex row or column, the middle when

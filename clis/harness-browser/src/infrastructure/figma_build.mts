@@ -25,6 +25,7 @@ interface Tree {
 interface LibraryData {
   page: string;
   font: string;
+  skin: string;
   icons: string[];
   sets: { name: string; backdrop: Colour | null; variants: { name: string; tree: Tree }[] }[];
 }
@@ -33,6 +34,20 @@ interface Paint {
   type: 'SOLID';
   color: { r: number; g: number; b: number };
   opacity: number;
+}
+
+interface Variable {
+  name: string;
+  variableCollectionId: string;
+  setValueForMode(mode: string, value: unknown): void;
+}
+
+interface Collection {
+  id: string;
+  name: string;
+  modes: { modeId: string; name: string }[];
+  addMode(name: string): string;
+  renameMode(mode: string, name: string): void;
 }
 
 interface FontName {
@@ -102,6 +117,13 @@ interface Page extends Parent {
 
 interface Figma {
   root: { children: readonly Page[] };
+  variables: {
+    getLocalVariableCollectionsAsync(): Promise<Collection[]>;
+    getLocalVariablesAsync(): Promise<Variable[]>;
+    createVariableCollection(name: string): Collection;
+    createVariable(name: string, collection: Collection, type: 'COLOR' | 'STRING'): Variable;
+    setBoundVariableForPaint(paint: Paint, field: 'color', variable: Variable): Paint;
+  };
   createPage(): Page;
   setCurrentPageAsync(page: Page): Promise<void>;
   loadFontAsync(font: FontName): Promise<void>;
@@ -145,12 +167,34 @@ const TRACKING: Record<string, [number, number][]> = {
 };
 const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH', x: 'SCALE' };
 const SET_GAP = 64;
+const SKINS = 'Skin';
 const SET_WIDTH = 1248;
 
 function paint(colour: Colour): Paint {
   const [hex, alpha] = typeof colour === 'string' ? [colour, 1] : colour;
   const n = Number.parseInt(hex.slice(1), 16);
   return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
+}
+
+// The Skin collection has a mode per skin, holding its name and the backdrop its states were captured on: a set, like
+// a screen, shows the backdrop of the mode it stands in. Null where the file allows no further mode.
+async function skinBackdrop(skin: string, backdrop: Colour): Promise<Variable | null> {
+  const found = (await figma.variables.getLocalVariableCollectionsAsync()).find((one) => one.name === SKINS);
+  const collection = found ?? figma.variables.createVariableCollection(SKINS);
+  if (!found) collection.renameMode(collection.modes[0].modeId, skin);
+  let mode = collection.modes.find((one) => one.name === skin)?.modeId;
+  try {
+    mode ??= collection.addMode(skin);
+  } catch {
+    return null;
+  }
+  const held = (await figma.variables.getLocalVariablesAsync()).filter((one) => one.variableCollectionId === collection.id);
+  const named = (name: string, type: 'COLOR' | 'STRING') => held.find((one) => one.name === name) ?? figma.variables.createVariable(name, collection, type);
+  named('skin', 'STRING').setValueForMode(mode, skin);
+  const { color, opacity } = paint(backdrop);
+  const variable = named('backdrop', 'COLOR');
+  variable.setValueForMode(mode, { ...color, a: opacity });
+  return variable;
 }
 
 function tracking(family: string, size: number): number {
@@ -249,6 +293,8 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     node.constraints = { horizontal: PINS[pins[0] ?? 'l'] ?? 'MIN', vertical: PINS[pins[1] ?? 'l'] ?? 'MIN' };
   }
 
+  const backdrop = data.sets.find((set) => set.backdrop)?.backdrop;
+  const onSkin = backdrop ? await skinBackdrop(data.skin, backdrop) : null;
   const built: Built = { page: page.id, sets: [], texts };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   for (const spec of data.sets) {
@@ -274,7 +320,8 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       set.name = spec.name;
       stack.push(set);
     }
-    set.fills = spec.backdrop ? [paint(spec.backdrop)] : [];
+    const fill = spec.backdrop ? paint(spec.backdrop) : null;
+    set.fills = fill ? [onSkin ? figma.variables.setBoundVariableForPaint(fill, 'color', onSkin) : fill] : [];
     set.layoutMode = 'HORIZONTAL';
     set.layoutWrap = 'WRAP';
     set.itemSpacing = set.counterAxisSpacing = 24;

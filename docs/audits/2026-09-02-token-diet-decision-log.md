@@ -6473,3 +6473,10 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - Decision: the judgement compares fuzzer screens, not layer fingerprints. A menu opens in a portal outside the specimen, so the specimen's layers do not change when it opens; the page's elements do.
 - The CI step of the entry above ran for the first time (run 52681121337, first browser shard, Linux): `changed: false`, hash `32665388a133cb16` over 505 files, the same hash as on the Mac. So the source hash is the same on both machines, measured this time.
 - Not done: the report is not in CI (it needs the web export and about 70 s a skin; the other three skins were not crawled). Text entry is not tried, the fuzzer only types where a catalog names a value.
+
+### 2026-12-30 — A component set stands on its skin's backdrop, by a variable instead of the skin drawn last (#137)
+
+- Before: `wf figma script` filled a set with the backdrop of the run's skin, so with four skins in one set the skin drawn last decided it (in the file: eight sets on `#0a0a0b`, four on `#09090b`).
+- Now the builder keeps a colour variable `backdrop` in the variable collection `Skin` (a mode per skin, created by the run if the file lacks it, with the skin's name in `skin` beside it), sets the run's skin's value and binds the set's fill to it. Each skin has one backdrop across its 27 captures (App `#0a0a0b`, Orca `#0a0a0a`, RN `#000000`, shadcn `#09090b`).
+- One run on the real file (n=1): the builder redrew the `Icon` set's two App states in place (ids kept) and bound its fill; the other eleven sets were bound with the builder's own function without a redraw. All twelve read `#0a0a0b` on the page (the App mode) and are bound to the one variable; the four mode values are in the file.
+- Not done: the exploration frames keep raw fills (the real screen's background is another colour than the showcase backdrop), and a full redraw of the 108 variants with this builder was not run.
