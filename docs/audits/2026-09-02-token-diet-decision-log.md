@@ -6506,3 +6506,16 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - Two defects the first Light check found, both fixed with a failing test first: (1) binding switched on the white fill the canvas keeps switched off on an icon's frame wherever the icon's line was white (2 App variants, 10.9 % and 1.01 % changed pixels; repaired in the file, hidden paints are now left alone); (2) the screen shot of a state taller than the screen was cut off by the app page, so `colors.theme` read 61 % changed. `wf figma capture` now grows the screen to the state's last row for the shot; the layer trees of all 224 captures are byte-identical before and after.
 - Also in this batch: `trace` waited for a still pad but read the template once, so a glyph painted a moment later failed the Tamil writing e2e unit in CI run 52688744090 (3 of 3 local runs had passed). It now waits until the pad is still and shows a template, within the same 3 s.
 - Limits: fingerprints are of the dark capture alone, so a change only the light appearance shows is not reported stale. A browser daemon started by an older build ignores the new screen-shot height without an error (seen once here; `wf browser stop` and start again).
+
+### 2026-12-30 — #131 hosted timings after selection by hash, setup without six binaries, and a newer push taking over
+
+Three hosted runs in a row, with different amounts of work: [everything](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52691373114), [268 targets](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52694128519), [38 targets](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52695440590).
+
+| | first | second | third |
+| --- | --- | --- | --- |
+| setup | 339 s | 215 s | 135 s |
+| tests start | 344 s | 220 s | 140 s |
+| browser jobs start | 617 s | 220 s | 140 s |
+| gate | 1,213 s | 743 s | 566 s |
+
+Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52696637254), [2](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52696797118), [3](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52697002156)) each planned the same 30 jobs, and the last one's jobs queued. Decision: a newer push cancels the older run of the branch; finished targets stay saved. Recording the plan adds no hosted step.
