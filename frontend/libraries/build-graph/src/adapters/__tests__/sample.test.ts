@@ -23,7 +23,7 @@ const unit = (...crates: string[]) => crates.map((name) => `crate-${name}:unit`)
 const kinds = {
   flow: /:flow/,
   integration: /:integration/,
-  check: /:cargo-(clippy|unit)$/,
+  check: /:(check|unit)$/,
 };
 const readers = (kind: keyof typeof kinds, file: string) => fileReaders(graph, file).filter((id) => kinds[kind].test(id)).sort();
 

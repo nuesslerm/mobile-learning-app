@@ -61,7 +61,7 @@ describe('what a cached target leaves behind', () => {
   });
 
   it('Given every cached target, When it does more than pass or fail, Then it declares the files it writes', () => {
-    const verdict = /^(lint|test|check|cargo|e2e|replay)\b/;
+    const verdict = /^(lint|test|check|unit|flow|integration|e2e|replay)\b/;
     const silent = graph.targets.filter(({ id, outputs }) => outputs.length === 0 && !verdict.test(id.slice(id.indexOf(':') + 1))).map(({ id }) => id);
 
     expect(silent).toEqual([]);

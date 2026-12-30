@@ -40,7 +40,7 @@ describe('which package checks read a file', () => {
   });
 
   it('Given the list of TypeScript files, When it changes, Then no Rust target runs again', () => {
-    expect(readersInRepository('tsconfig.json').filter((id) => id.includes(':cargo-'))).toEqual([]);
+    expect(readersInRepository('tsconfig.json').filter((id) => id.startsWith('crate-'))).toEqual([]);
   });
 });
 
