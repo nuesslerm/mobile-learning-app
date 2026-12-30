@@ -44,7 +44,11 @@ An implementation visible in a learner’s screenshot, including an incomplete o
 
 **Problem conversation**
 
-The original discussion of one **problem** and all its **conversation forks**.
+The original discussion of one **problem** and all its **conversation forks** and **optimization forks**, including forks of forks.
+
+**Chat thread**
+
+A saved discussion the learner can reopen and continue in RCA chat. A thread about a **problem** shares its questions, answers and sources with the reader.
 
 **Conversation fork**
 
@@ -56,7 +60,11 @@ The **explanation entry** where a **problem conversation** branches. A new quest
 
 **Capture context**
 
-The **problem**, conversation path and selected **explanation entry** to which incoming screenshots belong. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
+The **problem**, conversation path, selected **explanation entry** and **solution version** to which incoming screenshots belong. A new **problem** begins with no prior evidence, while a **conversation fork** inherits evidence through its **branch point**.
+
+**Active capture context**
+
+The shared **capture context** that receives a new screenshot when the learner has not chosen another destination for it.
 
 ### Solutions and explanations
 
@@ -72,6 +80,10 @@ _Avoid_ separate solution brief, answer history
 **Explanation entry**
 
 One question and its answer on a path through **Explanation**. It connects the initial **problem** or a **follow-up question** to a **worked example** and the **code focus** of a **solution version**.
+
+**Answer revision**
+
+A correction or refinement of an answer to the same question as new evidence arrives. It can change the explanation while keeping the same **solution version**. Earlier revisions remain available through **Sources**.
 
 **Naive solution**
 
