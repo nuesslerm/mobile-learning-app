@@ -29,6 +29,15 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(screen.queryAllByTestId('AgentMascot')).toHaveLength(0);
   });
 
+  it.each(['light', 'dark'] as const)('Given scheme=%s in the link, When a state opens in isolated mode, Then it is drawn in that theme whatever the device prefers', async (scheme) => {
+    await app.render('/showcase', { search: { item: 'placed-text', state: 'default', scheme } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const [red] = (getComputedStyle(specimen.querySelector('[dir]') as HTMLElement).color.match(/\d+/g) ?? []).map(Number);
+    // dark ink on the light theme, light ink on the dark one
+    expect(red < 128).toBe(scheme === 'light');
+  });
+
   it('Given a state no item declares, When the showcase opens with it, Then the page says so instead of showing the list', async () => {
     await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'hovering' } });
 

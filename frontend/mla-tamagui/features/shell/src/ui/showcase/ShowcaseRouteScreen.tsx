@@ -1,6 +1,7 @@
 import {
   ActiveSkinThemeProvider,
   ALL_SKINS,
+  AppearancePreferenceContextProvider,
   availableSkinsForBuild,
   defaultSkinForEnv,
   IsolatedShowcaseState,
@@ -42,7 +43,7 @@ export function ShowcaseSkin({ name, children }: { name: SkinId; children: React
 }
 
 export function ShowcaseRouteScreen() {
-  const params = useLocalSearchParams<{ item?: string; skin?: string; state?: string }>();
+  const params = useLocalSearchParams<{ item?: string; scheme?: string; skin?: string; state?: string }>();
   const openMenu = useDrawerOpener();
 
   const buildSkin = defaultSkinForEnv(process.env.EXPO_PUBLIC_SKIN);
@@ -62,7 +63,14 @@ export function ShowcaseRouteScreen() {
   }
 
   if (params.state !== undefined) {
-    return <IsolatedShowcaseState itemId={params.item} stateId={params.state} skinName={previewSkin} SkinWrap={ShowcaseSkin} />;
+    const isolated = <IsolatedShowcaseState itemId={params.item} stateId={params.state} skinName={previewSkin} SkinWrap={ShowcaseSkin} />;
+    // `scheme=light|dark` pins the appearance of the one state, as on /ds-golden-tests, so a capture can take both.
+    if (params.scheme !== 'light' && params.scheme !== 'dark') return isolated;
+    return (
+      <AppearancePreferenceContextProvider value={{ preference: params.scheme, select: () => undefined }}>
+        <SkinThemeBoundary>{isolated}</SkinThemeBoundary>
+      </AppearancePreferenceContextProvider>
+    );
   }
 
   const initialItemId = SHOWCASE_ITEMS.find((item) => item.id === params.item)?.id ?? SHOWCASE_ITEMS[0].id;

@@ -1056,7 +1056,7 @@ Commands:
 
 Captures every showcase state the catalog declares, in one skin, from the showcase of a web export it serves itself, in an open browser session: the layer tree and a screen shot of each. It fails on the first state that never shows or never settles.
 
-Usage: `wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--device <name>] [--catalog <file>] [--timeout <ms>]`
+Usage: `wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark] [--device <name>] [--catalog <file>] [--timeout <ms>]`
 
 Examples:
 
@@ -1067,8 +1067,8 @@ wf figma capture --export frontend/mla-tamagui/dist --skin orca --out .context/t
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--device <name>]
-                        [--catalog <file>] [--timeout <ms>]
+Usage: wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark]
+                        [--device <name>] [--catalog <file>] [--timeout <ms>]
 
 Captures every showcase state the catalog declares, in one skin, from the showcase open in a browser session: for each
 state the page <url>?item=<item>&skin=<skin>&state=<state> is opened, its specimen (test id ShowcaseSpecimen) awaited,
@@ -1082,6 +1082,8 @@ The first state that never shows, or never settles within 10 seconds, ends the r
   --skin     the skin to show the states in
   --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
              <item>.<state>.png, the screen shot of the same page
+  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>). Without it a state
+             shows in the appearance the app prefers, which is dark; the browser's own colour scheme does not decide it.
   --device   the browser session (default: the only open one)
   --catalog  the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in the
              repository); an item's states are read from its `states: [...]`
