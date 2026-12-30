@@ -6606,3 +6606,10 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Read-back cost: the eight frames came back as a delta against per-row hashes (keep, moved 2 pt down, parent index shifted, or the row itself): 56 rows typed for 767 read, each frame verified by checksum.
 - Threshold: 320 judgements over four skins and two modes read at most 0.08%; the one real defect the gate let through at 1% read 0.22%. Set to 0.2% in `fingerprints.json` and ADR 0005.
 - Decision: keep. Open for the owner: whether to add showcase items for the 65 skin members no pilot screen uses (step 14).
+
+### 2026-12-30 — A job waiting for an artifact keeps the one sighting it had (#137, #131)
+
+- Seen in run 52814193292 on `2b8961f1e`: `Expo deploy · web export` failed in `await-artifact` with "the job setup ended without the artifact clis" one second after `setup` uploaded `clis` and 35 s before `setup` ended; the five browser jobs waiting for the export failed after it. The probe had listed the artifact; the check after the wait read the list again and got none.
+- Two sessions fixed it at once. `0299749e3` (#131) landed first and stands: a sighting is kept, and after the job's end the list is asked for up to 30 s. The #137 fix (`334f82367`, a remembered sighting and one read after the job's end) was dropped in the merge, with its test.
+- Benchmark of the dropped fix (n=1, flow test with a stubbed `gh`, no model): artifact counts `0 1 0` with the job running failed before with the run's message and passed after; `crate-pipeline:cargo-flow` 276 of 276.
+- Decision: keep `0299749e3` only.
