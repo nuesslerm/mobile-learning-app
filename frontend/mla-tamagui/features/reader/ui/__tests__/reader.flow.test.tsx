@@ -208,3 +208,46 @@ it('Given Word Ladder, When starting Two Sum and branching, Then each problem ke
   expect(screen.getByTestId('ReaderCode-reconstruct').textContent).toContain('rebuild');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
 });
+
+it('Given custom reading defaults, When resetting one tab, Then the other tabs and the current solution keep their choices', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderOptionsSettings');
+  async function pick(key: string, value: string) {
+    await app.tap('Option-' + key);
+    await app.tap('Value-' + key + '-' + value);
+  }
+  await pick('language', 'Pseudocode');
+  await app.tap('ReaderTab-1');
+  await pick('side', 'Left');
+  await app.tap('ReaderTab-2');
+  await pick('guides', 'Off');
+  await app.tap('ReaderTab-3');
+  await pick('numbers', 'On');
+  await app.tap('ReaderTab-4');
+  const toolbar = () => screen.getByTestId('ReaderToolbarOrder').textContent!;
+  await app.tap('ReaderMove-Settings-down');
+  expect(toolbar()).toBe('CodeSettingsColumns');
+  await app.tap('ReaderReset');
+  expect(toolbar()).toBe('CodeSettingsColumns');
+  await app.tap('ReaderReset');
+  expect(toolbar()).toBe('SettingsCodeColumns');
+  await app.tap('ReaderTab-3');
+  expect(screen.getByTestId('Option-numbers').textContent).toContain('On');
+  await app.tap('ReaderTab-2');
+  expect(screen.getByTestId('Option-guides').textContent).toContain('Off');
+  await app.tap('ReaderReset');
+  await app.tap('ReaderReset');
+  expect(screen.getByTestId('Option-guides').textContent).toContain('On');
+  await app.tap('ReaderTab-1');
+  expect(screen.getByTestId('Option-side').textContent).toContain('Left');
+  await app.tap('ReaderCloseHistory');
+  expect(screen.getByTestId('ReaderCode-find').textContent).toContain('def find_ladders');
+  await app.tap('ReaderAdd');
+  await app.tap('ReaderMode-new');
+  await app.tap('ReaderDemo');
+  expect(screen.getByTestId('ReaderCode-pairs').textContent).toContain('ALGORITHM TwoSum');
+});

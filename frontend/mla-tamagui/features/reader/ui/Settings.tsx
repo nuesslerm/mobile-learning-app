@@ -1,3 +1,4 @@
+import { ToolbarOrder } from './ToolbarOrder';
 import { GlassMenu } from './GlassMenu';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
@@ -133,6 +134,8 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
   const [field, setField] = useState<Setting>();
   const strip = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
+  const stripWidth = useRef(0);
+  const bounds = useRef<{ x: number; width: number }[]>([]);
   const controls = personal ? groups[page] : controlsFor(mode);
   function reset() {
     if (page === 4) reorder(initialOrder);
@@ -142,11 +145,6 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
         ...Object.fromEntries(controls.map((k) => [k, defaults[k]])),
       });
     setConfirm(false);
-  }
-  function move(index: number, to: number) {
-    const result = order.slice();
-    result.splice(to, 0, ...result.splice(index, 1));
-    reorder(result);
   }
   const choices = field ? choicesFor(field, personal ? undefined : counts) : [];
   const menuHeight = Math.min(280, 16 + 44 * (field ? 1 + choices.length : controls.length));
@@ -212,28 +210,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
             </PlacedText>
           </Pressable>
         ))}
-      {page === 4 &&
-        order.map((name, i) => (
-          <View key={name} style={styles.row}>
-            <PlacedText style={styles.label}>{name}</PlacedText>
-            {[-1, 1].map((delta) => (
-              <Pressable
-                key={delta}
-                style={styles.action}
-                accessibilityLabel={'Move ' + name + (delta === 1 ? ' down' : ' up')}
-                accessibilityRole="button"
-                disabled={!order[i + delta]}
-                onPress={() => move(i, i + delta)}
-              >
-                <Icon
-                  name={delta === 1 ? 'chevron-down' : 'chevron-up'}
-                  size={19}
-                  color={order[i + delta] ? '#84e6d1' : '#647084'}
-                />
-              </Pressable>
-            ))}
-          </View>
-        ))}
+      {page === 4 && <ToolbarOrder order={order} reorder={reorder} />}
     </ScrollView>
   );
   if (!personal)
@@ -275,6 +252,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
         <Pressable
           style={styles.action}
           accessibilityRole="button"
+          testID="ReaderTabsLeft"
           accessibilityLabel="Scroll tabs left"
           onPress={() => strip.current?.scrollTo({ x: Math.max(0, offset.current - 160) })}
         >
@@ -283,6 +261,9 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
         <ScrollView
           ref={strip}
           horizontal
+          onLayout={(e) => {
+            stripWidth.current = e.nativeEvent.layout.width;
+          }}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           onScroll={(e) => {
@@ -294,12 +275,20 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
               key={name}
               testID={'ReaderTab-' + i}
               style={styles.tab}
+              onLayout={(e) => {
+                bounds.current[i] = e.nativeEvent.layout;
+              }}
               accessibilityState={{ selected: page === i }}
               accessibilityRole="tab"
               onPress={() => {
                 setField(undefined);
                 setConfirm(false);
                 setPage(i);
+                const tab = bounds.current[i];
+                if (!tab) return;
+                const end = tab.x + tab.width - stripWidth.current;
+                if (tab.x < offset.current || end > offset.current)
+                  strip.current?.scrollTo({ x: Math.max(0, Math.min(tab.x, Math.max(offset.current, end))) });
               }}
             >
               <View style={[styles.pill, page === i && styles.selected]}>
@@ -311,6 +300,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
         <Pressable
           style={styles.action}
           accessibilityRole="button"
+          testID="ReaderTabsRight"
           accessibilityLabel="Scroll tabs right"
           onPress={() => strip.current?.scrollTo({ x: offset.current + 160 })}
         >

@@ -3,10 +3,10 @@ import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { branchingExample } from '../domain/answer';
 
-export function Examples({ lines }: { lines: readonly string[] }) {
+export function Examples({ lines, inset }: { lines: readonly string[]; inset: number }) {
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
-  const available = width / 2 - 19;
+  const available = width / 2 - 19 - inset;
   const chip = 56;
   if (!columns || available < columns.length * (chip + 12) || fontScale > 1.1) {
     return (

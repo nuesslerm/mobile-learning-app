@@ -202,11 +202,12 @@ export function Spread(s: Props) {
   }
   const horizontal = o.map === 'Bottom';
   const length = Math.min(split ? 132 : 152, width * 0.46);
+  const mapEdge = split ? (o.side === 'Right' ? { right: 8 } : { left: 8 }) : { right: 62 };
   const edge = horizontal
-    ? { bottom: s.bottom, right: split ? 8 : 62, width: length, height: 44 }
+    ? { bottom: s.bottom, ...mapEdge, width: length, height: 44 }
     : {
         bottom: s.bottom,
-        ...(o.map === 'Left' ? { left: s.left } : { right: split ? 8 : 62 }),
+        ...(o.map === 'Left' ? { left: s.left } : mapEdge),
         width: 44,
         height: length,
       };
