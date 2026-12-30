@@ -3,7 +3,7 @@ import { Icon, PlacedText } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { defaults, settings, type Setting, type Options } from '../domain/reading';
-const labels: Record<Setting, string> = {
+export const labels: Record<Setting, string> = {
   language: 'Language',
   size: 'Font size',
   indent: 'Indentation',
@@ -97,12 +97,24 @@ const descriptions: Partial<Record<Setting, Record<string, string>>> = {
     Pseudocode: 'Pseudocode',
   },
 };
-function valueLabel(key: Setting, value: string) {
+export function valueLabel(key: Setting, value: string) {
   if (key === 'size') return value + ' pt';
   if (key === 'indent') return value + ' spaces';
   if (key === 'columns' && value !== 'Auto') return value + (value === '1' ? ' column' : ' columns');
   return descriptions[key]?.[value] ?? value;
 }
+export function controlsFor(mode: 'code' | 'columns' | 'comments'): Setting[] {
+  if (mode === 'comments') return ['density', 'length', 'imports'];
+  if (mode === 'columns') return ['columns', 'split', 'map'];
+  return groups[0];
+}
+
+export function choicesFor(field: Setting, counts?: string[]) {
+  return settings[field].filter(
+    (value) => !counts || field !== 'columns' || value === 'Auto' || counts.includes(value)
+  );
+}
+
 const headings = ['Code formatting', 'Layout', 'Indentation & scope', 'Syntax & reading aids', 'Toolbar'];
 export function Settings({ mode, options, counts, change, order, reorder, close, right, bottom }: Props) {
   const personal = mode === 'defaults';
@@ -111,12 +123,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
   const [field, setField] = useState<Setting>();
   const strip = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
-  const controls: Setting[] =
-    mode === 'comments'
-      ? ['density', 'length', 'imports']
-      : mode === 'columns'
-        ? ['columns', 'split', 'map']
-        : groups[page];
+  const controls = personal ? groups[page] : controlsFor(mode);
   function reset() {
     if (page === 4) reorder(initialOrder);
     else
@@ -131,11 +138,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
     result.splice(to, 0, ...result.splice(index, 1));
     reorder(result);
   }
-  const choices = field
-    ? settings[field].filter(
-        (value) => personal || field !== 'columns' || value === 'Auto' || counts.includes(value)
-      )
-    : [];
+  const choices = field ? choicesFor(field, personal ? undefined : counts) : [];
   const menuHeight = Math.min(280, 16 + 44 * (field ? 1 + choices.length : controls.length));
   const list = (
     <ScrollView

@@ -1,7 +1,7 @@
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { GlassMenu } from './GlassMenu';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Glass, GlassMenu } from './GlassMenu';
 import type { useJournal } from '../state/useJournal';
 
 type Session = ReturnType<typeof useJournal>;
@@ -52,187 +52,206 @@ export function Capture({
     if (mode === 'new') reset();
     close();
   };
-  return (
-    <GlassMenu height={height} bottom={bottom} right={right} close={close}>
-      <ScrollView
-        onContentSizeChange={(_, h) => {
-          if (h > 0) setHeight(Math.ceil(h) + 2);
-        }}
-        testID="ReaderCapture"
-        style={styles.form}
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.header}>
-          <PlacedText style={styles.title}>{pairing ? 'Connect to RCA' : title}</PlacedText>
-          <Pressable
-            testID="ReaderCaptureBack"
-            accessibilityRole="button"
-            accessibilityLabel={pairing ? 'Back' : 'Cancel'}
-            onPress={() => {
-              if (!pairing) return close();
-              setCode('');
-              setHost('');
-              s.dismissMessage();
-              setPairing(false);
+  const native = Platform.OS === 'ios';
+  const content = (
+    <ScrollView
+      onContentSizeChange={
+        native
+          ? undefined
+          : (_, h) => {
+              if (h > 0) setHeight(Math.ceil(h) + 2);
+            }
+      }
+      testID="ReaderCapture"
+      style={native ? styles.nativeForm : styles.form}
+      contentContainerStyle={styles.content}
+    >
+      <View style={styles.header}>
+        <PlacedText style={styles.title}>{pairing ? 'Connect to RCA' : title}</PlacedText>
+        <Pressable
+          testID="ReaderCaptureBack"
+          accessibilityRole="button"
+          accessibilityLabel={pairing ? 'Back' : 'Cancel'}
+          onPress={() => {
+            if (!pairing) return close();
+            setCode('');
+            setHost('');
+            s.dismissMessage();
+            setPairing(false);
+          }}
+          style={styles.cancel}
+        >
+          <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
+        </Pressable>
+      </View>
+      {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
+      {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
+      {mode === 'continue' &&
+        s.failed.map((job) => (
+          <Item
+            id="ReaderRetry"
+            key={job.id}
+            label={'Retry · ' + job.inputs[0].text}
+            press={() => {
+              void s.retry(job);
+              close();
             }}
-            style={styles.cancel}
-          >
-            <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
-          </Pressable>
+          />
+        ))}
+      {mode === 'continue' &&
+        s.jobs.map((job) => (
+          <Item
+            key={job.id}
+            id={'ReaderCancel-' + job.id}
+            label={'Cancel · ' + job.inputs[0].text}
+            press={() => {
+              s.cancel(job.id);
+              close();
+            }}
+          />
+        ))}
+      {pairing ? (
+        <View style={styles.pair}>
+          <Item
+            id="ReaderAddress"
+            label={host || 'Paste RCA address'}
+            press={() => {
+              setCode('');
+              void s.paste('address').then(setHost);
+            }}
+          />
+          {!!host && (
+            <Item
+              id="ReaderInvite"
+              label={code ? 'Replace pairing code' : 'Paste pairing code'}
+              press={() => void s.paste('text').then(setCode)}
+            />
+          )}
+          {!!host && !!code && (
+            <Item
+              id="ReaderConnect"
+              label="Connect"
+              press={() => {
+                void s.pair(host, code).then((ok) => {
+                  if (ok) {
+                    setCode('');
+                    setHost('');
+                    if (s.paired && s.answer) close();
+                    setPairing(false);
+                  }
+                });
+              }}
+            />
+          )}
         </View>
-        {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
-        {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
-        {mode === 'continue' &&
-          s.failed.map((job) => (
-            <Item
-              id="ReaderRetry"
-              key={job.id}
-              label={'Retry · ' + job.inputs[0].text}
-              press={() => {
-                void s.retry(job);
-                close();
-              }}
-            />
-          ))}
-        {mode === 'continue' &&
-          s.jobs.map((job) => (
-            <Item
-              key={job.id}
-              id={'ReaderCancel-' + job.id}
-              label={'Cancel · ' + job.inputs[0].text}
-              press={() => {
-                s.cancel(job.id);
-                close();
-              }}
-            />
-          ))}
-        {pairing ? (
-          <View style={styles.pair}>
-            <Item
-              id="ReaderAddress"
-              label={host || 'Paste RCA address'}
-              press={() => {
-                setCode('');
-                void s.paste('address').then(setHost);
-              }}
-            />
-            {!!host && (
+      ) : (
+        <>
+          {s.paired && (
+            <>
               <Item
-                id="ReaderInvite"
-                label={code ? 'Replace pairing code' : 'Paste pairing code'}
-                press={() => void s.paste('text').then(setCode)}
-              />
-            )}
-            {!!host && !!code && (
-              <Item
-                id="ReaderConnect"
-                label="Connect"
+                id="ReaderPick"
+                label="Choose screenshots"
                 press={() => {
-                  void s.pair(host, code).then((ok) => {
-                    if (ok) {
-                      setCode('');
-                      setHost('');
-                      if (s.paired && s.answer) close();
-                      setPairing(false);
-                    }
+                  void s.pick(mode).then((ok) => {
+                    if (ok) start();
                   });
                 }}
               />
-            )}
-          </View>
-        ) : (
-          <>
-            {s.paired && (
-              <>
-                <Item
-                  id="ReaderPick"
-                  label="Choose screenshots"
-                  press={() => {
-                    void s.pick(mode).then((ok) => {
-                      if (ok) start();
-                    });
-                  }}
-                />
-                <Item
-                  id="ReaderPaste"
-                  label={mode === 'new' ? 'Paste problem' : mode === 'fork' ? 'Paste question' : 'Paste context'}
-                  press={() => void s.paste('text').then(setQuestion)}
-                />
-                {!!question && <PlacedText style={styles.hint}>{question}</PlacedText>}
-                {!!question.trim() && (
-                  <Item
-                    id="ReaderSend"
-                    label={
-                      mode === 'new' ? 'Solve problem' : mode === 'fork' ? 'Ask question' : 'Send context'
-                    }
-                    press={() => {
-                      if (question.trim()) {
-                        s.text(question, mode);
-                        start();
-                      }
-                    }}
-                  />
-                )}
-                {mode === 'continue' && chat && s.answer?.code && (
-                  <Item
-                    label="Discuss this answer in chat"
-                    press={() => {
-                      s.share();
-                      close();
-                      chat();
-                    }}
-                  />
-                )}
-              </>
-            )}
-            {demo && (
-              <>
-                <Item
-                  id={mode === 'fork' ? 'ReaderBranch' : 'ReaderCount'}
-                  label={demo.prompts[0]}
-                  press={() => {
-                    s.example(false, mode === 'fork');
-                    close();
-                  }}
-                />
-                <Item
-                  id="ReaderOne"
-                  label={demo.prompts[1]}
-                  press={() => {
-                    s.example(true, mode === 'fork');
-                    close();
-                  }}
-                />
-              </>
-            )}
-            {(!s.paired || mode === 'continue') && (
               <Item
-                id="ReaderPair"
+                id="ReaderPaste"
                 label={
-                  s.paired
-                    ? 'Pair another RCA device'
-                    : demo
-                      ? 'Connect RCA to ask your own'
-                      : 'Connect to RCA'
+                  mode === 'new' ? 'Paste problem' : mode === 'fork' ? 'Paste question' : 'Paste context'
                 }
-                press={() => setPairing(true)}
+                press={() => void s.paste('text').then(setQuestion)}
               />
-            )}
-            {mode === 'new' && (!s.paired || !s.answer) && (
+              {!!question && <PlacedText style={styles.hint}>{question}</PlacedText>}
+              {!!question.trim() && (
+                <Item
+                  id="ReaderSend"
+                  label={mode === 'new' ? 'Solve problem' : mode === 'fork' ? 'Ask question' : 'Send context'}
+                  press={() => {
+                    if (question.trim()) {
+                      s.text(question, mode);
+                      start();
+                    }
+                  }}
+                />
+              )}
+              {mode === 'continue' && chat && s.answer?.code && (
+                <Item
+                  label="Discuss this answer in chat"
+                  press={() => {
+                    s.share();
+                    close();
+                    chat();
+                  }}
+                />
+              )}
+            </>
+          )}
+          {demo && (
+            <>
               <Item
-                id="ReaderDemo"
-                label={'Try ' + s.nextDemo.title + ' demo'}
+                id={mode === 'fork' ? 'ReaderBranch' : 'ReaderCount'}
+                label={demo.prompts[0]}
                 press={() => {
-                  reset();
-                  s.sample();
+                  s.example(false, mode === 'fork');
                   close();
                 }}
               />
-            )}
-          </>
-        )}
-      </ScrollView>
-    </GlassMenu>
+              <Item
+                id="ReaderOne"
+                label={demo.prompts[1]}
+                press={() => {
+                  s.example(true, mode === 'fork');
+                  close();
+                }}
+              />
+            </>
+          )}
+          {(!s.paired || mode === 'continue') && (
+            <Item
+              id="ReaderPair"
+              label={
+                s.paired ? 'Pair another RCA device' : demo ? 'Connect RCA to ask your own' : 'Connect to RCA'
+              }
+              press={() => setPairing(true)}
+            />
+          )}
+          {mode === 'new' && (!s.paired || !s.answer) && (
+            <Item
+              id="ReaderDemo"
+              label={'Try ' + s.nextDemo.title + ' demo'}
+              press={() => {
+                reset();
+                s.sample();
+                close();
+              }}
+            />
+          )}
+        </>
+      )}
+    </ScrollView>
+  );
+  if (!native)
+    return (
+      <GlassMenu height={height} bottom={bottom} right={right} close={close}>
+        {content}
+      </GlassMenu>
+    );
+  return (
+    <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
+      <Pressable
+        testID="ReaderCloseHistory"
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss menu"
+        style={StyleSheet.absoluteFill}
+        onPress={close}
+      />
+      <View pointerEvents="box-none" style={[styles.capture, { right, bottom }]}>
+        <Glass>{content}</Glass>
+      </View>
+    </View>
   );
 }
 export function Sources({ session, add }: { session: Session; add: () => void }) {
@@ -273,6 +292,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#101826fa',
   },
   form: { flex: 1 },
+  capture: { position: 'absolute', top: 8, width: 298, justifyContent: 'flex-end' },
+  nativeForm: { flexGrow: 0, flexShrink: 1 },
   pair: { gap: 4 },
   header: {
     flexDirection: 'row',

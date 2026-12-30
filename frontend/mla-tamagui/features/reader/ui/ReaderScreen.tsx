@@ -1,14 +1,11 @@
 import { useJournal } from '../state/useJournal';
 import { sequence, hasFork } from '../domain/journal';
-import Svg, { Circle, Path } from 'react-native-svg';
 import { Capture, Sources } from './Capture';
 import { useLifetime, useOnUnmount } from '@lib/effects';
-import type { IconName } from '@lib/skin';
 import { Icon, PlacedText, useReducedMotion } from '@lib/skin/ui';
 import { useState } from 'react';
 import {
   Animated,
-  Image,
   useWindowDimensions,
   Platform,
   Pressable,
@@ -26,10 +23,8 @@ import { Settings } from './Settings';
 import { Spread } from './Spread';
 
 import { Glass, GlassMenu } from './GlassMenu';
-import codeIcon from './assets/CodeView.png';
-import settingsIcon from './assets/Settings.png';
-import columnsIcon from './assets/Columns.png';
-import clockIcon from './assets/History.png';
+import { Action, type QuickMenu, type RailProps } from './Action';
+import { Rail } from './Rail';
 import { History } from './History';
 
 function ExplanationPane({
@@ -75,68 +70,6 @@ function ExplanationPane({
   );
 }
 
-const artwork: Partial<Record<IconName, number | string>> = {
-  code: codeIcon,
-  settings: settingsIcon,
-  'book-open': columnsIcon,
-  clock: clockIcon,
-};
-
-function Action({
-  id,
-  label,
-  icon,
-  press,
-  active,
-  badge,
-  disabled,
-}: {
-  badge?: number;
-  disabled?: boolean;
-  id: string;
-  label: string;
-  icon?: IconName;
-  press: () => void;
-  active?: boolean;
-}) {
-  const source = icon && artwork[icon];
-  const size = icon === 'clock' ? 22 : 24;
-  return (
-    <Pressable
-      testID={id}
-      accessibilityRole="button"
-      accessibilityLabel={badge ? label + ', ' + badge + ' unread' : label}
-      disabled={disabled}
-      accessibilityState={{ selected: active, disabled }}
-      onPress={press}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-    >
-      {source ? (
-        <Image
-          source={typeof source === 'string' ? { uri: source } : source}
-          style={{ width: size, height: size }}
-        />
-      ) : icon === 'network' ? (
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#84e6d1" strokeWidth={2}>
-          <Path d="M5 8v1a3 3 0 003 3h8a3 3 0 003-3V8M12 12v4" />
-          <Circle cx={5} cy={5} r={3} />
-          <Circle cx={19} cy={5} r={3} />
-          <Circle cx={12} cy={19} r={3} />
-        </Svg>
-      ) : icon ? (
-        <Icon
-          name={icon}
-          color={disabled ? '#657487' : active || icon === 'plus' ? '#84e6d1' : '#f1f5fc'}
-          size={21}
-        />
-      ) : (
-        <PlacedText style={styles.symbol}>?</PlacedText>
-      )}
-      {!!badge && <PlacedText style={styles.badge}>{badge}</PlacedText>}
-    </Pressable>
-  );
-}
-
 export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
   const session = useJournal(ports);
   const insets = useSafeAreaInsets();
@@ -147,7 +80,7 @@ export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
       {capture ? (
         <Capture
           right={Math.max(8, insets.right - insets.left)}
-          bottom={Math.max(22, insets.bottom) + 22}
+          bottom={Math.max(22, insets.bottom) + (Platform.OS === 'ios' ? 0 : 22)}
           session={session}
           close={() => {
             session.dismissMessage();
@@ -197,8 +130,14 @@ function Workspace({
   const [panel, setPanel] = useState<
     'sources' | 'capture' | 'add' | 'history' | 'code' | 'columns' | 'defaults' | 'comments'
   >();
+  const [quick, setQuick] = useState<QuickMenu>();
+  function showQuick(next?: QuickMenu) {
+    setQuick(next);
+    brighten();
+  }
   const [mode, setMode] = useState<'new' | 'fork' | 'continue'>('continue');
   const sheet = panel === 'history' || panel === 'sources' || panel === 'defaults';
+  const blocked = sheet || !!quick;
   const settings = panel === 'code' || panel === 'columns' || panel === 'comments' || panel === 'defaults';
   const steps = path ? sequence(path) : [];
   const index = steps.findIndex((s) => s.turn === cursor?.turn);
@@ -306,6 +245,60 @@ function Workspace({
     Columns: { icon: 'book-open', panel: 'columns' },
   } as const;
 
+  const rail = {
+    quick,
+    show: showQuick,
+    options,
+    counts: plan.available,
+    change: reading.change,
+    capture: openCapture,
+  };
+  const formatItems: RailProps['groups'][number] = reading.state.order.flatMap((name) => {
+    const item = actions[name as keyof typeof actions];
+    return item
+      ? [
+          {
+            id: 'ReaderOptions' + name,
+            label: name,
+            icon: item.icon,
+            menu: item.panel === 'defaults' ? undefined : item.panel,
+            press: () => setPanel(item.panel),
+          },
+        ]
+      : [];
+  });
+  const explanationItems: RailProps['groups'][number] = [
+    { id: 'ReaderSources', icon: 'image', label: 'Sources', press: () => setPanel('sources') },
+    {
+      id: 'ReaderComments',
+      icon: 'message-square',
+      label: 'Comments and imports',
+      menu: 'comments',
+      press: () => setPanel('comments'),
+    },
+    {
+      id: 'ReaderHistory',
+      label: 'History',
+      badge: unread,
+      icon: cursor && hasFork(book, cursor) ? 'network' : 'clock',
+      press: () => setPanel('history'),
+    },
+  ];
+  if (focusable)
+    explanationItems.push({
+      id: 'ReaderFocus',
+      label: focused ? 'Show full code' : 'Focus',
+      active: focused,
+      icon: focused ? 'maximize-2' : 'minimize-2',
+      press: () => setFocused(!focused),
+    });
+  explanationItems.push({
+    id: 'ReaderToggle',
+    label: 'Minimize explanation',
+    icon: 'chevron-down',
+    press: toggle,
+  });
+
   const motion = {
     opacity: reveal.interpolate({
       inputRange: [-1, 0, 1],
@@ -318,9 +311,9 @@ function Workspace({
       {answer && (
         <View
           style={[styles.workspace, expanded && options.side === 'Left' && { flexDirection: 'row-reverse' }]}
-          pointerEvents={sheet ? 'none' : 'auto'}
-          accessibilityElementsHidden={sheet}
-          importantForAccessibility={sheet ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={blocked ? 'none' : 'auto'}
+          accessibilityElementsHidden={blocked}
+          importantForAccessibility={blocked ? 'no-hide-descendants' : 'auto'}
         >
           <Spread
             key={[active, width, height, expanded, focused, JSON.stringify(options)].join(':')}
@@ -354,7 +347,7 @@ function Workspace({
           </Animated.View>
         </View>
       )}
-      {!panel && !!(session.failed.length || session.jobs.length) && (
+      {!panel && !quick && !!(session.failed.length || session.jobs.length) && (
         <Pressable
           testID="ReaderStatus"
           onPress={() => openCapture()}
@@ -366,97 +359,69 @@ function Workspace({
           </PlacedText>
         </Pressable>
       )}
+      {quick && (
+        <Pressable
+          testID="ReaderDismissQuick"
+          accessibilityLabel="Dismiss menu"
+          accessibilityRole="button"
+          onPress={() => showQuick()}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       <Animated.View
         onTouchStart={brighten}
         accessibilityElementsHidden={!!panel}
         importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}
         pointerEvents={panel ? 'none' : 'auto'}
-        style={[styles.actions, { bottom, right, opacity }, panel && styles.hidden]}
+        style={[styles.actions, { bottom, right, opacity: quick ? 1 : opacity }, panel && styles.hidden]}
       >
         {expanded ? (
           <>
-            <Glass>
-              <View style={styles.navigation}>
-                <Action
-                  id="ReaderPrevious"
-                  icon="chevron-left"
-                  label="Previous question"
-                  disabled={index <= 0}
-                  press={() => go(index - 1)}
-                />
-                <PlacedText style={styles.position}>
-                  {index + 1} / {steps.length}
-                </PlacedText>
-                <Action
-                  id="ReaderNext"
-                  icon="chevron-right"
-                  label="Next question"
-                  disabled={index === steps.length - 1}
-                  press={() => go(index + 1)}
-                />
-              </View>
-            </Glass>
-            <Glass>
-              <Action id="ReaderSources" icon="image" label="Sources" press={() => setPanel('sources')} />
-              <Action
-                id="ReaderComments"
-                icon="message-square"
-                label="Comments and imports"
-                press={() => setPanel('comments')}
-              />
-              <Action
-                id="ReaderHistory"
-                label="History"
-                badge={unread}
-                icon={cursor && hasFork(book, cursor) ? 'network' : 'clock'}
-                press={() => setPanel('history')}
-              />
-              {focusable && (
-                <Action
-                  id="ReaderFocus"
-                  label={focused ? 'Show full code' : 'Focus'}
-                  active={focused}
-                  icon={focused ? 'maximize-2' : 'minimize-2'}
-                  press={() => setFocused(!focused)}
-                />
-              )}
-              <Action id="ReaderToggle" label="Minimize explanation" icon="chevron-down" press={toggle} />
-            </Glass>
+            {!quick && (
+              <Glass>
+                <View style={styles.navigation}>
+                  <Action
+                    id="ReaderPrevious"
+                    icon="chevron-left"
+                    label="Previous question"
+                    disabled={index <= 0}
+                    press={() => go(index - 1)}
+                  />
+                  <PlacedText style={styles.position}>
+                    {index + 1} / {steps.length}
+                  </PlacedText>
+                  <Action
+                    id="ReaderNext"
+                    icon="chevron-right"
+                    label="Next question"
+                    disabled={index === steps.length - 1}
+                    press={() => go(index + 1)}
+                  />
+                </View>
+              </Glass>
+            )}
+            <Rail {...rail} groups={[explanationItems]} />
           </>
         ) : (
-          <View style={styles.stack}>
-            <Glass>
-              {reading.state.order.map((name) => {
-                const item = actions[name as keyof typeof actions];
-                return (
-                  item && (
-                    <Action
-                      key={name}
-                      id={'ReaderOptions' + name}
-                      label={name}
-                      icon={item.icon}
-                      press={() => setPanel(item.panel)}
-                    />
-                  )
-                );
-              })}
-            </Glass>
-            <Glass>
-              <Action id="ReaderAdd" label="Add" icon="plus" press={() => setPanel('add')} />
-              <Action
-                id="ReaderToggle"
-                label={
-                  replies.length
+          <Rail
+            {...rail}
+            groups={[
+              formatItems,
+              [
+                { id: 'ReaderAdd', label: 'Add', icon: 'plus', menu: 'add', press: () => setPanel('add') },
+                {
+                  id: 'ReaderToggle',
+                  label: replies.length
                     ? unread === 1
                       ? 'Open new answer'
                       : 'Review new answers'
-                    : 'Open explanation'
-                }
-                badge={unread}
-                press={toggle}
-              />
-            </Glass>
-          </View>
+                    : 'Open explanation',
+                  badge: unread,
+                  press: toggle,
+                },
+              ],
+            ]}
+          />
         )}
       </Animated.View>
       {settings && (
@@ -529,7 +494,7 @@ function Workspace({
           close={close}
           reset={reset}
           chat={chat}
-          bottom={bottom + 67}
+          bottom={Platform.OS === 'ios' ? bottom : bottom + 67}
           right={right}
         />
       )}
@@ -545,17 +510,6 @@ function Workspace({
 }
 
 const styles = StyleSheet.create({
-  badge: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    borderRadius: 10,
-    paddingHorizontal: 5,
-    color: '#101520',
-    backgroundColor: '#84e6d1',
-    fontSize: 12,
-    overflow: 'hidden',
-  },
   status: {
     position: 'absolute',
     bottom: 22,
@@ -618,7 +572,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
-  stack: { gap: 8 },
   button: {
     width: 44,
     height: 44,
@@ -627,7 +580,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
   },
   pressed: { backgroundColor: '#ffffff20' },
-  symbol: { color: '#f1f5fc', fontSize: 19, fontWeight: '600' },
   add: { flex: 1, justifyContent: 'center' },
   choice: {
     flexDirection: 'row',

@@ -4,14 +4,22 @@ import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'ex
 import { useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-export function Glass({ children, menu = false }: { children: ReactNode; menu?: boolean }) {
+export function Glass({
+  children,
+  menu = false,
+  sheet = false,
+}: {
+  children: ReactNode;
+  menu?: boolean;
+  sheet?: boolean;
+}) {
   const native = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
   return (
-    <View style={[styles.glass, menu && styles.menu, !native && styles.fallback]}>
+    <View style={[styles.glass, menu && styles.menu, sheet && styles.sheet, !native && styles.fallback]}>
       {native && (
         <GlassView
           colorScheme="dark"
-          tintColor={menu ? '#11192570' : '#11192538'}
+          tintColor={sheet ? '#101520bb' : menu ? '#11192570' : '#11192538'}
           pointerEvents="none"
           glassEffectStyle="regular"
           style={StyleSheet.absoluteFill}
@@ -106,12 +114,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   glass: {
+    flexShrink: 1,
     overflow: 'hidden',
     borderRadius: 24,
     borderColor: '#f3f6ff44',
     borderWidth: 0.65,
     padding: 0.35,
   },
+  sheet: { flex: 1, borderRadius: 0, borderWidth: 0, padding: 0 },
   fallback: { backgroundColor: '#171e29ee' },
   menu: { flex: 1, padding: 0, borderRadius: 25, borderColor: '#f3f6ff80' },
 });

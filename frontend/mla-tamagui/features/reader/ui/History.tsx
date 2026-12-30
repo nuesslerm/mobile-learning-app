@@ -1,4 +1,5 @@
 import { Icon, PlacedText } from '@lib/skin/ui';
+import { Glass } from './GlassMenu';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { Journal, Path, Position } from '../domain/journal';
@@ -108,18 +109,22 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
     );
   }
   return (
-    <ScrollView testID="ReaderHistoryPane" style={styles.pane} contentContainerStyle={styles.list}>
-      {book.paths
-        .filter((p) => !p.parent)
-        .reverse()
-        .map((p) => branch(p, 0))}
-    </ScrollView>
+    <View style={styles.pane}>
+      <Glass sheet>
+        <ScrollView testID="ReaderHistoryPane" contentContainerStyle={styles.list}>
+          {book.paths
+            .filter((p) => !p.parent)
+            .reverse()
+            .map((p) => branch(p, 0))}
+        </ScrollView>
+      </Glass>
+    </View>
   );
 }
 const styles = StyleSheet.create({
   headingRow: { flexDirection: 'row', alignItems: 'center' },
   disclose: { height: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
-  pane: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '50%', backgroundColor: '#101520' },
+  pane: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '50%' },
   list: { padding: 10, paddingBottom: 86 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 46, padding: 9, gap: 8, borderRadius: 10 },
   heading: { color: '#84e6d1', fontSize: 14, fontWeight: '600', flexShrink: 1 },
