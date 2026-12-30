@@ -18,8 +18,8 @@ const SHOWN_MS: u64 = 20_000;
 const STILL_MS: u64 = 10_000;
 /// Two reads with this long and no change of the page between them agree: the specimen has settled.
 const QUIET_MS: u64 = 250;
-const USAGE: &str = "wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--device <name>]";
-pub(super) const SPEC: Spec = Spec { values: &["url", "export", "skin", "out", "device", "catalog", "timeout"], positional: Positional::None, ..Spec::NONE };
+const USAGE: &str = "wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark] [--device <name>]";
+pub(super) const SPEC: Spec = Spec { values: &["url", "export", "skin", "out", "scheme", "device", "catalog", "timeout"], positional: Positional::None, ..Spec::NONE };
 
 /// `<item>.<state>` for every state the catalog's source declares, in its order.
 fn declared(catalog: &str) -> Vec<(String, String)> {
@@ -50,6 +50,8 @@ fn settled(device: &BrowserDevice) -> Result<Value, String> {
 pub(super) struct Plan {
     pub(super) states: Vec<(String, String)>,
     shown_ms: u64,
+    /// `&scheme=<light|dark>` when the run pins one; without it a state shows in the appearance the app prefers.
+    scheme: String,
 }
 
 pub(super) fn plan(p: &Parsed) -> Result<Plan, Failure> {
@@ -58,13 +60,18 @@ pub(super) fn plan(p: &Parsed) -> Result<Plan, Failure> {
         Some(Err(_)) => return Err(failed("--timeout wants milliseconds", USAGE)),
         None => SHOWN_MS,
     };
+    let scheme = match p.val("scheme") {
+        Some(one @ ("light" | "dark")) => format!("&scheme={one}"),
+        Some(_) => return Err(failed("--scheme wants light or dark", USAGE)),
+        None => String::new(),
+    };
     let catalog = p.val("catalog").map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(CATALOG));
     let source = std::fs::read_to_string(&catalog).map_err(|e| failed(format!("cannot read {}: {e}", catalog.display()), "give --catalog the file that declares SHOWCASE_CATALOG"))?;
     let states = declared(&source);
     if states.is_empty() {
         return Err(failed(format!("{} declares no showcase state", catalog.display()), "declare states on a showcase item first"));
     }
-    Ok(Plan { states, shown_ms })
+    Ok(Plan { states, shown_ms, scheme })
 }
 
 /// The export's showcase route, served on a free loopback port until the server is stopped.
@@ -86,7 +93,7 @@ fn capture_skin(device: &BrowserDevice, plan: &Plan, url: &str, skin: &str, out:
         let name = format!("{item}.{state}");
         let step = |error: String| failed(format!("{name}: {error}"), "open the state's page yourself (wf browser open-link) and look at it: wf browser hierarchy");
         let joint = if url.contains('?') { '&' } else { '?' };
-        device.open_link(&format!("{url}{joint}item={item}&skin={skin}&state={state}")).map_err(step)?;
+        device.open_link(&format!("{url}{joint}item={item}&skin={skin}&state={state}{}", plan.scheme)).map_err(step)?;
         if !device.wait_visibility(&specimen, true, plan.shown_ms).map_err(step)? {
             return Err(step(format!("no {SPECIMEN} showed within {} ms", plan.shown_ms)));
         }

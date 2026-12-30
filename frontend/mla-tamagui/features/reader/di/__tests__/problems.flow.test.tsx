@@ -3,7 +3,7 @@ import type { OpenProblems } from '../../domain/ports';
 import { act, createFlowApp, screen } from '@lib/flow-test-harness';
 import type { ComponentType } from 'react';
 import { expect, it } from 'vitest';
-import type { RemoteAnswer, Snapshot } from '../../domain/problems';
+import { applyEvent, type RemoteAnswer, type Snapshot } from '../../domain/problems';
 
 const app = createFlowApp({
   routes: import.meta.glob<{ default: ComponentType }>('../../../../reader-app/**/*.tsx'),
@@ -33,10 +33,19 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   const openProblems: OpenProblems = (_pair, receive) => {
     send = receive;
     receive({ seq: 1, selected: 'initial', answers: [first] });
-    return { close() {}, select() {}, retry() {}, submit: async () => undefined };
+    return {
+      close() {},
+      select() {},
+      retry() {},
+      submit: async () => undefined,
+    };
   };
   const reader = {
-    restore: async () => ({ url: 'https://fixture.invalid', token: 'fixture', scope: 'test' }),
+    restore: async () => ({
+      url: 'https://fixture.invalid',
+      token: 'fixture',
+      scope: 'test',
+    }),
     saved: async () => undefined,
     save: () => undefined,
     openProblems,
@@ -67,7 +76,13 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
   expect(screen.getByTestId('ReaderCode').textContent).toContain('yield i');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Find two numbers.');
-  const failed: RemoteAnswer = { ...done, id: 'later', previous: done.id, parent: done.id, status: 'failed' };
+  const failed: RemoteAnswer = {
+    ...done,
+    id: 'later',
+    previous: done.id,
+    parent: done.id,
+    status: 'failed',
+  };
   const fixed: RemoteAnswer = {
     ...done,
     id: 'fix',
@@ -80,4 +95,113 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   act(() => send({ seq: 5, selected: fixed.id, answers: [done, reply, failed, fixed] }));
   expect(screen.getByTestId('LandscapeReader').textContent).not.toContain('Could not finish');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
+});
+
+it('Given RCA Word Ladder II answers, When reading the example and its optimization before the count, Then the reader marks each question exactly once', async () => {
+  function answer(
+    id: string,
+    question: string,
+    parent: string | null,
+    base?: string,
+    level = 0
+  ): RemoteAnswer {
+    return {
+      id,
+      thread: base ? id : 'original',
+      question: base ?? id,
+      problem: 'ladder',
+      parent,
+      previous: null,
+      base,
+      level,
+      generation: 1,
+      read: parent === null,
+      status: 'complete',
+      archived: false,
+      text: '## Question\n' + question + '\n## Answer\n' + id + '\n## Code\n~~~python\nreturn paths\n~~~',
+      sources: [
+        {
+          id,
+          kind: 'chat',
+          at: parent === null ? 1 : parent === 'root' ? 2 : 3,
+          text: question,
+        },
+      ],
+    };
+  }
+  let state: Snapshot = {
+    selected: 'root',
+    seq: 1,
+    answers: [
+      answer('root', 'Word Ladder II', null),
+      answer('parents', 'Word Ladder II', null, 'root', 1),
+      answer('edits', 'Word Ladder II', null, 'root', 2),
+    ],
+  };
+  let send: (state: Snapshot) => void = () => {
+    throw new Error('No subscription');
+  };
+  const openProblems: OpenProblems = (_pair, receive) => {
+    send = receive;
+    receive(state);
+    return {
+      close() {},
+      retry() {},
+      submit: async () => undefined,
+      select(id) {
+        const question = state.answers.find((a) => a.id === id)!.question;
+        state = applyEvent(state, {
+          type: 'problem.selected',
+          id,
+          question,
+          seq: state.seq + 1,
+        });
+        receive(state);
+      },
+    };
+  };
+  const reader = {
+    restore: async () => ({
+      url: 'https://fixture.invalid',
+      token: 'fixture',
+      scope: 'test',
+    }),
+    saved: async () => undefined,
+    save: () => undefined,
+    openProblems,
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await screen.findByText('Word Ladder II');
+  function verify(position: string, badge: string) {
+    expect(screen.getByTestId('LandscapeReader').textContent).toContain(position);
+    expect(screen.getByTestId('ReaderHistory').textContent).toBe(badge);
+  }
+  function arrive(...answers: RemoteAnswer[]) {
+    for (const answer of answers)
+      state = applyEvent(state, {
+        type: 'problem.answer',
+        seq: state.seq + 1,
+        answer,
+      });
+    act(() => send(state));
+  }
+  verify('1 / 1', '');
+  arrive(answer('count', 'How many shortest ladders?', 'root'));
+  verify('1 / 2', '1');
+  arrive(
+    answer('example', 'Show one shortest ladder', 'count'),
+    answer('single', 'Show one shortest ladder', 'count', 'example', 1)
+  );
+  verify('1 / 3', '2');
+  await session.tap('ReaderHistory');
+  await session.tap('ReaderEntry-example-base');
+  verify('3 / 3', '1');
+  await session.tap('ReaderHistory');
+  await session.tap('ReaderApproach-single');
+  verify('3 / 3', '1');
+  expect(state.selected).toBe('single');
+  await session.tap('ReaderPrevious');
+  verify('2 / 3', '');
+  expect(state.selected).toBe('count');
+  expect(state.answers.every((a) => a.read)).toBe(true);
 });

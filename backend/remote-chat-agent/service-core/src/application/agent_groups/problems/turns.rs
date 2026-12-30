@@ -162,7 +162,7 @@ impl Problems {
             library.selected = Some(entry.id.clone());
         }
         let mut work = vec![entry.clone()];
-        let extra = entry.sources.last().is_some_and(|s| s.kind == "image")
+        let extra = entry.sources.iter().any(|s| s.kind == "image")
             || entry
                 .sources
                 .last()
@@ -254,6 +254,7 @@ impl Problems {
         let owner = self.clone();
         tokio::spawn(async move {
             let task = Task {
+                attempt: super::measurement::Attempt::new(&entry, false, start, owner.models.now),
                 prompt,
                 sources,
                 steering,
@@ -373,6 +374,12 @@ impl Problems {
                 .models
                 .race_optional(
                     Task {
+                        attempt: super::measurement::Attempt::new(
+                            &entry,
+                            true,
+                            start,
+                            self.models.now,
+                        ),
                         prompt,
                         sources: Vec::new(),
                         steering: None,

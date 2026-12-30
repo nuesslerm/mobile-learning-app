@@ -115,10 +115,72 @@ function drawn(from: DoubleNode): unknown {
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
+interface DoubleVariable {
+  id: string;
+  name: string;
+  resolvedType: string;
+  variableCollectionId: string;
+  valuesByMode: Record<string, unknown>;
+  setValueForMode(mode: string, value: unknown): void;
+}
+
+interface DoubleCollection {
+  id: string;
+  name: string;
+  modes: { modeId: string; name: string }[];
+  addMode(name: string): string;
+  renameMode(mode: string, name: string): void;
+}
+
+// Variable collections as a file keeps them: a new one has one mode, and a value is held per mode.
+function variableStore() {
+  const collections: DoubleCollection[] = [];
+  const held: DoubleVariable[] = [];
+  const api = {
+    getLocalVariableCollectionsAsync: async () => collections,
+    getLocalVariablesAsync: async () => held,
+    createVariableCollection: (name: string) => {
+      const self: DoubleCollection = {
+        id: `VariableCollectionId:${collections.length + 1}`,
+        name,
+        modes: [{ modeId: `${collections.length + 1}:0`, name: 'Mode 1' }],
+        addMode: (mode) => {
+          const modeId = `${self.id.split(':')[1]}:${self.modes.length}`;
+          self.modes.push({ modeId, name: mode });
+          return modeId;
+        },
+        renameMode: (mode, to) => {
+          self.modes = self.modes.map((one) => (one.modeId === mode ? { ...one, name: to } : one));
+        },
+      };
+      collections.push(self);
+      return self;
+    },
+    createVariable: (name: string, collection: DoubleCollection, resolvedType: string) => {
+      const self: DoubleVariable = { id: `VariableID:${held.length + 1}`, name, resolvedType, variableCollectionId: collection.id, valuesByMode: {}, setValueForMode: (mode, value) => { self.valuesByMode[mode] = value; } };
+      held.push(self);
+      return self;
+    },
+    setBoundVariableForPaint: (paint: object, field: string, variable: DoubleVariable) => ({ ...paint, boundVariables: { [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } }),
+  };
+  // Each collection with its values by mode name, the way a reader of the file sees them.
+  const read = () =>
+    collections.map((collection) => ({
+      name: collection.name,
+      modes: collection.modes.map((mode) => mode.name),
+      variables: held
+        .filter((one) => one.variableCollectionId === collection.id)
+        .map((one) => ({ id: one.id, name: one.name, type: one.resolvedType, values: Object.fromEntries(collection.modes.filter((mode) => mode.modeId in one.valuesByMode).map((mode) => [mode.name, one.valuesByMode[mode.modeId]])) })),
+    }));
+  return { api, read };
+}
+
 export function canvasDouble() {
   const root = node('DOCUMENT');
+  const stored = variableStore();
   const figma = {
     root,
+    variables: stored.api,
     createPage: () => {
       const page = node('PAGE');
       root.appendChild(page);
@@ -144,5 +206,5 @@ export function canvasDouble() {
       return set;
     },
   };
-  return { figma, pages: () => root.children.map(drawn) };
+  return { figma, pages: () => root.children.map(drawn), variables: stored.read };
 }

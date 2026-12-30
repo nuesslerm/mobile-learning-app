@@ -1,13 +1,14 @@
 use crate::browser_support::{browser_session, line, serve_page};
 use serde_json::{json, Value};
 
-// A showcase of one specimen per page: 10 wide at first, at its real width a moment later, and absent for the state `absent`.
+// A showcase of one specimen per page: 10 wide at first, at its real width a moment later, absent for the state `absent`,
+// and light where the link says scheme=light.
 const SHOWCASE_PAGE: &str = r#"<!doctype html><title>showcase</title><body style="margin:0;background:rgb(10,10,11)"><script>
 const asked = new URLSearchParams(location.search);
 if (asked.get('state') !== 'absent') {
   const box = document.createElement('div');
   box.dataset.testid = 'ShowcaseSpecimen';
-  box.style.cssText = 'width:10px;height:24px;background:rgb(28,28,30)';
+  box.style.cssText = `width:10px;height:24px;background:${asked.get('scheme') === 'light' ? 'rgb(240,240,242)' : 'rgb(28,28,30)'}`;
   document.body.appendChild(box);
   setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
 }
@@ -134,4 +135,30 @@ fn given_a_library_recorded_from_an_export_when_a_source_changes_then_the_source
     assert_eq!((&before["changed"], &before["recorded"]), (&json!(true), &json!(null)), "{before}");
     assert_eq!((&unchanged["changed"], &unchanged["files"]), (&json!(false), &json!(1)), "{unchanged}");
     assert_eq!((&changed["changed"], &changed["recorded"]), (&json!(true), &unchanged["hash"]), "{changed}");
+}
+
+#[test]
+fn given_a_showcase_that_follows_the_scheme_in_its_link_when_captured_in_the_light_scheme_then_the_states_are_the_light_ones() {
+    // Given a showcase on a device whose specimen is light only where the link asks for it.
+    let s = browser_session("wf-figma-capture-scheme-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({}));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'icon', group: 'basics', title: 'Icon', states: ['default'] }]").unwrap();
+    let at = |path: &std::path::Path| path.display().to_string();
+    let fill = |out: &std::path::Path, scheme: &[&str]| {
+        let mut args = vec!["capture", "--url", &s.base, "--skin", "orca", "--device", "show"];
+        let (out_arg, catalog_arg) = (at(out), at(&catalog));
+        args.extend(["--out", &out_arg, "--catalog", &catalog_arg]);
+        args.extend(scheme);
+        let ran = s.noun("figma", &args, &[]);
+        assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+        let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("icon.default.json")).unwrap()).unwrap();
+        tree["root"]["fill"]["hex"].clone()
+    };
+
+    // When the skin is captured without a scheme, and in the light one.
+    let (plain, light) = (fill(&s.root.path().join("plain"), &[]), fill(&s.root.path().join("light"), &["--scheme", "light"]));
+
+    // Then the first is the page as it comes and the second the light one.
+    assert_eq!((plain, light), (json!("#1c1c1e"), json!("#f0f0f2")));
 }

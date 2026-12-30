@@ -88,7 +88,7 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
     let font = p.val("font").map_or_else(|| family(&all), str::to_string);
     let js = runnable(BUILD)?;
     let call = |data: &Value| format!("{js}\nreturn await buildLibrary({data});\n");
-    let room = max.checked_sub(call(&json!({ "page": page, "font": font })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
+    let room = max.checked_sub(call(&json!({ "page": page, "font": font, "skin": skin })).len()).ok_or_else(|| failed(format!("--max-chars {max} is less than the builder itself"), usage))?;
     let parts = batches(&all, skin, room).map_err(|e| failed(e, "raise --max-chars, or capture fewer states of that item"))?;
     std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {out}: {e}"), "give --out a directory that can be written"))?;
     let (mut scripts, mut skipped) = (Vec::new(), Vec::new());
@@ -96,6 +96,7 @@ pub(super) fn script(p: &wf_kit::args::Parsed) -> Result<Value, Failure> {
         let mut data = part.data;
         data["page"] = json!(page);
         data["font"] = json!(font);
+        data["skin"] = json!(skin);
         let text = call(&data);
         let path = Path::new(out).join(format!("{skin}-{:02}.js", i + 1));
         std::fs::write(&path, &text).map_err(|e| failed(format!("cannot write {}: {e}", path.display()), "give --out a directory that can be written"))?;
@@ -286,15 +287,47 @@ mod tests {
     use super::*;
     const CANVAS: &str = include_str!("figma_canvas_double.mts");
 
-    /// The script run twice on one canvas double, `between` run in the middle: `[first answer, second answer, the pages as drawn]`.
+    /// The script run twice on one canvas double, `between` run in the middle: `[first answer, second answer, the pages as drawn, the variable collections]`.
     fn run_twice(script: &str, dir: &Path, between: &str) -> Value {
         let double = super::super::driver::page_script(CANVAS).unwrap();
         let program = dir.join("run.mjs");
-        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nconst run = async () => {{ {script} }};\nconst first = await run(); {between}; const second = await run();\nconsole.log(JSON.stringify([first, second, canvas.pages()]));")).unwrap();
+        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nconst run = async () => {{ {script} }};\nconst first = await run(); {between}; const second = await run();\nconsole.log(JSON.stringify([first, second, canvas.pages(), canvas.variables()]));")).unwrap();
         let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
         let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
         assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
         serde_json::from_str(&out.stdout).unwrap()
+    }
+
+    #[test]
+    fn given_a_state_captured_in_two_skins_when_each_skin_is_drawn_then_the_set_stands_on_one_backdrop_variable_with_a_value_per_skin() {
+        // Given one state of one item, captured in two skins that stand on different backdrops
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-backdrop-{}", std::process::id()));
+        let drawn_by = |skin: &str, backdrop: &str| {
+            let (layers, out) = (dir.join(skin).join("layers"), dir.join(skin).join("out"));
+            std::fs::create_dir_all(&layers).unwrap();
+            let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": { "hex": backdrop, "alpha": 1 }, "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 40, "height": 24 } });
+            std::fs::write(layers.join("icon.default.json"), capture.to_string()).unwrap();
+            let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", skin, "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+            script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+            std::fs::read_to_string(out.join(format!("{skin}-01.js"))).unwrap()
+        };
+        let (orca, rn) = (drawn_by("orca", "#0a0a0a"), drawn_by("rn", "#050505"));
+
+        // When orca is drawn, then rn, then orca again
+        let ran = run_twice(&orca, &dir, &format!("await (async () => {{ {rn} }})()"));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then one Skin collection holds a mode per skin, each with the skin's name and its backdrop
+        let (set, skins) = (&ran[2][0]["children"][0], &ran[3][0]);
+        assert_eq!((&skins["name"], &skins["modes"], ran[3].as_array().unwrap().len()), (&json!("Skin"), &json!(["orca", "rn"]), 1), "{}", ran[3]);
+        let shade = |n: f64| json!({ "r": n / 255.0, "g": n / 255.0, "b": n / 255.0, "a": 1 });
+        let held = |name: &str| skins["variables"].as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap_or_default();
+        assert_eq!(held("backdrop")["values"], json!({ "orca": shade(10.0), "rn": shade(5.0) }));
+        assert_eq!(held("skin")["values"], json!({ "orca": "orca", "rn": "rn" }));
+        // And the set, with a variant of each skin, has its fill bound to that backdrop: the skin drawn last does not decide it
+        assert_eq!(set["children"].as_array().unwrap().len(), 2, "{set}");
+        assert_eq!(set["fills"][0]["boundVariables"]["color"], json!({ "type": "VARIABLE_ALIAS", "id": held("backdrop")["id"] }));
     }
 
     #[test]

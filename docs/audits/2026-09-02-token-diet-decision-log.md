@@ -6474,6 +6474,21 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - The CI step of the entry above ran for the first time (run 52681121337, first browser shard, Linux): `changed: false`, hash `32665388a133cb16` over 505 files, the same hash as on the Mac. So the source hash is the same on both machines, measured this time.
 - Not done: the report is not in CI (it needs the web export and about 70 s a skin; the other three skins were not crawled). Text entry is not tried, the fuzzer only types where a catalog names a value.
 
+### 2026-12-30 — A component set stands on its skin's backdrop, by a variable instead of the skin drawn last (#137)
+
+- Before: `wf figma script` filled a set with the backdrop of the run's skin, so with four skins in one set the skin drawn last decided it (in the file: eight sets on `#0a0a0b`, four on `#09090b`).
+- Now the builder keeps a colour variable `backdrop` in the variable collection `Skin` (a mode per skin, created by the run if the file lacks it, with the skin's name in `skin` beside it), sets the run's skin's value and binds the set's fill to it. Each skin has one backdrop across its 27 captures (App `#0a0a0b`, Orca `#0a0a0a`, RN `#000000`, shadcn `#09090b`).
+- One run on the real file (n=1): the builder redrew the `Icon` set's two App states in place (ids kept) and bound its fill; the other eleven sets were bound with the builder's own function without a redraw. All twelve read `#0a0a0b` on the page (the App mode) and are bound to the one variable; the four mode values are in the file.
+- Not done: the exploration frames keep raw fills (the real screen's background is another colour than the showcase backdrop), and a full redraw of the 108 variants with this builder was not run.
+
+### 2026-12-30 — A showcase state can be captured in the light and in the dark appearance (#137)
+
+- Before: an isolated showcase state showed only in the appearance the app prefers (dark). A probe that switched only the browser's colour scheme changed nothing (162 of 162 paints identical in the App skin), so a capture had no way to reach the light colours.
+- Now the isolated page takes `scheme=light|dark` in its link (the pattern of `/ds-golden-tests`), and `wf figma capture --scheme light|dark` adds it to every state's link.
+- One run from a fresh web export (n=1; 27 states a skin, both schemes, all four skins captured without a miss): between the two schemes every box and the paint structure of every state are the same; only colours differ. Distinct dark/light colour pairs a skin: App 11 (162 paints, 1 the same in both), Orca 12 (142), RN 11 (142), shadcn 11 (142). Backdrops dark/light: App `#0a0a0b`/`#f2f2f7`, Orca `#0a0a0a`/`#ffffff`, RN `#000000`/`#ffffff`, shadcn `#09090b`/`#ffffff`.
+- Decision: Light/Dark in Figma becomes one variable collection with two modes and a colour variable for each pair of a skin (11 or 12 a skin), bound by a compact script; no second set of variants and no full redraw.
+- Not done: the variables are not in the file yet, and their names are not decided (the skin theme's named colours are the candidate; the capture does not record them).
+
 ### 2026-12-30 — CI jobs are packed from measured times, and the workflow is written by hand (#131)
 
 - `wf ci plan jobs` hashes every target, leaves out the saved ones and packs the rest into jobs of about five minutes, at most 40; `wf ci run --job` runs one. The jobs per lane, the shard weights, the pinned costs, the generated YAML and the step templates are gone. Browser tests wait only for the web export, the Android ones only for the EAS update; everything else starts after planning.
