@@ -64,6 +64,18 @@ MiniMax M3.1 Flash ran with a maximum of three candidate approaches per revision
 
 A prefix can be a few characters. These measurements do not establish phone paint, readability or correctness at first display. An independent run published one meaningful optimization at 21.43 s from first submission. The model grouped indices by value to avoid checking every pair. No other burst published an optimization. Provider load, cold versus warm cache, billable calls and cost were unavailable. Reporting zero cost would be misleading.
 
+## Reading saved evidence
+
+A single debug RCA instance on the Mac served the same 89,288-byte Word Ladder image via a local authenticated `problem.source` socket. Each read checked the exact bytes. An existing reader store contained 173 answer records, 48 images and 33 problem scopes. Splitting the evidence by problem reduced the conversation index from 3,556,792 to 152,200 bytes. A full comparison of the decoded index and evidence matched the original store on both startup and restart. An automated failure case also checked that a failed split leaves the original intact.
+
+| Storage | First read | Warm median | Warm p95 | Warm reads |
+| --- | ---: | ---: | ---: | ---: |
+| Shared JSON | 16.1 ms | 14.1 ms | 14.4 ms | 20 |
+| Separate files per problem | 3.2 ms | 2.65 ms | 3.0 ms | 20 |
+| Same files after restart | 3.3 ms | 2.7 ms | 3.0 ms | 20 |
+
+The first sample uses an established socket. These are storage and transport timings. They exclude the model and phone rendering. In the next live Word Ladder II submission, the desktop observer saw a working revision at 107 ms. The primary started 9 ms after RCA acceptance. The alternate started at 5.002 seconds. Neither produced text. Both executor sessions logged cancellation and abort within 60 ms of the 30-second cutoff. The earlier, much later abort remains a separate observation.
+
 ## Measuring model attempts
 
 The service emits one `reader.model_attempt` event when a reader call ends or is dropped. Group by answer ID, generation and level. The event records model, repair flag, prompt acknowledgement and provider completion. Times are milliseconds from the start of capture handling. Each section starts when its heading is recognized. Its first content and the next heading or normal end mark the other two times. An interrupted section has no finish time. Only reported input tokens, output tokens and cost are logged. These measurements omit capture and response text. A reported provider cost is not a verified bill.
