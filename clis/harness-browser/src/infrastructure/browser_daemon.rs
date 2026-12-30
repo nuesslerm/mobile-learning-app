@@ -324,7 +324,11 @@ impl Daemon {
         let full = args.get("fullPage").and_then(Value::as_bool).unwrap_or(false);
         let index = self.shots.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = self.screenshot_dir.clone();
-        let png = self.find(args)?.page().screenshot_png(full)?;
+        let page = self.find(args)?.page();
+        let png = match args.get("height").and_then(Value::as_f64) {
+            Some(height) => page.screenshot_png_tall(height.ceil() as i64)?,
+            None => page.screenshot_png(full)?,
+        };
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let stamp = rca_core::time::iso(wf_kit::time::now_ms()).replace([':', '.'], "-");
         let path = dir.join(format!("app-{index:04}-{stamp}.png"));
@@ -1029,24 +1033,25 @@ impl Daemon {
                     }
                     strokes
                 } else {
-                    // Cropped from a whole-viewport capture, once the pad holds still (a route transition moves it).
-                    let still = waits::wait_until("the trace pad holds still", Duration::from_secs(3), || {
+                    // Cropped from a whole-viewport capture, once the pad holds still (a route transition moves it) and
+                    // shows its template (a glyph paints only once its font has loaded).
+                    let blank = std::cell::Cell::new(false);
+                    let shown = waits::wait_until("the trace pad holds still and shows its template", Duration::from_secs(3), || {
                         let mut capture = || -> Res<Option<_>> {
                             let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
                             let (png, vw) = page.template_viewport_png()?;
                             let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
                             if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
-                                return harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h]).map(Some);
+                                let strokes = harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h])?;
+                                blank.set(strokes.is_empty());
+                                return Ok(Some(strokes).filter(|found| !found.is_empty()));
                             }
                             Ok(None)
                         };
                         capture().transpose()
                     });
-                    let strokes = still.map_err(|_| format!("trace: \"{reference}\" kept moving for 3 s"))??;
-                    if strokes.is_empty() {
-                        return Err(format!("trace: no template shows on \"{reference}\""));
-                    }
-                    strokes
+                    let missed = |_| if blank.get() { format!("trace: no template showed on \"{reference}\" within 3 s") } else { format!("trace: \"{reference}\" kept moving for 3 s") };
+                    shown.map_err(missed)??
                 };
                 // Measured after the screenshot, in case the capture moved the page.
                 let ([bx, by, _, _], _) = page.element_box("trace", &reference)?;

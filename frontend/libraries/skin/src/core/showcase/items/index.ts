@@ -9,6 +9,7 @@ import {
   SpinnerItem,
   TextItem,
 } from './basics';
+import { ColorsItem } from './colors';
 import {
   CodeBlockItem,
   ComposerItem,
@@ -45,6 +46,7 @@ import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
 
 export const SHOWCASE_ITEMS: ShowcaseItem[] = [
+  ColorsItem,
   { id: 'text', group: 'basics', title: 'Text', Component: TextItem },
   { id: 'badge', group: 'basics', title: 'Badge', Component: BadgeItem },
   { id: 'button', group: 'basics', title: 'Button', Component: ButtonItem },

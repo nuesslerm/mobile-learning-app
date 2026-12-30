@@ -15,6 +15,8 @@ interface SheetData {
   page: string;
   sheet: string;
   scale: number;
+  // `Light` or `Dark`: the mode of the Scheme collection the sheet stands in; without it the file's default.
+  scheme?: string | null;
   tiles: Tile[];
 }
 
@@ -44,10 +46,17 @@ interface SheetNode {
   createInstance(): SheetNode;
   detachInstance(): SheetNode;
   findAll(wanted: (node: SheetNode) => boolean): SheetNode[];
+  setExplicitVariableModeForCollection(collection: SheetCollection, mode: string): void;
+}
+
+interface SheetCollection {
+  name: string;
+  modes: { modeId: string; name: string }[];
 }
 
 interface SheetFigma {
   root: { children: SheetNode[] };
+  variables: { getLocalVariableCollectionsAsync(): Promise<SheetCollection[]> };
   createPage(): SheetNode;
   createFrame(): SheetNode;
   setCurrentPageAsync(page: SheetNode): Promise<void>;
@@ -92,6 +101,12 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
   sheet.name = data.sheet;
   sheet.fills = [];
   page.appendChild(sheet);
+  if (data.scheme) {
+    const collection = (await figma.variables.getLocalVariableCollectionsAsync()).find((one) => one.name === 'Scheme');
+    const mode = collection?.modes.find((one) => one.name === data.scheme);
+    if (!collection || !mode) throw new Error(`the file has no ${data.scheme} mode in a Scheme collection: draw the library from both appearances first (wf figma script --light)`);
+    sheet.setExplicitVariableModeForCollection(collection, mode.modeId);
+  }
   const built: Sheet = { page: page.id, sheet: sheet.id, scale: data.scale, width: 1, height: 1, boxes: {}, texts: {}, missing: [] };
   let [x, y, row] = [0, 0, 0];
   for (const tile of data.tiles) {

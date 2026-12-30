@@ -101,7 +101,9 @@ fn capture_skin(device: &BrowserDevice, plan: &Plan, url: &str, skin: &str, out:
         let text = serde_json::to_string_pretty(&read).map_err(|e| step(e.to_string()))?;
         let file = out.join(format!("{name}.json"));
         std::fs::write(&file, text + "\n").map_err(|e| step(format!("cannot write {}: {e}", file.display())))?;
-        device.take_screenshot(&out.join(format!("{name}.png")).display().to_string()).map_err(step)?;
+        // A state taller than the screen is cut off by the page: the screen grows to its last row and the inset below it.
+        let reach = read["origin"]["y"].as_f64().unwrap_or_default() * 2.0 + read["root"]["height"].as_f64().unwrap_or_default();
+        device.picture(&out.join(format!("{name}.png")).display().to_string(), Some(reach)).map_err(step)?;
         layers += read["layers"].as_u64().unwrap_or_default();
         captured.push(name);
     }

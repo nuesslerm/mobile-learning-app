@@ -38,6 +38,17 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(red < 128).toBe(scheme === 'light');
   });
 
+  it.each(['light', 'dark'] as const)('Given the colors the skin paints with, When the colors item opens in scheme=%s, Then each named color is a swatch painted with it', async (scheme) => {
+    await app.render('/showcase', { search: { item: 'colors', state: 'theme', scheme } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const named = Array.from(specimen.querySelectorAll('[data-testid^="Color-"]')).map((swatch) => swatch.getAttribute('data-testid'));
+    expect(named).toEqual(expect.arrayContaining(['Color-colors.bgBase', 'Color-colors.syntax.keyword', 'Color-tabs.terminal.cursor', 'Color-compact.foreground']));
+    expect(new Set(named).size).toBe(named.length);
+    const [red] = (getComputedStyle(screen.getByTestId('Color-colors.textPrimary')).backgroundColor.match(/\d+/g) ?? []).map(Number);
+    expect(red < 128).toBe(scheme === 'light');
+  });
+
   it('Given a state no item declares, When the showcase opens with it, Then the page says so instead of showing the list', async () => {
     await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'hovering' } });
 

@@ -2,14 +2,16 @@
 // per showcase state. A set or variant that exists is redrawn in place, so its instances keep pointing at it.
 
 type Colour = string | [string, number];
-type Side = 0 | [number, Colour];
+// A number is a place in the data's `colours`: a dark and light pair, painted through its Scheme variable.
+type Ink = Colour | number;
+type Side = 0 | [number, Ink];
 
 interface Tree {
   b: [number, number, number, number];
   p?: string;
   n?: string;
   v?: number;
-  f?: Colour;
+  f?: Ink;
   tx?: string;
   fs?: [number, number];
   ln?: number;
@@ -26,17 +28,21 @@ interface LibraryData {
   page: string;
   font: string;
   skin: string;
-  icons: string[];
-  sets: { name: string; backdrop: Colour | null; variants: { name: string; tree: Tree }[] }[];
+  colours?: [string, Colour, Colour][];
+  icons: (string | [string, Record<string, number>])[];
+  // A variant marked `bind` is in the file as captured: its tree holds paints only, and only they are set.
+  sets: { name: string; backdrop: Ink | null; variants: { name: string; tree: Tree; bind?: 1 }[] }[];
 }
 
 interface Paint {
   type: 'SOLID';
+  visible?: boolean;
   color: { r: number; g: number; b: number };
   opacity: number;
 }
 
 interface Variable {
+  id: string;
   name: string;
   variableCollectionId: string;
   setValueForMode(mode: string, value: unknown): void;
@@ -56,6 +62,9 @@ interface FontName {
 }
 
 interface CanvasNode {
+  fills?: unknown;
+  strokes?: unknown;
+  children?: readonly CanvasNode[];
   id: string;
   name: string;
   type: string;
@@ -123,6 +132,7 @@ interface Figma {
     createVariableCollection(name: string): Collection;
     createVariable(name: string, collection: Collection, type: 'COLOR' | 'STRING'): Variable;
     setBoundVariableForPaint(paint: Paint, field: 'color', variable: Variable): Paint;
+    createVariableAlias(variable: Variable): unknown;
   };
   createPage(): Page;
   setCurrentPageAsync(page: Page): Promise<void>;
@@ -145,6 +155,7 @@ interface Built {
   page: string;
   sets: { name: string; id: string; created: boolean; variants: { name: string; id: string; created: boolean; width: number; height: number }[] }[];
   texts: TextFit[];
+  unbound: string[];
 }
 
 declare const figma: Figma;
@@ -168,6 +179,7 @@ const TRACKING: Record<string, [number, number][]> = {
 const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH', x: 'SCALE' };
 const SET_GAP = 64;
 const SKINS = 'Skin';
+const SCHEMES = 'Scheme';
 const SET_WIDTH = 1248;
 
 function paint(colour: Colour): Paint {
@@ -176,9 +188,32 @@ function paint(colour: Colour): Paint {
   return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
 }
 
+// A pair's variable in the Scheme collection, `<skin>/<name>`, holds its dark colour in the Dark mode and its light one
+// in the Light mode, alpha included: what is painted with it follows the mode it stands in.
+async function schemeColours(skin: string, colours: [string, Colour, Colour][]): Promise<Variable[]> {
+  if (!colours.length) return [];
+  const found = (await figma.variables.getLocalVariableCollectionsAsync()).find((one) => one.name === SCHEMES);
+  const collection = found ?? figma.variables.createVariableCollection(SCHEMES);
+  if (!found) collection.renameMode(collection.modes[0].modeId, 'Dark');
+  const modes = ['Dark', 'Light'].map((name) => collection.modes.find((one) => one.name === name)?.modeId ?? collection.addMode(name));
+  const held = (await figma.variables.getLocalVariablesAsync()).filter((one) => one.variableCollectionId === collection.id);
+  return colours.map(([name, ...values]) => {
+    const variable = held.find((one) => one.name === `${skin}/${name}`) ?? figma.variables.createVariable(`${skin}/${name}`, collection, 'COLOR');
+    values.forEach((value, at) => {
+      const { color, opacity } = paint(value);
+      variable.setValueForMode(modes[at], { ...color, a: opacity });
+    });
+    return variable;
+  });
+}
+
+function hex({ r, g, b }: Paint['color']): string {
+  return `#${[r, g, b].map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
 // The Skin collection has a mode per skin, holding its name and the backdrop its states were captured on: a set, like
 // a screen, shows the backdrop of the mode it stands in. Null where the file allows no further mode.
-async function skinBackdrop(skin: string, backdrop: Colour): Promise<Variable | null> {
+async function skinBackdrop(skin: string, backdrop: Colour, pair: Variable | undefined): Promise<Variable | null> {
   const found = (await figma.variables.getLocalVariableCollectionsAsync()).find((one) => one.name === SKINS);
   const collection = found ?? figma.variables.createVariableCollection(SKINS);
   if (!found) collection.renameMode(collection.modes[0].modeId, skin);
@@ -193,7 +228,7 @@ async function skinBackdrop(skin: string, backdrop: Colour): Promise<Variable | 
   named('skin', 'STRING').setValueForMode(mode, skin);
   const { color, opacity } = paint(backdrop);
   const variable = named('backdrop', 'COLOR');
-  variable.setValueForMode(mode, { ...color, a: opacity });
+  variable.setValueForMode(mode, pair ? figma.variables.createVariableAlias(pair) : { ...color, a: opacity });
   return variable;
 }
 
@@ -229,17 +264,21 @@ async function loadFonts(data: LibraryData): Promise<Map<number, FontName>> {
   return fonts;
 }
 
-function paintFrame(node: Frame, tree: Tree): void {
+function sidesOf(tree: Tree): Side[] {
+  const border = tree.s ?? 0;
+  return Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
+}
+
+function paintFrame(node: Frame, tree: Tree, ink: (colour: Ink) => Paint): void {
   const [, , width, height] = tree.b;
   node.resize(Math.max(width, 0.01), Math.max(height, 0.01));
-  node.fills = tree.f ? [paint(tree.f)] : [];
+  node.fills = tree.f !== undefined ? [ink(tree.f)] : [];
   node.clipsContent = tree.c === 1;
   const radii = typeof tree.r === 'number' ? [tree.r, tree.r, tree.r, tree.r] : (tree.r ?? [0, 0, 0, 0]);
   [node.topLeftRadius, node.topRightRadius, node.bottomRightRadius, node.bottomLeftRadius] = radii;
-  const border = tree.s ?? 0;
-  const sides: Side[] = Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
-  const first = sides.find((side): side is [number, Colour] => side !== 0);
-  node.strokes = first ? [paint(first[1])] : [];
+  const sides = sidesOf(tree);
+  const first = sides.find((side): side is [number, Ink] => side !== 0);
+  node.strokes = first ? [ink(first[1])] : [];
   node.strokeAlign = 'INSIDE';
   [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight] = sides.map((side) => (side === 0 ? 0 : side[0]));
   node.opacity = tree.o ?? 1;
@@ -254,12 +293,40 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
   }
   await figma.setCurrentPageAsync(page);
   const texts: TextFit[] = [];
+  const pairs = data.colours ?? [];
+  const scheme = await schemeColours(data.skin, pairs);
+  const dark = (colour: Ink): Colour => (typeof colour === 'number' ? pairs[colour][1] : colour);
+  // The variable carries the pair's alpha in each mode, so the paint bound to it is opaque itself.
+  const ink = (colour: Ink): Paint => (typeof colour === 'number' ? figma.variables.setBoundVariableForPaint({ ...paint(pairs[colour][1]), opacity: 1 }, 'color', scheme[colour]) : paint(colour));
+  function bindIcon(node: CanvasNode, inks: Record<string, number>): void {
+    for (const key of ['fills', 'strokes'] as const) {
+      const paints = node[key];
+      // The frame the canvas makes around an icon holds a white fill that is switched off: it stays off.
+      if (Array.isArray(paints)) node[key] = paints.map((one: Paint) => (one.type === 'SOLID' && one.visible !== false && inks[hex(one.color)] !== undefined ? ink(inks[hex(one.color)]) : one));
+    }
+    for (const child of node.children ?? []) bindIcon(child, inks);
+  }
+  // Sets the paints of a variant that is already drawn, layer for layer; false where its layers are not the tree's.
+  function rebind(node: CanvasNode, tree: Tree): boolean {
+    if (tree.v !== undefined) {
+      const icon = data.icons[tree.v];
+      if (icon && typeof icon !== 'string') bindIcon(node, icon[1]);
+      return true;
+    }
+    if (tree.f !== undefined) node.fills = [ink(tree.f)];
+    const line = sidesOf(tree).find((side): side is [number, Ink] => side !== 0);
+    if (line) node.strokes = [ink(line[1])];
+    const [layers, drawn] = [tree.k ?? [], node.children ?? []];
+    return layers.length === drawn.length && layers.every((layer, at) => rebind(drawn[at], layer));
+  }
 
   function draw(tree: Tree, parent: Parent, originX: number, originY: number, variant: string): void {
     const [x, y, width, height] = tree.b;
     let node: CanvasNode;
     if (tree.v !== undefined) {
-      node = figma.createNodeFromSvg(data.icons[tree.v] ?? '<svg/>');
+      const icon = data.icons[tree.v] ?? '<svg/>';
+      node = figma.createNodeFromSvg(typeof icon === 'string' ? icon : icon[0]);
+      if (typeof icon !== 'string') bindIcon(node, icon[1]);
       node.name = tree.n ?? 'icon';
     } else if (tree.tx !== undefined && tree.fs) {
       const text = figma.createText();
@@ -268,7 +335,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       text.letterSpacing = { unit: 'PIXELS', value: tracking(data.font, tree.fs[0]) };
       text.characters = tree.tx;
       text.lineHeight = { unit: 'PIXELS', value: height / (tree.ln ?? 1) };
-      text.fills = tree.f ? [paint(tree.f)] : [];
+      text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
       text.name = tree.n ?? tree.tx;
       if ((tree.ln ?? 1) > 1 || tree.bx) {
         text.textAutoResize = 'HEIGHT';
@@ -281,7 +348,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     } else {
       const frame = figma.createFrame();
       frame.name = tree.n ?? 'box';
-      paintFrame(frame, tree);
+      paintFrame(frame, tree, ink);
       for (const child of tree.k ?? []) draw(child, frame, x, y, variant);
       node = frame;
     }
@@ -293,9 +360,9 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     node.constraints = { horizontal: PINS[pins[0] ?? 'l'] ?? 'MIN', vertical: PINS[pins[1] ?? 'l'] ?? 'MIN' };
   }
 
-  const backdrop = data.sets.find((set) => set.backdrop)?.backdrop;
-  const onSkin = backdrop ? await skinBackdrop(data.skin, backdrop) : null;
-  const built: Built = { page: page.id, sets: [], texts };
+  const backdrop = data.sets.find((set) => set.backdrop !== null)?.backdrop ?? null;
+  const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
+  const built: Built = { page: page.id, sets: [], texts, unbound: [] };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   for (const spec of data.sets) {
     const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
@@ -303,15 +370,21 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     const report: Built['sets'][number]['variants'] = [];
     for (const variant of spec.variants) {
       const kept = found?.children.find((node) => node.name === variant.name) as Frame | undefined;
+      if (variant.bind) {
+        if (kept && rebind(kept, variant.tree)) report.push({ name: variant.name, id: kept.id, created: false, width: kept.width, height: kept.height });
+        else built.unbound.push(`${spec.name}/${variant.name}`);
+        continue;
+      }
       const component = kept ?? figma.createComponent();
       for (const child of [...component.children]) child.remove();
       component.name = variant.name;
-      paintFrame(component, variant.tree);
+      paintFrame(component, variant.tree, ink);
       for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], `${spec.name}/${variant.name}`);
       if (!kept) fresh.push(component);
       report.push({ name: variant.name, id: component.id, created: !kept, width: component.width, height: component.height });
     }
     let set = found;
+    if (!set && !fresh.length) continue;
     if (set) {
       for (const component of fresh) set.appendChild(component);
     } else {
@@ -320,7 +393,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       set.name = spec.name;
       stack.push(set);
     }
-    const fill = spec.backdrop ? paint(spec.backdrop) : null;
+    const fill = spec.backdrop !== null ? paint(dark(spec.backdrop)) : null;
     set.fills = fill ? [onSkin ? figma.variables.setBoundVariableForPaint(fill, 'color', onSkin) : fill] : [];
     set.layoutMode = 'HORIZONTAL';
     set.layoutWrap = 'WRAP';

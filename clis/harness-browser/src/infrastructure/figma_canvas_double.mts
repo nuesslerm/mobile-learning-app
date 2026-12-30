@@ -19,6 +19,8 @@ interface DoubleNode {
   textAutoResize?: string;
   visible: boolean;
   fills?: unknown;
+  strokes?: unknown;
+  explicitVariableModes?: Record<string, string>;
   absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   appendChild(child: DoubleNode): void;
   remove(): void;
@@ -27,6 +29,7 @@ interface DoubleNode {
   createInstance(): DoubleNode;
   detachInstance(): DoubleNode;
   findAll(wanted: (node: DoubleNode) => boolean): DoubleNode[];
+  setExplicitVariableModeForCollection(collection: { id: string }, mode: string): void;
   getMainComponentAsync?(): Promise<DoubleNode>;
 }
 
@@ -86,6 +89,9 @@ function node(type: string): DoubleNode {
     findAll(wanted) {
       return self.children.flatMap((child) => [...(wanted(child) ? [child] : []), ...child.findAll(wanted)]);
     },
+    setExplicitVariableModeForCollection(collection, mode) {
+      self.explicitVariableModes = { ...self.explicitVariableModes, [collection.id]: mode };
+    },
   };
   return self;
 }
@@ -111,7 +117,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, getMainComponentAsync: _main, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, getMainComponentAsync: _main, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
@@ -162,6 +168,7 @@ function variableStore() {
       return self;
     },
     setBoundVariableForPaint: (paint: object, field: string, variable: DoubleVariable) => ({ ...paint, boundVariables: { [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } }),
+    createVariableAlias: (variable: DoubleVariable) => ({ type: 'VARIABLE_ALIAS', id: variable.id }),
   };
   // Each collection with its values by mode name, the way a reader of the file sees them.
   const read = () =>
@@ -194,9 +201,23 @@ export function canvasDouble() {
     createFrame: () => node('FRAME'),
     createComponent: () => node('COMPONENT'),
     createText: text,
+    // Each shape becomes a vector painted with its own `rgb()` fill and stroke, or the root's where it names none.
+    // The frame around them carries a white fill that is switched off, as the canvas makes it.
     createNodeFromSvg: (svg: string) => {
       const icon = node('FRAME');
+      icon.fills = [{ type: 'SOLID', visible: false, color: { r: 1, g: 1, b: 1 }, opacity: 1 }];
       icon.resize(Number(/width="(\d+)"/.exec(svg)?.[1] ?? 0), Number(/height="(\d+)"/.exec(svg)?.[1] ?? 0));
+      const [root = '', ...shapes] = svg.match(/<[a-z][^>]*>/g) ?? [];
+      const solid = (shape: string, name: string) => {
+        const named = (tag: string) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
+        const rgb = /rgba?\((\d+), (\d+), (\d+)/.exec(named(shape) ?? named(root) ?? '');
+        return rgb ? [{ type: 'SOLID', color: { r: Number(rgb[1]) / 255, g: Number(rgb[2]) / 255, b: Number(rgb[3]) / 255 }, opacity: 1 }] : [];
+      };
+      for (const shape of shapes) {
+        const vector = node('VECTOR');
+        [vector.fills, vector.strokes] = [solid(shape, 'fill'), solid(shape, 'stroke')];
+        icon.appendChild(vector);
+      }
       return icon;
     },
     combineAsVariants: (nodes: DoubleNode[], parent: DoubleNode) => {
