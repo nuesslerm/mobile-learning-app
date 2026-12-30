@@ -1,8 +1,18 @@
 # Reader verification on 30 December 2026
 
-[Issue 139](https://github.com/nuesslerm/mobile-learning-app/issues/139) · [Plan](spec.md) · [iOS preview](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/b47b754b-bec6-41c2-9e02-26828f5ac497)
+[Issue 139](https://github.com/nuesslerm/mobile-learning-app/issues/139) · [Plan](spec.md) · [iOS preview](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/6f5f8a0f-1540-4815-a008-fddbae3af473)
 
 **Keep independent answers as the provisional default.** Each strategy delivered two of the original four corrections and both subsequent corrections within budget. The sample cannot establish a winner. Both missed the responsiveness targets. The preview needs a paired RCA service built with the reader changes. The test service ran on the Mac with a local executor and synthetic images. No shared backend was deployed.
+
+## Release check
+
+The [iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/6f5f8a0f-1540-4815-a008-fddbae3af473) opens `/reader` on the isolated `reader-139` branch. It needs a paired RCA service and executor. The simulator used the local development bundle. No shared backend was deployed.
+
+The export used an archive of [the verified dev revision](https://github.com/nuesslerm/mobile-learning-app/commit/47b73b8854be54980f9606cc149b300b3d423f9a) to keep concurrent edits out of the bundle. All 4,139 tracked frontend files matched Git. The app type check, 32 reader unit tests and all 23 mounted reader flows passed against these inputs. The metrics receiver accepted the mounted report `flow-7fa370ed0c696be0`. All 12 linked videos and ten other linked files or revisions matched their hosted Git objects.
+
+Expo printed a Git discovery warning before its JSON, so the publish summary missed the group. The raw Expo result identified iOS update `01a2c7ad-836e-75fd-85b3-323c60dc9590` on runtime `exposdk:58.0.0`. Requesting the group manifest as iOS returned that ID and HTTP 200. Downloading its launch asset with the manifest headers returned HTTP 200. All 18,901,804 bytes matched the local export and the manifest hash. The SHA-256 digest was `ba5ea46a37d74f28e6aa37b95071d495efd5000d1b8dfcb8c3a311a051b592d4`. None of the three local test addresses appeared in the bundle.
+
+Physical dictation and on-device timings remain open. Buoy, USB and Wi-Fi discovery each returned zero phones. Run a spoken follow-up from the selected answer, disconnect after acknowledgement, then reopen both clients. Check for one transcript and one matching answer on the original path. Measure phone paint from submission and cached changes from the tap. Report sample counts, median and p95 by warm and cold runs, including model, load and offline time separately.
 
 ## What was recorded
 
@@ -184,5 +194,5 @@ Use a paired test service with the executor enabled. Submit a synthetic screensh
 - The mounted reader flows `flow-e6c4919574ef2f64` passed, including Word Ladder II, a partial function, mid-sentence rendering and removal of a superseded retry banner. The desktop flow launched separate processes offline, deleted the original image and verified the private queue retained the evidence and its destination.
 - A controlled service test replayed two queued corrections to Q1 after Q2 existed and another problem was selected. It dropped the first receipt and finished the newer correction first. All three approaches retained exactly the two new sources in order. The selected problem and Q2 remained intact. A new request at Q1 forked correctly. Typed and spoken follow-ups on screenshot problems now schedule eligible improvements without requiring a keyword.
 - The live agent lifecycle test archived and restored the problem, then permanently deleted it mid-generation. The image was available while archived. Replay and late output did not restore the deleted problem.
-- The iOS update was served with HTTP 200 on the isolated `reader-139` branch at [the tested revision](https://github.com/nuesslerm/mobile-learning-app/commit/97f6a5af591b1e02216edc7ab7d550a6ee5b0ac0). The simulator recordings used the local development bundle. No physical phone was connected for dictation.
+- The earlier iOS update was served with HTTP 200 on the isolated `reader-139` branch at [the tested revision](https://github.com/nuesslerm/mobile-learning-app/commit/97f6a5af591b1e02216edc7ab7d550a6ee5b0ac0). The simulator recordings used the local development bundle. No physical phone was connected for dictation.
 - Remaining release checks include a physical-device dictation run, physical phone paint and scroll measurements, and provider billing for calls with missing usage. The flowchart validator supports simple directed graphs. It does not cover the full Mermaid grammar.
