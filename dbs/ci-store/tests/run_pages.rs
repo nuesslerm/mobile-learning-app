@@ -212,3 +212,17 @@ async fn given_a_run_from_before_plans_and_readings_were_kept_when_its_page_is_r
     assert_eq!((read[1].plan.as_ref(), read[1].run.targets.saved, read[1].jobs[0].readings.as_ref(), read[1].previous.as_ref()), (None, None, None, None));
     assert_eq!(newest.runs.len(), 1);
 }
+
+#[tokio::test]
+async fn given_a_job_cancelled_before_a_machine_took_it_when_its_page_is_read_then_its_wait_is_not_machine_time() {
+    // Given a run whose tests were cancelled while they waited for setup, which GitHub still gives a start and an end
+    let (_dir, store) = empty_store().await;
+    let jobs = vec![job("8", "setup", 0, 2, 98, "cancelled"), job("8", "tests 1/2", 100, 0, 50, "cancelled")];
+    store.write(&CiReport { jobs, steps: vec![step("8", "setup", 1, "Set up job", 2, 100)], ..CiReport::default() }).await.unwrap();
+
+    // When its page is read
+    let (_, read) = pages(&*store, 1).await;
+
+    // Then only the job that had a machine counts as machine time
+    assert_eq!((read[0].run.jobs, read[0].run.runner_s), (2, 98.0));
+}

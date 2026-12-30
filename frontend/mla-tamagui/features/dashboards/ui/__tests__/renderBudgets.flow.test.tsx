@@ -8,6 +8,7 @@ import { realPerfReport } from '@db/perf-store/testing';
 import { createFixtureCiGateway } from '../../data/ciGateway';
 import { createFixturePerfGateway } from '../../data/perfGateway';
 import { fixtureFlowGateway } from '../../testing/flowGateway';
+import { cacheCosts, runPage } from '../../testing/runPages';
 import { app } from '../../../../tests/flow/app';
 import { ROUTE_BUDGETS } from './renderBudgets.data';
 
@@ -20,7 +21,7 @@ defineRouteBudgets({
   budgets: ROUTE_BUDGETS,
   overrides: {
     dashboards: {
-      ciGateway: createFixtureCiGateway(ciReportEnvelopeSchema.parse(realCiReportTests)),
+      ciGateway: createFixtureCiGateway(ciReportEnvelopeSchema.parse(realCiReportTests), [runPage('77')], cacheCosts),
       perfGateway: createFixturePerfGateway(perfReportEnvelopeSchema.parse(realPerfReport)),
       flowGateway: fixtureFlowGateway,
     },

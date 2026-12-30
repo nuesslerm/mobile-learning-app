@@ -145,11 +145,11 @@ export function testsHref(filter: { kind: TestKind; runId?: string | null; job?:
   return `/dashboards/tests?${q}`;
 }
 
-/** A CI run page with one job opened and one of its steps picked: where a test ran. */
+/** The steps of a CI run with one job opened and one of its steps picked: where a test ran. */
 export function runHref(runId: string, place?: { job: string; stepNo: number | null } | null): string {
-  if (!place) return `/dashboards/ci/run/${runId}`;
+  if (!place) return `/dashboards/ci/steps/${runId}`;
   const q = [`job=${encodeURIComponent(place.job)}`, place.stepNo === null ? null : `step=${place.stepNo}`].filter(Boolean).join('&');
-  return `/dashboards/ci/run/${runId}?${q}`;
+  return `/dashboards/ci/steps/${runId}?${q}`;
 }
 
 export interface TestPage {

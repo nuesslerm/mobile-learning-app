@@ -107,7 +107,7 @@ describe('Tests tab and test page (fixture gateway, no network)', () => {
     await waitFor(() => expect(text('TestsRunSummary-Run')).toBe('Run 48376390211'));
 
     await userEvent.click(screen.getByTestId('DashboardsTabs-ci'));
-    await waitFor(() => expect(screen.getByTestId('CiTab-Content')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('CiTab')).toBeTruthy());
     await userEvent.click(screen.getByTestId('DashboardsTabs-tests'));
 
     await waitFor(() => expect(text('TestsRunSummary-Run')).toBe('Run 48376390211'));
@@ -115,7 +115,7 @@ describe('Tests tab and test page (fixture gateway, no network)', () => {
 
   it('given a failed CI run, when its page opens, then the banner names the failing test, each job carries its test counts and the failing test opens its page', async () => {
     const router = routerHarness();
-    await open(withFailure(), `/dashboards/ci/run/${NEWEST}`);
+    await open(withFailure(), `/dashboards/ci/steps/${NEWEST}`);
     await waitFor(() => expect(screen.getByTestId('CiRunFailingTests')).toBeTruthy());
 
     expect(text('CiRunFailingTests-Title')).toBe('1 test failed');
@@ -136,7 +136,7 @@ describe('Tests tab and test page (fixture gateway, no network)', () => {
     expect(text('TestSteps-None')).toContain('records no steps of its own');
     await userEvent.click(screen.getByTestId(`TestRun-${NEWEST}`));
     const back = router.lastPush()!;
-    expect(back).toBe(`/dashboards/ci/run/${NEWEST}?job=${encodeURIComponent(JOB)}&step=${STEP_NO}`);
+    expect(back).toBe(`/dashboards/ci/steps/${NEWEST}?job=${encodeURIComponent(JOB)}&step=${STEP_NO}`);
 
     router.reset();
     await open(doc, back);

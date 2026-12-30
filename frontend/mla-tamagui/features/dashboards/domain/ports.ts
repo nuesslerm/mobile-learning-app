@@ -6,8 +6,9 @@ import type {
   PlansResponse,
   RunReport,
 } from './reportingSchema';
+import type { CacheCosts } from './ci/costs';
 import type { FlowCatalog, FlowFixture } from './flowReport';
-import type { CiReportDocument } from '@db/ci-store';
+import type { CiReportDocument, CiRunIndex, CiRunPage } from '@db/ci-store';
 import type { PerfReportDocument } from '@db/perf-store';
 
 export type ReportingResult<T> =
@@ -41,6 +42,10 @@ export interface PerfGateway {
 
 export interface CiGateway {
   getCiReport(): Promise<ReportingResult<CiReportDocument>>;
+  /** The runs that have a page, newest first. */
+  getRunIndex(): Promise<ReportingResult<CiRunIndex>>;
+  getRunPage(runId: string): Promise<ReportingResult<CiRunPage>>;
+  getCosts(): Promise<ReportingResult<CacheCosts>>;
 }
 
 export interface FlowGateway {

@@ -341,6 +341,11 @@ fn counts_of(rows: &RunRows) -> CiRunCounts {
     CiRunCounts { ran: ended("ran"), replayed: ended("replayed"), failed: ended("failed"), saved: decided("saved"), elsewhere: decided("elsewhere") }
 }
 
+/// Cancelled while it still waited: GitHub gives it a start and an end, but no machine worked on it.
+fn never_started(job: &CiRunJob) -> bool {
+    job.conclusion == "cancelled" && job.steps.iter().all(|s| matches!(s.phase, CiPhase::Waiting | CiPhase::Queue))
+}
+
 /// The page of one run; `None` when no job of it finished.
 pub fn page(rows: &RunRows, title: String, levels: CiRunLevels, generated_at: i64) -> Option<CiRunPage> {
     let ran: Vec<&CiJob> = rows.jobs.iter().filter(|j| j.started.is_some_and(|s| s > 0) && j.conclusion.as_deref().is_some_and(|c| c != "skipped")).collect();
@@ -370,7 +375,7 @@ pub fn page(rows: &RunRows, title: String, levels: CiRunLevels, generated_at: i6
         title,
         started_at: clock.0,
         wall_s: jobs.iter().map(|j| j.to_s).fold(0.0, f64::max),
-        runner_s: jobs.iter().map(|j| j.to_s - j.from_s).sum(),
+        runner_s: jobs.iter().filter(|j| !never_started(j)).map(|j| j.to_s - j.from_s).sum(),
         conclusion: conclusion_of(&ran).into(),
         jobs: jobs.len() as i64,
         failed_jobs: jobs.iter().filter(|j| matches!(j.conclusion.as_str(), "failure" | "timed_out")).map(|j| j.job.clone()).collect(),
