@@ -214,8 +214,7 @@ pub struct RunRows {
 
 /// The workflow steps that run tests and that build; every other step is setup or upload.
 pub const TESTS: [&str; 2] = ["Run the targets of this job", "Run the e2e tests"];
-pub const BUILDS: [&str; 5] =
-    ["This commit's wf", "Export the web app", "Publish the EAS Update the Android e2e tests load", "rca-service and rca-exec, from the Nx cache", "The backends on this runner"];
+pub const BUILDS: [&str; 4] = ["This commit's wf", "Export the web app", "Publish the EAS Update the Android e2e tests load", "The backends on this runner"];
 const WAITS: &str = "/await-artifact";
 /// (the scope of the readings, the name the page gives the cache).
 const CACHES: [(&str, &str); 3] = [("nx", "targets"), ("sccache-compiler", "compiler"), ("sccache", "compiler store")];
