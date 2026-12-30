@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use wf_kit::args::{Parsed, Positional, Spec};
 
 const CATALOG: &str = "frontend/libraries/skin/src/core/showcase/catalog.ts";
-const SPECIMEN: &str = "ShowcaseSpecimen";
+pub(super) const SPECIMEN: &str = "ShowcaseSpecimen";
 /// How long a state may take to show its specimen, unless --timeout says otherwise.
 const SHOWN_MS: u64 = 20_000;
 /// How long a shown specimen may keep changing before the capture gives up on it.
@@ -47,12 +47,12 @@ fn settled(device: &BrowserDevice) -> Result<Value, String> {
 }
 
 /// What one run captures in every skin: the declared states, and how long each may take to show.
-struct Plan {
-    states: Vec<(String, String)>,
+pub(super) struct Plan {
+    pub(super) states: Vec<(String, String)>,
     shown_ms: u64,
 }
 
-fn plan(p: &Parsed) -> Result<Plan, Failure> {
+pub(super) fn plan(p: &Parsed) -> Result<Plan, Failure> {
     let shown_ms = match p.val("timeout").map(str::parse::<u64>) {
         Some(Ok(ms)) => ms,
         Some(Err(_)) => return Err(failed("--timeout wants milliseconds", USAGE)),
@@ -68,7 +68,7 @@ fn plan(p: &Parsed) -> Result<Plan, Failure> {
 }
 
 /// The export's showcase route, served on a free loopback port until the server is stopped.
-fn served(dir: &str) -> Result<(export_site::ExportServer, String), Failure> {
+pub(super) fn served(dir: &str) -> Result<(export_site::ExportServer, String), Failure> {
     if !Path::new(dir).join("showcase.html").is_file() {
         return Err(failed(format!("{dir} holds no showcase.html"), "wf test prepare --web builds the export in frontend/mla-tamagui/dist"));
     }

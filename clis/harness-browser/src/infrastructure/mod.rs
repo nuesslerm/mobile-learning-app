@@ -6,6 +6,7 @@ pub mod driver;
 pub mod figma;
 mod figma_capture;
 mod figma_fidelity;
+mod figma_reach;
 mod figma_screen;
 pub mod help_table;
 pub mod slot;

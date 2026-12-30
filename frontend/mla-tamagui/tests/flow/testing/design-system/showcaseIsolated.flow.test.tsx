@@ -22,6 +22,13 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(screen.queryByTestId('ShowcaseNavigation')).toBeNull();
   });
 
+  it('Given the agent mascot that rides above every screen, When a state opens in isolated mode, Then the mascot is not on the page', async () => {
+    await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'disabled' } });
+
+    expect(await screen.findByTestId('ShowcaseSpecimen')).toBeTruthy();
+    expect(screen.queryAllByTestId('AgentMascot')).toHaveLength(0);
+  });
+
   it('Given a state no item declares, When the showcase opens with it, Then the page says so instead of showing the list', async () => {
     await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'hovering' } });
 
@@ -35,6 +42,7 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
 
     expect(await screen.findByTestId('ShowcaseScroll')).toBeTruthy();
     expect(screen.queryByTestId('ShowcaseIsolated')).toBeNull();
+    expect(screen.queryAllByTestId('AgentMascot').length).toBeGreaterThan(0);
   });
 
   it('Given the catalog a tool reads, When compared with the items the app draws, Then both declare the same items and states', () => {

@@ -1038,6 +1038,8 @@ Commands:
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
+  undeclared --export <dir> --skin <id>
+                         which states the fuzzer brings a showcase item into that its catalog entry does not declare
   sheet --layers <dir> --skin <id> --out <file>
                          writes the script that lays one skin's drawn states out for a single screenshot
   fidelity --layers <dir> --sheet <png> --boxes <file>
@@ -1391,6 +1393,49 @@ Result with --export: {behind, skins: [{skin, states, stale, new, gone}], source
 counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
 fingerprints, written}. stale, new and gone list <item>.<state>. `sources` is {changed, hash, recorded, files}, there
 when the record names roots, and all that --sources returns besides fingerprints and written.
+```
+
+</details>
+
+### `wf figma undeclared`
+
+Which states the fuzzer brings a showcase item into that its catalog entry does not declare. It crawls every declared state from its own page in a web export and reports each screen it reaches that no declared state of the same item starts on. A report: nothing fails on it.
+
+Usage: `wf figma undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>] [--catalog <file>]`
+
+Examples:
+
+```sh
+wf figma undeclared --export frontend/mla-tamagui/dist --skin tamagui
+wf figma undeclared --export frontend/mla-tamagui/dist --skin tamagui --item menu-panel --out .context/tmp/undeclared
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf figma undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>]
+                           [--catalog <file>]
+
+Names the states a showcase item can be brought into that the catalog does not declare. The fuzzer (`wf fuzzer crawl`)
+crawls every declared state from its own page, <export>/showcase?item=<item>&skin=<skin>&state=<state>, trying each
+named control it sees, in a headless session this run opens and closes. A screen it reaches is declared when some
+declared state of the same item starts on that screen: an opened menu is fine once the item declares its open state.
+Screens are told apart as the fuzzer tells them apart, by the elements on the page and the controls offered, so a
+state that differs in colour alone is not seen. Nothing fails on the list: it is a report.
+
+  --export       a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`), served by the run
+  --skin         the skin to show the states in
+  --item         crawl the states of this showcase item only
+  --max-actions  how many controls one state's crawl may try (default 12)
+  --out          keep the fuzzer's catalog and store (graphs, observations) in this directory
+  --catalog      the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in
+                 the repository)
+
+Result: {skin, states, screens, undeclared, left, untried, out}. `states` counts the declared states crawled and
+`screens` the different screens their controls led to. `undeclared` and `left` list {item, from, via, screen}: the
+declared state the crawl started from, the controls it used in order, and the fuzzer's name for the screen. `left`
+are the controls that led off the showcase page. `untried` counts the controls a crawl did not get to try: covered
+by an open menu, or beyond --max-actions.
 ```
 
 </details>

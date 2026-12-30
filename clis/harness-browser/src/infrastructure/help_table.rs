@@ -19,6 +19,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("figma script", false, include_str!("help/wf__figma__script.txt")),
     ("figma sheet", false, include_str!("help/wf__figma__sheet.txt")),
     ("figma stale", false, include_str!("help/wf__figma__stale.txt")),
+    ("figma undeclared", false, include_str!("help/wf__figma__undeclared.txt")),
     ("browser check-taps", false, include_str!("help/wf__browser__check-taps.txt")),
     ("browser set-breakpoint", false, include_str!("help/wf__browser__set-breakpoint.txt")),
     ("browser debug-pause", false, include_str!("help/wf__browser__debug-pause.txt")),

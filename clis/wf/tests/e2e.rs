@@ -6,5 +6,8 @@ mod support;
 #[path = "e2e_units/testing/browser.rs"]
 mod browser;
 
+#[path = "e2e_units/testing/figma.rs"]
+mod figma;
+
 #[path = "e2e_units/testing/fuzzer.rs"]
 mod fuzzer;

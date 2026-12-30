@@ -10,6 +10,8 @@ Commands:
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
+  undeclared --export <dir> --skin <id>
+                         which states the fuzzer brings a showcase item into that its catalog entry does not declare
   sheet --layers <dir> --skin <id> --out <file>
                          writes the script that lays one skin's drawn states out for a single screenshot
   fidelity --layers <dir> --sheet <png> --boxes <file>
