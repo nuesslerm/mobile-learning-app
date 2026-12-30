@@ -127,7 +127,7 @@ export function useJournal({
             (a) =>
               !superseded.has(a.id) &&
               !a.archived &&
-              a.status !== 'complete' &&
+              (a.status !== 'complete' || !!a.missing?.length) &&
               a.status !== 'unavailable' &&
               !a.base
           )

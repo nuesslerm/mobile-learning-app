@@ -104,7 +104,7 @@ impl Problems {
                 {
                     let library = self.lock();
                     let primary = library.answers.iter().find(|a| a.id == *base)?;
-                    if primary.status != "working" {
+                    if primary.base_complete || primary.status != "working" {
                         return Some(primary.clone());
                     }
                 }
@@ -125,14 +125,16 @@ impl Problems {
         else {
             return;
         };
-        let duplicate = library.answers.iter().any(|a| {
-            a.base.as_ref() == Some(base)
-                && a.status == "complete"
-                && !parts::distinct(&a.text, &draft)
+        let duplicate = result.is_ok()
+            && parts::python(&draft).is_some()
+            && library.answers.iter().any(|a| {
+                a.base.as_ref() == Some(base)
+                    && a.status == "complete"
+                    && !parts::distinct(&a.text, &draft)
+            });
+        let better = ready.as_ref().is_some_and(|p| {
+            (p.base_complete || p.status == "complete") && parts::distinct(&p.text, &draft)
         });
-        let better = ready
-            .as_ref()
-            .is_some_and(|p| p.status == "complete" && parts::distinct(&p.text, &draft));
         let newer = library.answers[index + 1..]
             .iter()
             .any(|a| a.thread == entry.thread && a.question == entry.question);
@@ -141,14 +143,16 @@ impl Problems {
             && result.is_ok()
             && invalid == ["Code"]
             && !draft.contains("## Code")
-            && ready
-                .as_ref()
-                .is_some_and(|a| a.status == "complete" && !a.text.contains("## Code"));
+            && ready.as_ref().is_some_and(|a| {
+                (a.base_complete || a.status == "complete") && !a.text.contains("## Code")
+            });
         let status = if newer || duplicate || reused || draft.contains("NO_DISTINCT_APPROACH") {
             "unavailable"
         } else if result.is_err()
             || !invalid.is_empty()
-            || ready.as_ref().is_none_or(|a| a.status != "complete")
+            || ready
+                .as_ref()
+                .is_none_or(|a| !a.base_complete && a.status != "complete")
         {
             "failed"
         } else if !better {

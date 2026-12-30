@@ -372,7 +372,8 @@ async fn given_a_failed_repair_when_retried_then_only_the_bad_part_is_requested_
     owner.capture(input("q", None, Mode::New)).unwrap();
     settle(&owner).await;
     let before = owner.lock().answers[0].clone();
-    assert_eq!(before.status, "failed");
+    assert_eq!(before.status, "complete");
+    assert!(before.base_complete);
     assert_eq!(before.missing, ["Example"]);
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
     owner
@@ -795,5 +796,80 @@ async fn given_two_readings_when_early_or_deferred_then_only_a_successful_child_
             calls.last().unwrap().1 - start,
             Duration::from_secs(if trial == Trial::Combined { 1 } else { 4 })
         );
+    }
+}
+
+struct Deadline;
+
+#[async_trait]
+impl Generation for Deadline {
+    async fn generate(
+        &self,
+        task: Task,
+        _model: &str,
+        output: mpsc::Sender<String>,
+    ) -> Result<(), String> {
+        let delay = if task.prompt.starts_with("Repair only") {
+            38
+        } else if task.prompt.contains("distinct further optimization") {
+            33
+        } else if task.prompt.contains("meaningful standard optimization") {
+            25
+        } else if task.sources[0].id == "elsewhere" {
+            3
+        } else {
+            1
+        };
+        waits::pace_async("scripted response delay", Duration::from_secs(delay)).await;
+        let example = if delay == 1 {
+            "~~~mermaid\ngraph LR\nstart-->\n~~~"
+        } else {
+            "One"
+        };
+        output.send(format!("## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\nreturn {delay}\n~~~\n## Example\n{example}\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)")).await.map_err(|_|"closed".to_string())?;
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_pending_diagram_when_reconnecting_at_29_seconds_then_the_base_and_25_second_improvement_survive_deadline(
+) {
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        Models {
+            share_task: false,
+            now: TEST_CLOCK,
+            provider: Arc::new(Deadline),
+            primary: "script".into(),
+            fallback: None,
+        },
+        "/work".into(),
+    )
+    .unwrap();
+    let start = TEST_CLOCK();
+    let receipt = owner.capture(photo("root", None, "AQID")).unwrap();
+    waits::pace_async("reader reconnect", Duration::from_secs(29)).await;
+    assert_eq!(owner.capture(photo("root", None, "AQID")).unwrap(), receipt);
+    let restored = owner.snapshot();
+    assert_eq!(restored["answers"].as_array().unwrap().len(), 3);
+    assert_eq!(restored["answers"][1]["status"], "complete");
+    assert_eq!(restored["answers"][0]["base_complete"], true);
+    owner.capture(input("elsewhere", None, Mode::New)).unwrap();
+    waits::pace_async("reader deadline observation", Duration::from_millis(1100)).await;
+    let snapshot = owner.snapshot();
+    let records = &snapshot["answers"];
+    assert_eq!(records[0]["status"], "complete");
+    assert_eq!(records[0]["missing"], serde_json::json!(["Example"]));
+    assert_eq!(records[1]["status"], "complete");
+    assert_eq!(records[2]["status"], "failed");
+    assert_eq!(records[3]["status"], "working");
+    settle(&owner).await;
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(32));
+    waits::pace_async("late provider observation", Duration::from_secs(10)).await;
+    let after = owner.snapshot();
+    assert_eq!(after["answers"][3]["status"], "complete");
+    for i in 0..3 {
+        assert_eq!(after["answers"][i], records[i]);
     }
 }

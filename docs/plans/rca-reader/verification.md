@@ -123,6 +123,23 @@ A single debug RCA instance on the Mac served the same 89,288-byte Word Ladder i
 
 The first sample uses an established socket. These are storage and transport timings. They exclude the model and phone rendering. In the next live Word Ladder II submission, the desktop observer saw a working revision at 107 ms. The primary started 9 ms after RCA acceptance. The alternate started at 5.002 seconds. Neither produced text. Both executor sessions logged cancellation and abort within 60 ms of the 30-second cutoff. The earlier, much later abort remains a separate observation.
 
+## Recovering at the deadline
+
+The combined controlled-clock test first reproduced a missing optimization at 29 seconds. RCA had waited for a diagram repair before allowing the completed approach to publish. A second failure showed that an empty timed-out reply counted as a duplicate.
+
+RCA now records `base_complete` when the required answer, code and complexity are present. Optional sections can still appear in `missing`. The reader keeps the code available and offers retry for a missing section. Retrying an incomplete example preserves the existing Python and steps.
+
+| Time after acceptance | Observed result |
+| --- | --- |
+| 1 s | The base has valid Python and an invalid diagram. A repair starts. |
+| 25 s | The first improvement finishes and is published. |
+| 29 s | A repeat submission returns the same receipt. The restored snapshot has the base and first improvement. A separate request starts. |
+| 30.1 s | The base remains usable. Only the example needs repair. The final improvement has timed out. |
+| 32 s | The unrelated request finishes. |
+| 42 s | No late output modified any of the original three records. |
+
+The service used a controlled provider and clock. The mounted reader accepted a completed answer with a retryable example and cleared the warning after repair. All 106 service-core tests, 32 reader unit tests and three mounted flows passed. The flow report was published as `flow-0194e5d6700c6274`. Clippy and the app type check passed.
+
 ## Measuring model attempts
 
 The service emits one `reader.model_attempt` event when a reader call ends or is dropped. Group by answer ID, generation and level. The event records model, repair flag, prompt acknowledgement and provider completion. Times are milliseconds from the start of capture handling. Each section starts when its heading is recognized. Its first content and the next heading or normal end mark the other two times. An interrupted section has no finish time. Only reported input tokens, output tokens and cost are logged. These measurements omit capture and response text. A reported provider cost is not a verified bill.

@@ -391,6 +391,30 @@ impl Problems {
         };
         let mut fixed = None;
         let mut missing = parts::problems(&published, requires_code);
+        let usable = |missing: &[&str]| {
+            missing
+                .iter()
+                .all(|part| matches!(*part, "Example" | "Takeaway" | "Walkthrough"))
+        };
+        if started && result.is_ok() && !missing.is_empty() && usable(&missing) {
+            let mut library = self.lock();
+            let Some(answer) = library
+                .answers
+                .iter_mut()
+                .find(|a| a.id == entry.id && a.generation == entry.generation)
+            else {
+                return;
+            };
+            answer.base_complete = true;
+            answer.steps = parts::steps(&published);
+            answer.missing = missing.iter().map(|s| s.to_string()).collect();
+            answer.example_check = crate::domain::problem::examples::check(&published);
+            let current = answer.clone();
+            if let Err(error) = self.save(&library) {
+                tracing::error!(event="reader.persist_failed",%error);
+            }
+            self.notify(&mut library, "problem.answer", json!({"answer":current}));
+        }
         if !missing.is_empty()
             && (started || repairing)
             && (self.models.now)().saturating_duration_since(start)
@@ -475,9 +499,10 @@ impl Problems {
         a.steps = parts::steps(&a.text);
         a.example_check = crate::domain::problem::examples::check(&a.text);
         a.missing = missing.iter().map(|s| s.to_string()).collect();
-        if !a.missing.is_empty() && result.is_ok() {
+        if !usable(&missing) && result.is_ok() {
             result = Err("incomplete response".to_string());
         }
+        a.base_complete = result.is_ok();
         if let Err(ref error) = result {
             tracing::warn!(event="reader.generation_failed",%error);
         }
@@ -511,6 +536,7 @@ impl Problems {
             ) {
                 tracing::warn!(event = "reader.finish_failed", error = error.0);
                 a.status = "failed".into();
+                a.base_complete = false;
             }
         }
         let answer = a.clone();

@@ -40,6 +40,8 @@ const answer = z.object({
   level: z.number(),
   status: z.enum(['working', 'failed', 'complete', 'interrupted', 'unavailable']),
   generation: z.number(),
+  base_complete: z.boolean().optional(),
+  missing: z.array(z.string()).optional(),
   text: z.string(),
   sources: z.array(source),
   read: z.boolean(),
@@ -243,7 +245,11 @@ export function project(state: Snapshot, local: Journal): Journal {
     const id = a.question;
     const old = book.turns[id];
     if (a.parent && !previous && !old) continue;
-    if (a.status !== 'complete' && (old?.code || old?.explanation || (prior && prior.thread !== a.thread)))
+    if (
+      a.status !== 'complete' &&
+      !a.base_complete &&
+      (old?.code || old?.explanation || (prior && prior.thread !== a.thread))
+    )
       continue;
     const original = local.turns[id];
     const sources = a.sources.map((s) => ({

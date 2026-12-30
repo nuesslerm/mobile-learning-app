@@ -82,7 +82,12 @@ impl Problems {
             .unwrap_or_default();
         for answer in &mut library.answers {
             if answer.status == "working" {
-                answer.status = "interrupted".into();
+                answer.status = if answer.base_complete {
+                    "complete"
+                } else {
+                    "interrupted"
+                }
+                .into();
             }
         }
         Ok(Arc::new(Self {
@@ -233,7 +238,10 @@ impl Problems {
                 if target.archived {
                     return Err("archived problem".into());
                 }
-                if target.status != "failed" && target.status != "interrupted" {
+                if target.status != "failed"
+                    && target.status != "interrupted"
+                    && !(target.status == "complete" && !target.missing.is_empty())
+                {
                     return Err("not retryable".into());
                 }
                 let answer = &mut library.answers[index];
