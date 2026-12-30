@@ -56,10 +56,17 @@ fn label(library: &Library, first: &Answer) -> String {
         .as_ref()
         .or(first.parent.as_ref())
         .and_then(|id| library.answers.iter().find(|a| a.id == *id));
-    let name = heading(&first.text, "Question")
-        .filter(|s| !s.is_empty())
-        .or_else(|| first.sources.last().map(|s| s.text.clone()))
-        .unwrap_or_default();
+    let name = heading(
+        &first.text,
+        if first.base.is_some() {
+            "Answer"
+        } else {
+            "Question"
+        },
+    )
+    .filter(|s| !s.is_empty())
+    .or_else(|| first.sources.last().map(|s| s.text.clone()))
+    .unwrap_or_default();
     let name: String = name
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -81,6 +88,87 @@ fn label(library: &Library, first: &Answer) -> String {
         "Fork"
     };
     format!("↳ {kind} from Q{depth} · {name}")
+}
+
+pub(super) fn decorate(library: &Library, rows: &mut Vec<Value>, field: &str) {
+    let mut first = HashMap::new();
+    let mut tips = HashMap::new();
+    for answer in &library.answers {
+        first.entry(answer.thread.as_str()).or_insert(answer);
+        if answer.status == "complete" && !answer.archived {
+            let tip = tips.entry(answer.thread.as_str()).or_insert(answer);
+            if answer.previous.is_none() || answer.question == tip.question {
+                *tip = answer;
+            }
+        }
+    }
+    rows.retain_mut(|row| {
+        let Some(id) = row[field].as_str() else {
+            return true;
+        };
+        let Some(start) = first.get(id) else {
+            return true;
+        };
+        let Some(tip) = tips.get(id) else {
+            return false;
+        };
+        let parent = start
+            .base
+            .as_ref()
+            .or(start.parent.as_ref())
+            .and_then(|id| library.answers.iter().find(|a| a.id == *id));
+        row["title"] = json!(label(library, start));
+        row["reader"] = json!({"answer":tip.id, "question":tip.question, "level":tip.level,
+            "read":tip.read, "parentThreadId":parent.map(|a| &a.thread)});
+        true
+    });
+    let parent: HashMap<_, _> = rows
+        .iter()
+        .filter_map(|row| {
+            Some((
+                row[field].as_str()?.to_owned(),
+                row["reader"]["parentThreadId"].as_str()?.to_owned(),
+            ))
+        })
+        .collect();
+    let order: HashMap<_, _> = library
+        .answers
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(index, a)| (a.thread.as_str(), index))
+        .collect();
+    let mut groups = HashMap::new();
+    let mut keys = HashMap::new();
+    for (position, row) in rows.iter_mut().enumerate() {
+        let Some(id) = row[field].as_str() else {
+            continue;
+        };
+        let mut root = id;
+        let mut branch = Vec::new();
+        while let Some(next) = parent.get(root) {
+            if branch.len() == parent.len() {
+                break;
+            }
+            branch.push(order.get(root).copied().unwrap_or(position));
+            root = next;
+        }
+        let group = *groups.entry(root.to_owned()).or_insert(position);
+        branch.reverse();
+        let indent = branch.len().saturating_sub(1);
+        keys.insert(id.to_owned(), (group, branch));
+        if indent > 0 {
+            row["title"] = json!(format!(
+                "{}{}",
+                "  ".repeat(indent),
+                row["title"].as_str().unwrap_or_default()
+            ));
+        }
+    }
+    rows.sort_by(|a, b| {
+        let key = |row: &Value| keys.get(row[field].as_str().unwrap_or_default());
+        key(a).cmp(&key(b))
+    });
 }
 
 impl MobileChat {

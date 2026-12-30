@@ -592,3 +592,36 @@ async fn given_two_queued_corrections_when_the_first_receipt_is_lost_and_the_new
         "q2"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn given_a_chat_list_when_publishing_approaches_then_only_ready_threads_are_linked_to_their_parent(
+) {
+    use serde_json::json;
+    let owner = real_threads(&Arc::new(Script::default()));
+    let root = owner.capture(photo("root", None, "AQID")).unwrap();
+    let list = || {
+        let library = owner.lock();
+        let mut rows = vec![json!({"id":"unrelated"})];
+        rows.extend(library.answers.iter().map(|a| json!({"id":a.thread})));
+        rows[1..].reverse();
+        super::mobile::decorate(&library, &mut rows, "id");
+        rows
+    };
+    assert_eq!(list(), [json!({"id":"unrelated"})]);
+    settle(&owner).await;
+    let rows = list();
+    assert_eq!(rows.len(), 4);
+    assert_eq!(rows[1]["reader"]["answer"], "root");
+    assert_eq!(rows[2]["reader"]["parentThreadId"], root["thread"]);
+    assert_eq!(rows[3]["reader"]["level"], 2);
+    let mut matches = vec![
+        json!({"thread":rows[2]["id"],"source":"assistant"}),
+        json!({"thread":root["thread"]}),
+    ];
+    super::mobile::decorate(&owner.lock(), &mut matches, "thread");
+    assert_eq!(matches[0]["thread"], root["thread"]);
+    assert_eq!(matches[1]["reader"]["parentThreadId"], root["thread"]);
+    assert_eq!(matches[1]["source"], "assistant");
+    owner.act("problem.archive", &json!({"id":"root"})).unwrap();
+    assert_eq!(list(), [json!({"id":"unrelated"})]);
+}

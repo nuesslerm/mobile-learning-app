@@ -13,6 +13,18 @@
 
 The authenticated mobile orchestration socket restored six messages from the agent store. The TypeScript client schemas accepted the list, thread and command receipt. Repeating the same message ID produced one new turn. The first mobile chat prefix arrived at 8.06 s, followed by a 922-character answer identical to the reader at 9.20 s. This verifies the mobile protocol. The native chat screen still needs a walkthrough.
 
+## Ordinary chat and the reader
+
+The native chat uses the T3 mapper. The earlier socket check reached RCA directly. On a new pairing the mapper initially showed no chats even though the service listed 36 threads. After the fix the same checkout showed 26 published chats, including the Word Ladder II paths. A repeat lookup produced the same IDs. The search results grouped the two Q1 improvements and the Q3 branch beneath their root.
+
+- Opening the first Word Ladder II improvement in Expo Go on the iPhone 14 Pro simulator selected that level in `problem.destination`. Its chat contained only Q1. The Q3 improvement inherited Q1 and Q2.
+- [Ordinary chat](native-chat.mp4) shows a real MiniMax M3.1 Flash answer to a synthetic pair-sum screenshot and the learner asking “Why start j after i?” through the native composer. The initial solution took 17.78 seconds. The reply started streaming at 14.87 seconds and completed at 16.63 seconds from acceptance. Both optional improvements timed out. The authenticated T3 history contained exactly four messages. Each assistant message matched the reader text byte for byte, 1,170 and 695 characters respectively.
+- [Reader resume](reader-resume.mp4) shows 1 of 2 with one unread answer, a tap to 2 of 2 and the same page after relaunch. The service and mapper retained the selected Q2 and both messages after restarting RCA. The reader and chat used separate credentials on the same local service.
+
+Verification covered 97 service-core unit tests, 321 T3 mapper flows and 43 mounted chat flows, including the selection and discovery checks. The chat package typecheck passed. The flow runner published `flow-06ee10d11d380439` after the final selection change. Run the mounted chat suite with `wf flow run --app mla-tamagui/features/coding-agent src/ui/__tests__/T3Mobile.flow.test.tsx --publish --json`. The app-level runner excludes feature packages.
+
+These are two clips from the same conversation. Loading SecureStore took 34 seconds during the cold development bundle load and exceeded the initial 25-second navigation check. The next 9-second check timed out with the correct 1 of 2 already in the saved screenshot and accessibility tree. The second clip starts after loading. Expo Go opened the library on relaunch, so the reader deep link was opened again. The device harness recorded a pass for the resume run (`run-817999fc1890889f`). Its metrics upload returned HTTP 400. The recordings here are the evidence. A React list-key warning appeared when opening chat in development.
+
 ## Capture comparison
 
 Each run submitted the same first-pair screenshot, overlapping example and final correction to return every matching index pair. The client also resent the middle ID and sent the same bytes with a different ID. All eight final snapshots contained three distinct sources on one question. Each completed correction gave `[[0, 1], [0, 2], [1, 2]]` for `[1, 1, 1]` and target `2`. This was checked against the expected result without running generated code.

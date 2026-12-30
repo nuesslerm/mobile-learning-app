@@ -1,3 +1,4 @@
+import { useLifetime } from '@lib/effects';
 import { useCodingAgentPorts } from '../state/ports';
 import { useChatResourceTabs, useSessionContext } from '../state/sessionQueries';
 import { workspaceTabRoute, chatRoute, type CheckoutRow } from '../domain/workspaceCatalog';
@@ -10,6 +11,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Pairing } from '../domain/mobile';
 import type { T3Conversation, T3MobilePort } from '../domain/t3Mobile';
 import { useAgentNav } from '../state/agentNav';
+
+function ReaderDestination({ id, session, onError }: {
+  id: string;
+  session: T3Conversation;
+  onError: (message: string) => void;
+}) {
+  useLifetime(() => {
+    let active = true;
+    void session.openTab(id).catch((cause) => {
+      Logger.withError(cause).warn('coding_agent.reader_selection_failed');
+      if (active) onError('Could not update the capture destination.');
+    });
+    return () => { active = false; };
+  });
+  return null;
+}
 
 export function T3SessionNavigation({
   session,
@@ -69,6 +86,7 @@ export function T3SessionNavigation({
   }
 
   const tabs = context?.sessions ?? [];
+  const isReader = tabs.some((tab) => tab.id === id && tab.reader);
   const sessions = tabs.some((tab) => tab.id === id)
     ? tabs
     : [...tabs, { id, title }];
@@ -109,6 +127,9 @@ export function T3SessionNavigation({
 
   return (
     <View ref={invalidateSelection}>
+      {focused && isReader && connected && session && (
+        <ReaderDestination key={id} id={id} session={session} onError={setError} />
+      )}
       <SessionHeader
         files={session}
         onOpenTextSettings={() => nav.push('/coding-agent/native-chat-settings')}
