@@ -200,13 +200,13 @@ export function Spread(s: Props) {
     if (!row) return;
     move(vertical ? wrapped.indexOf(row) : pages.findIndex((p) => p.includes(row)));
   }
-  const horizontal = o.map === 'Bottom' || (split && o.map === 'Right');
-  const length = Math.min(153, width * 0.46);
+  const horizontal = o.map === 'Bottom';
+  const length = Math.min(split ? 132 : 152, width * 0.46);
   const edge = horizontal
-    ? { bottom: s.bottom, right: split ? 8 : s.left + 54, width: length, height: 44 }
+    ? { bottom: s.bottom, right: split ? 8 : 62, width: length, height: 44 }
     : {
         bottom: s.bottom,
-        ...(o.map === 'Left' ? { left: s.left } : { right: split ? 8 : s.left + 54 }),
+        ...(o.map === 'Left' ? { left: s.left } : { right: split ? 8 : 62 }),
         width: 44,
         height: length,
       };
@@ -308,7 +308,8 @@ export function Spread(s: Props) {
                       key={j}
                       style={{
                         flex: 1,
-                        marginBottom: 0.35,
+                        maxHeight: 1,
+                        marginBottom: 0.55,
                         width: (Math.min(98, Math.max(5, r.text.length * 2)) + '%') as `${number}%`,
                         backgroundColor: r.emphasis ? '#9cfbea' : '#879bb4',
                       }}
@@ -332,14 +333,14 @@ export function Spread(s: Props) {
 }
 const styles = StyleSheet.create({
   muted: { opacity: 0.75 },
-  map: { position: 'absolute', overflow: 'hidden', borderRadius: 9, backgroundColor: '#172338e3' },
+  map: { position: 'absolute', overflow: 'hidden', borderRadius: 9, backgroundColor: '#192532df' },
   fill: { flex: 1 },
   lens: {
     position: 'absolute',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#92ece0',
-    backgroundColor: '#69d8c922',
+    borderColor: '#9dc7e7',
+    backgroundColor: '#71a9da22',
   },
   caption: {
     position: 'absolute',

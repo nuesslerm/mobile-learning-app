@@ -122,3 +122,14 @@ it('Given an explanation with a Python snippet, When the final reply lands, Then
   expect(answer?.code).toEqual(base.code);
   expect(answer?.explanation.examples).toEqual(['parents[word].append(previous)']);
 });
+
+it('Given two complete helpers filling one column, When two columns fit, Then separate the helpers and offer no empty third column', () => {
+  const rows = rowsFor(
+    ['scan', 'join'].map((step) => ({ ...sample, step, lines: Array<string>(12).fill('pass') })),
+    defaults
+  );
+  const plan = layout(rows, defaults, 852, 393, 11, 59);
+  expect(plan.available).toEqual(['1', '2']);
+  expect(plan.pages.map((page) => page[0].step)).toEqual(['scan', 'join']);
+  expect(plan.pages.flat()).toEqual(rows);
+});

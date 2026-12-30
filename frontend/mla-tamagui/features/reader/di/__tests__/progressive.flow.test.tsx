@@ -15,9 +15,13 @@ it.each(['code', 'explanation'])(
   'Given a capture, When %s arrives first, Then each part appears independently and the current view stays selected',
   async (first) => {
     const capture = controlledCapture();
-    const session = await isolated.render('/reader', { overrides: { reader: { source: capture.source } } });
+    const session = await isolated.render('/reader', {
+      overrides: { reader: { source: capture.source } },
+    });
     await session.tap('ReaderStart');
-    const code = { code: [{ step: 'sum', lines: ['return a + b'], highlighted: [0] }] };
+    const code = {
+      code: [{ step: 'sum', lines: ['return a + b'], highlighted: [0] }],
+    };
     const explanation = {
       explanation: {
         answer: 'Add both inputs.',
@@ -53,7 +57,11 @@ it.each(['code', 'explanation'])(
 );
 
 it('Given paired captures, When an upload fails and is retried, Then the previous solution remains available and a branch appears only once', async () => {
-  const pair = { url: 'https://fixture.invalid', token: 'fixture', scope: 'test' };
+  const pair = {
+    url: 'https://fixture.invalid',
+    token: 'fixture',
+    scope: 'test',
+  };
   const input = { id: 'a', at: 10, kind: 'image', text: 'Task photo' };
   let count = 0;
   const source = {
@@ -84,17 +92,21 @@ it('Given paired captures, When an upload fails and is retried, Then the previou
       };
     },
   };
-  const app = await isolated.render('/reader', { overrides: { reader: source } });
-  await screen.findByText(/Tap \+ to start a problem/);
+  const app = await isolated.render('/reader', {
+    overrides: { reader: source },
+  });
+  await screen.findByText(/Tap \+ to start a new problem/);
   await app.tap('ReaderStart');
   await app.tap('ReaderPick');
   await screen.findByTestId('ReaderCode-sum');
+  await app.tap('ReaderToggle');
   await app.tap('ReaderAdd');
   await app.tap('ReaderMode-fork');
   await app.tap('ReaderPick');
+  await app.tap('ReaderToggle');
   await screen.findByText(/Could not finish/);
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Compute the sum');
-  await app.tap('ReaderAdd');
+  await app.tap('ReaderStatus');
   await app.tap('ReaderRetry');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
   await app.tap('ReaderHistory');
@@ -155,12 +167,13 @@ it('Given overlapping screenshots, When a correction completes first, Then the a
   const app = await isolated.render('/reader', {
     overrides: { reader: source },
   });
-  await screen.findByText(/Tap \+ to start a problem/);
+  await screen.findByText(/Tap \+ to start a new problem/);
   await app.tap('ReaderStart');
   await app.tap('ReaderPick');
   await screen.findByTestId('ReaderCode-limit');
   const add = async () => {
-    await app.tap('ReaderAdd');
+    await app.tap('ReaderSources');
+    await app.tap('ReaderContinue');
     await app.tap('ReaderPick');
   };
   await add();
@@ -178,7 +191,8 @@ it('Given overlapping screenshots, When a correction completes first, Then the a
   await add();
   await screen.findByText('These sources are already included.');
   await app.tap('ReaderCloseHistory');
-  await app.tap('ReaderAdd');
+  await app.tap('ReaderSources');
+  await app.tap('ReaderContinue');
   expect(screen.queryByText('These sources are already included.')).toBeNull();
   await app.tap('ReaderCloseHistory');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
@@ -190,29 +204,39 @@ it('Given a new capture, When cancelled before its first answer, Then a late res
     release = resolve;
   });
   const reader = {
-    restore: async () => ({ url: 'https://fixture.invalid', token: 'fixture', scope: 'test' }),
+    restore: async () => ({
+      url: 'https://fixture.invalid',
+      token: 'fixture',
+      scope: 'test',
+    }),
     saved: async () => undefined,
     save: () => undefined,
     photos: async () => [{ id: 'later', kind: 'image', at: 1, text: 'New task' }],
     infer: async () => {
       await waiting;
-      return { kind: 'problem', question: 'New task', assumptions: [], strategies: ['scan'] };
+      return {
+        kind: 'problem',
+        question: 'New task',
+        assumptions: [],
+        strategies: ['scan'],
+      };
     },
   };
   const app = await isolated.render('/reader', { overrides: { reader } });
-  await screen.findByText(/Tap \+ to start a problem/);
+  await screen.findByText(/Tap \+ to start a new problem/);
   const cancel = async () => {
     await app.tap('ReaderPick');
-    await app.tap('ReaderAdd');
+    await app.tap('ReaderStatus');
     const button = await screen.findByTestId(/^ReaderCancel-/);
     await app.tap(button.getAttribute('data-testid')!);
   };
   await app.tap('ReaderStart');
   await cancel();
-  await screen.findByText(/Tap \+ to start a problem/);
+  await screen.findByText(/Tap \+ to start a new problem/);
   await app.tap('ReaderStart');
   await app.tap('ReaderDemo');
   await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderToggle');
   await app.tap('ReaderAdd');
   await app.tap('ReaderMode-new');
   await cancel();

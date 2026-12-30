@@ -1,3 +1,4 @@
+import { GlassMenu } from './GlassMenu';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -33,27 +34,96 @@ const groups: Setting[][] = [
 ];
 export const initialOrder = ['Settings', 'Code', 'Columns'];
 type Props = {
-  mode: 'defaults' | 'code' | 'columns';
+  mode: 'defaults' | 'code' | 'columns' | 'comments';
+  close: () => void;
+  bottom: number;
+  right: number;
   options: Options;
   counts: string[];
   change: (o: Options) => void;
   order: string[];
   reorder: (o: string[]) => void;
 };
-function Label({ title, active }: { title: string; active?: boolean }) {
-  return <PlacedText style={[styles.label, active && styles.accent]}>{title}</PlacedText>;
+const symbols: Partial<Record<Setting, string>> = {
+  language: '</>',
+  size: 'Aa',
+  indent: '⇥',
+  density: '#',
+  length: '···',
+  imports: '…',
+  columns: 'Ⅱ',
+  split: '↳',
+  map: '▤',
+};
+const names: Partial<Record<Setting, string>> = {
+  language: 'Solution language',
+  size: 'Code font size',
+  indent: 'Indentation width',
+  density: 'Frequency of comments',
+  length: 'Length of each comment',
+  columns: 'Number of columns',
+  map: 'Minimap visibility',
+  split: 'Where to split the code',
+};
+const densitySummaries: Record<string, string> = {
+  Medium: 'Medium · Each major step',
+  Sparse: 'Sparse · Main ideas',
+  Dense: 'Dense · Each operation',
+};
+const descriptions: Partial<Record<Setting, Record<string, string>>> = {
+  density: {
+    Hidden: 'Hide all comments',
+    Sparse: 'Sparse · Only the main idea',
+    Medium: 'Medium · Explain each major step',
+    Dense: 'Dense · Explain individual operations',
+  },
+  length: {
+    Brief: 'Brief · What happens',
+    Full: 'Full · Explain what and why',
+  },
+  split: {
+    Functions: 'Keep functions together',
+    Loops: 'Keep loops together',
+    Flow: 'Continuous flow',
+  },
+  map: {
+    Left: 'Left edge',
+    Right: 'Right edge',
+    Bottom: 'Bottom · Code in columns',
+    Off: 'Hide code overview',
+  },
+  language: {
+    'Python 3': 'Python 3 without type hints',
+    Pseudocode: 'Pseudocode',
+  },
+};
+function valueLabel(key: Setting, value: string) {
+  if (key === 'size') return value + ' pt';
+  if (key === 'indent') return value + ' spaces';
+  if (key === 'columns' && value !== 'Auto') return value + (value === '1' ? ' column' : ' columns');
+  return descriptions[key]?.[value] ?? value;
 }
-export function Settings({ mode, options, counts, change, order, reorder }: Props) {
+const headings = ['Code formatting', 'Layout', 'Indentation & scope', 'Syntax & reading aids', 'Toolbar'];
+export function Settings({ mode, options, counts, change, order, reorder, close, right, bottom }: Props) {
   const personal = mode === 'defaults';
   const [page, setPage] = useState(mode === 'columns' ? 1 : 0);
   const [confirm, setConfirm] = useState(false);
   const [field, setField] = useState<Setting>();
   const strip = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
-  const controls = groups[page];
+  const controls: Setting[] =
+    mode === 'comments'
+      ? ['density', 'length', 'imports']
+      : mode === 'columns'
+        ? ['columns', 'split', 'map']
+        : groups[page];
   function reset() {
     if (page === 4) reorder(initialOrder);
-    else change({ ...options, ...Object.fromEntries(controls.map((k) => [k, defaults[k]])) });
+    else
+      change({
+        ...options,
+        ...Object.fromEntries(controls.map((k) => [k, defaults[k]])),
+      });
     setConfirm(false);
   }
   function move(index: number, to: number) {
@@ -61,133 +131,179 @@ export function Settings({ mode, options, counts, change, order, reorder }: Prop
     result.splice(to, 0, ...result.splice(index, 1));
     reorder(result);
   }
-  return (
-    <View style={[styles.sheet, !personal && styles.menu]} testID="ReadingOptions">
-      {personal && (
-        <View style={styles.row}>
-          <Label title={confirm ? 'Reset this tab?' : 'Defaults for new solutions'} active />
-          {confirm && (
-            <Pressable style={styles.action} onPress={() => setConfirm(false)} accessibilityRole="button">
-              <Label title="Cancel" />
-            </Pressable>
-          )}
+  const choices = field
+    ? settings[field].filter(
+        (value) => personal || field !== 'columns' || value === 'Auto' || counts.includes(value)
+      )
+    : [];
+  const menuHeight = Math.min(280, 16 + 44 * (field ? 1 + choices.length : controls.length));
+  const list = (
+    <ScrollView
+      key={field ?? page}
+      style={styles.scroller}
+      contentContainerStyle={!personal && styles.list}
+      showsVerticalScrollIndicator={false}
+    >
+      {(field ? [field] : controls).map((k, i) => {
+        const title = personal && k === 'language' ? labels[k] : (names[k] ?? labels[k]);
+        const description =
+          personal && k === 'language'
+            ? options[k]
+            : !personal && k === 'density'
+              ? (densitySummaries[options[k]] ?? options[k])
+              : valueLabel(k, options[k]);
+        const inline = personal && !field && description.length <= 13;
+        return (
           <Pressable
-            testID="ReaderReset"
+            key={k}
+            testID={'Option-' + k}
             accessibilityRole="button"
-            onPress={() => (confirm ? reset() : setConfirm(true))}
-            style={styles.action}
+            accessibilityState={{ expanded: field === k }}
+            accessibilityLabel={(field ? 'Back, ' : '') + title + ', ' + description}
+            style={({ pressed }) => [styles.row, personal && styles.roomy, pressed && styles.pressed]}
+            onPress={() => setField(field ? undefined : k)}
           >
-            <Label title={confirm ? 'Confirm' : 'Reset'} />
-          </Pressable>
-        </View>
-      )}
-      <ScrollView key={page} style={styles.scroller} contentContainerStyle={styles.list}>
-        {controls.map((k) => (
-          <View key={k}>
-            <Pressable
-              testID={'Option-' + k}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: field === k }}
-              style={styles.row}
-              onPress={() => setField(field === k ? undefined : k)}
-            >
-              <Label title={labels[k]} />
-              <Label active title={options[k]} />
-              <Icon name="chevron-down" size={14} color="#84e6d1" />
-            </Pressable>
-            {field === k && (
-              <View style={styles.picker}>
-                {settings[k]
-                  .filter(
-                    (value) => personal || k !== 'columns' || value === 'Auto' || counts.includes(value)
-                  )
-                  .map((value) => (
-                    <Pressable
-                      key={value}
-                      testID={'Value-' + k + '-' + value}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: options[k] === value }}
-                      style={[styles.action, options[k] === value && styles.selected]}
-                      onPress={() => {
-                        change({ ...options, [k]: value });
-                        setField(undefined);
-                      }}
-                    >
-                      <Label title={value} />
-                    </Pressable>
-                  ))}
-              </View>
-            )}
-          </View>
-        ))}
-        {page === 4 &&
-          order.map((name, i) => (
-            <View key={name} style={styles.row}>
-              <Label title={name} />
-              {[-1, 1].map((delta) => (
-                <Pressable
-                  key={delta}
-                  style={styles.action}
-                  accessibilityLabel={'Move ' + name + (delta === 1 ? ' down' : ' up')}
-                  accessibilityRole="button"
-                  disabled={!order[i + delta]}
-                  onPress={() => move(i, i + delta)}
-                >
-                  <Icon
-                    name={delta === 1 ? 'chevron-down' : 'chevron-up'}
-                    size={19}
-                    color={order[i + delta] ? '#84e6d1' : '#647084'}
-                  />
-                </Pressable>
-              ))}
+            {!personal && <PlacedText style={styles.symbol}>{symbols[k]}</PlacedText>}
+            <View style={[styles.details, inline && styles.inline, (i > 0 || !!field) && styles.line]}>
+              <PlacedText style={[styles.label, personal && styles.large]}>{title}</PlacedText>
+              <PlacedText style={styles.value}>{description}</PlacedText>
             </View>
-          ))}
-      </ScrollView>
-      {personal && (
-        <View style={styles.tabs}>
-          <Pressable
-            style={styles.action}
-            accessibilityRole="button"
-            accessibilityLabel="Scroll tabs left"
-            onPress={() => strip.current?.scrollTo({ x: Math.max(0, offset.current - 160) })}
-          >
-            <Icon name="chevron-left" size={19} color="#e3eaf6" />
+            <View style={styles.chevron}>
+              {personal && !field && <Icon name="chevron-up" size={14} color="#bbcadc" />}
+              <Icon
+                name={field ? 'chevron-left' : personal ? 'chevron-down' : 'chevron-right'}
+                size={14}
+                color="#bbcadc"
+              />
+            </View>
           </Pressable>
-          <ScrollView
-            ref={strip}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onScroll={(e) => {
-              offset.current = e.nativeEvent.contentOffset.x;
+        );
+      })}
+      {field &&
+        choices.map((value) => (
+          <Pressable
+            key={value}
+            testID={'Value-' + field + '-' + value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: options[field] === value }}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            onPress={() => {
+              change({ ...options, [field]: value });
+              setField(undefined);
             }}
           >
-            {tabs.map((name, i) => (
+            <View style={styles.tick}>
+              {options[field] === value && <Icon name="check" size={16} color="#f2f7ff" />}
+            </View>
+            <PlacedText style={[styles.label, styles.large, styles.pick]}>
+              {valueLabel(field, value)}
+            </PlacedText>
+          </Pressable>
+        ))}
+      {page === 4 &&
+        order.map((name, i) => (
+          <View key={name} style={styles.row}>
+            <PlacedText style={styles.label}>{name}</PlacedText>
+            {[-1, 1].map((delta) => (
               <Pressable
-                key={name}
-                style={[styles.action, page === i && styles.selected]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: page === i }}
-                onPress={() => {
-                  setField(undefined);
-                  setConfirm(false);
-                  setPage(i);
-                }}
+                key={delta}
+                style={styles.action}
+                accessibilityLabel={'Move ' + name + (delta === 1 ? ' down' : ' up')}
+                accessibilityRole="button"
+                disabled={!order[i + delta]}
+                onPress={() => move(i, i + delta)}
               >
-                <Label title={name} />
+                <Icon
+                  name={delta === 1 ? 'chevron-down' : 'chevron-up'}
+                  size={19}
+                  color={order[i + delta] ? '#84e6d1' : '#647084'}
+                />
               </Pressable>
             ))}
-          </ScrollView>
-          <Pressable
-            style={styles.action}
-            accessibilityRole="button"
-            accessibilityLabel="Scroll tabs right"
-            onPress={() => strip.current?.scrollTo({ x: offset.current + 160 })}
-          >
-            <Icon name="chevron-right" size={19} color="#e3eaf6" />
-          </Pressable>
+          </View>
+        ))}
+    </ScrollView>
+  );
+  if (!personal)
+    return (
+      <GlassMenu right={right} bottom={bottom} height={menuHeight} close={close}>
+        <View style={styles.fill} testID="ReadingOptions">
+          {list}
         </View>
-      )}
+      </GlassMenu>
+    );
+  return (
+    <View style={styles.sheet} testID="ReadingOptions">
+      <View style={styles.handle} />
+      <View style={styles.header}>
+        <PlacedText style={styles.accent}>
+          {confirm ? 'Reset this tab?' : headings[page].toUpperCase()}
+        </PlacedText>
+        {confirm && (
+          <Pressable style={styles.action} accessibilityRole="button" onPress={() => setConfirm(false)}>
+            <PlacedText style={styles.label}>Cancel</PlacedText>
+          </Pressable>
+        )}
+        <Pressable
+          testID="ReaderReset"
+          accessibilityRole="button"
+          style={styles.action}
+          onPress={() => {
+            if (confirm) {
+              reset();
+              setField(undefined);
+            } else setConfirm(true);
+          }}
+        >
+          <PlacedText style={styles.reset}>{confirm ? 'Confirm' : 'Reset'}</PlacedText>
+        </Pressable>
+      </View>
+      <View style={styles.card}>{list}</View>
+      <View style={styles.tabs}>
+        <Pressable
+          style={styles.action}
+          accessibilityRole="button"
+          accessibilityLabel="Scroll tabs left"
+          onPress={() => strip.current?.scrollTo({ x: Math.max(0, offset.current - 160) })}
+        >
+          <Icon name="chevron-left" size={19} color="#e3eaf6" />
+        </Pressable>
+        <ScrollView
+          ref={strip}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            offset.current = e.nativeEvent.contentOffset.x;
+          }}
+        >
+          {tabs.map((name, i) => (
+            <Pressable
+              key={name}
+              style={styles.tab}
+              accessibilityState={{ selected: page === i }}
+              accessibilityRole="tab"
+              onPress={() => {
+                setField(undefined);
+                setConfirm(false);
+                setPage(i);
+              }}
+            >
+              <View style={[styles.pill, page === i && styles.selected]}>
+                <PlacedText style={[styles.label, page === i && styles.selectedLabel]}>{name}</PlacedText>
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <Pressable
+          style={styles.action}
+          accessibilityRole="button"
+          accessibilityLabel="Scroll tabs right"
+          onPress={() => strip.current?.scrollTo({ x: offset.current + 160 })}
+        >
+          <Icon name="chevron-right" size={19} color="#e3eaf6" />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -197,38 +313,87 @@ const styles = StyleSheet.create({
     right: 0,
     width: '50%',
     bottom: 0,
-    top: 0,
+    top: 4,
     borderTopLeftRadius: 24,
-    backgroundColor: '#192334f7',
-    padding: 10,
-    paddingBottom: 21,
-    borderColor: '#455669',
-    borderWidth: 1,
+    backgroundColor: '#10151efc',
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+    borderColor: '#232935',
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  menu: { right: 9, bottom: 12, width: '42%', top: 12, borderRadius: 24, paddingBottom: 6 },
-  row: {
-    minHeight: 45,
-    paddingHorizontal: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: '#455669',
+  handle: {
+    alignSelf: 'center',
+    height: 4,
+    width: 42,
+    borderRadius: 2,
+    backgroundColor: '#556070',
+    marginTop: 4,
   },
-  label: { color: '#edf3fe', fontSize: 14, flexShrink: 1 },
-  accent: { color: '#84e6d1', fontWeight: '600' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
+  accent: { flex: 1, color: '#84e6d1', fontSize: 13, fontWeight: '500' },
+  reset: { fontSize: 15, color: '#84e6d1' },
+  card: {
+    flex: 1,
+    overflow: 'hidden',
+    borderRadius: 16,
+    backgroundColor: '#202836',
+    marginBottom: 26,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  pressed: { backgroundColor: '#ffffff14' },
+  roomy: { minHeight: 48, paddingLeft: 14 },
+  fill: { flex: 1 },
   scroller: { flex: 1 },
-  list: { paddingBottom: 76 },
+  list: { paddingVertical: 7 },
+  label: { fontSize: 14, color: '#f2f7ff', fontWeight: '500', flexShrink: 1 },
+  value: { fontSize: 13, color: '#c4cedc', flexShrink: 1 },
+  large: { fontSize: 15 },
+  details: {
+    flex: 1,
+    minHeight: 44,
+    paddingVertical: 3,
+    gap: 1,
+    justifyContent: 'center',
+  },
+  inline: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
+  chevron: {
+    width: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: -6,
+  },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#ffffff20' },
+  symbol: { width: 46, textAlign: 'center', fontSize: 15, color: '#f2f7ff' },
+  tick: { width: 46, alignItems: 'center' },
+  pick: { flex: 1, paddingRight: 14, paddingVertical: 3 },
   action: {
     minHeight: 44,
     minWidth: 44,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
   },
-  picker: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#111a29', borderRadius: 18 },
-  selected: { backgroundColor: '#26645f' },
-  tabs: { flexDirection: 'row', alignItems: 'center', paddingRight: 102 },
+  selected: { backgroundColor: '#84e6d1' },
+  selectedLabel: { color: '#11151f' },
+  tab: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 3 },
+  pill: {
+    borderRadius: 22,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    backgroundColor: '#283141',
+  },
+  tabs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 52,
+    paddingTop: 5,
+    minHeight: 54,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: '#455669',
+  },
 });

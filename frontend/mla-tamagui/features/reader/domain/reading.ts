@@ -31,7 +31,7 @@ export const defaults: Options = {
   imports: 'Hidden',
   columns: 'Auto',
   split: 'Functions',
-  map: 'Right',
+  map: 'Bottom',
   side: 'Right',
   theme: 'Dark',
   guides: 'On',
@@ -189,6 +189,15 @@ export function layout(
     );
     const wrapped = wrap(rows, chars, options.smart === 'On');
     const pages = paginate(wrapped, capacity, options.split);
+    if (n === 2 && pages.length === 1 && wrapped.length > capacity * 0.78) {
+      // A near-full page can become a spread without splitting a function.
+      const middle = wrapped.length / 2;
+      const boundaries = wrapped
+        .map((row, i) => (row.first ? i : 0))
+        .filter((i) => Math.abs(i - middle) <= middle * 0.4);
+      const at = boundaries.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0];
+      if (at) pages.push(pages[0].splice(at));
+    }
     const visible = pages.slice(0, n).flat().length;
     const score =
       (visible === wrapped.length ? 10000 : visible) -

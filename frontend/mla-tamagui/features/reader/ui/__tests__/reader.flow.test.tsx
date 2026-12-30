@@ -62,8 +62,17 @@ it('Given two follow-ups, When reading out of order, Then alternatives share rea
   await app.tap('ReaderStart');
   await screen.findByTestId('ReaderCode-find');
   async function send(id: string) {
-    await app.tap('ReaderAdd');
-    await app.tap(id);
+    if (id === 'ReaderBranch') {
+      await app.tap('ReaderToggle');
+      await app.tap('ReaderAdd');
+      await app.tap('ReaderMode-fork');
+      await app.tap(id);
+      await app.tap('ReaderToggle');
+    } else {
+      await app.tap('ReaderSources');
+      await app.tap('ReaderContinue');
+      await app.tap(id);
+    }
   }
   await send('ReaderCount');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
@@ -92,12 +101,23 @@ it('Given a complete solution, When adjusting the rendering, Then language, mini
   const app = await isolated.render('/reader');
   await app.tap('ReaderStart');
   await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderComments');
+  expect(screen.queryByTestId('Option-language')).toBeNull();
+  await app.tap('Option-density');
+  expect(screen.queryByTestId('Option-length')).toBeNull();
+  await app.tap('Value-density-Dense');
+  expect(screen.getByTestId('Option-density').textContent).toContain('Dense');
+  await app.tap('ReaderCloseHistory');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderAdd');
+  expect(screen.queryByTestId('ReaderDemo')).toBeNull();
+  expect(screen.getByTestId('ReaderMode-new').textContent).toContain('New problem');
+  await app.tap('ReaderCloseHistory');
   await app.tap('ReaderOptionsCode');
   await app.tap('Option-language');
   await app.tap('Value-language-Pseudocode');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('END ALGORITHM');
   await app.tap('ReaderCloseHistory');
-  await app.tap('ReaderToggle');
   await app.tap('ReaderOptionsColumns');
   await app.tap('Option-map');
   await app.tap('Value-map-Off');

@@ -16,16 +16,17 @@ export function Capture({
   close,
   reset,
   chat,
+  mode,
 }: {
   session: Session;
   close: () => void;
   reset: () => void;
   chat?: () => void;
+  mode: 'new' | 'fork' | 'continue';
 }) {
   const [host, setHost] = useState('');
   const [code, setCode] = useState('');
   const [question, setQuestion] = useState('');
-  const [mode, setMode] = useState<'new' | 'fork' | 'continue'>(s.answer ? 'continue' : 'new');
   const [pairing, setPairing] = useState(false);
   const start = () => {
     if (mode === 'new') reset();
@@ -36,7 +37,7 @@ export function Capture({
       testID="ReaderCapture"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-      style={styles.pane}
+      style={styles.form}
       contentContainerStyle={styles.content}
     >
       {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
@@ -83,7 +84,7 @@ export function Capture({
             press={() => {
               void s.pair(host, code).then((ok) => {
                 if (ok) {
-                  setMode('new');
+                  if (s.answer) close();
                   setPairing(false);
                 }
               });
@@ -94,24 +95,6 @@ export function Capture({
         <>
           {s.paired && (
             <>
-              {s.answer && (
-                <View style={styles.modes}>
-                  {(['continue', 'fork', 'new'] as const).map((m, i) => (
-                    <Pressable
-                      testID={'ReaderMode-' + m}
-                      key={m}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: m === mode }}
-                      style={[styles.item, m === mode && styles.chosen]}
-                      onPress={() => setMode(m)}
-                    >
-                      <PlacedText style={styles.text}>
-                        {['Add context', 'New question', 'New problem'][i]}
-                      </PlacedText>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
               <Item
                 id="ReaderPick"
                 label="Choose screenshots"
@@ -136,7 +119,7 @@ export function Capture({
                   }
                 }}
               />
-              {chat && s.answer?.code && (
+              {mode === 'continue' && chat && s.answer?.code && (
                 <Item
                   label="Discuss this answer in chat"
                   press={() => {
@@ -148,32 +131,37 @@ export function Capture({
               )}
             </>
           )}
-          {s.answer?.sources[0]?.kind === 'example' && s.answer.code && (
+          {mode !== 'new' && s.answer?.sources[0]?.kind === 'example' && s.answer.code && (
             <>
-              <Item
-                id="ReaderCount"
-                label="How many shortest chains are there?"
-                press={() => {
-                  s.example(false, false);
-                  close();
-                }}
-              />
-              <Item
-                id="ReaderOne"
-                label="Show one example"
-                press={() => {
-                  s.example(true, false);
-                  close();
-                }}
-              />
-              <Item
-                id="ReaderBranch"
-                label="New question · branch from here"
-                press={() => {
-                  s.example(false, true);
-                  close();
-                }}
-              />
+              {mode === 'continue' ? (
+                <>
+                  <Item
+                    id="ReaderCount"
+                    label="How many shortest chains are there?"
+                    press={() => {
+                      s.example(false, false);
+                      close();
+                    }}
+                  />
+                  <Item
+                    id="ReaderOne"
+                    label="Show one example"
+                    press={() => {
+                      s.example(true, false);
+                      close();
+                    }}
+                  />
+                </>
+              ) : (
+                <Item
+                  id="ReaderBranch"
+                  label="Ask how many shortest chains exist"
+                  press={() => {
+                    s.example(false, true);
+                    close();
+                  }}
+                />
+              )}
             </>
           )}
           <Item
@@ -181,23 +169,26 @@ export function Capture({
             label={s.paired ? 'Pair another RCA device' : 'Pair with RCA'}
             press={() => setPairing(true)}
           />
-          <Item
-            id="ReaderDemo"
-            label="New problem · Word Ladder II demo"
-            press={() => {
-              reset();
-              s.sample();
-              close();
-            }}
-          />
+          {mode === 'new' && (
+            <Item
+              id="ReaderDemo"
+              label="Try Word Ladder II demo"
+              press={() => {
+                reset();
+                s.sample();
+                close();
+              }}
+            />
+          )}
         </>
       )}
     </ScrollView>
   );
 }
-export function Sources({ session }: { session: Session }) {
+export function Sources({ session, add }: { session: Session; add: () => void }) {
   return (
-    <ScrollView style={styles.pane} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.pane} contentContainerStyle={[styles.content, { paddingBottom: 86 }]}>
+      <Item id="ReaderContinue" label="Add context" press={add} />
       {!!session.answer?.attempt && (
         <View>
           <PlacedText style={styles.warning}>Captured attempt</PlacedText>
@@ -223,28 +214,25 @@ export function Sources({ session }: { session: Session }) {
   );
 }
 const styles = StyleSheet.create({
-  pane: { width: '50%', position: 'absolute', right: 0, top: 0, bottom: 0, backgroundColor: '#101826fa' },
-  content: { padding: 12, paddingBottom: 92, gap: 6 },
+  pane: {
+    width: '50%',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: '#101826fa',
+  },
+  form: { flex: 1 },
+  content: { padding: 10, gap: 4 },
   item: {
     borderRadius: 13,
     minHeight: 44,
-    backgroundColor: '#243245',
+    backgroundColor: '#ffffff0d',
     justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
   text: { color: '#eef3fa', fontSize: 14 },
   warning: { color: '#ffd390' },
-  field: {
-    color: '#fff',
-    backgroundColor: '#192234',
-    minHeight: 46,
-    borderRadius: 12,
-    padding: 11,
-    marginVertical: 5,
-    fontSize: 15,
-  },
-  chosen: { backgroundColor: '#26645f' },
-  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   image: { height: 280, width: '100%' },
 });
