@@ -1,3 +1,4 @@
+import { readerDiscussion } from '@lib/app-platform';
 import { WorkspaceTabsScreen } from './workspaceTabs/WorkspaceTabsScreen';
 import { AvailabilityNotice } from './AvailabilityNotice';
 import { T3HostWorkspaces } from './T3HostWorkspaces';
@@ -37,6 +38,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
   const { workspaceTabs } = useCodingAgentPorts();
   const hostOpen = host === '1' && !threadId;
   const state = useT3Mobile(api, hostOpen, threadId, checkoutId);
+  const discussion = readerDiscussion.usePending();
   const pageElement = usePageContextStore((state) => state.element);
   const focused = useRouteFocus();
   const resolvedCheckout = useThreadCheckout(api, state.pair, threadId, checkoutId, focused && state.connected);
@@ -173,6 +175,9 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
               />
             )}
           </ChatScroll>
+          {discussion && (
+            <Chip testID="ReaderContext" label="Reader answer  ✕" size="sm" onPress={() => readerDiscussion.set()} />
+          )}
           {pageElement && (
             <Chip
               testID="ComposerPageContext"

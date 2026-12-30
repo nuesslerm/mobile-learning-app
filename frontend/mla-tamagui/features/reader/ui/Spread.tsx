@@ -1,0 +1,356 @@
+import { PlacedText } from '@lib/skin/ui';
+import { useRef, useState } from 'react';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
+import type { Options, Row, layout } from '../domain/reading';
+
+type Anchor = { step: string; line: number };
+type Props = {
+  plan: ReturnType<typeof layout>;
+  options: Options;
+  left: number;
+  split: boolean;
+  font: number;
+  width: number;
+  height: number;
+  bottom: number;
+  opacity: Animated.Value;
+  brighten: () => void;
+  show: (fold: Row['fold']) => void;
+  remember: (p: Anchor) => void;
+  anchor?: Anchor;
+};
+const colors = {
+  Dark: ['#151d2b', '#e3eaf6', '#84e6d1', '#d3a7f8', '#243f49', '#86c9ff', '#ffd595'],
+  OLED: ['#000', '#fff', '#94f3dc', '#ddaaff', '#193e48', '#96caff', '#ffd595'],
+  Light: ['#f7fafc', '#152331', '#006455', '#702ca1', '#d4efeb', '#1257a2', '#994000'],
+};
+const parts =
+  /(\b(?:def|for|in|while|not|return|if|yield|else|elif|and|or|class|break|continue|from|import|[A-Z_]{2,})\b|\b\d+\b|\b\w+(?=\()|[()[\]{}])/g;
+function Line({
+  row,
+  options: o,
+  font,
+  height,
+  show,
+}: {
+  row: Row;
+  options: Options;
+  font: number;
+  height: number;
+  show: Props['show'];
+}) {
+  const palette = colors[o.theme as keyof typeof colors] ?? colors.Dark;
+  const text = row.text;
+  const indent = text.length - text.trimStart().length;
+  const comment = row.comment;
+  const style = {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: font,
+    lineHeight: height,
+    color: palette[comment ? 2 : 1],
+  };
+  const number = o.numbers === 'On' ? String(row.line).padStart(3) + ' ' : '';
+  if (row.fold)
+    return (
+      <Pressable
+        onPress={() => show(row.fold)}
+        accessibilityLabel={row.fold === 'imports' ? 'Show imports' : 'Show full code'}
+        accessibilityRole="button"
+        style={{ height, justifyContent: 'center' }}
+        hitSlop={{ top: 12, bottom: 12 }}
+      >
+        <PlacedText allowFontScaling={false} style={[style, { color: palette[2] }]}>
+          {text}
+        </PlacedText>
+      </Pressable>
+    );
+  return (
+    <View
+      style={{
+        height,
+        paddingLeft: 4,
+        backgroundColor: row.emphasis ? palette[4] : indent && o.scope === 'On' ? '#809abb0a' : palette[0],
+        borderLeftWidth: 2,
+        borderLeftColor: row.emphasis ? palette[2] : 'transparent',
+      }}
+    >
+      {o.guides === 'On' &&
+        Array.from({ length: Math.min(16, Math.floor(indent / Number(o.indent))) }, (_, i) => (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              height,
+              width: 1,
+              backgroundColor: '#8298b632',
+              left: 4 + font * 0.602 * (number.length + i * Number(o.indent)),
+            }}
+          />
+        ))}
+      <PlacedText
+        numberOfLines={1}
+        allowFontScaling={false}
+        style={[style, text.trimStart().startsWith('END ') && styles.muted]}
+      >
+        {number}
+        {comment
+          ? text
+          : text.split(parts).map((token, i) => {
+              if (i % 2 === 0) return token;
+              const bracket = /^[()[\]{}]$/.test(token);
+              const shade = bracket
+                ? o.brackets === 'On'
+                  ? 6
+                  : 1
+                : o.colors === 'Off'
+                  ? 1
+                  : /^\d/.test(token)
+                    ? 6
+                    : /^[a-z_]/.test(token) &&
+                        /^\w+$/.test(token) &&
+                        ![
+                          'def',
+                          'for',
+                          'in',
+                          'while',
+                          'not',
+                          'return',
+                          'if',
+                          'yield',
+                          'else',
+                          'elif',
+                          'and',
+                          'or',
+                          'class',
+                          'break',
+                          'continue',
+                          'from',
+                          'import',
+                        ].includes(token)
+                      ? 5
+                      : 3;
+              return (
+                <PlacedText allowFontScaling={false} key={i} style={[style, { color: palette[shade] }]}>
+                  {token}
+                </PlacedText>
+              );
+            })}
+      </PlacedText>
+    </View>
+  );
+}
+function Sheet({ rows, settings: s }: { rows: Row[]; settings: Props }) {
+  const groups: { id: string; rows: Row[] }[] = [];
+  for (const r of rows) {
+    if (groups.at(-1)?.id !== r.step) groups.push({ id: r.step, rows: [] });
+    groups[groups.length - 1].rows.push(r);
+  }
+  return (
+    <View style={{ paddingLeft: s.left, paddingTop: 6 }}>
+      {groups.map((g) => (
+        <View key={g.id} testID={g.rows.some((r) => !r.fold) ? 'ReaderCode-' + g.id : undefined}>
+          {g.rows.map((r, i) => (
+            <Line
+              key={i}
+              row={r}
+              options={s.options}
+              font={s.font}
+              height={s.plan.lineHeight}
+              show={s.show}
+            />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+export function Spread(s: Props) {
+  const { options: o, plan, split, width, height, opacity, brighten, anchor } = s;
+  const { pages, lineHeight, wrapped, capacity } = plan;
+  const count = split ? 1 : plan.n;
+  const vertical = count === 1;
+  const wide = (width - (count === 3 ? s.left : 0)) / count;
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [tracking, track] = useState(false);
+  const [position, setPosition] = useState(0);
+  const total = vertical ? wrapped.length : pages.length;
+  const shown = vertical ? capacity : count;
+  const limit = Math.max(0, total - shown);
+  const range = vertical ? Math.max(0, total * lineHeight + 12 - height) : wide * limit;
+  const at = range ? Math.min(limit, Math.max(0, (position / range) * limit)) : 0;
+  function move(unit: number, animate = false) {
+    const offset = limit ? range * Math.min(1, Math.max(0, unit / limit)) : 0;
+    scroll.current?.scrollTo({ x: vertical ? 0 : offset, y: vertical ? offset : 0, animated: animate });
+    setPosition(offset);
+  }
+  const restored = useRef(false);
+  function restore() {
+    if (restored.current || !wrapped.length) return;
+    restored.current = true;
+    if (!anchor) return;
+    const candidates = wrapped.filter((r) => r.step === anchor.step);
+    const row =
+      candidates.find((r) => r.line >= anchor.line) ??
+      candidates[0] ??
+      wrapped.find((r) => r.line >= anchor.line) ??
+      wrapped[0];
+    move(vertical ? wrapped.indexOf(row) : pages.findIndex((p) => p.includes(row)));
+  }
+  const horizontal = o.map === 'Bottom' || (split && o.map === 'Right');
+  const length = Math.min(153, width * 0.46);
+  const edge = horizontal
+    ? { bottom: s.bottom, right: split ? 8 : s.left + 54, width: length, height: 44 }
+    : {
+        bottom: s.bottom,
+        ...(o.map === 'Left' ? { left: s.left } : { right: split ? 8 : s.left + 54 }),
+        width: 44,
+        height: length,
+      };
+  function seek(e: GestureResponderEvent) {
+    const ratio = (horizontal ? e.nativeEvent.locationX : e.nativeEvent.locationY) / length;
+    const next = Math.max(0, Math.min(total - 1, Math.floor(ratio * total)));
+    if (next < at || next >= at + shown || tracking) move(next - Math.floor(shown / 2));
+  }
+  const palette = colors[o.theme as keyof typeof colors] ?? colors.Dark;
+  const viewport = 100 * Math.min(1, shown / Math.max(1, total));
+  const percent = (100 * at) / Math.max(1, total);
+  const bars =
+    vertical && !horizontal
+      ? [wrapped]
+      : vertical
+        ? Array.from({ length: Math.ceil(wrapped.length / capacity) }, (_, i) =>
+            wrapped.slice(i * capacity, (i + 1) * capacity)
+          )
+        : pages;
+  const label = vertical ? wrapped[Math.floor(at)]?.step : pages[Math.round(at)]?.[0]?.step;
+  return (
+    <View style={{ width, height, backgroundColor: palette[0] }}>
+      <ScrollView
+        ref={scroll}
+        testID="ReaderCode"
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        horizontal={!vertical}
+        snapToInterval={vertical ? undefined : wide}
+        decelerationRate="fast"
+        disableIntervalMomentum={!vertical}
+        onContentSizeChange={restore}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const offset = vertical ? e.nativeEvent.contentOffset.y : e.nativeEvent.contentOffset.x;
+          setPosition(offset);
+          const row = vertical
+            ? wrapped[Math.min(wrapped.length - 1, Math.max(0, Math.ceil(offset / lineHeight)))]
+            : pages[Math.round(offset / wide)]?.[0];
+          if (row) s.remember({ line: row.line, step: row.step });
+        }}
+        contentContainerStyle={
+          vertical
+            ? { paddingBottom: 76 }
+            : { paddingRight: s.left + 50, paddingLeft: count === 3 ? s.left : 0 }
+        }
+      >
+        {vertical ? (
+          <Sheet rows={wrapped} settings={s} />
+        ) : (
+          pages.map((page, i) => (
+            <View key={i} style={{ width: wide }}>
+              <Sheet rows={page} settings={i === 0 && count !== 3 ? s : { ...s, left: 6 }} />
+            </View>
+          ))
+        )}
+      </ScrollView>
+      {position > lineHeight && o.sticky === 'On' && label && (
+        <View pointerEvents="none" style={[styles.caption, { left: s.left }]}>
+          <PlacedText style={styles.captionText}>{label}</PlacedText>
+        </View>
+      )}
+      {o.map !== 'Off' && total > 0 && (
+        <Animated.View
+          testID="ReaderMap"
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Code minimap"
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => {
+            brighten();
+            move(Math.round(at) + (e.nativeEvent.actionName === 'increment' ? 1 : -1));
+          }}
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={(e) => {
+            track(true);
+            brighten();
+            seek(e);
+          }}
+          onResponderMove={seek}
+          onResponderRelease={() => {
+            track(false);
+            brighten();
+          }}
+          onResponderTerminate={() => track(false)}
+          style={[
+            styles.map,
+            edge,
+            { opacity: tracking ? 1 : opacity, transform: [{ scale: tracking ? 1.06 : 1 }] },
+          ]}
+        >
+          <View pointerEvents="none" style={[styles.fill, { flexDirection: horizontal ? 'row' : 'column' }]}>
+            {bars.map((bar, i) => (
+              <View key={i} style={{ flex: 1, padding: 3, overflow: 'hidden' }}>
+                {bar
+                  .filter((_, j) => j % Math.ceil(bar.length / 100) === 0)
+                  .map((r, j) => (
+                    <View
+                      key={j}
+                      style={{
+                        flex: 1,
+                        marginBottom: 0.35,
+                        width: (Math.min(98, Math.max(5, r.text.length * 2)) + '%') as `${number}%`,
+                        backgroundColor: r.emphasis ? '#9cfbea' : '#879bb4',
+                      }}
+                    />
+                  ))}
+              </View>
+            ))}
+            <View
+              style={[
+                styles.lens,
+                horizontal
+                  ? { left: `${percent}%`, width: `${viewport}%`, top: 0, bottom: 0 }
+                  : { top: `${percent}%`, height: `${viewport}%`, left: 0, right: 0 },
+              ]}
+            />
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  muted: { opacity: 0.75 },
+  map: { position: 'absolute', overflow: 'hidden', borderRadius: 9, backgroundColor: '#172338e3' },
+  fill: { flex: 1 },
+  lens: {
+    position: 'absolute',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#92ece0',
+    backgroundColor: '#69d8c922',
+  },
+  caption: {
+    position: 'absolute',
+    top: 0,
+    backgroundColor: '#213345ed',
+    paddingHorizontal: 6,
+    borderRadius: 6,
+  },
+  captionText: { color: '#95ead5', fontSize: 10 },
+});

@@ -17,6 +17,7 @@
   },
   "peerDependencies": {
     "expo-router": "~58.0.32",
+    "lucide-react-native": "^1.17.0",
     "react": "catalog:",
     "react-native": "catalog:",
     "react-native-reanimated": "4.7.1",

@@ -1,5 +1,8 @@
 export type CodeSection = {
   step: string;
+  note?: string;
+  pseudo?: readonly string[];
+  pseudoHighlights?: readonly number[];
   lines: readonly string[];
   highlighted: readonly number[];
 };

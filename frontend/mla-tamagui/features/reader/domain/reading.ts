@@ -1,0 +1,201 @@
+import type { CodeSection } from './answer';
+export const settings = {
+  language: ['Python 3', 'Pseudocode'],
+  size: ['10', '11', '12', '13', '14', '16', '18'],
+  indent: ['2', '4'],
+  density: ['Hidden', 'Sparse', 'Medium', 'Dense'],
+  length: ['Brief', 'Full'],
+  imports: ['Hidden', 'Shown'],
+  columns: ['Auto', '1', '2', '3'],
+  split: ['Functions', 'Loops', 'Flow'],
+  map: ['Right', 'Left', 'Bottom', 'Off'],
+  side: ['Right', 'Left'],
+  theme: ['Dark', 'OLED', 'Light'],
+  guides: ['On', 'Off'],
+  scope: ['On', 'Off'],
+  brackets: ['On', 'Off'],
+  colors: ['On', 'Off'],
+  numbers: ['Off', 'On'],
+  compact: ['On', 'Off'],
+  sticky: ['On', 'Off'],
+  smart: ['On', 'Off'],
+} as const;
+export type Setting = keyof typeof settings;
+export type Options = { [K in Setting]: string };
+export const defaults: Options = {
+  language: 'Python 3',
+  size: '11',
+  indent: '2',
+  density: 'Medium',
+  length: 'Brief',
+  imports: 'Hidden',
+  columns: 'Auto',
+  split: 'Functions',
+  map: 'Right',
+  side: 'Right',
+  theme: 'Dark',
+  guides: 'On',
+  scope: 'On',
+  brackets: 'On',
+  colors: 'On',
+  numbers: 'Off',
+  compact: 'On',
+  sticky: 'On',
+  smart: 'On',
+};
+export type Row = {
+  text: string;
+  step: string;
+  line: number;
+  comment?: boolean;
+  emphasis: boolean;
+  fold?: 'imports' | 'context';
+  first: boolean;
+};
+export function rowsFor(code: readonly CodeSection[], options: Options, focus?: readonly string[]) {
+  const rows: Row[] = [];
+  let line = 0;
+  for (const section of code) {
+    const pseudo = options.language === 'Pseudocode' && section.pseudo;
+    const lines = pseudo || section.lines;
+    const marks = pseudo ? (section.pseudoHighlights ?? []) : section.highlighted;
+    const hidden = focus && !focus.includes(section.step);
+    let first = true;
+    function add(text: string, i: number, fold?: Row['fold']) {
+      rows.push({
+        step: section.step,
+        line,
+        text,
+        first,
+        comment: /^\s*(#|\/\/)/.test(text),
+        emphasis: marks.includes(i),
+        fold,
+      });
+      first = false;
+    }
+    let commented = false;
+    let added = false;
+    lines.forEach((source, i) => {
+      line++;
+      const indent = source.length - source.trimStart().length;
+      const text = source.trimStart();
+      const prefix = ' '.repeat(Math.round(indent / 2) * Number(options.indent));
+      if (/^(import |from \S+ import )/.test(text)) {
+        if (options.imports === 'Hidden') {
+          if (rows.at(-1)?.fold !== 'imports') add('…  imports', -1, 'imports');
+          return;
+        }
+      } else if (hidden) {
+        if (rows.at(-1)?.fold !== 'context') add('…  surrounding code', -1, 'context');
+        return;
+      }
+      if (!text && options.compact === 'On') return;
+      if (/^(#|\/\/)/.test(text)) {
+        if (options.density === 'Hidden' || (commented && options.density === 'Sparse')) return;
+        commented = true;
+        const brief = text.split(/(?<=[.!?]) | — /)[0];
+        add(
+          prefix +
+            (options.length === 'Brief' ? brief : text) +
+            (section.note && options.length === 'Full' && options.density !== 'Dense' && !added
+              ? ' ' + section.note
+              : ''),
+          i
+        );
+        if (options.density !== 'Dense') added = true;
+        return;
+      }
+      if (
+        (options.density === 'Dense' ||
+          ((pseudo || !lines.some((l) => l.trimStart().startsWith('#'))) && options.density !== 'Hidden')) &&
+        (marks.includes(i) || (i === 0 && !marks.length)) &&
+        section.note &&
+        !added
+      ) {
+        add(
+          prefix +
+            (pseudo ? '// ' : '# ') +
+            (options.length === 'Brief' ? section.note.split('. ')[0] : section.note),
+          i
+        );
+        added = true;
+      }
+      add(prefix + text, i);
+    });
+  }
+  return rows;
+}
+export function wrap(rows: Row[], width: number, smart: boolean) {
+  const result: Row[] = [];
+  for (const row of rows) {
+    let rest = row.text;
+    const indent = ' '.repeat(Math.min(Math.floor(width / 3), rest.length - rest.trimStart().length + 2));
+    let first = row.first;
+    while (rest.length > width && width > 6) {
+      const part = rest.slice(0, width);
+      const mark = smart ? Math.max(...[' ', ',', '(', '+', '['].map((c) => part.lastIndexOf(c) + 1)) : 0;
+      const cut = mark > width / 2 ? mark : width;
+      result.push({ ...row, first, text: part.slice(0, cut) });
+      first = false;
+      rest = indent + rest.slice(cut);
+    }
+    result.push({ ...row, first, text: rest });
+  }
+  return result;
+}
+export function paginate(rows: Row[], height: number, split: string) {
+  const pages: Row[][] = [];
+  let from = 0;
+  while (from < rows.length) {
+    let end = Math.min(rows.length, from + height);
+    if (end < rows.length && split !== 'Flow') {
+      const min = from + Math.floor(height * 0.43);
+      for (let i = end; i > min; i--) {
+        if (
+          rows[i].first ||
+          (split === 'Loops' && /^(for |while |WHILE |FOR )/.test(rows[i].text.trimStart()))
+        ) {
+          end = i;
+          break;
+        }
+      }
+      if (end > from + 1 && /[:(]$/.test(rows[end - 1].text.trimEnd())) end--;
+    }
+    pages.push(rows.slice(from, end));
+    from = end;
+  }
+  return pages;
+}
+export function layout(
+  rows: Row[],
+  options: Options,
+  width: number,
+  height: number,
+  font: number,
+  left: number
+) {
+  const lineHeight = Math.ceil(font * 1.2);
+  const capacity = Math.max(3, Math.floor((height - 12) / lineHeight));
+  function choice(n: number) {
+    const inset = n === 3 ? Math.ceil(left / 3) : left;
+    const chars = Math.max(
+      9,
+      Math.floor((width / n - inset - 16) / (font * 0.61)) - (options.numbers === 'On' ? 5 : 0)
+    );
+    const wrapped = wrap(rows, chars, options.smart === 'On');
+    const pages = paginate(wrapped, capacity, options.split);
+    const visible = pages.slice(0, n).flat().length;
+    const score =
+      (visible === wrapped.length ? 10000 : visible) -
+      (wrapped.length - rows.length) * 1.8 +
+      (n === 2 ? 1 : 0);
+    return { n, pages, wrapped, score, chars };
+  }
+  const available = [choice(1), choice(2), choice(3)].filter(
+    (c) => c.n === 1 || (c.chars >= 21 && rows.length > capacity * (c.n - 1) * 0.78 && c.pages.length >= c.n)
+  );
+  const best =
+    available.find((c) => String(c.n) === options.columns) ??
+    available.reduce((a, b) => (a.score >= b.score ? a : b));
+  return { ...best, lineHeight, capacity, available: available.map((c) => String(c.n)) };
+}

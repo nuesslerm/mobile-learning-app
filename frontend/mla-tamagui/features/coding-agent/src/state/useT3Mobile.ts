@@ -1,3 +1,4 @@
+import { readerDiscussion } from '@lib/app-platform';
 import { withPageContext } from '../domain/workspaceTabs/pageContext';
 import { pageContext } from './pageContextStore';
 import type { CheckoutRow } from '../domain/workspaceCatalog';
@@ -146,7 +147,13 @@ export function useT3Mobile(api: T3MobilePort, hostOpen: boolean, threadId?: str
           setModelPickerOpen(true);
         }
       } else {
-        await session.send(pending.current.id, withPageContext(text, pageContext.get()));
+        const reader = readerDiscussion.get();
+        const prompt = reader ? reader.text + '\n\nFollow-up\n' + text : text;
+        await session.send(pending.current.id, withPageContext(prompt, pageContext.get()));
+        if (reader && pair && threadId) {
+          readerDiscussion.sent(reader, pending.current.id, text, threadId, pair.endpoint);
+          conversation.deliverReplies();
+        }
         pageContext.clear();
       }
       if (conversation.snapshot().conversation !== session) return;

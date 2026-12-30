@@ -59,6 +59,8 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
       plugins: [
         readerOnly ? ['expo-router', { root: './reader-app' }] : 'expo-router',
         'expo-font',
+        'expo-secure-store',
+        ['expo-image-picker', { photosPermission: 'Select a problem screenshot to share with your paired RCA server.' }],
         ['expo-camera', { cameraPermission: 'Allow Orca to use the camera for QR code scanning.', recordAudioAndroid: false }],
         // Without it a dev or EAS build has no NSMicrophoneUsageDescription: iOS closes the app the first time the
         // voice editor records. Expo Go supplies its own string, which is why nothing failed there.

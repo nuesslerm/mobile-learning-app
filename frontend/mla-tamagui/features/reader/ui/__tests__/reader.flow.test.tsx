@@ -14,22 +14,22 @@ const isolated = createFlowApp({
   includeRootLayout: true,
 });
 
-it.each([['MLA', full], ['reader only', isolated]] as const)(
-  'Given %s, When opening /reader, Then the learner starts a blank problem',
-  async (_, app) => {
-    const session = await app.render('/reader');
-    expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Tap +');
-    await session.tap('ReaderStart');
-    expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
-    expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
-    expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
-    await session.tap('ReaderToggle');
-    expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
-    expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
-    await session.tap('ReaderToggle');
-    expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
-  }
-);
+it.each([
+  ['MLA', full],
+  ['reader only', isolated],
+] as const)('Given %s, When opening /reader, Then the learner starts a blank problem', async (_, app) => {
+  const session = await app.render('/reader');
+  expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Tap +');
+  await session.tap('ReaderStart');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given hit, cog');
+  expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
+  await session.tap('ReaderToggle');
+  expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
+  expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
+  await session.tap('ReaderToggle');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two shortest paths');
+});
 
 it('Given two improvements, When switching between them, Then the answer stays at 1/1 and Focus survives the original', async () => {
   const session = await full.render('/reader');
@@ -55,4 +55,61 @@ it('Given two improvements, When switching between them, Then the answer stays a
   await session.tap('ReaderToggle');
   await session.tap('ReaderFocus');
   expect(screen.getByTestId('ReaderCode-reconstruct').textContent).toContain('def rebuild');
+});
+
+it('Given two follow-ups, When reading out of order, Then alternatives share read status and the original sequence stays intact', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  await screen.findByTestId('ReaderCode-find');
+  async function send(id: string) {
+    await app.tap('ReaderAdd');
+    await app.tap(id);
+  }
+  await send('ReaderCount');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
+  expect(screen.getByTestId('ReaderHistory').textContent).toContain('1');
+  await send('ReaderOne');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 3');
+  expect(screen.getByTestId('ReaderHistory').textContent).toContain('2');
+  await app.tap('ReaderHistory');
+  const row = screen.getByText(/Can you show just one/).closest('[data-testid]');
+  await app.tap(row!.getAttribute('data-testid')!);
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('3 / 3');
+  expect(screen.getByTestId('ReaderHistory').textContent).toContain('1');
+  await app.tap('ReaderHistory');
+  await app.tap('ReaderApproach-parents');
+  expect(screen.getByTestId('ReaderHistory').textContent).toContain('1');
+  await app.tap('ReaderPrevious');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('2 / 3');
+  expect(screen.getByTestId('ReaderHistory').textContent).toBe('');
+  await send('ReaderBranch');
+  expect(screen.getByTestId('LandscapeReader').textContent).toContain('2 / 3');
+  await app.tap('ReaderNext');
+  expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Can you show just one');
+});
+
+it('Given a complete solution, When adjusting the rendering, Then language, minimap and defaults have independent effects', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  await screen.findByTestId('ReaderCode-find');
+  await app.tap('ReaderOptionsCode');
+  await app.tap('Option-language');
+  await app.tap('Value-language-Pseudocode');
+  expect(screen.getByTestId('ReaderCode-find').textContent).toContain('END ALGORITHM');
+  await app.tap('ReaderCloseHistory');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderOptionsColumns');
+  await app.tap('Option-map');
+  await app.tap('Value-map-Off');
+  await app.tap('ReaderCloseHistory');
+  expect(screen.queryByTestId('ReaderMap')).toBeNull();
+  await app.tap('ReaderOptionsSettings');
+  await app.tap('Option-size');
+  await app.tap('Value-size-18');
+  await app.tap('ReaderReset');
+  expect(screen.getByText('Reset this tab?')).toBeTruthy();
+  await app.tap('ReaderReset');
+  expect(screen.getByTestId('Option-size').textContent).toContain('11');
+  await app.tap('ReaderCloseHistory');
+  expect(screen.getByTestId('ReaderCode-find').textContent).toContain('END ALGORITHM');
 });

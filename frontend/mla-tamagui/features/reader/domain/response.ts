@@ -1,0 +1,86 @@
+import { z } from 'zod';
+const line = z.string().max(800);
+const text = z.string().min(1).max(8192);
+const step = z.object({
+  step: text,
+  note: text.optional(),
+  lines: z.array(line).min(1).max(200),
+  pseudo: z.array(line).min(1).max(200),
+  highlighted: z.array(z.number().int().nonnegative()),
+  pseudoHighlights: z.array(z.number().int().nonnegative()).default([]),
+});
+const answer = z.object({
+  title: text,
+  code: z.array(step).min(1).max(40),
+  focusSteps: z.array(text),
+  explanation: z.object({
+    answer: text,
+    examples: z.array(text).min(1),
+    takeaway: text,
+    walkthrough: z.array(text).min(1),
+    cost: text,
+  }),
+});
+export function payload(raw: string): unknown {
+  const start = raw.indexOf('{'),
+    end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('Missing answer');
+  return JSON.parse(raw.slice(start, end + 1));
+}
+export function interpret(raw: string) {
+  return z
+    .object({
+      question: text,
+      attempt: z.string().optional(),
+      alternates: z.array(text).max(2).optional(),
+      kind: z.enum(['context', 'followup', 'problem']),
+      assumptions: z.array(text).default([]),
+      strategies: z.array(text).max(3).default([]),
+    })
+    .parse(payload(raw));
+}
+export function parseAnswer(raw: string) {
+  const result = answer.parse(payload(raw));
+  const steps = new Set(result.code.map((s) => s.step));
+  if (
+    steps.size !== result.code.length ||
+    result.focusSteps.some((id) => !steps.has(id)) ||
+    result.code.some(
+      (s) =>
+        s.highlighted.some((i) => i >= s.lines.length) || s.pseudoHighlights.some((i) => i >= s.pseudo.length)
+    )
+  )
+    throw new Error('Invalid step references');
+  const { merged, aliases } = distinctSections(result.code);
+  const names = merged.flatMap((part) =>
+    part.lines.filter((l) => l.startsWith('def ')).map((l) => l.split('(')[0])
+  );
+  if (new Set(names).size !== names.length) throw new Error('Conflicting functions');
+  return {
+    ...result,
+    code: merged,
+    focusSteps: [...new Set(result.focusSteps.map((id) => aliases.get(id) ?? id))],
+  };
+}
+
+export function distinctSections<
+  T extends { lines: readonly string[]; highlighted: readonly number[]; step: string },
+>(sections: readonly T[]) {
+  const functions = new Map<string, T>();
+  const merged: T[] = [];
+  const aliases = new Map<string, string>();
+  for (const part of sections) {
+    const body = part.lines.join('\n');
+    const prev = functions.get(body);
+    if (!prev || !body.startsWith('def ')) {
+      functions.set(body, part);
+      merged.push(part);
+      continue;
+    }
+    aliases.set(part.step, prev.step);
+    const combined = { ...prev, highlighted: [...new Set([...prev.highlighted, ...part.highlighted])] };
+    merged[merged.indexOf(prev)] = combined;
+    functions.set(body, combined);
+  }
+  return { merged, aliases };
+}

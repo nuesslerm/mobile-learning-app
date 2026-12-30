@@ -8,6 +8,7 @@ import {
 } from '@lib/flow-test-harness';
 import { describe, expect, it, vi } from 'vitest';
 import { app } from '../../testing/flowApp';
+import { readerDiscussion } from '@lib/app-platform';
 import { pageContext } from '../../state/pageContextStore';
 import { createSettingsPortDoubles } from '../../testing/settingsPorts';
 import { createWorkspaceTabsApi } from '../../data/t3/workspaceTabs';
@@ -858,6 +859,33 @@ describe('Orca chat with the T3 transport', () => {
     expect(sent).toEqual([]);
     await userEvent.click(screen.getByRole('button', {name: 'Done'}));
     expect(screen.queryByRole('button', {name: /^Default/})).toBeNull();
+  });
+
+  it('Given a shared reader answer, when another run and the requested reply arrive, then only the requested answer returns to the reader', async () => {
+    const port = backend();
+    const open = port.open;
+    const receive = vi.fn(() => true);
+    const answer = 'Count both paths. <!-- reader-end -->';
+    port.open = async (...args) => ({
+      ...await open(...args),
+      async send(id, text) {
+        expect(text).toContain('O(n) time');
+        args[2]({ thread, messages: [
+          { id, role: 'user', text, runId: 'target' },
+          { id: 'foreign', role: 'assistant', text: 'Wrong <!-- reader-end -->', runId: 'other' },
+          { id: 'reply', role: 'assistant', text: answer, runId: 'target' },
+        ] });
+      },
+    });
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+    const field = await screen.findByPlaceholderText('Ask anything, @ to mention files, / for commands');
+    act(() => readerDiscussion.set({ text: 'Counting paths · O(n) time', receive }));
+    expect(await screen.findByTestId('ReaderContext')).toBeTruthy();
+    await userEvent.type(field, 'Which paths?');
+    await userEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(receive).toHaveBeenCalledWith('Which paths?', answer));
+    expect(receive).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('ReaderContext')).toBeNull();
   });
 
   it('Given a tapped page element, when a message is sent, then the agent gets the element named first and the chip goes', async () => {

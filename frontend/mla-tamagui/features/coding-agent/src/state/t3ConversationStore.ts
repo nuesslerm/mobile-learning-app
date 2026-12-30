@@ -1,3 +1,4 @@
+import { readerDiscussion } from '@lib/app-platform';
 import { Logger } from '@lib/logging';
 
 import { t3NeedsYou, t3Working } from '../domain/t3Activity';
@@ -40,6 +41,17 @@ export function createT3ConversationStore(
   let binding: Binding | null = null;
   const listeners = new Set<() => void>();
 
+  function deliverReplies() {
+    if (!pair || !threadId || !state.snapshot) return;
+    const { runs, messages } = state.snapshot;
+    for (const message of messages) {
+      if (message.role !== 'assistant' || !message.runId || !message.text.includes('<!-- reader-end -->')) continue;
+      const id = runs?.find(run => run.id === message.runId)?.userMessageId ??
+        messages.find(m => m.role === 'user' && m.runId === message.runId)?.id;
+      if (id) readerDiscussion.reply(pair.endpoint, threadId, id, message.text);
+    }
+  }
+
   function publish(patch: Partial<ConversationSnapshot>) {
     const keys = Object.keys(patch) as (keyof ConversationSnapshot)[];
     if (keys.every((key) => Object.is(state[key], patch[key]))) return;
@@ -78,6 +90,7 @@ export function createT3ConversationStore(
         if (!isCurrent()) return;
         session.failures = 0;
         publish({ snapshot, connected: true, offline: false, error: '' });
+        deliverReplies();
         reportChatActivity(threadId, t3NeedsYou(snapshot) ? { title: snapshot.thread.title, needsYou: true } : t3Working(snapshot) ? { title: snapshot.thread.title, needsYou: false } : null);
       }, disconnected, checkoutId, session.controller.signal);
       if (!isCurrent()) {
@@ -112,6 +125,7 @@ export function createT3ConversationStore(
   }
 
   return {
+    deliverReplies,
     snapshot: () => state,
     serverSnapshot: () => IDLE,
     subscribe(listener: () => void) {

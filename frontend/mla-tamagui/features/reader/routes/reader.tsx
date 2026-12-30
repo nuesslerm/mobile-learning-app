@@ -4,8 +4,8 @@ import { useReaderSource } from '../di/useReaderSource';
 import { ReaderScreen } from '../ui/ReaderScreen';
 
 function ReaderRoute() {
-  const source = useReaderSource();
-  return <ReaderScreen source={source} />;
+  const ports = useReaderSource();
+  return <ReaderScreen ports={ports} />;
 }
 
 export default profiledRoute('reader/reader', ReaderRoute);

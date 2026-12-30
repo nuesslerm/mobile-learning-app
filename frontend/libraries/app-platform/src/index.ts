@@ -5,3 +5,4 @@ export { ReportingBoundary, reportRenderCrash, useRaise } from './adapters/repor
 export { configureScreenTrace, profiledRoute, subscribeRenderCommits, type RenderCommit } from './adapters/profiledRoute';
 export { FailureNotice } from './adapters/failureNotice';
 export { ContextBoundary } from './adapters/contextBoundary';
+export { readerDiscussion } from './adapters/readerDiscussion';

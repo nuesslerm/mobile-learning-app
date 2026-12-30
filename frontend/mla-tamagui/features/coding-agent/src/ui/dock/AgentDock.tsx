@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
 import { InNativeStack } from '@lib/navigation';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -31,6 +32,7 @@ export function AgentDock({
   Container: ComponentType<{ children: ReactNode }>;
   Overlay?: ComponentType<{ children: ReactNode }>;
 }) {
+  const reader = usePathname() === '/reader';
   const { open, opened } = useAgentDock();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -98,14 +100,14 @@ export function AgentDock({
       {status.kind === 'working' ? (
         <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
       ) : null}
-      {!open ? (
+      {!open && !reader ? (
         <GestureDetector gesture={pull}>
           <View testID="AgentPullZone" style={[styles.pullZone, { height: Math.max(insets.top, 12) }]} />
         </GestureDetector>
       ) : null}
-      <Overlay>
+      {(!reader || open) && <Overlay>
         <EdgeMascot status={status} open={open} onToggle={toggle} />
-      </Overlay>
+      </Overlay>}
     </View>
   );
 }
@@ -138,3 +140,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
 });
+
+export const openAgent = agentDock.open;

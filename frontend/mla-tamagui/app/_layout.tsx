@@ -15,7 +15,7 @@ import { getBootSkin, subscribeSkinSelection } from '@lib/skin';
 import { RootProvider } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
+import { Stack, ThemeProvider, router, usePathname, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -86,7 +86,8 @@ const PreviewTools = buoyEnabled
 
 function BuoyDevTools() {
   const { visualCapture } = useGlobalSearchParams<{ visualCapture?: string }>();
-  if (!PreviewTools || visualCapture === '1') return null;
+  const path = usePathname();
+  if (!PreviewTools || path === '/reader' || visualCapture === '1') return null;
   const tools = <PreviewTools />;
   return Platform.OS === 'ios' ? <FullWindowOverlay>{tools}</FullWindowOverlay> : tools;
 }
@@ -159,7 +160,17 @@ export default function RootLayout() {
         initialPathHandled.current = true;
         const route = appConfig.initialRoute;
         // A bare Expo Go update link can start at / without reaching +native-intent.
-        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route as Href);
+        if (Platform.OS === 'web' || pathname !== '/' || !route || route === '/') return;
+        if (route !== '/reader') {
+          router.replace(route as Href);
+          return;
+        }
+        // Let the Library drawer finish its initial close before replacing its navigator.
+        requestAnimationFrame(() => {
+          if (!navigation.isReady()) return;
+          const current = getRouteInfoFromState(navigation.getRootState());
+          if (current.pathname === '/') router.replace('/reader');
+        });
       },
       recordRoute,
     );

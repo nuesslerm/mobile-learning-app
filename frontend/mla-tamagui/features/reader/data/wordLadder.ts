@@ -2,6 +2,17 @@ import type { Approach, CodeSection, Explanation, ReaderSource } from '../domain
 
 const scan: CodeSection = {
   step: 'neighbors',
+  note: 'Check each position. Exactly one mismatch means one valid move.',
+  pseudo: [
+    'FUNCTION Neighbors(word, unused):',
+    '  FOR EACH other IN unused DO',
+    '    IF Differences(word, other) = 1 THEN',
+    '      YIELD other',
+    '    END IF',
+    '  END FOR',
+    'END FUNCTION',
+  ],
+  pseudoHighlights: [],
   lines: [
     'def neighbors(word, unused):',
     '  # Keep words one edit away.',
@@ -17,6 +28,19 @@ const code: CodeSection[] = [
   scan,
   {
     step: 'extend',
+    note: 'Copy before extending so sibling paths never mutate each other.',
+    pseudo: [
+      'FUNCTION Extend(paths, unused):',
+      '  result <- []',
+      '  FOR EACH path IN paths DO',
+      '    FOR EACH next IN Neighbors(LAST(path), unused) DO',
+      '      APPEND path + [next] TO result',
+      '    END FOR',
+      '  END FOR',
+      '  RETURN result',
+      'END FUNCTION',
+    ],
+    pseudoHighlights: [4],
     lines: [
       'def extend(paths, unused):',
       '  # Each branch copies its prefix.',
@@ -30,6 +54,23 @@ const code: CodeSection[] = [
   },
   {
     step: 'find',
+    note: 'A later layer can only yield longer chains. Keep every tie in this layer.',
+    pseudo: [
+      'ALGORITHM FindLadders(start, end, words):',
+      '  unused <- SET(words)',
+      '  paths <- [[start]]',
+      '  WHILE paths IS NOT EMPTY DO',
+      '    hits <- paths ending in end',
+      '    IF hits IS NOT EMPTY THEN',
+      '      RETURN hits',
+      '    END IF',
+      '    REMOVE final words of paths FROM unused',
+      '    paths <- Extend(paths, unused)',
+      '  END WHILE',
+      '  RETURN []',
+      'END ALGORITHM',
+    ],
+    pseudoHighlights: [2, 4, 5, 6, 8],
     lines: [
       'def find_ladders(start, end, words):',
       '  unused = set(words)',
@@ -43,7 +84,7 @@ const code: CodeSection[] = [
       '    paths = extend(paths, unused)',
       '  return []',
     ],
-    highlighted: [4, 5, 6, 7, 8],
+    highlighted: [2, 4, 5, 6, 7, 8],
   },
 ];
 
@@ -61,6 +102,22 @@ const explanation: Explanation = {
 
 const reconstruct: CodeSection = {
   step: 'reconstruct',
+  note: 'Follow every incoming link. Each branch adds one distinct shortest prefix.',
+  pseudo: [
+    'FUNCTION Rebuild(word, parents):',
+    '  IF parents[word] IS EMPTY THEN',
+    '    RETURN [[word]]',
+    '  END IF',
+    '  result <- []',
+    '  FOR EACH prev IN parents[word] DO',
+    '    FOR EACH path IN Rebuild(prev, parents) DO',
+    '      APPEND path + [word] TO result',
+    '    END FOR',
+    '  END FOR',
+    '  RETURN result',
+    'END FUNCTION',
+  ],
+  pseudoHighlights: [5, 6, 7],
   lines: [
     'def rebuild(word, parents):',
     '  if not parents[word]:',
@@ -77,6 +134,30 @@ const reconstruct: CodeSection = {
 
 const search: CodeSection = {
   step: 'find',
+  note: 'Retire a layer together. Removing a neighbor early would erase a second incoming edge.',
+  pseudo: [
+    'ALGORITHM FindLadders(start, end, words):',
+    '  unused <- SET(words)',
+    '  parents <- {start: []}',
+    '  layer <- {start}',
+    '  WHILE layer IS NOT EMPTY DO',
+    '    IF end IN layer THEN',
+    '      RETURN Rebuild(end, parents)',
+    '    END IF',
+    '    unused <- unused - layer',
+    '    following <- {}',
+    '    FOR EACH word IN layer DO',
+    '      FOR EACH next IN Neighbors(word, unused) DO',
+    '        APPEND word TO parents[next]',
+    '        ADD next TO following',
+    '      END FOR',
+    '    END FOR',
+    '    layer <- following',
+    '  END WHILE',
+    '  RETURN []',
+    'END ALGORITHM',
+  ],
+  pseudoHighlights: [2, 6, 12, 13],
   lines: [
     'def find_ladders(start, end, words):',
     '  unused = set(words)',
@@ -100,6 +181,20 @@ const search: CodeSection = {
 
 const edits: CodeSection = {
   step: 'neighbors',
+  note: 'Probe the set directly. Each position has only 25 possible replacements.',
+  pseudo: [
+    'FUNCTION Neighbors(word, unused):',
+    '  FOR EACH position i IN word DO',
+    '    FOR EACH letter OTHER THAN word[i] DO',
+    '      edit <- Replace(word, i, letter)',
+    '      IF edit IN unused THEN',
+    '        YIELD edit',
+    '      END IF',
+    '    END FOR',
+    '  END FOR',
+    'END FUNCTION',
+  ],
+  pseudoHighlights: [3, 4, 5],
   lines: [
     'def neighbors(word, unused):',
     '  # Try lowercase letters at each position.',
@@ -113,13 +208,14 @@ const edits: CodeSection = {
   highlighted: [1, 5, 6, 7],
 };
 
-const parents: Approach = {
+export const parents: Approach = {
   id: 'parents',
   title: 'Store parents instead of copying paths',
   code: [scan, reconstruct, search],
   focusSteps: ['reconstruct', 'find'],
   explanation: {
-    answer: 'Store each word once per round and remember every word that led to it. Rebuild the paths only when you reach cog.',
+    answer:
+      'Store each word once per round and remember every word that led to it. Rebuild the paths only when you reach cog.',
     examples: ['cog ← dog ← dot ← hot ← hit', 'cog ← log ← lot ← hot ← hit'],
     takeaway: 'Keep both parents of cog. A single parent would lose a shortest path.',
     walkthrough: [
@@ -131,13 +227,18 @@ const parents: Approach = {
   },
 };
 
-const indexed: Approach = {
+export const indexed: Approach = {
   id: 'edits',
   title: 'Look up one-letter edits in a set',
-  code: [edits, { ...reconstruct, highlighted: [] }, { ...search, highlighted: [1, 10] }],
+  code: [
+    edits,
+    { ...reconstruct, highlighted: [], pseudoHighlights: [] },
+    { ...search, highlighted: [1, 10], pseudoHighlights: [1, 11] },
+  ],
   focusSteps: ['neighbors', 'find'],
   explanation: {
-    answer: 'Replace each letter in turn and check the dictionary set. This avoids scanning every remaining word for every neighbor.',
+    answer:
+      'Replace each letter in turn and check the dictionary set. This avoids scanning every remaining word for every neighbor.',
     examples: ['hot → dot, lot', 'dog → cog   ·   log → cog'],
     takeaway: 'For three lowercase letters, try at most 75 changes per word, even with a huge dictionary.',
     walkthrough: [
@@ -151,7 +252,10 @@ const indexed: Approach = {
 export const wordLadder: ReaderSource = {
   prompt: 'Tap + to try Word Ladder II  →',
   start(publish) {
-    publish({ question: 'Given hit, cog and a dictionary of equal-length words, return every shortest chain from hit to cog. Change one letter per move. Each new word must be in the dictionary. Return [] if no chain exists.' });
+    publish({
+      question:
+        'Given hit, cog and a dictionary of equal-length words, return every shortest chain from hit to cog. Change one letter per move. Each new word must be in the dictionary. Return [] if no chain exists.',
+    });
     const text = setTimeout(() => publish({ explanation }), 240);
     const source = setTimeout(() => publish({ code }), 520);
     const choices = setTimeout(() => publish({ alternatives: [parents, indexed] }), 660);
