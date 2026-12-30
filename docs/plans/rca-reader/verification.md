@@ -1,0 +1,52 @@
+# Reader verification on 30 December 2026
+
+[Issue 139](https://github.com/nuesslerm/mobile-learning-app/issues/139) · [Plan](spec.md) · [iOS preview](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/b47b754b-bec6-41c2-9e02-26828f5ac497)
+
+**Keep independent answers as the provisional default.** Each strategy delivered two of four corrections within its budget. The sample cannot establish a winner. Both missed the responsiveness targets. The preview needs a paired RCA service built with the reader changes. The test service ran on the Mac with a local executor and synthetic images. No shared backend was deployed.
+
+## What was recorded
+
+- [First capture and follow-up](iphone-14-pro.mp4) shows the iPhone 14 Pro simulator in landscape. The desktop sender exited after acknowledgement. The first reader delta arrived 10.91 s after acceptance and the agent chat delta at 11.13 s. The base finished at 12.83 s. Both streams matched for the original answer and follow-up. The reader stayed on question one when question two arrived.
+- [Restore and inspect Sources](recovery.mp4) shows the original image, a relaunch and the same image next to the restored code. The iOS run passed as `run-d7ce4741bfee8a8e`. Separate tests cover malformed Python, interrupted Mermaid flowcharts, invalid Focus metadata, duplicate frames, reconnect gaps and repairing a failed part without replacing working code.
+- [Capture strategies side by side](capture-comparison.mp4) shows the last two trials, recorded sequentially and aligned at submission. The top holds its last frame at the end so the bottom can reach the timeout. The simulator run `run-58e64d6b6b26035a` recorded both outcomes. Its pass means the harness captured both arms, including the failed answer below. The metrics service rejected the iOS run rows with HTTP 400. The recordings here are independent of that service.
+
+The authenticated mobile orchestration socket restored six messages from the agent store. The TypeScript client schemas accepted the list, thread and command receipt. Repeating the same message ID produced one new turn. The first mobile chat prefix arrived at 8.06 s, followed by a 922-character answer identical to the reader at 9.20 s. This verifies the mobile protocol. The native chat screen still needs a walkthrough.
+
+## Capture comparison
+
+Each run submitted the same first-pair screenshot, overlapping example and final correction to return every matching index pair. The client also resent the middle ID and sent the same bytes with a different ID. All eight final snapshots contained three distinct sources on one question. Each completed correction gave `[[0, 1], [0, 2], [1, 2]]` for `[1, 1, 1]` and target `2`. This was checked against the expected result without running generated code.
+
+All times are seconds. The client clock starts before connecting to the local authenticated socket. The last column starts at acknowledgement of the correction. A dash means no useful text arrived. A timeout counts as a failure even if an earlier answer was visible.
+
+| Pair | Strategy in run order | First receipt | Task prefix | Answer prefix | Code prefix | Complete correction |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Steer | 0.024 | 16.45 | 17.01 | 17.01 | Timeout |
+| 1 | Independent | 0.042 | 5.79 | 6.06 | 6.29 | 12.73 |
+| 2 | Independent | 0.061 | 17.43 | 17.67 | 17.85 | Timeout |
+| 2 | Steer | 0.057 | 8.60 | 8.86 | 9.08 | 21.30 |
+| 3 | Steer | 0.069 | 6.65 | 6.92 | 7.12 | 16.50 |
+| 3 | Independent | 0.075 | 9.88 | 10.13 | 10.36 | Timeout |
+| 4 | Independent | 0.084 | 16.96 | 17.19 | 17.19 | 19.48 |
+| 4 | Steer | 0.108 | — | — | — | Timeout |
+
+MiniMax M3.1 Flash ran with a maximum of three candidate approaches per revision. Each revision had its own 30-second budget. A steering prompt reused the previous live session for its level when available. Independent prompts received the evidence and whatever the predecessor had published. Between the first and second pairs we changed steering completion to recognize an individual finished message before the session goes idle. The first pair is exploratory. Results below include all attempts and use the nearest-rank p95 for observed values only.
+
+| Metric | Steer median / p95 (n) | Independent median / p95 (n) |
+| --- | ---: | ---: |
+| Receipt | 0.063 / 0.108 (4) | 0.068 / 0.084 (4) |
+| Task prefix | 8.60 / 16.45 (3) | 13.42 / 17.43 (4) |
+| First answer text | 8.86 / 17.01 (3) | 13.66 / 17.67 (4) |
+| Code prefix | 9.08 / 17.01 (3) | 13.78 / 17.85 (4) |
+| Completed correction | 18.90 / 21.30 (2) | 16.11 / 19.48 (2) |
+
+A prefix can be a few characters. These measurements do not establish phone paint, readability or correctness at first display. An independent run published one meaningful optimization at 21.43 s from first submission. The model grouped indices by value to avoid checking every pair. No other burst published an optimization. Provider load, cold versus warm cache, billable calls and cost were unavailable. Reporting zero cost would be misleading.
+
+## Reproduction and limits
+
+Use a paired test service with the executor enabled. Submit a synthetic screenshot with `wf rca capture --new --url <socket-origin> <file>` and the device bearer in `RCA_BEARER`. A second capture uses the selected answer. Pass `--at <answer-id>` for a one-off target. Use `--watch` to refresh the destination and resend queued captures, or `--flush` to drain once. The experimental socket field `steer: true` belongs on each submission of a steering run, including the initial capture.
+
+- The reader shares RCA state across mobile chat and the agent API. Mobile chat requires a configured server secret. Anonymous orchestration connections cannot read paired problems.
+- The mounted reader flow `flow-24ee74eb4238706e` passed, including a partial function, mid-sentence rendering and removal of a superseded retry banner. The desktop flow launched separate processes offline, deleted the original image and verified the private queue retained the evidence and its destination.
+- The live agent lifecycle test archived and restored the problem, then permanently deleted it mid-generation. The image was available while archived. Replay and late output did not restore the deleted problem.
+- The iOS update was served with HTTP 200 on the isolated `reader-139` branch at [the tested revision](https://github.com/nuesslerm/mobile-learning-app/commit/97f6a5af591b1e02216edc7ab7d550a6ee5b0ac0). The simulator recordings used the local development bundle. No physical phone was connected for dictation.
+- Remaining release checks include a physical-device dictation run, the full Word Ladder II walkthrough, provider cost and load, phone paint and scroll measurements, and controlled comparisons of interpretation, translation and alternate-request scheduling. The flowchart validator supports simple directed graphs. It does not cover the full Mermaid grammar.
