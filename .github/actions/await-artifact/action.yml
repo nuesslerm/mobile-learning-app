@@ -21,7 +21,10 @@ runs:
       run: |
         source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
         run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        uploaded() { gh api "$run/artifacts?name=$ARTIFACT" --jq .total_count | grep -qx '[1-9][0-9]*'; }
+        listed() { gh api "$run/artifacts?name=$ARTIFACT" --jq .total_count | grep -qx '[1-9][0-9]*'; }
+        # One sighting stands: a second read of the list can miss an artifact the first one showed (run 52814193292).
+        seen=
+        uploaded() { [ -n "$seen" ] || { listed && seen=1; }; }
         ended() { gh api --paginate "$run/jobs?per_page=100" --jq '.jobs[] | select(.name == env.FROM) | .status' | grep -qx completed; }
         settled() { uploaded || ended; }
         waits_until "the artifact $ARTIFACT of the job $FROM" --within 25m --every 5s -- settled
