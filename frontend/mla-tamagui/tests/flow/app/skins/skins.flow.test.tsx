@@ -2,6 +2,7 @@ import * as orca from '@lib/orca-skin';
 import * as rn from '@lib/rn-skin';
 import * as shadcn from '@lib/shadcn-skin';
 import * as tamagui from '@lib/tamagui-skin';
+import * as contract from '@lib/skin';
 import { AppearancePreferenceContextProvider } from '@lib/skin';
 import { renderHook } from '@lib/flow-test-harness';
 import { createElement, type ReactNode } from 'react';
@@ -13,6 +14,8 @@ import { useShadcnScheme } from '../../../../../libraries/shadcn-skin/src/adapte
 
 const orcaEntries: Record<string, unknown> = { ...orca.orcaSkin };
 const tamaguiEntries: Record<string, unknown> = { ...tamagui.tamaguiSkin };
+// A member the contract package implements once for every skin is shared, not borrowed from another skin.
+const shared = (component: unknown) => Object.values(contract).includes(component as never);
 const SKINS = {
   orca: { entries: orcaEntries, exports: Object.keys(orca) },
   tamagui: { entries: tamaguiEntries, exports: Object.keys(tamagui) },
@@ -45,7 +48,7 @@ describe('The four skins', () => {
 
   it('Given the Tamagui skin, when its entries are compared with the Orca skin, then it borrows none', () => {
     const borrowed = Object.entries(tamaguiEntries)
-      .filter(([entry, component]) => component === orcaEntries[entry])
+      .filter(([entry, component]) => component === orcaEntries[entry] && !shared(component))
       .map(([entry]) => entry)
       .sort();
 
@@ -55,7 +58,7 @@ describe('The four skins', () => {
   it.each(['rn', 'shadcn'] as const)('Given the %s skin, when its entries are compared with Orca and Tamagui, then it borrows only what is still listed', (name) => {
     const entries = SKINS[name].entries;
     const borrowed = Object.keys(entries)
-      .filter((entry) => entries[entry] === orcaEntries[entry] || entries[entry] === tamaguiEntries[entry])
+      .filter((entry) => !shared(entries[entry]) && (entries[entry] === orcaEntries[entry] || entries[entry] === tamaguiEntries[entry]))
       .sort();
 
     expect(borrowed).toEqual([...STILL_ORCAS[name]].sort());
