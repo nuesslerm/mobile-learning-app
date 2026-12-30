@@ -10,7 +10,15 @@ const sample = {
   pseudo: ['FUNCTION Solve', '  RETURN 1', 'END FUNCTION'],
   note: 'Stop at the shortest route.',
 };
-const base: Turn = { id: 'a', path: 'a', order: 1, seen: true, revision: 'a', sources: [], code: [sample] };
+const base: Turn = {
+  id: 'a',
+  path: 'a',
+  order: 1,
+  seen: true,
+  revision: 'a',
+  sources: [],
+  code: [sample],
+};
 it('Given a short excerpt and a long answer, When switching Auto and manual columns, Then both use identical pages with no phantom destinations', () => {
   const rows = rowsFor([sample], defaults);
   const plan = (r: typeof rows, columns = 'Auto') => layout(r, { ...defaults, columns }, 844, 390, 11, 47);
@@ -27,7 +35,11 @@ it('Given a short excerpt and a long answer, When switching Auto and manual colu
 });
 it('Given folded context, When toggling imports and comments, Then the fold, highlighting and actual Python source stay independent', () => {
   const full = [
-    { step: 'imports', lines: ['from collections import deque'], highlighted: [] },
+    {
+      step: 'imports',
+      lines: ['from collections import deque'],
+      highlighted: [],
+    },
     { ...sample, step: 'prep' },
     sample,
   ];
@@ -44,7 +56,12 @@ it('Given two overlapping captures, When the newer constraint finishes first, Th
   const shot = { id: '1', at: 10, kind: 'image' as const, text: 'first' };
   const correction = { ...shot, id: '2', at: 20, text: 'second' };
   const sources = orderedSources([correction], [shot, correction]);
-  const updated = amend(start(empty, base), { ...base, sources, order: 3, question: 'New limit' });
+  const updated = amend(start(empty, base), {
+    ...base,
+    sources,
+    order: 3,
+    question: 'New limit',
+  });
   expect(amend(updated, { ...base, order: 2, question: 'Old limit' })).toBe(updated);
   expect(updated.turns.a.sources).toEqual([shot, correction]);
   expect(updated.paths[0].local).toEqual(['a']);
@@ -76,4 +93,25 @@ it('Given a chat edit, When the final reply lands, Then keep the very same code,
   expect(answer?.code?.[0].lines).toEqual(['return a+b']);
   expect(answer?.explanation.cost).toBe('O(1)');
   expect(answer?.explanation.examples).toEqual(['2+3=5']);
+});
+
+it('Given an explanation with a Python snippet, When the final reply lands, Then keep the original implementation and the example', () => {
+  const reply = [
+    '## Answer',
+    'Keep both parents.',
+    '## Example',
+    '~~~python',
+    'parents[word].append(previous)',
+    '~~~',
+    '## Takeaway',
+    'Finish the layer.',
+    '## Walkthrough',
+    'Visit both predecessors.',
+    '## Cost',
+    'O(n)',
+    '<!-- reader-end -->',
+  ].join('\n');
+  const answer = discussionAnswer(base, 'Why keep both parents?', reply);
+  expect(answer?.code).toEqual(base.code);
+  expect(answer?.explanation.examples).toEqual(['parents[word].append(previous)']);
 });
