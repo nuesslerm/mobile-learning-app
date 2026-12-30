@@ -12,4 +12,15 @@ The commit containing this directory identifies the reader and T3 changes. All r
 
 Each paired image has the design on the left and the simulator on the right at equal point scale. Generated wording, line breaks and problem length vary. Paste uses the iOS permission-aware control. The local reports were produced even though the separate metrics upload returned HTTP 400.
 
-The final correction arrived about 1.65 s into the burst. The base finished at 12.349 s and its two improvements at 15.548 s and 20.855 s. A superseded response completed at 30.769 s without replacing the correction. The authenticated chat and reader returned identical answer text for the count-pairs question. Source attribution and re-pairing need separate verification.
+The final correction arrived about 1.65 s into the burst. The base finished at 12.349 s and its two improvements at 15.548 s and 20.855 s. A superseded response completed at 30.769 s without replacing the correction. The authenticated chat and reader returned identical answer text for the count-pairs question. The next checks use a rebuilt RCA service and full MLA on the same simulator.
+
+## Pairing and nested History
+
+| Recording | What to check | wf run |
+| --- | --- | --- |
+| [Pairing](pairing.mp4) | Re-pair with Q4 open and return to it. The two clips omit fetching the short-lived invitation. | run-59a6cf1dfb59714e, run-3d1846538e20a05b |
+| [Solution preference](preferences.mp4) | Pick the frequency table on Q4, go back to Q3, advance to Q4 and relaunch. Check both the highlighted solution and History selection. | run-420067aef75394bf |
+| [Open a nested follow-up](forkOpen.mp4) | The single unread badge leads to Q5 on the optimized Q4 fork. | run-77f6a163a87cbb26 |
+| [Focus and chat](nested.mp4) | Focus Q5, return to its optimized parent and advance, check Sources and open the nested conversation in chat. | run-2ddad951a3756a1f |
+
+Compared authenticated problem.get with orchestration.getThread on the same device service. The optimized parent and nested reply matched exactly (1,922 and 1,340 characters). The first chat message listed fixture, extra and constraint in order, followed by the four text questions on their own turns. The native chat accessibility tree also exposed all three screenshot references. An unavailable optional higher level on the nested question did not hide the requested frequency-table answer.
