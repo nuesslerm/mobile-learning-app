@@ -267,6 +267,7 @@ pub struct ScriptedAgent {
     pub turns: Mutex<Vec<AgentTurn>>,
     pub interrupted: Mutex<Vec<String>>,
     /// While set, `history` answers it instead of the log.
+    pub reader_turns: Mutex<HashMap<String, Vec<[String; 2]>>>,
     pub history_error: Mutex<Option<AgentError>>,
     pub follow_error_once: Mutex<Option<AgentError>>,
     /// While set, `list_dir` answers it: a folder the executor does not have.
@@ -456,7 +457,7 @@ impl AgentApi for ScriptedAgent {
         let after_seq = if self.resend.load(Ordering::SeqCst) { 0 } else { after_seq };
         let after: Vec<AgentEvent> = log.iter().filter(|e| e.seq > after_seq).cloned().collect();
         let more = after.len() > limit as usize;
-        Ok(History { events: after.into_iter().take(limit as usize).collect(), last_seq: log.len() as u64, more })
+        Ok(History { reader_turns: self.reader_turns.lock().unwrap().get(thread_id).cloned(), events: after.into_iter().take(limit as usize).collect(), last_seq: log.len() as u64, more })
     }
 
     fn list_dir(&self, root: &str, path: &str) -> Result<Vec<DirEntry>, AgentError> {

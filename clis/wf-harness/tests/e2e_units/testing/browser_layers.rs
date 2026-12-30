@@ -17,6 +17,12 @@ const FIELDS_PAGE: &str = r#"<!doctype html><title>fields</title><body style="ma
 <div><span style="font:12px Arial;font-variant-numeric:tabular-nums">09:41</span><span style="font:12px Arial">09:41</span></div>
 </div>"#;
 
+const BUTTONS_PAGE: &str = r#"<!doctype html><title>buttons</title><body style="margin:0">
+<div data-testid="buttons" style="display:flex;width:200px">
+<div role="button" data-testid="bar-back" aria-label="Back to the list" style="width:36px;height:36px;background:rgb(28,28,30)"></div>
+<div role="button" aria-label="More actions" style="width:36px;height:36px;background:rgb(28,28,30)"></div>
+</div>"#;
+
 fn child<'a>(layer: &'a Value, kind: &str) -> &'a Value {
     layer["children"].as_array().unwrap().iter().find(|c| c["type"] == kind).unwrap_or_else(|| panic!("no {kind} in {layer}"))
 }
@@ -179,4 +185,20 @@ fn given_a_time_set_in_tabular_numerals_when_layers_are_read_then_its_font_says_
     let times = read["root"]["children"][2]["children"].as_array().unwrap();
     let (tabular, plain) = (child(&times[0], "text"), child(&times[1], "text"));
     assert_eq!((&tabular["font"]["tabular"], &plain["font"]["tabular"]), (&json!(true), &Value::Null), "{read}");
+}
+
+#[test]
+fn given_a_button_with_a_test_id_and_a_label_when_layers_are_read_then_the_layer_keeps_the_label_beside_its_name() {
+    // Given a button with a test id and an accessible label, beside one that has the label alone.
+    let s = browser_session("wf-browser-layers-buttons-", &serve_page(BUTTONS_PAGE));
+    s.open("buttons", json!({}));
+    s.result(&["open-link", &s.base, "--device", "buttons"]);
+
+    // When the layers are read.
+    let read = s.result(&["layers", "--id", "buttons", "--device", "buttons"]);
+
+    // Then the first is named by its test id and keeps its label, and the second is named by its label and repeats nothing.
+    let buttons = read["root"]["children"].as_array().unwrap();
+    assert_eq!((&buttons[0]["name"], &buttons[0]["id"], &buttons[0]["label"]), (&json!("bar-back"), &json!("bar-back"), &json!("Back to the list")), "{read}");
+    assert_eq!((&buttons[1]["name"], &buttons[1]["label"]), (&json!("More actions"), &Value::Null), "{read}");
 }

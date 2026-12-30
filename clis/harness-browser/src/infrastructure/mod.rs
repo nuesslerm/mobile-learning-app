@@ -8,6 +8,7 @@ mod figma_capture;
 mod figma_fidelity;
 mod figma_reach;
 mod figma_screen;
+mod figma_tokens;
 pub mod help_table;
 pub mod slot;
 pub mod tailnet_forward;

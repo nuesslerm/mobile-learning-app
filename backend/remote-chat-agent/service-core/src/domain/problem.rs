@@ -71,6 +71,8 @@ pub struct Answer {
     #[serde(default)]
     pub missing: Vec<String>,
     #[serde(default)]
+    pub base_complete: bool,
+    #[serde(default)]
     pub example_check: examples::Check,
 }
 

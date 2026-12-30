@@ -79,6 +79,40 @@ fn draft(kind: &str, thread: Option<&str>, project: Option<&str>, at: Millis, pa
     EventDraft { event_id: String::new(), kind: kind.into(), thread_id: thread.map(str::to_string), project_id: project.map(str::to_string), occurred_at: at, payload }
 }
 
+pub fn reconcile_reader(state: &State, thread: &str, turns: &[[String; 2]], at: Millis) -> Vec<EventDraft> {
+    let Some(rows) = state.entities.get(thread) else { return vec![] };
+    let mut drafts = vec![];
+    let count = turns.len() * 2;
+    for old in rows.messages.iter().skip(count) {
+        drafts.push(draft("message.removed", Some(thread), None, at, json!({"id": old["id"]})));
+    }
+    for (i, text) in turns.iter().flatten().enumerate() {
+        let role = if i % 2 == 0 { "user" } else { "assistant" };
+        let mut row = rows.messages.get(i).cloned().unwrap_or_else(|| json!({
+            "id":format!("reader:{thread}:{i}"), "threadId":thread, "createdAt":iso(at),
+            "runId":null, "createdBy": if role == "user" {"user"} else {"agent"}, "creationSource":"server"
+        }));
+        if row["text"] == *text && row["role"] == role && row["streaming"] != true {
+            continue;
+        }
+        row["role"] = json!(role);
+        row["text"] = json!(text);
+        row["updatedAt"] = json!(iso(at));
+        row["streaming"] = json!(false);
+        let mut item = rows.turn_items.iter().find(|item| item["messageId"] == row["id"]).cloned().unwrap_or_else(|| json!({
+            "id":format!("reader-item:{thread}:{i}"), "threadId":thread, "messageId":row["id"], "runId":row["runId"],
+            "ordinal":(i/2 + 1)*1_000_000 + i%2 + 1, "createdAt":iso(at)
+        }));
+        item["type"] = json!(format!("{role}_message"));
+        item["text"] = json!(text);
+        item["status"] = json!("completed");
+        item["updatedAt"] = json!(iso(at));
+        drafts.push(draft("message.updated", Some(thread), None, at, row));
+        drafts.push(draft("turn-item.updated", Some(thread), None, at, item));
+    }
+    drafts
+}
+
 fn one(d: EventDraft) -> Result<Decision, String> {
     Ok(Decision { drafts: vec![d], effect: None })
 }

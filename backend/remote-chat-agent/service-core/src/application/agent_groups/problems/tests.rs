@@ -46,7 +46,9 @@ impl Generation for Script {
                 .unwrap();
             return Ok(());
         }
-        let title = if model == "ambiguous" && task.question.is_none() {
+        let title = if model == "ties" {
+            "Given aa, bb and ab, ba, bb, return all shortest paths changing one letter each step"
+        } else if model == "ambiguous" && task.question.is_none() {
             "First pair\nAlternative — Return all pairs"
         } else {
             model
@@ -78,6 +80,10 @@ impl Generation for Script {
         } else {
             1
         };
+        if model == "ties" && value == 2 {
+            output.send("\n## Code\n~~~python\nreturn 2\n~~~\n## Example\naa → ab → bb\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)".into()).await.unwrap();
+            return Ok(());
+        }
         if model == "malformed" {
             output.send("\n## Code\n~~~python\nvalue = 1\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\nstart-->\n## Takeaway\nOne\n## Walkthrough\nOne\n## Cost\nO(1)".into()).await.unwrap();
             return Ok(());
@@ -372,7 +378,8 @@ async fn given_a_failed_repair_when_retried_then_only_the_bad_part_is_requested_
     owner.capture(input("q", None, Mode::New)).unwrap();
     settle(&owner).await;
     let before = owner.lock().answers[0].clone();
-    assert_eq!(before.status, "failed");
+    assert_eq!(before.status, "complete");
+    assert!(before.base_complete);
     assert_eq!(before.missing, ["Example"]);
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
     owner
@@ -480,6 +487,15 @@ async fn given_a_reader_fork_when_mobile_chat_continues_then_reconnect_preserves
         .unwrap();
     settle(&owner).await;
     let restored = chat.thread(key).unwrap().unwrap();
+    let turns = super::mobile::settled_turns(&owner.lock(), key).unwrap();
+    assert_eq!(
+        turns.into_iter().flatten().collect::<Vec<_>>(),
+        restored
+            .messages
+            .iter()
+            .map(|m| m.text.clone())
+            .collect::<Vec<_>>()
+    );
     assert_eq!(restored.messages.len(), 6);
     assert_eq!(restored.messages[1].text, optimized.text);
     assert_eq!(restored.messages[4].text, "Trace the count");
@@ -796,4 +812,135 @@ async fn given_two_readings_when_early_or_deferred_then_only_a_successful_child_
             Duration::from_secs(if trial == Trial::Combined { 1 } else { 4 })
         );
     }
+}
+
+struct Deadline;
+
+#[async_trait]
+impl Generation for Deadline {
+    async fn generate(
+        &self,
+        task: Task,
+        _model: &str,
+        output: mpsc::Sender<String>,
+    ) -> Result<(), String> {
+        let delay = if task.prompt.starts_with("Repair only") {
+            38
+        } else if task.prompt.contains("distinct further optimization") {
+            33
+        } else if task.prompt.contains("meaningful standard optimization") {
+            25
+        } else if task.sources[0].id == "elsewhere" {
+            3
+        } else {
+            1
+        };
+        waits::pace_async("scripted response delay", Duration::from_secs(delay)).await;
+        let example = if delay == 1 {
+            "~~~mermaid\ngraph LR\nstart-->\n~~~"
+        } else {
+            "One"
+        };
+        output.send(format!("## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\nreturn {delay}\n~~~\n## Example\n{example}\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)")).await.map_err(|_|"closed".to_string())?;
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_pending_diagram_when_reconnecting_at_29_seconds_then_the_base_and_25_second_improvement_survive_deadline(
+) {
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        Models {
+            share_task: false,
+            now: TEST_CLOCK,
+            provider: Arc::new(Deadline),
+            primary: "script".into(),
+            fallback: None,
+        },
+        "/work".into(),
+    )
+    .unwrap();
+    let start = TEST_CLOCK();
+    let receipt = owner.capture(photo("root", None, "AQID")).unwrap();
+    waits::pace_async("reader reconnect", Duration::from_secs(29)).await;
+    assert_eq!(owner.capture(photo("root", None, "AQID")).unwrap(), receipt);
+    let restored = owner.snapshot();
+    assert_eq!(restored["answers"].as_array().unwrap().len(), 3);
+    assert_eq!(restored["answers"][1]["status"], "complete");
+    assert_eq!(restored["answers"][0]["base_complete"], true);
+    owner.capture(input("elsewhere", None, Mode::New)).unwrap();
+    waits::pace_async("reader deadline observation", Duration::from_millis(1100)).await;
+    let snapshot = owner.snapshot();
+    let records = &snapshot["answers"];
+    assert_eq!(records[0]["status"], "complete");
+    assert_eq!(records[0]["missing"], serde_json::json!(["Example"]));
+    assert_eq!(records[1]["status"], "complete");
+    assert_eq!(records[2]["status"], "failed");
+    assert_eq!(records[3]["status"], "working");
+    settle(&owner).await;
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(32));
+    waits::pace_async("late provider observation", Duration::from_secs(10)).await;
+    let after = owner.snapshot();
+    assert_eq!(after["answers"][3]["status"], "complete");
+    for i in 0..3 {
+        assert_eq!(after["answers"][i], records[i]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_optimization_omits_a_tied_path_when_repaired_then_keep_the_code_and_publish_one_complete_example(
+) {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "ties", None),
+        "/work".into(),
+    )
+    .unwrap();
+    owner.capture(photo("root", None, "AQID")).unwrap();
+    settle(&owner).await;
+    let library = owner.lock();
+    let answer = &library.answers[1];
+    assert_eq!(answer.status, "complete");
+    assert_eq!(
+        answer.example_check,
+        crate::domain::problem::examples::Check::Matched
+    );
+    assert!(answer.text.contains("return 2"));
+    assert!(answer.text.contains("aa → ba → bb"));
+    assert_eq!(provider.calls.lock().unwrap().len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_unavailable_first_approach_when_a_revision_succeeds_then_a_later_failure_preserves_the_published_turn(
+) {
+    let owner = real_threads(&Arc::new(Script::default()));
+    let receipt = owner.capture(input("root", None, Mode::New)).unwrap();
+    settle(&owner).await;
+    let thread = receipt["thread"].as_str().unwrap();
+    let mut library = owner.lock();
+    let mut revision = library.tip(thread).unwrap().clone();
+    library
+        .answers
+        .iter_mut()
+        .find(|a| a.thread == thread)
+        .unwrap()
+        .status = "unavailable".into();
+    revision.previous = Some(revision.id.clone());
+    revision.id = "published".into();
+    library.answers.push(revision.clone());
+    assert_eq!(library.tip(thread).unwrap().id, "published");
+    revision.id = "later".into();
+    revision.status = "failed".into();
+    library.answers.push(revision);
+    assert_eq!(library.tip(thread).unwrap().id, "published");
+    assert_eq!(
+        super::mobile::settled_turns(&library, thread)
+            .unwrap()
+            .len(),
+        1
+    );
 }

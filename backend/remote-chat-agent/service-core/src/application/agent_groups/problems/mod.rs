@@ -50,10 +50,17 @@ impl Library {
         let mut path = self
             .answers
             .iter()
-            .rev()
             .filter(|a| a.thread == thread && a.status != "unavailable");
-        let question = path.clone().find(|a| a.previous.is_none())?;
-        path.find(|a| a.question == question.question)
+        path.clone()
+            .filter(|a| a.status != "failed")
+            .reduce(|current, next| {
+                if next.previous.is_none() || next.question == current.question {
+                    next
+                } else {
+                    current
+                }
+            })
+            .or_else(|| path.next_back())
     }
 }
 
@@ -82,7 +89,12 @@ impl Problems {
             .unwrap_or_default();
         for answer in &mut library.answers {
             if answer.status == "working" {
-                answer.status = "interrupted".into();
+                answer.status = if answer.base_complete {
+                    "complete"
+                } else {
+                    "interrupted"
+                }
+                .into();
             }
         }
         Ok(Arc::new(Self {
@@ -233,7 +245,10 @@ impl Problems {
                 if target.archived {
                     return Err("archived problem".into());
                 }
-                if target.status != "failed" && target.status != "interrupted" {
+                if target.status != "failed"
+                    && target.status != "interrupted"
+                    && !(target.status == "complete" && !target.missing.is_empty())
+                {
                     return Err("not retryable".into());
                 }
                 let answer = &mut library.answers[index];
@@ -345,6 +360,21 @@ impl Group for ChatThreads {
         self.0.methods()
     }
     async fn handle(&self, call: Call<'_>) -> Response {
+        if call.method == agent_api_agent::THREAD_HISTORY {
+            let thread = call.params["thread"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            let mut response = self.0.handle(call).await;
+            if let Response::Result { result, .. } = &mut response {
+                if result["more"] == false {
+                    if let Some(turns) = mobile::settled_turns(&self.1.lock(), &thread) {
+                        result["readerTurns"] = json!(turns);
+                    }
+                }
+            }
+            return response;
+        }
         if call.method == agent_api_agent::THREAD_LIST {
             let mut response = self.0.handle(call).await;
             if let Response::Result { result, .. } = &mut response {

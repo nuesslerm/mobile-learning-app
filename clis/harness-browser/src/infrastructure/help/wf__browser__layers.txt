@@ -12,6 +12,7 @@ corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha
 width, height} and, where they apply:
   type      frame | text | svg | image | canvas | video | iframe
   id, role  the element's own test id and ARIA role
+  label     its accessible label (aria-label), where that is not already its name
   fill      {hex, alpha}: the background colour, or a text's colour
   border    {top, right, bottom, left}: each {width, color} or null
   radius    [top left, top right, bottom right, bottom left]

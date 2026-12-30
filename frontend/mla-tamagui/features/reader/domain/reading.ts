@@ -198,6 +198,15 @@ export function layout(
       const at = boundaries.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0];
       if (at) pages.push(pages[0].splice(at));
     }
+    const last = pages.at(-1);
+    const clearRows = Math.max(2, Math.floor((height - 82) / lineHeight));
+    if (n > 1 && pages.length > n && last && last.length > clearRows) {
+      // Only the final column cannot be swiped out from under the floating controls.
+      const boundary = last.findIndex((r, i) => i >= last.length / 2 && i <= clearRows && r.first);
+      let cut = boundary > 0 ? boundary : Math.ceil(last.length / 2);
+      while (cut > 1 && last[cut]?.line === last[cut - 1].line) cut--;
+      pages.push(last.splice(cut > 1 ? cut : Math.ceil(last.length / 2)));
+    }
     const visible = pages.slice(0, n).flat().length;
     const score =
       (visible === wrapped.length ? 10000 : visible) -
@@ -211,5 +220,33 @@ export function layout(
   const best =
     available.find((c) => String(c.n) === options.columns) ??
     available.reduce((a, b) => (a.score >= b.score ? a : b));
-  return { ...best, lineHeight, capacity, available: available.map((c) => String(c.n)) };
+  return {
+    ...best,
+    lineHeight,
+    capacity,
+    available: available.map((c) => String(c.n)),
+  };
+}
+
+export function mapViewport(
+  total: number,
+  shown: number,
+  stride: number,
+  clearance: number,
+  position: number
+) {
+  const limit = Math.max(0, total - shown);
+  const range = limit ? stride * limit + clearance : 0;
+  const offset = Math.max(0, Math.min(range, position));
+  const start = offset / stride;
+  const end = Math.min(total, start + shown);
+  const at = Math.max(0, Math.min(limit, start));
+  const percent = total ? (100 * start) / total : 0;
+  const viewport = total ? (100 * (end - start)) / total : 100;
+  const scrollTo = (unit: number) => {
+    if (unit <= 0 || !limit) return 0;
+    return unit >= limit ? range : unit * stride;
+  };
+  const seek = (fraction: number) => Math.min(range, Math.max(0, (fraction * total - shown / 2) * stride));
+  return { range, at, percent, viewport, scrollTo, seek };
 }

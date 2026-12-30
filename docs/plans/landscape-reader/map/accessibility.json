@@ -1,0 +1,32 @@
+[
+  {
+    "label": "Previous question",
+    "value": "",
+    "frame": {
+      "y": 326,
+      "height": 44,
+      "x": 661,
+      "width": 44
+    }
+  },
+  {
+    "label": "Next question",
+    "value": "",
+    "frame": {
+      "y": 326,
+      "x": 745,
+      "width": 44,
+      "height": 44
+    }
+  },
+  {
+    "label": "Code minimap",
+    "value": "find",
+    "frame": {
+      "width": 132,
+      "height": 44,
+      "x": 286,
+      "y": 327
+    }
+  }
+]

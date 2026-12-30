@@ -175,7 +175,10 @@ function Workspace({
   const active = answer ? answer.id + '-' + (cursor?.option ?? 'base') : '';
   const reading = useReading(active);
   const focused = reading.state.focus;
-  const setFocused = (focus: boolean) => reading.update({ focus });
+  const setFocused = (focus: boolean) => {
+    session.holdRevision();
+    reading.update({ focus });
+  };
   const dims = useWindowDimensions();
   const width = dims.width || 844,
     height = dims.height || 390;
@@ -183,8 +186,12 @@ function Workspace({
   const reduced = useReducedMotion();
   const [opacity] = useState(() => new Animated.Value(1));
   const [reveal] = useState(() => new Animated.Value(0));
-  function brighten() {
+  function hold() {
+    opacity.stopAnimation();
     opacity.setValue(1);
+  }
+  function brighten() {
+    hold();
     Animated.timing(opacity, {
       toValue: 0.1,
       delay: 2000,
@@ -197,6 +204,7 @@ function Workspace({
     brighten();
   });
   function toggle() {
+    session.holdRevision();
     brighten();
 
     if (!expanded && replies.length === 1 && unread === 1) {
@@ -316,6 +324,7 @@ function Workspace({
     <View style={styles.screen} testID="LandscapeReader">
       {answer && (
         <View
+          onTouchStart={session.holdRevision}
           style={[styles.workspace, expanded && options.side === 'Left' && { flexDirection: 'row-reverse' }]}
           pointerEvents={blocked ? 'none' : 'auto'}
           accessibilityElementsHidden={blocked}
@@ -333,6 +342,7 @@ function Workspace({
             bottom={bottom}
             opacity={opacity}
             brighten={brighten}
+            hold={hold}
             show={(fold) =>
               fold === 'imports' ? reading.change({ ...options, imports: 'Shown' }) : setFocused(false)
             }
@@ -354,15 +364,21 @@ function Workspace({
           </Animated.View>
         </View>
       )}
-      {!panel && !quick && !!(session.failed.length || session.jobs.length) && (
+      {!panel && !quick && !!(session.showUpdate || session.failed.length || session.jobs.length) && (
         <Pressable
           testID="ReaderStatus"
-          onPress={() => openCapture()}
+          onPress={session.showUpdate ?? (() => openCapture())}
           accessibilityRole="button"
           style={styles.status}
         >
           <PlacedText style={styles.example}>
-            {session.failed.length ? 'Could not finish · Retry' : answer?.code ? 'Working…' : 'Reading…'}
+            {session.showUpdate
+              ? 'View update'
+              : session.failed.length
+                ? 'Could not finish · Retry'
+                : answer?.code
+                  ? 'Working…'
+                  : 'Reading…'}
           </PlacedText>
         </Pressable>
       )}
@@ -376,7 +392,9 @@ function Workspace({
         />
       )}
       <Animated.View
-        onTouchStart={brighten}
+        onTouchStart={hold}
+        onTouchEnd={brighten}
+        onTouchCancel={brighten}
         accessibilityElementsHidden={!!panel}
         importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}
         pointerEvents={panel ? 'none' : 'auto'}

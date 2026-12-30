@@ -25,6 +25,16 @@ Verification covered 97 service-core unit tests, 321 T3 mapper flows and 43 moun
 
 These are two clips from the same conversation. Loading SecureStore took 34 seconds during the cold development bundle load and exceeded the initial 25-second navigation check. The next 9-second check timed out with the correct 1 of 2 already in the saved screenshot and accessibility tree. The second clip starts after loading. Expo Go opened the library on relaunch, so the reader deep link was opened again. The device harness recorded a pass for the resume run (`run-817999fc1890889f`). Its metrics upload returned HTTP 400. The recordings here are the evidence. A React list-key warning appeared when opening chat in development.
 
+### Replaying repaired answers in native chat
+
+[Open the corrected question in chat](chat-repair.mp4) shows the iPhone 14 Pro simulator switching from the reader to T3, followed by a separate view of the corrected example in the same thread. The recordings used the local development bundle (runs `run-e9eeac7d827a7924` and `run-5198482c70e758e8`). The simulator cutout obscures a few characters on the left of the chat in landscape. The opening reader view shows the complete paths.
+
+Before the fix, the paired T3 API returned four messages for one question and its manual retry. Reconciliation now uses the settled reader path at the end of replay and keeps streaming the active answer. T3 updates both the message and the corresponding transcript item. The mobile subscription removes the obsolete rows. One user message and one assistant message remained after reopening. The 3,725-character reply matched the reader exactly and the invalid step was gone.
+
+The first cross-check covered 88 of 97 published chats. Six had a successful revision after an initially unavailable approach. Three had a failed revision after a successful one. RCA now chooses the latest usable answer at the tip in both cases. After restarting RCA, all 250 messages in all 97 chats matched the settled path in order and text in both T3 messages and transcript items. Restarting T3 against its existing store and repeating the comparison produced the same result.
+
+All 110 service-core tests, 16 RCA integration flows, 322 T3 flows, six mobile socket tests and 43 mounted chat flows passed. The mounted report was published as `flow-d5af5018af97f942`. Both Rust checks with Clippy and the app type check passed. A development warning about list keys remains in native chat. The iOS run metrics endpoint returned HTTP 400.
+
 ## Capture routing
 
 [Voice routing on iPhone 14 Pro Simulator](speech-routing.mp4) uses a synthetic M4A clip, injected at the authenticated speech endpoint. The audio track plays that same clip at submission. The simulator is displaying the live result. The physical iPhone microphone remains untested.
@@ -76,6 +86,12 @@ The desktop Word Ladder run started about 1.86 s into the original simulator rec
 
 The CSV contains 18 single captures and four bursts. The clock for each attempt starts at server acceptance of its revision. The ack column measures the initial submission on the client. Load is the Mac one-minute load average. Blank fields mean no observation. A missing finish or usage report can occur when the worker lost the race, the deadline elapsed or the provider omitted telemetry. Of 118 attempts, 85 reported cost, totaling $0.061725. The remaining 33 costs and the final provider bill are unknown. Offline delay is excluded. No CI or deployment time is included.
 
+### Keeping your place through a correction
+
+[Watch the correction while scrolled into the function](reading-position.mp4). The simulator was reading the path reconstruction step when the desktop removed one word from the list. RCA published a new base in 15.02 seconds. The reader exposed **View update** and kept the old function and explanation visible. Tapping the button showed the new answer on the same question. The shared destination then matched that revision.
+
+The original screenshots from iOS run `run-0cba228c794ccaf0` had the same pixel digest in a 950 × 760 area of the code pane at x 220, y 110 in landscape before submission, after publication and before accepting the change. The digest changed after the tap. This was one live correction on an iPhone 14 Pro simulator. Another run without interaction updated in place. The mounted route caught the original jump and then passed all three scenarios in published flow `flow-9c4ddd02e8f71702`. A separate cache test restored the held optimization, its sources and its question destination. The simulator metrics endpoint still returned HTTP 400. The route report posted successfully.
+
 ## Capture comparison
 
 Each run submitted the same first-pair screenshot, overlapping example and final correction to return every matching index pair. The client also resent the middle ID and sent the same bytes with a different ID. All eight final snapshots contained three distinct sources on one question. Each completed correction gave `[[0, 1], [0, 2], [1, 2]]` for `[1, 1, 1]` and target `2`. This was checked against the expected result without running generated code.
@@ -116,6 +132,31 @@ A single debug RCA instance on the Mac served the same 89,288-byte Word Ladder i
 | Same files after restart | 3.3 ms | 2.7 ms | 3.0 ms | 20 |
 
 The first sample uses an established socket. These are storage and transport timings. They exclude the model and phone rendering. In the next live Word Ladder II submission, the desktop observer saw a working revision at 107 ms. The primary started 9 ms after RCA acceptance. The alternate started at 5.002 seconds. Neither produced text. Both executor sessions logged cancellation and abort within 60 ms of the 30-second cutoff. The earlier, much later abort remains a separate observation.
+
+## Recovering at the deadline
+
+The combined controlled-clock test first reproduced a missing optimization at 29 seconds. RCA had waited for a diagram repair before allowing the completed approach to publish. A second failure showed that an empty timed-out reply counted as a duplicate.
+
+RCA now records `base_complete` when the required answer, code and complexity are present. Optional sections can still appear in `missing`. The reader keeps the code available and offers retry for a missing section. Retrying an incomplete example preserves the existing Python and steps.
+
+| Time after acceptance | Observed result |
+| --- | --- |
+| 1 s | The base has valid Python and an invalid diagram. A repair starts. |
+| 25 s | The first improvement finishes and is published. |
+| 29 s | A repeat submission returns the same receipt. The restored snapshot has the base and first improvement. A separate request starts. |
+| 30.1 s | The base remains usable. Only the example needs repair. The final improvement has timed out. |
+| 32 s | The unrelated request finishes. |
+| 42 s | No late output modified any of the original three records. |
+
+The service used a controlled provider and clock. The mounted reader accepted a completed answer with a retryable example and cleared the warning after repair. All 106 service-core tests, 32 reader unit tests and three mounted flows passed. The flow report was published as `flow-0194e5d6700c6274`. Clippy and the app type check passed.
+
+### Repairing a known example
+
+[Live error and manual retry](example-repair.mp4) joins two iPhone 14 Pro simulator recordings. MiniMax M3.1 Flash produced code and an impossible step, `lot → dog`, in the second path. The desktop received its acknowledgement at 131 ms. First solution content arrived at 21.88 s and code at 22.13 s. The validator rejected the example. Neither the provider repair nor either optional improvement finished in budget.
+
+After a service restart with the deterministic repair installed, tapping **Retry** on the saved answer produced `lot → log → cog`. A fresh RCA read returned both shortest paths, one original source, the same answer ID, generation 2 and no missing sections. Removing the Example section from each version yielded identical text. A new T3 read also returned the corrected text, but replay included the previous attempt as an additional question. The [chat replay check](#replaying-repaired-answers-in-native-chat) covers the fix.
+
+For explicit one-letter transformations the checker compares every recognized transition, path length and number of unique paths against a breadth-first search of at most 64 supplied words. It reconstructs at most 16 tied paths of at most 24 words for unambiguous lists. Unknown results stay distinct from contradictions. No captured program runs. A controlled optimization test verified three generation calls with no extra model repair. All 109 service-core tests and 16 RCA integration flows passed, along with Clippy. The metrics receiver rejected the iOS run rows with HTTP 400. The video combines runs `run-9b602fcf396414a2` and `run-80aec3c698add478`.
 
 ## Measuring model attempts
 

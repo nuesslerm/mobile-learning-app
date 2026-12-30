@@ -20,4 +20,8 @@ Commands:
   screen --name <text> --out <file>
                          writes the script that reads a screen drawn from library instances, one frame per skin
   layout --screens <file> --skin <id> --layers <dir> --real <file>
-                         judges one skin's frame of that screen: layout defects, and each box against the real screen
+                         judges one skin's frame of that screen: layout defects, each box against the real screen,
+                         and what its author set by hand
+  tokens --out <file> [--page <name>]
+                         writes the script that makes the app's spacing, radii and font sizes Figma variables and
+                         binds a page's equal values to them

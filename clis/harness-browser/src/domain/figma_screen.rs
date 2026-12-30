@@ -1,5 +1,6 @@
 //! The screen check's judgement: a screen drawn in Figma from library instances, judged from its geometry alone and
 //! against the same screen in the app. Nothing here reads a file or talks to Figma.
+use super::figma_tokens::{Tokens, RADIUS, SPACE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -12,6 +13,8 @@ const SLACK: f64 = 0.5;
 /// Figma keeps a text's box on whole points, so a text may stand up to a point past the box the web gave it.
 const TEXT_SLACK: f64 = 1.0;
 const TAPPABLE: [&str; 6] = ["button", "tab", "link", "checkbox", "switch", "menuitem"];
+/// The variable collections generated from the code: a value that follows one of these is the app's.
+const GENERATED: [&str; 5] = ["Space", "Radius", "Font size", "Scheme", "Skin"];
 
 type Rect = [f64; 4];
 
@@ -91,10 +94,13 @@ fn apart(a: Rect, b: Rect) -> f64 {
     a.iter().zip(b).map(|(here, there)| (here - there).abs()).fold(0.0, f64::max)
 }
 
+/// A tap target: its instance, its name and its drawn size.
+type Target = (String, String, [f64; 2]);
+
 #[derive(Default)]
 struct Inner {
     overlap: Vec<Value>,
-    small: Vec<Value>,
+    targets: Vec<Target>,
     shape: Vec<Value>,
 }
 
@@ -200,9 +206,10 @@ impl<'a> Drawn<'a> {
     /// over each other here, and tap targets under the limit.
     fn inner(&self, at: usize, capture: &Value, label: &str, found: &mut Inner) {
         let [_, _, width, height] = self.layers[at].at;
-        if capture["role"].as_str().is_some_and(|role| TAPPABLE.contains(&role)) && width.min(height) < TAP_LIMIT - SLACK {
-            let target = capture["id"].as_str().or(capture["name"].as_str()).unwrap_or_default();
-            found.small.push(json!({ "in": label, "target": target, "size": [rounded(width), rounded(height)] }));
+        if capture["role"].as_str().is_some_and(|role| TAPPABLE.contains(&role)) {
+            // The accessible label is what skins share: one names a control by test id, another by the label alone.
+            let target = ["label", "id", "name"].iter().find_map(|key| capture[*key].as_str()).unwrap_or_default();
+            found.targets.push((label.to_string(), target.to_string(), [rounded(width), rounded(height)]));
         }
         if capture["type"] != "frame" {
             return;
@@ -274,12 +281,40 @@ impl<'a> Drawn<'a> {
     }
 }
 
+/// Each tap target of a screen's instances by its instance, its name and which target of that name it is there.
+fn targets_of(found: &[Target]) -> BTreeMap<(&str, &str, usize), [f64; 2]> {
+    let mut seen = BTreeMap::<(&str, &str), usize>::new();
+    found.iter().map(|(within, target, size)| {
+        let nth = seen.entry((within, target)).or_default();
+        *nth += 1;
+        ((within.as_str(), target.as_str(), *nth), *size)
+    }).collect()
+}
+
+fn smaller_side(size: [f64; 2]) -> f64 {
+    size[0].min(size[1])
+}
+
 /// One screen judged: its layout defects, how far each instance's component and the layers inside it sit from the same
 /// ones of the real screen, and `pass`. `base` is the same screen in the skin the others are compared with; `real` is
-/// the root layer of the real screen in this screen's skin.
-pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens, real: &Value) -> Result<Value, String> {
+/// the root layer of the real screen in this screen's skin. A tap target under the limit is a defect when the base draws
+/// it larger: the base comes with its own captures, which say what its tap targets are.
+pub(crate) fn judge(screen: &Value, base: Option<(&Value, &Specimens)>, specimens: &Specimens, real: &Value) -> Result<Value, String> {
     let drawn = Drawn::read(screen)?;
-    let base = base.map(Drawn::read).transpose()?;
+    let base_targets = match base {
+        Some((frame, captures)) => {
+            let frame = Drawn::read(frame)?;
+            let mut found = Inner::default();
+            for at in frame.instances() {
+                if let Some(capture) = captures.get(&(frame.set(at).to_string(), frame.state(at).to_string())) {
+                    frame.inner(at, capture, &frame.label(at), &mut found);
+                }
+            }
+            Some(found.targets)
+        }
+        None => None,
+    };
+    let base = base.map(|(frame, _)| Drawn::read(frame)).transpose()?;
     let instances = drawn.instances();
     let mut inner = Inner::default();
     let mut real_all = Vec::new();
@@ -328,14 +363,56 @@ pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens,
     let mut overlaps = drawn.placed_overlap();
     overlaps.append(&mut inner.overlap);
     let overflow = drawn.overflow();
-    let pass = skins == 1 && overflow.is_empty() && overlaps.is_empty() && clipped.is_empty() && inner.small.is_empty() && order.is_empty() && inner.shape.is_empty() && missing.is_empty() && inside.is_empty() && worst <= BOX_LIMIT;
+    let all_targets = targets_of(&inner.targets);
+    let under: Vec<_> = all_targets.iter().filter(|(_, size)| smaller_side(**size) < TAP_LIMIT - SLACK).collect();
+    let row = |((within, target, _), size): &(&(&str, &str, usize), &[f64; 2])| json!({ "in": within, "target": target, "size": size });
+    let base_sizes = base_targets.as_deref().map(targets_of);
+    let small: Vec<Value> = under.iter().filter_map(|found| {
+        let theirs = base_sizes.as_ref()?.get(found.0).copied();
+        let shrunk = theirs.is_none_or(|theirs| smaller_side(theirs) - smaller_side(*found.1) > SLACK);
+        shrunk.then(|| {
+            let mut row = row(found);
+            row["base"] = json!(theirs);
+            row
+        })
+    }).collect();
+    let pass = skins == 1 && overflow.is_empty() && overlaps.is_empty() && clipped.is_empty() && small.is_empty() && order.is_empty() && inner.shape.is_empty() && missing.is_empty() && inside.is_empty() && worst <= BOX_LIMIT;
     Ok(json!({
         "screen": screen["name"], "skins": screen["skins"], "instances": instances.len(), "layers": drawn.layers.len(),
         "overflow": overflow, "overlap": overlaps, "clippedText": clipped, "textPastParent": past.iter().map(text).collect::<Vec<_>>(),
-        "smallTargets": inner.small, "order": order, "shape": inner.shape,
+        "smallTargets": small, "targetsUnderLimit": under.iter().map(row).collect::<Vec<_>>(), "order": order, "shape": inner.shape,
         "boxes": boxes, "worst": worst, "inside": inside, "missing": missing, "unmatched": unmatched,
         "limits": { "box": BOX_LIMIT, "tap": TAP_LIMIT }, "pass": pass,
     }))
+}
+
+/// What the screen's author set by hand instead of taking it from the library: `unbound`, a colour, gap, padding or
+/// corner of a placed frame that follows no generated variable, or a frame without auto-layout; and `foreign`, a placed
+/// layer that is neither frame nor instance. The screen frame's own padding is the device's safe area and is left out.
+pub(crate) fn by_hand(screen: &Value, tokens: &Tokens) -> [Vec<Value>; 2] {
+    let mut unbound = Vec::new();
+    let mut read = |layer: &Value, uses: &Value, is_screen: bool| {
+        for used in uses.as_array().into_iter().flatten() {
+            let (what, value, follows) = (used[0].as_str().unwrap_or_default(), &used[1], used[2].as_str().unwrap_or_default());
+            let generated = follows.split_once('/').is_some_and(|(collection, _)| GENERATED.contains(&collection));
+            if generated || (is_screen && what == "padding") {
+                continue;
+            }
+            let kind = match what {
+                "gap" | "padding" => Some(&SPACE),
+                "radius" => Some(&RADIUS),
+                _ => None,
+            };
+            let token = kind.zip(value.as_f64()).and_then(|(kind, value)| tokens.named(kind, value));
+            unbound.push(json!({ "layer": layer, "what": what, "value": value, "follows": (!follows.is_empty()).then_some(follows), "token": token }));
+        }
+    };
+    read(&screen["name"], &screen["uses"], true);
+    for row in screen["layers"].as_array().into_iter().flatten().filter(|row| row[1] == "f") {
+        read(&row[2], &row[8], false);
+    }
+    let foreign = screen["foreign"].as_array().into_iter().flatten().map(|one| json!({ "layer": one[0], "type": one[1] })).collect();
+    [unbound, foreign]
 }
 
 #[cfg(test)]
@@ -377,7 +454,7 @@ mod tests {
         let specimens = Specimens::from([(("Bar".to_string(), "default".to_string()), &capture)]);
         let screen = bar_screen("orca", [[0.0, 100.0, 150.0, 48.0], [150.0, 100.0, 150.0, 48.0]]);
         // When it is judged against itself as the base
-        let judged = judge(&screen, Some(&screen), &specimens, &real).unwrap();
+        let judged = judge(&screen, Some((&screen, &specimens)), &specimens, &real).unwrap();
         // Then it passes, and the bar's box is beside the app's with how far it is off
         assert_eq!(judged["pass"], true, "{judged}");
         assert_eq!(judged["boxes"], json!([{ "component": "Bar 1", "figma": [0.0, 100.0, 300.0, 48.0], "app": [0.0, 102.0, 300.0, 48.0], "off": 2.0 }]));
@@ -392,10 +469,52 @@ mod tests {
         let screen = bar_screen("orca", [[0.0, 100.0, 200.0, 48.0], [100.0, 100.0, 200.0, 30.0]]);
         // When it is judged
         let judged = judge(&screen, None, &specimens, &real).unwrap();
-        // Then the overlap, the small target and the box off by more than the limit are each there, and it fails
+        // Then the overlap, the target under the limit and the box off by more than the limit are each there, and it fails
         assert_eq!(judged["overlap"], json!([{ "in": "Bar 1", "a": "Cell", "b": "Cell", "by": [100.0, 30.0] }]));
-        assert_eq!(judged["smallTargets"], json!([{ "in": "Bar 1", "target": "Cell", "size": [200.0, 30.0] }]));
+        assert_eq!(judged["targetsUnderLimit"], json!([{ "in": "Bar 1", "target": "Cell", "size": [200.0, 30.0] }]));
         assert_eq!((&judged["worst"], &judged["pass"]), (&json!(10.0), &json!(false)), "{judged}");
+    }
+
+    #[test]
+    fn given_a_target_as_small_as_the_bases_and_one_the_skin_shrank_when_judged_then_only_the_shrunk_one_fails() {
+        // Given the base's bar: its first cell 42 high, under the limit as the app draws it, its second 48
+        let (capture, real) = (bar_capture(), real_bar([0.0, 100.0, 300.0, 48.0]));
+        let specimens = Specimens::from([(("Bar".to_string(), "default".to_string()), &capture)]);
+        let base = bar_screen("tamagui", [[0.0, 100.0, 150.0, 42.0], [150.0, 100.0, 150.0, 48.0]]);
+        // When a skin that keeps the first cell at 42 and draws the second 40 high is judged against it
+        let screen = bar_screen("orca", [[0.0, 100.0, 150.0, 42.0], [150.0, 100.0, 150.0, 40.0]]);
+        let judged = judge(&screen, Some((&base, &specimens)), &specimens, &real).unwrap();
+        // Then both are listed under the limit, and only the one the base draws larger is a defect
+        let cell = |height: f64| json!({ "in": "Bar 1", "target": "Cell", "size": [150.0, height] });
+        assert_eq!(judged["targetsUnderLimit"], json!([cell(42.0), cell(40.0)]));
+        assert_eq!(judged["smallTargets"], json!([{ "in": "Bar 1", "target": "Cell", "size": [150.0, 40.0], "base": [150.0, 48.0] }]));
+        assert_eq!(judged["pass"], false, "{judged}");
+        // And the base's own frame, with nothing to compare, lists its small cell and does not fail on it
+        let own = judge(&base, None, &specimens, &real).unwrap();
+        assert_eq!((&own["smallTargets"], &own["targetsUnderLimit"], &own["pass"]), (&json!([]), &json!([cell(42.0)]), &json!(true)), "{own}");
+    }
+
+    #[test]
+    fn given_a_base_that_names_a_target_by_test_id_and_a_skin_by_its_label_when_judged_then_the_label_pairs_them() {
+        // Given the base's bar, each cell named by its test id and labelled, and a skin's bar whose cells carry the label alone
+        let bar = |first: Value, second: Value| {
+            let cell = |x: f64, named: Value| frame(named["name"].clone().as_str().unwrap(), [x, 0.0, 100.0, 48.0], named);
+            frame("ShowcaseSpecimen", [0.0, 0.0, 200.0, 48.0], json!({ "children": [frame("div", [0.0, 0.0, 200.0, 48.0], json!({ "components": ["Bar"], "children": [cell(0.0, first), cell(100.0, second)] }))] }))
+        };
+        let theirs = bar(json!({ "name": "bar-back", "id": "bar-back", "label": "Back", "role": "button" }), json!({ "name": "bar-more", "id": "bar-more", "label": "More", "role": "button" }));
+        let ours = bar(json!({ "name": "Back", "role": "button" }), json!({ "name": "More", "role": "button" }));
+        let key = ("Bar".to_string(), "default".to_string());
+        let (base_specimens, specimens) = (Specimens::from([(key.clone(), &theirs)]), Specimens::from([(key, &ours)]));
+        let real = real_bar([0.0, 100.0, 300.0, 48.0]);
+        let base = bar_screen("tamagui", [[0.0, 100.0, 150.0, 36.0], [150.0, 100.0, 150.0, 48.0]]);
+        // When the skin, which keeps the first cell at 36 high and draws the second 36 high, is judged against the base
+        let screen = bar_screen("orca", [[0.0, 100.0, 150.0, 36.0], [150.0, 100.0, 150.0, 36.0]]);
+        let judged = judge(&screen, Some((&base, &base_specimens)), &specimens, &real).unwrap();
+        // Then only the cell the base draws larger is a defect, beside the base's size of the cell with the same label
+        assert_eq!(judged["smallTargets"], json!([{ "in": "Bar 1", "target": "More", "size": [150.0, 36.0], "base": [150.0, 48.0] }]), "{judged}");
+        // And the base's own frame lists its small cell by the label
+        let own = judge(&base, None, &base_specimens, &real).unwrap();
+        assert_eq!(own["targetsUnderLimit"], json!([{ "in": "Bar 1", "target": "Back", "size": [150.0, 36.0] }]), "{own}");
     }
 
     #[test]
@@ -462,7 +581,7 @@ mod tests {
         let (capture, real) = (bar_capture(), frame("Home", [0.0, 0.0, 300.0, 400.0], json!({})));
         let specimens = Specimens::from([(("Bar".to_string(), "default".to_string()), &capture)]);
         // When a skin with a wider title, another first component and a bar pushed 20 points off the side is judged
-        let judged = judge(&screen("orca", 130.0, "Card", 20.0), Some(&base), &specimens, &real).unwrap();
+        let judged = judge(&screen("orca", 130.0, "Card", 20.0), Some((&base, &specimens)), &specimens, &real).unwrap();
         // Then the bar's overflow, the changed order and the cut title are named; the row past the list's end is not
         assert_eq!(judged["overflow"], json!([{ "layer": "Bar 1", "by": [20.0, 0.0] }]));
         assert_eq!(judged["order"], json!([{ "at": 1, "here": "Card", "base": "Row" }]));

@@ -92,7 +92,11 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   };
   act(() => send({ seq: 4, selected: failed.id, answers: [done, reply, failed] }));
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('Could not finish');
-  act(() => send({ seq: 5, selected: fixed.id, answers: [done, reply, failed, fixed] }));
+  const incomplete = { ...fixed, base_complete: true, missing: ['Example'] };
+  act(() => send({ seq: 5, selected: fixed.id, answers: [done, reply, failed, incomplete] }));
+  expect(screen.getByTestId('ReaderCode').textContent).toContain('yield i');
+  expect(screen.getByTestId('ReaderStatus').textContent).toContain('Retry');
+  act(() => send({ seq: 6, selected: fixed.id, answers: [done, reply, failed, fixed] }));
   expect(screen.getByTestId('LandscapeReader').textContent).not.toContain('Could not finish');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
 });
@@ -204,4 +208,66 @@ it('Given RCA Word Ladder II answers, When reading the example and its optimizat
   verify('2 / 3', '');
   expect(state.selected).toBe('count');
   expect(state.answers.every((a) => a.read)).toBe(true);
+});
+
+it('Given an answer I have opened, When a correction finishes, Then I can keep reading and open the update when ready', async () => {
+  const base: RemoteAnswer = {
+    id: 'base',
+    thread: 'thread',
+    question: 'q',
+    problem: 'sum',
+    previous: null,
+    parent: null,
+    level: 0,
+    read: true,
+    archived: false,
+    status: 'complete',
+    generation: 1,
+    sources: [{ id: 'one', at: 1, kind: 'image', text: 'Input' }],
+    text: '## Question\nFind one pair\n## Answer\nStop at a match.\n## Code\n~~~python\nreturn first\n~~~',
+  };
+  const revised: RemoteAnswer = {
+    ...base,
+    id: 'corrected',
+    parent: base.id,
+    previous: base.id,
+    sources: [...base.sources, { id: 'two', at: 2, kind: 'image', text: 'Correction' }],
+    text: '## Question\nFind every pair\n## Answer\nCollect the matches.\n## Code\n~~~python\nreturn matches\n~~~',
+  };
+  const selected: string[] = [];
+  let send: (s: Snapshot) => void = () => {
+    throw new Error('No subscription');
+  };
+  const openProblems: OpenProblems = (_pair, receive) => {
+    send = receive;
+    receive({ seq: 1, selected: base.id, answers: [base] });
+    return {
+      close() {},
+      select(id) {
+        selected.push(id);
+      },
+      retry() {},
+      submit: async () => undefined,
+    };
+  };
+  const reader = {
+    restore: async () => ({
+      url: 'https://fixture.invalid',
+      token: 'fixture',
+      scope: 'revision',
+    }),
+    saved: async () => undefined,
+    save: () => undefined,
+    openProblems,
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await screen.findByText('Find one pair');
+  await session.tap('ReaderToggle');
+  act(() => send({ seq: 2, selected: revised.id, answers: [base, revised] }));
+  expect(screen.getByTestId('ReaderCode').textContent).toContain('return first');
+  expect(screen.getByTestId('ReaderStatus').textContent).toContain('View update');
+  await session.tap('ReaderStatus');
+  expect(screen.getByTestId('ReaderCode').textContent).toContain('return matches');
+  expect(screen.queryByTestId('ReaderStatus')).toBeNull();
+  expect(selected.at(-1)).toBe(revised.id);
 });

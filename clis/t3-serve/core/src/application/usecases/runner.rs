@@ -269,6 +269,9 @@ impl Runner {
             }
         })?;
         self.advance(thread, seen);
+        if self.engine.is_reader(thread) {
+            self.sync_thread(thread);
+        }
         Ok(())
     }
 
@@ -397,6 +400,11 @@ impl Runner {
                 self.advance(thread, after);
             }
             if !page.more || page.events.is_empty() {
+                if let Some(turns) = page.reader_turns {
+                    if let Err(error) = self.engine.reconcile_reader(thread, page.last_seq, &turns) {
+                        self.log.event("reader.replay.failed", &[("thread",thread.to_string()), ("error",error.0)]);
+                    }
+                }
                 if !migrated { self.remember(&migration, "1"); }
                 return;
             }
@@ -422,6 +430,9 @@ impl Runner {
                     self.log.event("run.thread_event.record.failed", &[("thread", thread.to_string()), ("error", error.0)]);
                     return Follow::Stop;
                 }
+            }
+            if matches!(event.kind, AgentEventKind::TurnFinished(_)) && self.engine.is_reader(thread) {
+                self.sync_thread(thread);
             }
             seen = event.seq;
             Follow::Continue

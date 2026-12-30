@@ -22,6 +22,7 @@ interface DoubleNode {
   strokes?: unknown;
   effects?: unknown;
   explicitVariableModes?: Record<string, string>;
+  boundVariables?: Record<string, unknown>;
   absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   appendChild(child: DoubleNode): void;
   remove(): void;
@@ -31,6 +32,7 @@ interface DoubleNode {
   detachInstance(): DoubleNode;
   findAll(wanted: (node: DoubleNode) => boolean): DoubleNode[];
   setExplicitVariableModeForCollection(collection: { id: string }, mode: string): void;
+  setBoundVariable(field: string, variable: { id: string }): void;
   getMainComponentAsync?(): Promise<DoubleNode>;
 }
 
@@ -93,6 +95,9 @@ function node(type: string): DoubleNode {
     setExplicitVariableModeForCollection(collection, mode) {
       self.explicitVariableModes = { ...self.explicitVariableModes, [collection.id]: mode };
     },
+    setBoundVariable(field, variable) {
+      self.boundVariables = { ...self.boundVariables, [field]: { type: 'VARIABLE_ALIAS', id: variable.id } };
+    },
   };
   return self;
 }
@@ -118,7 +123,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, getMainComponentAsync: _main, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
@@ -128,7 +133,9 @@ interface DoubleVariable {
   resolvedType: string;
   variableCollectionId: string;
   valuesByMode: Record<string, unknown>;
+  scopes: string[];
   setValueForMode(mode: string, value: unknown): void;
+  remove(): void;
 }
 
 interface DoubleCollection {
@@ -143,10 +150,13 @@ interface DoubleCollection {
 function variableStore() {
   const collections: DoubleCollection[] = [];
   const held: DoubleVariable[] = [];
+  let created = 0;
   const bound = (paint: object, field: string, variable: DoubleVariable) => ({ ...paint, boundVariables: { [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } });
   const api = {
     getLocalVariableCollectionsAsync: async () => collections,
     getLocalVariablesAsync: async () => held,
+    getVariableByIdAsync: async (id: string) => held.find((one) => one.id === id) ?? null,
+    getVariableCollectionByIdAsync: async (id: string) => collections.find((one) => one.id === id) ?? null,
     createVariableCollection: (name: string) => {
       const self: DoubleCollection = {
         id: `VariableCollectionId:${collections.length + 1}`,
@@ -165,7 +175,12 @@ function variableStore() {
       return self;
     },
     createVariable: (name: string, collection: DoubleCollection, resolvedType: string) => {
-      const self: DoubleVariable = { id: `VariableID:${held.length + 1}`, name, resolvedType, variableCollectionId: collection.id, valuesByMode: {}, setValueForMode: (mode, value) => { self.valuesByMode[mode] = value; } };
+      created += 1;
+      const self: DoubleVariable = {
+        id: `VariableID:${created}`, name, resolvedType, variableCollectionId: collection.id, valuesByMode: {}, scopes: ['ALL_SCOPES'],
+        setValueForMode: (mode, value) => { self.valuesByMode[mode] = value; },
+        remove: () => { held.splice(held.indexOf(self), 1); },
+      };
       held.push(self);
       return self;
     },
@@ -180,7 +195,7 @@ function variableStore() {
       modes: collection.modes.map((mode) => mode.name),
       variables: held
         .filter((one) => one.variableCollectionId === collection.id)
-        .map((one) => ({ id: one.id, name: one.name, type: one.resolvedType, values: Object.fromEntries(collection.modes.filter((mode) => mode.modeId in one.valuesByMode).map((mode) => [mode.name, one.valuesByMode[mode.modeId]])) })),
+        .map((one) => ({ id: one.id, name: one.name, type: one.resolvedType, scopes: one.scopes, values: Object.fromEntries(collection.modes.filter((mode) => mode.modeId in one.valuesByMode).map((mode) => [mode.name, one.valuesByMode[mode.modeId]])) })),
     }));
   return { api, read };
 }
@@ -190,6 +205,7 @@ export function canvasDouble() {
   const stored = variableStore();
   const figma = {
     root,
+    mixed: Symbol('mixed'),
     variables: stored.api,
     createPage: () => {
       const page = node('PAGE');
@@ -202,6 +218,7 @@ export function canvasDouble() {
       if (!missing || font.style === missing) throw new Error('no such font');
     },
     createFrame: () => node('FRAME'),
+    createRectangle: () => node('RECTANGLE'),
     createComponent: () => node('COMPONENT'),
     createText: text,
     // Each shape becomes a vector painted with its own `rgb()` fill and stroke, or the root's where it names none.

@@ -90,7 +90,7 @@ const lookup: Approach = {
 
 export const twoSum: Demo = {
   title: 'Two Sum',
-  evidence: 'Two Sum · [3, 2, 4] · target 6',
+  evidence: 'Find two distinct indices in [3, 2, 4] whose values add up to 6. Return the indices, not the values.',
   prompts: ['Can I use the same number twice?', 'What if no pair adds up to the target?'],
   source: {
     prompt: 'Two Sum',

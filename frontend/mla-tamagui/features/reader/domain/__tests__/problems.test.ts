@@ -1,5 +1,14 @@
 import { expect, it } from 'vitest';
-import { applyEvent, destination, parseStream, project, type RemoteAnswer, type Snapshot } from '../problems';
+import {
+  applyEvent,
+  destination,
+  parseStream,
+  project,
+  readingKey,
+  readingVersion,
+  type RemoteAnswer,
+  type Snapshot,
+} from '../problems';
 import { empty, sequence, solution, visit } from '../journal';
 
 function answer(
@@ -148,4 +157,26 @@ it('Given a retry and a new child in a recovery snapshot, when the old attempt f
   });
   expect(restored.answers).toEqual([fixed, child]);
   expect(project(restored, empty).paths).toHaveLength(2);
+});
+
+it('Given a held optimization, when a new revision arrives during relaunch, then Sources and questions still refer to the displayed code', () => {
+  const pos = { turn: 'q1', option: 'fast' };
+  const optimized = answer('opt', 'q1', 'fast', null, 1);
+  const local = project({ ...initial, answers: [first, optimized] }, empty);
+  const saved = JSON.parse(JSON.stringify({ ...local, held: { [readingKey(pos)]: optimized.id } }));
+  const updated = {
+    ...answer('newer', 'q1', 'fast', 'opt', 1),
+    previous: 'opt',
+    sources: [...optimized.sources, { id: 'two', kind: 'image' as const, text: 'Correction', at: 12 }],
+  };
+  const state = { ...initial, answers: [first, optimized, updated] };
+  const restored = project(state, saved);
+  const { answer: visible, update } = readingVersion(restored, pos);
+  expect(visible.explanation?.answer).toBe('opt');
+  expect(visible.sources.map((s) => s.id)).toEqual(['one']);
+  expect(destination(state, visible, pos.option)?.id).toBe(optimized.id);
+  expect(update).toBe(updated.id);
+  expect(readingVersion(restored, { turn: 'q1' }).update).toBeUndefined();
+  expect(readingVersion(project(state, local), pos).answer.revision).toBe(updated.id);
+  expect(project({ ...state, answers: [] }, restored).held).toBeUndefined();
 });

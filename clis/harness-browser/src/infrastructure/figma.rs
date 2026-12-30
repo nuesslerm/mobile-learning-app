@@ -283,6 +283,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "undeclared" => ("figma undeclared", super::figma_reach::reach(&parse_spec(rest, &super::figma_reach::SPEC)?), "declare each reported screen as a state of its showcase item (catalog.ts and the item), or leave it: nothing fails on this list"),
         "screen" => ("figma screen", super::figma_screen::screen(&parse_spec(rest, &super::figma_screen::SCREEN_SPEC)?), "run the script through use_figma and save its answer as it is, then wf figma layout once per skin"),
         "layout" => ("figma layout", super::figma_screen::layout(&parse_spec(rest, &super::figma_screen::LAYOUT_SPEC)?), "a defect inside an instance is the library's: fix the capture or the builder and redraw; one between instances is the screen's"),
+        "tokens" => ("figma tokens", super::figma_tokens::tokens(&parse_spec(rest, &super::figma_tokens::SPEC)?), "run the script through use_figma: once for the library page, once more with --page for each page of screens"),
         _ => return None,
     };
     Some(match outcome {

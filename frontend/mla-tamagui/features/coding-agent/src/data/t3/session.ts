@@ -178,6 +178,13 @@ export function openConversation(
             messageSchema.parse(item.event.payload)
           ),
         };
+      } else if (item.event?.type === 'message.removed') {
+        const { id } = z.object({ id: z.string() }).parse(item.event.payload);
+        snapshot = {
+          ...snapshot,
+          messages: snapshot.messages.filter((message) => message.id !== id),
+          turnItems: snapshot.turnItems?.filter((row) => row.messageId !== id),
+        };
       } else if (item.event?.type === 'run.created' || item.event?.type === 'run.updated') {
         snapshot = {
           ...snapshot,

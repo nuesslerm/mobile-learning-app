@@ -42,6 +42,7 @@ struct Inner {
     subscribers: Vec<Sender<Arc<Published>>>,
     shell_replay: VecDeque<(u64, Vec<Value>)>,
     /// Command ids refused for a missing thread, with the first refusal's message; the pin refuses a repeat with it (a restart forgets them).
+    reader_sequences: HashMap<String, u64>,
     rejected: HashMap<String, String>,
 }
 
@@ -74,7 +75,7 @@ impl Engine {
                 }
             }
         }
-        Ok(Engine { store, clock, ids, inner: Mutex::new(Inner { state, subscribers: Vec::new(), shell_replay, rejected: HashMap::new() }) })
+        Ok(Engine { store, clock, ids, inner: Mutex::new(Inner { state, subscribers: Vec::new(), shell_replay, reader_sequences: HashMap::new(), rejected: HashMap::new() }) })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -151,11 +152,29 @@ impl Engine {
         Ok(Dispatched { sequence, row: project_row(inner), effect: decision.effect, replayed: false })
     }
 
+    pub(super) fn is_reader(&self, thread: &str) -> bool {
+        self.lock().reader_sequences.contains_key(thread)
+    }
+
+    pub(super) fn reconcile_reader(&self, thread: &str, seq: u64, turns: &[[String; 2]]) -> Result<(), StoreError> {
+        let mut inner = self.lock();
+        if !inner.state.threads.contains_key(thread) || inner.reader_sequences.get(thread).is_some_and(|latest| *latest > seq) {
+            return Ok(());
+        }
+        let drafts = crate::domain::decider::reconcile_reader(&inner.state, thread, turns, self.clock.now_ms());
+        if !drafts.is_empty() {
+            self.commit(&mut inner, drafts, &format!("reader:{thread}:{seq}"), None)?;
+        }
+        inner.reader_sequences.insert(thread.into(), seq);
+        Ok(())
+    }
+
     pub(super) fn reader_sessions(&self, checkout: &Value, rows: &[Value]) -> Result<(), String> {
         let mut inner = self.lock();
         let mut project = None;
         for row in rows.iter().filter(|r| r["reader"].is_object() && r["workspace"] == checkout["workspace"]) {
             let id = row["id"].as_str().ok_or("Missing reader thread id.")?;
+            inner.reader_sequences.entry(id.into()).or_default();
             if inner.state.threads.contains_key(id) || inner.state.deleted.contains_key(id) {
                 continue;
             }
