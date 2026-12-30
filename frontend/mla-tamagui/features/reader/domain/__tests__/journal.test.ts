@@ -52,6 +52,10 @@ it('Given a photo with a single result, When the summary invents an all-results 
   };
   const result = interpret(JSON.stringify({ ...wrong, evidence }), true);
   expect(result.question).toBe([evidence.request, ...evidence.constraints, evidence.example].join('\n'));
+  const combined = { ...evidence, request: evidence.request + ' Exactly one pair exists.' };
+  expect(interpret(JSON.stringify({ ...wrong, evidence: combined }), true).question).toBe(
+    combined.request + '\n' + evidence.example
+  );
   expect(result.strategies).toEqual([]);
   expect(() => interpret(JSON.stringify(wrong), true)).toThrow();
 });

@@ -47,9 +47,13 @@ export function interpret(raw: string, fromPhotos = false) {
   if (!fromPhotos) return task;
   const { evidence } = z.object({ evidence: capture }).parse(value);
   // A paraphrase or suggested strategy can silently change the required output.
-  const question = [
-    ...new Set([evidence.request, ...evidence.constraints, evidence.example].filter(Boolean)),
-  ].join('\n');
+  const parts = [evidence.request];
+  for (const detail of [...evidence.constraints, evidence.example]) {
+    const clause = detail.trim();
+    const repeated = parts.some((part) => part === clause || part.split(/(?<=[.!?])\s+/).includes(clause));
+    if (clause && !repeated) parts.push(clause);
+  }
+  const question = parts.join('\n');
   return { ...task, question, strategies: [], assumptions: [] };
 }
 export function parseAnswer(raw: string) {
