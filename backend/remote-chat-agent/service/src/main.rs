@@ -86,13 +86,20 @@ async fn main() -> ExitCode {
     let bearers = Arc::new(BearerFile::at(ProcessEnv.home_dir().join(".local/state/rca/device-bearers.json")));
     let schedule_parts = ScheduleParts::real(ProcessEnv.home_dir().join(".local/state/rca/schedules.json"));
     let attachment_parts = AttachmentParts::real(ProcessEnv.home_dir().join(".local/state/rca/attachments"));
-    let reader = ask_thread_workspace.clone().map(|workspace| {
+    let reader = if let Some(workspace) = ask_thread_workspace.clone() {
         let primary = settings.opencode_default_model.clone().unwrap_or_else(|| "minimax/MiniMax-M3".into());
         let fallback = settings.rca_opencode_models.as_deref().unwrap_or_default().split(',').map(str::trim).find(|m| m.contains('/') && *m != primary).map(str::to_owned);
         let models = rca_service_core::application::agent_groups::problems::Models { share_task: true, now: tokio::time::Instant::now, provider: Arc::new(ports.client.clone()), primary, fallback };
-        let store: Arc<dyn rca_service_core::application::agent_groups::StateStore> = Arc::new(rca_service::infrastructure::agent_state::StateFile::at(ProcessEnv.home_dir().join(".local/state/rca/problems.json")));
-        (models, workspace, store)
-    });
+        let store: Arc<dyn rca_service_core::application::agent_groups::StateStore> =
+            match rca_service::infrastructure::agent_state::ReaderFiles::open(ProcessEnv.home_dir().join(".local/state/rca/problems.json")) {
+                Ok(files) => Arc::new(files),
+                Err(error) => {
+                    log::error!("reader.open_failed", error = error);
+                    return ExitCode::FAILURE;
+                }
+            };
+        Some((models, workspace, store))
+    } else { None };
     let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real(), {
         Arc::new(rca_service::infrastructure::ladder_runs::LadderRuns::new(ports.client.clone(), ask_commands, ports.ledgers.clone(), ask_files, ports.hosts.clone(), ports.orch.engine.ids()))
     }, reader);

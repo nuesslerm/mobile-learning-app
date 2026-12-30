@@ -89,13 +89,12 @@ const code: CodeSection[] = [
 ];
 
 const explanation: Explanation = {
-  answer: 'Extend every path one step at a time. Stop after the first round that reaches cog.',
+  answer: 'Extend every path one step at a time. Stop after the first round that reaches the end word.',
   examples: ['hit → hot → dot → dog → cog', 'hit → hot → lot → log → cog'],
-  takeaway: 'Two shortest paths, four moves each.',
+  takeaway: 'Two paths reach cog in four moves.',
   walkthrough: [
-    'Start with hit. Each new word differs by exactly one letter.',
-    'Copy the path at each branch. Both dog and log can reach cog because we retire words only after the whole round.',
-    'Check every path at the first successful depth. Returning the first match alone would lose the other answer.',
+    'Start at hit. Both paths copy hit and hot. Check the entire round before stopping.',
+    'Both dog and log reach cog. Retire words after the round so both chains survive.',
   ],
   cost: 'For N words of length L and P path prefixes of depth at most D, time is O(P × (N × L + D)). Peak extra space is O(N + W × D) for the set and up to W paths per round, excluding output. W can grow exponentially.',
 };
@@ -255,11 +254,11 @@ export const wordLadder: ReaderSource = {
     publish({
       title: 'Copy each path as it grows',
       question:
-        'Given hit, cog and a dictionary of equal-length words, return every shortest chain from hit to cog. Change one letter per move. Each new word must be in the dictionary. Return [] if no chain exists.',
+        'Given a start word, an end word and a dictionary, return every shortest chain. Change one letter per move. Each new word must be in the dictionary. Return [] if no chain exists.',
     });
-    const text = setTimeout(() => publish({ explanation }), 240);
-    const source = setTimeout(() => publish({ code }), 520);
-    const choices = setTimeout(() => publish({ alternatives: [parents, indexed] }), 660);
+    const text = setTimeout(() => publish({ explanation }), 410);
+    const source = setTimeout(() => publish({ code }), 710);
+    const choices = setTimeout(() => publish({ alternatives: [parents, indexed] }), 850);
     return () => {
       clearTimeout(choices);
       clearTimeout(text);

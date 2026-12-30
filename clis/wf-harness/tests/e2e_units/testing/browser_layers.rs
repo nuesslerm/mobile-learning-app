@@ -10,6 +10,13 @@ const CARD_PAGE: &str = r#"<!doctype html><title>card</title><body style="margin
 <input data-testid="query" placeholder="Search" style="width:60px;border:0;padding:0;font:13px Arial;background:transparent">
 </div>"#;
 
+const FIELDS_PAGE: &str = r#"<!doctype html><title>fields</title><body style="margin:0">
+<div data-testid="fields" style="width:200px">
+<textarea placeholder="Ask anything" style="display:block;width:200px;height:44px;box-sizing:border-box;border:0;padding:0;margin:0;resize:none;font:16px/22px Arial"></textarea>
+<input placeholder="Search" style="display:block;width:200px;height:30px;box-sizing:border-box;border:0;padding:0;margin:0;font:16px/22px Arial">
+<div><span style="font:12px Arial;font-variant-numeric:tabular-nums">09:41</span><span style="font:12px Arial">09:41</span></div>
+</div>"#;
+
 fn child<'a>(layer: &'a Value, kind: &str) -> &'a Value {
     layer["children"].as_array().unwrap().iter().find(|c| c["type"] == kind).unwrap_or_else(|| panic!("no {kind} in {layer}"))
 }
@@ -99,6 +106,25 @@ fn given_components_marked_at_their_root_when_layers_are_read_then_each_drawn_ro
     assert_eq!((&children[1]["components"], &children[1]["y"]), (&Value::Null, &json!(40)), "an unmarked box names none");
 }
 
+#[test]
+fn given_a_screen_without_a_test_id_when_layers_are_read_by_member_then_the_tree_starts_at_that_members_drawn_root() {
+    // Given a page whose Button is marked on a boxless wrapper and carries no test id.
+    let s = browser_session("wf-browser-layers-member-", &serve_page(MARKED_PAGE));
+    s.open("marked", json!({}));
+    s.result(&["open-link", &s.base, "--device", "marked"]);
+
+    // When the layers are read by the member's name, by a member the page does not draw, and by both handles.
+    let read = s.result(&["layers", "--member", "Button", "--device", "marked"]);
+    let missing = s.wf(&["layers", "--member", "Sheet", "--device", "marked"]);
+    let both = s.wf(&["layers", "--id", "screen", "--member", "Button", "--device", "marked"]);
+
+    // Then the tree is the box the Button draws, and the misses fail with the reason.
+    assert_eq!((&read["root"]["width"], &read["root"]["height"], &read["origin"]), (&json!(200), &json!(40), &json!({ "x": 0, "y": 0 })), "{read}");
+    assert_eq!(missing.exit_code, 1, "{}", missing.stdout);
+    assert_eq!(line(&missing)["error"], "no drawn root of the member Sheet");
+    assert_eq!(both.exit_code, 2, "{}", both.stdout);
+}
+
 const PLACED_PAGE: &str = r#"<!doctype html><title>placed</title><body style="margin:0">
 <div data-testid="screen" style="position:relative;width:200px;height:100px">
 <div style="position:absolute;left:20px;right:20px;bottom:10px;height:30px;background:rgb(28,28,30)"></div>
@@ -120,4 +146,37 @@ fn given_boxes_placed_out_of_flow_when_layers_are_read_then_each_names_the_edges
     let children = read["root"]["children"].as_array().unwrap();
     let held: Vec<&Value> = children.iter().map(|c| &c["held"]).collect();
     assert_eq!(held, [&json!("rbl"), &json!("tl"), &Value::Null], "{read}");
+}
+
+#[test]
+fn given_a_text_area_two_lines_tall_when_its_layers_are_read_then_its_text_says_how_many_lines_its_box_holds() {
+    // Given a text area 44 px tall whose lines are 22 px, above a one-line field 30 px tall with the same line height.
+    let s = browser_session("wf-browser-layers-fields-", &serve_page(FIELDS_PAGE));
+    s.open("fields", json!({}));
+    s.result(&["open-link", &s.base, "--device", "fields"]);
+
+    // When the layers are read.
+    let read = s.result(&["layers", "--id", "fields", "--device", "fields"]);
+
+    // Then the text area's text keeps the area's box and counts the two lines it holds, and the field's text is one line.
+    let children = read["root"]["children"].as_array().unwrap();
+    let (area, field) = (child(&children[0], "text"), child(&children[1], "text"));
+    assert_eq!((&area["height"], &area["lines"], &area["field"]), (&json!(44), &json!(2), &json!(true)), "{read}");
+    assert_eq!((&field["height"], &field["lines"]), (&json!(30), &json!(1)), "{read}");
+}
+
+#[test]
+fn given_a_time_set_in_tabular_numerals_when_layers_are_read_then_its_font_says_so_and_plain_text_does_not() {
+    // Given a time set in tabular numerals beside the same time in the font's own figures.
+    let s = browser_session("wf-browser-layers-tabular-", &serve_page(FIELDS_PAGE));
+    s.open("fields", json!({}));
+    s.result(&["open-link", &s.base, "--device", "fields"]);
+
+    // When the layers are read.
+    let read = s.result(&["layers", "--id", "fields", "--device", "fields"]);
+
+    // Then only the first text's font is marked tabular.
+    let times = read["root"]["children"][2]["children"].as_array().unwrap();
+    let (tabular, plain) = (child(&times[0], "text"), child(&times[1], "text"));
+    assert_eq!((&tabular["font"]["tabular"], &plain["font"]["tabular"]), (&json!(true), &Value::Null), "{read}");
 }

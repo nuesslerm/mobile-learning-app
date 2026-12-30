@@ -32,10 +32,11 @@ fn declared(catalog: &str) -> Vec<(String, String)> {
 /// The specimen's layers once two reads in a row agree, the page given the chance to change in between.
 fn settled(device: &BrowserDevice) -> Result<Value, String> {
     let started = Instant::now();
-    let mut last = device.layers(SPECIMEN)?;
+    let specimen = json!({ "id": SPECIMEN });
+    let mut last = device.layers(&specimen)?;
     loop {
         device.wait_for_change(QUIET_MS, 0)?;
-        let next = device.layers(SPECIMEN)?;
+        let next = device.layers(&specimen)?;
         if next == last {
             return Ok(next);
         }

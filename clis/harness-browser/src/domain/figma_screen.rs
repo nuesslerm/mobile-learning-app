@@ -62,10 +62,18 @@ fn component_path(capture: &Value, set: &str) -> Option<Vec<usize>> {
     })
 }
 
-/// Every component of the real screen that stands in no other one: the names it carries and its box.
-fn real_components<'a>(layer: &'a Value, into: &mut Vec<(&'a Vec<Value>, Rect)>) {
-    if let Some(names) = layer["components"].as_array().filter(|names| !names.is_empty()) {
-        into.push((names, rect(layer)));
+fn held(layer: &Value) -> &[Value] {
+    layer["children"].as_array().map(Vec::as_slice).unwrap_or_default()
+}
+
+fn is_component(layer: &Value) -> bool {
+    layer["components"].as_array().is_some_and(|names| !names.is_empty())
+}
+
+/// Every component of the real screen that stands in no other one.
+fn real_components<'a>(layer: &'a Value, into: &mut Vec<&'a Value>) {
+    if is_component(layer) {
+        into.push(layer);
         return;
     }
     for child in layer["children"].as_array().into_iter().flatten() {
@@ -74,8 +82,13 @@ fn real_components<'a>(layer: &'a Value, into: &mut Vec<(&'a Vec<Value>, Rect)>)
 }
 
 /// The real screen's components that carry a name, in reading order.
-fn named<'a>(all: &'a [(&'a Vec<Value>, Rect)], set: &'a str) -> impl Iterator<Item = Rect> + 'a {
-    all.iter().filter(move |(names, _)| names.iter().any(|name| name == set)).map(|(_, at)| *at)
+fn named<'a>(all: &'a [&'a Value], set: &'a str) -> impl Iterator<Item = &'a Value> + 'a {
+    all.iter().copied().filter(move |layer| layer["components"].as_array().is_some_and(|names| names.iter().any(|name| name == set)))
+}
+
+/// The most one of two boxes' four numbers is apart.
+fn apart(a: Rect, b: Rect) -> f64 {
+    a.iter().zip(b).map(|(here, there)| (here - there).abs()).fold(0.0, f64::max)
 }
 
 #[derive(Default)]
@@ -194,7 +207,7 @@ impl<'a> Drawn<'a> {
         if capture["type"] != "frame" {
             return;
         }
-        let (here, there) = (&self.children[at], capture["children"].as_array().map(Vec::as_slice).unwrap_or_default());
+        let (here, there) = (&self.children[at], held(capture));
         if here.len() != there.len() {
             found.shape.push(json!({ "in": label, "layer": self.layers[at].name, "figma": here.len(), "capture": there.len() }));
             return;
@@ -229,6 +242,28 @@ impl<'a> Drawn<'a> {
         texts
     }
 
+    /// The layers under `at` past the limit from the same layer of the app's component, each read from its component's
+    /// corner; the outermost of a branch only. A text is skipped, and a component of its own is compared, not entered.
+    fn inside(&self, at: usize, capture: &Value, app: &Value, corners: [Rect; 2], label: &str, found: &mut Vec<Value>) {
+        let (here, shown, there) = (&self.children[at], held(capture), held(app));
+        if here.len() != there.len() || here.len() != shown.len() {
+            return;
+        }
+        let from = |at: Rect, corner: Rect| [at[0] - corner[0], at[1] - corner[1], at[2], at[3]];
+        for ((child, shown), theirs) in here.iter().zip(shown).zip(there) {
+            let layer = &self.layers[*child];
+            if layer.kind == "t" {
+                continue;
+            }
+            let off = apart(from(layer.at, corners[0]), from(rect(theirs), corners[1]));
+            if off > BOX_LIMIT {
+                found.push(json!({ "in": label, "layer": layer.name, "figma": layer.at, "app": rect(theirs).map(rounded), "off": rounded(off) }));
+            } else if !is_component(shown) && !is_component(theirs) {
+                self.inside(*child, shown, theirs, corners, label, found);
+            }
+        }
+    }
+
     fn order(&self) -> Vec<&'a str> {
         self.instances().into_iter().map(|at| self.set(at)).collect()
     }
@@ -239,9 +274,9 @@ impl<'a> Drawn<'a> {
     }
 }
 
-/// One screen judged: its layout defects, how far each instance's component sits from the same component of the real
-/// screen, and `pass`. `base` is the same screen in the skin the others are compared with; `real` is the root layer of
-/// the real screen in this screen's skin.
+/// One screen judged: its layout defects, how far each instance's component and the layers inside it sit from the same
+/// ones of the real screen, and `pass`. `base` is the same screen in the skin the others are compared with; `real` is
+/// the root layer of the real screen in this screen's skin.
 pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens, real: &Value) -> Result<Value, String> {
     let drawn = Drawn::read(screen)?;
     let base = base.map(Drawn::read).transpose()?;
@@ -249,7 +284,7 @@ pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens,
     let mut inner = Inner::default();
     let mut real_all = Vec::new();
     real_components(real, &mut real_all);
-    let (mut boxes, mut missing, mut taken) = (Vec::new(), Vec::new(), BTreeMap::<&str, usize>::new());
+    let (mut boxes, mut inside, mut missing, mut taken) = (Vec::new(), Vec::new(), Vec::new(), BTreeMap::<&str, usize>::new());
     for at in &instances {
         let (set, state, label) = (drawn.set(*at), drawn.state(*at), drawn.label(*at));
         let nth = taken.entry(set).or_default();
@@ -260,12 +295,14 @@ pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens,
             continue;
         };
         drawn.inner(*at, capture, &label, &mut inner);
-        let component = component_path(capture, set).and_then(|path| drawn.at_path(*at, &path)).unwrap_or(*at);
+        let path = component_path(capture, set).unwrap_or_default();
+        let component = drawn.at_path(*at, &path).unwrap_or(*at);
+        let shown = path.iter().fold(*capture, |layer, child| &layer["children"][*child]);
         let figma = drawn.layers[component].at;
         match app {
             Some(app) => {
-                let off = figma.iter().zip(app).map(|(here, there)| (here - there).abs()).fold(0.0, f64::max);
-                boxes.push(json!({ "component": label, "figma": figma, "app": app.map(rounded), "off": rounded(off) }));
+                boxes.push(json!({ "component": label, "figma": figma, "app": rect(app).map(rounded), "off": rounded(apart(figma, rect(app))) }));
+                drawn.inside(component, shown, app, [figma, rect(app)], &label, &mut inside);
             }
             None => missing.push(json!(label)),
         }
@@ -291,12 +328,12 @@ pub(crate) fn judge(screen: &Value, base: Option<&Value>, specimens: &Specimens,
     let mut overlaps = drawn.placed_overlap();
     overlaps.append(&mut inner.overlap);
     let overflow = drawn.overflow();
-    let pass = skins == 1 && overflow.is_empty() && overlaps.is_empty() && clipped.is_empty() && inner.small.is_empty() && order.is_empty() && inner.shape.is_empty() && missing.is_empty() && worst <= BOX_LIMIT;
+    let pass = skins == 1 && overflow.is_empty() && overlaps.is_empty() && clipped.is_empty() && inner.small.is_empty() && order.is_empty() && inner.shape.is_empty() && missing.is_empty() && inside.is_empty() && worst <= BOX_LIMIT;
     Ok(json!({
         "screen": screen["name"], "skins": screen["skins"], "instances": instances.len(), "layers": drawn.layers.len(),
         "overflow": overflow, "overlap": overlaps, "clippedText": clipped, "textPastParent": past.iter().map(text).collect::<Vec<_>>(),
         "smallTargets": inner.small, "order": order, "shape": inner.shape,
-        "boxes": boxes, "worst": worst, "missing": missing, "unmatched": unmatched,
+        "boxes": boxes, "worst": worst, "inside": inside, "missing": missing, "unmatched": unmatched,
         "limits": { "box": BOX_LIMIT, "tap": TAP_LIMIT }, "pass": pass,
     }))
 }
@@ -359,6 +396,56 @@ mod tests {
         assert_eq!(judged["overlap"], json!([{ "in": "Bar 1", "a": "Cell", "b": "Cell", "by": [100.0, 30.0] }]));
         assert_eq!(judged["smallTargets"], json!([{ "in": "Bar 1", "target": "Cell", "size": [200.0, 30.0] }]));
         assert_eq!((&judged["worst"], &judged["pass"]), (&json!(10.0), &json!(false)), "{judged}");
+    }
+
+    #[test]
+    fn given_an_instance_whose_inside_stays_narrow_where_the_apps_stretches_when_judged_then_the_layer_is_named_and_it_fails() {
+        // Given a card shown 200 wide with a field that fills it, drawn 300 wide with the field still 180 wide in its middle
+        let card = |at: Rect, field: Rect| frame("div", at, json!({ "components": ["Card"], "children": [frame("Field", field, json!({ "children": [frame("Icon", [field[0], field[1], 20.0, 20.0], json!({}))] }))] }));
+        let capture = frame("ShowcaseSpecimen", [0.0, 0.0, 200.0, 60.0], json!({ "children": [card([0.0, 0.0, 200.0, 60.0], [10.0, 10.0, 180.0, 40.0])] }));
+        let specimens = Specimens::from([(("Card".to_string(), "default".to_string()), &capture)]);
+        let screen = json!({ "name": "Chat / orca", "skins": ["orca"], "size": [300, 400], "layers": [
+            [-1, "i", "Card", 0, 100, 300, 60, ["Card", "default", "orca", ""]],
+            [0, "f", "box", 0, 100, 300, 60],
+            [1, "f", "Field", 60, 110, 180, 40],
+            [2, "f", "Icon", 60, 110, 20, 20],
+        ] });
+        let app = |field: Rect| frame("Chat", [0.0, 0.0, 300.0, 400.0], json!({ "children": [card([0.0, 102.0, 300.0, 60.0], field)] }));
+        // When it is judged against the app, whose card is 2 points lower and whose field fills the card
+        let judged = judge(&screen, None, &specimens, &app([10.0, 112.0, 280.0, 40.0])).unwrap();
+        // Then the card's own box is within the limit, the field is named once with how far it is off inside the card, and it fails
+        assert_eq!(judged["worst"], json!(2.0));
+        assert_eq!(judged["inside"], json!([{ "in": "Card 1", "layer": "Field", "figma": [60.0, 110.0, 180.0, 40.0], "app": [10.0, 112.0, 280.0, 40.0], "off": 100.0 }]));
+        assert_eq!(judged["pass"], false, "{judged}");
+        // And against an app whose field sits as it was drawn, nothing inside is named and it passes
+        let judged = judge(&screen, None, &specimens, &app([60.0, 112.0, 180.0, 40.0])).unwrap();
+        assert_eq!((&judged["inside"], &judged["pass"]), (&json!([]), &json!(true)), "{judged}");
+    }
+
+    #[test]
+    fn given_a_slot_the_app_fills_with_another_component_when_judged_then_only_the_slots_place_is_compared() {
+        // Given a header shown with a save button in its slot: a component of its own, 42 square around an icon of 18
+        let header = |at: Rect, slot: Rect, content: Value| frame("div", at, json!({ "components": ["Header"], "children": [frame("div", slot, json!({ "children": [content] }))] }));
+        let save = frame("Save", [250.0, 0.0, 42.0, 42.0], json!({ "components": ["IconButton"], "children": [frame("svg", [262.0, 12.0, 18.0, 18.0], json!({}))] }));
+        let capture = frame("ShowcaseSpecimen", [0.0, 0.0, 300.0, 42.0], json!({ "children": [header([0.0, 0.0, 300.0, 42.0], [250.0, 0.0, 42.0, 42.0], save)] }));
+        let specimens = Specimens::from([(("Header".to_string(), "default".to_string()), &capture)]);
+        let screen = json!({ "name": "List / orca", "skins": ["orca"], "size": [300, 400], "layers": [
+            [-1, "i", "Header", 0, 100, 300, 42, ["Header", "default", "orca", ""]],
+            [0, "f", "box", 0, 100, 300, 42],
+            [1, "f", "box", 250, 100, 42, 42],
+            [2, "f", "Save", 250, 100, 42, 42],
+            [3, "f", "icon", 262, 112, 18, 18],
+        ] });
+        // And the app's header, whose slot holds a wrapper around a menu: another component, as large as the slot
+        let menu = || frame("div", [250.0, 100.0, 42.0, 42.0], json!({ "children": [frame("Menu", [250.0, 100.0, 42.0, 42.0], json!({ "components": ["Menu"] }))] }));
+        let app = |slot: Rect| frame("List", [0.0, 0.0, 300.0, 400.0], json!({ "children": [header([0.0, 100.0, 300.0, 42.0], slot, menu())] }));
+        // When it is judged
+        let judged = judge(&screen, None, &specimens, &app([250.0, 100.0, 42.0, 42.0])).unwrap();
+        // Then what the save button holds is not set against the menu, and it passes
+        assert_eq!((&judged["inside"], &judged["pass"]), (&json!([]), &json!(true)), "{judged}");
+        // And against an app whose slot stands 20 points further left, the slot is named
+        let judged = judge(&screen, None, &specimens, &app([230.0, 100.0, 42.0, 42.0])).unwrap();
+        assert_eq!(judged["inside"], json!([{ "in": "Header 1", "layer": "box", "figma": [250.0, 100.0, 42.0, 42.0], "app": [230.0, 100.0, 42.0, 42.0], "off": 20.0 }]));
     }
 
     #[test]

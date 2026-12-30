@@ -508,9 +508,13 @@ fn set_camera_input(name: &str, p: &Args) -> Result<Value, Out> {
 }
 
 fn layers(name: &str, p: &Args) -> Result<Value, Out> {
-    let Some(id) = p.val("id") else { return Err(Out::Usage("want --id <test id>".into())) };
+    let spec = match (p.val("id"), p.val("member")) {
+        (Some(id), None) => json!({ "id": id }),
+        (None, Some(member)) => json!({ "member": member }),
+        _ => return Err(Out::Usage("want --id <test id> or --member <name>, one of them".into())),
+    };
     let read = crate::infrastructure::driver::BrowserDevice::attach(name.to_string())
-        .layers(id)
+        .layers(&spec)
         .map_err(|e| failed(e, "wf browser hierarchy lists the test ids on screen"))?;
     let Some(path) = p.val("out") else { return Ok(read) };
     let text = serde_json::to_string_pretty(&read).map_err(|e| failed(e.to_string(), "read it without --out"))?;
@@ -588,7 +592,7 @@ fn spec(verb: &str) -> Spec {
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),
         "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
-        "layers" => (&["device", "id", "out"], &[], Positional::None),
+        "layers" => (&["device", "id", "member", "out"], &[], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),

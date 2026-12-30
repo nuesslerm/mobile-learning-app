@@ -16,6 +16,15 @@ import {
   DiffViewItem,
   MarkdownItem,
 } from './codingAgent';
+import {
+  ChatMessageMetaItem,
+  ChatMessageTextItem,
+  COMPOSER_STATES,
+  ComposerAddButtonItem,
+  ComposerSendButtonItem,
+  MessageBubbleItem,
+  SessionHeaderItem,
+} from './chatStates';
 import { BarChartItem, LaneChartItem, LineChartItem, RangePillsItem, SparklineItem, TabsItem } from './charts';
 import { CompactNavigationItem } from './compactNavigation';
 import { GlassPickerItem } from './glassPicker';
@@ -87,7 +96,13 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'code-block', group: 'coding-agent', title: 'CodeBlock', Component: CodeBlockItem },
   { id: 'markdown', group: 'coding-agent', title: 'Markdown', Component: MarkdownItem },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView', Component: DiffViewItem },
-  { id: 'composer', group: 'coding-agent', title: 'Composer', Component: ComposerItem },
+  { id: 'composer', group: 'coding-agent', title: 'Composer', Component: ComposerItem, states: COMPOSER_STATES },
+  ComposerAddButtonItem,
+  ComposerSendButtonItem,
+  SessionHeaderItem,
+  MessageBubbleItem,
+  ChatMessageTextItem,
+  ChatMessageMetaItem,
   { id: 'mascots', group: 'mascots', title: 'All mascots', Component: MascotLineupItem },
   ...MASCOT_POSE_ITEMS.map((item) => ({ ...item, group: 'mascots' as const })),
 ];

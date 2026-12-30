@@ -238,9 +238,9 @@ impl BrowserDevice {
         harness_core::device::png_size(path)
     }
 
-    /// The element with this test id as a tree of drawn layers: boxes relative to it, paints, text and layout.
-    pub(crate) fn layers(&self, id: &str) -> Result<Value, String> {
-        let expression = format!("(() => {{ {}\nreturn readLayers({}); }})()", page_script(LAYERS)?, json!({ "id": id }));
+    /// The element with this test id, or a member's drawn root, as a tree of drawn layers: boxes relative to it, paints, text and layout.
+    pub(crate) fn layers(&self, spec: &Value) -> Result<Value, String> {
+        let expression = format!("(() => {{ {}\nreturn readLayers({spec}); }})()", page_script(LAYERS)?);
         let read = self.client.eval(true, &expression)?;
         match read["error"].as_str() {
             Some(error) => Err(error.to_string()),

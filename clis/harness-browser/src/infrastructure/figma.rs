@@ -543,6 +543,64 @@ mod tests {
     }
 
     #[test]
+    fn given_a_text_area_that_holds_two_lines_when_its_script_runs_then_the_text_keeps_the_areas_box_at_one_lines_height() {
+        // Given a text area 44 px tall whose one line of text was captured with the area's box and the two lines it holds
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-area-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 200, "height": 44, "children": [
+                { "type": "text", "name": "Ship it", "x": 0, "y": 0, "width": 200, "height": 44, "characters": "Ship it", "lines": 2, "field": true,
+                  "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "family": "-apple-system", "size": 16, "weight": 400 } }] } });
+        std::fs::write(layers.join("composer.draft.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the text is 200 by 44 as the area is, set on lines 22 px high, and its box does not follow its words
+        let text = &ran[2][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!((&text["width"], &text["height"], &text["textAutoResize"]), (&json!(200), &json!(44), &json!("NONE")), "{text}");
+        assert_eq!(text["lineHeight"], json!({ "unit": "PIXELS", "value": 22 }));
+    }
+
+    #[test]
+    fn given_a_tab_underlined_in_another_colour_and_a_time_in_tabular_numerals_when_the_script_runs_then_each_is_drawn_with_what_the_canvas_has() {
+        // Given a filled tab with a grey right edge and a light underline, and a time 35 px wide in tabular numerals
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-figma-edges-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let side = |hex: &str, width: u32| json!({ "width": width, "color": { "hex": hex, "alpha": 1 } });
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 200, "height": 64, "children": [
+                { "type": "frame", "name": "tab", "x": 0, "y": 0, "width": 200, "height": 44, "fill": { "hex": "#262626", "alpha": 1 },
+                  "border": { "top": null, "right": side("#333333", 1), "bottom": side("#ffffff", 2), "left": null } },
+                { "type": "text", "name": "09:41", "x": 0, "y": 46, "width": 35, "height": 15, "characters": "09:41", "lines": 1,
+                  "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "family": "-apple-system", "size": 12, "weight": 400, "tabular": true } }] } });
+        std::fs::write(layers.join("session-header.connected.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the tab's one stroke is the right edge's, and the underline, which a stroke cannot colour apart, is an inner shadow 2 px up
+        let drawn = &ran[2][0]["children"][0]["children"][0]["children"];
+        let tab = &drawn[0];
+        assert_eq!((&tab["strokeRightWeight"], &tab["strokeBottomWeight"]), (&json!(1), &json!(0)), "{tab}");
+        assert_eq!(tab["strokes"][0]["color"], json!({ "r": 0.2, "g": 0.2, "b": 0.2 }));
+        assert_eq!(tab["effects"], json!([{ "type": "INNER_SHADOW", "color": { "r": 1, "g": 1, "b": 1, "a": 1 }, "offset": { "x": 0, "y": -2 }, "radius": 0, "spread": 0, "visible": true, "blendMode": "NORMAL" }]));
+
+        // And the time, whose figures the canvas cannot set tabular, is spaced out to the 35 px the page gave it: 30 wide by itself
+        assert_eq!((&drawn[1]["letterSpacing"], &drawn[1]["width"]), (&json!({ "unit": "PIXELS", "value": 1 }), &json!(35)));
+    }
+
+    #[test]
     fn given_a_set_that_grew_when_the_script_runs_again_then_the_sets_below_it_move_down() {
         // Given two items of one box each, drawn once as two sets
         crate::register_help();

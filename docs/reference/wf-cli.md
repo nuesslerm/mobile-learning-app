@@ -463,7 +463,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
-  layers --id T [--out F] [--device N] one element as a tree of drawn layers
+  layers --id T | --member M [--out F] [--device N] one element as a tree of drawn layers
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -663,24 +663,27 @@ view with markup omits form field values.
 
 ### `wf browser layers`
 
-One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
-Usage: `wf browser layers --id <test id> [--out <file>] [--device N]`
+Usage: `wf browser layers --id <test id> | --member <name> [--out <file>] [--device N]`
 
 Examples:
 
 ```sh
 wf browser layers --id ShowcaseSpecimen
 wf browser layers --id ShowcaseSpecimen --out .context/tmp/layers/compact-icon-button.default.json --device showcase
+wf browser layers --member ChatSurface --out .context/tmp/pilot2/real-tamagui-dark.json --device chat
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser layers --id <test id> [--out <file>] [--device N]
+Usage: wf browser layers --id <test id> | --member <name> [--out <file>] [--device N]
 
 One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything
-visible inside it, read from the page's computed styles. Boxes are CSS px relative to the element's own top left corner.
+visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design
+system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface.
+Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
 Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
@@ -696,9 +699,11 @@ width, height} and, where they apply:
   layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
   absolute, grow, alignSelf   how the element sits in its parent
   held                        the edges an absolute element's style names, top first: "rbl"
-  characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing}, align, decoration, truncated,
+  characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing, tabular}, align, decoration, truncated,
             placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
-            either of those, whose box is the field's own and not the drawn text's)
+            either of those, whose box is the field's own and not the drawn text's, and whose `lines` is the
+            lines a text area's box holds, 1 for a one-line field); `tabular` is there, true, on a font set in
+            tabular numerals
   svg       an svg's markup with its computed paints written as attributes
   src       an image's address
   components  the design system components this layer is the root of, outermost first: each marks its root with a
@@ -1176,7 +1181,7 @@ higher than the library looks at its own size. `texts` counts the capture's text
 
 ### `wf figma layout`
 
-Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box against the same component of the real screen. It exits 1 when the screen does not pass.
+Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box and the layers inside it against the same component of the real screen. It exits 1 when the screen does not pass.
 
 Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin>] [--figma-shot <png> --real-shot <png>]`
 
@@ -1204,11 +1209,13 @@ it. It exits 1 when the screen does not pass.
   --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
                 frame is judged without that comparison
   --figma-shot, --real-shot
-                the frame's screenshot and the real screen's, at the same size: how many pixels differ is reported as
-                a number and judges nothing
+                the frame's screenshot and the real screen's, the second at that size or a whole multiple of it (a
+                device's shot at 3 pixels a point: each block of them is averaged into its point). How many pixels
+                differ is reported as a number and judges nothing
 
 Result: {screen, skin, base, skins, instances, layers, overflow, overlap, clippedText, textPastParent, smallTargets,
-order, shape, boxes, worst, missing, unmatched, pixels, limits: {box, tap}, pass}. A defect is a row in one of these:
+order, shape, boxes, worst, inside, missing, unmatched, pixels, limits: {box, tap}, pass}. A defect is a row in one of
+these:
   overflow      {layer, by: [across, down]}: it stands past the screen's edges, other than the way an ancestor scrolls
   overlap       {a, b, by} between neighbours the author placed in one flow, or {in, a, b, by} inside an instance
                 between neighbours that stood apart in its capture
@@ -1217,6 +1224,10 @@ order, shape, boxes, worst, missing, unmatched, pixels, limits: {box, tap}, pass
   smallTargets  {in, target, size}: a button, tab, link, checkbox, switch or menu item under `limits.tap` points
   order         {at, here, base}: the first place where the instances' order differs from the base's
   shape         an instance whose layers no longer match its capture, or whose state has none: redraw the library
+  inside        {in, layer, figma, app, off}: a layer of an instance more than `limits.box` points from the same layer
+                of the app's component, each read from its component's corner; the outermost of a branch only. A
+                text is left out, and a layer that is a component of its own is compared and not entered: a slot
+                may hold another component in the app than in the showcase state
   missing       an instance whose component the real screen does not have at that place
 boxes holds {component, figma, app, off} for each instance: the box of its component layer, the box of the same
 component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`
@@ -1304,11 +1315,15 @@ backdrop its states were captured on. A set so shows the backdrop of the skin wh
 was drawn last. After every run
 the sets on the page are stacked top to bottom, so a set that gained variants pushes the ones below it down. Boxes are
 snapped to device pixels the way the browser paints them and are placed, not auto-laid-out: each holds on to its
-parent's edges (both when it fills the parent inside its padding or grows along a flex row or column, the middle when
-centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the flex
-layout would. SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. A
-field's text keeps the box of its field, as text on more than one line keeps its own. A paint the script cannot carry
-yet (shadow, backdrop filter, background image, and a canvas, image, video or iframe) is named in `skipped`.
+parent's edges (both when it fills the parent inside its padding and border or grows along a flex row or column, the
+middle when centred, else the nearer one; text and icons keep their size), so a resized instance follows roughly as the
+flex layout would. SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out.
+A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
+it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
+switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
+another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A paint the
+script cannot carry yet (shadow, backdrop filter, background image, a border in two colours on a box with no fill, and a
+canvas, image, video or iframe) is named in `skipped`.
 
 With --light the run keeps a variable collection `Scheme` with the modes `Dark` and `Light`, and in it one colour
 variable `<skin>/<name>` per pair of a dark and a light colour, alpha included. A pair takes the name of the swatch

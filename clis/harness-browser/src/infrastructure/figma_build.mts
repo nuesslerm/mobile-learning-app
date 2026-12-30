@@ -16,6 +16,7 @@ interface Tree {
   fs?: [number, number];
   ln?: number;
   bx?: 1;
+  tn?: 1;
   a?: 'c' | 'r';
   s?: Side | Side[];
   r?: number | number[];
@@ -39,6 +40,16 @@ interface Paint {
   visible?: boolean;
   color: { r: number; g: number; b: number };
   opacity: number;
+}
+
+interface Effect {
+  type: 'INNER_SHADOW';
+  color: { r: number; g: number; b: number; a: number };
+  offset: { x: number; y: number };
+  radius: number;
+  spread: number;
+  visible: boolean;
+  blendMode: 'NORMAL';
 }
 
 interface Variable {
@@ -85,6 +96,7 @@ interface Parent {
 interface Frame extends Omit<CanvasNode, 'children'>, Parent {
   fills: Paint[];
   strokes: Paint[];
+  effects: Effect[];
   strokeAlign: string;
   strokeTopWeight: number;
   strokeRightWeight: number;
@@ -132,6 +144,7 @@ interface Figma {
     createVariableCollection(name: string): Collection;
     createVariable(name: string, collection: Collection, type: 'COLOR' | 'STRING'): Variable;
     setBoundVariableForPaint(paint: Paint, field: 'color', variable: Variable): Paint;
+    setBoundVariableForEffect(effect: Effect, field: 'color', variable: Variable): Effect;
     createVariableAlias(variable: Variable): unknown;
   };
   createPage(): Page;
@@ -269,18 +282,29 @@ function sidesOf(tree: Tree): Side[] {
   return Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
 }
 
-function paintFrame(node: Frame, tree: Tree, ink: (colour: Ink) => Paint): void {
+type Inks = { ink: (colour: Ink) => Paint; shade: (colour: Ink, x: number, y: number) => Effect };
+// The way into a box from its top, right, bottom and left side.
+const INWARD = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+
+// One stroke has one colour: a side in another colour is an inner shadow as deep as the side is wide, which shows on a fill.
+function paintBorder(node: Frame, tree: Tree, { ink, shade }: Inks): void {
+  const sides = sidesOf(tree);
+  const first = sides.find((side): side is [number, Ink] => side !== 0);
+  const apart = (side: Side): side is [number, Ink] => side !== 0 && JSON.stringify(side[1]) !== JSON.stringify(first?.[1]);
+  node.strokes = first ? [ink(first[1])] : [];
+  node.strokeAlign = 'INSIDE';
+  [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight] = sides.map((side) => (side === 0 || apart(side) ? 0 : side[0]));
+  node.effects = sides.flatMap((side, at) => (apart(side) ? [shade(side[1], INWARD[at][0] * side[0], INWARD[at][1] * side[0])] : []));
+}
+
+function paintFrame(node: Frame, tree: Tree, inks: Inks): void {
   const [, , width, height] = tree.b;
   node.resize(Math.max(width, 0.01), Math.max(height, 0.01));
-  node.fills = tree.f !== undefined ? [ink(tree.f)] : [];
+  node.fills = tree.f !== undefined ? [inks.ink(tree.f)] : [];
   node.clipsContent = tree.c === 1;
   const radii = typeof tree.r === 'number' ? [tree.r, tree.r, tree.r, tree.r] : (tree.r ?? [0, 0, 0, 0]);
   [node.topLeftRadius, node.topRightRadius, node.bottomRightRadius, node.bottomLeftRadius] = radii;
-  const sides = sidesOf(tree);
-  const first = sides.find((side): side is [number, Ink] => side !== 0);
-  node.strokes = first ? [ink(first[1])] : [];
-  node.strokeAlign = 'INSIDE';
-  [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight] = sides.map((side) => (side === 0 ? 0 : side[0]));
+  paintBorder(node, tree, inks);
   node.opacity = tree.o ?? 1;
 }
 
@@ -298,6 +322,12 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
   const dark = (colour: Ink): Colour => (typeof colour === 'number' ? pairs[colour][1] : colour);
   // The variable carries the pair's alpha in each mode, so the paint bound to it is opaque itself.
   const ink = (colour: Ink): Paint => (typeof colour === 'number' ? figma.variables.setBoundVariableForPaint({ ...paint(pairs[colour][1]), opacity: 1 }, 'color', scheme[colour]) : paint(colour));
+  const shade = (colour: Ink, x: number, y: number): Effect => {
+    const { color, opacity } = paint(dark(colour));
+    const effect: Effect = { type: 'INNER_SHADOW', color: { ...color, a: opacity }, offset: { x, y }, radius: 0, spread: 0, visible: true, blendMode: 'NORMAL' };
+    return typeof colour === 'number' ? figma.variables.setBoundVariableForEffect(effect, 'color', scheme[colour]) : effect;
+  };
+  const pens: Inks = { ink, shade };
   function bindIcon(node: CanvasNode, inks: Record<string, number>): void {
     for (const key of ['fills', 'strokes'] as const) {
       const paints = node[key];
@@ -314,8 +344,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       return true;
     }
     if (tree.f !== undefined) node.fills = [ink(tree.f)];
-    const line = sidesOf(tree).find((side): side is [number, Ink] => side !== 0);
-    if (line) node.strokes = [ink(line[1])];
+    if (tree.s !== undefined) paintBorder(node as Frame, tree, pens);
     const [layers, drawn] = [tree.k ?? [], node.children ?? []];
     return layers.length === drawn.length && layers.every((layer, at) => rebind(drawn[at], layer));
   }
@@ -337,18 +366,17 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       text.lineHeight = { unit: 'PIXELS', value: height / (tree.ln ?? 1) };
       text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
       text.name = tree.n ?? tree.tx;
-      if ((tree.ln ?? 1) > 1 || tree.bx) {
-        text.textAutoResize = 'HEIGHT';
-        text.resize(width, height);
-      } else {
-        text.textAutoResize = 'WIDTH_AND_HEIGHT';
-      }
+      // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
+      text.textAutoResize = tree.bx ? 'NONE' : (tree.ln ?? 1) > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
+      if (text.textAutoResize !== 'WIDTH_AND_HEIGHT') text.resize(width, height);
+      // The canvas cannot set figures tabular: such a text is spaced out to the width the page gave it.
+      else if (tree.tn && tree.tx) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (width - text.width) / tree.tx.length };
       texts.push({ variant, text: tree.tx, web: width, figma: Math.round(text.width * 100) / 100 });
       node = text;
     } else {
       const frame = figma.createFrame();
       frame.name = tree.n ?? 'box';
-      paintFrame(frame, tree, ink);
+      paintFrame(frame, tree, pens);
       for (const child of tree.k ?? []) draw(child, frame, x, y, variant);
       node = frame;
     }
@@ -378,7 +406,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       const component = kept ?? figma.createComponent();
       for (const child of [...component.children]) child.remove();
       component.name = variant.name;
-      paintFrame(component, variant.tree, ink);
+      paintFrame(component, variant.tree, pens);
       for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], `${spec.name}/${variant.name}`);
       if (!kept) fresh.push(component);
       report.push({ name: variant.name, id: component.id, created: !kept, width: component.width, height: component.height });

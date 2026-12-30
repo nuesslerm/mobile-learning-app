@@ -3,6 +3,7 @@
 //! and the layers of the real screen.
 use super::figma::{failed, runnable, states, Failure};
 use super::figma_fidelity::{differing, picture};
+use harness_core::golden::Image;
 use crate::domain::figma_screen::{judge, Specimens};
 use crate::domain::figma_tree::set_name;
 use serde_json::{json, Value};
@@ -32,6 +33,21 @@ fn json_file(path: &str, next: &'static str) -> Result<Value, Failure> {
     serde_json::from_str(&text).map_err(|e| failed(format!("{path} is not JSON: {e}"), next))
 }
 
+/// A picture a whole number of times as large as `width` by `height`, each block of device pixels averaged into its
+/// one point; any other picture as it is. So the count does not hang on who scaled the screen shot down, or how.
+fn averaged(image: Image, width: usize, height: usize) -> Image {
+    let times = image.width / width.max(1);
+    if times < 2 || image.width != width * times || image.height != height * times {
+        return image;
+    }
+    let block = |x: usize, y: usize, channel: usize| {
+        let sum: usize = (0..times * times).map(|n| usize::from(image.rgba[((y * times + n / times) * image.width + x * times + n % times) * 4 + channel])).sum();
+        ((sum + times * times / 2) / (times * times)) as u8
+    };
+    let rgba = (0..width * height * 4).map(|at| block(at / 4 % width, at / 4 / width, at % 4)).collect();
+    Image { width, height, rgba }
+}
+
 pub(super) fn layout(p: &Parsed) -> Result<Value, Failure> {
     let usage = "wf figma layout --screens <file> --skin <id> --layers <dir> --real <file>";
     let (Some(screens), Some(skin), Some(layers), Some(real)) = (p.val("screens"), p.val("skin"), p.val("layers"), p.val("real")) else {
@@ -58,8 +74,9 @@ pub(super) fn layout(p: &Parsed) -> Result<Value, Failure> {
     result["base"] = json!(against.map(|_| base));
     result["pixels"] = match (p.val("figma-shot"), p.val("real-shot")) {
         (Some(figma), Some(app)) => {
-            let next = "give both pictures as PNG at the same size: the frame's screenshot and the real screen's";
-            let (changed, width, height) = differing(&picture(Path::new(figma), next)?, &picture(Path::new(app), next)?);
+            let next = "give both pictures as PNG: the frame's screenshot, and the real screen's at that size or a whole multiple of it";
+            let frame = picture(Path::new(figma), next)?;
+            let (changed, width, height) = differing(&frame, &averaged(picture(Path::new(app), next)?, frame.width, frame.height));
             json!({ "changed": changed, "of": width * height, "share": changed as f64 / (width * height).max(1) as f64 })
         }
         (None, None) => Value::Null,
@@ -71,6 +88,7 @@ pub(super) fn layout(p: &Parsed) -> Result<Value, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use harness_core::golden;
     use wf_kit::args::parse_spec;
 
     const CANVAS: &str = include_str!("figma_canvas_double.mts");
@@ -128,12 +146,32 @@ mod tests {
         std::fs::write(layers.join("bar.default.json"), capture.to_string()).unwrap();
         let real = dir.join("real.json");
         std::fs::write(&real, json!({ "root": { "type": "frame", "name": "Home", "x": 0, "y": 0, "width": 300, "height": 400, "children": [{ "type": "frame", "name": "div", "x": 0, "y": 103, "width": 300, "height": 48, "components": ["Bar"] }] } }).to_string()).unwrap();
-        let judging = |skin: &str| layout(&parse_spec(&args(&["--screens", &at(&answered), "--skin", skin, "--base", "orca", "--layers", &at(&layers), "--real", &at(&real)]), &LAYOUT_SPEC).unwrap()).map_err(|f| f.error);
-        let (judged, absent) = (judging("orca").unwrap(), judging("rn").unwrap_err());
+        let judging = |skin: &str, more: &[&str]| {
+            let named = ["--screens", &at(&answered), "--skin", skin, "--base", "orca", "--layers", &at(&layers), "--real", &at(&real)];
+            layout(&parse_spec(&args(&[&named, more].concat()), &LAYOUT_SPEC).unwrap()).map_err(|f| f.error)
+        };
+        let (judged, absent) = (judging("orca", &[]).unwrap(), judging("rn", &[]).unwrap_err());
+        // And with the frame's picture of 2 by 2 points and the real screen's at 3 device pixels a point: its blocks
+        // white, black where the frame is white, three greys around the frame's grey, and black
+        let shot = |name: &str, side: usize, grey: &dyn Fn(usize, usize) -> u8| {
+            let rgba = (0..side * side).flat_map(|n| [grey(n % side, n / side); 3].into_iter().chain([255])).collect();
+            let path = dir.join(name);
+            std::fs::write(&path, golden::encode(&Image { width: side, height: side, rgba }).unwrap()).unwrap();
+            at(&path)
+        };
+        let frame_shot = shot("frame.png", 2, &|x, y| [[255, 255], [128, 0]][y][x]);
+        let real_shot = shot("real.png", 6, &|x, y| match (x / 3, y / 3) {
+            (0, 0) => 255,
+            (0, 1) => [98, 128, 158][x % 3],
+            _ => 0,
+        });
+        let pictured = judging("orca", &["--figma-shot", &frame_shot, "--real-shot", &real_shot]).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
 
         // Then it passes 3 points off the app, with no base to compare since it is the base; and a skin not drawn is an error
         assert_eq!((&judged["pass"], &judged["worst"], &judged["skin"], &judged["base"], &judged["pixels"]), (&json!(true), &json!(3.0), &json!("orca"), &Value::Null, &Value::Null), "{judged}");
         assert_eq!(absent, "no screen drawn in the skin rn alone; the answer holds: \"Home / orca\" [\"orca\"]");
+        // And each block of device pixels counts as the one point it is: one of the four differs
+        assert_eq!(pictured["pixels"], json!({ "changed": 1, "of": 4, "share": 0.25 }));
     }
 }

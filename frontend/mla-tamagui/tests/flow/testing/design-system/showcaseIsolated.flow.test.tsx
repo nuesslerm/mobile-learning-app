@@ -49,6 +49,33 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(red < 128).toBe(scheme === 'light');
   });
 
+  it.each([
+    { item: 'session-header', state: 'connected', shows: ['Mobile checkout', 'review', 'Review the changed files'] },
+    { item: 'message-bubble', state: 'assistant', shows: ['Ready to review.'] },
+    { item: 'message-bubble', state: 'user', shows: ['Why is the resume test flaky?'] },
+    { item: 'chat-message-text', state: 'assistant', shows: ['Ready to review.'] },
+    { item: 'chat-message-meta', state: 'with-time', shows: ['09:41'] },
+  ])('Given the chat screen draws $item, When its state $state opens in isolated mode, Then it shows what the chat shows', async ({ item, state, shows }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    for (const text of shows) expect(specimen.textContent).toContain(text);
+  });
+
+  it.each([
+    { state: 'empty', value: '', canSend: false },
+    { state: 'draft', value: 'Looks right. Ship it', canSend: true },
+  ])('Given the chat composer, When its state $state opens in isolated mode, Then the field holds "$value" beside the add and send controls', async ({ state, value, canSend }) => {
+    await app.render('/showcase', { search: { item: 'composer', state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const field = specimen.querySelector('textarea, input') as HTMLTextAreaElement;
+    expect([field.value, field.getAttribute('placeholder')]).toEqual([value, 'Ask anything, @ to mention files, / for commands']);
+    const send = specimen.querySelector('[aria-label="Send message"]') as HTMLElement;
+    expect((send.getAttribute('aria-disabled') ?? String(send.hasAttribute('disabled'))) === 'true').toBe(!canSend);
+    expect(specimen.querySelector('[aria-label="Add to message"]')).toBeTruthy();
+  });
+
   it('Given a state no item declares, When the showcase opens with it, Then the page says so instead of showing the list', async () => {
     await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'hovering' } });
 

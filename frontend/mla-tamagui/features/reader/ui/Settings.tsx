@@ -103,6 +103,16 @@ export function valueLabel(key: Setting, value: string) {
   if (key === 'columns' && value !== 'Auto') return value + (value === '1' ? ' column' : ' columns');
   return descriptions[key]?.[value] ?? value;
 }
+export function quickLabel(key: Setting) {
+  return names[key] ?? labels[key];
+}
+
+export function quickValue(key: Setting, value: string) {
+  if (key === 'density') return densitySummaries[value] ?? value;
+  if (key === 'indent') return value + ' spaces per nesting level';
+  return valueLabel(key, value);
+}
+
 export function controlsFor(mode: 'code' | 'columns' | 'comments'): Setting[] {
   if (mode === 'comments') return ['density', 'length', 'imports'];
   if (mode === 'columns') return ['columns', 'split', 'map'];
@@ -148,13 +158,12 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
       showsVerticalScrollIndicator={false}
     >
       {(field ? [field] : controls).map((k, i) => {
-        const title = personal && k === 'language' ? labels[k] : (names[k] ?? labels[k]);
-        const description =
-          personal && k === 'language'
+        const title = personal && k === 'language' ? labels[k] : quickLabel(k);
+        const description = personal
+          ? k === 'language'
             ? options[k]
-            : !personal && k === 'density'
-              ? (densitySummaries[options[k]] ?? options[k])
-              : valueLabel(k, options[k]);
+            : valueLabel(k, options[k])
+          : quickValue(k, options[k]);
         const inline = personal && !field && description.length <= 13;
         return (
           <Pressable
@@ -283,6 +292,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
           {tabs.map((name, i) => (
             <Pressable
               key={name}
+              testID={'ReaderTab-' + i}
               style={styles.tab}
               accessibilityState={{ selected: page === i }}
               accessibilityRole="tab"

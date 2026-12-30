@@ -13,11 +13,13 @@ it. It exits 1 when the screen does not pass.
   --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
                 frame is judged without that comparison
   --figma-shot, --real-shot
-                the frame's screenshot and the real screen's, at the same size: how many pixels differ is reported as
-                a number and judges nothing
+                the frame's screenshot and the real screen's, the second at that size or a whole multiple of it (a
+                device's shot at 3 pixels a point: each block of them is averaged into its point). How many pixels
+                differ is reported as a number and judges nothing
 
 Result: {screen, skin, base, skins, instances, layers, overflow, overlap, clippedText, textPastParent, smallTargets,
-order, shape, boxes, worst, missing, unmatched, pixels, limits: {box, tap}, pass}. A defect is a row in one of these:
+order, shape, boxes, worst, inside, missing, unmatched, pixels, limits: {box, tap}, pass}. A defect is a row in one of
+these:
   overflow      {layer, by: [across, down]}: it stands past the screen's edges, other than the way an ancestor scrolls
   overlap       {a, b, by} between neighbours the author placed in one flow, or {in, a, b, by} inside an instance
                 between neighbours that stood apart in its capture
@@ -26,6 +28,10 @@ order, shape, boxes, worst, missing, unmatched, pixels, limits: {box, tap}, pass
   smallTargets  {in, target, size}: a button, tab, link, checkbox, switch or menu item under `limits.tap` points
   order         {at, here, base}: the first place where the instances' order differs from the base's
   shape         an instance whose layers no longer match its capture, or whose state has none: redraw the library
+  inside        {in, layer, figma, app, off}: a layer of an instance more than `limits.box` points from the same layer
+                of the app's component, each read from its component's corner; the outermost of a branch only. A
+                text is left out, and a layer that is a component of its own is compared and not entered: a slot
+                may hold another component in the app than in the showcase state
   missing       an instance whose component the real screen does not have at that place
 boxes holds {component, figma, app, off} for each instance: the box of its component layer, the box of the same
 component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`

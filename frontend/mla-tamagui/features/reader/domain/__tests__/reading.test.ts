@@ -1,3 +1,4 @@
+import { branchingExample } from '../answer';
 import { it, expect } from 'vitest';
 import { layout, readingRow, rowsFor, defaults } from '../reading';
 import { amend, orderedSources, start, empty, type Turn } from '../journal';
@@ -132,4 +133,25 @@ it('Given two complete helpers filling one column, When two columns fit, Then se
   expect(plan.available).toEqual(['1', '2']);
   expect(plan.pages.map((page) => page[0].step)).toEqual(['scan', 'join']);
   expect(plan.pages.flat()).toEqual(rows);
+});
+
+it('Given two shortest paths, When drawing the example, Then shared steps appear once and each branch keeps its order', () => {
+  expect(branchingExample(['hit → hot → dot → dog → cog', 'hit → hot → lot → log → cog'])).toEqual([
+    ['hit'],
+    ['hot'],
+    ['dot', 'lot'],
+    ['dog', 'log'],
+    ['cog'],
+  ]);
+});
+it('Given unrelated, uneven or long examples, When explaining the solution, Then the reader keeps the original text', () => {
+  for (const lines of [
+    ['a → b → c', 'a → d → e'],
+    ['a → b → c', 'a → c'],
+    ['a → broad → c', 'a → d → c'],
+    ['a → b → c', 'a → b → c'],
+    ['a → b → c'],
+    ['1 + 2 → 3', '1 + 3 → 4'],
+  ])
+    expect(branchingExample(lines)).toBeUndefined();
 });
