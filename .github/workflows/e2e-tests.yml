@@ -381,6 +381,18 @@ jobs:
       - name: Take the device down
         if: always() && inputs.platform == 'android' && steps.pick.outputs.any == 'true'
         run: wf android stop-device
+      # Only reports (issue #137): it hashes the skin sources and needs no browser. Which states changed is a check for a Mac:
+      # the showcase sets its text in the system font, so a capture on this runner never matches the record.
+      - name: Figma library, sources since it was recorded
+        if: always() && inputs.platform == 'browser' && inputs.shard == 1 && inputs.sample == 1 && steps.pick.outputs.any == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          wf figma stale --sources | tee "$RUNNER_TEMP/figma-sources.json"
+          {
+            echo "### Figma library for ${SHA:0:9}"
+            jq -r 'if .ok and .result.sources.changed then "The skin sources changed since the library was recorded (\(.result.sources.recorded) to \(.result.sources.hash)). On a Mac: `wf test prepare --web`, then `wf figma stale --export frontend/mla-tamagui/dist` names the stale states." elif .ok then "The library is recorded from these skin sources (\(.result.sources.files) files)." else "The check did not run: \(.error)" end' "$RUNNER_TEMP/figma-sources.json"
+          } >> "$GITHUB_STEP_SUMMARY"
       # its Chromium would otherwise hold memory through the Android job that runs next
       - name: Stop the browser daemon
         if: always() && inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
