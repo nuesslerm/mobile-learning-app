@@ -1,0 +1,84 @@
+// The container's browser, doubled: started on an address with a screen size, it speaks the browser's lines over a
+// Figma editor held in state.json beside this file. Each control's ref is its name, so a click says what it pressed.
+// Its owner signs in on the second look at the tabs when the state says `signsIn`.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+const file = new URL('./state.json', import.meta.url);
+const state = JSON.parse(readFileSync(file, 'utf8'));
+const [url, width, height] = process.argv.slice(2);
+Object.assign(state, { url, phase: 'editor', screen: `${width}x${height}`, viewed: Boolean(process.env.VIEW), profile: process.env.WF_DESIGN_PROFILE, browser: 'running' });
+
+const say = (line: object) => process.stdout.write(`${JSON.stringify(line)}\n`);
+const control = (role: string, name: string) => ({ role, name, ref: name });
+const text = (said: string) => `- statictext "${said}"`;
+
+function page() {
+  const editor = [control('button', 'Assets'), control('button', 'Edit file menu')];
+  // Figma names the libraries button after what the file holds.
+  const libraries = control('button', state.unpublished.length ? 'Review unpublished changes' : 'Libraries');
+  const at = { url: state.url };
+  if (state.signedOut) return { refs: [control('link', 'Log in')], outline: text('Log in to Figma'), page: { url: 'https://www.figma.com/login?next=x' } };
+  if (state.phase === 'assets') return { refs: [...editor, libraries], outline: '', page: at };
+  if (state.phase === 'libraries') return { refs: [...editor, libraries, control('button', 'Publish this file')], outline: text('Publish…'), page: at };
+  if (state.phase === 'menu') return { refs: [...editor, control('menuitem', 'Show version history')], outline: '', page: at };
+  if (state.phase === 'history') return { refs: editor, outline: [text('Version history'), ...state.history.map(text)].join('\n'), page: at };
+  if (state.phase !== 'dialog') return { refs: editor, outline: '', page: at };
+  const count = state.unpublished.length;
+  const listed = count
+    ? [`- button "Changes (${count} of ${count})"`, text('Changes'), text(`(${count} of ${count})`), ...state.unpublished.flatMap(([group, name, change]: string[]) => [text(group), `  ${text(name)}`, text(change)])]
+    : ['- button "Unchanged (3)"', text('Unchanged'), text('(3)')];
+  const outline = ['    - dialog "Publish library"', text('Publish library'), ...listed, '- button "Cancel"', text('Cancel')].join('\n');
+  const refs = [control('textbox', 'Description of changes (optional)'), control('button', 'Cancel'), ...(count ? [control('button', 'Publish')] : [])];
+  return { refs, outline, page: at };
+}
+
+const pressed: Record<string, () => void> = {
+  Assets: () => (state.phase = 'assets'),
+  Libraries: () => (state.phase = 'libraries'),
+  'Review unpublished changes': () => (state.phase = 'libraries'),
+  'Publish this file': () => (state.phase = 'dialog'),
+  Cancel: () => (state.phase = 'libraries'),
+  Publish: () => {
+    state.history.unshift(state.typed);
+    state.unpublished = [];
+    state.phase = 'editor';
+  },
+  'Edit file menu': () => (state.phase = 'menu'),
+  'Show version history': () => (state.phase = 'history'),
+};
+
+const answers: Record<string, (args: { ref: string; text: string }) => object> = {
+  state: page,
+  click: ({ ref }) => {
+    pressed[ref]();
+    return { clicked: ref };
+  },
+  type: ({ text: typed }) => {
+    state.typed = typed;
+    return { typed: typed.length };
+  },
+  where: () => {
+    state.looks += 1;
+    if (state.signedOut && state.signsIn && state.looks > 1) {
+      state.signedOut = false;
+      state.url = 'https://www.figma.com/files/recent';
+    }
+    return { urls: [state.url] };
+  },
+  quit: () => {
+    state.browser = 'quit';
+    return { quit: true };
+  },
+};
+
+say({ ready: true });
+for await (const line of createInterface({ input: process.stdin })) {
+  const { tool, args } = JSON.parse(line);
+  state.calls.push(tool);
+  const result = answers[tool](args);
+  writeFileSync(file, JSON.stringify(state));
+  say({ ok: true, result });
+  if (tool === 'quit') break;
+}
+process.exit(0);

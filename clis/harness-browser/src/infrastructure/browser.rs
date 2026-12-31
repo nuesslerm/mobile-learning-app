@@ -2,6 +2,7 @@
 //! is started: `wf browser-daemon`). The device verbs are the command table's (`device::cli`); this file serves the daemon's
 //! frozen lifecycle (`start|status|stop`), the session verbs (`start-device`, `stop-device`, `list-devices`, `hierarchy`),
 //! the debugger, the tailnet verbs and `check-taps`; a dropped verb says why and what covers it, any other a usage error.
+pub use cdp::launch::{CONTAINER_BROWSERS, CONTAINER_IMAGE};
 use rca_core::stats::js_json_pretty;
 use serde_json::{json, Map, Value};
 use std::os::unix::process::CommandExt;

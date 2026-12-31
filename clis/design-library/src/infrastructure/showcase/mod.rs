@@ -68,6 +68,10 @@ impl Showcase for WebShowcase {
         sources::tokens(&self.at)
     }
 
+    fn revision(&self) -> Result<String, Failure> {
+        sources::revision()
+    }
+
     fn screen(&self, file: &Path) -> Result<Value, Failure> {
         let next = "capture the real screen in this skin with wf browser layers --id <the screen's test id> --out";
         files::json(file, next, next)

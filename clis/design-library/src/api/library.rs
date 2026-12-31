@@ -1,7 +1,7 @@
 //! `wf design script`, `stale` and `coverage`: the library drawn from captured states, what it is behind on, and which
 //! members of the skin it cannot draw yet.
 use super::Wiring;
-use crate::application::ports::Sources;
+use crate::application::ports::{Place, Sources};
 use crate::application::stale::Stale;
 use crate::application::{coverage as shown, draw, failed, stale as behind, Failure};
 use serde_json::Value;
@@ -43,7 +43,7 @@ pub(crate) fn script(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         most,
         usage,
     };
-    draw::library(&*wired.canvas(p.val("fingerprints")), &*wired.showcase(Sources::default()), &ask)
+    draw::library(&*wired.canvas(super::recorded(p)), &*wired.showcase(Sources::default()), &ask)
 }
 
 pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -55,7 +55,7 @@ pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure
     if skins.is_empty() {
         return Err(failed("--skins names no skin", usage));
     }
-    draw::structure(&*wired.canvas(None), &*wired.showcase(Sources::default()), Path::new(layers), &skins, p.val("page").unwrap_or(SETS_PAGE), p.flag("check"), Path::new(out))
+    draw::structure(&*wired.canvas(Place::default()), &*wired.showcase(Sources::default()), Path::new(layers), &skins, p.val("page").unwrap_or(SETS_PAGE), p.flag("check"), Path::new(out))
 }
 
 pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -69,7 +69,7 @@ pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         keep: p.val("out").map(Path::new),
         usage,
     };
-    behind::stale(&*wired.canvas(p.val("fingerprints")), &*wired.showcase(super::capture::sources(p)?), &ask)
+    behind::stale(&*wired.canvas(super::recorded(p)), &*wired.showcase(super::capture::sources(p)?), &ask)
 }
 
 pub(super) fn coverage(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -471,7 +471,7 @@ mod tests {
         // Then one script carries both states, under the connector's limit
         assert_eq!(answer["scripts"].as_array().unwrap().len(), 1, "{answer}");
         assert_eq!((&answer["states"], &answer["scripts"][0]["sets"]), (&json!(2), &json!(["SearchPill"])));
-        assert!(text.chars().count() < crate::api::Wiring::canvas(&crate::di::Wired, None).longest() && !text.contains("interface "), "types are gone and it fits");
+        assert!(text.chars().count() < crate::api::Wiring::canvas(&crate::di::Wired, crate::application::ports::Place::default()).longest() && !text.contains("interface "), "types are gone and it fits");
 
         // And the first run draws one set on the named page, on the capture's backdrop, a variant per state
         let (first, second, page) = (&ran[0], &ran[1], &ran[2][0]);

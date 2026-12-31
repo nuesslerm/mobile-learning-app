@@ -1018,7 +1018,7 @@ Stops the daemon and every session in it, or exits 1 when none runs. Frozen as s
 
 ### `wf design`
 
-The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and `unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
 
 Usage: `wf design <command>`
 
@@ -1033,7 +1033,8 @@ wf design script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out 
 ```text
 Usage: wf design <command>
 
-The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and
+`unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
 
 Commands:
   capture --export <dir> --skin <id> --out <dir>
@@ -1064,6 +1065,9 @@ Commands:
   pack <script>... --out <dir>
                          packs written scripts into one file to upload and a short script a script that runs it
                          from the canvas, so an agent uploads a file where it would write every script out
+  publish                publishes the library file from a container's browser, the commit and the changed names in
+                         the description
+  unpublished            what the library file holds that its published library does not
 ```
 
 </details>
@@ -1271,11 +1275,17 @@ list). pass: no defect row, one skin in the frame, and worst within `limits.box`
 Packs scripts already written into one file an agent uploads, with a short script per script that runs it from the canvas: the agent writes about 1,500 characters a script into a call where it would otherwise write the script itself, up to 45,000.
 
 Usage: `wf design pack <script>... --out <dir>`
+### `wf design publish`
+
+Publishes the library file from a browser inside a Linux container, so that no window can show on the screen, with the commit and the changed names in the description. Figma has no call for publishing; the version-history entry is the version.
+
+Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--sign-in]`
 
 Examples:
 
 ```sh
 wf design pack .context/tmp/figma/scripts/tamagui-01.js .context/tmp/figma/scripts/tamagui-02.js .context/tmp/figma/structure.js --out .context/tmp/figma/packed
+wf design publish
 ```
 
 <details><summary>Full help</summary>
@@ -1301,6 +1311,31 @@ In the directory:
 
 Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
 each with the script it runs.
+Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--sign-in]
+
+Publishes the library file: opens it in a browser inside a Linux container, opens Assets > Libraries > Publish, reads
+the changes the dialog lists, writes the commit and the changed names into the description and presses Publish. It then
+waits for the entry in the file's version history that opens with that description. No window can show on the screen:
+the browser is windowed on a screen of the container's own (Figma refuses a headless browser), and the run ends by
+quitting it, which removes the container. Figma has no call for publishing and gives no version number: the history
+entry is the version, and rolling back is restoring an older entry and publishing again. With nothing unpublished it
+presses nothing.
+
+It needs a container runtime (OrbStack or Docker) and runs the stock image mcr.microsoft.com/playwright as it is; no
+image is built. The Figma sign-in is saved in the browser's profile, a volume of the runtime named wf-design-<profile>,
+outside the repository. A signed-out browser ends the run with "sign in once".
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, serve its screen to a
+                  web viewer and print `sign in to Figma at <link>` on stderr (a tailnet https link when this machine
+                  is on a tailnet, so a phone reaches it; else http://127.0.0.1:16080), wait up to thirty minutes
+                  until Figma is signed in there, then quit it. Nothing is attached to the page while its owner signs in
+
+Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
+{group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
+nothing to publish `published` is 0 and `description` and `history` are null. With --sign-in: {signed_in}, the profile.
 ```
 
 </details>
@@ -1657,6 +1692,37 @@ Result: {skin, states, screens, undeclared, left, untried, out}. `states` counts
 declared state the crawl started from, the controls it used in order, and the fuzzer's name for the screen. `left`
 are the controls that led off the showcase page. `untried` counts the controls a crawl did not get to try: covered
 by an open menu, or beyond --max-actions.
+```
+
+</details>
+
+### `wf design unpublished`
+
+What the library file holds that its published library does not, read from the file's publish dialog. It reports and never fails on a finding.
+
+Usage: `wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]`
+
+Examples:
+
+```sh
+wf design unpublished
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]
+
+What the library file holds that its published library does not: opens the file's publish dialog in the container's
+browser, as `wf design publish` does and with no window on the screen, reads the changes it lists and cancels.
+It reports and never fails on a finding.
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+
+Result: {unpublished, changes}: the count, and each change as {group, name, change}, for example
+{"group": "Variable collections", "name": "Space", "change": "Added"}.
 ```
 
 </details>

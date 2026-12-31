@@ -1,7 +1,11 @@
-//! The Figma adapter of the canvas. Nothing here talks to Figma: a plan becomes a Plugin API script an agent runs through
-//! the Figma connector's use_figma, and what the script answers comes back as a file the agent saved.
-use crate::application::ports::{Canvas, Package, Plan, Record};
+//! The Figma adapter of the canvas. Drawing never talks to Figma: a plan becomes a Plugin API script an agent runs through
+//! the Figma connector's use_figma, and what the script answers comes back as a file the agent saved. Publishing does,
+//! through the editor (`publish`).
+mod publish;
+
+use crate::application::ports::{Canvas, Package, Place, Plan, Record};
 use crate::application::{failed, Failure};
+use crate::domain::library::publish::Change;
 use crate::infrastructure::files;
 use harness_core::golden::Image;
 use serde_json::{json, Value};
@@ -27,15 +31,23 @@ const PACKAGE_PAGE: &str = ".transport";
 
 pub struct FigmaCanvas {
     record: PathBuf,
+    file: Option<String>,
+    profile: String,
     /// Each script as Figma runs it, by its entry point: Node strips a script's types once a run.
     scripts: RefCell<HashMap<&'static str, String>>,
 }
 
 impl FigmaCanvas {
-    /// `record` is the record's file when not the repository's own.
-    pub fn new(record: Option<&str>) -> Self {
-        let record = record.map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
-        FigmaCanvas { record, scripts: RefCell::default() }
+    pub fn new(at: Place) -> Self {
+        let record = at.record.map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
+        FigmaCanvas { record, file: at.file, profile: at.profile.unwrap_or_else(|| publish::PROFILE.into()), scripts: RefCell::default() }
+    }
+
+    /// The library file's key: the one given, else the one the record names.
+    fn file(&self) -> Result<String, Failure> {
+        let next = "name the library file: --file <key>, or \"file\" in the record";
+        let recorded = || self.record(next).map(|record| record.stored["file"].as_str().map(str::to_string));
+        self.file.clone().map_or_else(recorded, |given| Ok(Some(given)))?.ok_or_else(|| failed(format!("{} names no library file", self.record.display()), next))
     }
 
     /// The script that calls `entry` of `source` with `data`.
@@ -137,5 +149,19 @@ impl Canvas for FigmaCanvas {
     fn keep(&self, record: &Record, next: &'static str) -> Result<(), Failure> {
         let text = serde_json::to_string_pretty(&record.stored).map_err(|e| failed(e.to_string(), next))?;
         files::write(&record.file, (text + "\n").as_bytes()).map_err(|e| failed(format!("cannot write {}: {e}", record.file.display()), "give --fingerprints a file that can be written"))
+    }
+
+    fn unpublished(&self) -> Result<Vec<Change>, Failure> {
+        let file = self.file()?;
+        publish::unpublished(&publish::Container::found(&self.profile), &file)
+    }
+
+    fn publish(&self, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure> {
+        let file = self.file()?;
+        publish::publish(&publish::Container::found(&self.profile), &file, describe)
+    }
+
+    fn sign_in(&self) -> Result<String, Failure> {
+        publish::sign_in(&publish::Container::found(&self.profile))
     }
 }

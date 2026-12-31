@@ -46,6 +46,8 @@ pub trait Showcase {
     /// One hash over the sources under the repository's `roots`, and how many files that is.
     fn source_hash(&self, roots: &[String]) -> Result<(String, usize), Failure>;
     fn tokens(&self) -> Result<Tokens, Failure>;
+    /// The commit the sources are at.
+    fn revision(&self) -> Result<String, Failure>;
     /// The capture of a real screen of the app.
     fn screen(&self, file: &Path) -> Result<Value, Failure>;
     fn picture(&self, file: &Path, next: &'static str) -> Result<Image, Failure>;

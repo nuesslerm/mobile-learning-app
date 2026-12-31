@@ -104,6 +104,18 @@ pub(crate) fn tokens(at: &Sources) -> Result<Tokens, Failure> {
     Tokens::read(&text).map_err(|e| failed(format!("{}: {e}", file.display()), next))
 }
 
+/// The commit the repository is at, as git abbreviates it.
+pub(crate) fn revision() -> Result<String, Failure> {
+    let next = "run it inside the repository, with git on the PATH";
+    let asked = waits::output(std::process::Command::new("git").args(["rev-parse", "--short=9", "HEAD"]).current_dir(wf_kit::root::repo_root()), std::time::Duration::from_secs(30));
+    let ran = asked.map_err(|e| failed(format!("cannot ask git for the commit: {e}"), next))?;
+    let commit = String::from_utf8_lossy(&ran.stdout).trim().to_string();
+    if !ran.status.success() || commit.is_empty() {
+        return Err(failed(format!("git names no commit: {}", String::from_utf8_lossy(&ran.stderr).trim()), next));
+    }
+    Ok(commit)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

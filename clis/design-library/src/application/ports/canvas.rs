@@ -1,4 +1,5 @@
 use crate::application::Failure;
+use crate::domain::library::publish::Change;
 use harness_core::golden::Image;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -29,6 +30,17 @@ pub struct Package {
     pub close: String,
 }
 
+/// Which canvas, when not the one the repository's record names.
+#[derive(Default)]
+pub struct Place {
+    /// The file of what the canvas was last drawn from.
+    pub record: Option<String>,
+    /// The canvas's own name for the library file.
+    pub file: Option<String>,
+    /// The saved sign-in a publish runs under.
+    pub profile: Option<String>,
+}
+
 /// What the canvas was last drawn from, and the file that says so.
 pub struct Record {
     pub file: PathBuf,
@@ -53,4 +65,12 @@ pub trait Canvas {
     /// The record, or an empty one at the default threshold when the canvas was never drawn.
     fn record(&self, next: &'static str) -> Result<Record, Failure>;
     fn keep(&self, record: &Record, next: &'static str) -> Result<(), Failure>;
+    /// What the canvas holds that its published library does not.
+    fn unpublished(&self) -> Result<Vec<Change>, Failure>;
+    /// Publishes every unpublished change under the words `describe` gives them, and answers them with the entry the
+    /// canvas's history holds for the publish. Nothing unpublished publishes nothing.
+    fn publish(&self, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure>;
+    /// Shows the canvas to its owner and waits until they are signed in, where a publish has to run under a saved
+    /// sign-in; answers what now holds it.
+    fn sign_in(&self) -> Result<String, Failure>;
 }

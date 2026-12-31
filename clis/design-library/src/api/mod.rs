@@ -4,19 +4,24 @@ mod fidelity;
 pub mod help_table;
 mod library;
 mod pack;
+mod publish;
 mod screen;
 mod tokens;
 
-use crate::application::ports::{Canvas, Showcase, Sources};
+use crate::application::ports::{Canvas, Place, Showcase, Sources};
 use crate::application::Failure;
 use serde_json::json;
 use wf_kit::args::parse_spec;
 
 /// The adapters behind the two ports, made for one run of a verb.
 pub trait Wiring {
-    /// `record` is the file of what the canvas was last drawn from, when not the repository's own.
-    fn canvas(&self, record: Option<&str>) -> Box<dyn Canvas>;
+    fn canvas(&self, at: Place) -> Box<dyn Canvas>;
     fn showcase(&self, at: Sources) -> Box<dyn Showcase>;
+}
+
+/// The canvas the repository's record names, or the one `--fingerprints` does.
+fn recorded(p: &wf_kit::args::Parsed) -> Place {
+    Place { record: p.val("fingerprints").map(str::to_string), ..Place::default() }
 }
 
 pub fn run(args: &[String], wired: &dyn Wiring) -> Option<i32> {
@@ -34,6 +39,8 @@ pub fn run(args: &[String], wired: &dyn Wiring) -> Option<i32> {
         "screen" => ("design screen", screen::screen(&parse_spec(rest, &screen::SCREEN_SPEC)?, wired), "run the script through use_figma and save its answer as it is, then wf design layout once per skin"),
         "layout" => ("design layout", screen::layout(&parse_spec(rest, &screen::LAYOUT_SPEC)?, wired), "a defect inside an instance is the library's: fix the capture or the builder and redraw; one between instances is the screen's"),
         "tokens" => ("design tokens", tokens::tokens(&parse_spec(rest, &tokens::SPEC)?, wired), "run the script through use_figma: once for the library page, once more with --page for each page of screens"),
+        "publish" => ("design publish", publish::publish(&parse_spec(rest, &publish::SPEC)?, wired), "files that use the library take the new version when their instances are refreshed"),
+        "unpublished" => ("design unpublished", publish::unpublished(&parse_spec(rest, &publish::UNPUBLISHED_SPEC)?, wired), "wf design publish publishes them, on the Mac that holds the sign-in"),
         _ => return None,
     };
     Some(match outcome {
