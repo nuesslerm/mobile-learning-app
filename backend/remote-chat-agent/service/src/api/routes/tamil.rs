@@ -7,9 +7,9 @@ use super::{respond, truthy, Call};
 use remote_chat_agent_render::tamil;
 use rca_service_core::domain::util::js_string;
 use rca_service_core::domain::voice_dsl::is_js_space;
-use rca_service_core::application::ask::Question;
-use rca_service_core::application::runs::AttachedFile;
-use rca_service_core::application::log;
+use rca_service_core::application::ask::AskModel;
+use rca_service_core::application::ports::runs::AttachedFile;
+use rca_service_log as log;
 use axum::response::Response;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -39,7 +39,7 @@ pub async fn check(Call { app, body, .. }: Call) -> Response {
         let transliteration = field("transliteration").map(js_string).unwrap_or_default();
         let question = tamil::prompt(&glyph, &transliteration, tamil::is_word(character_id));
         let name = format!("{}.png", character_id.map_or_else(|| "letter".to_string(), js_string));
-        let question = Question {
+        let question = AskModel {
             prompt: format!("{question}\n\nThe handwriting is the attached image file {name}."),
             files: vec![AttachedFile { path: name.clone(), content: png }],
             attach: vec![name],
@@ -48,7 +48,7 @@ pub async fn check(Call { app, body, .. }: Call) -> Response {
             caller: "tamil-check".into(),
             deadline: Duration::from_secs(120),
         };
-        let reply = app.ask.ask(question).await.map_err(|f| f.message())?;
+        let reply = app.ask.ask(question).await.map_err(|f| f.to_string())?;
         tamil::parse_verdict(reply.text.trim())
     }
     .await;

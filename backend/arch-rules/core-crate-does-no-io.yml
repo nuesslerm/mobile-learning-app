@@ -141,6 +141,7 @@ files:
   - "**/remote-chat-agent/render/src/lib.rs"
   - "**/remote-chat-agent/service-core/src/application/**/*.rs"
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
+  - "**/remote-chat-agent/service-core/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/service-core/src/lib.rs"
   - "**/reporting-service/core/src/application/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"

@@ -1,15 +1,15 @@
-//! One question to a model through the ladder: what the voice planner, the Tamil check and the image description ask. It names a shape
-//! and a deadline, never an opencode agent, tool map or held session, so any model and any agent CLI the ladder reaches can answer.
+//! One question to a model through the ladder: what the voice planner and the Tamil check ask. It names a shape and a deadline, never an
+//! opencode agent, tool map or held session, so any model and any agent CLI the ladder reaches can answer.
 
-use super::opencode_client::Client;
-use super::runs::{self, AttachedFile, Request, RunHosts};
-use remote_chat_agent_core::application::ports::{Commands, IdSource, Ledgers, WorkspaceFiles};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::runtime::Handle;
+use super::ports::runs::{AttachedFile, Refused, Request};
+use super::runs::run_once::RunOnce;
+use use_case::{Handler, Message, UseCase};
 
-pub struct Question {
+/// One question to a model through the ladder.
+pub struct AskModel {
     pub prompt: String,
     pub files: Vec<AttachedFile>,
     /// Staged paths the prompt carries as file parts, so a model that sees reads them without a tool call.
@@ -38,38 +38,36 @@ pub enum AskFailure {
     Failed(String),
 }
 
-impl AskFailure {
-    pub fn message(&self) -> String {
+impl std::fmt::Display for AskFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Timeout => "no answer within the deadline".into(),
-            Self::Refused(why) | Self::Failed(why) => why.clone(),
+            Self::Timeout => write!(f, "no answer within the deadline"),
+            Self::Refused(why) | Self::Failed(why) => write!(f, "{why}"),
         }
     }
 }
 
-#[derive(Clone)]
-pub struct Ask {
-    client: Client,
-    commands: Arc<dyn Commands>,
-    ledgers: Arc<dyn Ledgers>,
-    files: Arc<dyn WorkspaceFiles>,
-    hosts: Arc<dyn RunHosts>,
-    ids: Arc<dyn IdSource>,
+impl Message for AskModel {
+    type Output = Answer;
+    type Error = AskFailure;
 }
 
-impl Ask {
-    pub fn new(client: Client, commands: Arc<dyn Commands>, ledgers: Arc<dyn Ledgers>, files: Arc<dyn WorkspaceFiles>, hosts: Arc<dyn RunHosts>, ids: Arc<dyn IdSource>) -> Self {
-        Self { client, commands, ledgers, files, hosts, ids }
-    }
+pub struct AskModelHandler {
+    run: Arc<UseCase<RunOnce>>,
+}
 
-    pub async fn ask(&self, question: Question) -> Result<Answer, AskFailure> {
-        let me = self.clone();
-        let handle = Handle::current();
-        let request = Request { prompt: question.prompt, files: question.files, attach: question.attach, shape: Some(question.shape), models: question.models, caller: Some(question.caller), ..Request::default() };
-        let work = tokio::task::spawn_blocking(move || runs::run(&handle, &me.client, me.commands.as_ref(), me.ledgers.as_ref(), &me.files, me.hosts.as_ref(), &request, me.ids.as_ref()));
-        let joined = tokio::time::timeout(question.deadline, work).await.map_err(|_| AskFailure::Timeout)?;
-        let result = joined.map_err(|e| AskFailure::Failed(e.to_string()))?.map_err(|r| match r {
-            runs::Refused::Invalid(why) | runs::Refused::Ledger(why) => AskFailure::Refused(why),
+impl AskModelHandler {
+    pub fn new(run: Arc<UseCase<RunOnce>>) -> Self {
+        Self { run }
+    }
+}
+
+impl Handler<AskModel> for AskModelHandler {
+    async fn handle(&self, asked: AskModel) -> Result<Answer, AskFailure> {
+        let request = Request { prompt: asked.prompt, files: asked.files, attach: asked.attach, shape: Some(asked.shape), models: asked.models, caller: Some(asked.caller), ..Request::default() };
+        let result = tokio::time::timeout(asked.deadline, self.run.run(RunOnce(request))).await.map_err(|_| AskFailure::Timeout)?.map_err(|refused| match refused {
+            Refused::Invalid(why) | Refused::Ledger(why) => AskFailure::Refused(why),
+            Refused::Stopped(why) => AskFailure::Failed(why),
         })?;
         answer(&result)
     }

@@ -5,7 +5,7 @@ pub use remote_chat_agent_core::testing::{ev, fails, idle, says, CommandsPort, F
 
 use async_trait::async_trait;
 use futures_util::StreamExt;
-use rca_service_core::application::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns, Usage};
+use rca_service_core::application::ports::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns, Usage};
 use remote_chat_agent_core::application::ports::Opencode;
 use serde_json::{json, Value};
 use std::sync::Arc;

@@ -5,7 +5,7 @@ paths:
   - "backend/remote-chat-agent/group-agent/src/infrastructure/host.rs"
   - "backend/remote-chat-agent/service/src/infrastructure/mcp_address.rs"
   - "backend/remote-chat-agent/service/src/api/routes/exec_remote.rs"
-  - "backend/remote-chat-agent/service-core/src/application/agent_groups/mod.rs"
+  - "backend/remote-chat-agent/service-core/src/infrastructure/mod.rs"
 opened: 2026-11-18
 last_verified: 2026-11-18
 links: []

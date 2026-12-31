@@ -1,6 +1,6 @@
 //! The sleeping workspaces of the terminal group (`rca_group_terminal::SleepStore`) as one JSON file on the state volume, written beside the target
 //! and renamed over it, so a sleep survives a restart of the service.
-use rca_service_core::application::agent_groups::{SleepStore, SleepingWorkspace};
+use rca_service_core::infrastructure::{SleepStore, SleepingWorkspace};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -48,7 +48,7 @@ impl SleepStore for SleepFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rca_service_core::application::agent_groups::SleptTerminal;
+    use rca_service_core::infrastructure::SleptTerminal;
 
     #[test]
     fn given_a_sleep_saved_when_the_file_is_read_again_then_it_is_the_same_and_a_missing_file_is_nothing_sleeping() {

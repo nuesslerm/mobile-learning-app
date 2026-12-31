@@ -1,0 +1,20 @@
+[package]
+name = "rca-service-log"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The events the service's own code writes: each goes out through tracing and stays, with its credentials removed, in the short tail that service.logs reads"
+
+[lib]
+name = "rca_service_log"
+path = "src/lib.rs"
+doctest = false
+
+[dependencies]
+agent-api-service = { version = "0.1", registry = "mla" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[package.metadata.arch]
+type = "rust-lib"

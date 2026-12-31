@@ -1,6 +1,6 @@
 //! The records of the panes group (`PaneStore`: each thread's state, read mark and clear mark) as one JSON file on the state volume, written beside
 //! the target and renamed over it, so they survive a restart of the service.
-use rca_service_core::application::agent_groups::{PaneStore, PaneRecord};
+use rca_service_core::application::ports::panes::{PaneRecord, PaneStore};
 use std::path::PathBuf;
 use std::sync::Mutex;
 

@@ -11,7 +11,6 @@ pub mod exec_ports;
 pub mod gateway_tokens;
 pub mod gateway_turns;
 pub mod gateway_upstream;
-pub mod ladder_runs;
 pub mod mcp_address;
 pub mod model_api;
 pub mod ledger_file;

@@ -146,7 +146,7 @@ async fn upgrade(
 ) -> Response {
     let ctx = app.ws_context();
     if !auth::socket_authorised(ctx.secret.as_deref(), &req) {
-        rca_service_core::application::log::warn!("ws.upgrade.unauthorized", pathname = req.path, remoteAddress = peer.to_string());
+        rca_service_log::warn!("ws.upgrade.unauthorized", pathname = req.path, remoteAddress = peer.to_string());
         return text(401, "text/plain; charset=utf-8", "unauthorized");
     }
     match upgrade {

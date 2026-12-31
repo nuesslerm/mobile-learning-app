@@ -1,6 +1,6 @@
 //! The agent API's per-device state as one JSON file (`{scope: {key: value}}`), written beside the target and renamed over it.
 use super::ambient::random_hex;
-use rca_service_core::application::agent_groups::StateStore;
+use rca_service_core::infrastructure::StateStore;
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 use std::sync::Mutex;

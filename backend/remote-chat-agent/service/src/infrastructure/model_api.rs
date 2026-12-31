@@ -3,7 +3,7 @@
 //! the agent API carries it. It asks for nothing else: the providers' own accounts are asked at the workspace host. Not run against the real endpoint.
 use async_trait::async_trait;
 use remote_chat_agent_core::application::ports::{Outbound, Payload, Post};
-use rca_service_core::application::settings::Settings;
+use rca_service_core::domain::settings::Settings;
 use rca_group_accounts::{Completed, Completion, ModelApi, ModelError};
 use serde_json::{json, Value};
 use std::sync::Arc;

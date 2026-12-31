@@ -2402,6 +2402,7 @@ dependencies = [
  "rca-group-terminal",
  "rca-ladder",
  "rca-service-core",
+ "rca-service-log",
  "remote-chat-agent-core",
  "remote-chat-agent-host",
  "remote-chat-agent-opencode",
@@ -2469,6 +2470,8 @@ dependencies = [
  "rca-group-terminal",
  "rca-group-workspace",
  "rca-ladder",
+ "rca-service-core",
+ "rca-service-log",
  "regex",
  "remote-chat-agent-core",
  "remote-chat-agent-render",
@@ -2480,7 +2483,18 @@ dependencies = [
  "time",
  "tokio",
  "tracing",
+ "use-case",
  "waits 0.3.4",
+]
+
+[[package]]
+name = "rca-service-log"
+version = "0.1.0"
+dependencies = [
+ "agent-api-service",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -2570,6 +2584,7 @@ dependencies = [
  "rca-core",
  "rca-ladder",
  "rca-service-core",
+ "rca-service-log",
  "remote-chat-agent-core",
  "remote-chat-agent-render",
  "serde_json",
@@ -2586,6 +2601,7 @@ dependencies = [
  "async-trait",
  "futures-util",
  "rca-service-core",
+ "rca-service-log",
  "remote-chat-agent-core",
  "serde_json",
 ]
@@ -2609,6 +2625,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "rca-service-core",
+ "rca-service-log",
  "remote-chat-agent-core",
  "serde_json",
  "tempfile",

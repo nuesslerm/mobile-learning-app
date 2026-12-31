@@ -1,6 +1,6 @@
 //! Doubles of the service's ports for the tests of `rca-service` (feature `testing`).
 
-use crate::application::environment::Environment;
+use crate::application::ports::environment::Environment;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;

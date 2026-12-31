@@ -4,7 +4,7 @@ area: rca
 paths:
   - "clis/rca/src/infrastructure/dispatch_run.rs"
   - "clis/rca/src/infrastructure/runbook.rs"
-  - "backend/remote-chat-agent/service-core/src/application/runs.rs"
+  - "backend/remote-chat-agent/service-core/src/application/runs/mod.rs"
 opened: 2026-10-27
 last_verified: 2026-10-30
 links: []

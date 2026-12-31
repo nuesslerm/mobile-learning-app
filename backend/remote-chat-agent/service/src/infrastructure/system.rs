@@ -12,7 +12,7 @@ impl Clock for SystemClock {
     }
 }
 
-impl rca_service_core::application::agent_groups::ActivityClock for SystemClock {
+impl rca_service_core::application::ports::ActivityClock for SystemClock {
     fn now_ms(&self) -> u64 {
         now_ms()
     }

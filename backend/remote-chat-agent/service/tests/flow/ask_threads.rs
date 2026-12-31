@@ -3,8 +3,8 @@
 use crate::harness::{post, service, Env, Options};
 use async_trait::async_trait;
 use axum::http::StatusCode;
-use rca_service_core::application::thread_turns::Usage;
-use rca_service_core::application::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns};
+use rca_service_core::application::ports::thread_turns::Usage;
+use rca_service_core::application::ports::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 

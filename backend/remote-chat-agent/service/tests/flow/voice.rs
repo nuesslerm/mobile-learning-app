@@ -31,7 +31,7 @@ fn answers(text: String) -> Script {
 
 /// Every `edit_stats.row` event the process has emitted, as the row's columns.
 fn edit_rows() -> Vec<Value> {
-    let (lines, _) = rca_service_core::application::log::tail().recent(2000, agent_api_service::logs::Level::Info);
+    let (lines, _) = rca_service_log::tail().recent(2000, agent_api_service::logs::Level::Info);
     lines.into_iter().filter(|l| l.event == "edit_stats.row").map(|l| l.meta).collect()
 }
 

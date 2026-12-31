@@ -128,6 +128,7 @@ files:
   - "**/remote-chat-agent/opencode/src/**/*.rs"
   - "**/remote-chat-agent/render/src/**/*.rs"
   - "**/remote-chat-agent/service-core/src/**/*.rs"
+  - "**/remote-chat-agent/service-log/src/**/*.rs"
   - "**/remote-chat-agent/service/src/**/*.rs"
   - "**/remote-chat-agent/speech/src/**/*.rs"
   - "**/reporting-service/core/src/**/*.rs"
