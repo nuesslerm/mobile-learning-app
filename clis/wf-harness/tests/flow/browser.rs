@@ -185,11 +185,11 @@ fn the_browser_cli_posts_each_verb_to_the_registered_daemon_and_answers_with_one
     c.daemon.results(&[("list", json!([{ "name": "a" }, { "name": "b" }]))]);
     let listed = c.browser(&["list-devices"], &[]);
     let several = c.browser(&["hierarchy"], &[]);
-    // Then the list carries the daemon, the sessions and the 11 screen presets, and the verb asks which device
+    // Then the list carries the daemon, the sessions and the 12 screen presets, and the verb asks which device
     let devices = line(&listed)["result"].clone();
     assert_eq!((listed.exit_code, devices["daemon"].clone(), devices["devices"].clone()), (0, json!({ "running": true, "url": c.daemon.url }), json!([{ "name": "a" }, { "name": "b" }])));
     let screens: Vec<&str> = devices["screens"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!((screens.len(), screens[0], screens[10]), (11, "iphone-se", "desktop"));
+    assert_eq!((screens.len(), screens[0], screens[11]), (12, "iphone-se", "desktop"));
     assert_eq!((several.exit_code, line(&several)["error"].clone()), (2, json!("several devices: pass --device, one of a, b")));
 
     // When the only open session belongs to a running test, and every session is closed
