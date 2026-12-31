@@ -53,6 +53,7 @@ COPY backend/remote-chat-agent/group-attachments ./backend/remote-chat-agent/gro
 COPY backend/remote-chat-agent/group-catalog ./backend/remote-chat-agent/group-catalog
 COPY backend/remote-chat-agent/group-preview ./backend/remote-chat-agent/group-preview
 COPY backend/remote-chat-agent/group-browser ./backend/remote-chat-agent/group-browser
+COPY backend/remote-chat-agent/service-log ./backend/remote-chat-agent/service-log
 COPY backend/remote-chat-agent/service-core ./backend/remote-chat-agent/service-core
 COPY backend/remote-chat-agent/render ./backend/remote-chat-agent/render
 COPY backend/remote-chat-agent/opencode ./backend/remote-chat-agent/opencode
