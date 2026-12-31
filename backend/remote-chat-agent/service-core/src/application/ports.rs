@@ -4,7 +4,7 @@
 use super::environment::Environment;
 use super::opencode_client::Client;
 use async_trait::async_trait;
-use remote_chat_agent_core::application::reactor::Orchestrator;
+use remote_chat_agent_core::infrastructure::orchestrator::Orchestrator;
 use serde_json::Value;
 use remote_chat_agent_core::application::ports::{Commands, Ledgers, Outbound, WorkspaceFiles};
 use std::sync::Arc;

@@ -254,13 +254,13 @@ fn chat_engine(
     script: &Arc<Script>,
 ) -> (
     Arc<Problems>,
-    Arc<remote_chat_agent_core::application::engine::Engine>,
+    Arc<remote_chat_agent_core::infrastructure::engine::Engine>,
 ) {
     use crate::application::agent_groups::EngineThreads;
-    use remote_chat_agent_core::application::{engine::Engine, store};
+    use remote_chat_agent_core::infrastructure::{engine::Engine, memory_store};
     use remote_chat_agent_core::testing::{CountingIds, FixedClock};
     let engine = Arc::new(Engine::new(
-        Box::new(Arc::new(store::MemoryStore::default())),
+        Box::new(Arc::new(memory_store::MemoryStore::default())),
         "/work".into(),
         Arc::new(FixedClock(1_700_000_000_000)),
         Arc::new(CountingIds::default()),

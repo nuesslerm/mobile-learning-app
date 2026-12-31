@@ -2,7 +2,7 @@
 //! `<root>/index.json` with the summaries (`data/fileThreadStore.ts`). A half-written last line, what a crash mid-append leaves, is
 //! dropped on read; a corrupt earlier line is an error.
 
-use remote_chat_agent_core::application::store::Store;
+use remote_chat_agent_core::application::ports::store::Store;
 use remote_chat_agent_core::domain::types::{Event, Summary, Thread};
 use std::io::Write;
 use std::path::PathBuf;

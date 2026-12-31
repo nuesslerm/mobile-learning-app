@@ -8,7 +8,8 @@ use super::engine_lifecycle::{body, cursor, engine_shelf, hit_of, queue_item, sh
 use agent_api_agent::lifecycle::{self, ThreadState};
 use agent_api_agent::queue::QueueItem;
 use rca_group_agent::{Command as Lifecycle, Decided, EngineError, Follow, NewThread, Page, RecordedHook, Refused, Subscription, ThreadEngine};
-use remote_chat_agent_core::application::engine::{Engine, NeutralView, NEUTRAL_EVENT};
+use remote_chat_agent_core::application::threads::{NeutralView, NEUTRAL_EVENT};
+use remote_chat_agent_core::infrastructure::engine::Engine;
 use remote_chat_agent_core::domain::types::{Body, Command, Event, Session, ThreadItem};
 use serde_json::{Map, Value};
 use std::sync::{Arc, Mutex};
@@ -160,7 +161,7 @@ impl ThreadEngine for EngineThreads {
     fn record(&self, thread: &str, turn: Option<&str>, event: ThreadEvent) -> Result<u64, EngineError> {
         let heard = event.clone();
         let body = Body::NeutralEvent { turn_id: turn.map(String::from), event: serde_json::to_value(&event).map_err(failed)? };
-        let receipt = self.engine.dispatch(Command { command_id: format!("agent-api:event:{}", self.engine.new_id()), thread_id: thread.to_string(), body }, ACTOR).map_err(failed)?;
+        let receipt = self.engine.record(Command { command_id: format!("agent-api:event:{}", self.engine.new_id()), thread_id: thread.to_string(), body }, ACTOR).map_err(failed)?;
         let seq = receipt.events.first().and_then(|event| u64::try_from(event.sequence).ok()).ok_or_else(|| failed(format!("the engine recorded no event for thread {thread}")))?;
         let hook = self.recorded.lock().unwrap_or_else(|p| p.into_inner()).clone();
         if let Some(hook) = hook {
@@ -210,7 +211,7 @@ impl ThreadEngine for EngineThreads {
 
     fn shelf(&self, which: lifecycle::Shelf, before: Option<lifecycle::Cursor>, limit: usize) -> Result<lifecycle::ShelfResult, EngineError> {
         let which = engine_shelf(which);
-        let (page, threads) = self.engine.thread_shelf(which, before.map(cursor).as_ref(), limit).map_err(failed)?;
+        let (page, threads) = self.engine.thread_shelf(which, before.map(cursor), limit).map_err(failed)?;
         Ok(shelf_result(which, page, &threads))
     }
 
@@ -234,7 +235,7 @@ impl ThreadEngine for EngineThreads {
 
     fn record_value(&self, thread: &str, turn: Option<&str>, event: Value) -> Result<u64, EngineError> {
         let body = Body::NeutralEvent { turn_id: turn.map(String::from), event };
-        let receipt = self.engine.dispatch(Command { command_id: format!("agent-api:event:{}", self.engine.new_id()), thread_id: thread.to_string(), body }, ACTOR).map_err(failed)?;
+        let receipt = self.engine.record(Command { command_id: format!("agent-api:event:{}", self.engine.new_id()), thread_id: thread.to_string(), body }, ACTOR).map_err(failed)?;
         receipt.events.first().and_then(|event| u64::try_from(event.sequence).ok()).ok_or_else(|| failed(format!("the engine recorded no event for thread {thread}")))
     }
 }
@@ -243,7 +244,7 @@ impl ThreadEngine for EngineThreads {
 mod tests {
     use super::*;
     use agent_api_agent::{FinishReason, Role};
-    use remote_chat_agent_core::application::store::MemoryStore;
+    use remote_chat_agent_core::infrastructure::memory_store::MemoryStore;
     use remote_chat_agent_core::testing::{CountingIds, FixedClock};
 
     fn threads_over(store: Arc<MemoryStore>) -> EngineThreads {

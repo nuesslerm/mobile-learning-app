@@ -7,11 +7,12 @@ use crate::infrastructure::system::{RandomIds, SystemClock};
 use rca_service_core::application::environment::Environment;
 use rca_service_core::application::opencode_client::Client;
 use remote_chat_agent_opencode::OpencodeBackend;
-use remote_chat_agent_core::application::engine::Engine;
-use remote_chat_agent_core::application::ingestion::Options as TurnOptions;
+use remote_chat_agent_core::infrastructure::engine::Engine;
+use remote_chat_agent_core::application::turns::Options as TurnOptions;
 use remote_chat_agent_core::application::ports::Backend;
-use remote_chat_agent_core::application::reactor::Orchestrator;
-use remote_chat_agent_core::application::store::{MemoryStore, Store};
+use remote_chat_agent_core::infrastructure::orchestrator::Orchestrator;
+use remote_chat_agent_core::application::ports::store::Store;
+use remote_chat_agent_core::infrastructure::memory_store::MemoryStore;
 use std::sync::Arc;
 use std::time::Duration;
 

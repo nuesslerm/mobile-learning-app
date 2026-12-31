@@ -1,8 +1,8 @@
 //! The turns in flight: which thread runs which turn, whether it was asked to stop or to go on with another prompt, and the task that follows a CLI into the log.
-use crate::application::checkpoint;
-use crate::domain::neutral::{Calls, EXECUTOR_GONE};
-use crate::application::runner::Runner;
 use agent_api_agent::{lifecycle::{events::CheckpointPhase, LifecycleEvent}, FinishReason, ThreadEvent};
+use crate::application::checkpoint;
+use crate::application::runner::TurnRunner;
+use crate::domain::neutral::{Calls, EXECUTOR_GONE};
 use exec_git::vcs::{Checkpointed, DiffFile};
 use rca_cli_driver::domain::{Driver, ExecEvent};
 use rca_exec_channel::remote::{ExecutorChannel, RemoteError};
@@ -29,7 +29,7 @@ impl InFlight {
     }
 
     /// Takes the thread for `turn`, or none when it already runs one. The claim gives the thread back when it is dropped.
-    pub fn claim(self: &Arc<Self>, thread: &str, turn: &str) -> Option<Claim> {
+    pub(crate) fn claim(self: &Arc<Self>, thread: &str, turn: &str) -> Option<Claim> {
         let mut held = self.held();
         if held.contains_key(thread) {
             return None;
@@ -39,7 +39,7 @@ impl InFlight {
     }
 
     /// Marks the thread's running turn as asked to stop, and names it; none when the thread runs no turn, or runs one other than `named`.
-    pub fn interrupt(&self, thread: &str, named: Option<&str>) -> Option<String> {
+    pub(crate) fn interrupt(&self, thread: &str, named: Option<&str>) -> Option<String> {
         let mut held = self.held();
         let running = held.get_mut(thread).filter(|r| named.is_none_or(|n| n == r.turn))?;
         running.interrupted = true;
@@ -47,28 +47,28 @@ impl InFlight {
     }
 
     /// Whether the thread's running turn was asked to stop.
-    pub fn stopping(&self, thread: &str) -> bool {
+    pub(crate) fn stopping(&self, thread: &str) -> bool {
         self.held().get(thread).is_some_and(|r| r.interrupted)
     }
 
     /// Names the thread's running turn that a steer goes on in: none when the thread runs no turn, runs one other than `named`, or the turn is being stopped.
-    pub fn steer(&self, thread: &str, named: Option<&str>) -> Option<String> {
+    pub(crate) fn steer(&self, thread: &str, named: Option<&str>) -> Option<String> {
         let held = self.held();
         held.get(thread).filter(|r| !r.interrupted && named.is_none_or(|n| n == r.turn)).map(|r| r.turn.clone())
     }
 
     /// The turn the thread runs, as far as the group knows.
-    pub fn running(&self, thread: &str) -> Option<String> {
+    pub(crate) fn running(&self, thread: &str) -> Option<String> {
         self.held().get(thread).map(|r| r.turn.clone())
     }
 
     /// Notes that the thread's CLI conversation was detached while its turn runs; whether there was a turn.
-    pub fn detach(&self, thread: &str) -> bool {
+    pub(crate) fn detach(&self, thread: &str) -> bool {
         self.held().get_mut(thread).map(|r| r.detached = true).is_some()
     }
 
     /// Whether the conversation was detached while the thread's turn ran.
-    pub fn detached(&self, thread: &str) -> bool {
+    pub(crate) fn detached(&self, thread: &str) -> bool {
         self.held().get(thread).is_some_and(|r| r.detached)
     }
 }
@@ -88,7 +88,7 @@ pub struct Claim {
 
 impl Claim {
     /// Ends the turn, and says whether it was asked to stop.
-    pub fn finish(&mut self) -> End {
+    pub(crate) fn finish(&mut self) -> End {
         let mut held = self.in_flight.held();
         self.ended = true;
         let gone = held.remove(&self.thread).filter(|r| r.turn == self.turn);
@@ -109,7 +109,7 @@ impl Drop for Claim {
 
 /// Everything the task of one turn holds.
 pub struct TurnTask {
-    pub runner: Arc<Runner>,
+    pub runner: Arc<TurnRunner>,
     pub channel: Arc<dyn ExecutorChannel>,
     pub claim: Claim,
     pub thread: String,
@@ -123,7 +123,7 @@ pub struct TurnTask {
 
 impl TurnTask {
     /// Records events of the turn; a log that cannot be written is logged, because nobody is waiting on this task to tell.
-    pub fn record(&self, events: impl IntoIterator<Item = ThreadEvent>) {
+    pub(crate) fn record(&self, events: impl IntoIterator<Item = ThreadEvent>) {
         for event in events {
             if let Err(e) = self.runner.engine().record(&self.thread, Some(&self.turn), event) {
                 tracing::warn!(event = "agent_threads.record_failed", thread = %self.thread, turn = %self.turn, error = %e.0);
@@ -198,7 +198,7 @@ impl TurnTask {
 
     /// Follows the session's events into the log until the turn ends, records `interrupted`, `failed` or `completed`, and lets the thread's queue run its next
     /// prompt.
-    pub async fn follow(mut self, mut events: mpsc::Receiver<ExecEvent>) {
+    pub(crate) async fn follow(mut self, mut events: mpsc::Receiver<ExecEvent>) {
         let mut calls = Calls::default();
         let (mut failed, mut session) = (false, None);
         self.pump(&mut events, &mut calls, &mut failed, &mut session).await;

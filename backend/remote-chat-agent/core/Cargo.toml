@@ -24,10 +24,14 @@ tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 url = { workspace = true, optional = true }
+use-case.workspace = true
 
 [dev-dependencies]
+remote-chat-agent-core = { path = ".", features = ["testing"] }
 url.workspace = true
+use-case = { workspace = true, features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+useCases = true

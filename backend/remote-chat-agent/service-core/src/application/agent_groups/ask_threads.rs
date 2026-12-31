@@ -7,7 +7,7 @@ use agent_api_agent::{events::FinishReason, lifecycle::THREAD_DELETE, ThreadView
 use agent_api_proto::{Method, Response};
 use async_trait::async_trait;
 use rca_agent_core::{Build, Call, Connection, Group};
-use rca_group_agent::port::ThreadEngine;
+use rca_group_agent::ThreadEngine;
 use rca_group_agent::{AgentLifecycleGroup, AgentThreadsGroup};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -104,7 +104,7 @@ mod tests {
     use rca_group_agent::testing::MemoryThreads;
 
     fn thread(engine: &MemoryThreads) -> String {
-        engine.create(rca_group_agent::port::NewThread { id: "t".into(), title: "ask".into(), workspace: Some("w".into()), driver: Some("claudeAgent".into()), model: None }).unwrap().id
+        engine.create(rca_group_agent::NewThread { id: "t".into(), title: "ask".into(), workspace: Some("w".into()), driver: Some("claudeAgent".into()), model: None }).unwrap().id
     }
 
     #[tokio::test]

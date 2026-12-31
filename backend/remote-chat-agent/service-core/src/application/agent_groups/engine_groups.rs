@@ -9,8 +9,8 @@ use rca_exec_channel::remote::{ActionOutput, ExecutorChannel};
 use rca_exec_channel::testing::ScriptedChannel;
 use rca_exec_channel::Registry;
 use rca_group_agent::{AgentLifecycleGroup, AgentQueueGroup, AgentRequestsGroup, AgentThreadsGroup, McpEndpoint, Runner, ThreadEngine};
-use remote_chat_agent_core::application::engine::Engine;
-use remote_chat_agent_core::application::store::MemoryStore;
+use remote_chat_agent_core::infrastructure::engine::Engine;
+use remote_chat_agent_core::infrastructure::memory_store::MemoryStore;
 use remote_chat_agent_core::testing::{CountingIds, FixedClock};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -71,7 +71,7 @@ fn rig_with(linker: Arc<ScriptedLinker>) -> Rig {
     executors.open("w1", channel as Arc<dyn ExecutorChannel>).unwrap();
     let runner = Runner::new(engine.clone(), executors, Arc::new(rca_group_agent::host::FixedLinker(Arc::new(Split { opencode: spawner.linker(), others: linker.clone() }))), Arc::new(Mcp));
     let groups: Vec<Arc<dyn Group>> = vec![
-        Arc::new(AgentThreadsGroup::with_runner(runner.clone())),
+        Arc::new(AgentThreadsGroup::new(runner.clone(), None)),
         Arc::new(AgentRequestsGroup::new(runner.clone())),
         Arc::new(AgentQueueGroup::new(runner.clone())),
         Arc::new(AgentLifecycleGroup::new(runner.clone())),
@@ -182,7 +182,7 @@ async fn given_a_turn_that_asks_to_run_a_tool_when_the_person_answers_then_the_w
     assert_eq!(text_of(&waiting.await.unwrap()), json!({"behavior": "allow", "updatedInput": args["input"]}));
     // And the same request cannot be answered twice, and an approval is not a question
     assert_eq!(code_of(&rig.ask("approval.answer", json!({"thread": "t", "approval": approval, "decision": "decline"})).await), json!("REQUEST_NOT_OPEN"));
-    rig.runner.interrupt("t", None);
+    rig.ok("turn.interrupt", json!({"thread": "t"})).await;
 }
 
 #[tokio::test]
@@ -289,7 +289,7 @@ async fn given_a_queue_when_prompts_are_added_edited_moved_and_deleted_then_the_
     ];
     assert_eq!(refused.iter().map(code_of).collect::<Vec<_>>(), [json!("ITEM_NOT_QUEUED"), json!("ITEM_NOT_QUEUED"), json!("INVALID_PARAMS"), json!("THREAD_NOT_FOUND"), json!("NO_DEFAULTS")]);
     assert_eq!(refused[1]["error"]["message"], json!("Queue target ghost is not queued."));
-    rig.runner.interrupt("t", None);
+    rig.ok("turn.interrupt", json!({"thread": "t"})).await;
 }
 
 #[tokio::test]

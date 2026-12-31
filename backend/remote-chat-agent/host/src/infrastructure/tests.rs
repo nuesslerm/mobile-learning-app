@@ -3,7 +3,7 @@ use rca_cli_driver::application::ports::{Linker, Running};
 use rca_cli_driver::domain::Driver;
 use rca_service_core::application::runs::RunHosts;
 use remote_chat_agent_core::application::ports::{Commands, WorkspaceFiles};
-use remote_chat_agent_core::application::store::Store;
+use remote_chat_agent_core::application::ports::store::Store;
 use remote_chat_agent_core::domain::types::Event;
 use std::path::Path;
 use std::time::{Duration, Instant};

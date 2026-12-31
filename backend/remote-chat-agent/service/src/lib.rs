@@ -107,7 +107,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
     runner.sessions().set_idle(config.claude_idle, config.codex_idle, config.opencode_idle);
     let hub = Arc::new(StateHub::new(state, STATE_EVENTS_KEPT, config.state_seq_base));
     let attachments = Attachments::new(attachment_parts.store, attachment_parts.clock, attachment_parts.ids, executors.clone());
-    let agent_threads = Arc::new(AgentThreadsGroup::with_runner(runner.clone()).with_staging(Arc::new(StagesAttachments::new(attachments.clone()))));
+    let agent_threads = Arc::new(AgentThreadsGroup::new(runner.clone(), Some(Arc::new(StagesAttachments::new(attachments.clone())))));
     let lifecycle = Arc::new(AgentLifecycleGroup::new(runner.clone()));
     let ask_threads = (agent_threads.clone(), lifecycle.clone(), runner.engine().clone());
     let schedules = Schedules::new(schedule_parts.store, schedule_parts.clock, schedule_parts.ids, Arc::new(ThreadsTrigger::new(agent_threads.clone(), runner.engine().clone())), config.state_seq_base);

@@ -7,7 +7,7 @@ pub mod methods;
 mod subscriptions;
 
 use rca_service_core::application::opencode_client::Client;
-use remote_chat_agent_core::application::reactor::Orchestrator;
+use remote_chat_agent_core::infrastructure::orchestrator::Orchestrator;
 use rca_service_core::application::log;
 use axum::extract::ws::{Message, WebSocket};
 use envelope::{error_response, ok_response, Envelope};
