@@ -185,7 +185,7 @@ it('Given a held optimization, when a new revision arrives during relaunch, then
 it('Given a live answer with a table, when projected, then the numbers stay readable and code retains its syntax', () => {
   const live = parseStream('## Answer\nCheck `seen`\n## Example\n| Value | Seen |\n|---:|:---|\n| `7` | Yes |\n## Code\n~~~python\nx = 2 ** 3\n~~~');
   expect(live.explanation?.answer).toBe('Check seen');
-  expect(live.explanation?.examples[0]).toContain('7  ·  Yes');
+  expect(live.explanation?.examples[0]).toBe('Value  ·  Seen\n7  ·  Yes');
   expect(live.explanation?.examples[0]).not.toContain('|');
   expect(live.code?.[0].lines).toEqual(['x = 2 ** 3']);
 });
