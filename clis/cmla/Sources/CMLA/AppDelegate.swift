@@ -46,10 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trace.log("shortcut action=\(action.rawValue)")
         guard let client else { trace.log("unpaired"); return }
         guard let target = WindowTarget.focused() else { trace.log("no.window"); return }
-        guard let mode = action.mode(browser: target.browser, selected: SettingsStore.mode) else {
-            trace.log("no.mode")
-            return
-        }
+        let mode = action.mode(browser: target.browser, selected: SettingsStore.mode)
         let press = Press(id: trace.id, at: now, sequence: SettingsStore.sequence(at: now),
                           requested: mode, newProblem: action == .newProblem)
         let budget = SettingsStore.budget
@@ -77,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(item(SettingsStore.mode == nil ? "Choose a browser capture mode" : "Browser capture mode"))
+        menu.addItem(item("Browser capture mode"))
         for (index, mode) in InputMode.allCases.enumerated() {
             let entry = item(mode.title, #selector(selectMode), tag: index)
             entry.state = SettingsStore.mode == mode ? .on : .off

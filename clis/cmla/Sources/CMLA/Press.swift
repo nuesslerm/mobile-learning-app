@@ -3,6 +3,10 @@ import Foundation
 enum InputMode: String, Codable, CaseIterable {
     case ax, screenshot, hybrid
 
+    init(preference: String?) {
+        self = preference.flatMap(InputMode.init(rawValue:)) ?? .hybrid
+    }
+
     var title: String {
         switch self {
         case .ax: return "Accessibility text only"
@@ -24,7 +28,7 @@ enum Shortcut: Int, CaseIterable {
         }
     }
 
-    func mode(browser: Bool, selected: InputMode?) -> InputMode? {
+    func mode(browser: Bool, selected: InputMode) -> InputMode {
         switch self {
         case .ax: return .ax
         case .screenshot: return .screenshot

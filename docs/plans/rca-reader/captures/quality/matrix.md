@@ -10,7 +10,7 @@ The same 16 browser and task pairs ran with all three inputs, twice per input. T
 | Screenshot | 13/16 | 12/16 | 5/16 | 14/16 |
 | Hybrid | 14/16 | 13/16 | 14/16 | 13/16 |
 
-Screenshot follow-ups recovered nine more cases. Each mode lost one first-press success overall. This single sample per input cannot separate sampling variation from the effect of tuning. Keep the default undecided.
+Screenshot follow-ups recovered nine more cases. Each mode lost one first-press success overall. This single sample per input cannot separate sampling variation from the effect of tuning. The owner subsequently [chose hybrid](../README.md#browser-default).
 
 ## Holding the RCA deployment constant
 
@@ -21,6 +21,14 @@ Twelve of the 16 pairs also match on RCA target. Chrome and Firefox each split F
 | AX | 10/12 | 11/12 | 1 | 0 |
 | Screenshot | 10/12 | 12/12 | 2 | 0 |
 | Hybrid | 10/12 | 10/12 | 0 | 0 |
+
+| First press | Median first visible code on passing answers (10 per mode) | Median settlement across all 12 |
+|---|---:|---:|
+| AX | 12.34 s | 14.81 s |
+| Screenshot | 12.15 s | 30.36 s |
+| Hybrid | 12.63 s | 29.43 s |
+
+Group the [rows](python.json) by browser, case and target. Keep the groups with all six submissions and select step 1. Measure from submission to the first observed code (`ms.code`) for passing answers and to settlement (`ms.completion`) for every answer. A visible fragment can precede a complete solution by many seconds.
 
 ## Verification
 

@@ -4,6 +4,12 @@
 
 [Native Chrome and Firefox recordings, images and installed shortcut result](native/README.md)
 
+## Browser default
+
+On December 31 the owner chose hybrid for Capture and New problem in Chrome and Firefox. CMLA reads accessibility text and the window image concurrently and sends one request with the available evidence. The one-second deadline stays in place. An explicit selection takes precedence. See the [shortcut guide](../../../../clis/cmla/README.md).
+
+The [expanded baseline](expanded/results.md) favored AX. In the [Python retest](quality/matrix.md), the three modes each solved 10 of 12 matched cases on the first press. Hybrid keeps both kinds of context available. The comparison established no consistent accuracy advantage for hybrid.
+
 ## B1 source preparation
 
 Use the same six live pages in ordinary Chrome and Firefox. The first three use public third-party content. The other three use our own exercises in the real TypeScript Playground, including its editor, compiled output, toolbars and cookie banner. No local page counts toward this pilot.

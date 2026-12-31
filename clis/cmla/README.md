@@ -15,7 +15,7 @@ open /Applications/CMLA.app
 
 Open the CMLA menu or reopen the running app in Finder. Choose **Pair with RCA…** and enter the RCA HTTPS origin and a single-use code from `wf rca pair --service`. Local testing also accepts HTTP on loopback. CMLA stores the issued device token and its endpoint together in the login Keychain. Forgetting the server removes this local credential.
 
-Grant Accessibility for document text and Screen Recording for window images in System Settings. Each permission is independent. Choose a browser mode explicitly during the comparison. The menu lets you record or reset each shortcut separately.
+Grant Accessibility for document text and Screen Recording for window images in System Settings. Each permission is independent. Capture and New problem default to **Text and screenshot** in supported browsers. CMLA remembers any mode you select in the menu. The menu also lets you record or reset each shortcut separately.
 
 | Default keys | Action |
 | --- | --- |
@@ -24,7 +24,7 @@ Grant Accessibility for document text and Screen Recording for window images in 
 | ⌃⌥⌘A | Accessibility text only |
 | ⌃⌥⌘N | Start a new problem with the selected mode |
 
-Chrome and Firefox support all three modes. In other apps the configured shortcut takes an image. Explicit text capture uses the focused window. An unpaired installation sends nothing. The configured browser shortcut requires a mode selection.
+Chrome and Firefox support all three modes. In other apps Capture and New problem take an image. The text-only and screenshot-only shortcuts override the selection for one press. An unpaired installation sends nothing.
 
 ## Capture
 
