@@ -70,7 +70,7 @@ const REPORT_OPTIONS: Spec = Spec {
 };
 
 fn report(args: &[String]) -> Option<i32> {
-    use ci_database::frame_history::{self, BaselineChoice, ReportRequest};
+    use ci_database::frame_history::{self, BaselineChoice, BuildPerfReports};
     let parsed = parse_spec(args, &REPORT_OPTIONS)?;
     let number = |name: &str, default: f64| -> Result<f64, String> {
         match parsed.val(name) {
@@ -84,7 +84,7 @@ fn report(args: &[String]) -> Option<i32> {
             Some("main") => BaselineChoice::Main,
             Some(id) => BaselineChoice::Run(id.to_string()),
         };
-        let request = ReportRequest {
+        let request = BuildPerfReports {
             ci_run: parsed.val("run").map(String::from),
             journey: parsed.val("journey").map(String::from),
             platform: parsed.val("platform").map(String::from),
@@ -96,9 +96,9 @@ fn report(args: &[String]) -> Option<i32> {
         if !path.exists() {
             return Err(format!("no performance database at {}; record a run with `wf perf frames --journey tamil-review` or import one with `wf perf history --import <frames.json>`", path.display()));
         }
-        let reports = frame_history::build_reports(&path, &request)?;
         let filters = [("run", &request.ci_run), ("journey", &request.journey), ("platform", &request.platform)].iter()
             .filter_map(|(name, value)| value.as_ref().map(|v| format!(" --{name} {v}"))).collect::<String>();
+        let reports = frame_history::build_reports(&path, request)?;
         // a database without runs is a valid report of none; a filter that matches nothing is a mistake
         if reports.is_empty() && !filters.is_empty() {
             return Err(format!("no performance runs for{filters} in {}; list what it holds with `wf perf history`, then record a run with `wf perf frames --journey tamil-review`", path.display()));

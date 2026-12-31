@@ -6856,3 +6856,11 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - Corrected: the Docker socket of `reporting-service` did have spans already; #121 said it had none.
 - Decision: a container or storage sweep whose Docker list fails now ends as `error`. It ended as `ok` with nothing stored, so a stopped Docker engine looked like a healthy sweep in the trace.
 - The hosted review of this work (H1) has posted three findings, two of them false. It stays advisory.
+
+### 2026-12-31: use cases for synchronous programs and for the service's groups (#121, U3.2 and U3.3)
+
+- `use-case` 0.2.0 has a second half, `use_case::blocking`, for programs with no async runtime: same span, same outcomes, and a handler may borrow and change what it holds.
+- A group's front door (its method table and frames) sits in the `infrastructure` ring, because a `rust-lib` has no `api` ring. Its contract test compares the methods it serves with the contract crate's.
+- A method that only relays to the executor shares one use case per group (`AskGit`, `AskProvider`, `AskFiles`, `UsePage`). The span of the executor call below it names the action.
+- A subscription is a use case that opens the stream and returns the job. Its span covers the opening, not the hours the stream may stay open.
+- Both rule sets still scan with no finding after the eight groups were added, and all 180 packages pass the layout check.

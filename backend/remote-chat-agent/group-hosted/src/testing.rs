@@ -1,5 +1,5 @@
 //! A `HostCredentials` that answers from a script, for the service crate's tests.
-use crate::application::credentials::{HostCredentials, ProviderStatus, SignInPrompt, SignInState};
+use crate::application::ports::{HostCredentials, ProviderStatus, SignInPrompt, SignInState};
 use crate::application::refusal::Refused;
 use async_trait::async_trait;
 use std::sync::Mutex;

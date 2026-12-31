@@ -28,7 +28,7 @@ pub use panes::{MemoryPanes, PaneRecord, PaneStore, Panes, PanesGroup};
 pub use ask_threads::ThreadAsk;
 pub use attachment_staging::StagesAttachments;
 pub use rca_group_attachments::{Attachments, AttachmentsGroup, BlobStore, Clock as AttachmentClock, Ids as AttachmentIds, Put as BlobPut};
-pub use rca_group_catalog::{CatalogGroup, Catalog, Clock as CatalogClock, Speech as CatalogSpeech};
+pub use rca_group_catalog::{CatalogGroup, Clock as CatalogClock, Speech as CatalogSpeech};
 pub use rca_group_git::GitGroup;
 pub use rca_group_hosted::{ExecutorCredentials, HostCredentials, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup};
 pub use rca_group_browser::BrowserGroup;
@@ -39,7 +39,7 @@ pub use rca_group_terminal::{MemorySleep, SleepStore, TerminalGroup};
 pub use schedule_trigger::ThreadsTrigger;
 pub use rca_group_workspace::{FilesEditGroup, FilesGroup, WorkspaceGroup, WorktreesGroup};
 pub use service::ServiceGroup;
-pub use rca_group_state::{StateGroup, StateHub, StateStore, StateWatchGroup};
+pub use rca_group_state::{KEEP as STATE_EVENTS_KEPT, StateGroup, StateHub, StateStore, StateWatchGroup};
 
 #[cfg(test)]
 mod tests {
@@ -87,7 +87,7 @@ mod tests {
 
     fn groups(executors: &Arc<Registry>) -> Vec<Arc<dyn Group>> {
         let runner = rca_group_agent::Runner::new(Arc::new(rca_group_agent::testing::MemoryThreads::default()), executors.clone(), Arc::new(rca_group_agent::host::FixedLinker(ScriptedOpencode::new().linker())), Arc::new(NoMcp));
-        let hub = Arc::new(StateHub::new(Arc::new(MemoryStore::default())));
+        let hub = Arc::new(StateHub::new(Arc::new(MemoryStore::default()), STATE_EVENTS_KEPT, 0));
         let previews = Previews::new(Arc::new(rca_group_preview::testing::FakeClock::at(1)), Arc::new(rca_group_preview::testing::CountingIds::default()), 0);
         let browser = Arc::new(BrowserGroup::new(executors.clone(), false));
         vec![
@@ -111,7 +111,7 @@ mod tests {
             Arc::new(rca_group_agent::AgentQueueGroup::new(runner.clone())),
             Arc::new(rca_group_agent::AgentLifecycleGroup::new(runner)),
             Arc::new(AttachmentsGroup::new(Attachments::new(Arc::new(rca_group_attachments::testing::MemoryBlobs::default()), Arc::new(rca_group_attachments::testing::FixedClock(1)), Arc::new(rca_group_attachments::testing::CountingIds::default()), executors.clone()))),
-            Arc::new(CatalogGroup::new(Catalog::new(executors.clone(), Arc::new(rca_group_catalog::testing::SetClock::at(1)), Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), None))),
+            Arc::new(CatalogGroup::new(executors.clone(), Arc::new(rca_group_catalog::testing::SetClock::at(1)), Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), None)),
             Arc::new(PreviewGroup::new(executors.clone())),
             Arc::new(PreviewSessionGroup::new(previews.clone()).with_browser(browser.clone())),
             Arc::new(PreviewWatchGroup::new(previews)),

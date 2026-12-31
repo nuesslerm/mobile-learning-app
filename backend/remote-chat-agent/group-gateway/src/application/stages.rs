@@ -13,7 +13,6 @@ pub struct Context<'a> {
 
 #[async_trait]
 pub trait Stage: Send + Sync {
-    fn name(&self) -> &'static str;
     async fn apply(&self, request: &mut Outbound, context: &Context<'_>) -> Result<(), Refusal>;
 }
 
@@ -23,10 +22,6 @@ pub struct ApplyReroute;
 
 #[async_trait]
 impl Stage for ApplyReroute {
-    fn name(&self) -> &'static str {
-        "reroute"
-    }
-
     async fn apply(&self, request: &mut Outbound, context: &Context<'_>) -> Result<(), Refusal> {
         let Some(asked) = request.model() else { return Ok(()) };
         let from = request.provider;
@@ -61,10 +56,6 @@ const HOP_BY_HOP: [&str; 10] = ["authorization", "x-api-key", "host", "content-l
 
 #[async_trait]
 impl Stage for InjectCredential {
-    fn name(&self) -> &'static str {
-        "credential"
-    }
-
     async fn apply(&self, request: &mut Outbound, _: &Context<'_>) -> Result<(), Refusal> {
         let Some(key) = self.keys.key(request.provider) else { return Err(Refusal::new(503, "GATEWAY_NO_KEY", format!("the gateway holds no key for {}", request.provider.id))) };
         request.headers.retain(|(name, _)| !HOP_BY_HOP.contains(&name.to_ascii_lowercase().as_str()));
@@ -136,10 +127,6 @@ async fn shorten(compressor: &dyn Compressor, value: &mut serde_json::Value) {
 
 #[async_trait]
 impl Stage for Headroom {
-    fn name(&self) -> &'static str {
-        "headroom"
-    }
-
     async fn apply(&self, request: &mut Outbound, _: &Context<'_>) -> Result<(), Refusal> {
         let Some((start, end)) = last_message(&request.body, items_field(request)) else { return Ok(()) };
         let Ok(mut message) = serde_json::from_slice::<serde_json::Value>(&request.body[start..end]) else { return Ok(()) };

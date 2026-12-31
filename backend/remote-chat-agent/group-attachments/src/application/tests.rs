@@ -1,6 +1,6 @@
 //! The group over a blob store in memory and an executor that is a double: what it keeps and answers, and what it asks of the executor to place
 //! a file in a workspace.
-use crate::{Attachments, AttachmentsGroup, SERVED};
+use crate::{Attachments, AttachmentsGroup};
 use crate::testing::{CountingIds, FixedClock, MemoryBlobs};
 use agent_api_attachments as api;
 use agent_api_proto::Method;
@@ -53,15 +53,6 @@ fn b64(bytes: &[u8]) -> String {
 
 fn code_of(answer: &Value) -> &str {
     answer["error"]["code"].as_str().unwrap_or_else(|| panic!("not a refusal: {answer}"))
-}
-
-#[test]
-fn given_the_served_rows_when_compared_with_the_contract_then_each_method_has_one_in_order_and_only_stage_names_an_action() {
-    // Given the rows and the contract
-    let rows: Vec<(Method, Vec<&str>)> = SERVED.iter().map(|s| (s.method, s.actions.to_vec())).collect();
-    // Then the rows are the contract's methods in order and only the one that writes into a workspace names an executor action
-    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), api::METHODS);
-    assert_eq!(rows.iter().filter(|r| !r.1.is_empty()).map(|r| (r.0, r.1.clone())).collect::<Vec<_>>(), [(api::STAGE, vec!["put_blob", "put_temp"])]);
 }
 
 #[tokio::test]

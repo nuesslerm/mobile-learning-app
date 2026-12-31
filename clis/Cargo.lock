@@ -904,6 +904,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "use-case",
  "waits 0.3.3",
  "wf-kit",
  "wf-testkit",
@@ -923,9 +924,9 @@ dependencies = [
 
 [[package]]
 name = "ci-store"
-version = "0.11.2"
+version = "0.12.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "fcb97c98a4df179588576ff9e34bd6dd13bde976e6ef1e6f99738c8f1de6a6ea"
+checksum = "f8a280af126220c381c342df60089afc52245a004fadc0769e174857b2e57bb8"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -934,6 +935,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "ts-rs",
+ "use-case",
 ]
 
 [[package]]
@@ -3182,9 +3184,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "perf-store"
-version = "0.2.1"
+version = "0.3.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "35791ad77e9deed5278e54f6a883982b48f52887ccee17f69020fe934dcfeb8a"
+checksum = "75570080342b74981209cbcf485d555e51d07eb90521492b43f1eaaf5e47b611"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -3193,6 +3195,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "ts-rs",
+ "use-case",
 ]
 
 [[package]]

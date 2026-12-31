@@ -19,9 +19,11 @@ async-trait.workspace = true
 futures-util.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
+use-case.workspace = true
 rca-agent-core = { path = "../agent-core" }
 
 [dev-dependencies]
+use-case = { workspace = true, features = ["testing"] }
 rca-group-gateway = { path = ".", features = ["testing"] }
 tokio.workspace = true
 tokio-stream.workspace = true
@@ -29,3 +31,4 @@ tokio-stream.workspace = true
 [package.metadata.arch]
 type = "rust-lib"
 pure = true
+useCases = true

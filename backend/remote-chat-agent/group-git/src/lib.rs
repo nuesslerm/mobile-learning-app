@@ -3,6 +3,7 @@
 //! status: results and refusals are the executor's own, and the status stream is the executor's `git_watch` relayed event by event.
 
 mod application;
+mod infrastructure;
 
-pub use application::group::{GitGroup, SERVED};
+pub use infrastructure::group::{GitGroup, SERVED};
 

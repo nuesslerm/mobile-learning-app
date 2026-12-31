@@ -4,14 +4,14 @@
 //! `HostCredentials` port's: which account a provider is signed in as, and the one-time code and address of a sign-in in progress.
 
 mod application;
+mod infrastructure;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use application::auth::{HostedAuthGroup, SERVED_AUTH};
-pub use application::clones::HostedCloneGroup;
-pub use application::credentials::{ExecutorCredentials, HostCredentials, ProviderStatus, SignInPrompt, SignInState};
-pub use application::pr::{HostedIssueGroup, HostedPrGroup};
-pub use application::project::HostedProjectGroup;
+pub use application::ports::{HostCredentials, ProviderStatus, SignInPrompt, SignInState};
 pub use application::refusal::Refused;
-
+pub use infrastructure::auth::{HostedAuthGroup, SERVED_AUTH};
+pub use infrastructure::clones::HostedCloneGroup;
+pub use infrastructure::credentials::ExecutorCredentials;
+pub use infrastructure::provider::{HostedIssueGroup, HostedPrGroup, HostedProjectGroup};

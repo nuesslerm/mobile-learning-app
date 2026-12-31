@@ -23,7 +23,7 @@ use rca_group_agent::host::CliLauncher;
 use rca_exec_channel::Registry;
 use rca_group_accounts::{AccountsGroup, GitAiGroup, HostAccounts, HostDirs, HostLogin, ModelApi, ProviderDirs, Sessions};
 use rca_group_agent::{AgentLifecycleGroup, AgentQueueGroup, AgentRequestsGroup, AgentThreadsGroup, Runner};
-use rca_service_core::application::agent_groups::{RunsGroup, RunsPort, ActivityGroup, EngineThreads, FilesEditGroup, FilesGroup, ServiceGroup, StateGroup, StateHub, StateStore, StateWatchGroup, TerminalGroup, GitGroup, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup, ExecutorCredentials, WorkspaceGroup, WorktreesGroup, ScheduleClock, ScheduleGroup, ScheduleIds, ScheduleStore, ScheduleWatchGroup, Schedules, ThreadsTrigger, AttachmentClock, AttachmentIds, Attachments, AttachmentsGroup, BlobStore, Catalog, CatalogGroup, CatalogSpeech, StagesAttachments, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, BrowserGroup, MemoryPanes, PaneStore, Notifications, NotificationsGroup, Panes, PanesGroup};
+use rca_service_core::application::agent_groups::{RunsGroup, RunsPort, ActivityGroup, EngineThreads, FilesEditGroup, FilesGroup, ServiceGroup, StateGroup, StateHub, STATE_EVENTS_KEPT, StateStore, StateWatchGroup, TerminalGroup, GitGroup, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup, ExecutorCredentials, WorkspaceGroup, WorktreesGroup, ScheduleClock, ScheduleGroup, ScheduleIds, ScheduleStore, ScheduleWatchGroup, Schedules, ThreadsTrigger, AttachmentClock, AttachmentIds, Attachments, AttachmentsGroup, BlobStore, CatalogGroup, CatalogSpeech, StagesAttachments, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, BrowserGroup, MemoryPanes, PaneStore, Notifications, NotificationsGroup, Panes, PanesGroup};
 use std::sync::Arc;
 
 /// What the `accounts` and `git.ai` groups stand on: where the choice of the default provider is kept, and the model the service asks. The logins are the executor's.
@@ -101,16 +101,11 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
     let reader_engine = thread_engine(config);
     let threads = Arc::new(EngineThreads::new(reader_engine.clone()));
     let mcp = Arc::new(LoopbackMcp::new(config.port).with_public(config.agent_public_url.clone()));
-    let model_gateway = {
-        let gateway = rca_group_gateway::Gateway::new(gateway_parts.store, gateway_parts.keys, gateway_parts.upstream, gateway_parts.ids);
-        Arc::new(match gateway_parts.headroom {
-            Some(compressor) => gateway.with_headroom(rca_group_gateway::Rule::any(), compressor),
-            None => gateway,
-        })
-    };
+    let headroom = gateway_parts.headroom.map(|compressor| (rca_group_gateway::Rule::any(), compressor));
+    let model_gateway = Arc::new(rca_group_gateway::Gateway::new(gateway_parts.store, gateway_parts.keys, gateway_parts.upstream, gateway_parts.ids, headroom));
     let runner = Runner::with_gateway(threads.clone(), executors.clone(), launcher, mcp.clone(), Arc::new(infrastructure::gateway_turns::GatewayTurns::new(model_gateway.clone(), mcp.clone())));
     runner.sessions().set_idle(config.claude_idle, config.codex_idle, config.opencode_idle);
-    let hub = Arc::new(StateHub::from_base(state, config.state_seq_base));
+    let hub = Arc::new(StateHub::new(state, STATE_EVENTS_KEPT, config.state_seq_base));
     let attachments = Attachments::new(attachment_parts.store, attachment_parts.clock, attachment_parts.ids, executors.clone());
     let agent_threads = Arc::new(AgentThreadsGroup::with_runner(runner.clone()).with_staging(Arc::new(StagesAttachments::new(attachments.clone()))));
     let lifecycle = Arc::new(AgentLifecycleGroup::new(runner.clone()));
@@ -165,7 +160,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(ScheduleGroup::new(schedules.clone())),
         Arc::new(ScheduleWatchGroup::new(schedules.clone())),
         Arc::new(AttachmentsGroup::new(attachments)),
-        Arc::new(CatalogGroup::new(Catalog::new(executors.clone(), Arc::new(infrastructure::catalog::SystemClock), speech, config.opencode_models.as_deref()))),
+        Arc::new(CatalogGroup::new(executors.clone(), Arc::new(infrastructure::catalog::SystemClock), speech, config.opencode_models.as_deref())),
         Arc::new(RunsGroup::new(runs)),
         Arc::new(PreviewGroup::new(executors.clone())),
         Arc::new(PreviewSessionGroup::new(previews.clone()).with_browser(browser.clone())),

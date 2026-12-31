@@ -191,10 +191,12 @@ pub fn tasks_in(path: &Path, run: Option<&str>, outcome: Option<&str>) -> Result
 }
 
 pub use ci_store::application::report::CiReportDocument;
+use ci_store::application::report::{BuildCiReport, BuildCiReportHandler};
+use use_case::UseCase;
 
 /// The report document (newest runs with jobs and every step, the per-step aggregate, per-job hit rate) of the ledger file at `path`.
 pub fn report_at(path: &Path, generated_at: i64, source: &str) -> Result<CiReportDocument, String> {
-    ledger_store::with_store(path, async |store| ci_store::application::report::document(store, generated_at, source).await)
+    ledger_store::with_store(path, async |store| UseCase::bind(BuildCiReportHandler::new(store.clone())).run(BuildCiReport { generated_at, source: source.to_string() }).await)
 }
 
 /// The runs in which no job failed, newest first (`run`, `workflow`, `wall`, `critical`, `queue`, `ts`).

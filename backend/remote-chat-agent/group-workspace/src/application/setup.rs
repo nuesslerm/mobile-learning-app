@@ -1,10 +1,14 @@
 //! The setup commands of a worktree as the service keeps them: one run per worktree, its events in order (numbered from 1), and whether it
 //! finished. A run is driven by one task that calls the executor's `worktree_setup`; cancelling drops that call, which sends `cancel` to the
 //! executor, and ends the log with a `setup.finished` that says so.
+use super::relay::{worktree_of, Refusal};
 use agent_api_proto::Event;
+use agent_api_workspace::code;
 use agent_api_workspace::worktrees::setup_event;
 use rca_exec_channel::remote::{ExecutorChannel, RemoteError};
+use rca_exec_channel::Executors;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -24,6 +28,30 @@ pub(crate) struct Run {
     workspace: String,
     log: Mutex<Log>,
     changed: watch::Sender<usize>,
+}
+
+/// The run of each worktree whose setup this service started.
+#[derive(Default)]
+pub struct Runs(Mutex<HashMap<String, Arc<Run>>>);
+
+impl Runs {
+    fn runs(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Run>>> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub(crate) fn insert(&self, worktree: String, run: Arc<Run>) {
+        self.runs().insert(worktree, run);
+    }
+
+    pub(crate) fn remove(&self, worktree: &str) -> Option<Arc<Run>> {
+        self.runs().remove(worktree)
+    }
+
+    /// The run of `workspace`, or why there is none: it is no worktree, or no setup ran in it.
+    pub(crate) fn of(&self, executors: &dyn Executors, workspace: &str) -> Result<Arc<Run>, Refusal> {
+        worktree_of(executors, workspace)?;
+        self.runs().get(workspace).cloned().ok_or_else(|| Refusal::new(code::NO_SETUP, format!("no setup ran in worktree {workspace}")))
+    }
 }
 
 /// What a subscriber needs after `after_seq`: the events, and whether the run is over.
@@ -56,25 +84,25 @@ impl Run {
         self.push(&finished);
     }
 
-    pub fn since(&self, after_seq: u64) -> Slice {
+    pub(crate) fn since(&self, after_seq: u64) -> Slice {
         let log = self.log();
         Slice { events: log.events.iter().filter(|e| e.seq > after_seq).cloned().collect(), finished: log.finished }
     }
 
-    pub fn last_seq(&self) -> u64 {
+    pub(crate) fn last_seq(&self) -> u64 {
         self.log().events.len() as u64
     }
 
-    pub fn running(&self) -> bool {
+    pub(crate) fn running(&self) -> bool {
         !self.log().finished
     }
 
-    pub fn watch(&self) -> watch::Receiver<usize> {
+    pub(crate) fn watch(&self) -> watch::Receiver<usize> {
         self.changed.subscribe()
     }
 
     /// Stops the setup; false when it had finished.
-    pub fn cancel(&self) -> bool {
+    pub(crate) fn cancel(&self) -> bool {
         if !self.running() {
             return false;
         }
@@ -86,7 +114,7 @@ impl Run {
     }
 
     /// The first event, which says whether the executor started the setup or why it did not.
-    pub fn first(&self) -> Option<Event> {
+    pub(crate) fn first(&self) -> Option<Event> {
         self.log().events.first().cloned()
     }
 }

@@ -1,13 +1,17 @@
 //! The measurement history of the app (frames, memory, render profile) kept in `perf-store`: this module maps the benchmark's JSON report onto its records and
 //! gives the synchronous callers of `wf` one blocking door to the async port.
 use super::ci_db;
-pub use perf_store::application::ports::{FrameQuery, MetricPoint, PerfReport, ProfilePoint, SeriesCount};
-pub use perf_store::application::report::{self as report_model, BaselineChoice, JourneyReport, ReportRequest};
+pub use perf_store::application::ports::{FrameQuery, ProfilePoint, SeriesCount};
+use perf_store::application::report::BuildPerfReportsHandler;
+pub use perf_store::application::report::{BaselineChoice, BuildPerfReports};
+pub use perf_store::domain::measured::{MetricPoint, PerfReport};
+pub use perf_store::domain::report::{self as report_model, JourneyReport};
 pub use perf_store::domain::records::{FrameSeries, MetricSeries, PerfRun, ProfileSample, Regression};
-use perf_store::application::ports::StoreError;
-use perf_store::application::store::PerfStore;
+use perf_store::application::ports::{PerfStore, StoreError};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use use_case::UseCase;
 
 /// The one local database of every measurement: the span receiver of `wf --performance` and the frame history write the same file.
 pub const DATABASE: &str = "clis/app-bench/history.sqlite";
@@ -30,14 +34,14 @@ fn failed(error: StoreError) -> String {
 }
 
 /// Runs `job` against the store of the file at `path` (made, with its tables, when absent) on its own current-thread runtime and closes it again.
-fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&dyn PerfStore) -> Result<T, StoreError>) -> Result<T, String> {
+fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&Arc<dyn PerfStore>) -> Result<T, StoreError>) -> Result<T, String> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
     runtime.block_on(async {
         let store = perf_store::open(path).await.map_err(failed)?;
-        let out = job(&*store).await.map_err(failed);
+        let out = job(&store).await.map_err(failed);
         store.close().await.map_err(failed)?;
         out
     })
@@ -207,9 +211,9 @@ pub fn report(path: &Path, run_id: &str) -> Result<Option<PerfReport>, String> {
 }
 
 /// Builds the reports `request` selects and stores the regressions they found, so the dashboard reads them.
-pub fn build_reports(path: &Path, request: &ReportRequest) -> Result<Vec<JourneyReport>, String> {
+pub fn build_reports(path: &Path, request: BuildPerfReports) -> Result<Vec<JourneyReport>, String> {
     with_store(path, async |store| {
-        let reports = report_model::build(store, request).await?;
+        let reports = UseCase::bind(BuildPerfReportsHandler::new(store.clone())).run(request).await?;
         let found: Vec<Regression> = reports.iter().flat_map(|r| r.regressions.clone()).collect();
         store.write_regressions(&found).await?;
         Ok(reports)
