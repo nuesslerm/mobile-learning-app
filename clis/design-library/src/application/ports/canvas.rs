@@ -39,6 +39,8 @@ pub struct Place {
     pub file: Option<String>,
     /// The saved sign-in a publish runs under.
     pub profile: Option<String>,
+    /// The video a publish is recorded to.
+    pub recording: Option<String>,
 }
 
 /// What the canvas was last drawn from, and the file that says so.

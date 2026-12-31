@@ -1298,7 +1298,7 @@ Usage: `wf design pack <script>... --out <dir>`
 
 Publishes the library file from a browser inside a Linux container, so that no window can show on the screen, with the commit and the changed names in the description. Figma has no call for publishing; the version-history entry is the version.
 
-Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--sign-in]`
+Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]`
 
 Examples:
 
@@ -1330,7 +1330,7 @@ In the directory:
 
 Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
 each with the script it runs.
-Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--sign-in]
+Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]
 
 Publishes the library file: opens it in a browser inside a Linux container, opens Assets > Libraries > Publish, reads
 the changes the dialog lists, writes the commit and the changed names into the description and presses Publish. It then
@@ -1347,6 +1347,8 @@ outside the repository. A signed-out browser ends the run with "sign in once".
   --file          the library file's key (default: `file` in the record)
   --profile       the browser profile that holds the sign-in (default: figma-student)
   --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+  --record        record the browser's page during the publish to this file. It shows the signed-in account's name: look
+                  before it goes anywhere public. Needs ffmpeg
   --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, show it through the
                   viewer of `wf secret login show` and print `sign in to Figma at <link>` on stderr (a tailnet https
                   link when this machine is on a tailnet, so a phone reaches it), wait up to twelve hours until
@@ -1355,7 +1357,8 @@ outside the repository. A signed-out browser ends the run with "sign in once".
 
 Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
 {group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
-nothing to publish `published` is 0 and `description` and `history` are null. With --sign-in: {signed_in}, the profile.
+nothing to publish `published` is 0 and `description` and `history` are null. With --record also
+`recording`, the file or null. With --sign-in: {signed_in}, the profile.
 ```
 
 </details>

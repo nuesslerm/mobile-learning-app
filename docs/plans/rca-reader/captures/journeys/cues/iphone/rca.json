@@ -306,101 +306,102 @@
       "failed": false
     },
     {
-      "name": "tap_on",
+      "name": "Close history",
       "kind": "device",
       "startMs": 232,
       "endMs": 2867,
-      "detail": null,
+      "detail": "tap_on",
       "failed": false
     },
     {
-      "name": "extended_wait_until:visible",
+      "name": "Wait for Reader",
       "kind": "device",
       "startMs": 2870,
       "endMs": 5093,
-      "detail": null,
+      "detail": "extended_wait_until:visible · LandscapeReader visible within 45 s",
       "failed": false
     },
     {
-      "name": "take_screenshot",
+      "name": "Save initial frame",
       "kind": "device",
       "startMs": 5093,
       "endMs": 5226,
-      "detail": null,
+      "detail": "take_screenshot",
       "failed": false
     },
     {
-      "name": "extended_wait_until:condition",
+      "name": "Wait for press 1",
       "kind": "device",
       "startMs": 5227,
       "endMs": 35038,
-      "detail": null,
+      "detail": "extended_wait_until:condition · All approaches settled. Driver writes settled1. Timeout 93 s.",
       "failed": false
     },
     {
-      "name": "take_screenshot",
+      "name": "Save press 1 frame",
       "kind": "device",
       "startMs": 35040,
       "endMs": 35276,
-      "detail": null,
+      "detail": "take_screenshot",
       "failed": false
     },
     {
-      "name": "extended_wait_until:condition",
+      "name": "Wait for press 2",
       "kind": "device",
       "startMs": 35282,
       "endMs": 40557,
-      "detail": null,
+      "detail": "extended_wait_until:condition · All approaches settled. Driver writes settled2. Timeout 93 s.",
       "failed": false
     },
     {
-      "name": "take_screenshot",
+      "name": "Save press 2 frame",
       "kind": "device",
       "startMs": 40558,
       "endMs": 40736,
-      "detail": null,
+      "detail": "take_screenshot",
       "failed": false
     },
     {
-      "name": "tap_on",
+      "name": "Open sources",
       "kind": "device",
       "startMs": 40736,
       "endMs": 51076,
-      "detail": null,
+      "detail": "tap_on",
       "failed": false
     },
     {
-      "name": "extended_wait_until:visible",
+      "name": "Wait for source cards",
       "kind": "device",
       "startMs": 51077,
       "endMs": 52145,
-      "detail": null,
+      "detail": "extended_wait_until:visible · ReaderSourceList visible within 12 s",
       "failed": false
     },
     {
-      "name": "take_screenshot",
+      "name": "Save sources frame",
       "kind": "device",
       "startMs": 52146,
       "endMs": 52299,
-      "detail": null,
+      "detail": "take_screenshot",
       "failed": false
     },
     {
-      "name": "extended_wait_until:condition",
+      "name": "Wait for chat decision",
       "kind": "device",
       "startMs": 52300,
       "endMs": 52300,
-      "detail": null,
+      "detail": "extended_wait_until:condition · Driver writes outcome to decide whether to inspect chat. Timeout 5 s.",
       "failed": false
     },
     {
-      "name": "tap_on",
+      "name": "Show full statement",
       "kind": "device",
       "startMs": 52301,
       "endMs": 53000,
-      "detail": null,
+      "detail": "tap_on",
       "failed": false
     }
   ],
-  "originMs": 5157
+  "originMs": 5157,
+  "masked": true
 }

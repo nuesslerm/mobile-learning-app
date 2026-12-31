@@ -22,6 +22,7 @@ test = false
 testing = []
 
 [dependencies]
+cdp = { path = "../cdp" }
 harness-browser = { path = "../harness-browser" }
 harness-core = { path = "../harness-core" }
 wf-kit = { path = "../wf-kit" }

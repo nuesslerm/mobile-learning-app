@@ -68,6 +68,10 @@ pub type DataStream = Pin<Box<dyn Stream<Item = Result<String, String>> + Send>>
 /// `opencode serve`, addressed by path and query (`/session?directory=...`).
 #[async_trait]
 pub trait Opencode: Send + Sync {
+    fn record_reader_request(&self, _body: &Value) -> Option<String> {
+        None
+    }
+
     /// One exchange, the whole reply. An error is a connection or protocol failure, worded as the transport words it; an HTTP error
     /// status is a `Reply`.
     async fn request(&self, method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Reply, String>;

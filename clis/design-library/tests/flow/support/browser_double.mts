@@ -13,10 +13,15 @@ const say = (line: object) => process.stdout.write(`${JSON.stringify(line)}\n`);
 const control = (role: string, name: string) => ({ role, name, ref: name });
 const text = (said: string) => `- statictext "${said}"`;
 
+const REVIEW = 'Review unpublished changes';
+// Drawn anew as they are pressed: the button that opens the dialog, and, in a file with nothing unpublished, the way to
+// its changes a loading editor shows at first.
+const redrawn = new Set(['Publish this file', ...(state.unpublished.length ? [] : [REVIEW])]);
+
 function page() {
-  const editor = [control('button', 'Assets'), control('button', 'Edit file menu')];
-  // Figma names the libraries button after what the file holds.
-  const libraries = control('button', state.unpublished.length ? 'Review unpublished changes' : 'Libraries');
+  const review = state.unpublished.length || redrawn.has(REVIEW) ? [control('button', REVIEW)] : [];
+  const editor = [control('button', 'Assets'), control('button', 'Edit file menu'), ...review];
+  const libraries = control('button', 'Libraries');
   const at = { url: state.url };
   if (state.signedOut) return { refs: [control('link', 'Log in')], outline: text('Log in to Figma'), page: { url: 'https://www.figma.com/login?next=x' } };
   if (state.phase === 'assets') return { refs: [...editor, libraries], outline: '', page: at };
@@ -39,7 +44,7 @@ function page() {
 const pressed: Record<string, () => void> = {
   Assets: () => (state.phase = 'assets'),
   Libraries: () => (state.phase = 'libraries'),
-  'Review unpublished changes': () => (state.phase = 'libraries'),
+  [REVIEW]: () => (state.phase = 'libraries'),
   'Publish this file': () => (state.phase = 'dialog'),
   Cancel: () => (state.phase = 'libraries'),
   Publish: () => {
@@ -54,6 +59,7 @@ const pressed: Record<string, () => void> = {
 const answers: Record<string, (args: { ref: string; text: string }) => object> = {
   state: page,
   click: ({ ref }) => {
+    if (redrawn.delete(ref)) return { clicked: null };
     pressed[ref]();
     return { clicked: ref };
   },

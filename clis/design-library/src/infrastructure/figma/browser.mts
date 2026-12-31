@@ -19,6 +19,8 @@ const KEYS: Record<string, { code: number; text?: string; command?: string }> = 
   Tab: { code: 9 },
   Escape: { code: 27 },
 };
+// What Chromium says of a node the page has taken away.
+const GONE = /detached|No node with given id|Could not (find node|compute box model)/;
 const NAMED = new Set(['InlineTextBox', 'none', 'generic']);
 
 type Json = Record<string, any>;
@@ -148,8 +150,14 @@ async function tools(chrome: ChildProcess, address: string): Promise<Record<stri
       await at.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: Number(ref) });
       return { revealed: ref };
     },
+    // A control the page has redrawn since it was read is not pressed, and the answer says so.
     click: async ({ ref }) => {
-      await pressed(await attached(), await middle(ref));
+      const at = await middle(ref).catch((error: Error) => {
+        if (GONE.test(error.message)) return undefined;
+        throw error;
+      });
+      if (!at) return { clicked: null };
+      await pressed(await attached(), at);
       return { clicked: ref };
     },
     type: async ({ ref, text }) => {

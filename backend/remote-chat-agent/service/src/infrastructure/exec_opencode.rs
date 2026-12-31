@@ -98,8 +98,56 @@ impl ExecOpencode {
     }
 }
 
+#[cfg(all(debug_assertions, unix))]
+fn private_request(root: &Path, filename: &str, body: &Value) -> std::io::Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let info = root.symlink_metadata()?;
+    if !info.is_dir() || info.permissions().mode() & 0o077 != 0 {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    let file = std::fs::OpenOptions::new().create_new(true).write(true).mode(0o600).open(root.join(filename))?;
+    serde_json::to_writer(file, body)?;
+    Ok(())
+}
+
+#[cfg(all(test, debug_assertions, unix))]
+#[test]
+fn given_a_private_replay_when_capturing_a_request_then_only_the_owner_can_read_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let body = serde_json::json!({"parts":[{"type":"text","text":"read me"}]});
+    let save = || private_request(root, "example.json", &body);
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(save().unwrap_err().kind(), std::io::ErrorKind::PermissionDenied);
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    save().unwrap();
+    let path = root.join("example.json");
+    assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(path).unwrap()).unwrap(), body);
+    assert_eq!(save().unwrap_err().kind(), std::io::ErrorKind::AlreadyExists);
+}
+
 #[async_trait]
 impl Opencode for ExecOpencode {
+    #[cfg(all(debug_assertions, unix))]
+    fn record_reader_request(&self, body: &Value) -> Option<String> {
+        let directory = std::env::var_os("RCA_PRIVATE_REPLAY_DIR")?;
+        let root = Path::new(&directory);
+        if !root.is_absolute() {
+            return None;
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let filename = format!("{id}.json");
+        let body = body.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = private_request(Path::new(&directory), &filename, &body) {
+                tracing::warn!(event = "reader.private_request_failed", kind = ?error.kind());
+            }
+        });
+        Some(id)
+    }
+
     async fn request(&self, method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Reply, String> {
         let connection = self.connect().await?;
         let id = connection.next.fetch_add(1, Ordering::SeqCst);

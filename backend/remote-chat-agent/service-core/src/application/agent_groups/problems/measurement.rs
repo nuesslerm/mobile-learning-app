@@ -45,6 +45,7 @@ impl Attempt {
             model: model.to_owned(),
             started: self.elapsed(),
             accepted: false,
+            request_id: None,
             finished: false,
             first: None,
             parts: Parts::default(),
@@ -128,6 +129,7 @@ pub(super) struct Measurement<'a> {
     model: String,
     started: u64,
     pub accepted: bool,
+    pub request_id: Option<String>,
     finished: bool,
     first: Option<u64>,
     parts: Parts,
@@ -165,6 +167,7 @@ impl Drop for Measurement<'_> {
         let parts = serde_json::json!(&self.parts.times);
         tracing::info!(
             event = "reader.model_attempt",
+            request_id = self.request_id.as_deref(),
             answer = %a.answer, generation = a.generation, level = a.level,
             repair = a.repair, role = a.role, model = %self.model, accepted = self.accepted,
             provider_finished = self.finished, start_ms = self.started,

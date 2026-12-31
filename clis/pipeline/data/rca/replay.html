@@ -28,13 +28,16 @@
         <a id="report">Harness report ↗</a>
       </header>
       <section class="choose">
-        <button id="prev" title="Previous run" aria-label="Previous run">‹</button>
+        <button id="prev" title="Previous run" aria-label="Previous run">
+          ‹
+        </button>
         <select id="runs" aria-label="Select run"></select>
         <button id="next" title="Next run" aria-label="Next run">›</button>
         <span id="count"></span>
       </section>
       <div class="meta">
-        <span id="status"></span><span id="revision"></span><span id="date"></span><span id="id"></span>
+        <span id="status"></span><span id="revision"></span
+        ><span id="date"></span><span id="id"></span>
       </div>
       <section id="metrics" aria-label="Time from first submission"></section>
       <section class="toolbar">
@@ -47,35 +50,52 @@
           <option>4×</option>
         </select>
         <output id="time"></output>
-        <input id="seek" type="range" min="0" step="1" value="0" aria-label="Replay position" />
+        <input
+          id="seek"
+          type="range"
+          min="0"
+          step="1"
+          value="0"
+          aria-label="Replay position"
+        />
         <output id="total"></output>
       </section>
       <div class="grid">
         <section class="view">
           <div class="top">
             <h2>Reader</h2>
-            <span id="device"></span>
+            <span id="mask" hidden
+              >Public copy · startup and source text masked</span
+            ><span id="device"></span>
           </div>
           <div id="frame" class="scrub" aria-label="Reader recording">
             <video id="video" playsinline muted preload="auto"></video>
-            <p id="missing" hidden>Video unavailable. The timing trace is still accessible.</p>
+            <p id="missing" hidden>
+              Video unavailable. The timing trace is still accessible.
+            </p>
           </div>
           <div id="strip" class="scrub" aria-label="Filmstrip">
             <div id="film"></div>
             <i></i>
           </div>
-          <div class="hint">Scroll or drag across the video or timeline. Use ← and → for 100 ms steps.</div>
+          <div class="hint">
+            Scroll or drag across the video or timeline. Use ← and → for 100 ms
+            steps.
+          </div>
           <article>
             <div id="phase"></div>
             <strong id="active"></strong>
             <p id="detail"></p>
+            <button id="inspect" hidden>View prompt &amp; context</button>
+            <small id="unavailable" hidden></small>
           </article>
         </section>
         <section class="waterfall">
           <div class="top">
             <h2>Latency waterfall</h2>
             <div class="controls">
-              <button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit</button
+              <button id="zoomOut" aria-label="Zoom out">−</button
+              ><button id="fit">Fit</button
               ><button id="zoomIn" aria-label="Zoom in">+</button>
             </div>
           </div>
@@ -91,6 +111,14 @@
         </section>
       </div>
     </main>
+    <dialog id="context" aria-labelledby="contextTitle">
+      <div class="top">
+        <h2 id="contextTitle">Prompt &amp; context</h2>
+        <form method="dialog"><button>Close</button></form>
+      </div>
+      <p id="source"></p>
+      <div id="parts"></div>
+    </dialog>
     <script type="application/json" id="data">
       /* RUNS */
     </script>

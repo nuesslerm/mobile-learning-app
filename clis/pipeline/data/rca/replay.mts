@@ -19,7 +19,8 @@ const labels = {
   error: 'Failure',
 };
 const clock = (value) => (value / 1000).toFixed(3) + 's';
-const duration = (value) => (value < 1000 ? Math.round(value) + 'ms' : (value / 1000).toFixed(2) + 's');
+const duration = (value) =>
+  value < 1000 ? Math.round(value) + 'ms' : (value / 1000).toFixed(2) + 's';
 const clamp = (x, max) => Math.max(0, Math.min(x, max));
 const make = (tag, parent, text = '') => {
   const node = document.createElement(tag);
@@ -42,19 +43,157 @@ let run,
   pointer,
   request,
   preview;
-const seconds = (ms) => clamp((ms - offset) / 1000, Number.isFinite(video.duration) ? video.duration : 0);
+const seconds = (ms) =>
+  clamp(
+    (ms - offset) / 1000,
+    Number.isFinite(video.duration) ? video.duration : 0
+  );
 const first = (kind) => spans.find((s) => s.kind === kind);
 const width = () => Math.max(1, $('track').clientWidth);
 const color = (s) => colors[s.failed ? 'error' : s.kind] || colors.device;
 
+// Trace producers append each call followed by its own milestones, even for overlapping calls.
+function timeline(run) {
+  let attempt,
+    press = 0;
+  const counts = new Map();
+  const order = new Map();
+  for (const call of [...run.spans].sort((a, b) => a.startMs - b.startMs)) {
+    if (call.kind === 'capture') press++;
+    if (call.kind !== 'model') continue;
+    const route = call.detail?.includes(' · route · ');
+    const group = route ? 'Routing' : call.name.match(/L[0-9]+$/)?.[0];
+    const key = [press, group].join('/');
+    const n = (counts.get(key) || 0) + 1;
+    counts.set(key, n);
+    order.set(call, { route, group, n, press });
+  }
+  return run.spans
+    .map((s) => {
+      if (s.kind === 'model') {
+        const { route, group, n, press } = order.get(s);
+        const model = s.name.split(' · ')[0];
+        const label = [group, n > 1 ? '#' + n : ''].filter(Boolean).join(' ');
+        const detail = [
+          'Press ' + (press || 1),
+          model,
+          'Attempt ' + n,
+          s.detail,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        attempt = {
+          model,
+          label,
+          detail,
+          start: s.startMs,
+          id: s.requestId,
+          route,
+        };
+        return {
+          ...s,
+          call: true,
+          name: [label, model].filter(Boolean).join(' · '),
+          detail,
+        };
+      }
+      if (
+        attempt &&
+        (s.kind === 'token' || s.kind === 'stream') &&
+        s.detail === attempt.model
+      ) {
+        const text = s.kind === 'token';
+        const phase = text ? 'First text' : attempt.route ? 'Decision' : s.name;
+        const meaning = text
+          ? 'First nonempty text chunk from this call'
+          : 'RCA section · ' + phase;
+        return {
+          ...s,
+          call: true,
+          name: [attempt.label, phase].filter(Boolean).join(' · '),
+          requestId: attempt.id,
+          detail: [
+            meaning,
+            duration(s.startMs - attempt.start) + ' after call start',
+            attempt.detail,
+          ].join(' · '),
+        };
+      }
+      attempt = undefined;
+      if (s.kind === 'device' && s.name.startsWith('extended_wait_until')) {
+        return {
+          ...s,
+          name: 'Wait · ' + s.name.split(':').pop(),
+          detail: 'This recording did not retain the wait predicate.',
+        };
+      }
+      return s;
+    })
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
+const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+const validId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const dialog = $('context');
+let selectedCall;
+dialog.onclose = () => $('parts').replaceChildren();
+$('inspect').onclick = async () => {
+  const call = selectedCall;
+  if (!local || !validId.test(call?.requestId)) return;
+  pause();
+  const box = $('parts');
+  box.textContent = 'Loading request…';
+  $('source').textContent = call.detail;
+  dialog.showModal();
+  try {
+    const res = await fetch('/requests/' + call.requestId + '.json', {
+      cache: 'no-store',
+      redirect: 'error',
+      mode: 'same-origin',
+    });
+    if (!res.ok) throw new Error('Missing request');
+    const { parts, ...settings } = await res.json();
+    if (!dialog.open || call !== selectedCall) return;
+    box.replaceChildren();
+    make('h3', box, 'RCA request settings');
+    make('pre', box, JSON.stringify(settings, null, 2));
+    for (const [i, part] of parts.entries()) {
+      make('h3', box, 'Part ' + (i + 1) + ' · ' + (part.mime || part.type));
+      if (part.type === 'text') make('pre', box, part.text);
+      else if (/^data:image\/(png|jpeg|webp);base64,/.test(part.url)) {
+        const image = make('img', box);
+        image.alt = 'Image supplied with request';
+        image.src = part.url;
+      } else make('pre', box, JSON.stringify(part, null, 2));
+    }
+  } catch {
+    if (dialog.open && call === selectedCall)
+      box.textContent = 'This private request is unavailable on this machine.';
+  }
+};
+
 function inspect(index) {
   const s = spans[index];
-  $('phase').textContent = s
-    ? clock(s.startMs - origin) + ' → ' + clock(s.endMs - origin)
-    : clock(cursor - origin);
+  selectedCall = s;
+  const canInspect = s?.call && local && validId.test(s.requestId);
+  $('inspect').hidden = !canInspect;
+  $('unavailable').hidden = !s?.call || canInspect;
+  $('unavailable').textContent = local
+    ? 'Request body not recorded for this call.'
+    : 'Private request bodies are excluded from shared replays.';
+  $('phase').textContent =
+    s && s.startMs !== s.endMs
+      ? clock(s.startMs - origin) + ' → ' + clock(s.endMs - origin)
+      : clock((s?.startMs ?? cursor) - origin);
   $('active').textContent = s ? s.name : 'Between recorded events';
   $('detail').textContent = s
-    ? [s.detail, s.failed ? 'Failed' : '', duration(s.endMs - s.startMs)].filter(Boolean).join(' · ')
+    ? [
+        s.detail,
+        s.failed ? 'Failed' : '',
+        s.endMs > s.startMs ? duration(s.endMs - s.startMs) : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : 'Select a row for its timing and details.';
 }
 
@@ -66,10 +205,13 @@ function draw() {
   scale = width() / win;
   $('surface').style.transform = 'translateX(' + -start * scale + 'px)';
   $('cursor').style.left = (cursor - start) * scale + 'px';
-  $('film').style.transform = 'translateX(' + (-cursor / limit) * $('film').offsetWidth + 'px)';
+  $('film').style.transform =
+    'translateX(' + (-cursor / limit) * $('film').offsetWidth + 'px)';
   let active;
   spans.forEach((s, i) => {
-    const on = (s.startMs <= cursor && cursor <= Math.max(s.startMs + 40, s.endMs)) || selection === i;
+    const on =
+      (s.startMs <= cursor && cursor <= Math.max(s.startMs + 40, s.endMs)) ||
+      selection === i;
     if (on && active === undefined) active = i;
     rows[i].classList.toggle('on', on);
     bars[i].classList.toggle('on', on);
@@ -107,7 +249,8 @@ function play() {
       tick();
     })
     .catch((err) => {
-      if (err.name !== 'AbortError') $('detail').textContent = 'Playback unavailable. ' + err.message;
+      if (err.name !== 'AbortError')
+        $('detail').textContent = 'Playback unavailable. ' + err.message;
     });
 }
 function chart() {
@@ -117,9 +260,18 @@ function chart() {
   bars = [];
   const w = width() * zoom;
   const step = Math.pow(10, Math.floor(Math.log10((limit * 84) / w)));
-  const interval = [1, 2, 5, 10].find((i) => (i * step * w) / limit >= 72) * step;
-  for (let t = origin - Math.floor(origin / interval) * interval; t < limit; t += interval) {
-    const tick = make('div', $('surface'), +((t - origin) / 1000).toFixed(3) + 's');
+  const interval =
+    [1, 2, 5, 10].find((i) => (i * step * w) / limit >= 72) * step;
+  for (
+    let t = origin - Math.floor(origin / interval) * interval;
+    t < limit;
+    t += interval
+  ) {
+    const tick = make(
+      'div',
+      $('surface'),
+      +((t - origin) / 1000).toFixed(3) + 's'
+    );
     tick.className = 'tick';
     tick.style.left = (t * w) / limit + 'px';
   }
@@ -127,7 +279,13 @@ function chart() {
     const label = make('button', $('rows'));
     label.title = [s.name, s.detail].filter(Boolean).join(' · ');
     make('span', label, s.name);
-    make('small', label, s.startMs === s.endMs ? clock(s.startMs - origin) : duration(s.endMs - s.startMs));
+    make(
+      'small',
+      label,
+      s.startMs === s.endMs
+        ? clock(s.startMs - origin)
+        : duration(s.endMs - s.startMs)
+    );
     label.onclick = () => seek(s.startMs, i);
     rows.push(label);
     const bar = make('div', $('surface'));
@@ -175,7 +333,10 @@ function thumbnails() {
   let index = 0;
   const capture = () => {
     if (preview !== source || index >= n) return;
-    source.currentTime = Math.min(Math.max(0, source.duration - 0.04), seconds(((index + 0.5) * limit) / n));
+    source.currentTime = Math.min(
+      Math.max(0, source.duration - 0.04),
+      seconds(((index + 0.5) * limit) / n)
+    );
   };
   source.onloadedmetadata = capture;
   source.onseeked = () => {
@@ -201,7 +362,7 @@ function metrics() {
   $('metrics').replaceChildren();
   const sampled = first('reader');
   const cards = [
-    ['First model token', 'token'],
+    ['First model text', 'token'],
     ['First RCA delta', 'delta'],
     first('paint')
       ? ['Reader observed', 'paint']
@@ -213,7 +374,8 @@ function metrics() {
     const b = make('button', $('metrics'), name);
     b.disabled = !event;
     make('strong', b, event ? duration(event.startMs - origin) : '—');
-    b.title = event?.detail || (event ? 'Jump to ' + name : 'No observation recorded');
+    b.title =
+      event?.detail || (event ? 'Jump to ' + name : 'No observation recorded');
     if (event) b.onclick = () => seek(event.startMs, spans.indexOf(event));
   }
 }
@@ -228,12 +390,13 @@ function legend() {
 function selectRun(index) {
   pause();
   run = runs[index];
-  if (location.protocol !== 'file:') history.replaceState(null, '', '#' + run.id);
+  if (location.protocol !== 'file:')
+    history.replaceState(null, '', '#' + run.id);
   $('runs').selectedIndex = index;
   $('prev').disabled = index === 0;
   $('next').disabled = index === runs.length - 1;
   $('count').textContent = index + 1 + ' / ' + runs.length;
-  $('status').textContent = 'Harness ' + run.status;
+  $('status').textContent = 'Recording test · ' + run.status;
   $('status').classList.toggle('bad', run.status !== 'pass');
   $('revision').textContent = run.sha?.slice(0, 9) || '';
   $('date').textContent = run.started || '';
@@ -247,14 +410,18 @@ function selectRun(index) {
   offset = run.offset ?? 0;
   origin = run.origin ?? 0;
   selection = undefined;
-  spans = [...run.spans].sort((a, b) => a.startMs - b.startMs);
+  $('mask').hidden = !run.masked;
+  spans = timeline(run);
   limit = Math.max(1, (run.duration || 0) * 1000, ...spans.map((s) => s.endMs));
-  const initial = first('paint') || first('reader') || first('settle') || first('delta');
+  const initial =
+    first('paint') || first('reader') || first('settle') || first('delta');
   cursor = clamp(initial?.startMs ?? origin, limit);
   $('total').textContent = clock(limit - origin);
   $('seek').max = limit;
   $('note').textContent =
-    (run.origin == null ? 'Times from harness start. ' : 'Zero is the first submission. ') +
+    (run.origin == null
+      ? 'Times from harness start. '
+      : 'Zero is the first submission. ') +
     (run.offset == null ? 'Video start estimated from harness start. ' : '') +
     'Dashes indicate missing measurements.';
   legend();
@@ -314,6 +481,7 @@ $('fit').onclick = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (
+    dialog.open ||
     e.target.matches('input,select') ||
     e.ctrlKey ||
     e.altKey ||
@@ -349,13 +517,19 @@ for (const zone of document.querySelectorAll('.scrub')) {
       if (row !== undefined) seek(spans[row].startMs, Number(row));
       else seek(start + x / scale);
     } else if (zone.id === 'strip')
-      seek(cursor + ((x - zone.clientWidth / 2) * limit) / Math.max(1, $('film').offsetWidth));
+      seek(
+        cursor +
+          ((x - zone.clientWidth / 2) * limit) /
+            Math.max(1, $('film').offsetWidth)
+      );
     pointer = { x: e.clientX, at: cursor };
   };
   zone.onpointermove = (e) => {
     if (pointer && zone.hasPointerCapture(e.pointerId)) {
       const ratio =
-        zone.id === 'strip' ? -limit / Math.max(1, $('film').offsetWidth) : limit / (zone.clientWidth * zoom);
+        zone.id === 'strip'
+          ? -limit / Math.max(1, $('film').offsetWidth)
+          : limit / (zone.clientWidth * zoom);
       seek(pointer.at + (e.clientX - pointer.x) * ratio);
     }
   };

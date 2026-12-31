@@ -39,6 +39,10 @@ impl std::fmt::Display for FetchError {
 }
 
 impl Client {
+    pub(crate) fn record_reader_request(&self, body: &Value) -> Option<String> {
+        self.transport.record_reader_request(body)
+    }
+
     pub fn new(transport: Arc<dyn Opencode>, clock: Arc<dyn Clock>, env: Arc<dyn Environment>) -> Self {
         Self { transport, clock, env }
     }

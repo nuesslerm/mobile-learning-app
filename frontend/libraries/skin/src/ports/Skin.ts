@@ -293,6 +293,7 @@ export interface OptionSheetProps {
   bottomInset: number;
   onSelect: (id: string) => void;
   onClose: () => void;
+  testID?: string;
 }
 
 export interface PairedDesktopsProps {

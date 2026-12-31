@@ -231,14 +231,17 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         let dir = s.repo.join(name);
         let mut report = run_report(&dir);
         report["script"] = json!(script);
-        report["timing"]["timeline"] = json!([{"kind":"call","name":"tap_on","t0":105,"ms":42,"outcome":"ok"}]);
+        report["timing"]["timeline"] = json!([{"kind":"call","name":"tap_on","t0":105,"ms":42,"outcome":"ok"},
+            {"kind":"call","name":"extended_wait_until:condition","t0":148,"ms":1200,"outcome":"ok"}]);
         s.file(&format!("{name}/report.json"), report.to_string());
         s.file(&format!("{name}/report.html"), "original");
         s.file(&format!("{name}/run.mp4"), "clip");
         if trace {
             s.file(&format!("{name}/rca.json"), json!({
                 "title":"Flight </script><script>unexpected()",
-                "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555}],
+                "waits":[{"name":"Wait for all approaches","detail":"Press 1 settled"}],
+                "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555,"requestId":"../UNUSED_SECRET"},
+                         {"name":"M3","kind":"model","startMs":303,"endMs":601,"requestId":"1ad87397-7c19-48ff-acdd-dd1e82be5748","prompt":"UNUSED_SECRET"}],
                 "private":"UNUSED_SECRET"
             }).to_string());
         }
@@ -258,6 +261,11 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     let replay = std::fs::read_to_string(dir.join("rca.html")).unwrap();
     for token in ["First delta", "tap_on", "run.mp4", "report.html"] { assert!(replay.contains(token)); }
     assert!(!replay.contains("UNUSED_SECRET") && !replay.contains("<script>unexpected()"));
+    let trace = read_json(&dir.join("replay.json"));
+    assert_eq!(trace["spans"][3]["name"], "Wait for all approaches");
+    assert_eq!(trace["spans"][3]["detail"], "Press 1 settled");
+    assert_eq!(trace["spans"][1]["requestId"], "1ad87397-7c19-48ff-acdd-dd1e82be5748");
+    assert!(trace["spans"][0]["requestId"].is_null());
     let bundle = read_json(&dir.join("bundle.json"));
     assert_eq!(bundle["replay"], "rca.html");
     assert!(bundle["files"].as_array().unwrap().iter().any(|f| f["path"] == "rca.html"));
