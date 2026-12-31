@@ -1,6 +1,6 @@
 # B4 · Live browser corpus
 
-[Task facts and checks](cases.json) · [Capture traces and asset digests](acquisition.json) · [Offline tests](cases.test.mts) · [Six-case pilot](../comparison/README.md)
+[Reader results and recordings](results.md) · [Task facts and checks](cases.json) · [Capture traces and asset digests](acquisition.json) · [Offline tests](cases.test.mts) · [Six-case pilot](../comparison/README.md)
 
 All **30 Chrome cases** ran on live sites. Eight use LeetCode, five use CSES, five use public Google Docs proposals and twelve use original exercises in the live TypeScript Playground. The Playground has a real editor, compiled output, toolbars and cookie banner. These twelve cases use authored problems. The other eighteen use third-party content. The [six matched pages](../comparison/local.md) are separate local controls and contribute zero cases.
 

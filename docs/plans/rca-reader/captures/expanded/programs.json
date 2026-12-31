@@ -1,0 +1,2162 @@
+{
+  "014fee71df1cb7d8449bddc9b8a9096cf2caaa8d5f8f02c3bb2418ed327e2015": {
+    "case": "merge",
+    "code": "def merge(intervals: list[list[int]]) -> list[list[int]]:\n  sorted_intervals = sorted(intervals, key=lambda interval: interval[0])\n  merged: list[list[int]] = []\n\n  for start, end in sorted_intervals:\n    if not merged or start > merged[-1][1]:\n      merged.append([start, end])\n    else:\n      merged[-1][1] = max(merged[-1][1], end)\n\n  return merged",
+    "digest": "014fee71df1cb7d8449bddc9b8a9096cf2caaa8d5f8f02c3bb2418ed327e2015",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(merge(*[[[1, 4], [4, 5]]]))",
+        "",
+        "[[1, 5]]"
+      ],
+      [
+        "print(merge(*[[[3, 6], [1, 8], [9, 12], [2, 4]]]))",
+        "",
+        "[[1, 8], [9, 12]]"
+      ],
+      [
+        "print(merge(*[[[5, 5]]]))",
+        "",
+        "[[5, 5]]"
+      ]
+    ]
+  },
+  "029fe5fb711edfdc83b9fcab6f314f703531d91911cac4aaa31fe7d288a57d82": {
+    "case": "merge",
+    "code": "def merge(intervals: list[list[int]]) -> list[list[int]]:\n  # Sort intervals by their starting values\n  intervals.sort(key=lambda interval: interval[0])\n\n  # Start with the first interval\n  merged = [intervals[0][:]]\n\n  # Merge overlapping and touching intervals\n  for start, end in intervals[1:]:\n    if start <= merged[-1][1]:\n      merged[-1][1] = max(merged[-1][1], end)\n    else:\n      merged.append([start, end])\n\n  return merged",
+    "digest": "029fe5fb711edfdc83b9fcab6f314f703531d91911cac4aaa31fe7d288a57d82",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(merge(*[[[1, 4], [4, 5]]]))",
+        "",
+        "[[1, 5]]"
+      ],
+      [
+        "print(merge(*[[[3, 6], [1, 8], [9, 12], [2, 4]]]))",
+        "",
+        "[[1, 8], [9, 12]]"
+      ],
+      [
+        "print(merge(*[[[5, 5]]]))",
+        "",
+        "[[5, 5]]"
+      ]
+    ]
+  },
+  "09ce9e57c0e5d4f2bb41c8f0d5bb11cc0be9dd2d243dfe8ee4f174101506ca32": {
+    "case": "water",
+    "code": "def trap(height):\n  left_max = [0] * len(height)\n  maximum = 0\n\n  # Record the tallest bar at or before each position\n  for i in range(len(height)):\n    maximum = max(maximum, height[i])\n    left_max[i] = maximum\n\n  right_max = 0\n  water = 0\n\n  # Find the right boundary and accumulate trapped water\n  for i in range(len(height) - 1, -1, -1):\n    right_max = max(right_max, height[i])\n    water += min(left_max[i], right_max) - height[i]\n\n  return water",
+    "digest": "09ce9e57c0e5d4f2bb41c8f0d5bb11cc0be9dd2d243dfe8ee4f174101506ca32",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "0ede8497fae4502242e481c571254df264ab913f349b2905dff1c32d5e3f39be": {
+    "case": "route",
+    "code": "from collections import deque\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  index = 2\n  for _ in range(m):\n    a, b = data[index], data[index + 1]\n    graph[a].append(b)\n    graph[b].append(a)\n    index += 2\n\n  parent = [-1] * (n + 1)\n  parent[1] = 1\n  queue = deque([1])\n\n  # Explore computers in increasing route length.\n  while queue:\n    current = queue.popleft()\n    if current == n:\n      break\n    for neighbor in graph[current]:\n      if parent[neighbor] == -1:\n        parent[neighbor] = current\n        queue.append(neighbor)\n\n  if parent[n] == -1:\n    print(\"IMPOSSIBLE\")\n    return\n\n  route = []\n  current = n\n\n  # Reconstruct the route by following parent pointers backward.\n  while current != 1:\n    route.append(current)\n    current = parent[current]\n  route.append(1)\n  route.reverse()\n\n  print(len(route))\n  print(*route)\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "0ede8497fae4502242e481c571254df264ab913f349b2905dff1c32d5e3f39be",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "4 2\n1 2\n3 4\n",
+        "IMPOSSIBLE"
+      ],
+      [
+        "solve()",
+        "5 4\n2 1\n3 2\n5 3\n2 4\n",
+        "4 1 2 3 5"
+      ],
+      [
+        "solve()",
+        "3 3\n1 2\n2 3\n3 1\n",
+        "2 1 3"
+      ]
+    ]
+  },
+  "167b37270715a1dcffcef5ac78f25e59ea95cda9817ab9b7183001fdea79742f": {
+    "case": "pool",
+    "code": "import asyncio\nfrom typing import Any, Awaitable, Callable, Dict, List\n\n\nasync def pool(\n  jobs: List[Callable[[], Awaitable[Any]]],\n  limit: int\n) -> List[Dict[str, Any]]:\n  results = [None] * len(jobs)\n  next_index = 0\n\n  async def worker() -> None:\n    nonlocal next_index\n\n    while next_index < len(jobs):\n      # Claim the index before yielding to another worker\n      index = next_index\n      next_index += 1\n\n      try:\n        value = await jobs[index]()\n        results[index] = {\"ok\": True, \"value\": value}\n      except Exception as error:\n        results[index] = {\"ok\": False, \"error\": error}\n\n  # Run no more than limit workers concurrently\n  await asyncio.gather(*(worker() for _ in range(min(limit, len(jobs)))))\n  return results",
+    "digest": "167b37270715a1dcffcef5ac78f25e59ea95cda9817ab9b7183001fdea79742f",
+    "results": [
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "import asyncio\nasync def exercise():\n pending=asyncio.get_running_loop().create_future()\n order=[]\n def a():\n  order.append(0)\n  return pending\n async def b():\n  order.append(1)\n  pending.set_result(8)\n  return 3\n error=ValueError(\"test\")\n def c():\n  order.append(2)\n  raise error\n result=await pool([a,b,c],2)\n assert order==[0,1,2]\n assert [o[\"ok\"] for o in result]==[True,True,False]\n assert result[2][\"error\"] is error\n print(result[0][\"value\"],result[1][\"value\"])\nasyncio.run(exercise())",
+        "",
+        "8 3"
+      ],
+      [
+        "import asyncio\ntry:asyncio.run(pool([],0))\nexcept (ValueError,TypeError):print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "178e50c5a2ed21e0d5dc2f3ad42e6f0e7001e84422ecd74698952e6412b4b2ae": {
+    "case": "words",
+    "code": "def wordBreak(s: str, wordDict: list[str]) -> bool:\n  n = len(s)\n  dp = [False] * (n + 1)\n  dp[0] = True\n\n  for i in range(n):\n    if not dp[i]:\n      continue\n\n    # Try every dictionary word at the current position\n    for word in wordDict:\n      if s.startswith(word, i):\n        dp[i + len(word)] = True\n\n  return dp[n]",
+    "digest": "178e50c5a2ed21e0d5dc2f3ad42e6f0e7001e84422ecd74698952e6412b4b2ae",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(wordBreak(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(wordBreak(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(wordBreak(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(wordBreak(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "19995f51bac5217c1b6c0454fac257d22ebbee7824a072b472a53f08355051ba": {
+    "case": "page",
+    "code": "def page(feed, count, after=None):\n  # Keep only rows strictly after the cursor in feed order.\n  available = [\n    row for row in feed\n    if after is None\n    or row[\"at\"] < after[\"at\"]\n    or (row[\"at\"] == after[\"at\"] and row[\"id\"] < after[\"id\"])\n  ]\n\n  # Select the requested page without mutating the feed.\n  rows = available[:count]\n\n  # Continue only when another row exists after this page.\n  next_cursor = rows[-1] if len(available) > count else None\n  return {\"rows\": rows, \"next\": next_cursor}",
+    "digest": "19995f51bac5217c1b6c0454fac257d22ebbee7824a072b472a53f08355051ba",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[8, 4] 4"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 2}, {'at': 80, 'id': 9}],3,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([],1,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[] None"
+      ]
+    ]
+  },
+  "1e8139e9f21749a6c7502511afc1d5b9d9f7998bb92c1b37a521d98e53cbf9f5": {
+    "case": "tree",
+    "code": "def rightSideView(root):\n  if root is None:\n    return []\n\n  result = []\n  level = [root]\n\n  while level:\n    result.append(level[-1].val)\n    next_level = []\n\n    for node in level:\n      if node.left is not None:\n        next_level.append(node.left)\n      if node.right is not None:\n        next_level.append(node.right)\n\n    level = next_level\n\n  return result",
+    "digest": "1e8139e9f21749a6c7502511afc1d5b9d9f7998bb92c1b37a521d98e53cbf9f5",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "245ac2904f5e5a726a3e600dc7b67479686291416616f7fa6f288e363e2103a7": {
+    "case": "ranges",
+    "code": "def solve():\n  import sys\n\n  data = iter(map(int, sys.stdin.buffer.read().split()))\n  n = next(data)\n  q = next(data)\n  values = [next(data) for _ in range(n)]\n\n  tree = [0] * (n + 1)\n\n  def add(index, delta):\n    while index <= n:\n      tree[index] += delta\n      index += index & -index\n\n  def prefix_sum(index):\n    total = 0\n    while index > 0:\n      total += tree[index]\n      index -= index & -index\n    return total\n\n  # Store the initial values as difference-array updates\n  previous = 0\n  for index, value in enumerate(values, 1):\n    add(index, value - previous)\n    previous = value\n\n  answers = []\n  for _ in range(q):\n    query_type = next(data)\n    if query_type == 1:\n      a = next(data)\n      b = next(data)\n      u = next(data)\n\n      # Record the inclusive range addition\n      add(a, u)\n      add(b + 1, -u)\n    else:\n      k = next(data)\n\n      # Recover the current value from the prefix sum\n      answers.append(str(prefix_sum(k)))\n\n  sys.stdout.write(\"\\n\".join(answers))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "245ac2904f5e5a726a3e600dc7b67479686291416616f7fa6f288e363e2103a7",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "1 3\n4\n2 1\n1 1 1 -7\n2 1\n",
+        "4 -3"
+      ],
+      [
+        "solve()",
+        "4 5\n1 2 3 4\n1 2 4 5\n2 1\n2 4\n1 1 3 -2\n2 2\n",
+        "1 9 5"
+      ],
+      [
+        "solve()",
+        "2 4\n1000000000 1\n1 1 1 1000000000\n1 1 2 1000000000\n2 1\n2 2\n",
+        "3000000000 1000000001"
+      ]
+    ]
+  },
+  "27a6fbb9bf3e37cd444c0aa433ab9181b85ed56966163d1e2f20c7a5e9c84035": {
+    "case": "plan",
+    "code": "def waves(jobs):\n  # Validate duplicate IDs and index every job.\n  index_by_id = {}\n  for index, job in enumerate(jobs):\n    if job[\"id\"] in index_by_id:\n      raise RuntimeError(\"Duplicate job id\")\n    index_by_id[job[\"id\"]] = index\n\n  # Deduplicate dependency references and reject unknown IDs.\n  dependencies = []\n  dependents = [[] for _ in jobs]\n  for index, job in enumerate(jobs):\n    unique_needs = set(job[\"needs\"])\n    job_dependencies = []\n    for dependency_id in unique_needs:\n      if dependency_id not in index_by_id:\n        raise RuntimeError(\"Unknown dependency\")\n      dependency_index = index_by_id[dependency_id]\n      job_dependencies.append(dependency_index)\n      dependents[dependency_index].append(index)\n    dependencies.append(job_dependencies)\n\n  # Compute each job's wave using iterative topological processing.\n  remaining = [len(job_dependencies) for job_dependencies in dependencies]\n  depth = [1] * len(jobs)\n  ready = [index for index, count in enumerate(remaining) if count == 0]\n  processed = 0\n  position = 0\n\n  while position < len(ready):\n    index = ready[position]\n    position += 1\n    processed += 1\n\n    for dependent in dependents[index]:\n      depth[dependent] = max(depth[dependent], depth[index] + 1)\n      remaining[dependent] -= 1\n      if remaining[dependent] == 0:\n        ready.append(dependent)\n\n  # A remaining job belongs to a cycle.\n  if processed != len(jobs):\n    raise RuntimeError(\"Cycle detected\")\n\n  # Scan once in input order so every wave preserves that order.\n  wave_count = max(depth, default=0)\n  result = [[] for _ in range(wave_count)]\n  for index, job in enumerate(jobs):\n    result[depth[index] - 1].append(job[\"id\"])\n  return result",
+    "digest": "27a6fbb9bf3e37cd444c0aa433ab9181b85ed56966163d1e2f20c7a5e9c84035",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "try:print(waves([{'id': 'x', 'needs': ['b', 'b']}, {'id': 'y', 'needs': ['a']}, {'id': 'a', 'needs': []}, {'id': 'b', 'needs': []}, {'id': '__proto__', 'needs': ['x']}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "[['a', 'b'], ['x', 'y'], ['__proto__']]"
+      ],
+      [
+        "try:print(waves([]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "[]"
+      ],
+      [
+        "try:print(waves([{'id': 'a', 'needs': []}, {'id': 'a', 'needs': []}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ],
+      [
+        "try:print(waves([{'id': 'a', 'needs': ['x']}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ],
+      [
+        "try:print(waves([{'id': 'a', 'needs': ['a']}, {'id': 'z', 'needs': []}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "2aafa5057e0ea2a906731dd122a8cc184d8a42ea98762790ef8414c59d17c6ac": {
+    "case": "coins",
+    "code": "def coinChange(coins, amount):\n  limit = amount + 1\n  dp = [limit] * limit\n  dp[0] = 0\n\n  # Consider each denomination for the current amount.\n  for current in range(1, amount + 1):\n    for coin in coins:\n      if coin <= current:\n        dp[current] = min(dp[current], dp[current - coin] + 1)\n\n  return dp[amount] if dp[amount] != limit else -1",
+    "digest": "2aafa5057e0ea2a906731dd122a8cc184d8a42ea98762790ef8414c59d17c6ac",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(coinChange(*[[1, 2, 5], 11]))",
+        "",
+        "3"
+      ],
+      [
+        "print(coinChange(*[[2], 3]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(coinChange(*[[4], 0]))",
+        "",
+        "0"
+      ],
+      [
+        "print(coinChange(*[[1, 3, 4], 6]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "37b89597b610f9bb06d1f013ee612e19666d374a4d61724c424f0dfb413c5cfa": {
+    "case": "tree",
+    "code": "from collections import deque\nfrom typing import Any, List\n\ndef rightSideView(root: Any) -> List[int]:\n  if root is None:\n    return []\n\n  result = []\n  queue = deque([root])\n\n  # Process one tree level at a time.\n  while queue:\n    level_size = len(queue)\n\n    # The last node enqueued for this level is its rightmost node.\n    for i in range(level_size):\n      node = queue.popleft()\n\n      if i == level_size - 1:\n        result.append(node.val)\n\n      if node.left is not None:\n        queue.append(node.left)\n\n      if node.right is not None:\n        queue.append(node.right)\n\n  return result",
+    "digest": "37b89597b610f9bb06d1f013ee612e19666d374a4d61724c424f0dfb413c5cfa",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "37bcec19949b829b50dafa33e19ed8dd881f65a306a0d5791c0a3114205997e9": {
+    "case": "water",
+    "code": "class Solution:\n  def trap(self, height: list[int]) -> int:\n    left = 0\n    right = len(height) - 1\n    left_max = 0\n    right_max = 0\n    water = 0\n\n    while left <= right:\n      # Process the left side when its boundary is not taller.\n      if height[left] <= height[right]:\n        left_max = max(left_max, height[left])\n        water += left_max - height[left]\n        left += 1\n      else:\n        # Process the right side when its boundary is taller.\n        right_max = max(right_max, height[right])\n        water += right_max - height[right]\n        right -= 1\n\n    return water",
+    "digest": "37bcec19949b829b50dafa33e19ed8dd881f65a306a0d5791c0a3114205997e9",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(Solution().trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(Solution().trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(Solution().trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(Solution().trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(Solution().trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "3961f3c18b98c686780b738ed55eaee237d50fa526995514893691eb892d4c77": {
+    "case": "words",
+    "code": "class Solution:\n  def wordBreak(self, s: str, wordDict: list[str]) -> bool:\n    n = len(s)\n    dp = [False] * (n + 1)\n    dp[0] = True\n\n    # Mark prefixes reachable by valid dictionary words\n    for end in range(1, n + 1):\n      for word in wordDict:\n        start = end - len(word)\n        if start >= 0 and dp[start] and s.startswith(word, start):\n          dp[end] = True\n          break\n\n    return dp[n]",
+    "digest": "3961f3c18b98c686780b738ed55eaee237d50fa526995514893691eb892d4c77",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(Solution().wordBreak(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(Solution().wordBreak(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(Solution().wordBreak(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(Solution().wordBreak(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "3a28bc6d29223a71b86de99832ae5e07eed18a8937781f655347c2c229c908af": {
+    "case": "ranges",
+    "code": "def solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, q = data[0], data[1]\n  values = data[2:2 + n]\n  tree = [0] * (n + 1)\n\n  # Build the difference array in the Fenwick tree\n  previous = 0\n  for i, value in enumerate(values, 1):\n    tree[i] = value - previous\n    previous = value\n\n  for i in range(1, n + 1):\n    parent = i + (i & -i)\n    if parent <= n:\n      tree[parent] += tree[i]\n\n  output = []\n  index = 2 + n\n\n  for _ in range(q):\n    query_type = data[index]\n    index += 1\n\n    if query_type == 1:\n      a, b, u = data[index:index + 3]\n      index += 3\n\n      # Add u to the difference array at a\n      position = a\n      while position <= n:\n        tree[position] += u\n        position += position & -position\n\n      # Add -u to the difference array after b\n      position = b + 1\n      while position <= n:\n        tree[position] -= u\n        position += position & -position\n    else:\n      k = data[index]\n      index += 1\n\n      # Recover the current value at k from prefix differences\n      result = 0\n      position = k\n      while position > 0:\n        result += tree[position]\n        position -= position & -position\n      output.append(str(result))\n\n  sys.stdout.write(\"\\n\".join(output))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "3a28bc6d29223a71b86de99832ae5e07eed18a8937781f655347c2c229c908af",
+    "results": [
+      "NameError: name 'sys' is not defined",
+      "NameError: name 'sys' is not defined",
+      "NameError: name 'sys' is not defined"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "1 3\n4\n2 1\n1 1 1 -7\n2 1\n",
+        "4 -3"
+      ],
+      [
+        "solve()",
+        "4 5\n1 2 3 4\n1 2 4 5\n2 1\n2 4\n1 1 3 -2\n2 2\n",
+        "1 9 5"
+      ],
+      [
+        "solve()",
+        "2 4\n1000000000 1\n1 1 1 1000000000\n1 1 2 1000000000\n2 1\n2 2\n",
+        "3000000000 1000000001"
+      ]
+    ]
+  },
+  "3a54f931798608d5b8c05b1d3133d7718162c845ce4be42cb20f43faea497684": {
+    "case": "route",
+    "code": "def solve():\n  import sys\n  from collections import deque\n\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  for i in range(m):\n    a, b = data[2 + 2 * i], data[3 + 2 * i]\n    graph[a].append(b)\n    graph[b].append(a)\n\n  distance = [-1] * (n + 1)\n  parent = [-1] * (n + 1)\n  distance[1] = 1\n  queue = deque([1])\n\n  # Process computers in increasing route length.\n  while queue:\n    current = queue.popleft()\n    if current == n:\n      break\n\n    for neighbor in graph[current]:\n      if distance[neighbor] == -1:\n        distance[neighbor] = distance[current] + 1\n        parent[neighbor] = current\n        queue.append(neighbor)\n\n  if distance[n] == -1:\n    print(\"IMPOSSIBLE\")\n    return\n\n  # Reconstruct the route backward from Maija.\n  route = []\n  current = n\n  while current != -1:\n    route.append(current)\n    current = parent[current]\n\n  route.reverse()\n  print(distance[n])\n  print(*route)",
+    "digest": "3a54f931798608d5b8c05b1d3133d7718162c845ce4be42cb20f43faea497684",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "4 2\n1 2\n3 4\n",
+        "IMPOSSIBLE"
+      ],
+      [
+        "solve()",
+        "5 4\n2 1\n3 2\n5 3\n2 4\n",
+        "4 1 2 3 5"
+      ],
+      [
+        "solve()",
+        "3 3\n1 2\n2 3\n3 1\n",
+        "2 1 3"
+      ]
+    ]
+  },
+  "3e7c02af7e60a89bb347f467a1522f288778317991699ba5078a44bbc056c990": {
+    "case": "page",
+    "code": "def page(feed, count, after=None):\n  available = [\n    row for row in feed\n    if after is None\n    or row[\"at\"] < after[\"at\"]\n    or (row[\"at\"] == after[\"at\"] and row[\"id\"] > after[\"id\"])\n  ]\n\n  # Take one page from the available rows\n  rows = available[:count]\n\n  # Continue only when rows remain after this page\n  next_row = dict(rows[-1]) if rows and len(available) > count else None\n\n  return {\n    \"rows\": rows,\n    \"next\": next_row\n  }",
+    "digest": "3e7c02af7e60a89bb347f467a1522f288778317991699ba5078a44bbc056c990",
+    "results": [
+      "pass",
+      "wrong output",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[8, 4] 4"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 2}, {'at': 80, 'id': 9}],3,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([],1,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[] None"
+      ]
+    ]
+  },
+  "40bb50a940c91e1ba4573ced6e6cf2839f3adf80f6832573d94f77fe2a379f0f": {
+    "case": "words",
+    "code": "def word_break(s, wordDict):\n  words = set(wordDict)\n  n = len(s)\n  reachable = [False] * (n + 1)\n\n  # The empty prefix is segmentable.\n  reachable[0] = True\n\n  # Try every possible final dictionary word.\n  for end in range(1, n + 1):\n    for start in range(end):\n      if reachable[start] and s[start:end] in words:\n        reachable[end] = True\n        break\n\n  return reachable[n]",
+    "digest": "40bb50a940c91e1ba4573ced6e6cf2839f3adf80f6832573d94f77fe2a379f0f",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(word_break(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(word_break(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(word_break(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(word_break(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "432d50b24cc74695f4d88d9f29a4ff7c7ebec71bed43a40f1b813a7a3458cbdd": {
+    "case": "plan",
+    "code": "def waves(jobs):\n  count = len(jobs)\n  index_by_id = {}\n  dependents = [[] for _ in range(count)]\n  indegree = [0] * count\n\n  # Validate IDs and build the unique dependency graph.\n  for index, job in enumerate(jobs):\n    job_id = job[\"id\"]\n    if job_id in index_by_id:\n      raise ValueError(\"duplicate job id\")\n    index_by_id[job_id] = index\n\n  for index, job in enumerate(jobs):\n    seen = set()\n    for dependency in job[\"needs\"]:\n      if dependency in seen:\n        continue\n      seen.add(dependency)\n      dependency_index = index_by_id.get(dependency)\n      if dependency_index is None:\n        raise ValueError(\"unknown dependency\")\n      dependents[dependency_index].append(index)\n      indegree[index] += 1\n\n  # Compute dependency depths without recursion.\n  queue = [index for index in range(count) if indegree[index] == 0]\n  depth = [0] * count\n  head = 0\n  processed = 0\n\n  while head < len(queue):\n    current = queue[head]\n    head += 1\n    processed += 1\n    for dependent in dependents[current]:\n      if depth[dependent] <= depth[current]:\n        depth[dependent] = depth[current] + 1\n      indegree[dependent] -= 1\n      if indegree[dependent] == 0:\n        queue.append(dependent)\n\n  if processed != count:\n    raise ValueError(\"cycle detected\")\n\n  # Group by depth while retaining original input order.\n  grouped = []\n  for index in range(count):\n    level = depth[index]\n    while len(grouped) <= level:\n      grouped.append([])\n    grouped[level].append(jobs[index][\"id\"])\n\n  return grouped",
+    "digest": "432d50b24cc74695f4d88d9f29a4ff7c7ebec71bed43a40f1b813a7a3458cbdd",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "try:print(waves([{'id': 'x', 'needs': ['b', 'b']}, {'id': 'y', 'needs': ['a']}, {'id': 'a', 'needs': []}, {'id': 'b', 'needs': []}, {'id': '__proto__', 'needs': ['x']}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "[['a', 'b'], ['x', 'y'], ['__proto__']]"
+      ],
+      [
+        "try:print(waves([]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "[]"
+      ],
+      [
+        "try:print(waves([{'id': 'a', 'needs': []}, {'id': 'a', 'needs': []}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ],
+      [
+        "try:print(waves([{'id': 'a', 'needs': ['x']}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ],
+      [
+        "try:print(waves([{'id': 'a', 'needs': ['a']}, {'id': 'z', 'needs': []}]))\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "467e7490ad65973269246ab8bfdabeaec98a54a9614df37d2aa24c7eda7c3729": {
+    "case": "tree",
+    "code": "def rightSideView(root):\n  result = []\n\n  def dfs(node, depth):\n    if node is None:\n      return\n\n    # Record the first node encountered at this depth.\n    if depth == len(result):\n      result.append(node.val)\n\n    # Visit the right side first.\n    dfs(node.right, depth + 1)\n    dfs(node.left, depth + 1)\n\n  dfs(root, 0)\n  return result",
+    "digest": "467e7490ad65973269246ab8bfdabeaec98a54a9614df37d2aa24c7eda7c3729",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "4747c74f89928af295f94cf0861be2470c0ff46427d7d81e15db8932bd197085": {
+    "case": "cart",
+    "code": "def shares(lines, discount):\n  values = [line[\"price\"] * line[\"units\"] for line in lines]\n  total = sum(values)\n\n  if discount > total:\n    raise RangeError(\"discount greater than total\")\n\n  if total == 0:\n    return [0] * len(lines)\n\n  result = []\n  remainders = []\n\n  # Compute each whole-cent share and its exact remainder.\n  for index, value in enumerate(values):\n    numerator = discount * value\n    result.append(numerator // total)\n    remainders.append(numerator % total)\n\n  # Rank eligible lines by remainder, breaking ties by position.\n  ranked = [\n    index\n    for index, value in enumerate(values)\n    if value > 0\n  ]\n  ranked.sort(key=lambda index: (-remainders[index], index))\n\n  # Award leftover cents without charging zero-value lines.\n  leftover = discount - sum(result)\n  for index in ranked[:leftover]:\n    result[index] += 1\n\n  return result",
+    "digest": "4747c74f89928af295f94cf0861be2470c0ff46427d7d81e15db8932bd197085",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}],12))",
+        "",
+        "[6, 3, 3]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}],2))",
+        "",
+        "[1, 1, 0]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 0}, {'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 1}],4))",
+        "",
+        "[0, 2, 1, 1]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 0}],0))",
+        "",
+        "[0]"
+      ],
+      [
+        "print(shares([],0))",
+        "",
+        "[]"
+      ],
+      [
+        "try:shares([],1)\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "47e3ea8614492817cda5dc513772cbceda9bc26661dab96d355160aaae6edfbb": {
+    "case": "coins",
+    "code": "def coin_change(coins: list[int], amount: int) -> int:\n  unreachable = amount + 1\n  dp = [unreachable] * (amount + 1)\n  dp[0] = 0\n\n  # Process totals in increasing order.\n  for total in range(1, amount + 1):\n    # Consider every possible final coin.\n    for coin in coins:\n      if coin <= total:\n        dp[total] = min(dp[total], dp[total - coin] + 1)\n\n  # Distinguish an unreachable amount from a valid answer.\n  if dp[amount] > amount:\n    return -1\n  return dp[amount]",
+    "digest": "47e3ea8614492817cda5dc513772cbceda9bc26661dab96d355160aaae6edfbb",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(coin_change(*[[1, 2, 5], 11]))",
+        "",
+        "3"
+      ],
+      [
+        "print(coin_change(*[[2], 3]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(coin_change(*[[4], 0]))",
+        "",
+        "0"
+      ],
+      [
+        "print(coin_change(*[[1, 3, 4], 6]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "48e4589b4c2f3bb97d15758300da0d8751b56cacc8e34a528411d05a0d122284": {
+    "case": "join",
+    "code": "import asyncio\n\n\nclass Downloads:\n  def __init__(self, load):\n    self.load = load\n    self.pending = {}\n\n  def get(self, key):\n    entry = self.pending.get(key)\n    if entry is not None and not entry.done():\n      return entry\n\n    loop = asyncio.get_running_loop()\n    promise = loop.create_future()\n\n    # Store the shared promise before awaiting the loader.\n    self.pending[key] = promise\n\n    try:\n      result = self.load(key)\n    except BaseException as error:\n      promise.set_exception(error)\n      self._settle(key, promise)\n      return promise\n\n    async def run():\n      try:\n        value = await result\n      except BaseException as error:\n        promise.set_exception(error)\n      else:\n        promise.set_result(value)\n      finally:\n        self._settle(key, promise)\n\n    asyncio.create_task(run())\n    return promise\n\n  def forget(self, key):\n    # Detach only the current pending entry.\n    self.pending.pop(key, None)\n\n  def _settle(self, key, promise):\n    # Do not remove a newer entry created after forget.\n    if self.pending.get(key) is promise:\n      del self.pending[key]\n\n\nasync def avatars(d):\n  page = await asyncio.gather(\n    d.get(\"banner\"),\n    d.get(\"badge\"),\n    d.get(\"banner\"),\n  )\n  return [item[\"avatar\"] for item in page]\n\n\nasync def refresh(d):\n  old = d.get(\"banner\")\n  d.forget(\"banner\")\n  fresh = d.get(\"banner\")\n  return await asyncio.gather(old, fresh)",
+    "digest": "48e4589b4c2f3bb97d15758300da0d8751b56cacc8e34a528411d05a0d122284",
+    "results": [
+      "pass"
+    ],
+    "tests": [
+      [
+        "import asyncio\nasync def exercise():\n pending=[]\n async def load(key):\n  v=asyncio.get_running_loop().create_future()\n  pending.append(v)\n  return await v\n d=Downloads(load)\n a=d.get(\"a\")\n assert a is d.get(\"a\")\n d.forget(\"a\")\n b=d.get(\"a\")\n assert a is not b\n while len(pending)<2:await asyncio.sleep(0)\n pending[0].set_result(1)\n assert await a==1 and d.get(\"a\") is b\n pending[1].set_result(2)\n assert await b==2\n print(\"shared\")\nasyncio.run(exercise())",
+        "",
+        "shared"
+      ]
+    ]
+  },
+  "4cfda278b3168c5e2dbbc024e815b81261ed3c0f99942338cd7919bed7c97a88": {
+    "case": "words",
+    "code": "def wordBreak(s, wordDict):\n  n = len(s)\n  reachable = [False] * (n + 1)\n\n  # The empty prefix is segmentable.\n  reachable[0] = True\n\n  for start in range(n):\n    if not reachable[start]:\n      continue\n\n    # Extend every segmentable prefix with each dictionary word.\n    for word in wordDict:\n      if s.startswith(word, start):\n        reachable[start + len(word)] = True\n\n  return reachable[n]",
+    "digest": "4cfda278b3168c5e2dbbc024e815b81261ed3c0f99942338cd7919bed7c97a88",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(wordBreak(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(wordBreak(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(wordBreak(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(wordBreak(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "4f582b421d0afb20f08fea651800ce05fc377350a95c4343526aa3d68c109348": {
+    "case": "water",
+    "code": "def trap(height):\n  left = 0\n  right = len(height) - 1\n  left_max = 0\n  right_max = 0\n  water = 0\n\n  while left < right:\n    if height[left] <= height[right]:\n      # Process the left boundary.\n      left_max = max(left_max, height[left])\n      water += left_max - height[left]\n      left += 1\n    else:\n      # Process the right boundary.\n      right_max = max(right_max, height[right])\n      water += right_max - height[right]\n      right -= 1\n\n  return water",
+    "digest": "4f582b421d0afb20f08fea651800ce05fc377350a95c4343526aa3d68c109348",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "56e39dfe8a82b42acdbeac95976fcf054f84f7588c492607e420b3296a9a6498": {
+    "case": "page",
+    "code": "from typing import Optional, TypedDict\n\nRow = TypedDict(\"Row\", {\"at\": int, \"id\": int})\nPage = TypedDict(\"Page\", {\"rows\": list[Row], \"next\": Optional[Row]})\n\n\ndef page(feed: list[Row], count: int, after: Optional[Row] = None) -> Page:\n  available = [\n    row for row in feed\n    if after is None\n    or row[\"at\"] < after[\"at\"]\n    or (row[\"at\"] == after[\"at\"] and row[\"id\"] < after[\"id\"])\n  ]\n\n  rows = available[:count]\n\n  # A cursor exists only when another eligible row remains.\n  next_row = rows[-1] if len(available) > count else None\n  return {\"rows\": rows, \"next\": next_row}",
+    "digest": "56e39dfe8a82b42acdbeac95976fcf054f84f7588c492607e420b3296a9a6498",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[8, 4] 4"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 2}, {'at': 80, 'id': 9}],3,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([],1,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[] None"
+      ]
+    ]
+  },
+  "59932589e22e1ac6c032ce737860f7cda9f00093e27df7393645dc88fe0ebc42": {
+    "case": "tree",
+    "code": "from collections import deque\n\ndef rightSideView(root):\n  if root is None:\n    return []\n\n  result = []\n  queue = deque([root])\n\n  while queue:\n    level_size = len(queue)\n\n    for i in range(level_size):\n      node = queue.popleft()\n\n      # Record the rightmost node of this level\n      if i == level_size - 1:\n        result.append(node.val)\n\n      if node.left is not None:\n        queue.append(node.left)\n      if node.right is not None:\n        queue.append(node.right)\n\n  return result",
+    "digest": "59932589e22e1ac6c032ce737860f7cda9f00093e27df7393645dc88fe0ebc42",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "5acb0d46cae022954dcf9642816f5fb2125ef765576aa10a399f8c43e9949ba8": {
+    "case": "join",
+    "code": "from collections.abc import Awaitable, Callable\nfrom typing import Any, Generic, TypeVar\nimport asyncio\n\nV = TypeVar(\"V\")\n\n\nclass Downloads(Generic[V]):\n  def __init__(self, load: Callable[[str], Awaitable[V]]):\n    self._load = load\n    self._pending: dict[str, asyncio.Future[V]] = {}\n\n  def get(self, key: str) -> asyncio.Future[V]:\n    existing = self._pending.get(key)\n    if existing is not None:\n      return existing\n\n    try:\n      pending = asyncio.ensure_future(self._load(key))\n    except BaseException as error:\n      pending = asyncio.get_running_loop().create_future()\n      pending.set_exception(error)\n\n    self._pending[key] = pending\n\n    def cleanup(done: asyncio.Future[V]) -> None:\n      # Retrieve failures so cleanup cannot create an unhandled rejection.\n      if not done.cancelled():\n        done.exception()\n\n      # A forgotten request must not remove its replacement.\n      if self._pending.get(key) is done:\n        del self._pending[key]\n\n    pending.add_done_callback(cleanup)\n\n    # An already-settled future must not remain shareable.\n    if pending.done():\n      cleanup(pending)\n\n    return pending\n\n  def forget(self, key: str) -> None:\n    self._pending.pop(key, None)\n\n\nasync def avatars(d: Downloads[Any]):\n  page = await asyncio.gather(\n    d.get(\"banner\"),\n    d.get(\"badge\"),\n    d.get(\"banner\"),\n  )\n  return [item.avatar for item in page]\n\n\nasync def refresh(d: Downloads[Any]):\n  old = d.get(\"banner\")\n  d.forget(\"banner\")\n  fresh = d.get(\"banner\")\n  return await asyncio.gather(old, fresh)",
+    "digest": "5acb0d46cae022954dcf9642816f5fb2125ef765576aa10a399f8c43e9949ba8",
+    "results": [
+      "pass"
+    ],
+    "tests": [
+      [
+        "import asyncio\nasync def exercise():\n pending=[]\n async def load(key):\n  v=asyncio.get_running_loop().create_future()\n  pending.append(v)\n  return await v\n d=Downloads(load)\n a=d.get(\"a\")\n assert a is d.get(\"a\")\n d.forget(\"a\")\n b=d.get(\"a\")\n assert a is not b\n while len(pending)<2:await asyncio.sleep(0)\n pending[0].set_result(1)\n assert await a==1 and d.get(\"a\") is b\n pending[1].set_result(2)\n assert await b==2\n print(\"shared\")\nasyncio.run(exercise())",
+        "",
+        "shared"
+      ]
+    ]
+  },
+  "60f8d5bfddf967b4b9c05aef204d1515768c98105be36f107176d175c89cf40f": {
+    "case": "coins",
+    "code": "def coinChange(coins, amount):\n  unreachable = amount + 1\n  dp = [0] + [unreachable] * amount\n\n  # Process each denomination in increasing total-amount order.\n  for coin in coins:\n    for total in range(coin, amount + 1):\n      dp[total] = min(dp[total], dp[total - coin] + 1)\n\n  # Report impossibility when the amount is unreachable.\n  return -1 if dp[amount] > amount else dp[amount]",
+    "digest": "60f8d5bfddf967b4b9c05aef204d1515768c98105be36f107176d175c89cf40f",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(coinChange(*[[1, 2, 5], 11]))",
+        "",
+        "3"
+      ],
+      [
+        "print(coinChange(*[[2], 3]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(coinChange(*[[4], 0]))",
+        "",
+        "0"
+      ],
+      [
+        "print(coinChange(*[[1, 3, 4], 6]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "71b2b4e792f8dda42f51c48935ee1813bd9e90c81a66b052e9baa2bb5d5a7b9e": {
+    "case": "words",
+    "code": "def word_break(s: str, wordDict: list[str]) -> bool:\n  words = set(wordDict)\n  n = len(s)\n  dp = [False] * (n + 1)\n  dp[0] = True\n\n  for end in range(1, n + 1):\n    for word in words:\n      if dp[end - len(word)] and s[end - len(word):end] == word:\n        dp[end] = True\n        break\n\n  return dp[n]",
+    "digest": "71b2b4e792f8dda42f51c48935ee1813bd9e90c81a66b052e9baa2bb5d5a7b9e",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(word_break(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(word_break(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(word_break(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(word_break(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "73e109e37b4400ee5eb85feecaf5dea790be5a5623913ea954e37651a3d5a058": {
+    "case": "coins",
+    "code": "def coinChange(coins: list[int], amount: int) -> int:\n  unreachable = amount + 1\n  dp = [unreachable] * (amount + 1)\n  dp[0] = 0\n\n  # Build the optimal answer for every smaller amount first\n  for value in range(1, amount + 1):\n    for coin in coins:\n      if coin <= value:\n        dp[value] = min(dp[value], dp[value - coin] + 1)\n\n  return dp[amount] if dp[amount] != unreachable else -1",
+    "digest": "73e109e37b4400ee5eb85feecaf5dea790be5a5623913ea954e37651a3d5a058",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(coinChange(*[[1, 2, 5], 11]))",
+        "",
+        "3"
+      ],
+      [
+        "print(coinChange(*[[2], 3]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(coinChange(*[[4], 0]))",
+        "",
+        "0"
+      ],
+      [
+        "print(coinChange(*[[1, 3, 4], 6]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "7774dd92e1d73832f364a445a439585000dee3b0e48b69d17e760a3239247f0d": {
+    "case": "product",
+    "code": "def product_except_self(nums):\n  n = len(nums)\n  answer = [1] * n\n\n  # Store the product of all elements before each index.\n  prefix = 1\n  for i in range(n):\n    answer[i] = prefix\n    prefix *= nums[i]\n\n  # Multiply by the product of all elements after each index.\n  suffix = 1\n  for i in range(n - 1, -1, -1):\n    answer[i] *= suffix\n    suffix *= nums[i]\n\n  return answer",
+    "digest": "7774dd92e1d73832f364a445a439585000dee3b0e48b69d17e760a3239247f0d",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(product_except_self(*[[1, 2, 3, 4]]))",
+        "",
+        "[24, 12, 8, 6]"
+      ],
+      [
+        "print(product_except_self(*[[2, 0, -3]]))",
+        "",
+        "[0, -6, 0]"
+      ],
+      [
+        "print(product_except_self(*[[0, 4, 0]]))",
+        "",
+        "[0, 0, 0]"
+      ],
+      [
+        "print(product_except_self(*[[-2, -3]]))",
+        "",
+        "[-3, -2]"
+      ]
+    ]
+  },
+  "7896d5627941ca9c59425a4de220e30aeab68faa28f0a8f96ecafcf20477e9c9": {
+    "case": "tree",
+    "code": "from collections import deque\n\ndef rightSideView(root):\n  if root is None:\n    return []\n\n  result = []\n  queue = deque([root])\n\n  while queue:\n    level_size = len(queue)\n\n    for i in range(level_size):\n      node = queue.popleft()\n\n      # Keep the rightmost node at this level\n      if i == level_size - 1:\n        result.append(node.val)\n\n      if node.left is not None:\n        queue.append(node.left)\n      if node.right is not None:\n        queue.append(node.right)\n\n  return result",
+    "digest": "7896d5627941ca9c59425a4de220e30aeab68faa28f0a8f96ecafcf20477e9c9",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "7bcf4ea31401aae10bb1effd97b0e6cfb2c91363530b97c0f0027701684346ba": {
+    "case": "words",
+    "code": "from typing import List\n\nclass Solution:\n  def wordBreak(self, s: str, wordDict: List[str]) -> bool:\n    words = set(wordDict)\n    n = len(s)\n\n    # The empty prefix is segmentable.\n    reachable = [False] * (n + 1)\n    reachable[0] = True\n\n    for end in range(1, n + 1):\n      for word in words:\n        start = end - len(word)\n\n        # Extend a segmentable prefix with a dictionary word.\n        if start >= 0 and reachable[start] and s.startswith(word, start):\n          reachable[end] = True\n          break\n\n    return reachable[n]",
+    "digest": "7bcf4ea31401aae10bb1effd97b0e6cfb2c91363530b97c0f0027701684346ba",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(Solution().wordBreak(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(Solution().wordBreak(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(Solution().wordBreak(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(Solution().wordBreak(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "7d4f1e77f9f10bba5b8b447ded6086b56343b2a954da925b5d73df7ae190c3d1": {
+    "case": "water",
+    "code": "class Solution:\n  def trap(self, height):\n    left, right = 0, len(height) - 1\n    left_max, right_max = 0, 0\n    water = 0\n\n    while left < right:\n      if height[left] < height[right]:\n        # Process the side with the shorter boundary\n        left_max = max(left_max, height[left])\n        water += left_max - height[left]\n        left += 1\n      else:\n        # Process the side with the shorter boundary\n        right_max = max(right_max, height[right])\n        water += right_max - height[right]\n        right -= 1\n\n    return water",
+    "digest": "7d4f1e77f9f10bba5b8b447ded6086b56343b2a954da925b5d73df7ae190c3d1",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(Solution().trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(Solution().trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(Solution().trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(Solution().trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(Solution().trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "8441194523bff7766a8b5c607f6c07a6d1c704f8c3a2093ec5169d251f442c03": {
+    "case": "substring",
+    "code": "class Solution:\n    def lengthOfLongestSubstring(self, s: str) -> int:\n        last_seen = {}\n        left = 0\n        best = 0\n        for right, ch in enumerate(s):\n            # Shrink the window if ch already appears inside it\n            if ch in last_seen and last_seen[ch] >= left:\n                left = last_seen[ch] + 1\n            last_seen[ch] = right\n            # Track the longest valid window seen so far\n            if right - left + 1 > best:\n                best = right - left + 1\n        return best",
+    "digest": "8441194523bff7766a8b5c607f6c07a6d1c704f8c3a2093ec5169d251f442c03",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(Solution().lengthOfLongestSubstring(*['abba']))",
+        "",
+        "2"
+      ],
+      [
+        "print(Solution().lengthOfLongestSubstring(*['']))",
+        "",
+        "0"
+      ],
+      [
+        "print(Solution().lengthOfLongestSubstring(*['pwwkew']))",
+        "",
+        "3"
+      ],
+      [
+        "print(Solution().lengthOfLongestSubstring(*['a b!a']))",
+        "",
+        "4"
+      ],
+      [
+        "print(Solution().lengthOfLongestSubstring(*['zzzz']))",
+        "",
+        "1"
+      ]
+    ]
+  },
+  "85e78ba2d5254b9acb8db1cf62fb1463083097b4ee1506cc2e61968eaf9f4391": {
+    "case": "substring",
+    "code": "def lengthOfLongestSubstring(s: str) -> int:\n  last_seen = {}\n  left = 0\n  longest = 0\n\n  for right, char in enumerate(s):\n    # Move past the previous occurrence of a repeated character\n    if char in last_seen and last_seen[char] >= left:\n      left = last_seen[char] + 1\n\n    last_seen[char] = right\n    longest = max(longest, right - left + 1)\n\n  return longest",
+    "digest": "85e78ba2d5254b9acb8db1cf62fb1463083097b4ee1506cc2e61968eaf9f4391",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(lengthOfLongestSubstring(*['abba']))",
+        "",
+        "2"
+      ],
+      [
+        "print(lengthOfLongestSubstring(*['']))",
+        "",
+        "0"
+      ],
+      [
+        "print(lengthOfLongestSubstring(*['pwwkew']))",
+        "",
+        "3"
+      ],
+      [
+        "print(lengthOfLongestSubstring(*['a b!a']))",
+        "",
+        "4"
+      ],
+      [
+        "print(lengthOfLongestSubstring(*['zzzz']))",
+        "",
+        "1"
+      ]
+    ]
+  },
+  "8d5cb3f54eee47bf22046cb09ff0e12f99bfaaad6fab072d60662b612f09a1e9": {
+    "case": "bucket",
+    "code": "from dataclasses import dataclass\nfrom math import isfinite\nfrom typing import Dict, Optional, Tuple\n\n\n@dataclass(frozen=True)\nclass Decision:\n  ok: bool\n  retryMs: Optional[int]\n\n\nclass Gate:\n  def __init__(self, capacity: int, period: int):\n    self.capacity = capacity\n    self.period = period\n    self.states: Dict[str, Tuple[int, int]] = {}\n\n  def admit(self, tenant: str, cost: int, at: int) -> Decision:\n    if not isfinite(at) or at < 0:\n      raise ValueError(\"invalid time\")\n\n    state = self.states.get(tenant)\n    if state is None:\n      balance = self.capacity * self.period\n      last_at = at\n    else:\n      balance, last_at = state\n      if at < last_at:\n        raise RangeError(\"backwards timestamp\")\n      balance = min(\n        self.capacity * self.period,\n        balance + at - last_at\n      )\n      last_at = at\n\n    required = cost * self.period\n    if cost > self.capacity:\n      self.states[tenant] = (balance, last_at)\n      return Decision(False, None)\n\n    if balance >= required:\n      self.states[tenant] = (balance - required, last_at)\n      return Decision(True, 0)\n\n    self.states[tenant] = (balance, last_at)\n    return Decision(False, required - balance)",
+    "digest": "8d5cb3f54eee47bf22046cb09ff0e12f99bfaaad6fab072d60662b612f09a1e9",
+    "results": [
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "g=Gate(3,100)\nrows=[g.admit(*h) for h in [('a', 2, 0), ('b', 3, 5), ('a', 2, 70), ('a', 2, 110), ('a', 1, 200), ('a', 2, 201)]]\nprint([o[\"retryMs\"] if isinstance(o,dict) else o.retryMs for o in rows])",
+        "",
+        "[0, 0, 30, 0, 0, 199]"
+      ],
+      [
+        "g=Gate(3,100)\nrows=[g.admit(*h) for h in [('a', 3, 0), ('a', 3, 1050), ('a', 1, 1100), ('a', 4, 1150)]]\nprint([o[\"retryMs\"] if isinstance(o,dict) else o.retryMs for o in rows])",
+        "",
+        "[0, 0, 50, None]"
+      ]
+    ]
+  },
+  "8f821abfbe35e1f8931aad3c21c1dfc31ec80cabed1ca7603dbee0e2e70da82b": {
+    "case": "merge",
+    "code": "def merge(intervals):\n  sorted_intervals = sorted(intervals, key=lambda interval: interval[0])\n  merged = []\n\n  for start, end in sorted_intervals:\n    # Extend the last interval when they overlap\n    if not merged or start > merged[-1][1]:\n      merged.append([start, end])\n    else:\n      merged[-1][1] = max(merged[-1][1], end)\n\n  return merged",
+    "digest": "8f821abfbe35e1f8931aad3c21c1dfc31ec80cabed1ca7603dbee0e2e70da82b",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(merge(*[[[1, 4], [4, 5]]]))",
+        "",
+        "[[1, 5]]"
+      ],
+      [
+        "print(merge(*[[[3, 6], [1, 8], [9, 12], [2, 4]]]))",
+        "",
+        "[[1, 8], [9, 12]]"
+      ],
+      [
+        "print(merge(*[[[5, 5]]]))",
+        "",
+        "[[5, 5]]"
+      ]
+    ]
+  },
+  "9266184b4d0edaf20054619ef225073e9d79d31b6370a71f81dd0f18ec17f614": {
+    "case": "coins",
+    "code": "def coinChange(coins: list[int], amount: int) -> int:\n  unreachable = amount + 1\n  dp = [0] + [unreachable] * amount\n\n  # Compute the fewest coins for each amount in increasing order\n  for value in range(1, amount + 1):\n    for coin in coins:\n      if coin <= value and dp[value - coin] + 1 < dp[value]:\n        dp[value] = dp[value - coin] + 1\n\n  return -1 if dp[amount] == unreachable else dp[amount]",
+    "digest": "9266184b4d0edaf20054619ef225073e9d79d31b6370a71f81dd0f18ec17f614",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(coinChange(*[[1, 2, 5], 11]))",
+        "",
+        "3"
+      ],
+      [
+        "print(coinChange(*[[2], 3]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(coinChange(*[[4], 0]))",
+        "",
+        "0"
+      ],
+      [
+        "print(coinChange(*[[1, 3, 4], 6]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "9428a2744d959fbab01cfe88154e6d7d9641e531924a4f626ab268cd2c44abb6": {
+    "case": "page",
+    "code": "def page(feed, count, after=None):\n  # Keep only rows strictly after the cursor's sort position.\n  available = [\n    row for row in feed\n    if after is None\n    or row[\"at\"] < after[\"at\"]\n    or (row[\"at\"] == after[\"at\"] and row[\"id\"] > after[\"id\"])\n  ]\n\n  rows = available[:count]\n\n  # A cursor exists only when another row remains.\n  next_row = rows[-1] if len(available) > count else None\n  return {\"rows\": rows, \"next\": next_row}",
+    "digest": "9428a2744d959fbab01cfe88154e6d7d9641e531924a4f626ab268cd2c44abb6",
+    "results": [
+      "pass",
+      "wrong output",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[8, 4] 4"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 2}, {'at': 80, 'id': 9}],3,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([],1,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[] None"
+      ]
+    ]
+  },
+  "973f1834aa2314e1ed3cb0ecac1324fccb96c7e0fc93b55e1255060711a230ba": {
+    "case": "tree",
+    "code": "from collections import deque\n\nclass Solution:\n  def rightSideView(self, root):\n    if root is None:\n      return []\n\n    result = []\n    queue = deque([root])\n\n    while queue:\n      level_size = len(queue)\n\n      for index in range(level_size):\n        node = queue.popleft()\n\n        # Select the rightmost node at this level\n        if index == level_size - 1:\n          result.append(node.val)\n\n        # Preserve left-to-right order for the next level\n        if node.left is not None:\n          queue.append(node.left)\n        if node.right is not None:\n          queue.append(node.right)\n\n    return result",
+    "digest": "973f1834aa2314e1ed3cb0ecac1324fccb96c7e0fc93b55e1255060711a230ba",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "995fd056ac54cebd1f4642ec19c0bf8711be63d6bf0685b3862d037ab08a80f3": {
+    "case": "product",
+    "code": "def product_except_self(nums: list[int]) -> list[int]:\n  n = len(nums)\n  answer = [1] * n\n\n  # Store the product of all elements to the left.\n  prefix = 1\n  for i in range(n):\n    answer[i] = prefix\n    prefix *= nums[i]\n\n  # Multiply by the product of all elements to the right.\n  suffix = 1\n  for i in range(n - 1, -1, -1):\n    answer[i] *= suffix\n    suffix *= nums[i]\n\n  return answer",
+    "digest": "995fd056ac54cebd1f4642ec19c0bf8711be63d6bf0685b3862d037ab08a80f3",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(product_except_self(*[[1, 2, 3, 4]]))",
+        "",
+        "[24, 12, 8, 6]"
+      ],
+      [
+        "print(product_except_self(*[[2, 0, -3]]))",
+        "",
+        "[0, -6, 0]"
+      ],
+      [
+        "print(product_except_self(*[[0, 4, 0]]))",
+        "",
+        "[0, 0, 0]"
+      ],
+      [
+        "print(product_except_self(*[[-2, -3]]))",
+        "",
+        "[-3, -2]"
+      ]
+    ]
+  },
+  "a303959f77fd2b13e038a7f4e456e7b447c045a625dbadf0a2bfa6697339d515": {
+    "case": "tree",
+    "code": "from collections import deque\n\nclass Solution:\n  def rightSideView(self, root):\n    if root is None:\n      return []\n\n    result = []\n    queue = deque([root])\n\n    while queue:\n      level_size = len(queue)\n\n      for index in range(level_size):\n        node = queue.popleft()\n\n        # Record the last node at this level.\n        if index == level_size - 1:\n          result.append(node.val)\n\n        if node.left is not None:\n          queue.append(node.left)\n        if node.right is not None:\n          queue.append(node.right)\n\n    return result",
+    "digest": "a303959f77fd2b13e038a7f4e456e7b447c045a625dbadf0a2bfa6697339d515",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "a3586974ec166e6f9433e10e32c8e0ab7066354378ce8783a3ab47e85b34adf3": {
+    "case": "dice",
+    "code": "import sys\n\nMOD = 10**9 + 7\n\n\ndef count_ways(n):\n  dp = [0] * (n + 1)\n\n  # The empty sequence is the single way to make sum zero\n  dp[0] = 1\n\n  for total in range(1, n + 1):\n    # Append the final throw to a sequence with the remaining sum\n    for face in range(1, min(6, total) + 1):\n      dp[total] = (dp[total] + dp[total - face]) % MOD\n\n  return dp[n]\n\n\nn = int(sys.stdin.buffer.readline())\nprint(count_ways(n))",
+    "digest": "a3586974ec166e6f9433e10e32c8e0ab7066354378ce8783a3ab47e85b34adf3",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "",
+        "1\n",
+        "1"
+      ],
+      [
+        "",
+        "3\n",
+        "4"
+      ],
+      [
+        "",
+        "6\n",
+        "32"
+      ],
+      [
+        "",
+        "7\n",
+        "63"
+      ],
+      [
+        "",
+        "50\n",
+        "660641036"
+      ]
+    ]
+  },
+  "a7da6bb3527192a1e01685e8da7fa0c1d77fe69989db648280f8e9a618c04eaa": {
+    "case": "cart",
+    "code": "def shares(lines, discount):\n  if discount == 0:\n    return [0] * len(lines)\n\n  weights = [line[\"price\"] * line[\"units\"] for line in lines]\n  total = sum(weights)\n\n  if total == 0:\n    raise ValueError(\"cannot allocate a positive discount to a zero-total basket\")\n\n  amounts = []\n  remainders = []\n  for weight in weights:\n    numerator = discount * weight\n    amounts.append(numerator // total)\n    remainders.append(numerator % total)\n\n  remaining = discount - sum(amounts)\n  order = sorted(\n    range(len(lines)),\n    key=lambda index: (-remainders[index], index)\n  )\n\n  # Assign leftover cents in descending remainder order.\n  for index in order[:remaining]:\n    amounts[index] += 1\n\n  return amounts",
+    "digest": "a7da6bb3527192a1e01685e8da7fa0c1d77fe69989db648280f8e9a618c04eaa",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}],12))",
+        "",
+        "[6, 3, 3]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}],2))",
+        "",
+        "[1, 1, 0]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 0}, {'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 1}],4))",
+        "",
+        "[0, 2, 1, 1]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 0}],0))",
+        "",
+        "[0]"
+      ],
+      [
+        "print(shares([],0))",
+        "",
+        "[]"
+      ],
+      [
+        "try:shares([],1)\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "ac781ab59f2cc5bc594643611e1c49c24f6a16622e3fcc22f8db5a75d4d25fa6": {
+    "case": "dice",
+    "code": "def solve():\n  n = int(input())\n  mod = 10**9 + 7\n\n  dp = [0] * (n + 1)\n  dp[0] = 1\n\n  for total in range(1, n + 1):\n    for face in range(1, 7):\n      if face <= total:\n        dp[total] = (dp[total] + dp[total - face]) % mod\n\n  print(dp[n])",
+    "digest": "ac781ab59f2cc5bc594643611e1c49c24f6a16622e3fcc22f8db5a75d4d25fa6",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "1\n",
+        "1"
+      ],
+      [
+        "solve()",
+        "3\n",
+        "4"
+      ],
+      [
+        "solve()",
+        "6\n",
+        "32"
+      ],
+      [
+        "solve()",
+        "7\n",
+        "63"
+      ],
+      [
+        "solve()",
+        "50\n",
+        "660641036"
+      ]
+    ]
+  },
+  "ae88dbb9a2535329c264545778b1b62e5fe5e67f9cc4d38b61ced4ee52798bb7": {
+    "case": "cart",
+    "code": "class RangeError(Exception):\n  pass\n\n\ndef shares(lines: list[dict[str, object]], discount: int) -> list[int]:\n  # Compute extended line values and the basket total.\n  values = [line[\"price\"] * line[\"units\"] for line in lines]\n  total = sum(values)\n\n  # Reject a discount larger than the basket value.\n  if discount > total:\n    raise RangeError(\"discount exceeds total\")\n\n  # An empty or zero-valued basket receives no charge.\n  if total == 0:\n    return [0 for _ in lines]\n\n  # Compute whole-cent floors and exact fractional remainders.\n  bases = [discount * value // total for value in values]\n  remainders = [(discount * value) % total for value in values]\n\n  # Rank eligible lines by remainder, then original position.\n  order = sorted(\n    (index for index, value in enumerate(values) if value > 0),\n    key=lambda index: (-remainders[index], index)\n  )\n\n  # Award the remaining cents one each.\n  leftover = discount - sum(bases)\n  for index in order[:leftover]:\n    bases[index] += 1\n\n  return bases",
+    "digest": "ae88dbb9a2535329c264545778b1b62e5fe5e67f9cc4d38b61ced4ee52798bb7",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}],12))",
+        "",
+        "[6, 3, 3]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}, {'sku': 'a', 'price': 99, 'units': 1}],2))",
+        "",
+        "[1, 1, 0]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 0}, {'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 2}, {'sku': 'a', 'price': 99, 'units': 1}],4))",
+        "",
+        "[0, 2, 1, 1]"
+      ],
+      [
+        "print(shares([{'sku': 'a', 'price': 99, 'units': 0}],0))",
+        "",
+        "[0]"
+      ],
+      [
+        "print(shares([],0))",
+        "",
+        "[]"
+      ],
+      [
+        "try:shares([],1)\nexcept Exception:print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "b035b71461256b182dd2efbcd0c01f14248f26e9e205d2b5460e21d3d6eb074b": {
+    "case": "water",
+    "code": "def trap(height):\n  total = 0\n\n  for i in range(len(height)):\n    left = height[i]\n    for j in range(i):\n      if height[j] > left:\n        left = height[j]\n\n    right = height[i]\n    for j in range(i + 1, len(height)):\n      if height[j] > right:\n        right = height[j]\n\n    # Water above this bar is bounded by the smaller side.\n    total += min(left, right) - height[i]\n\n  return total",
+    "digest": "b035b71461256b182dd2efbcd0c01f14248f26e9e205d2b5460e21d3d6eb074b",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "b57ed853d540f16a3d898978b4cc487815cd9239d7fb39b85db43cdeedbdba48": {
+    "case": "words",
+    "code": "def word_break(s, wordDict):\n  words = set(wordDict)\n  n = len(s)\n  reachable = [False] * (n + 1)\n  reachable[0] = True\n\n  # Try every dictionary word at each reachable boundary.\n  for end in range(1, n + 1):\n    for start in range(end):\n      if reachable[start] and s[start:end] in words:\n        reachable[end] = True\n        break\n\n  return reachable[n]",
+    "digest": "b57ed853d540f16a3d898978b4cc487815cd9239d7fb39b85db43cdeedbdba48",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(word_break(*['catsandog', ['cats', 'dog', 'sand', 'and', 'cat']]))",
+        "",
+        "False"
+      ],
+      [
+        "print(word_break(*['applepenapple', ['apple', 'pen']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(word_break(*['aaaaaaa', ['aaaa', 'aaa']]))",
+        "",
+        "True"
+      ],
+      [
+        "print(word_break(*['b', ['a']]))",
+        "",
+        "False"
+      ]
+    ]
+  },
+  "b5af3271cc20b7ff2c507e04578a290d79c005d4c6e95b7f9ec22d27c80fc3ff": {
+    "case": "water",
+    "code": "def trap(height):\n  left = 0\n  right = len(height) - 1\n  left_max = 0\n  right_max = 0\n  total = 0\n\n  while left <= right:\n    if height[left] <= height[right]:\n      left_max = max(left_max, height[left])\n      total += left_max - height[left]\n      left += 1\n    else:\n      right_max = max(right_max, height[right])\n      total += right_max - height[right]\n      right -= 1\n\n  return total",
+    "digest": "b5af3271cc20b7ff2c507e04578a290d79c005d4c6e95b7f9ec22d27c80fc3ff",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "bbbe2f26d550d3d9976e41b318777fcd90db5bfb646f86ce27cbc38a7a9b3642": {
+    "case": "join",
+    "code": "import asyncio\nfrom collections.abc import Awaitable, Callable\nfrom typing import Any, Generic, TypeVar\n\nV = TypeVar(\"V\")\n\n\nclass Downloads(Generic[V]):\n  def __init__(self, load: Callable[[str], Awaitable[V]]):\n    self.load = load\n    self.pending: dict[str, asyncio.Future[V]] = {}\n\n  def get(self, key: str) -> asyncio.Future[V]:\n    existing = self.pending.get(key)\n    if existing is not None:\n      return existing\n\n    try:\n      pending = asyncio.ensure_future(self.load(key))\n    except BaseException as error:\n      # Convert a synchronous throw into a rejected promise.\n      pending = asyncio.get_running_loop().create_future()\n      pending.set_exception(error)\n\n    self.pending[key] = pending\n\n    def cleanup(done: asyncio.Future[V]) -> None:\n      # Retrieve failures so cleanup does not leak a rejection.\n      if not done.cancelled():\n        done.exception()\n\n      # Do not remove a replacement started after forget.\n      if self.pending.get(key) is done:\n        del self.pending[key]\n\n    pending.add_done_callback(cleanup)\n\n    # Remove an already-settled promise before it can be reused.\n    if pending.done():\n      cleanup(pending)\n\n    return pending\n\n  def forget(self, key: str) -> None:\n    # Remove only the pending entry; do not cancel its callers.\n    self.pending.pop(key, None)\n\n\nasync def avatars(d: Downloads[Any]) -> list[Any]:\n  page = await asyncio.gather(\n    d.get(\"banner\"),\n    d.get(\"badge\"),\n    d.get(\"banner\"),\n  )\n  return [item.avatar for item in page]\n\n\nasync def refresh(d: Downloads[Any]) -> list[Any]:\n  old = d.get(\"banner\")\n  d.forget(\"banner\")\n  fresh = d.get(\"banner\")\n  return await asyncio.gather(old, fresh)",
+    "digest": "bbbe2f26d550d3d9976e41b318777fcd90db5bfb646f86ce27cbc38a7a9b3642",
+    "results": [
+      "pass"
+    ],
+    "tests": [
+      [
+        "import asyncio\nasync def exercise():\n pending=[]\n async def load(key):\n  v=asyncio.get_running_loop().create_future()\n  pending.append(v)\n  return await v\n d=Downloads(load)\n a=d.get(\"a\")\n assert a is d.get(\"a\")\n d.forget(\"a\")\n b=d.get(\"a\")\n assert a is not b\n while len(pending)<2:await asyncio.sleep(0)\n pending[0].set_result(1)\n assert await a==1 and d.get(\"a\") is b\n pending[1].set_result(2)\n assert await b==2\n print(\"shared\")\nasyncio.run(exercise())",
+        "",
+        "shared"
+      ]
+    ]
+  },
+  "bc1b3d844851c53f166fe28f6004123c0b74f28a828cbb9956a873194adbf5eb": {
+    "case": "projects",
+    "code": "import sys\nfrom bisect import bisect_left\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  if not data:\n    return\n\n  n = data[0]\n  projects = [\n    (data[1 + 3 * i], data[2 + 3 * i], data[3 + 3 * i])\n    for i in range(n)\n  ]\n\n  # Sort projects by ending day.\n  projects.sort(key=lambda project: project[1])\n  ends = [project[1] for project in projects]\n\n  # dp[i] is the maximum reward using the first i projects.\n  dp = [0] * (n + 1)\n\n  for i, (start, end, reward) in enumerate(projects):\n    # Find the number of earlier projects ending before start.\n    j = bisect_left(ends, start, 0, i)\n    skip = dp[i]\n    take = dp[j] + reward\n    dp[i + 1] = max(skip, take)\n\n  print(dp[n])\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "bc1b3d844851c53f166fe28f6004123c0b74f28a828cbb9956a873194adbf5eb",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "solve()",
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "solve()",
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  "bc8dc87f41d721fb2b54831f38cd7934b159e3bd576477b690c8d4ba8934a6e8": {
+    "case": "projects",
+    "code": "import sys\nfrom bisect import bisect_left\n\n\ndef main():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n = data[0]\n  projects = [\n    (data[i + 1], data[i + 2], data[i])\n    for i in range(1, 3 * n + 1, 3)\n  ]\n  projects.sort(key=lambda project: project[1])\n\n  ends = [project[1] for project in projects]\n  dp = [0] * (n + 1)\n\n  for i, (start, end, reward) in enumerate(projects, 1):\n    # Count earlier projects ending strictly before this start\n    k = bisect_left(ends, start, 0, i - 1)\n\n    # Skip this project or take it after the best compatible prefix\n    dp[i] = max(dp[i - 1], dp[k] + reward)\n\n  print(dp[n])\n\n\nif __name__ == \"__main__\":\n  main()",
+    "digest": "bc8dc87f41d721fb2b54831f38cd7934b159e3bd576477b690c8d4ba8934a6e8",
+    "results": [
+      "wrong output",
+      "wrong output",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "main()",
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "main()",
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "main()",
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  "bdeffd9789002f0e1e27f043c8a8e913efbec0425584c174db2ce5699c947f64": {
+    "case": "page",
+    "code": "def page(feed: list[dict], count: int, after: dict | None = None) -> dict:\n  # Keep only rows strictly after the cursor in descending key order.\n  available = []\n  for row in feed:\n    if after is None:\n      available.append(row)\n    elif row[\"at\"] < after[\"at\"] or (\n      row[\"at\"] == after[\"at\"] and row[\"id\"] < after[\"id\"]\n    ):\n      available.append(row)\n\n  rows = available[:count]\n\n  # A cursor is needed only when more rows remain.\n  next_row = rows[-1] if len(available) > len(rows) else None\n  return {\"rows\": rows, \"next\": next_row}",
+    "digest": "bdeffd9789002f0e1e27f043c8a8e913efbec0425584c174db2ce5699c947f64",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[8, 4] 4"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 8}, {'at': 90, 'id': 4}, {'at': 90, 'id': 2}, {'at': 80, 'id': 9}],2,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([{'at': 90, 'id': 2}, {'at': 80, 'id': 9}],3,{'at': 90, 'id': 4})\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[2, 9] None"
+      ],
+      [
+        "r=page([],1,None)\nprint([x['id'] for x in r['rows']],r['next'] and r['next']['id'])",
+        "",
+        "[] None"
+      ]
+    ]
+  },
+  "c037ea9664ea831c379ea1607a76538d670ad5f1b4e2b472b217221736e6f391": {
+    "case": "water",
+    "code": "def trap(height):\n  if len(height) < 3:\n    return 0\n\n  left = 0\n  right = len(height) - 1\n  left_max = height[left]\n  right_max = height[right]\n  water = 0\n\n  while left < right:\n    if left_max <= right_max:\n      left += 1\n      left_max = max(left_max, height[left])\n      water += left_max - height[left]\n    else:\n      right -= 1\n      right_max = max(right_max, height[right])\n      water += right_max - height[right]\n\n  return water",
+    "digest": "c037ea9664ea831c379ea1607a76538d670ad5f1b4e2b472b217221736e6f391",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(trap(*[[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]]))",
+        "",
+        "6"
+      ],
+      [
+        "print(trap(*[[4, 2, 0, 3, 2, 5]]))",
+        "",
+        "9"
+      ],
+      [
+        "print(trap(*[[5]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 2, 1]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(trap(*[[3, 0, 3, 0, 3]]))",
+        "",
+        "6"
+      ]
+    ]
+  },
+  "c09b0f8b0eaa00eb0dd1d181a35895b89544eaa82ded4cb1172c60073497a709": {
+    "case": "projects",
+    "code": "import sys\nfrom bisect import bisect_left\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n = data[0]\n  projects = []\n  for i in range(n):\n    start, end, reward = data[1 + 3 * i:4 + 3 * i]\n    projects.append((end, start, reward))\n\n  # Sort projects by ending day.\n  projects.sort()\n  ends = [project[0] for project in projects]\n  dp = [0] * (n + 1)\n\n  # Choose between skipping and taking each project.\n  for i, (end, start, reward) in enumerate(projects):\n    compatible = bisect_left(ends, start)\n    dp[i + 1] = max(dp[i], reward + dp[compatible])\n\n  print(dp[n])\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "c09b0f8b0eaa00eb0dd1d181a35895b89544eaa82ded4cb1172c60073497a709",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "solve()",
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "solve()",
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  "cafd64a22bbbe3816f51b74682f7774101faf7503860eb25013337339126294c": {
+    "case": "projects",
+    "code": "import sys\nfrom bisect import bisect_right\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n = data[0]\n  projects = [\n    (data[3 * i + 2], data[3 * i + 1], data[3 * i + 3])\n    for i in range(n)\n  ]\n  projects.sort()\n\n  ends = [project[0] for project in projects]\n  dp = [0] * (n + 1)\n\n  # Consider projects in increasing order of ending day.\n  for i, (end, start, reward) in enumerate(projects, 1):\n    # Count compatible projects ending strictly before this project starts.\n    compatible_count = bisect_right(ends, start - 1, 0, i - 1)\n    dp[i] = max(dp[i - 1], dp[compatible_count] + reward)\n\n  print(dp[n])",
+    "digest": "cafd64a22bbbe3816f51b74682f7774101faf7503860eb25013337339126294c",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "solve()",
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "solve()",
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  "ceeaa970453feef6ae420083b5dfacc8abc371800544e5edafcf4a83b023a955": {
+    "case": "tree",
+    "code": "from collections import deque\n\nclass Solution:\n  def rightSideView(self, root):\n    if root is None:\n      return []\n\n    result = []\n    queue = deque([root])\n\n    while queue:\n      level_size = len(queue)\n\n      for index in range(level_size):\n        node = queue.popleft()\n\n        # Keep the last node reached at this level\n        if index == level_size - 1:\n          result.append(node.val)\n\n        if node.left is not None:\n          queue.append(node.left)\n        if node.right is not None:\n          queue.append(node.right)\n\n    return result",
+    "digest": "ceeaa970453feef6ae420083b5dfacc8abc371800544e5edafcf4a83b023a955",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, None, 5, None, 4]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [1, 2, 3, 4, None, None, None, 5]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[1, 3, 4, 5]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in []]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[]"
+      ],
+      [
+        "from types import SimpleNamespace\nnodes=[SimpleNamespace(val=v,left=None,right=None) if v is not None else None for v in [9]]\nchildren=iter(nodes[1:])\nfor item in nodes:\n if item is not None:item.left,item.right=next(children,None),next(children,None)\nprint(Solution().rightSideView(nodes[0] if nodes else None))",
+        "",
+        "[9]"
+      ]
+    ]
+  },
+  "d9434585ef981a4470c0326fdac5e7f570c81f532926a531c7201074e3bca5ba": {
+    "case": "coins",
+    "code": "def coinChange(coins, amount):\n  unreachable = amount + 1\n  dp = [0] + [unreachable] * amount\n\n  for value in range(1, amount + 1):\n    for coin in coins:\n      if coin <= value:\n        dp[value] = min(dp[value], dp[value - coin] + 1)\n\n  return -1 if dp[amount] == unreachable else dp[amount]",
+    "digest": "d9434585ef981a4470c0326fdac5e7f570c81f532926a531c7201074e3bca5ba",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(coinChange(*[[1, 2, 5], 11]))",
+        "",
+        "3"
+      ],
+      [
+        "print(coinChange(*[[2], 3]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(coinChange(*[[4], 0]))",
+        "",
+        "0"
+      ],
+      [
+        "print(coinChange(*[[1, 3, 4], 6]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "e2be64153146292c9e3ff1d58a35653066477bf270c244858b35f3df15329daf": {
+    "case": "ranges",
+    "code": "def solve():\n  import sys\n\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, q = data[0], data[1]\n  values = data[2:2 + n]\n  tree = [0] * (n + 1)\n\n  def add(index, delta):\n    while index <= n:\n      tree[index] += delta\n      index += index & -index\n\n  def prefix_sum(index):\n    result = 0\n    while index > 0:\n      result += tree[index]\n      index -= index & -index\n    return result\n\n  # Initialize the difference array in the Fenwick tree.\n  previous = 0\n  for i, value in enumerate(values, 1):\n    add(i, value - previous)\n    previous = value\n\n  position = n + 2\n  output = []\n  for _ in range(q):\n    query_type = data[position]\n    position += 1\n\n    if query_type == 1:\n      a, b, u = data[position:position + 3]\n      position += 3\n      add(a, u)\n      add(b + 1, -u)\n    else:\n      k = data[position]\n      position += 1\n      output.append(str(prefix_sum(k)))\n\n  sys.stdout.write(\"\\n\".join(output))",
+    "digest": "e2be64153146292c9e3ff1d58a35653066477bf270c244858b35f3df15329daf",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "1 3\n4\n2 1\n1 1 1 -7\n2 1\n",
+        "4 -3"
+      ],
+      [
+        "solve()",
+        "4 5\n1 2 3 4\n1 2 4 5\n2 1\n2 4\n1 1 3 -2\n2 2\n",
+        "1 9 5"
+      ],
+      [
+        "solve()",
+        "2 4\n1000000000 1\n1 1 1 1000000000\n1 1 2 1000000000\n2 1\n2 2\n",
+        "3000000000 1000000001"
+      ]
+    ]
+  },
+  "e3004d9b9ea3d22d4b856b95a4a9370a1e669641a01f2d268f9ed6d850ebac1d": {
+    "case": "projects",
+    "code": "from bisect import bisect_left\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  if not data:\n    return\n\n  n = data[0]\n  projects = []\n  index = 1\n\n  # Store projects in ending-day order.\n  for _ in range(n):\n    start, end, reward = data[index:index + 3]\n    projects.append((end, start, reward))\n    index += 3\n\n  projects.sort()\n  ends = [project[0] for project in projects]\n  dp = [0] * (n + 1)\n\n  # dp[i] is the maximum reward using the first i projects.\n  for i, (end, start, reward) in enumerate(projects, start=1):\n    compatible_count = bisect_left(ends, start, 0, i - 1)\n    dp[i] = max(dp[i - 1], dp[compatible_count] + reward)\n\n  print(dp[n])\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "e3004d9b9ea3d22d4b856b95a4a9370a1e669641a01f2d268f9ed6d850ebac1d",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "solve()",
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "solve()",
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  "e3ee29a6a4dc46e34b8fc6b91c84120dba587bdfdea6f64ce0b5c00dbc39fc01": {
+    "case": "bucket",
+    "code": "def admit_gate(capacity: int, period: int, stream: list[tuple[str, int, int]]) -> list[dict[str, object]]:\n  states: dict[str, tuple[int, int]] = {}\n  decisions: list[dict[str, object]] = []\n\n  for tenant, cost, at in stream:\n    # New tenants begin with a full bucket.\n    if tenant not in states:\n      states[tenant] = (capacity, at)\n\n    tokens, last_refill = states[tenant]\n\n    # Apply all elapsed refills, capped at capacity.\n    elapsed_periods = (at - last_refill) // period\n    if elapsed_periods > 0:\n      tokens = min(capacity, tokens + elapsed_periods)\n      last_refill += elapsed_periods * period\n\n    if cost <= tokens:\n      # Charge the entire request or nothing.\n      tokens -= cost\n      states[tenant] = (tokens, last_refill)\n      decisions.append({\"ok\": True, \"retriesMs\": 0})\n    elif cost > capacity:\n      # The request can never fit in this bucket.\n      states[tenant] = (tokens, last_refill)\n      decisions.append({\"ok\": False, \"retriesMs\": None})\n    else:\n      # Wait for enough future refills to cover the full cost.\n      needed = cost - tokens\n      retry_ms = needed * period\n      states[tenant] = (tokens, last_refill)\n      decisions.append({\"ok\": False, \"retriesMs\": retry_ms})\n\n  return decisions",
+    "digest": "e3ee29a6a4dc46e34b8fc6b91c84120dba587bdfdea6f64ce0b5c00dbc39fc01",
+    "results": [
+      "KeyError: 'retryMs'",
+      "KeyError: 'retryMs'"
+    ],
+    "tests": [
+      [
+        "rows=admit_gate(3,100,[('a', 2, 0), ('b', 3, 5), ('a', 2, 70), ('a', 2, 110), ('a', 1, 200), ('a', 2, 201)])\nprint([o[\"retryMs\"] if isinstance(o,dict) else o.retryMs for o in rows])",
+        "",
+        "[0, 0, 30, 0, 0, 199]"
+      ],
+      [
+        "rows=admit_gate(3,100,[('a', 3, 0), ('a', 3, 1050), ('a', 1, 1100), ('a', 4, 1150)])\nprint([o[\"retryMs\"] if isinstance(o,dict) else o.retryMs for o in rows])",
+        "",
+        "[0, 0, 50, None]"
+      ]
+    ]
+  },
+  "e3ef50d9c537a94981748b77f180a0ab206edee356b022991f00e2d93c8b0255": {
+    "case": "route",
+    "code": "import sys\nfrom collections import deque\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  # Build the undirected graph.\n  index = 2\n  for _ in range(m):\n    a, b = data[index], data[index + 1]\n    graph[a].append(b)\n    graph[b].append(a)\n    index += 2\n\n  parent = [-1] * (n + 1)\n  parent[1] = 0\n  queue = deque([1])\n\n  # Find the shortest route using BFS.\n  while queue:\n    current = queue.popleft()\n    if current == n:\n      break\n    for neighbor in graph[current]:\n      if parent[neighbor] == -1:\n        parent[neighbor] = current\n        queue.append(neighbor)\n\n  if parent[n] == -1:\n    print(\"IMPOSSIBLE\")\n    return\n\n  # Reconstruct the route from n back to 1.\n  route = []\n  current = n\n  while current != 0:\n    route.append(current)\n    current = parent[current]\n  route.reverse()\n\n  print(len(route))\n  print(*route)\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "e3ef50d9c537a94981748b77f180a0ab206edee356b022991f00e2d93c8b0255",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "4 2\n1 2\n3 4\n",
+        "IMPOSSIBLE"
+      ],
+      [
+        "solve()",
+        "5 4\n2 1\n3 2\n5 3\n2 4\n",
+        "4 1 2 3 5"
+      ],
+      [
+        "solve()",
+        "3 3\n1 2\n2 3\n3 1\n",
+        "2 1 3"
+      ]
+    ]
+  },
+  "e72581f9910c30a9e36986e6308ae6d12b417d91ad6a057c6b0534b0bc9364b8": {
+    "case": "pool",
+    "code": "import asyncio\nfrom collections.abc import Awaitable, Callable\nfrom typing import TypeVar\n\nT = TypeVar(\"T\")\n\n\nasync def pool(\n  jobs: list[Callable[[], Awaitable[T]]],\n  limit: int,\n) -> list[dict[str, object]]:\n  # Validate before doing any work.\n  if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:\n    raise RangeError(\"limit must be a positive integer\")\n\n  results: list[dict[str, object]] = [None] * len(jobs)\n  next_index = 0\n\n  async def worker() -> None:\n    nonlocal next_index\n\n    while next_index < len(jobs):\n      # Reserve the index before awaiting the job.\n      index = next_index\n      next_index += 1\n\n      try:\n        value = await jobs[index]()\n        results[index] = {\"ok\": True, \"value\": value}\n      except BaseException as error:\n        results[index] = {\"ok\": False, \"error\": error}\n\n  # Run workers with a fixed concurrency limit.\n  await asyncio.gather(\n    *(worker() for _ in range(min(limit, len(jobs))))\n  )\n  return results",
+    "digest": "e72581f9910c30a9e36986e6308ae6d12b417d91ad6a057c6b0534b0bc9364b8",
+    "results": [
+      "pass",
+      "NameError: name 'RangeError' is not defined. Did you mean: 'NameError'?"
+    ],
+    "tests": [
+      [
+        "import asyncio\nasync def exercise():\n pending=asyncio.get_running_loop().create_future()\n order=[]\n def a():\n  order.append(0)\n  return pending\n async def b():\n  order.append(1)\n  pending.set_result(8)\n  return 3\n error=ValueError(\"test\")\n def c():\n  order.append(2)\n  raise error\n result=await pool([a,b,c],2)\n assert order==[0,1,2]\n assert [o[\"ok\"] for o in result]==[True,True,False]\n assert result[2][\"error\"] is error\n print(result[0][\"value\"],result[1][\"value\"])\nasyncio.run(exercise())",
+        "",
+        "8 3"
+      ],
+      [
+        "import asyncio\ntry:asyncio.run(pool([],0))\nexcept (ValueError,TypeError):print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "e81ee646b7eba7d4cb2db5dc5b8706572273190fa2cbe84d65b9af2605f90f28": {
+    "case": "projects",
+    "code": "import sys\nfrom bisect import bisect_left\n\ndef solve():\n  values = list(map(int, sys.stdin.buffer.read().split()))\n  if not values:\n    return\n\n  n = values[0]\n  projects = []\n  pos = 1\n\n  # Store projects by ending day.\n  for _ in range(n):\n    a, b, p = values[pos], values[pos + 1], values[pos + 2]\n    projects.append((b, a, p))\n    pos += 3\n\n  projects.sort()\n  ends = [project[0] for project in projects]\n  dp = [0] * (n + 1)\n\n  # Consider projects in increasing ending-day order.\n  for i, (b, a, p) in enumerate(projects, 1):\n    previous = bisect_left(ends, a)\n    dp[i] = max(dp[i - 1], dp[previous] + p)\n\n  print(dp[n])\n\nsolve()",
+    "digest": "e81ee646b7eba7d4cb2db5dc5b8706572273190fa2cbe84d65b9af2605f90f28",
+    "results": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "",
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "",
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "",
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  "e86445cd9dd34eb2b9fb15b83ab25e1c85f7d125f0020e5dc84c2dcf9aacca6e": {
+    "case": "pool",
+    "code": "import asyncio\n\nasync def pool(jobs, limit):\n  if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:\n    raise RangeError(\"limit must be a positive integer\")\n\n  results = [None] * len(jobs)\n  next_index = 0\n\n  async def worker():\n    nonlocal next_index\n\n    while True:\n      # Claim one index before awaiting a job.\n      if next_index >= len(jobs):\n        return\n\n      index = next_index\n      next_index += 1\n\n      try:\n        value = await jobs[index]()\n        results[index] = {\"ok\": True, \"value\": value}\n      except Exception as error:\n        results[index] = {\"ok\": False, \"error\": error}\n\n  # Start exactly the permitted number of workers.\n  await asyncio.gather(*(worker() for _ in range(min(limit, len(jobs)))))\n  return results",
+    "digest": "e86445cd9dd34eb2b9fb15b83ab25e1c85f7d125f0020e5dc84c2dcf9aacca6e",
+    "results": [
+      "pass",
+      "NameError: name 'RangeError' is not defined. Did you mean: 'NameError'?"
+    ],
+    "tests": [
+      [
+        "import asyncio\nasync def exercise():\n pending=asyncio.get_running_loop().create_future()\n order=[]\n def a():\n  order.append(0)\n  return pending\n async def b():\n  order.append(1)\n  pending.set_result(8)\n  return 3\n error=ValueError(\"test\")\n def c():\n  order.append(2)\n  raise error\n result=await pool([a,b,c],2)\n assert order==[0,1,2]\n assert [o[\"ok\"] for o in result]==[True,True,False]\n assert result[2][\"error\"] is error\n print(result[0][\"value\"],result[1][\"value\"])\nasyncio.run(exercise())",
+        "",
+        "8 3"
+      ],
+      [
+        "import asyncio\ntry:asyncio.run(pool([],0))\nexcept (ValueError,TypeError):print(\"rejected\")",
+        "",
+        "rejected"
+      ]
+    ]
+  },
+  "fe0aa5d58e9b7bd7de5d5f350d26b748e1a3f0fcbd855c061d4e6c225c42d0e4": {
+    "case": "dice",
+    "code": "def solve():\n  n = int(input())\n  mod = 10**9 + 7\n\n  # The empty sequence is the single way to construct sum 0.\n  dp = [0] * (n + 1)\n  dp[0] = 1\n\n  for total in range(1, n + 1):\n    # Choose the outcome of the final throw.\n    for outcome in range(1, 7):\n      if outcome <= total:\n        dp[total] = (dp[total] + dp[total - outcome]) % mod\n\n  print(dp[n])\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "fe0aa5d58e9b7bd7de5d5f350d26b748e1a3f0fcbd855c061d4e6c225c42d0e4",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "1\n",
+        "1"
+      ],
+      [
+        "solve()",
+        "3\n",
+        "4"
+      ],
+      [
+        "solve()",
+        "6\n",
+        "32"
+      ],
+      [
+        "solve()",
+        "7\n",
+        "63"
+      ],
+      [
+        "solve()",
+        "50\n",
+        "660641036"
+      ]
+    ]
+  }
+}
