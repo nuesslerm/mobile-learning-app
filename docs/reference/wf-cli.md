@@ -718,6 +718,8 @@ width, height} and, where they apply:
             the drawing (x1="50%") as the length it comes to. One stretched unevenly to its box,
             or with strokes that keep their width whatever its scale (non-scaling-stroke), is written in the
             box's own px: each shape as the path of where its corners fall, dashes as the lines that show
+            An svg with words set upright at their own size is a frame of its drawing and a text layer for each
+            of them; turned or scaled words stay in the markup
   src       an image's address
   components  the design system components this layer is the root of, outermost first: each marks its root with a
             `display: contents` wrapper carrying data-ds-root; such a wrapper has no box and is never a layer itself

@@ -436,17 +436,18 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     else expect(screen.queryByTestId('ShowcaseKeyboardKey-Tab')).toBeNull();
   });
 
-  it('Given a toolbar key of each tone, When their states open in isolated mode, Then each is painted in a colour of its own and a disabled one fainter', async () => {
+  // The accent is left out: shadcn's is its text colour.
+  it('Given a toolbar key of each status tone, When their states open in isolated mode, Then success and danger have colours of their own and a disabled one is fainter', async () => {
     const painted: Record<string, string[]> = {};
-    for (const state of ['label', 'accent', 'success', 'danger', 'disabled']) {
+    for (const state of ['label', 'success', 'danger', 'disabled']) {
       const session = await app.render('/showcase', { search: { item: 'keyboard-toolbar-button', state } });
       const key = (await screen.findByTestId('ShowcaseSpecimen')).querySelector('[data-testid^="ShowcaseKeyboardKey-"]') as Element;
       const text = Array.from(key.querySelectorAll('*')).find((node) => node.children.length === 0 && node.textContent) as Element;
       painted[state] = [getComputedStyle(text).color, getComputedStyle(key).opacity];
       session.unmount();
     }
-    const { label, accent, success, danger, disabled } = painted;
-    expect(new Set([label[0], accent[0], success[0], danger[0]]).size).toBe(4);
+    const { label, success, danger, disabled } = painted;
+    expect(new Set([label[0], success[0], danger[0]]).size).toBe(3);
     expect(Number(disabled[1])).toBeLessThan(Number(label[1] || '1'));
   });
 

@@ -17,6 +17,9 @@ const FIELDS_PAGE: &str = r#"<!doctype html><title>fields</title><body style="ma
 <div><span style="font:12px Arial;font-variant-numeric:tabular-nums">09:41</span><span style="font:12px Arial">09:41</span></div>
 </div>"#;
 
+const WORDS_PAGE: &str = r##"<!doctype html><title>words</title><body style="margin:0">
+<div data-testid="chart" style="width:100px"><svg width="100" height="100" style="display:block"><g transform="translate(50 50)"><circle r="40" fill="#30d158"/><text fill="#fff" style="font:500 12px Arial">24</text></g><text transform="translate(10 60) rotate(-90)" fill="#fff" style="font:12px Arial">side</text></svg></div>"##;
+
 const BUTTONS_PAGE: &str = r#"<!doctype html><title>buttons</title><body style="margin:0">
 <div data-testid="buttons" style="display:flex;width:200px">
 <div role="button" data-testid="bar-back" aria-label="Back to the list" style="width:36px;height:36px;background:rgb(28,28,30)"></div>
@@ -176,6 +179,26 @@ const CUT_PAGE: &str = r#"<!doctype html><title>cut</title><body style="margin:0
 <div style="width:72px;padding-right:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Graph problems of the week</div>
 <div style="width:72px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Lists</div>
 </div>"#;
+
+#[test]
+fn given_a_drawing_with_words_when_layers_are_read_then_upright_ones_are_text_layers_and_a_turned_one_stays_in_the_markup() {
+    // Given a drawing with a white number on a disc, moved to its middle, and a label turned on its side
+    let s = browser_session("wf-browser-layers-words-", &serve_page(WORDS_PAGE));
+    s.open("words", json!({}));
+    s.result(&["open-link", &s.base, "--device", "words"]);
+
+    // When its layers are read
+    let read = s.result(&["layers", "--id", "chart", "--device", "words"]);
+
+    // Then the number is a text with its own font and colour over the drawing, which no longer holds it
+    let drawing = child(&read["root"], "frame");
+    let (disc, number) = (child(drawing, "svg"), child(drawing, "text"));
+    assert_eq!((&number["characters"], &number["fill"]["hex"], &number["font"]["size"], &number["font"]["weight"]), (&json!("24"), &json!("#ffffff"), &json!(12), &json!(500)), "{number}");
+    assert!((45.0..56.0).contains(&number["x"].as_f64().unwrap()), "{number}");
+    let markup = disc["svg"].as_str().unwrap();
+    assert!(markup.contains("<circle") && !markup.contains(">24<") && markup.contains(">side<"), "{markup}");
+    assert_eq!(drawing["children"].as_array().unwrap().len(), 2, "{drawing}");
+}
 
 #[test]
 fn given_a_title_the_page_cuts_off_when_layers_are_read_then_it_gives_all_its_words_in_the_width_the_page_leaves_them() {
