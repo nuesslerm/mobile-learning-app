@@ -557,7 +557,10 @@ fn image_prompt_fits(line: &str) -> bool {
 impl SessionSend {
     pub fn parse(args: &Value) -> ExecResult<SessionSend> {
         let line = string(args, "line")?;
-        if line.contains('\n') || line.len() > SESSION_PROMPT_MAX || (line.len() > SESSION_LINE_MAX && !image_prompt_fits(&line)) {
+        if line.contains('\n') {
+            return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes")));
+        }
+        if line.len() > SESSION_PROMPT_MAX || (line.len() > SESSION_LINE_MAX && !image_prompt_fits(&line)) {
             return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes, up to {SESSION_PROMPT_MAX} with inline prompt images")));
         }
         Ok(SessionSend { session: string(args, "session")?, line })
@@ -933,6 +936,14 @@ mod tests {
         assert!(send(prompt, json!([image(512), {"type":"text","text":"x".repeat(SESSION_LINE_MAX)}])).is_err());
         assert!(send(prompt, json!([image(16 << 20)])).is_err());
         assert!(SessionSend::parse(&json!({"session":"s1","line":"x".repeat(SESSION_LINE_MAX+1)})).is_err());
+    }
+
+    #[test]
+    fn given_multiple_lines_when_sending_plain_text_then_the_recorded_refusal_is_preserved() {
+        let input = json!({"session":"s1", "line":"first\nsecond"});
+        let error = SessionSend::parse(&input).unwrap_err();
+        assert_eq!(error.code, Code::InvalidArgs);
+        assert_eq!(error.message, "`line` is one line of at most 1048576 bytes");
     }
 
     #[test]
