@@ -41,6 +41,11 @@ tap("ReaderSources")
 see("ReaderSourceList")
 take("sources")
 if waitfile("outcome",5000)=="chat" then
+ tap("ReaderFullProblem")
+ take("statement")
+ tap("ReaderFullProblem")
+end
+if waitfile("outcome",5000)=="chat" then
  tap("ReaderContinue")
  tap("ReaderChat")
  see("MobileT3Header",35000)

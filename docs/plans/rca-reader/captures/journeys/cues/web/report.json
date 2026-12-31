@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "platform": "browser",
+  "startedMs": 1798734483947,
+  "started": "2026-12-31T16:28:03.947Z",
+  "verdict": "pass",
+  "ok": true,
+  "screen": "2628x1374",
+  "sha": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+  "script": "reader-flight.lua",
+  "device": "iPhone 15 Pro landscape",
+  "durationS": 7.5,
+  "finishedMs": 1798734491447,
+  "recordDir": "web",
+  "recordings": [
+    {
+      "href": "run.mp4"
+    }
+  ]
+}
