@@ -14,6 +14,7 @@ if (asked.get('state') !== 'absent') {
   if (tall) document.documentElement.style.height = document.body.style.height = '100%';
   if (tall) document.body.style.overflow = 'hidden';
   box.style.cssText = `width:10px;height:${tall ? 3000 : 24}px;background:${light ? 'rgb(240,240,242)' : 'rgb(28,28,30)'}`;
+  if (asked.get('state') === 'arc') box.innerHTML = '<div style="width:24px;height:24px"><svg viewBox="0 0 32 32" width="100%" height="100%"><circle cx="16" cy="16" r="14" fill="none" stroke="rgb(113,113,122)" stroke-width="4" style="stroke-dasharray:80;stroke-dashoffset:60"/></svg></div>';
   document.body.appendChild(box);
   setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
 }
@@ -64,6 +65,33 @@ fn given_a_state_taller_than_the_screen_when_captured_then_its_picture_holds_the
     let needed = (tree["origin"]["y"].as_f64().unwrap() + 3000.0) * tree["screen"]["dpr"].as_f64().unwrap();
     assert!(tree["screen"]["height"].as_f64().unwrap() < 3000.0, "the state is taller than the screen: {}", tree["screen"]);
     assert!(f64::from(rows) >= needed, "the picture is {rows} rows high, the state ends at row {needed}");
+}
+
+#[test]
+fn given_a_ring_of_which_a_dashed_stroke_shows_one_arc_when_captured_then_the_arc_is_a_line_of_its_own_and_no_dash_is_left() {
+    // Given a showcase whose state is a spinner's ring: a circle of radius 14 whose dashes leave the first 20 of its 88 units showing.
+    let s = browser_session("wf-design-capture-arc-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'spinner', group: 'basics', title: 'Spinner', states: ['arc'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the ring is written as the line of the arc that shows, from 3 o'clock to just short of 6, with no circle or dash left.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let text = std::fs::read_to_string(out.join("spinner.arc.json")).unwrap();
+    let (_, line) = text.split_once("d=\\\"").unwrap_or_else(|| panic!("no line in {text}"));
+    let numbers: Vec<f64> = line.split_once("\\\"").unwrap().0.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter_map(|n| n.parse().ok()).collect();
+    let (first, last) = ((numbers[0], numbers[1]), (numbers[numbers.len() - 2], numbers[numbers.len() - 1]));
+    assert_eq!(first, (30.0, 16.0));
+    // The browser measures a circle along its curves, so its 20 units end within a third of a unit of the true arc's.
+    assert!((last.0 - 17.98).abs() < 0.3 && (last.1 - 29.86).abs() < 0.3, "the arc ends at {last:?}");
+    assert!(!text.contains("<circle") && !text.contains("dash"), "{text}");
+    // And the size the page gave as a share of its box is the box's own 24 points.
+    assert!(text.contains("height=\\\"24\\\"") && text.contains("width=\\\"24\\\"") && !text.contains('%'), "{text}");
 }
 
 #[test]

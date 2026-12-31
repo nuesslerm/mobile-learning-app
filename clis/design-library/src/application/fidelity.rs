@@ -2,7 +2,7 @@
 //! screen shot, texts compared as blocks because the two never set the same glyphs.
 use super::ports::{Canvas, Showcase};
 use super::{failed, Failure};
-use crate::domain::library::pixels::{block, blocked, crop, differing, numbers, pixels, rgb, web_blocks, Block};
+use crate::domain::library::pixels::{blocked, blocks, crop, differing, numbers, pixels, rgb, web_texts, Placed};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -34,10 +34,11 @@ pub fn fidelity(canvas: &dyn Canvas, showcase: &dyn Showcase, ask: &Fidelity) ->
         };
         let web = crop(&shot?, on_screen);
         let figma = crop(&sheet, on_sheet);
-        let mut on_web = Vec::new();
-        web_blocks(root, dpr, &mut on_web);
+        let mut set = Vec::new();
+        web_texts(root, dpr, &mut set);
         let drawn = answer["texts"][&name].as_array().into_iter().flatten();
-        let on_figma: Vec<Block> = drawn.filter_map(|text| Some(block(numbers([&text[0], &text[1], &text[2], &text[3]])?, 1.0, rgb(&text[4])))).collect();
+        let redrawn: Vec<Placed> = drawn.filter_map(|text| Some((numbers([&text[0], &text[1], &text[2], &text[3]])?, rgb(&text[4])))).collect();
+        let (on_web, on_figma) = blocks(&set, &redrawn);
         let (glyphs, ..) = differing(&figma, &web);
         let judged = (blocked(&web, &on_web), blocked(&figma, &on_figma));
         let (changed, width, height) = differing(&judged.1, &judged.0);

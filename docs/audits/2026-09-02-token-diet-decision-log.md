@@ -6717,6 +6717,17 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Pinning `&scheme=dark` in the link changed no Dark fingerprint: 0 of 160 behind. The 160 Light captures were byte for byte the ones the library file was drawn from, so they were recorded as drawn. After that both appearances read 0 behind in every skin.
 - Decision: keep both appearances as the default of `--export`. CI still runs `--sources` only, which is one hash and no browser.
 
+### 2026-12-31 — what the first eight basics members needed from the design library's generator and judge (#141, C4)
+
+- Drawing Text, Badge, Button, IconButton, Separator, Spinner, Row and Stack (40 states a skin) showed five gaps. Each has a test now.
+- A state that animates without end never settles, so its capture timed out after 10 s. Isolated mode now ends every animation at once on the web. Pausing them instead left an entry animation on its first frame and hid a chat message.
+- The page sets code in Menlo, which Figma cannot load (nor SF Mono). Assumed for now and easy to change: such text is drawn in Roboto Mono, spaced to the whole points the page's width reaches, and the draw script's answer names it in `standIns`. Before, it was drawn in SF Pro and was 14.44% off.
+- A dashed stroke lost its dash offset, so a spinner's arc became a full ring (39.81% and 45.47% off). The capture now writes the dashes that show as lines. An SVG sized in percent was drawn at its view box's size; its size is now written as its box's.
+- The judge grew a text's box to whole points on the right only. Figma centres the grown box of a centred text, so a centred label read 0.36% off in a small tile. The web's box now grows away from the edge its alignment keeps. Text corners within half a device pixel count as one place, since a block cannot show less; without that, a text standing on a half pixel read 0.55% off.
+- Spacing every line to the page's width was tried and dropped: Figma reports a text's width in whole points, so the spacing overshoots by up to a point (21 of 80 states failed).
+- Measured on the Mac: capturing 80 states in 4 skins and 2 appearances takes 5 min 43 s (640 captures). All 640 pass at 0.2% or under; the worst is 0.08%. The 40 states recorded before kept their fingerprints through every change. `wf design coverage` counts 27 of 116 members drawn, up from 19.
+- Decision: keep all five. A full sheet of 80 states is judged for each skin and appearance, not only the new states, because the judge itself changed.
+
 ### 2026-12-31 — CMLA window capture under the recorder (#143, C2)
 
 - A paired Chrome hybrid press with Accessibility denied overlapped the reads by 1.05 ms. The image was ready at 190 ms, with a receipt at 207 ms and one 632,738-byte PNG. AX-only dropped in 24 ms without initiating image capture.

@@ -590,6 +590,33 @@ mod tests {
     }
 
     #[test]
+    fn given_code_set_in_a_family_the_canvas_lacks_when_the_script_runs_then_it_is_set_in_the_stand_in_at_the_pages_width_and_the_answer_says_so() {
+        // Given a line of code the page set in Menlo, 117.4 px wide, beside a label in the system font
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-family-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let text = |words: &str, y: u32, family: &str| json!({ "type": "text", "name": words, "x": 0, "y": y, "width": 117.4, "height": 18, "characters": words, "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "family": family, "size": 13, "weight": 400 } });
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 117, "height": 40, "children": [text("Ready to review", 0, "Menlo"), text("Ready to review", 20, "-apple-system")] } });
+        std::fs::write(layers.join("text.code.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run on a canvas that has no Menlo
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the code is set in the stand-in and spaced out to the 118 whole points the page's width reaches, the label stays in the canvas's system font
+        let drawn = &ran[2][0]["children"][0]["children"][0]["children"];
+        assert_eq!((&drawn[0]["fontName"]["family"], &drawn[0]["width"]), (&json!("Roboto Mono"), &json!(118)), "{}", drawn[0]);
+        assert_eq!(drawn[1]["fontName"]["family"], json!("SF Pro"));
+        // and the answer names the family that was stood in for
+        assert_eq!(ran[0]["standIns"], json!({ "Menlo": "Roboto Mono" }));
+    }
+
+    #[test]
     fn given_a_set_that_grew_when_the_script_runs_again_then_the_sets_below_it_move_down() {
         // Given two items of one box each, drawn once as two sets
         crate::register_help();

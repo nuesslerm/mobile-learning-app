@@ -31,13 +31,10 @@ fn text_family(layer: &Value) -> Option<&str> {
     layer["font"]["family"].as_str().or_else(|| layer["children"].as_array()?.iter().find_map(text_family))
 }
 
-/// The canvas font for what the captures were set in: the system font is SF Pro there, and no text at all is Inter.
+/// The canvas font for text set in the system font: SF Pro there, and Inter when the captures hold no text at all.
 fn family(all: &[State]) -> String {
-    match all.iter().find_map(|state| text_family(&state.capture["root"])) {
-        Some("-apple-system" | "system-ui" | "BlinkMacSystemFont") => "SF Pro".into(),
-        Some(named) => named.into(),
-        None => "Inter".into(),
-    }
+    let any = all.iter().any(|state| text_family(&state.capture["root"]).is_some());
+    if any { "SF Pro" } else { "Inter" }.into()
 }
 
 fn key(state: &State) -> String {

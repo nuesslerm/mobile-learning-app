@@ -198,9 +198,32 @@ export function readLayers(spec: LayersSpec): LayersRead {
     if (placeholder) out.placeholder = true;
     return out;
   };
+  const DASH_STEP = 0.5;
   const SVG_PAINT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'stroke-opacity'];
-  const svgMarkup = (el: Element) => {
+  // A canvas draws no dash offset, so a dashed stroke is written as the lines of the dashes that show.
+  const dashes = (node: Element, cs: CSSStyleDeclaration): string | null => {
+    const lengths = cs.strokeDasharray.split(/[\s,]+/).map(parseFloat).filter((length) => length >= 0);
+    if (!(node instanceof SVGGeometryElement) || !lengths.some((length) => length > 0)) return null;
+    const pattern = lengths.length % 2 ? [...lengths, ...lengths] : lengths;
+    const [whole, period] = [node.getTotalLength(), pattern.reduce((sum, length) => sum + length, 0)];
+    const lines: string[] = [];
+    let from = -((((parseFloat(cs.strokeDashoffset) || 0) % period) + period) % period);
+    for (let at = 0; from < whole; at += 1) {
+      const to = from + pattern[at % pattern.length];
+      const [start, end] = [Math.max(from, 0), Math.min(to, whole)];
+      if (at % 2 === 0 && end > start) {
+        const steps = Math.max(1, Math.ceil((end - start) / DASH_STEP));
+        const points = Array.from({ length: steps + 1 }, (_, step) => node.getPointAtLength(start + ((end - start) * step) / steps));
+        lines.push(points.map((point, step) => `${step ? 'L' : 'M'}${Math.round(point.x * 100) / 100} ${Math.round(point.y * 100) / 100}`).join(''));
+      }
+      from = to;
+    }
+    return lines.join('');
+  };
+  const svgMarkup = (el: Element, box: { width: number; height: number }) => {
     const copy = el.cloneNode(true) as Element;
+    // A share of the page's box means nothing off the page: such a size is written as the box's own.
+    for (const side of ['width', 'height'] as const) if (copy.getAttribute(side)?.endsWith('%')) copy.setAttribute(side, String(box[side]));
     const from = [el, ...Array.from(el.querySelectorAll('*'))];
     const to = [copy, ...Array.from(copy.querySelectorAll('*'))];
     from.forEach((node, i) => {
@@ -208,6 +231,15 @@ export function readLayers(spec: LayersSpec): LayersRead {
       for (const name of SVG_PAINT) to[i].setAttribute(name, cs.getPropertyValue(name));
       to[i].removeAttribute('class');
       to[i].removeAttribute('style');
+      const shown = dashes(node, cs);
+      if (shown === null) return;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      for (const name of [...SVG_PAINT, 'transform']) if (to[i].hasAttribute(name)) line.setAttribute(name, to[i].getAttribute(name) ?? '');
+      line.setAttribute('d', shown);
+      line.setAttribute('fill', 'none');
+      to[i].setAttribute('stroke', 'none');
+      to[i].after(line);
+      if (cs.fill === 'none') to[i].remove();
     });
     return new XMLSerializer().serializeToString(copy);
   };
@@ -259,7 +291,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
       const { width, height } = el.getBoundingClientRect();
       if (width === 0 || height === 0) return null;
       count += 1;
-      return { ...out, type: 'svg', svg: svgMarkup(el) };
+      return { ...out, type: 'svg', svg: svgMarkup(el, { width, height }) };
     }
     paint(cs, out);
     layout(el, cs, out);

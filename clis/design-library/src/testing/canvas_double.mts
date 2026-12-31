@@ -59,7 +59,7 @@ interface DoubleNode {
 }
 
 // The spelling of semibold each family lacks, so the builder has to find the one it has.
-const MISSING_STYLE: Record<string, string> = { Inter: 'Semibold', 'SF Pro': 'Semi Bold' };
+const MISSING_STYLE: Record<string, string> = { Inter: 'Semibold', 'SF Pro': 'Semi Bold', 'Roboto Mono': 'Semi Bold' };
 
 let made = 0;
 

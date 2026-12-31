@@ -41,17 +41,39 @@ pub(crate) fn block([x, y, width, height]: [f64; 4], scale: f64, colour: [u8; 3]
     ([edge(x), edge(y), edge(x + width) - edge(x), edge(y + height) - edge(y)], colour)
 }
 
-/// Every text of a captured tree as a block, in device pixels from the element's corner. Figma keeps a text's box on
-/// whole points, so the web's box grows to whole points the same way before it is scaled.
-pub(crate) fn web_blocks(layer: &Value, dpr: f64, into: &mut Vec<Block>) {
+/// A text's box in device pixels, before its edges are put on whole pixels, and its colour.
+pub(crate) type Placed = ([f64; 4], [u8; 3]);
+
+/// Every text of a captured tree, in device pixels from the element's corner. Figma keeps a text's box on whole points,
+/// so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides of a
+/// centred text. A field's text has the field's box and keeps its place.
+pub(crate) fn web_texts(layer: &Value, dpr: f64, into: &mut Vec<Placed>) {
     if layer["type"] == "text" {
         let whole = |side: f64| (side - 0.01).ceil();
+        let kept = match layer["align"].as_str() {
+            _ if layer["field"] == true => 0.0,
+            Some("center") => 0.5,
+            Some("right" | "end") => 1.0,
+            _ => 0.0,
+        };
         let at = numbers([&layer["x"], &layer["y"], &layer["width"], &layer["height"]]);
-        into.extend(at.map(|[x, y, width, height]| block([x, y, whole(width), whole(height)], dpr, rgb(&layer["fill"]["hex"]))));
+        into.extend(at.map(|[x, y, width, height]| ([x - (whole(width) - width) * kept, y, whole(width), whole(height)].map(|side| side * dpr), rgb(&layer["fill"]["hex"]))));
     }
     for child in layer["children"].as_array().into_iter().flatten() {
-        web_blocks(child, dpr, into);
+        web_texts(child, dpr, into);
     }
+}
+
+/// The web's texts and Figma's as blocks. Half a device pixel is nothing a block can show: where both hold as many
+/// texts, a web text whose corner is within half a pixel of its Figma text's stands on that one's pixel.
+pub(crate) fn blocks(web: &[Placed], figma: &[Placed]) -> (Vec<Block>, Vec<Block>) {
+    let whole = |(at, colour): &Placed| block(*at, 1.0, *colour);
+    let near = |at: usize| web.len() == figma.len() && (0..2).all(|side| (web[at].0[side] - figma[at].0[side]).abs() <= 0.5);
+    let on_web = web.iter().enumerate().map(|(at, placed)| {
+        let ([_, _, width, height], [x, y, ..]) = (placed.0, if near(at) { figma[at].0 } else { placed.0 });
+        block([x, y, width, height], 1.0, placed.1)
+    });
+    (on_web.collect(), figma.iter().map(whole).collect())
 }
 
 /// The picture with each block painted over it, clipped to the picture.
@@ -87,4 +109,41 @@ pub(crate) fn averaged(image: Image, width: usize, height: usize) -> Image {
     };
     let rgba = (0..width * height * 4).map(|at| block(at / 4 % width, at / 4 / width, at % 4)).collect();
     Image { width, height, rgba }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_one_line_aligned_three_ways_when_its_box_grows_to_whole_points_then_it_grows_away_from_the_edge_it_keeps() {
+        // Given a line 54.17 points wide that starts 14 points in, set to the left, centred and to the right, and a field's text
+        let line = |align: &str, field: bool| json!({ "type": "text", "x": 14, "y": 0, "width": 54.17, "height": 16, "align": align, "field": field, "fill": { "hex": "#f5f5f7" } });
+        let tree = json!({ "type": "frame", "children": [line("start", false), line("center", false), line("right", false), line("center", true)] });
+
+        // When its texts become blocks at three device pixels a point, beside no text of Figma's
+        let mut texts = Vec::new();
+        web_texts(&tree, 3.0, &mut texts);
+        let (on_web, _) = blocks(&texts, &[]);
+
+        // Then each is 55 points wide: grown to the right, on both sides, to the left, and the field's text where it was
+        let across: Vec<[usize; 2]> = on_web.iter().map(|([x, _, width, _], _)| [*x, *width]).collect();
+        assert_eq!(across, [[42, 165], [41, 165], [40, 165], [42, 165]]);
+    }
+
+    #[test]
+    fn given_a_web_text_within_half_a_pixel_of_figmas_and_one_farther_off_when_blocked_then_only_the_near_one_stands_on_figmas_pixel() {
+        // Given two web texts, 0.15 and 0.6 of a device pixel left of the Figma texts they are drawn as
+        let white = [255, 255, 255];
+        let web = [([20.35, 9.0, 153.0, 45.0], white), ([19.9, 60.0, 153.0, 45.0], white)];
+        let figma = [([20.5, 9.0, 153.0, 45.0], white), ([20.5, 60.0, 153.0, 45.0], white)];
+
+        // When both become blocks
+        let (on_web, on_figma) = blocks(&web, &figma);
+
+        // Then the near one starts on Figma's pixel and the far one a pixel before it
+        let starts = |all: &[Block]| all.iter().map(|([x, ..], _)| *x).collect::<Vec<usize>>();
+        assert_eq!((starts(&on_web), starts(&on_figma)), (vec![21, 20], vec![21, 21]));
+    }
 }
