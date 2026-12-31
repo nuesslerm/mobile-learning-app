@@ -330,6 +330,7 @@ impl MobileChat {
                         text: text.clone(),
                         at,
                         image: None,
+                        desktop: None,
                     }],
                 })
             }

@@ -1,0 +1,114 @@
+{
+  "target": "local",
+  "model": "minimax/MiniMax-M3.1-Flash",
+  "backup": "minimax/MiniMax-M3",
+  "inputs": {
+    "route.png": "3b523e0fa443f9df56840c087399cfa92092c36939e3147d06a2e38312617bd0",
+    "document.json": "4daa21d912d760e16b36b03cf656c1a39fa3c00b3e880eae854eb629b646db05"
+  },
+  "steps": [
+    {
+      "mode": "ax",
+      "runId": "run-1a9bd8fc2d26460c",
+      "videoSha256": "9afd90ed4800f5e1925173b29d0844dfc2180b4bc0d59c66029ed14ea9fbbc78",
+      "recording": "local-ax.mp4",
+      "receipt": {
+        "thread": "d39d8a94-8468-4cc2-8855-8f446f00d365",
+        "turn": "warm-ax-1798694326989932000-1",
+        "id": "warm-ax-1798694326989932000",
+        "problem": "warm-ax-1798694326989932000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax"
+      ],
+      "generation": 1,
+      "events": 21,
+      "status": "complete",
+      "receiptMs": 5,
+      "settledMs": 10792,
+      "answer": "The route cannot be determined because the captured evidence omits the route map’s connections and fares. The baseline below returns the stops and total fare once those missing edge/fare values are supplied.",
+      "assistantSha256": "7e11c4b48c619bf18ded2ce9ca7e8e641e88319b9e089de89250d5a1fdcfb7eb",
+      "baseMs": 10790
+    },
+    {
+      "mode": "screenshot",
+      "runId": "run-43f0f23b7239dcc5",
+      "videoSha256": "cd4bc9280ae83eed04f041c6494e925cdb217bf85085f480055d984e5440d910",
+      "recording": "local-screenshot.mp4",
+      "receipt": {
+        "thread": "36170aca-9a90-4b76-b3ed-15a0af45d6ae",
+        "turn": "warm-screenshot-1798694326990621000-1",
+        "id": "warm-screenshot-1798694326990621000",
+        "problem": "warm-screenshot-1798694326990621000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "image"
+      ],
+      "generation": 1,
+      "events": 33,
+      "status": "complete",
+      "receiptMs": 17,
+      "settledMs": 29284,
+      "answer": "The cheapest route is **A → B → D**, with stops **A, B, D** and total fare **€5**.",
+      "assistantSha256": "d15f8a052cabbdff42e2552570cd6087e81df4b498cc695547868aad9f11806b",
+      "baseMs": 12561
+    },
+    {
+      "mode": "hybrid",
+      "runId": "run-3f4cc4d1ea611d85",
+      "videoSha256": "4b413bff7096cb6e9ee9027c5f46231a4b3bd3aa662930b6678ffa0f2c2a3900",
+      "recording": "local-hybrid.mp4",
+      "receipt": {
+        "thread": "05780d80-b3e6-412c-b1c8-c8cc7d83aeb6",
+        "turn": "warm-hybrid-1798694326991238000-1",
+        "id": "warm-hybrid-1798694326991238000",
+        "problem": "warm-hybrid-1798694326991238000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 23,
+      "status": "complete",
+      "receiptMs": 9,
+      "settledMs": 19410,
+      "answer": "The cheapest route is A → C → D, with a total fare of €11. The route A → B → D is invalid because B is closed.",
+      "assistantSha256": "eecc7cc3bd9bfc3e4f1cb59b0bd5caf8803027423fc84eda2c7fdba065bbae63",
+      "baseMs": 10301
+    },
+    {
+      "mode": "repeat",
+      "runId": "run-6838afce6df5ed56",
+      "videoSha256": "b60ca99cca4329958e253785276a462c569cb53f25a2776ae7ab0b628960cc2e",
+      "recording": "local-repeat.mp4",
+      "receipt": {
+        "thread": "05780d80-b3e6-412c-b1c8-c8cc7d83aeb6",
+        "turn": "warm-hybrid-1798694326991238000-1",
+        "id": "warm-hybrid-1798694326991238000",
+        "problem": "warm-hybrid-1798694326991238000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 0,
+      "status": "complete",
+      "receiptMs": 4,
+      "settledMs": 5,
+      "answer": "The cheapest route is A → C → D, with a total fare of €11. The route A → B → D is invalid because B is closed.",
+      "assistantSha256": "eecc7cc3bd9bfc3e4f1cb59b0bd5caf8803027423fc84eda2c7fdba065bbae63"
+    },
+    {
+      "mode": "sources",
+      "runId": "run-361207a860f6d2d2",
+      "videoSha256": "e46929348ad580141f774672de2dc7ae30445df0709003913fc05d923b94c349",
+      "recording": "local-sources.mp4"
+    }
+  ]
+}

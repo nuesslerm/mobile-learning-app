@@ -367,7 +367,7 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
   const sources = previous?.sources ?? session.answer?.sources ?? [];
-  const labels = { image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
+  const labels = { ax: 'Accessibility text', image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
   return (
     <ScrollView testID="ReaderSourceList" style={styles.pane} contentContainerStyle={styles.sources}>
       <View style={styles.sourceHeader}>
@@ -397,9 +397,19 @@ export function Sources({ session, add }: { session: Session; add: () => void })
           <PlacedText style={styles.sourceLabel}>
             {s.kind === 'example' && s.id === sources[0]?.id
               ? session.demo?.title ?? session.answer?.problemTitle ?? 'Problem'
-              : labels[s.kind]}
+              : s.desktop?.ax && s.kind === 'image'
+                ? 'Image and accessibility text'
+                : labels[s.kind]}
+            {s.desktop?.requested === 'hybrid' && !(s.desktop.ax && s.kind === 'image')
+              ? ' · Partial capture'
+              : ''}
           </PlacedText>
           <PlacedText style={styles.sourceText}>{s.text}</PlacedText>
+          {s.desktop?.ax && (
+            <PlacedText style={styles.sourceText}>
+              {s.desktop.ax.blocks.map((block) => block.text).join('\n')}
+            </PlacedText>
+          )}
           {s.kind === 'image' && s.uri && (
             <ScrollView maximumZoomScale={5} minimumZoomScale={1}>
               <Image

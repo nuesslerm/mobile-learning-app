@@ -16,7 +16,19 @@ import {
 
 const source = z.object({
   id: z.string(),
-  kind: z.enum(['image', 'chat', 'speech']),
+  kind: z.enum(['image', 'ax', 'chat', 'speech']),
+  desktop: z
+    .object({
+      requested: z.enum(['ax', 'screenshot', 'hybrid']),
+      sequence: z.number(),
+      ax: z
+        .object({
+          scope: z.enum(['document', 'visible']),
+          blocks: z.array(z.object({ role: z.string(), text: z.string() })),
+        })
+        .optional(),
+    })
+    .optional(),
   text: z.string(),
   at: z.number(),
   uri: z.string().optional(),

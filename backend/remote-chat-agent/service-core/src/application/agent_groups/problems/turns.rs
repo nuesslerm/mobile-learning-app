@@ -40,7 +40,9 @@ impl Problems {
             prompt.push_str(&heading(&prior.text, "Question").unwrap_or_default());
             prompt.push_str("\nNEW material:");
             for source in &capture.sources {
-                if source.kind != "image" {
+                if let Some(ax) = source.ax() {
+                    ax.append_to(&mut prompt);
+                } else if source.kind != "image" {
                     prompt.push('\n');
                     prompt.push_str(&source.text);
                 }
@@ -143,6 +145,9 @@ impl Problems {
                     return Err("invalid image".into());
                 }
                 if sources.iter().filter(|s| s.kind == "image").any(|s| {
+                    if s.ax() != source.ax() {
+                        return false;
+                    }
                     self.store
                         .get(&problem, &s.id)
                         .as_ref()
@@ -268,6 +273,9 @@ impl Problems {
             .as_ref()
             .and_then(|id| library.answers.iter().find(|a| a.id == *id));
         let mut prompt = instructions(entry.level, schedule.pseudo, prior.is_some());
+        if entry.sources.iter().any(|s| s.desktop.is_some()) {
+            prompt.push_str("\nEach desktop capture is one observation. Combine its accessibility content and any matching image. Use images for diagrams and visible state, and consistent text for exact characters and additional constraints. Offscreen facts can complement the visible view. If evidence conflicts, explain the assumption that affects the answer. Do not invent missing facts.");
+        }
         if entry.base.is_some() {
             prompt.push_str("\nIf this optimization would repeat a simpler solution or does not help, reply only NO_DISTINCT_APPROACH. Never invent work. For a third approach require a further improvement beyond the standard one.");
         }
@@ -291,6 +299,12 @@ impl Problems {
             }
             prompt.push_str("\nEvidence: ");
             prompt.push_str(&source.text);
+            if let Some(press) = &source.desktop {
+                prompt.push_str(&format!(" (capture {} · {})", press.sequence, source.id));
+                if let Some(ax) = &press.ax {
+                    ax.append_to(&mut prompt);
+                }
+            }
             if source.kind == "image"
                 && !(self.models.share_task
                     && entry.base.is_some()

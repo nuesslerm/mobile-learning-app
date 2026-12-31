@@ -6,6 +6,7 @@ import {
   project,
   readingKey,
   readingVersion,
+  snapshot,
   type RemoteAnswer,
   type Snapshot,
 } from '../problems';
@@ -219,4 +220,28 @@ it('Given a preferred solution, when returning after navigation and sync, then t
   const reset = visit(restored, 'original', { turn: 'q1' });
   expect(sequence(project(state, reset).paths[0])[0].option).toBeUndefined();
   expect(sequence(project({ ...state, answers: [first, next] }, saved).paths[0])[0].option).toBeUndefined();
+});
+
+it('Given desktop captures, when Reader reconnects, then each source keeps its original inputs together', () => {
+  const ax = {
+    scope: 'document',
+    blocks: [{ role: 'AXStaticText', text: '  B is closed.\n  B is closed.' }],
+  };
+  for (const kind of ['image', 'ax']) {
+    const source = {
+      id: 'naive',
+      at: 100,
+      text: 'Route map',
+      kind,
+      desktop: { requested: 'hybrid', sequence: 7, ax },
+      uri: kind === 'image' ? 'file:///map.png' : undefined,
+    };
+    const state = snapshot.parse({
+      ...initial,
+      answers: [{ ...first, sources: [source] }],
+    });
+    const turn = project(state, empty).turns.q1;
+    expect(turn.sources).toEqual([source]);
+    expect(turn.revisions?.[0].sources).toEqual([source]);
+  }
 });
