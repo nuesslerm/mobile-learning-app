@@ -104,6 +104,8 @@ impl Generation for Script {
         }
         let title = if model == "alternate" && task.sources.first().is_some_and(|s| s.id == "root" && s.image.is_some()) {
             "- Find flights\n- Minimize prices\n\nOnly one coupon per trip"
+        } else if model == "template" {
+            "Can we split the string?\n~~~python\nclass Solution:\n  pass\n~~~"
         } else if model == "ties" {
             "Given aa, bb and ab, ba, bb, return all shortest paths changing one letter each step"
         } else if model == "ambiguous" && task.question.is_none() {
@@ -117,7 +119,7 @@ impl Generation for Script {
             .unwrap();
         let seconds = match model {
             "reverse" if task.sources.last().is_some_and(|s| s.id == "older") => 9,
-            "late" => 10,
+            "late" | "template" => 10,
             "early" => 4,
             "stalled" | "also-stalled" => 60,
             _ => 1,
@@ -1628,4 +1630,57 @@ async fn given_a_proposal_in_a_screenshot_when_solving_then_chat_and_reader_shar
         .thread(root["thread"].as_str().unwrap()).unwrap().unwrap();
     assert_eq!(thread.messages[1].text, main);
     assert!(!thread.messages[1].text.contains("Correction"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_starter_code_in_the_question_when_the_primary_stalls_then_the_backup_can_still_win() {
+    let provider = Arc::new(Script::default());
+    let start = TEST_CLOCK();
+    let mut last = String::new();
+    models(&provider, "template", Some("alternate"))
+        .race(task(), start, |text| {
+            last = text.to_owned();
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert!(last.contains("## Answer\nalternate"));
+    assert!(!last.contains("class Solution:"));
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(6));
+}
+
+#[test]
+fn given_streaming_sections_when_checking_usefulness_then_only_real_solution_content_counts() {
+    use crate::domain::problem::useful;
+    assert!(!useful("## Question\n~~~text\nhello\n~~~\n## Code\n~~~python\n~~~"));
+    assert!(!useful("## Sources\n~~~python\npass\n~~~\n## Answer\n"));
+    assert!(useful("## Code\n~~~python3\nreturn 1"));
+    assert!(useful("## Answer\nCheck shorter prefixes."));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_design_guess_when_a_new_view_arrives_then_the_primary_reads_originals_without_the_guess() {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nEVIDENCE"),
+        ..Default::default()
+    });
+    let (owner, _) = chat_engine(&provider);
+    let mut root = desktop("root", "hybrid", true, true);
+    root["sources"][0]["desktop"]["ax"]["blocks"][0]["text"] = "Design doc of recurring events".into();
+    owner.submit(serde_json::from_value(root).unwrap()).await.unwrap();
+    settle(&owner).await;
+    owner.lock().answers[0].text =
+        "## Question\nSchedule\n\nAssume weekends only.\n## Cost\nDesign trade-off: limited availability.".into();
+    let mut next = desktop("next", "screenshot", true, false);
+    next["parent"] = "root".into();
+    next["mode"] = "continue".into();
+    next["sources"][0]["desktop"]["sequence"] = 4.into();
+    next["sources"][0]["image"] = "data:image/png;base64,BAUG".into();
+    owner.submit(serde_json::from_value(next).unwrap()).await.unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let primary = tasks.iter().find(|t| t.sources.len() == 2 && !t.prompt.starts_with("Classify")).unwrap();
+    assert!(primary.sources.iter().all(|s| s.image.is_some()));
+    assert!(primary.prompt.contains("Design doc of recurring events"));
+    assert!(!primary.prompt.contains("Assume weekends only."));
 }
