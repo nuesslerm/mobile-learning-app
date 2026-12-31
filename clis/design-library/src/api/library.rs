@@ -10,7 +10,7 @@ use wf_kit::args::{Parsed, Positional, Spec};
 
 pub(crate) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page", "font", "out", "max-chars", "fingerprints"], flags: &["bind", "arrange"], positional: Positional::None, ..Spec::NONE };
 pub(super) const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
-pub(super) const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
+pub(super) const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "scheme", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
 pub(super) const STRUCTURE_SPEC: Spec = Spec { values: &["layers", "skins", "page", "out"], flags: &["check"], positional: Positional::None, ..Spec::NONE };
 
@@ -59,11 +59,12 @@ pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure
 }
 
 pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
-    let usage = "wf design stale --export <dir> [--skin <id>], wf design stale --layers <dir> --skin <id>, or wf design stale --sources";
+    let usage = "wf design stale --export <dir> [--skin <id>] [--scheme light|dark], wf design stale --layers <dir> --skin <id> [--scheme light|dark], or wf design stale --sources";
     let ask = Stale {
         layers: p.val("layers").map(Path::new),
         export: p.val("export"),
         skin: p.val("skin"),
+        scheme: p.val("scheme"),
         sources: p.flag("sources"),
         write: p.flag("write"),
         keep: p.val("out").map(Path::new),
@@ -647,6 +648,35 @@ mod tests {
         assert_eq!((&unchanged["new"], &unchanged["stale"], &unchanged["gone"]), (&json!([]), &json!([]), &json!([])));
         assert_eq!((&moved["stale"], &moved["new"], &moved["gone"]), (&json!(["icon.default"]), &json!(["badge.default"]), &json!(["icon.filled"])));
         assert_eq!((&stored["threshold"], stored["skins"]["orca"].as_object().unwrap().len()), (&json!(0.01), 2), "a look without --write leaves the record as it was");
+    }
+
+    #[test]
+    fn given_captures_of_the_light_appearance_when_recorded_as_light_then_the_dark_record_is_left_alone() {
+        // Given a skin recorded in dark from one capture
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-stale-light-{}", std::process::id()));
+        let layers = dir.join("layers");
+        std::fs::create_dir_all(&layers).unwrap();
+        let capture = |width: u32| json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": width, "height": 24 } }).to_string();
+        std::fs::write(layers.join("icon.default.json"), capture(24)).unwrap();
+        let file = dir.join("fingerprints.json");
+        let ask = |more: &[&str]| {
+            let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--fingerprints", file.to_str().unwrap()].iter().chain(more).map(|s| s.to_string()).collect();
+            stale(&parse_spec(&args, &STALE_SPEC).unwrap())
+        };
+        ask(&["--write"]).map_err(|f| f.error).unwrap();
+
+        // When a capture that differs is recorded as the light appearance
+        std::fs::write(layers.join("icon.default.json"), capture(32)).unwrap();
+        let light = ask(&["--scheme", "light", "--write"]).map_err(|f| f.error).unwrap();
+        let other = ask(&["--scheme", "sepia"]).map_err(|f| f.error);
+        let stored: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then it is new in light, each appearance holds its own fingerprint, and no third appearance is taken
+        assert_eq!((&light["scheme"], &light["new"]), (&json!("light"), &json!(["icon.default"])));
+        assert_ne!(stored["skins"]["orca"]["icon.default"], stored["light"]["orca"]["icon.default"], "{stored}");
+        assert_eq!(other.unwrap_err(), "--scheme wants light or dark");
     }
 
     #[test]

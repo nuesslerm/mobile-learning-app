@@ -34,7 +34,7 @@ pub trait Showcase {
     /// One skin's declared states captured into `out`: their names, and their layers added up.
     fn capture(&self, shown: &Shown, skin: &str, out: &Path) -> Result<(Vec<String>, u64), Failure>;
     /// Each skin's states captured from an export in a session of its own, in the order of `skins`; kept under `keep`.
-    fn capture_skins(&self, export: &str, skins: &[String], keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure>;
+    fn capture_skins(&self, export: &str, skins: &[String], scheme: &str, keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure>;
     /// The states a capture left in `dir`.
     fn captured(&self, dir: &Path) -> Result<Vec<State>, Failure>;
     /// The screen shot a capture took of one state, when it took one.

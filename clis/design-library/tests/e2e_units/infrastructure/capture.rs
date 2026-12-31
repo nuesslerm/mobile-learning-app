@@ -109,7 +109,7 @@ fn given_a_web_export_on_disk_when_a_skin_is_captured_from_it_then_the_run_serve
 }
 
 #[test]
-fn given_an_export_and_a_record_when_the_library_is_checked_with_no_session_open_then_each_recorded_skin_is_captured_and_compared_and_no_session_is_left() {
+fn given_an_export_and_a_record_when_the_library_is_checked_with_no_session_open_then_each_recorded_skin_is_captured_and_compared_in_both_appearances_and_no_session_is_left() {
     // Given an export whose showcase route is the showcase page, a catalog of two states, and a record of two skins:
     // one state of orca recorded from another drawing, nothing recorded for rn. No device is open.
     let s = browser_session("wf-design-stale-export-", &serve_page("<!doctype html><title>elsewhere</title>"));
@@ -128,9 +128,11 @@ fn given_an_export_and_a_record_when_the_library_is_checked_with_no_session_open
     // Then each recorded skin is captured and compared with its record,
     assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
     let result = &line(&ran)["result"];
-    let orca = json!({ "skin": "orca", "states": 2, "stale": ["icon.default"], "new": ["icon.filled"], "gone": [] });
-    let rn = json!({ "skin": "rn", "states": 2, "stale": [], "new": ["icon.default", "icon.filled"], "gone": [] });
-    assert_eq!((&result["skins"], &result["behind"]), (&json!([orca, rn]), &json!(4)), "{result}");
+    let orca = json!({ "skin": "orca", "scheme": "dark", "states": 2, "stale": ["icon.default"], "new": ["icon.filled"], "gone": [] });
+    let unrecorded = |skin: &str, scheme: &str| json!({ "skin": skin, "scheme": scheme, "states": 2, "stale": [], "new": ["icon.default", "icon.filled"], "gone": [] });
+    // in dark and then in light, of which nothing is recorded,
+    let all = json!([orca, unrecorded("rn", "dark"), unrecorded("orca", "light"), unrecorded("rn", "light")]);
+    assert_eq!((&result["skins"], &result["behind"]), (&all, &json!(8)), "{result}");
     // and the session the check opened is closed again.
     assert_eq!(line(&s.noun("browser", &["list-devices"], &[]))["result"]["devices"], json!([]));
 }

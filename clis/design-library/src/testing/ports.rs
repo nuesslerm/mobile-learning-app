@@ -105,9 +105,16 @@ impl Canvas for MemoryCanvas {
 #[derive(Default)]
 pub(crate) struct GivenShowcase {
     pub(crate) captures: Vec<(&'static str, &'static str, Value)>,
+    /// The same in the light appearance, where a test tells the two apart.
+    pub(crate) light: Vec<(&'static str, &'static str, Value)>,
     /// The token source's text.
     pub(crate) tokens: &'static str,
     pub(crate) revision: &'static str,
+}
+
+fn states(captures: &[(&'static str, &'static str, Value)]) -> Vec<State> {
+    let screen = json!({ "width": 418, "height": 916, "dpr": 3 });
+    captures.iter().map(|(item, state, root)| State { item: item.to_string(), state: state.to_string(), capture: json!({ "screen": screen, "root": root }) }).collect()
 }
 
 impl Showcase for GivenShowcase {
@@ -119,13 +126,13 @@ impl Showcase for GivenShowcase {
         Ok((self.captures.iter().map(|(item, state, _)| format!("{item}.{state}")).collect(), 0))
     }
 
-    fn capture_skins(&self, _export: &str, skins: &[String], _keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure> {
-        skins.iter().map(|_| self.captured(Path::new(""))).collect()
+    fn capture_skins(&self, _export: &str, skins: &[String], scheme: &str, _keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure> {
+        let shown = if scheme == "light" && !self.light.is_empty() { &self.light } else { &self.captures };
+        Ok(skins.iter().map(|_| states(shown)).collect())
     }
 
     fn captured(&self, _dir: &Path) -> Result<Vec<State>, Failure> {
-        let screen = json!({ "width": 418, "height": 916, "dpr": 3 });
-        Ok(self.captures.iter().map(|(item, state, root)| State { item: item.to_string(), state: state.to_string(), capture: json!({ "screen": screen, "root": root }) }).collect())
+        Ok(states(&self.captures))
     }
 
     fn shot(&self, _dir: &Path, _name: &str) -> Option<Result<Image, Failure>> {

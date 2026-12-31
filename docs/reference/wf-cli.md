@@ -1523,17 +1523,19 @@ wf design stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf design stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]
-       wf design stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
+Usage: wf design stale --export <dir> [--skin <id>] [--scheme light|dark] [--out <dir>] [--fingerprints <file>] [--write]
+       wf design stale --layers <dir> --skin <id> [--scheme light|dark] [--fingerprints <file>] [--write]
        wf design stale --sources [--fingerprints <file>]
 
 Which showcase states the Figma library is behind on. Each captured state gets a fingerprint of everything it would
-draw; a state is stale when its fingerprint differs from the recorded one, new when none is recorded, gone when it is
-recorded but no longer captured. It reports and never fails on a finding.
+draw, one in the dark appearance and one in the light; a state is stale when its fingerprint differs from the recorded
+one, new when none is recorded, gone when it is recorded but no longer captured. It reports and never fails on a
+finding.
 
-With --export the check is one call and needs no browser session: it serves the web export, opens a headless dark
-session of its own, captures every declared state in each recorded skin as `wf design capture` does, compares, and
-closes the session. With --layers it compares captures already on disk, one skin a call.
+With --export the check is one call and needs no browser session: it serves the web export and, for the dark
+appearance and then the light, opens a headless session of its own that shows it, captures every declared state in
+each recorded skin as `wf design capture --scheme` does, compares, and closes the session. With --layers it compares
+captures already on disk, one skin in one appearance a call.
 
 With --sources nothing is captured: it says whether the files the showcase is rendered from changed since the library
 was recorded, by one hash over the record's `sources.roots` (tests and build output aside). That answer is the same on
@@ -1543,17 +1545,21 @@ Figma is drawn with (a Mac) can name the stale states. CI runs this one and repo
   --export        a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`). Nothing else may
                   replace the directory during the run: an EAS Update exports into the same one.
   --skin          the skin the captures show; with --export, the one skin to capture instead of every recorded one
-  --out           with --export, a directory that keeps the captures, as <out>/<skin> (default: a temporary one)
+  --scheme        light or dark: the appearance the captures show (default: dark); with --export, the one appearance
+                  to capture instead of both
+  --out           with --export, a directory that keeps the captures, as <out>/<scheme>/<skin> (default: a temporary
+                  one)
   --layers        a directory of <item>.<state>.json, as `wf design capture` or `wf browser layers --out` writes them
   --fingerprints  the record (default: frontend/libraries/skin/figma/fingerprints.json in the repository); it also
                   holds `threshold`, the share of pixels a Figma component may differ from the web render
-  --write         record the captures as drawn, after their states were redrawn in Figma; with --export and no --skin
-                  it records the source hash too
+  --write         record the captures as drawn, after their states were redrawn in Figma; with --export and neither
+                  --skin nor --scheme it records the source hash too
   --catalog, --timeout   with --export, as in `wf design capture`
 
-Result with --export: {behind, skins: [{skin, states, stale, new, gone}], sources, fingerprints, written}: `behind`
-counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
-fingerprints, written}. stale, new and gone list <item>.<state>. `sources` is {changed, hash, recorded, files}, there
+Result with --export: {behind, skins: [{skin, scheme, states, stale, new, gone}], sources, fingerprints, written}: one
+entry a skin in each appearance, dark first, and `behind` counts the stale, new and gone states of all of them. With
+--layers: {skin, scheme, states, stale, new, gone, sources, fingerprints, written}. stale, new and gone list
+<item>.<state>. The record holds the dark fingerprints under `skins` and the light ones under `light`. `sources` is {changed, hash, recorded, files}, there
 when the record names roots, and all that --sources returns besides fingerprints and written.
 ```
 

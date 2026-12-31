@@ -33,9 +33,9 @@ impl Showcase for WebShowcase {
         capture::capture(&self.at, shown, skin, out)
     }
 
-    fn capture_skins(&self, export: &str, skins: &[String], keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure> {
-        let out = keep.map(Path::to_path_buf).unwrap_or_else(|| std::env::temp_dir().join(format!("wf-design-stale-{}", std::process::id())));
-        let captured = capture::capture_skins(&self.at, export, skins, &out).and_then(|()| skins.iter().map(|skin| sources::captured(&out.join(skin))).collect());
+    fn capture_skins(&self, export: &str, skins: &[String], scheme: &str, keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure> {
+        let out = keep.map_or_else(|| std::env::temp_dir().join(format!("wf-design-stale-{}", std::process::id())), |kept| kept.join(scheme));
+        let captured = capture::capture_skins(&self.at, export, skins, scheme, &out).and_then(|()| skins.iter().map(|skin| sources::captured(&out.join(skin))).collect());
         if keep.is_none() {
             let _ = std::fs::remove_dir_all(&out);
         }

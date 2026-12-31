@@ -129,12 +129,12 @@ pub(crate) fn capture(at: &Sources, shown: &Shown, skin: &str, out: &Path) -> Re
     result
 }
 
-/// Each skin's states captured into `<out>/<skin>` from the export in `dir`, in a session this opens and closes, so a
-/// caller needs no browser of its own.
-pub(crate) fn capture_skins(at: &Sources, dir: &str, skins: &[String], out: &Path) -> Result<(), Failure> {
-    let plan = plan(at)?;
+/// Each skin's states in one appearance captured into `<out>/<skin>` from the export in `dir`, in a session this opens
+/// and closes, so a caller needs no browser of its own.
+pub(crate) fn capture_skins(at: &Sources, dir: &str, skins: &[String], scheme: &str, out: &Path) -> Result<(), Failure> {
+    let plan = Plan { scheme: format!("&scheme={scheme}"), ..plan(at)? };
     let (site, url) = served(dir)?;
-    let result = in_own_session(at.scheme.as_deref().unwrap_or("dark"), |device| {
+    let result = in_own_session(scheme, |device| {
         skins.iter().try_for_each(|skin| match capture_skin(device, &plan, &url, skin, &out.join(skin)) {
             Ok(_) => Ok(()),
             Err(failure) => Err(Failure { error: format!("{skin}: {}", failure.error), ..failure }),

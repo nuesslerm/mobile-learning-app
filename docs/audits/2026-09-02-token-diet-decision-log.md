@@ -6709,3 +6709,10 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - The page comes back as the accessibility tree in the shape the first adapter read, so the reader of the publish dialog and its tests did not change. The flow tests run against a double of the container's browser: 9 pass.
 - The sign-in is a profile in a volume of the container runtime, outside the repository. For the one sign-in the same browser starts with nothing attached to the page and its screen served to a web viewer, over the tailnet when there is one.
 - Decision: keep the container. Not yet measured: a live publish, which waits for the owner's one sign-in.
+
+### 2026-12-31 — the library's record holds a Light fingerprint beside the Dark one (#141, C1)
+
+- Until now `wf design stale` captured the dark appearance only, so a change to a Light colour alone was not reported. It now captures each recorded skin in the dark appearance and then in the light, each in a headless session that shows that appearance, and keeps the Light fingerprints under `light` in the record. The Dark ones stay under `skins`, so the record needed no migration.
+- Measured on the Mac against the web export, 4 skins of 40 states: both appearances take 3 min 1 s in one call (320 captures). Dark alone (`--scheme dark`) is the old cost, about half.
+- Pinning `&scheme=dark` in the link changed no Dark fingerprint: 0 of 160 behind. The 160 Light captures were byte for byte the ones the library file was drawn from, so they were recorded as drawn. After that both appearances read 0 behind in every skin.
+- Decision: keep both appearances as the default of `--export`. CI still runs `--sources` only, which is one hash and no browser.
