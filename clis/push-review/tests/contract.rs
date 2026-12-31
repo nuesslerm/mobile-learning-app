@@ -168,11 +168,14 @@ fn given_a_model_that_does_not_answer_when_asked_then_the_review_says_why_and_a_
     let base = commit(repo, "a.rs", "fn a() {}\n");
     let code = commit(repo, "b.rs", "fn b() {}\n");
     let docs = commit(repo, "README.md", "Hello\n");
-    let backends = backends(repo, &rca_service(|_| json!({ "ok": false, "reason": "every pool is cooling down" })));
+    let backends = backends(repo, &rca_service(|_| {
+        let failed = |model: &str, reason: &str| json!({ "choice": { "model": model }, "verdict": { "ok": false, "reason": reason } });
+        json!({ "ok": false, "attempts": [failed("first", "no answer in time"), failed("second", "no key")] })
+    }));
     // When it is reviewed
     let review = verb::ask(repo, &base, &code, &backends, Duration::from_secs(10)).unwrap();
-    // Then it is not ok and names the reason
-    assert_eq!((&review["ok"], &review["errors"], &review["findings"]), (&json!(false), &json!(["every pool is cooling down"]), &json!([])));
+    // Then it is not ok and names what each model failed with
+    assert_eq!((&review["ok"], &review["errors"], &review["findings"]), (&json!(false), &json!(["first: no answer in time; second: no key"]), &json!([])));
     // And a push of documents is a finished review without a service
     let review = verb::ask(repo, &code, &docs, Path::new("/nowhere"), Duration::from_secs(10)).unwrap();
     assert_eq!((&review["ok"], &review["parts"]), (&json!(true), &json!(0)));

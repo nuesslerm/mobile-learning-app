@@ -6,6 +6,16 @@ use std::time::Duration;
 
 const MINT: Duration = Duration::from_secs(30);
 
+/// What each model of the ladder failed with: the last one alone is often only a missing credential.
+fn why(run: &Value) -> String {
+    let attempts = run["attempts"].as_array().into_iter().flatten();
+    let reasons: Vec<String> = attempts.filter_map(|attempt| Some(format!("{}: {}", attempt["choice"]["model"].as_str()?, attempt["verdict"]["reason"].as_str()?))).collect();
+    if reasons.is_empty() {
+        return run["reason"].as_str().unwrap_or("no model answered").to_string();
+    }
+    reasons.join("; ")
+}
+
 pub struct Judge {
     url: String,
     bearer: String,
@@ -46,7 +56,7 @@ impl Judge {
         let options = model_call::Options { deadline: self.deadline, ..model_call::Options::default() };
         let run = model_call::ask(&self.url, &self.bearer, &params, &options).map_err(|failure| failure.to_string())?;
         if run["ok"] != true {
-            return Err(run["reason"].as_str().or_else(|| run["lastOutput"]["error"]["message"].as_str()).unwrap_or("no model answered").to_string());
+            return Err(why(&run));
         }
         Ok(run["output"]["text"].as_str().unwrap_or_default().to_string())
     }

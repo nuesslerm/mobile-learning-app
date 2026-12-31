@@ -44,7 +44,7 @@ The `review` job has a model read the code pushed since the last finished run an
 - It is advisory. Neither `ci-gate` nor `ci-report` waits for it, and when it fails the run stays green.
 - `plan` starts at the commit of the last finished run, so the pushes a waiting run replaced are read too. Documents, lock files, fixtures and generated code are left out; a push without other code installs nothing and asks nobody.
 - `ask` puts at most six questions of 40 KB to the `judge:text` ladder of an `rca-service` the job starts for itself. A question takes 2 to 4 minutes.
-- The model has tools, in an empty folder. So the step that runs it holds no credential: the pull request token is only in the steps before the service starts and after it stops, and the checkout keeps none.
+- The model has tools, in a folder outside the checkout (inside it `opencode` took minutes to read the partial clone). So the step that runs it holds no credential: the pull request token is only in the steps before the service starts and after it stops, and the checkout keeps none.
 - `post` only creates. Each finding carries a hidden fingerprint of its file, its rule and the code of its line, and one that an earlier review holds is skipped, also when the line moved or the model words it differently.
 - The rules are in `clis/push-review/src/domain/prompt.md`. A change to them is benchmarked first, on a diff with known violations and on a real push.
 

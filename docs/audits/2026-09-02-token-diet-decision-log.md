@@ -6801,6 +6801,7 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Decision: ship on the first rung. The job is outside `ci-gate` and `ci-report`, starts after `setup`, and with 2 to 4 minutes for a question it ends before most runs do (8 to 20 minutes).
 - Decision: the range starts at the last finished run's commit. Runs queue and only the newest waiting push starts, so a range of one push would leave the replaced ones unread. Over the last 25 runs that range held at most 75 KB of code, so six questions of 40 KB are enough.
 - Decision: the model's step holds no credential. An ask through `rca-service` runs with every tool allowed and refuses the read-only agent (`agent` is not supported), so the isolation is an empty folder and an environment without tokens.
+- First hosted run (52993731247): no question was answered. The service's folder was inside the checkout, a partial clone, and `opencode` reads the repository around its folder: no session in 200 s there, under 1 s in an empty folder. Decision: the folder is in `RUNNER_TEMP`.
 - Decision (H2): no TypeScript or shell client of `model-call`. The review is its second reader, in Rust, and `rca-code ask` serves a shell script.
 
 ## 2026-12-31 15:14 UTC · CMLA fixture trigger (#143)
