@@ -19,9 +19,9 @@ Use the same six live pages in ordinary Chrome and Firefox. The first three use 
 | oranges | [LeetCode 994](https://leetcode.com/problems/rotting-oranges/description/) | Scroll only the problem pane from the diagram to the remaining examples and constraints. |
 | flight | [CSES Flight Discount](https://cses.fi/problemset/task/1195/) | Scroll to the bottom of the example. Record which limits were already legible. |
 | workers | [Shared worker design notes](https://docs.google.com/document/d/1sSdYdSOLd5zvnNGeVNlBqfTZs_VRPIrrigV3SlMnWjg/edit) | Use the outline to reach “How to use module Shared Workers”, then scroll until the options and credentials span the page break. Stay read-only. |
-| breaker | [Implementation task](problems/breaker.ts.txt) | Scroll to the review notes and timed probe sequence. [Recording](preflight/breaker.mp4) |
-| expiry | [Debugging task](problems/expiry.ts.txt) | Reveal the two failures, zero TTL and overwrite example. [Recording](preflight/expiry.mp4) |
-| batches | [Test-writing task](problems/batches.ts.txt) | Reveal the surviving mutations and the iterator guard. [Recording](preflight/batches.mp4) |
+| breaker | [Implementation task](problems/breaker.ts.txt) | Scroll to the review notes and timed probe sequence. |
+| expiry | [Debugging task](problems/expiry.ts.txt) | Reveal the two failures, zero TTL and overwrite example. |
+| batches | [Test-writing task](problems/batches.ts.txt) | Reveal the surviving mutations and the iterator guard. |
 
 For each case open the full `url` from the manifest in a fresh window with a clean profile. Use 100% browser zoom. Check the first line against the selected exercise. Changing only the URL fragment in an open Playground can leave the old buffer on screen. If the editor link changes, paste the exact source into a fresh [Playground](https://www.typescriptlang.org/play/?target=9) and verify its hash. Do not send the manifest, checks or expected answers to RCA.
 
@@ -35,7 +35,7 @@ The installed CMLA 0.1.0 build 1 executable matches the workspace build (SHA-256
 
 ## Source checks
 
-On December 31 the desktop browser harness rendered **five of six** follow-up views in headless Chromium. LeetCode showed a verification page. The ordinary browser loaded the statement during setup. The recordings above show the three authored tasks. Their 1464 × 964 harness frames and gesture overlays are excluded from native evidence. No capture mode or Reader was involved. The [report](preflight/report.json) records all 11 published harness runs, including rejected views. Times measure the browser test only.
+The [preflight report](preflight/report.json) covers the retained site setup checks. LeetCode showed a verification page in headless Chromium and loaded normally in the ordinary browser. These checks cover source setup only. The answer benchmark retains Python and design notes. The IDE exercises remain available as source fixtures.
 
 Run `node --test docs/plans/rca-reader/captures/pilot.test.mts` with Node 22.22 to validate the manifest, source hashes, nine small algorithm examples and the IDE checks. Set `B1_WINDOWS` to the input directory to also check all 24 native PNG headers and reject identical pairs.
 

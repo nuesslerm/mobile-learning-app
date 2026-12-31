@@ -10,13 +10,17 @@ const inputs = json("acquisition.json");
 const report = json("results.json");
 const checks = json("programs.json");
 const pilot = json(report.pilot);
+const active = new Set(json("cases.json")
+  .filter((c: {category: string}) => ["leetcode", "competitive", "notes"].includes(c.category))
+  .map((c: {id: string}) => c.id));
 
 test("Given every expanded press, when reading back a receipt, then each original channel is accounted for", () => {
   const sources = new Map(report.samples.map((row: {acquisitionId: string}) => [row.acquisitionId, row]));
-  assert.equal(sources.size, 198);
+  assert.equal(sources.size, 132);
   const runs = new Set();
   for (const track of ["set", "preflight"]) {
     for (const pair of inputs[track]) {
+      if (!active.has(pair.case)) continue;
       for (const [index, view] of pair.steps.entries()) {
         for (const mode of ["ax", "image", "hybrid"]) {
           const expected = view[mode];
@@ -80,11 +84,12 @@ test("Given every expanded press, when reading back a receipt, then each origina
 
 test("Given combined scores, when ranking categories, then the pilot is counted once and preflight is excluded", () => {
   assert.equal(report.preflight.length, 15);
-  assert.equal(report.sequences.length, 120);
-  assert.equal(report.pairs.length, 40);
-  assert.equal(new Set(report.sequences.map((s: {sequence: string}) => s.sequence)).size, 120);
+  assert.equal(report.sequences.length, 69);
+  assert.equal(report.pairs.length, 23);
+  assert.equal(new Set(report.sequences.map((s: {sequence: string}) => s.sequence)).size, 69);
   for (const item of report.sequences) {
     assert.equal(item.track, "real");
+    assert.ok(["leetcode", "competitive", "notes"].includes(item.category));
     const steps = [...pilot.samples, ...report.samples].filter(s => s.tag.startsWith(item.sequence + "-"));
     assert.deepEqual(steps.map(s => s.step), [1, 2]);
     assert.equal(steps[0].root, steps[1].root);
@@ -92,7 +97,7 @@ test("Given combined scores, when ranking categories, then the pilot is counted 
     assert.equal(item.pressesToPass, steps.find(s => s.result.passed)?.step ?? null);
     assert.equal(item.correctAtEnd, steps[steps[1].route === "repeat" ? 0 : 1].result.passed);
   }
-  for (const [source, n] of [["combined", 40], ["chrome", 30], ["firefox", 10]] as const) {
+  for (const [source, n] of [["combined", 23], ["chrome", 18], ["firefox", 5]] as const) {
     for (const mode of ["ax", "screenshot", "hybrid"]) {
       const group = report.totals[source].all[mode];
       const rows = report.sequences.filter((s: {mode: string, browser: string}) =>

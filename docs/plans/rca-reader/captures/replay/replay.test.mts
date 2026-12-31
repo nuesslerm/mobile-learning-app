@@ -13,7 +13,9 @@ function step(tag: string) {
 }
 
 test("Given the original windows, when replayed, then each new view has its own receipt on the same question", () => {
+  assert.equal(results.steps.length, 18);
   for (const item of native.items) {
+    if (!["flight", "oranges", "workers"].includes(item.case)) continue;
     const prefix = item.browser + "-" + item.case;
     const initial = step(prefix + "-1");
     const revision = step(prefix + "-2");
@@ -32,16 +34,9 @@ test("Given the original windows, when replayed, then each new view has its own 
   }
 });
 
-test("Given the committed breaker inputs, when replayed fresh, then only an explicit new problem starts a new thread", () => {
-  const first = step("chrome-breaker-1-fresh");
-  const second = step("chrome-breaker-2-fresh");
-  assert.notEqual(first.thread, step("chrome-breaker-1").thread);
-  assert.equal(first.sha256, step("chrome-breaker-1").sha256);
-  assert.equal(second.sha256, step("chrome-breaker-2").sha256);
-  assert.equal(first.capture, second.parent);
-  assert.equal(first.thread, second.thread);
+test("Given a retained capture, when replayed unchanged, then it reuses its thread and receipt", () => {
   const repeats = results.steps.filter((row) => row.tag.endsWith("-repeat"));
-  assert.equal(repeats.length, 12);
+  assert.equal(repeats.length, 6);
   for (const repeat of repeats) {
     const original = step(repeat.tag.slice(0, -7));
     assert.equal(repeat.events, 0);

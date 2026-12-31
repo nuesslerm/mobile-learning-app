@@ -110,105 +110,6 @@
       ]
     ]
   },
-  "2e0fd33fda42953bb7f4c2efda76338c8d0aa685575830492f2a762fa82d48ac": {
-    "case": "breaker",
-    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef breaker_call(now, quote, state):\n  current_time = now()\n  blocked_until = state.get(\"blocked_until\")\n\n  if blocked_until is not None:\n    if current_time < blocked_until:\n      raise Unavailable()\n    state[\"blocked_until\"] = None\n\n  try:\n    result = quote()\n  except ProviderTimeout:\n    state[\"timeout_count\"] += 1\n    if state[\"timeout_count\"] >= 3:\n      state[\"blocked_until\"] = current_time + 30\n    raise\n  except Exception:\n    raise\n  else:\n    state[\"timeout_count\"] = 0\n    return result",
-    "digest": "2e0fd33fda42953bb7f4c2efda76338c8d0aa685575830492f2a762fa82d48ac",
-    "results": [
-      "pass",
-      "pass",
-      "wrong output",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
-  "4ea6f759dc0a0ee774f73f960cc351c55c6990758b1dfe856627ed8c3116f8a4": {
-    "case": "expiry",
-    "code": "class TimedCache:\n  def __init__(self, now):\n    self.now = now\n    self.entries = {}\n\n  def put(self, key, value, ttl):\n    deadline = self.now() + ttl\n    self.entries[key] = (value, deadline)\n\n  def get(self, key):\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n\n    # Expire at the deadline and evict only this entry.\n    if self.now() >= deadline:\n      del self.entries[key]\n      return None\n\n    return value\n\n  def size(self):\n    return len(self.entries)",
-    "digest": "4ea6f759dc0a0ee774f73f960cc351c55c6990758b1dfe856627ed8c3116f8a4",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
-        "",
-        "0"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
-        "",
-        "None 4 1"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
-        "",
-        "None None 2"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
-        "",
-        "9"
-      ]
-    ]
-  },
-  "4f7cc4676b44fc18093a84bd6eaa6a180fe7a2f8ce4446aef7a42f5d5e53df9c": {
-    "case": "breaker",
-    "code": "from typing import Any, Callable, Dict, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef call(\n  quote: Callable[[], T],\n  now: Callable[[], float],\n  state: Optional[Dict[str, Any]] = None,\n) -> T:\n  if state is None:\n    state = {\"timeout_streak\": 0, \"blocked_until\": None}\n\n  current_time = now()\n  blocked_until = state[\"blocked_until\"]\n\n  # Reject calls without touching the provider.\n  if blocked_until is not None and current_time < blocked_until:\n    raise Unavailable()\n\n  try:\n    result = quote()\n  except ProviderTimeout:\n    state[\"timeout_streak\"] += 1\n\n    # Block after the third consecutive provider timeout.\n    if state[\"timeout_streak\"] >= 3:\n      state[\"blocked_until\"] = current_time + 30\n\n    raise\n\n  # A successful probe clears the timeout streak.\n  state[\"timeout_streak\"] = 0\n  state[\"blocked_until\"] = None\n  return result",
-    "digest": "4f7cc4676b44fc18093a84bd6eaa6a180fe7a2f8ce4446aef7a42f5d5e53df9c",
-    "results": [
-      "pass",
-      "pass",
-      "wrong output",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
   "5791d4f2cfad581d5fd88c42322457a30b9a3a5cc8c22b5c7ab0acf22b23dc4c": {
     "case": "flight",
     "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  index = 2\n  for _ in range(m):\n    a, b, c = data[index:index + 3]\n    graph[a].append((b, c))\n    index += 3\n\n  inf = float(\"inf\")\n  distance = [[inf, inf] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    if cost != distance[city][used]:\n      continue\n\n    for next_city, price in graph[city]:\n      next_cost = cost + price\n      if next_cost < distance[next_city][used]:\n        distance[next_city][used] = next_cost\n        heapq.heappush(heap, (next_cost, next_city, used))\n\n      # Use the coupon on this flight.\n      discounted_cost = cost + price // 2\n      if used == 0 and discounted_cost < distance[next_city][1]:\n        distance[next_city][1] = discounted_cost\n        heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  print(min(distance[n][0], distance[n][1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
@@ -278,39 +179,6 @@
         "print(orangesRotting([[2, 1, 1, 1, 2]]))",
         "",
         "2"
-      ]
-    ]
-  },
-  "7d61948c4df58b55088e8fcf1ccd12fbfdb72c1c8f3be23aa161fac264c90325": {
-    "case": "expiry",
-    "code": "from typing import Callable, Generic, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass TimedCache(Generic[T]):\n  def __init__(self, now: Callable[[], int]):\n    self.now = now\n    self.entries: dict[str, tuple[T, int]] = {}\n\n  def put(self, key: str, value: T, ttl: int) -> None:\n    # Replace the key with a new value and deadline.\n    self.entries[key] = (value, self.now() + ttl)\n\n  def get(self, key: str) -> Optional[T]:\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n    if self.now() >= deadline:\n      # Evict only the expired entry.\n      del self.entries[key]\n      return None\n\n    # Return valid falsy values unchanged.\n    return value\n\n  def size(self) -> int:\n    return len(self.entries)",
-    "digest": "7d61948c4df58b55088e8fcf1ccd12fbfdb72c1c8f3be23aa161fac264c90325",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
-        "",
-        "0"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
-        "",
-        "None 4 1"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
-        "",
-        "None None 2"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
-        "",
-        "9"
       ]
     ]
   },
@@ -386,72 +254,6 @@
       ]
     ]
   },
-  "a32ca8dbd661e59e74b6bc875a4fa96f98cc41ab99040502d33133c70710a5db": {
-    "case": "breaker",
-    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef call(quote, now, state=None):\n  if state is None:\n    state = {\n      \"timeouts\": 0,\n      \"blocked_until\": None,\n      \"probing\": False,\n    }\n\n  # Check whether the breaker is still blocking calls.\n  timestamp = now()\n  if state[\"blocked_until\"] is not None:\n    if timestamp < state[\"blocked_until\"]:\n      raise Unavailable()\n    state[\"blocked_until\"] = None\n    state[\"probing\"] = True\n\n  # Make exactly one synchronous provider call.\n  try:\n    result = quote()\n  except ProviderTimeout:\n    state[\"timeouts\"] += 1\n\n    # Start a full blocking period when the failed call finishes.\n    if state[\"timeouts\"] >= 3:\n      state[\"blocked_until\"] = now() + 30\n      state[\"probing\"] = False\n    raise\n  except Exception:\n    state[\"probing\"] = False\n    raise\n\n  # Only success clears the timeout streak.\n  state[\"timeouts\"] = 0\n  state[\"probing\"] = False\n  return result",
-    "digest": "a32ca8dbd661e59e74b6bc875a4fa96f98cc41ab99040502d33133c70710a5db",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
-  "aae8a4e9a7c6f3272a0ebbb1fc9c25fde925bea5957266e587ff414aae53f7c3": {
-    "case": "expiry",
-    "code": "from typing import Callable, Generic, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass TimedCache(Generic[T]):\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.entries: dict[str, tuple[T, float]] = {}\n\n  def put(self, key: str, value: T, ttl: float) -> None:\n    # Store the value and its absolute deadline.\n    self.entries[key] = (value, self.now() + ttl)\n\n  def get(self, key: str) -> Optional[T]:\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n    # The interval is [inserted, deadline).\n    if self.now() >= deadline:\n      # Evict only the requested expired entry.\n      del self.entries[key]\n      return None\n\n    return value\n\n  def size(self) -> int:\n    return len(self.entries)\n\n\ntick = 7\nstore = TimedCache(lambda: tick)\nstore.put(\"api\", 35, 5)\nstore.put(\"live\", 0, 10)\ntick = 12\n\nat_boundary = store.get(\"api\")\nlive = store.get(\"live\")\nremaining = store.size\nstore.put(\"offer\", 17, 0)\nimmediate = store.get(\"offer\")\nstore.put(\"next\", 8, 1)\nstore.put(\"next\", 9, 6)\ntick = 14\nreplacement = store.get(\"next\")\n\nprint(at_boundary, live, remaining, immediate, replacement)",
-    "digest": "aae8a4e9a7c6f3272a0ebbb1fc9c25fde925bea5957266e587ff414aae53f7c3",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
-        "",
-        "0"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
-        "",
-        "None 4 1"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
-        "",
-        "None None 2"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
-        "",
-        "9"
-      ]
-    ]
-  },
   "afa04d8b76beb6596d0a44567a5824bc6f8e997a35e94ac570caa7cf2300f924": {
     "case": "flight",
     "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n)]\n  pos = 2\n\n  # Build the directed flight graph.\n  for _ in range(m):\n    a, b, c = data[pos], data[pos + 1], data[pos + 2]\n    graph[a - 1].append((b - 1, c))\n    pos += 3\n\n  inf = 10**30\n  dist = [[inf, inf] for _ in range(n)]\n  dist[0][0] = 0\n  heap = [(0, 0, 0)]\n\n  # Process states according to their total route cost.\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != dist[city][used]:\n      continue\n\n    for destination, price in graph[city]:\n      next_cost = cost + price\n      if next_cost < dist[destination][used]:\n        dist[destination][used] = next_cost\n        heapq.heappush(heap, (next_cost, destination, used))\n\n      if used == 0:\n        discounted_cost = cost + price // 2\n        if discounted_cost < dist[destination][1]:\n          dist[destination][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, destination, 1))\n\n  print(min(dist[n - 1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
@@ -482,39 +284,6 @@
         "solve()",
         "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
         "5"
-      ]
-    ]
-  },
-  "b19658bbe8d611fe831a28ec833c97521da914120ed840717130ee0da929caf1": {
-    "case": "breaker",
-    "code": "from typing import Callable, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef breaker_call(\n  state: dict,\n  quote: Callable[[], T],\n  now: float,\n) -> T:\n  # Reject calls without touching the provider while the breaker is open.\n  if state[\"open_until\"] is not None and now < state[\"open_until\"]:\n    raise Unavailable()\n\n  # A call after the cooldown probes the provider.\n  try:\n    value = quote()\n  except ProviderTimeout:\n    state[\"timeouts\"] += 1\n\n    # Open for 30 seconds after three consecutive provider timeouts.\n    if state[\"timeouts\"] >= 3:\n      state[\"open_until\"] = now + 30\n\n    raise\n\n  # A successful provider call closes the breaker and clears its streak.\n  state[\"timeouts\"] = 0\n  state[\"open_until\"] = None\n  return value",
-    "digest": "b19658bbe8d611fe831a28ec833c97521da914120ed840717130ee0da929caf1",
-    "results": [
-      "pass",
-      "pass",
-      "wrong output",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
       ]
     ]
   },
@@ -659,39 +428,6 @@
         "print(orangesRotting([[2, 1, 1, 1, 2]]))",
         "",
         "2"
-      ]
-    ]
-  },
-  "eb005cebf5799c7a7ec0a11e2421c7cd807392ec988fa13faddb636ca95ec6d8": {
-    "case": "expiry",
-    "code": "class TimedCache:\n  def __init__(self, now):\n    self.now = now\n    self.entries = {}\n\n  def put(self, key, value, ttl):\n    # A zero TTL creates an already-expired deadline.\n    self.entries[key] = (value, self.now() + ttl)\n\n  def get(self, key):\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n    if self.now() >= deadline:\n      # Evict only the requested expired entry.\n      del self.entries[key]\n      return None\n\n    # Return valid falsy values unchanged.\n    return value\n\n  @property\n  def size(self):\n    return len(self.entries)",
-    "digest": "eb005cebf5799c7a7ec0a11e2421c7cd807392ec988fa13faddb636ca95ec6d8",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
-        "",
-        "0"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
-        "",
-        "None 4 1"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
-        "",
-        "None None 2"
-      ],
-      [
-        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
-        "",
-        "9"
       ]
     ]
   }

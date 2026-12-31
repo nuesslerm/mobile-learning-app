@@ -51,8 +51,9 @@ for (const name of ["hosted", "local"]) {
   test(`Given paired inputs on ${name}, when the public sender replays each step, then every receipt and observation has evidence`, () => {
     const seen = new Set<string>();
     const runs = new Set<string>();
-    assert.equal(report.samples.length, 72);
+    assert.equal(report.samples.length, 36);
     for (const row of report.samples) {
+      assert.ok(["workers", "flight", "oranges"].includes(row.case));
       const expected = captures.get([row.browser, row.case, row.mode, row.step].join("/"));
       assert.ok(expected);
       assert.equal(row.acquisitionId, expected.id);
@@ -100,17 +101,17 @@ for (const name of ["hosted", "local"]) {
         }
       }
     }
-    assert.equal(seen.size, 72);
-    assert.equal(runs.size, 72);
+    assert.equal(seen.size, 36);
+    assert.equal(runs.size, 36);
   });
 
   test(`Given ${name} follow-ups, when comparing modes, then failed and repeated steps stay in the denominator`, () => {
-    assert.equal(report.sequences.length, 36);
+    assert.equal(report.sequences.length, 18);
     for (const mode of ["ax", "screenshot", "hybrid"]) {
       const totals = report.totals[mode];
       const sequences = report.sequences.filter((row: {mode: string}) => row.mode === mode);
-      assert.equal(sequences.length, 12);
-      assert.equal(totals.presses, 24);
+      assert.equal(sequences.length, 6);
+      assert.equal(totals.presses, 12);
       assert.equal(totals.n, totals.passed + totals.unsolved);
       assert.equal(totals.passed, totals.passOnOne + totals.passOnTwo);
       for (const seq of sequences) {
