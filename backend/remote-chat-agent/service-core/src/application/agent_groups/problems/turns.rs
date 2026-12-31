@@ -19,6 +19,15 @@ impl Problems {
         let start = (self.models.now)();
         if let (Mode::Continue, Some(parent)) = (capture.mode, &capture.parent) {
             capture.validate()?;
+            if let [source] = capture.sources.as_slice() {
+                let text = source.text.trim();
+                if source.kind == "chat"
+                    && !text.contains(['\n', '\r'])
+                    && text.ends_with(['?', '？'])
+                {
+                    return self.capture_at(capture, start);
+                }
+            }
             let desktop = capture.sources[0].desktop.is_some();
             let (prior, previous) = {
                 let mut library = self.lock();

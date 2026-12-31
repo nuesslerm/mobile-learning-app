@@ -1248,3 +1248,37 @@ async fn given_a_deleted_problem_when_a_repeated_press_is_replayed_then_neither_
     assert!(owner.act("problem.source", &query).is_err());
     assert!(owner.submit(copy).await.is_err());
 }
+
+#[tokio::test(start_paused = true)]
+async fn given_a_direct_question_with_a_new_constraint_when_an_older_answer_is_selected_then_the_successor_survives(
+) {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nEVIDENCE"),
+        ..Default::default()
+    });
+    let (owner, _) = chat_engine(&provider);
+    let initial = owner
+        .submit(reading("root", 1, "Station B is closed"))
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let mut second = input("second", Some("root"), Mode::Continue);
+    second.sources[0].text = "What if B reopened?".into();
+    let next = owner.submit(second).await.unwrap();
+    settle(&owner).await;
+    let mut branch = input("branch", Some("root"), Mode::Continue);
+    branch.sources[0].text =
+        "If the fare doubles but B stays closed, what does my ticket cost? ".into();
+    let fork = owner.submit(branch).await.unwrap();
+    settle(&owner).await;
+    assert_eq!(initial["thread"], next["thread"]);
+    assert_ne!(initial["thread"], fork["thread"]);
+    let state = owner.snapshot();
+    let rows = state["answers"].as_array().unwrap();
+    for key in ["second", "branch"] {
+        let reply = rows.iter().find(|r| r["id"] == key).unwrap();
+        assert_eq!(reply["question"], key);
+        assert_eq!(reply["parent"], "root");
+        assert!(reply["previous"].is_null());
+    }
+}
