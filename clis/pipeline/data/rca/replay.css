@@ -312,7 +312,7 @@ article p {
 }
 #chart {
   display: grid;
-  grid-template-columns: clamp(120px, 15vw, 230px) minmax(0, 1fr);
+  grid-template-columns: clamp(170px, 18vw, 265px) minmax(0, 1fr);
   border-block: 1px solid var(--border);
 }
 #rows {
@@ -436,4 +436,43 @@ article p {
   a {
     font-size: 11px;
   }
+}
+
+#mask {
+  color: var(--marker);
+}
+#inspect {
+  margin-top: 12px;
+  color: var(--accent);
+}
+#unavailable {
+  color: var(--muted);
+}
+#context {
+  width: min(94vw, 920px);
+  max-height: 85vh;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 22px 22px;
+}
+#context::backdrop {
+  background: #000a;
+}
+#context .top {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding: 12px 0;
+}
+#context img {
+  max-width: 100%;
+}
+#context pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.5 var(--mono);
+}
+#source {
+  color: var(--accent);
 }

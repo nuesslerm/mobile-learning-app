@@ -125,6 +125,7 @@ impl Generation for Client {
                     .push(part);
             }
         }
+        metrics.request_id = self.record_reader_request(&body);
         let reply = self
             .request(
                 "POST",

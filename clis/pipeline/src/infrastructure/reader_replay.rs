@@ -22,25 +22,47 @@ fn timing(report: &Value, trace: &Value) -> Result<Vec<Value>, String> {
         let start = span["startMs"].as_i64();
         let end = span["endMs"].as_i64();
         if start.is_none() || end.is_none() || end < start || !span["name"].is_string() {
-            return Err("rca.json requires a name and increasing integer startMs and endMs per span".into());
+            return Err(
+                "rca.json requires a name and increasing integer startMs and endMs per span".into(),
+            );
         }
+        let request = span["requestId"].as_str().filter(|id| {
+            id.len() == 36
+                && id.bytes().enumerate().all(|(i, b)| match i {
+                    8 | 13 | 18 | 23 => b == b'-',
+                    _ => b.is_ascii_hexdigit(),
+                })
+        });
         spans.push(
             json!({"name":span["name"],"kind":span["kind"].as_str().unwrap_or("stream"),
-            "startMs":start,"endMs":end,"detail":span["detail"].as_str(),"failed":span["failed"]==true}),
+            "requestId":request,"startMs":start,"endMs":end,"detail":span["detail"].as_str(),"failed":span["failed"]==true}),
         );
     }
-    for entry in report["timing"]["timeline"].as_array().into_iter().flatten() {
+    let mut waits = trace["waits"].as_array().into_iter().flatten();
+    for entry in report["timing"]["timeline"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
         if entry["kind"] != "call" && entry["kind"] != "phase" {
             continue;
         }
-        let (Some(t), Some(ms), Some(name)) = (entry["t0"].as_i64(), entry["ms"].as_i64(), entry["name"].as_str())
-        else {
+        let (Some(t), Some(ms), Some(name)) = (
+            entry["t0"].as_i64(),
+            entry["ms"].as_i64(),
+            entry["name"].as_str(),
+        ) else {
             continue;
         };
         if name == "script" || ms < 0 {
             continue;
         }
-        spans.push(json!({"name":name,"kind":"device","startMs":t,"endMs":t.saturating_add(ms),"failed":entry["outcome"]=="error"}));
+        let wait = if name.starts_with("extended_wait_until") {
+            waits.next().unwrap_or(&Value::Null)
+        } else {
+            &Value::Null
+        };
+        spans.push(json!({"name":wait["name"].as_str().unwrap_or(name),"detail":wait["detail"].as_str(),"kind":"device","startMs":t,"endMs":t.saturating_add(ms),"failed":entry["outcome"]=="error"}));
     }
     Ok(spans)
 }
@@ -89,7 +111,7 @@ pub(super) fn attach(folder: &Path, report: &Value, bundle: &mut Value) -> Resul
         "status":bundle["verdict"], "device":bundle["harness"], "sha":bundle["sha"],
         "video":path,"screen":report["screen"],"report":bundle["report"]["html"], "duration":report["durationS"],
         "offset":trace["videoStartMs"].as_i64().or(origin), "origin":trace["originMs"].as_i64(),
-        "spans":timing(report,&trace)?, "started": report["started"]
+        "masked":trace["masked"]==true, "spans":timing(report,&trace)?, "started": report["started"]
     });
     let mut size = 0;
     for (file, body, kind) in [
@@ -115,10 +137,9 @@ pub(super) fn catalog(root: &Path, index: &Value) -> Result<(), String> {
         .flatten()
         .filter(|r| r["replay"] == "rca.html")
     {
-        let Some(id) = row["runId"]
-            .as_str()
-            .filter(|s| s.starts_with("run-") && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))
-        else {
+        let Some(id) = row["runId"].as_str().filter(|s| {
+            s.starts_with("run-") && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        }) else {
             continue;
         };
         let Some(mut run) = std::fs::read(root.join(id).join("replay.json"))

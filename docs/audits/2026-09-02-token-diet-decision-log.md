@@ -6835,3 +6835,7 @@ One local invocation each of `wf test publish --no-record` on the same iPhone fl
 - Pilot, `reporting-service`: 18 public functions became 12 use cases; its API and its sweeps answer as before (the 9 earlier flow and 5 integration tests pass with only their imports changed), and a new flow test finds all 12 in the trace.
 - Two rules (`application-exports-only-use-cases`, `use-case-runs-through-its-binding`) cover a package from the day it sets `useCases = true`. The whole backend rule scan takes 1 s with them.
 - Kept out: a wrapper per function by hand (forgotten sooner or later) and a span on every public function (hundreds of helpers would hide the use cases).
+
+## December 31 · RCA model and wait inspection
+
+One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 373,306 bytes including the catalog. The previous replay sample took 548.9 ms. These single observations do not establish a speed change. Keep the labels and load private request bodies only on explicit inspection. The local browser verified the request in 1.7 s and the redacted replay in 6.0 s.

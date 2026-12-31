@@ -10,6 +10,16 @@ end
 local function shot(name) device:take_screenshot(env.out.."/"..name..".png") end
 device:open_link(env.url)
 device:extended_wait_until{visible={css="#play:enabled"},timeout=26000}
+tap("#rows button:nth-child(5)")
+assert(device:get_element({css='#detail'}).text:find('settled1'))
+device:scroll_until_visible{element={css="#rows button:nth-child(23)"},direction="DOWN",timeout=5000}
+tap("#rows button:nth-child(23)")
+assert(math.abs(clock()-24.346)<0.001)
+assert(device:get_element({css='#active'}).text:find("L3"))
+assert(device:get_element({css='#detail'}).text:find("Approach 3"))
+device:assert_visible({css="#unavailable"})
+shot("first-text")
+device:scroll_until_visible{element={css="#metrics button:last-child"},direction="UP",timeout=5000}
 tap("#metrics button:last-child")
 device:extended_wait_until{visible={css="#rows button.on"},timeout=6000}
 assert(math.abs(clock()-29.77)<0.02)
