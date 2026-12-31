@@ -68,6 +68,7 @@ export type ProblemFeed = {
   submit: (input: Submission) => Promise<void>;
   select: (id: string) => void;
   retry: (id: string) => void;
+  retryDelivery?: () => void;
 };
 const event = z.discriminatedUnion('type', [
   z.object({ type: z.literal('problem.answer'), seq: z.number(), answer }),

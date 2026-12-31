@@ -1,4 +1,4 @@
-import { PasteField } from './PasteField';
+import { PasteField, type PasteProps } from './PasteField';
 import { Dictation } from './Dictation';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
@@ -14,12 +14,13 @@ export function Item({ label, press, id }: { label: string; press: () => void; i
     </Pressable>
   );
 }
+function PasteAction({ id, label, paste }: PasteProps) {
+  return <Item id={id} label={label} press={() => paste()} />;
+}
+
 type Mode = 'new' | 'fork' | 'continue';
-const wording = {
-  new: { title: 'New problem', paste: 'Paste problem', send: 'Solve problem' },
-  fork: { title: 'New question', paste: 'Paste question', send: 'Ask question' },
-  continue: { title: 'Add context', paste: 'Paste context', send: 'Send context' },
-} as const;
+type Source = 'photos' | 'camera' | 'clipboard';
+const titles = { new: 'New problem', fork: 'New question', continue: 'Follow-up' } as const;
 
 /** The example answer on screen, which follow-ups can be tried on before a device is paired. */
 function demoFor(s: Session, mode: Mode) {
@@ -33,9 +34,7 @@ function hintFor(s: Session, mode: Mode) {
       ? 'Try a follow-up on this code. The original stays in History.'
       : 'Branch from this answer. Keep the original.';
   if (s.answer) return 'Start fresh. This answer stays in History.';
-  return s.paired
-    ? 'Choose screenshots or paste a problem.'
-    : 'Connect to send screenshots or pasted text.';
+  return s.paired ? 'Choose an input for this problem.' : 'Connect to send a problem.';
 }
 
 function OpenJobs({ session: s, close }: { session: Session; close: () => void }) {
@@ -71,9 +70,10 @@ function OpenJobs({ session: s, close }: { session: Session; close: () => void }
 function PairForm({ session: s, close, done }: { session: Session; close: () => void; done: () => void }) {
   const [host, setHost] = useState('');
   const [code, setCode] = useState('');
+  const Paste = s.pasteButton ? PasteField : PasteAction;
   return (
     <View style={styles.pair}>
-      <PasteField
+      <Paste
         id="ReaderAddress"
         label={host || 'Paste RCA address'}
         paste={(value) => {
@@ -82,7 +82,7 @@ function PairForm({ session: s, close, done }: { session: Session; close: () => 
         }}
       />
       {!!host && (
-        <PasteField
+        <Paste
           id="ReaderInvite"
           label={code ? 'Replace pairing code' : 'Paste pairing code'}
           paste={(value) => void s.paste('text', value).then(setCode)}
@@ -112,8 +112,9 @@ function PairedActions({
   chat,
   close,
   start,
-  question,
-  setQuestion,
+  waiting,
+  askForShortcut,
+  capture,
 }: {
   session: Session;
   mode: Mode;
@@ -121,45 +122,34 @@ function PairedActions({
   chat?: (thread?: string) => void;
   close: () => void;
   start: () => void;
-  question: string;
-  setQuestion: (question: string) => void;
+  waiting: boolean;
+  askForShortcut: (yes: boolean) => void;
+  capture: (source: Source) => Promise<void>;
 }) {
   return (
     <>
-      <Item
-        id="ReaderPick"
-        label="Choose screenshots"
-        press={() => {
-          void s.pick(mode, pseudo).then((ok) => {
-            if (ok) start();
-          });
-        }}
-      />
-      {Platform.OS === 'ios' && s.dictate && (
+      <Item id="ReaderScreenshot" label="Screenshot" press={() => askForShortcut(true)} />
+      {Platform.OS === 'ios' && s.dictate && s.record && (
         <Dictation
+          record={s.record}
+          disabled={waiting}
+          notify={(message) => {
+            askForShortcut(false);
+            s.showMessage(message);
+          }}
           submit={(uri) => {
             if (s.dictate?.(uri, mode, pseudo)) start();
           }}
         />
       )}
-      <PasteField
-        id="ReaderPaste"
-        label={wording[mode].paste}
-        paste={(value) => void s.paste('text', value).then(setQuestion)}
-      />
-      {!!question && <PlacedText style={styles.hint}>{question}</PlacedText>}
-      {!!question.trim() && (
-        <Item
-          id="ReaderSend"
-          label={wording[mode].send}
-          press={() => {
-            s.text(question, mode, 'chat', pseudo);
-            start();
-          }}
-        />
-      )}
+      <View style={styles.media}>
+        <Item id="ReaderCamera" label="Camera" press={() => void capture('camera')} />
+        <Item id="ReaderPick" label="Photo library" press={() => void capture('photos')} />
+      </View>
+      <Item id="ReaderPaste" label="Clipboard" press={() => void capture('clipboard')} />
       {mode === 'continue' && chat && !s.demo && s.answer?.code && (
         <Item
+          id="ReaderChat"
           label="Discuss this answer in chat"
           press={() => {
             const thread = s.share();
@@ -193,6 +183,23 @@ function pairLabel(s: Session, mode: Mode) {
   return demoFor(s, mode) ? 'Connect RCA to ask your own' : 'Connect to RCA';
 }
 
+function Header({ title, pairing, back }: { title: string; pairing: boolean; back: () => void }) {
+  return (
+    <View style={styles.header}>
+      <PlacedText style={styles.title}>{title}</PlacedText>
+      <Pressable
+        testID="ReaderCaptureBack"
+        accessibilityRole="button"
+        accessibilityLabel={pairing ? 'Back' : 'Cancel'}
+        onPress={back}
+        style={styles.cancel}
+      >
+        <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
+      </Pressable>
+    </View>
+  );
+}
+
 export function Capture({
   session: s,
   pseudo = false,
@@ -212,7 +219,8 @@ export function Capture({
   chat?: (thread?: string) => void;
   mode: Mode;
 }) {
-  const [question, setQuestion] = useState('');
+  const [shortcut, setShortcut] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [height, setHeight] = useState(s.paired ? 264 : 166);
   const start = () => {
@@ -220,6 +228,18 @@ export function Capture({
     close();
   };
   const native = Platform.OS === 'ios';
+  async function capture(source: Source) {
+    if (waiting) return;
+    setShortcut(false);
+    setWaiting(true);
+    try {
+      if (await s.pick(mode, pseudo, source)) start();
+    } finally {
+      setWaiting(false);
+    }
+  }
+  const reading = waiting ? 'Reading input…' : hintFor(s, mode);
+  const hint = shortcut ? 'Take a screenshot with the desktop shortcut.' : reading;
   const content = (
     <ScrollView
       onContentSizeChange={
@@ -233,23 +253,16 @@ export function Capture({
       style={native ? styles.nativeForm : styles.form}
       contentContainerStyle={styles.content}
     >
-      <View style={styles.header}>
-        <PlacedText style={styles.title}>{pairing ? 'Connect to RCA' : wording[mode].title}</PlacedText>
-        <Pressable
-          testID="ReaderCaptureBack"
-          accessibilityRole="button"
-          accessibilityLabel={pairing ? 'Back' : 'Cancel'}
-          onPress={() => {
-            if (!pairing) return close();
-            s.dismissMessage();
-            setPairing(false);
-          }}
-          style={styles.cancel}
-        >
-          <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
-        </Pressable>
-      </View>
-      {!pairing && <PlacedText style={styles.hint}>{hintFor(s, mode)}</PlacedText>}
+      <Header
+        title={pairing ? 'Connect to RCA' : titles[mode]}
+        pairing={pairing}
+        back={() => {
+          if (!pairing) return close();
+          s.dismissMessage();
+          setPairing(false);
+        }}
+      />
+      {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
       {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
       {mode === 'continue' && <OpenJobs session={s} close={close} />}
       {pairing ? (
@@ -264,8 +277,9 @@ export function Capture({
               chat={chat}
               close={close}
               start={start}
-              question={question}
-              setQuestion={setQuestion}
+              waiting={waiting}
+              askForShortcut={setShortcut}
+              capture={capture}
             />
           )}
           <DemoActions session={s} mode={mode} close={close} />
@@ -353,7 +367,7 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
   const sources = previous?.sources ?? session.answer?.sources ?? [];
-  const labels = { image: 'Screenshot', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
+  const labels = { image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
   return (
     <ScrollView testID="ReaderSourceList" style={styles.pane} contentContainerStyle={styles.sources}>
       <View style={styles.sourceHeader}>
@@ -431,6 +445,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   nativeForm: { flexGrow: 0, flexShrink: 1 },
+  media: { flexDirection: 'row', gap: 14 },
   pair: { gap: 4 },
   header: {
     flexDirection: 'row',

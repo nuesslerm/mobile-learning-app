@@ -136,7 +136,7 @@ impl Problems {
         json!({"seq":library.seq,"selected":library.selected,"answers":library.answers})
     }
 
-    fn request(self: &Arc<Self>, call: &Call<'_>) -> Result<Value, String> {
+    async fn request(self: &Arc<Self>, call: &Call<'_>) -> Result<Value, String> {
         let action = call.method.name();
         let p = call.params;
         if action == "problem.destination" {
@@ -190,7 +190,7 @@ impl Problems {
             if action == "problem.fork" {
                 capture.mode = Mode::Fork;
             }
-            return self.capture(capture);
+            return self.submit(capture).await;
         }
         self.act(action, p)
     }
@@ -344,7 +344,7 @@ impl Group for ProblemGroup {
         METHODS
     }
     async fn handle(&self, call: Call<'_>) -> Response {
-        let r = self.0.request(&call);
+        let r = self.0.request(&call).await;
         response(call.id, r)
     }
 }

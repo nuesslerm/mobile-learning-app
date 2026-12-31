@@ -1,0 +1,23 @@
+Usage: wf fixtures <action> [--json]
+
+Set WF_FIXTURES_DIR to a private directory on the host. Select a client with
+WF_FIXTURES_SESSION (default "default"). Each result is one JSON object.
+
+  serve                         Run a temporary loopback service
+  create [ttlSeconds]           Start a session (default 3600, maximum 86400)
+  launch                        Write a private launch file with a single-use code
+  speech <text> [voice]         Generate cached M4A speech locally
+  image <text>                  Render a PNG from text
+  video <text>                  Render a two-second MP4
+  upload <source> <file>...     Replace pending input (ordered files for photos)
+  queue <source> <file>...      Append one occurrence per file
+  clipboard <text>              Replace the pending clipboard input
+  error <source> <failure>      Supply denied, cancelled, unavailable, empty or corrupt
+  wait <id> <event> <ms>        Await consumed, finished, cancelled or failed
+  report                        Show pending inputs and event history
+  lua <file>                    Run the fixtures API without a device and report
+  end                           Return the final report and erase the session
+  shutdown                      Stop the service and expire all sessions
+
+Sources are microphone, camera, video, photos, clipboard and screenshot.
+See docs/reference/wf-cli.md for the Lua and HTTP contracts.

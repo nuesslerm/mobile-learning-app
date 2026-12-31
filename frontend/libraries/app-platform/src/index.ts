@@ -6,3 +6,4 @@ export { configureScreenTrace, profiledRoute, subscribeRenderCommits, type Rende
 export { FailureNotice } from './adapters/failureNotice';
 export { ContextBoundary } from './adapters/contextBoundary';
 export { readerDiscussion } from './adapters/readerDiscussion';
+export { InputError, type DeviceInputs, type DeviceFile, type DeviceRecording } from './adapters/deviceInputs';

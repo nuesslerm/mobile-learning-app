@@ -54,9 +54,9 @@ class Socket {
   }
 }
 
-function open() {
+function open(progress = vi.fn()) {
   vi.stubGlobal('WebSocket', Socket);
-  return openProblems({ url: 'https://reader.test', token: 'test', scope: 'device' }, vi.fn(), vi.fn());
+  return openProblems({ url: 'https://reader.test', token: 'test', scope: 'device' }, vi.fn(), vi.fn(), progress);
 }
 
 async function connect(index: number) {
@@ -73,6 +73,33 @@ afterEach(() => {
   vi.clearAllMocks();
   disk.values.clear();
   Socket.opened = [];
+});
+
+it('Given an interrupted audio upload, when retrying, then the saved recording and original destination survive until transcription', async () => {
+  const progress = vi.fn();
+  const feed = open(progress);
+  const socket = await connect(0);
+  await feed.submit({
+    id: 'spoken',
+    parent: 'q1',
+    mode: 'fork',
+    sources: [{ id: 'voice', kind: 'speech', at: 1, uri: 'cache/voice.m4a', text: 'Voice question' }],
+  });
+  const upload = socket.requests[1];
+  expect(upload).toMatchObject({ method: 'speech.transcribe', params: { audio: 'AQID', format: 'm4a' } });
+  socket.onmessage?.({ data: JSON.stringify({ id: upload.id, error: { message: 'Interrupted' } }) });
+  expect(progress).toHaveBeenLastCalledWith('retry');
+  expect(disk.remove).not.toHaveBeenCalled();
+  feed.retryDelivery?.();
+  await vi.waitFor(() => expect(socket.requests[2]).toMatchObject({ method: upload.method, params: upload.params }));
+  socket.reply(2, { text: 'Why BFS?' });
+  await vi.waitFor(() => expect(socket.requests[3]).toMatchObject({
+    method: 'problem.capture',
+    params: { id: 'spoken', parent: 'q1', mode: 'fork', sources: [{ id: 'voice', text: 'Why BFS?' }] },
+  }));
+  socket.reply(3, { id: 'spoken' });
+  expect(disk.remove).toHaveBeenCalledOnce();
+  feed.close();
 });
 
 it.each(['online', 'reopened'])(

@@ -1,3 +1,5 @@
+import type { Delivery } from '../domain/ports';
+import { InputError } from '@lib/app-platform';
 import {
   project,
   readingKey,
@@ -77,6 +79,9 @@ export function useJournal({
   saved,
   save,
   photos,
+  pasteSource,
+  record,
+  pasteButton,
   clipboard,
 }: ReaderPorts) {
   const [book, setBook] = useState(empty);
@@ -85,6 +90,7 @@ export function useJournal({
   const feed = useRef<ProblemFeed | undefined>(undefined);
   const remote = useRef<Snapshot | undefined>(undefined);
   const [paired, setPaired] = useState(false);
+  const [delivery, setDelivery] = useState<Delivery>();
   const [message, setMessage] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [failed, setFailed] = useState<Job[]>([]);
@@ -94,6 +100,7 @@ export function useJournal({
   const cursor = path?.cursor;
   const view = cursor ? readingVersion(book, cursor) : undefined;
   const answer = view?.answer;
+  const selected = answer && remote.current && destination(remote.current, answer, cursor?.option);
   const currentProblem = remote.current?.answers.find((a) => a.id === answer?.revision)?.problem;
   const relevant = (job: Job) => !job.problem || job.problem === currentProblem;
   function change(next: Journal) {
@@ -162,7 +169,8 @@ export function useJournal({
         setJobs(tasks.filter((j) => j.status === 'working'));
         setFailed(tasks.filter((j) => j.status !== 'working'));
       },
-      setMessage
+      setMessage,
+      setDelivery
     );
   }
   useLifetime(() => {
@@ -338,21 +346,20 @@ export function useJournal({
   }
   function sendCapture(to: ProblemFeed, { id, order, prior, fresh, mode, pseudo }: Capture) {
     const example = prior?.sources[0]?.kind === 'example' ? prior : undefined;
-    const target = prior && remote.current && destination(remote.current, prior, cursor?.option);
-    const revise = mode === 'continue' && fresh.every((s) => s.kind === 'image');
     const context: Evidence[] = example
       ? [{ id: 'example-' + order, kind: 'chat', at: order - 1, text: contextText(example) }]
       : [];
     void to
       .submit({
         id,
-        parent: example ? undefined : (target?.id ?? prior?.revision),
+        parent: example ? undefined : ((prior && selected)?.id ?? prior?.revision),
         pseudo,
-        mode: !prior || example ? 'new' : revise ? 'revise' : mode,
+        mode: !prior || example ? 'new' : mode,
         sources: [...context, ...fresh],
       })
       .catch((error) => {
         Logger.withError(error).warn('reader.capture_failed');
+        setDelivery(undefined);
         setMessage('Could not save this capture.');
       });
   }
@@ -424,25 +431,27 @@ export function useJournal({
       const value = (await clipboard(kind, pasted)).trim();
       if (value) return value;
       setMessage('Copy some text first.');
-    } catch {
+    } catch (error) {
       Logger.warn('reader.paste_failed');
       setMessage(
-        kind === 'address'
+        error instanceof InputError ? error.message : kind === 'address'
           ? 'Use an HTTPS address or a local RCA server.'
           : 'Could not paste. Check clipboard access.'
       );
     }
     return '';
   }
-  async function pick(mode: 'new' | 'fork' | 'continue', pseudo = false) {
+  async function pick(mode: 'new' | 'fork' | 'continue', pseudo = false, source: 'photos' | 'camera' | 'clipboard' = 'photos') {
     const auth = connection.current;
-    if (!auth) return;
+    if (!auth) return false;
+    setMessage('');
     try {
-      const inputs = await photos(auth.scope);
-      return connection.current === auth && submit(inputs, mode, pseudo);
-    } catch {
-      Logger.warn('reader.photos_failed');
-      setMessage('Unable to read photos.');
+      const inputs = source === 'clipboard' ? await pasteSource?.(auth.scope) : await photos(auth.scope, source);
+      if (!inputs?.length || connection.current !== auth) return false;
+      return submit(inputs, mode, pseudo);
+    } catch (error) {
+      Logger.warn('reader.capture_input_failed');
+      setMessage(error instanceof InputError ? error.message : 'Unable to read this input. Try again.');
       return false;
     }
   }
@@ -493,6 +502,8 @@ export function useJournal({
     text,
     paste,
     pick,
+    record,
+    pasteButton,
     dictate: feed.current
       ? (uri: string, mode: 'new' | 'fork' | 'continue', pseudo: boolean) => {
           const at = serial();
@@ -513,6 +524,12 @@ export function useJournal({
       : undefined,
     share,
     message,
+    delivery,
+    retryDelivery() {
+      setMessage('');
+      feed.current?.retryDelivery?.();
+    },
+    showMessage: setMessage,
     dismissMessage: () => setMessage(''),
     failed: failed.filter(relevant),
     jobs: jobs.filter(relevant),

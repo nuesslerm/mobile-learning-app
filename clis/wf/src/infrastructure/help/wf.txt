@@ -26,6 +26,7 @@ Commands:
   fuzzer probe                Inspect a fixture through a platform harness
   ci                          What a CI run says about itself: `ci comment`
                               posts what failed on the pushed commit
+  fixtures                    Prepare device inputs and manage test sessions
   ios                         Drive an explicitly selected iOS simulator and run Lua tests
   android                     The Android harness, the SDK emulator:
                               Maestro's device verbs, start-device, lease,

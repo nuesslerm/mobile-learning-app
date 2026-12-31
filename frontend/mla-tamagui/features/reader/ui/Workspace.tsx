@@ -12,6 +12,7 @@ import { History } from './History';
 import { Rail } from './Rail';
 import { Settings } from './Settings';
 import { Spread } from './Spread';
+import { Sending, StatusButton } from './Status';
 import { useWorkspace, type Answer, type Session, type SettingsPanel, type WorkspaceState } from './useWorkspace';
 
 type RailGroup = RailProps['groups'][number];
@@ -115,19 +116,17 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
 
 function Status({ w }: { w: WorkspaceState }) {
   const { session, answer } = w;
+  if (session.delivery || session.message) return <Sending session={session} />;
   const failed = !!session.failed.length;
   if (!session.showUpdate && !failed && !session.jobs.length) return null;
   const working = answer.code ? 'Working…' : 'Reading…';
   const label = failed ? 'Could not finish · Retry' : working;
   return (
-    <Pressable
-      testID="ReaderStatus"
-      onPress={session.showUpdate ?? (() => (failed ? w.setPanel('retry') : w.openCapture()))}
-      accessibilityRole="button"
-      style={styles.status}
-    >
-      <PlacedText style={styles.example}>{session.showUpdate ? 'View update' : label}</PlacedText>
-    </Pressable>
+    <StatusButton
+      id="ReaderStatus"
+      label={session.showUpdate ? 'View update' : label}
+      press={session.showUpdate ?? (() => (failed ? w.setPanel('retry') : w.openCapture()))}
+    />
   );
 }
 
@@ -285,25 +284,27 @@ function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }
   );
 }
 
+const additions = [
+  { mode: 'new', mark: '+', title: 'New problem', hint: 'Start without the previous code or screenshots' },
+  { mode: 'fork', mark: '?', title: 'New question', hint: 'Branch from the selected answer' },
+  { mode: 'continue', mark: '↳', title: 'Follow-up', hint: 'Continue from this answer' },
+] as const;
+
 function AddMenu({ w }: { w: WorkspaceState }) {
   return (
-    <GlassMenu height={104} bottom={w.screen.bottom + 52} right={w.screen.right} close={w.close}>
+    <GlassMenu height={154} bottom={w.screen.bottom + 52} right={w.screen.right} close={w.close}>
       <View style={styles.add}>
-        {(['new', 'fork'] as const).map((next, i) => (
+        {additions.map(({ mode, mark, title, hint }, i) => (
           <Pressable
-            key={next}
-            testID={'ReaderMode-' + next}
+            key={mode}
+            testID={'ReaderMode-' + mode}
             accessibilityRole="button"
-            accessibilityHint={
-              i ? 'Branch from the selected answer' : 'Start without the previous code or screenshots'
-            }
-            onPress={() => w.openCapture(next)}
+            accessibilityHint={hint}
+            onPress={() => w.openCapture(mode)}
             style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
           >
-            <PlacedText style={styles.mark}>{i ? '?' : '+'}</PlacedText>
-            <PlacedText style={[styles.choiceTitle, !!i && styles.separator]}>
-              {i ? 'New question' : 'New problem'}
-            </PlacedText>
+            <PlacedText style={styles.mark}>{mark}</PlacedText>
+            <PlacedText style={[styles.choiceTitle, !!i && styles.separator]}>{title}</PlacedText>
           </Pressable>
         ))}
       </View>
@@ -388,16 +389,6 @@ export function Workspace({
 }
 
 const styles = StyleSheet.create({
-  status: {
-    position: 'absolute',
-    bottom: 22,
-    left: 52,
-    backgroundColor: '#243245',
-    minHeight: 44,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-  },
   workspace: { flex: 1, flexDirection: 'row' },
   screen: { flex: 1, flexDirection: 'row', backgroundColor: '#11151f' },
   pane: {
@@ -420,12 +411,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   answer: { color: '#f1f5fc', fontSize: 15, lineHeight: 20 },
-  example: {
-    color: '#ffd390',
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '500',
-  },
   takeaway: { color: '#eef3fa', fontSize: 15, fontWeight: '600' },
   walkthrough: { gap: 8 },
   nearActions: { paddingRight: 48 },

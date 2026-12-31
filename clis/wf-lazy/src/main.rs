@@ -8,6 +8,7 @@ use std::process::{exit, Command, Stdio};
 pub const TABLE: &[(&str, &str, &str)] = &[
     ("rca", "rca", "rca"),
     ("knowledge", "knowledge", "knowledge"),
+    ("fixtures", "wf-fixtures", "wf-fixtures"),
     ("lib", "wf-lib", "wf-lib"),
     ("bench", "wf-bench", "wf-bench"),
     ("cache", "wf-bucket", "wf-bucket"),

@@ -197,7 +197,7 @@ impl Run<'_> {
                 } else {
                     dev.open_link(link)?;
                 }
-                Ok(json!({ "link": link }))
+                Ok(json!({ "link": if link.contains("wfInput=") { "[private launch]" } else { link } }))
             }
             "tap_on" => {
                 let sel = self.sel("sel")?;

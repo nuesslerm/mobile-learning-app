@@ -10,8 +10,12 @@ Expose the library through its own CLI and Lua namespace. A temporary service ac
 
 ## Consequences
 
-Use the same Lua scenario and fixtures across platforms. Deliver the iOS simulator and browser first. Defer the Android emulator and retirement of its recorder workaround until that adapter is ready. A production build must exclude the fixture code. Check the built bundles with the device lab flag both enabled and absent.
+The runner supplies the test build with a service address and a temporary, single-use code at launch. The app redeems the code automatically for access to that run's inputs. The code grants no RCA access. Verify that a second redemption fails and keep credentials out of recordings and reports.
+
+Use the same Lua scenario and fixtures across platforms. Verify the complete reader journey on the iOS simulator before starting browser work. Android emulator work is optional after both pass. Keep the existing Android recorder workaround until its replacement is verified. A production build must exclude the fixture code. Check the built bundles with the device lab flag both enabled and absent.
 
 Preserve start, stop, cancellation, elapsed time and recorder state when supplying prerecorded media. Support accelerated playback for tests that do not measure real time.
+
+Consume one fixture when a capture starts. Cancellation leaves it consumed. An upload retry reuses the saved media. Tests wait for observable events such as consumption or playback completion, with a diagnostic on timeout. Record timestamps and unused inputs. A fixed delay cannot establish that an operation finished.
 
 Tests can cover real storage, upload, transcription, image interpretation and routing with reproducible inputs. Microphone and camera quality, operating system permissions and physical device latency require separate hardware checks.

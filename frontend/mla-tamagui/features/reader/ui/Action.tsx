@@ -34,7 +34,7 @@ export type RailProps = {
   options: Options;
   counts: string[];
   change: (next: Options) => void;
-  capture: (next: 'new' | 'fork') => void;
+  capture: (next: 'new' | 'fork' | 'continue') => void;
 };
 
 export function actionLabel({ badge, label }: Control) {

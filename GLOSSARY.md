@@ -74,9 +74,9 @@ The **problem**, conversation path, selected **explanation entry** and **solutio
 
 The shared **capture context** that receives a new screenshot when the learner has not chosen another destination for it.
 
-**Next desktop screenshot**
+**Desktop screenshot**
 
-The single capture a learner directs from the reader by choosing Screenshot. It carries the chosen **capture action** and **capture context** when the learner uses the desktop shortcut.
+A capture sent by the desktop shortcut to the **active capture context** or a destination selected on the desktop. The reader's Screenshot menu item explains the shortcut and leaves its destination unchanged.
 
 ### Solutions and explanations
 
@@ -225,6 +225,10 @@ A prepared sample of what a device supplies during a test. For example, a record
 **Fixture queue**
 
 The ordered inputs for one source in a **device lab session**. A selection of several photos counts as one input.
+
+**Consumed fixture**
+
+A **device input fixture** taken from the **fixture queue** when the app starts a capture. Cancelling leaves it consumed. Retrying delivery reuses the captured data.
 
 ### Continuous integration
 

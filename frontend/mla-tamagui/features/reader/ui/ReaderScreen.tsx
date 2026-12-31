@@ -6,6 +6,7 @@ import type { ReaderPorts } from '../domain/ports';
 import { useJournal } from '../state/useJournal';
 import { Capture } from './Capture';
 import { Glass } from './GlassMenu';
+import { Sending } from './Status';
 import { useScreen } from './useScreen';
 import { Workspace } from './Workspace';
 
@@ -16,6 +17,7 @@ export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
   if (session.answer) return <Workspace session={session} answer={session.answer} chat={ports.chat} />;
   return (
     <View style={styles.screen} testID="LandscapeReader">
+      {!capture && <Sending session={session} />}
       {capture ? (
         <Capture
           right={right}

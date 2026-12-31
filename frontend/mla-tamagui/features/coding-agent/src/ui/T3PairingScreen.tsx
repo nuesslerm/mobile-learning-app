@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function T3PairingScreen({ onBack, onPair }: Props) {
-  const { pairingCamera } = useCodingAgentPorts();
+  const { pairingCamera, pastePairingLink } = useCodingAgentPorts();
   const { permission, request } = usePairingCamera(pairingCamera);
 
   const [pasteVisible, setPasteVisible] = useState(false);
@@ -110,6 +110,14 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
         }}
         onPaste={() => {
           setStatus('scanning');
+          if (pastePairingLink) {
+            void pastePairingLink().then((text) => submit(text, 'paste')).catch((cause) => {
+              setError(cause instanceof Error ? cause.message : 'Could not paste the pairing link.');
+              setRetryWithPaste(true);
+              setStatus('error');
+            });
+            return;
+          }
           setPasteVisible(true);
         }}
         onCancel={() => setPasteVisible(false)}
