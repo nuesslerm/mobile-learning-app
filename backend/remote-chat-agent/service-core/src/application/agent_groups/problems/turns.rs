@@ -10,6 +10,11 @@ use tokio::time::Instant;
 fn receipt(answer: &Answer) -> Value {
     json!({"thread":answer.thread,"turn":turn(answer),"id":answer.id,"problem":answer.problem})
 }
+
+fn needs_retry(answer: &Answer) -> bool {
+    matches!(answer.status.as_str(), "failed" | "interrupted")
+}
+
 pub(super) fn turn(answer: &Answer) -> String {
     format!("{}-{}", answer.id, answer.generation)
 }
@@ -53,6 +58,11 @@ impl Problems {
                     .as_ref()
                     .is_some_and(|p| reconciliation::same_view(p, &capture.sources[0]))
                 {
+                    if needs_retry(&prior) {
+                        drop(library);
+                        capture.mode = Mode::Revise;
+                        return self.capture_at(capture, start);
+                    }
                     self.record_repeat(&mut library, &prior, capture.sources.remove(0))?;
                     return Ok(receipt(&prior));
                 }
@@ -110,6 +120,9 @@ impl Problems {
                 .await?;
             match heading(&result, "Answer").as_deref() {
                 Some("EVIDENCE") => capture.mode = Mode::Revise,
+                Some("REPEAT") if previous.is_some() && needs_retry(&prior) => {
+                    capture.mode = Mode::Revise;
+                }
                 Some("REPEAT") if previous.is_some() => {
                     let mut library = self.lock();
                     if let Some(answer) = library.accepted(&capture.id) {
@@ -316,16 +329,23 @@ impl Problems {
             .parent
             .as_ref()
             .and_then(|id| library.answers.iter().find(|a| a.id == *id));
-        let mut prompt = instructions(entry.level, schedule.pseudo, prior.is_some());
-        if entry.sources.iter().any(|s| s.desktop.is_some()) {
+        let desktop = entry.sources.iter().any(|s| s.desktop.is_some());
+        let revision = desktop && entry.previous.is_some();
+        let mut prompt = instructions(entry.level, schedule.pseudo, prior.is_some() && !revision);
+        if desktop {
             prompt.push_str("\nDesktop observations are in press order. A later correction supersedes the earlier value, including a one-character operator change. Scrolling alone is not deletion. Each desktop capture is one observation. Combine its accessibility content and any matching image. Use images for diagrams and visible state, and consistent text for exact characters and additional constraints. Offscreen facts can complement the visible view. If evidence conflicts, explain the assumption that affects the answer. Do not invent missing facts.");
         }
         if entry.base.is_some() {
             prompt.push_str("\nIf this optimization would repeat a simpler solution or does not help, reply only NO_DISTINCT_APPROACH. Never invent work. For a third approach require a further improvement beyond the standard one.");
         }
-        if let Some(previous) = prior {
-            prompt.push_str("\nPreviously selected answer:\n");
-            prompt.push_str(&previous.text);
+        if let Some(previous) = prior.filter(|a| !needs_retry(a)) {
+            if revision {
+                prompt.push_str("\nRecheck the task against all captures. Keep the prior solution only if it still meets the requirements. Return the complete updated answer.\nPrior solution:\n");
+                prompt.push_str(parts::python(&previous.text).unwrap_or(&previous.text));
+            } else {
+                prompt.push_str("\nPreviously selected answer:\n");
+                prompt.push_str(&previous.text);
+            }
         }
         let question = entry
             .sources
