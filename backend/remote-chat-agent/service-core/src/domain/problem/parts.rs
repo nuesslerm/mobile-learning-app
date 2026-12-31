@@ -190,13 +190,30 @@ fn relationships(text: &str) -> Vec<String> {
         .iter()
         .filter_map(|s| s.as_class_def_stmt())
         .collect();
+    let stubs_only = module.syntax().body.iter()
+        .chain(classes.iter().flat_map(|class| &class.body))
+        .filter_map(|s| s.as_function_def_stmt())
+        .all(|function| {
+            matches!(function.body.as_slice(), [statement]
+                if statement.as_expr_stmt().is_some_and(|s| s.value.as_ellipsis_literal_expr().is_some()))
+        });
+    if !stubs_only {
+        return Vec::new();
+    }
     let mut links = Vec::new();
     for owner in &classes {
         for field in owner.body.iter().filter_map(|s| s.as_ann_assign_stmt()) {
-            let ty = &field.annotation;
+            let mut ty = field.annotation.as_ref();
+            if let Some(union) = ty.as_bin_op_expr().filter(|op| op.op.as_str() == "|") {
+                if union.left.is_none_literal_expr() {
+                    ty = &union.right;
+                } else if union.right.is_none_literal_expr() {
+                    ty = &union.left;
+                }
+            }
             let target = ty
                 .as_subscript_expr()
-                .map_or(ty.as_ref(), |list| list.slice.as_ref());
+                .map_or(ty, |list| list.slice.as_ref());
             let Some(name) = target.as_name_expr().map(|n| n.id.as_str()) else {
                 continue;
             };
@@ -209,6 +226,20 @@ fn relationships(text: &str) -> Vec<String> {
         }
     }
     links
+}
+
+pub fn design_summary(text: &str, previous: &str) -> Option<String> {
+    let (bullets, details) = body(text, "Answer")?.trim().split_once("\n\n")?;
+    let cue = body(previous, "Question")?.trim().split("\n\n").next()?;
+    if details.trim().is_empty()
+        || cue.lines().count() != 2
+        || !cue.lines().all(|l| l.starts_with("- "))
+    {
+        return None;
+    }
+    Some(format!(
+        "## Question\n{cue}\n\n{details}\n\n## Answer\n{bullets}"
+    ))
 }
 
 pub fn design_example(text: &str) -> Option<String> {
@@ -347,6 +378,38 @@ mod tests {
                 ["Example"]
             );
         }
+        let stub = design.replace(
+            "shifts: list[Shift]",
+            "shifts: list[Shift]\n  def assign(self, shift: Shift) -> None: ...",
+        );
+        assert!(problems(&stub, true).is_empty());
+        let invented = stub.replace(
+            "None: ...",
+            "None:\n    if not shift.owner:\n      raise ValueError()",
+        );
+        assert_eq!(problems(&invented, true), ["Code"]);
+        for ty in [
+            "Shift | None",
+            "None | Shift",
+            "list[Shift] | None",
+            "Optional[Shift]",
+        ] {
+            assert!(problems(&design.replace("list[Shift]", ty), true).is_empty());
+        }
+        let revision = design
+            .replace("## Question\nSchedule shifts\n", "")
+            .replace("## Code", "\nAssign one owner per shift.\n## Code");
+        let patch = super::design_summary(
+            &revision,
+            "## Question\n- Schedule shifts\n- One owner\n\nOld notes",
+        )
+        .unwrap();
+        let fixed = replace(&revision, &patch, &["Question", "Answer"]);
+        assert!(problems(&fixed, true).is_empty());
+        assert_eq!(
+            super::heading(&fixed, "Question").unwrap(),
+            "- Schedule shifts\n- One owner\n\nAssign one owner per shift."
+        );
         let backwards = design.replace("Roster --> Shift", "Shift --> Roster");
         let patch = super::design_example(&backwards).unwrap();
         assert!(problems(&replace(&backwards, &patch, &["Example"]), true).is_empty());
