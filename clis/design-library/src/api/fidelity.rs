@@ -107,6 +107,46 @@ mod tests {
     }
 
     #[test]
+    fn given_states_too_tall_for_one_picture_in_narrow_rows_when_the_sheet_script_runs_then_the_rows_are_wider_or_it_says_none_fits() {
+        // Given three states drawn 500 points wide, captured at three device pixels a point: 6,000 points tall, then 11,000
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-sheet-tall-{}", std::process::id()));
+        let at = |path: &Path| path.to_str().unwrap().to_string();
+        let double = harness_browser::driver::page_script(crate::testing::CANVAS).unwrap();
+        let run = |name: &str, tall: u32| {
+            let (layers, out) = (dir.join(name).join("layers"), dir.join(name).join("out"));
+            std::fs::create_dir_all(&layers).unwrap();
+            let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": { "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 500, "height": tall } });
+            for state in ["a", "b", "c"] {
+                std::fs::write(layers.join(format!("list.{state}.json")), capture.to_string()).unwrap();
+            }
+            let drawing = args(&["--layers", &at(&layers), "--skin", "orca", "--out", &at(&out)]);
+            crate::api::library::script(&parse_spec(&drawing, &crate::api::library::SPEC).unwrap(), &crate::di::Wired).map_err(|f| f.error).unwrap();
+            let draw = std::fs::read_to_string(out.join("orca-01.js")).unwrap();
+            let script = out.join("sheet.js");
+            sheet(&parse_spec(&args(&["--layers", &at(&layers), "--skin", "orca", "--out", &at(&script)]), &SHEET_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+            let lay = std::fs::read_to_string(&script).unwrap();
+            let program = dir.join(format!("{name}.mjs"));
+            std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\nawait (async () => {{ {draw} }})();\nconsole.log(JSON.stringify(await (async () => {{ {lay} }})()));")).unwrap();
+            wf_kit::proc::capture(&std::env::var("WF_NODE").unwrap_or_else(|_| "node".into()), &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)))
+        };
+
+        // When the sheet script runs on each
+        let (fitted, refused) = (run("fits", 6000), run("never", 11000));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the first stand in one row: two rows of the usual width would be 36,016 pixels tall, more than Figma renders
+        assert_eq!((fitted.code, fitted.timed_out), (0, false), "{}", fitted.stderr);
+        let laid: Value = serde_json::from_str(&fitted.stdout).unwrap();
+        assert_eq!(laid["boxes"], json!({ "list.a": [0, 0, 1500, 18000], "list.b": [1516, 0, 1500, 18000], "list.c": [3032, 0, 1500, 18000] }));
+        assert_eq!((&laid["width"], &laid["height"]), (&json!(4532), &json!(18000)));
+
+        // And the second, one state of which is already 33,000 pixels tall, fail and say that no sheet holds them
+        assert_ne!(refused.code, 0);
+        assert!(refused.stderr.contains("the 3 states fit no sheet of 32768 pixels a side"), "{}", refused.stderr);
+    }
+
+    #[test]
     fn given_a_library_drawn_from_both_appearances_when_the_light_sheet_runs_then_the_sheet_stands_in_the_light_mode() {
         // Given one state captured dark and light, and a library drawn from both and one drawn from the dark capture alone
         crate::register_help();

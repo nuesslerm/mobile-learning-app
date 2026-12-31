@@ -462,7 +462,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
-  layers --id T | --member M [--out F] [--device N] one element as a tree of drawn layers
+  layers --id T [--page] | --member M [--out F]    one element as a tree of drawn layers
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -662,9 +662,9 @@ view with markup omits form field values.
 
 ### `wf browser layers`
 
-One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is in (an open sheet or dialog: each child of the body that does not hold the element). Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
-Usage: `wf browser layers --id <test id> | --member <name> [--out <file>] [--device N]`
+Usage: `wf browser layers --id <test id> [--page] | --member <name> [--out <file>] [--device N]`
 
 Examples:
 
@@ -677,11 +677,13 @@ wf browser layers --member ChatSurface --out .context/tmp/pilot2/real-tamagui-da
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser layers --id <test id> | --member <name> [--out <file>] [--device N]
+Usage: wf browser layers --id <test id> [--page] | --member <name> [--out <file>] [--device N]
 
 One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything
 visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design
-system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface.
+system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page
+gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is
+in (an open sheet or dialog: each child of the body that does not hold the element).
 Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers. An inline element with a fill or
 a border that a line break cuts is one frame a line, each holding what lies on its line.
@@ -1506,6 +1508,10 @@ Writes the Figma Plugin API script that lays one skin's drawn states out for a s
 each variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on.
 A copy and not an instance, since Figma moves the layers of a rescaled instance by up to a pixel. The sheet goes on the
 page `Fidelity sheet (generated)`, which every run replaces.
+
+The tiles stand in rows 4,096 pixels wide, or 8,192, 16,384 or 32,768 wide when the sheet would otherwise be taller
+than the 32,768 pixels a side Figma renders in one picture (a larger one comes back scaled down); the script fails
+when no width fits.
 
   --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
   --skin    the skin the captures show

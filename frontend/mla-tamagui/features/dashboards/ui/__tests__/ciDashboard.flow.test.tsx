@@ -76,7 +76,7 @@ describe('CI over time (fixture gateway, no network)', () => {
     expect(text('CiLeader-0-Prev')).toBe('52s → 16m 31s');
     expect(text('CiLeader-0-N')).toBe('8');
     expect(text('CiLeader-1-Change')).toBe('-95%');
-    expect(screen.getByTestId('CiLeader-0-Spark').querySelector('polyline')).toBeTruthy();
+    expect(screen.getByTestId('CiLeader-0-Spark').querySelector('line[stroke-linecap="round"]')).toBeTruthy();
   });
 
   it('given the leaderboard, when p95 is picked, then the longest p95 leads', async () => {

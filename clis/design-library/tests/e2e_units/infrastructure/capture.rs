@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 // A showcase of one specimen per page: 10 wide at first, at its real width a moment later, absent for the state `absent`,
 // light where the link says scheme=light, as the browser's colour scheme for the state `system`, and 3000 high on a page
-// that does not scroll for the state `tall`.
+// that does not scroll for the state `tall`. The state `open` puts a dialog on the page, outside the specimen, well after that.
 const SHOWCASE_PAGE: &str = r#"<!doctype html><title>showcase</title><body style="margin:0;background:rgb(10,10,11)"><script>
 const asked = new URLSearchParams(location.search);
 if (asked.get('state') !== 'absent') {
@@ -21,6 +21,7 @@ if (asked.get('state') !== 'absent') {
   if (asked.get('state') === 'shares') box.innerHTML = '<div style="width:200px;height:50px"><svg width="100%" height="100%"><rect x="0%" y="20%" width="100%" height="20%" fill="rgb(0,145,255)" fill-opacity="0.12"/><line x1="0%" y1="100%" x2="50%" y2="0%" stroke="rgb(0,145,255)" stroke-width="1.5" stroke-linecap="round"/></svg></div>';
   if (asked.get('state') === 'code') box.innerHTML = '<pre style="margin:0;font:12px/16px monospace;color:rgb(240,240,242)">if (a) {\n  return 1;\n}  \n</pre>';
   document.body.appendChild(box);
+  if (asked.get('state') === 'open') setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div data-testid="ShowcaseOverlay-Title" style="position:fixed;left:20px;bottom:0;width:100px;height:30px;background:rgb(44,44,46)"></div>'), 700);
   setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
 }
 </script>"#;
@@ -227,6 +228,50 @@ fn given_a_checkbox_a_password_and_a_name_field_when_captured_then_only_what_eac
     let mut texts = Vec::new();
     said(&tree["root"], &mut texts);
     assert_eq!(texts, ["\u{2022}".repeat(7), "Grace".to_string()], "{tree}");
+}
+
+#[test]
+fn given_an_item_that_draws_on_the_whole_page_when_captured_then_its_specimen_is_the_screen_with_what_it_opened_outside_it() {
+    // Given a showcase whose state `open` puts a dialog on the page outside the specimen, later than the specimen settles,
+    // and a catalog that marks the item as drawing on the page.
+    let s = browser_session("wf-design-capture-page-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'alert-dialog', group: 'overlays', title: 'AlertDialog', specimen: 'page', states: ['open'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the specimen's tree is the screen's size, and holds the dialog the page drew outside it.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("alert-dialog.open.json")).unwrap()).unwrap();
+    assert_eq!((&tree["root"]["name"], &tree["root"]["width"], &tree["root"]["height"]), (&json!("ShowcaseSpecimen"), &tree["screen"]["width"], &tree["screen"]["height"]), "{}", tree["root"]);
+    assert_eq!(tree["origin"], json!({ "x": 0, "y": 0 }));
+    let held: Vec<&str> = tree["root"]["children"].as_array().unwrap().iter().filter_map(|layer| layer["id"].as_str()).collect();
+    assert_eq!(held, ["ShowcaseOverlay-Title"]);
+    let dialog = &tree["root"]["children"][0];
+    assert_eq!((&dialog["x"], &dialog["width"], &dialog["absolute"]), (&json!(20), &json!(100), &json!(true)), "{dialog}");
+}
+
+#[test]
+fn given_an_item_that_draws_on_the_whole_page_and_opens_nothing_when_captured_then_the_run_fails_and_says_what_never_showed() {
+    // Given a showcase whose state `default` shows the specimen alone, and a catalog that marks its item as drawing on the page.
+    let s = browser_session("wf-design-capture-page-closed-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'sheet', group: 'overlays', title: 'Sheet', specimen: 'page', states: ['default'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured, a state given 300 ms to show.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show", "--timeout", "300"], &[]);
+
+    // Then it fails naming the state and what never showed, and writes nothing for it.
+    assert_eq!(ran.exit_code, 1, "{}{}", ran.stdout, ran.stderr);
+    assert_eq!(line(&ran)["error"], "sheet.default: nothing with a test id that starts with ShowcaseOverlay showed within 300 ms");
+    assert!(!out.join("sheet.default.json").exists());
 }
 
 #[test]

@@ -53,6 +53,7 @@ import {
   TabDockItem,
 } from './pilotStates';
 import { AlertDialogItem, PromptDialogItem } from './overlays';
+import { ALERT_DIALOG_STATES, CompactTabsItem, PROMPT_DIALOG_STATES, SHEET_STATES, SheetHeaderItem, SheetPagerItem, SheetScrollItem } from './overlayStates';
 import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
 import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, SPARKLINE_STATES } from './chartStates';
@@ -81,11 +82,15 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   ListItemItem,
   InsetGroupItem,
   { id: 'stat-tile', group: 'surfaces', title: 'StatTile', Component: StatTileItem, states: STAT_TILE_STATES },
-  { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog', Component: AlertDialogItem },
-  { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog', Component: PromptDialogItem },
-  { id: 'sheet', group: 'overlays', title: 'Bottom sheet', frame: 'screen', Component: SheetExamples },
+  { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog', specimen: 'page', Component: AlertDialogItem, states: ALERT_DIALOG_STATES },
+  { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog', specimen: 'page', Component: PromptDialogItem, states: PROMPT_DIALOG_STATES },
+  { id: 'sheet', group: 'overlays', title: 'Sheet', frame: 'screen', specimen: 'page', Component: SheetExamples, states: SHEET_STATES },
+  SheetHeaderItem,
+  SheetScrollItem,
+  SheetPagerItem,
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker', Component: GlassPickerItem },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation', frame: 'screen', Component: CompactNavigationItem },
+  CompactTabsItem,
   CompactHeaderItem,
   CompactIconButtonItem,
   DenseActionRowItem,

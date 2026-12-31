@@ -5,6 +5,10 @@ each variant at the scale the captures were taken at, clipped to whole pixels on
 A copy and not an instance, since Figma moves the layers of a rescaled instance by up to a pixel. The sheet goes on the
 page `Fidelity sheet (generated)`, which every run replaces.
 
+The tiles stand in rows 4,096 pixels wide, or 8,192, 16,384 or 32,768 wide when the sheet would otherwise be taller
+than the 32,768 pixels a side Figma renders in one picture (a larger one comes back scaled down); the script fails
+when no width fits.
+
   --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
   --skin    the skin the captures show
   --out     the file the script goes to

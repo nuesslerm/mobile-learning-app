@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { createFlowApp, flowSkin, screen } from '@lib/flow-test-harness';
+import { createFlowApp, flowSkin, screen, waitFor } from '@lib/flow-test-harness';
 import { SHOWCASE_CATALOG, SHOWCASE_ITEMS } from '@lib/skin';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +8,14 @@ const app = createFlowApp({
   routesRoot: '../../../../app/',
   includeRootLayout: true,
 });
+
+/** How an element and the text in it are painted: what tells a selected control from the rest by eye. */
+function look(element: Element): string[] {
+  return [element, ...Array.from(element.querySelectorAll('*'))].flatMap((node) => {
+    const style = getComputedStyle(node);
+    return [style.backgroundColor, style.color, style.opacity, style.fontWeight];
+  });
+}
 
 describe(`showcase isolated mode (${flowSkin})`, () => {
   it('Given an item with declared states, When the showcase opens with one of them, Then that state stands alone on the page', async () => {
@@ -109,6 +117,27 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     for (const node of moving) expect([getComputedStyle(node).animationDuration, getComputedStyle(node).animationIterationCount]).toEqual(['0s', '1']);
   });
 
+  it('Given a dialog that takes the keyboard as it opens, When its state opens in isolated mode, Then its field shows no caret and no focus ring of the browser', async () => {
+    await app.render('/showcase', { search: { item: 'prompt-dialog', state: 'filled' } });
+
+    const field = await screen.findByTestId('ShowcaseOverlay-Input');
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    const style = getComputedStyle(field);
+    expect(style.caretColor).toBe('rgba(0, 0, 0, 0)');
+    // `auto` is the ring a browser draws by itself; a skin that outlines its focused field says how.
+    expect(style.outlineStyle).not.toBe('auto');
+  });
+
+  it('Given a sheet whose body scrolls, When its state opens in isolated mode, Then the body shows no scroll bar of the browser', async () => {
+    await app.render('/showcase', { search: { item: 'sheet-scroll', state: 'rows' } });
+
+    const row = await screen.findByTestId('ShowcaseOverlayRow-Row 1');
+    const scrollers = [];
+    for (let node = row.parentElement; node; node = node.parentElement) if (getComputedStyle(node).overflowY === 'auto' || getComputedStyle(node).overflowY === 'scroll') scrollers.push(node);
+    expect(scrollers.length).toBeGreaterThan(0);
+    for (const scroller of scrollers) expect(getComputedStyle(scroller).scrollbarWidth).toBe('none');
+  });
+
   it('Given a state no item declares, When the showcase opens with it, Then the page says so instead of showing the list', async () => {
     await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'hovering' } });
 
@@ -126,18 +155,87 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
   });
 
   it('Given the catalog a tool reads, When compared with the items the app draws, Then both declare the same items and states', () => {
-    const drawn = SHOWCASE_ITEMS.map((item) => ({ id: item.id, states: item.states?.map((state) => state.id) ?? [] }));
-    const listed = SHOWCASE_CATALOG.map((item) => ({ id: item.id, states: [...(item.states ?? [])] }));
+    const drawn = SHOWCASE_ITEMS.map((item) => ({ id: item.id, specimen: item.specimen, states: item.states?.map((state) => state.id) ?? [] }));
+    const listed = SHOWCASE_CATALOG.map((item) => ({ id: item.id, specimen: item.specimen, states: [...(item.states ?? [])] }));
 
     expect(drawn).toEqual(listed);
   });
 
   it.each(
-    SHOWCASE_CATALOG.flatMap((item) => (item.states ?? []).map((state) => ({ item: item.id, state })))
-  )('Given the declared state $item/$state, When it opens in isolated mode, Then it renders', async ({ item, state }) => {
+    SHOWCASE_CATALOG.flatMap((item) => (item.states ?? []).map((state) => ({ item: item.id, state, page: item.specimen === 'page' })))
+  )('Given the declared state $item/$state, When it opens in isolated mode, Then it renders', async ({ item, state, page }) => {
     await app.render('/showcase', { search: { item, state } });
 
     const specimen = await screen.findByTestId('ShowcaseSpecimen');
-    expect(specimen.childElementCount).toBeGreaterThan(0);
+    // A state that draws on the page may draw outside the specimen: what it opened is named instead.
+    if (page) expect((await screen.findAllByTestId(/^ShowcaseOverlay/)).length).toBeGreaterThan(0);
+    else expect(specimen.childElementCount).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { state: 'default', title: 'Leave the session?', confirm: 'Leave' },
+    { state: 'destructive', title: 'Delete everything?', confirm: 'Delete' },
+  ])('Given the alert dialog state $state, When it opens in isolated mode, Then the dialog is already up with its question and both answers', async ({ state, title, confirm }) => {
+    await app.render('/showcase', { search: { item: 'alert-dialog', state } });
+
+    expect((await screen.findByTestId('ShowcaseOverlay-Title')).textContent).toBe(title);
+    expect(screen.getByTestId('ShowcaseOverlay-Confirm').textContent).toBe(confirm);
+    expect(screen.getByTestId('ShowcaseOverlay-Cancel')).toBeTruthy();
+  });
+
+  it.each([
+    { state: 'empty', value: '' },
+    { state: 'filled', value: 'Graph problems' },
+  ])('Given the prompt dialog state $state, When it opens in isolated mode, Then its field is up and holds "$value"', async ({ state, value }) => {
+    await app.render('/showcase', { search: { item: 'prompt-dialog', state } });
+
+    const field = (await screen.findByTestId('ShowcaseOverlay-Input')) as HTMLInputElement;
+    expect(field.value).toBe(value);
+    expect(field.placeholder).toBe('New name');
+  });
+
+  it.each([
+    { item: 'sheet', state: 'two-heights', title: 'Two heights' },
+    { item: 'sheet', state: 'compact', title: 'Compact sheet' },
+    { item: 'sheet', state: 'no-backdrop', title: 'Interactive background' },
+    { item: 'sheet-scroll', state: 'rows', title: 'Scrolling body' },
+  ])('Given the sheet state $item/$state, When it opens in isolated mode, Then the sheet is already up under its title', async ({ item, state, title }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    expect((await screen.findByTestId('ShowcaseOverlayHeader')).textContent).toContain(title);
+    if (item === 'sheet-scroll') expect(await screen.findByTestId('ShowcaseOverlayRow-Row 1')).toBeTruthy();
+  });
+
+  it('Given a sheet header with a close control and one on each side, When its state opens in isolated mode, Then all three stand in the header', async () => {
+    await app.render('/showcase', { search: { item: 'sheet-header', state: 'leading-and-trailing' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    expect(specimen.textContent).toContain('Filters');
+    expect(specimen.querySelector('[aria-label="Back"]')).toBeTruthy();
+    expect(specimen.querySelector('[aria-label="Save filters"]')).toBeTruthy();
+    expect(screen.getByTestId('ShowcaseSheetHeaderLeadingAndTrailingClose')).toBeTruthy();
+  });
+
+  it('Given a pager of three pages, When its state opens in isolated mode, Then the first page shows and its dot alone stands out among one a page', async () => {
+    await app.render('/showcase', { search: { item: 'sheet-pager', state: 'first-page' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    expect(specimen.textContent).toContain('Arrays');
+    const dots = ['Arrays', 'Graphs', 'Dynamic programming'].map((label) => Array.from(specimen.querySelectorAll(`[aria-label="${label}"]`)));
+    expect(dots.map((found) => found.length)).toEqual([1, 1, 1]);
+    const [first, second, third] = dots.map(([dot]) => look(dot));
+    expect(second).toEqual(third);
+    expect(first).not.toEqual(second);
+  });
+
+  it('Given compact tabs with the second selected, When its state opens in isolated mode, Then the second tab alone stands out', async () => {
+    await app.render('/showcase', { search: { item: 'compact-tabs', state: 'second-selected' } });
+
+    await screen.findByTestId('ShowcaseSpecimen');
+    const tabs = ['all', 'saved', 'recent'].map((id) => screen.getByTestId(`ShowcaseCompactTabsSecond-${id}`));
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['All', 'Saved', 'Recent']);
+    const [first, second, third] = tabs.map(look);
+    expect(first).toEqual(third);
+    expect(second).not.toEqual(first);
   });
 });

@@ -180,4 +180,17 @@ describe(`Design system showcase (${flowSkin})`, () => {
       expect(screen.getByTestId('ShowcaseAlert')).toBeTruthy();
     });
   });
+
+  it('given an item whose states draw on the screen, when a state is opened, closed and opened again, then its sheet shows each time', async () => {
+    await app.render('/showcase', { search: { item: 'sheet-scroll' } });
+    expect(await screen.findByTestId('ShowcaseOpen-sheet-scroll-rows')).toBeTruthy();
+    expect(screen.queryByTestId('ShowcaseOverlayHeader')).toBeNull();
+
+    for (const _turn of [1, 2]) {
+      await userEvent.click(screen.getByTestId('ShowcaseOpen-sheet-scroll-rows'));
+      expect(await screen.findByTestId('ShowcaseOverlayRow-Row 1')).toBeTruthy();
+      await userEvent.click(screen.getByTestId('ShowcaseOverlayHeaderClose'));
+      await waitFor(() => expect(screen.queryByTestId('ShowcaseOverlayHeader')).toBeNull());
+    }
+  });
 });

@@ -76,7 +76,34 @@ interface Sheet {
 declare const figma: SheetFigma;
 
 const TILE_GAP = 16;
-const SHEET_WIDTH = 4096;
+// Figma renders no picture wider or taller than this many pixels: a larger sheet comes back scaled down.
+const SHEET_LIMIT = 32768;
+const SHEET_WIDTHS = [4096, 8192, 16384, SHEET_LIMIT];
+
+interface Laid {
+  at: [number, number][];
+  width: number;
+  height: number;
+}
+
+/** The tiles in rows no wider than `within`, in their order: where each stands, and the size of them all. */
+function laid(sizes: [number, number][], within: number): Laid {
+  const all: Laid = { at: [], width: 1, height: 1 };
+  let [x, y, row] = [0, 0, 0];
+  for (const [width, height] of sizes) {
+    if (x > 0 && x + width > within) {
+      x = 0;
+      y += row + TILE_GAP;
+      row = 0;
+    }
+    all.at.push([x, y]);
+    all.width = Math.max(all.width, x + width);
+    all.height = Math.max(all.height, y + height);
+    x += width + TILE_GAP;
+    row = Math.max(row, height);
+  }
+  return all;
+}
 
 function solid(colour: Colour): Paint {
   const [hex, alpha] = typeof colour === 'string' ? [colour, 1] : colour;
@@ -108,20 +135,19 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
     sheet.setExplicitVariableModeForCollection(collection, mode.modeId);
   }
   const built: Sheet = { page: page.id, sheet: sheet.id, scale: data.scale, width: 1, height: 1, boxes: {}, texts: {}, missing: [] };
-  let [x, y, row] = [0, 0, 0];
+  const sets = new Map<string, SheetNode>();
+  for (const set of library.findAll((node) => node.type === 'COMPONENT_SET')) if (!sets.has(set.name)) sets.set(set.name, set);
+  const drawn: { tile: Tile; variant: SheetNode }[] = [];
   for (const tile of data.tiles) {
-    const set = library.findAll((node) => node.type === 'COMPONENT_SET' && node.name === tile.set)[0];
-    const variant = set?.children.find((node) => node.name === tile.variant);
-    if (!variant) {
-      built.missing.push(tile.key);
-      continue;
-    }
-    const [width, height] = [Math.round(variant.width * data.scale), Math.round(variant.height * data.scale)];
-    if (x > 0 && x + width > SHEET_WIDTH) {
-      x = 0;
-      y += row + TILE_GAP;
-      row = 0;
-    }
+    const variant = sets.get(tile.set)?.children.find((node) => node.name === tile.variant);
+    if (variant) drawn.push({ tile, variant });
+    else built.missing.push(tile.key);
+  }
+  const sizes = drawn.map(({ variant }): [number, number] => [Math.round(variant.width * data.scale), Math.round(variant.height * data.scale)]);
+  const fit = SHEET_WIDTHS.map((within) => laid(sizes, within)).find((one) => one.width <= SHEET_LIMIT && one.height <= SHEET_LIMIT);
+  if (!fit) throw new Error(`the ${sizes.length} states fit no sheet of ${SHEET_LIMIT} pixels a side, the most Figma renders in one picture: judge fewer states in one sheet`);
+  for (const [nth, { tile, variant }] of drawn.entries()) {
+    const [[x, y], [width, height]] = [fit.at[nth], sizes[nth]];
     const backdrop = figma.createFrame();
     backdrop.name = tile.key;
     backdrop.resize(width, height);
@@ -144,11 +170,8 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
     copy.x = 0;
     copy.y = 0;
     built.boxes[tile.key] = [x, y, width, height];
-    built.width = Math.max(built.width, x + width);
-    built.height = Math.max(built.height, y + height);
-    x += width + TILE_GAP;
-    row = Math.max(row, height);
   }
+  [built.width, built.height] = [fit.width, fit.height];
   sheet.resize(built.width, built.height);
   return built;
 }

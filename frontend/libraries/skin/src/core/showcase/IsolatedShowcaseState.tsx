@@ -14,12 +14,18 @@ export interface IsolatedShowcaseStateProps {
   SkinWrap: ComponentType<{ name: SkinId; children: ReactNode }>;
 }
 
-/** Web: every animation is over at once, so a state that spins is the same picture on every read and one that fades in is in. */
-const STILL = '[data-testid="ShowcaseIsolated"] *{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}';
+/**
+ * Web: every animation is over at once, so a state that spins is the same picture on every read and one that fades in is in.
+ * No caret, focus ring or scroll bar either: the first blinks, and all three are the browser's own, not the skin's.
+ */
+const STILL =
+  '*{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;caret-color:transparent!important;scrollbar-width:none!important}*:focus{outline:none!important}';
 
-/** Isolated mode: one showcase state alone on a bare page at its natural size, the reference a Figma component is compared with. */
+/** Isolated mode: one showcase state alone on a bare page at its natural size (the whole page for one that draws on it), the reference a Figma component is compared with. */
 export function IsolatedShowcaseState({ itemId, stateId, skinName, SkinWrap }: IsolatedShowcaseStateProps) {
-  const state = SHOWCASE_ITEMS.find((item) => item.id === itemId)?.states?.find((entry) => entry.id === stateId);
+  const item = SHOWCASE_ITEMS.find((entry) => entry.id === itemId);
+  const state = item?.states?.find((entry) => entry.id === stateId);
+  const page = state !== undefined && item?.specimen === 'page';
   return (
     <View style={styles.page} testID="ShowcaseIsolated">
       {Platform.OS === 'web' ? createElement('style', null, STILL) : null}
@@ -28,9 +34,13 @@ export function IsolatedShowcaseState({ itemId, stateId, skinName, SkinWrap }: I
           <Backdrop />
         </SkinWrap>
       </View>
-      <View style={styles.inset}>
+      <View style={page ? styles.page : styles.inset}>
         <SkinWrap name={skinName}>
-          {state ? (
+          {page ? (
+            <View style={styles.page} testID="ShowcaseSpecimen">
+              <state.Component />
+            </View>
+          ) : state ? (
             <StateBox state={state} testID="ShowcaseSpecimen">
               <state.Component />
             </StateBox>

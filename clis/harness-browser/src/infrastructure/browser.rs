@@ -513,10 +513,11 @@ fn set_camera_input(name: &str, p: &Args) -> Result<Value, Out> {
 }
 
 fn layers(name: &str, p: &Args) -> Result<Value, Out> {
-    let spec = match (p.val("id"), p.val("member")) {
-        (Some(id), None) => json!({ "id": id }),
-        (None, Some(member)) => json!({ "member": member }),
-        _ => return Err(Out::Usage("want --id <test id> or --member <name>, one of them".into())),
+    let spec = match (p.val("id"), p.val("member"), p.flag("page")) {
+        (Some(id), None, false) => json!({ "id": id }),
+        (Some(id), None, true) => json!({ "id": id, "page": true }),
+        (None, Some(member), false) => json!({ "member": member }),
+        _ => return Err(Out::Usage("want --id <test id> [--page] or --member <name>, one of them".into())),
     };
     let read = crate::infrastructure::driver::BrowserDevice::attach(name.to_string())
         .layers(&spec)
@@ -597,7 +598,7 @@ fn spec(verb: &str) -> Spec {
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),
         "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
-        "layers" => (&["device", "id", "member", "out"], &[], Positional::None),
+        "layers" => (&["device", "id", "member", "out"], &["page"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),

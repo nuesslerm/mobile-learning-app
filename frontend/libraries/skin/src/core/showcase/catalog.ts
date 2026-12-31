@@ -16,6 +16,8 @@ export type ShowcaseItemMeta = {
   title: string;
   /** `screen`: the example is a whole screen, shown at a phone's height in a frame inside the list instead of squeezed to its content. */
   frame?: 'screen';
+  /** `page`: its states draw on the whole screen (an open sheet or dialog), so isolated mode gives each the page and a reader takes the page. */
+  specimen?: 'page';
   /** The showcase states the item declares; isolated mode shows one of them alone on the page. */
   states?: readonly string[];
 };
@@ -65,11 +67,15 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'list-item', group: 'surfaces', title: 'ListItem', states: ['standalone', 'opens', 'selected', 'disabled', 'grouped'] },
   { id: 'inset-group', group: 'surfaces', title: 'InsetGroup', states: ['solid', 'transparent', 'flush', 'indented-lines'] },
   { id: 'stat-tile', group: 'surfaces', title: 'StatTile', states: ['default'] },
-  { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog' },
-  { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog' },
-  { id: 'sheet', group: 'overlays', title: 'Bottom sheet' },
+  { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog', specimen: 'page', states: ['default', 'destructive'] },
+  { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog', specimen: 'page', states: ['empty', 'filled'] },
+  { id: 'sheet', group: 'overlays', title: 'Sheet', specimen: 'page', states: ['two-heights', 'compact', 'no-backdrop'] },
+  { id: 'sheet-header', group: 'overlays', title: 'SheetHeader', states: ['title', 'with-close', 'leading-and-trailing'] },
+  { id: 'sheet-scroll', group: 'overlays', title: 'SheetScroll', specimen: 'page', states: ['rows'] },
+  { id: 'sheet-pager', group: 'overlays', title: 'SheetPager', states: ['first-page', 'one-page'] },
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker' },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation' },
+  { id: 'compact-tabs', group: 'navigation', title: 'CompactTabs', states: ['first-selected', 'second-selected', 'with-accent'] },
   { id: 'compact-header', group: 'navigation', title: 'CompactHeader', states: ['title', 'back-with-actions'] },
   { id: 'compact-icon-button', group: 'navigation', title: 'CompactIconButton', states: ['default', 'filled', 'emphasis', 'disabled'] },
   { id: 'dense-action-row', group: 'navigation', title: 'DenseActionRow', states: ['compact', 'comfortable', 'problem'] },

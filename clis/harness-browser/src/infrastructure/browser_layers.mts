@@ -1,5 +1,5 @@
 // A page script: `wf browser layers` strips its types with Node and calls readLayers in the app's page.
-type LayersSpec = { id: string } | { member: string };
+type LayersSpec = { id: string; page?: true } | { member: string };
 interface Paint {
   hex: string;
   alpha: number;
@@ -77,9 +77,14 @@ export function readLayers(spec: LayersSpec): LayersRead {
   const root = 'id' in spec ? marked('data-testid', spec.id) : drawn(marked('data-ds-root', spec.member));
   if (!root) return { error: 'id' in spec ? `no element with the test id ${spec.id}` : `no drawn root of the member ${spec.member}` };
   const [asked, called] = 'id' in spec ? [spec.id, `the element with the test id ${spec.id}`] : [spec.member, `the member ${spec.member}`];
+  const paged = 'id' in spec && spec.page === true;
+  // What a page draws outside the tree the element is in: an open dialog or sheet, each a child of the body.
+  const outside = paged ? Array.from(document.body.children).filter((el) => !el.contains(root)) : [];
   const LIMIT = 2000;
   let count = 0;
-  const origin = root.getBoundingClientRect();
+  // With the page, the element's box is the screen: what is drawn outside its tree is fixed to that.
+  const boxOf = (el: Element): Edges => (el === root && paged ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : el.getBoundingClientRect());
+  const origin = boxOf(root);
   const round = (n: number) => Math.round(n * 100) / 100;
   const px = (value: string) => round(parseFloat(value) || 0);
   const box = (r: Edges): Box => ({ x: round(r.left - origin.left), y: round(r.top - origin.top), width: round(r.width), height: round(r.height) });
@@ -411,7 +416,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
   const hidden = (cs: CSSStyleDeclaration) => cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0;
   const named = (el: Element, tag: string, isRoot: boolean): Layer => {
     const [testId, label, role] = ['data-testid', 'aria-label', 'role'].map((name) => el.getAttribute(name));
-    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || label || tag, ...box(el.getBoundingClientRect()) };
+    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || label || tag, ...box(boxOf(el)) };
     if (testId && !isRoot) out.id = testId;
     if (label && label !== out.name) out.label = label;
     if (role) out.role = role;
@@ -477,19 +482,23 @@ export function readLayers(spec: LayersSpec): LayersRead {
     });
   };
   const tree = layer(root, true);
+  const beside = tree ? outside.flatMap(pieces) : [];
+  if (tree && beside.length) tree.children = [...(tree.children ?? []), ...beside];
   if (count >= LIMIT) return { error: `${called} holds more than ${LIMIT} layers` };
-  const edge = root.getBoundingClientRect();
+  const edge = boxOf(root);
   // elementsFromPoint skips what takes no pointer events, so the search is by box: the last opaque one in document order.
-  const corner = { x: Math.max(edge.left - 1, 0), y: Math.max(edge.top - 1, 0) };
-  let backdrop: Paint | null = null;
-  for (const e of document.querySelectorAll('*')) {
-    if (root.contains(e) || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
-    const r = e.getBoundingClientRect();
-    if (corner.x < r.left || corner.x >= r.right || corner.y < r.top || corner.y >= r.bottom) continue;
-    const paint = color(getComputedStyle(e).backgroundColor);
-    if (paint?.alpha === 1) backdrop = paint;
-  }
-  // The body's colour paints the whole canvas even where the body's own box does not reach.
-  backdrop ??= [document.body, document.documentElement].map((e) => color(getComputedStyle(e).backgroundColor)).find((paint) => paint?.alpha === 1) ?? null;
-  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, origin: { x: round(edge.left), y: round(edge.top) }, backdrop, layers: count, root: tree };
+  const behind = (): Paint | null => {
+    const corner = { x: Math.max(edge.left - 1, 0), y: Math.max(edge.top - 1, 0) };
+    let backdrop: Paint | null = null;
+    for (const e of document.querySelectorAll('*')) {
+      if (root.contains(e) || outside.some((one) => one.contains(e)) || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const r = e.getBoundingClientRect();
+      if (corner.x < r.left || corner.x >= r.right || corner.y < r.top || corner.y >= r.bottom) continue;
+      const paint = color(getComputedStyle(e).backgroundColor);
+      if (paint?.alpha === 1) backdrop = paint;
+    }
+    // The body's colour paints the whole canvas even where the body's own box does not reach.
+    return backdrop ?? [document.body, document.documentElement].map((e) => color(getComputedStyle(e).backgroundColor)).find((paint) => paint?.alpha === 1) ?? null;
+  };
+  return { screen: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, origin: { x: round(edge.left), y: round(edge.top) }, backdrop: behind(), layers: count, root: tree };
 }

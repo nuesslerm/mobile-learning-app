@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 const CATALOG: &str = "frontend/libraries/skin/src/core/showcase/catalog.ts";
 pub(crate) const SPECIMEN: &str = "ShowcaseSpecimen";
+/// An item that draws on the whole page gives what it opens (a sheet, a dialog) a test id that starts with this.
+const OVERLAY: &str = "ShowcaseOverlay";
 /// How long a state may take to show its specimen, unless --timeout says otherwise.
 const SHOWN_MS: u64 = 20_000;
 /// How long a shown specimen may keep changing before the capture gives up on it.
@@ -28,20 +30,25 @@ fn declared(catalog: &str) -> Vec<(String, String)> {
     item.captures_iter(catalog).flat_map(states).collect()
 }
 
+/// The items whose states draw on the whole page: the catalog marks each `specimen: 'page'`.
+fn paged(catalog: &str) -> Vec<String> {
+    let item = regex::Regex::new(r"\{\s*id:\s*'([^']+)'[^{}]*?specimen:\s*'page'").expect("a fixed pattern");
+    item.captures_iter(catalog).map(|found| found[1].to_string()).collect()
+}
+
 /// `(item, title)` of every item the catalog's source declares states for, in its order.
 fn titled(catalog: &str) -> Vec<(String, String)> {
     let item = regex::Regex::new(r"\{\s*id:\s*'([^']+)'[^{}]*?title:\s*'([^']+)'[^{}]*?states:\s*\[").expect("a fixed pattern");
     item.captures_iter(catalog).map(|found| (found[1].to_string(), found[2].to_string())).collect()
 }
 
-/// The specimen's layers once two reads in a row agree, the page given the chance to change in between.
-fn settled(device: &BrowserDevice) -> Result<Value, String> {
+/// The layers `read` asks for once two reads in a row agree, the page given the chance to change in between.
+fn settled(device: &BrowserDevice, read: &Value) -> Result<Value, String> {
     let started = Instant::now();
-    let specimen = json!({ "id": SPECIMEN });
-    let mut last = device.layers(&specimen)?;
+    let mut last = device.layers(read)?;
     loop {
         device.wait_for_change(QUIET_MS, 0)?;
-        let next = device.layers(&specimen)?;
+        let next = device.layers(read)?;
         if next == last {
             return Ok(next);
         }
@@ -55,6 +62,8 @@ fn settled(device: &BrowserDevice) -> Result<Value, String> {
 /// What one run captures in every skin: the declared states, and how long each may take to show.
 pub(crate) struct Plan {
     pub(crate) states: Vec<(String, String)>,
+    /// The items whose specimen is read as the screen, with what the page draws outside its tree.
+    paged: Vec<String>,
     shown_ms: u64,
     /// `&scheme=<light|dark>` when the run pins one; without it a state shows in the appearance the app prefers.
     scheme: String,
@@ -78,7 +87,7 @@ pub(crate) fn plan(at: &Sources) -> Result<Plan, Failure> {
         return Err(failed(format!("{} declares no showcase state", catalog.display()), "declare states on a showcase item first"));
     }
     let scheme = at.scheme.as_ref().map(|one| format!("&scheme={one}")).unwrap_or_default();
-    Ok(Plan { states, shown_ms: at.shown_ms.unwrap_or(SHOWN_MS), scheme })
+    Ok(Plan { states, paged: paged(&source), shown_ms: at.shown_ms.unwrap_or(SHOWN_MS), scheme })
 }
 
 /// The export's showcase route, served on a free loopback port until the server is stopped.
@@ -105,7 +114,8 @@ fn capture_skin(device: &BrowserDevice, plan: &Plan, url: &str, skin: &str, out:
     if device.framed().map_err(|e| failed(e, "wf browser start-device --plain --device <name>, or give no --device"))? {
         return Err(failed("the session shows the page inside a phone frame, so a screen shot of it is not the page", "give no --device, or open the session with wf browser start-device --plain"));
     }
-    let specimen = Sel { id: Some(Pattern::parse(&format!("^{SPECIMEN}$")).map_err(|e| failed(e, USAGE))?), ..Sel::default() };
+    let with_id = |pattern: String| Ok::<Sel, Failure>(Sel { id: Some(Pattern::parse(&pattern).map_err(|e| failed(e, USAGE))?), ..Sel::default() });
+    let (specimen, overlay) = (with_id(format!("^{SPECIMEN}$"))?, with_id(format!("^{OVERLAY}.*$"))?);
     std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {}: {e}", out.display()), "give --out a directory that can be written"))?;
     let (mut captured, mut layers) = (Vec::new(), 0);
     for (item, state) in &plan.states {
@@ -116,7 +126,11 @@ fn capture_skin(device: &BrowserDevice, plan: &Plan, url: &str, skin: &str, out:
         if !device.wait_visibility(&specimen, true, plan.shown_ms).map_err(step)? {
             return Err(step(format!("no {SPECIMEN} showed within {} ms", plan.shown_ms)));
         }
-        let read = settled(device).map_err(step)?;
+        let page = plan.paged.contains(item);
+        if page && !device.wait_visibility(&overlay, true, plan.shown_ms).map_err(step)? {
+            return Err(step(format!("nothing with a test id that starts with {OVERLAY} showed within {} ms", plan.shown_ms)));
+        }
+        let read = settled(device, &if page { json!({ "id": SPECIMEN, "page": true }) } else { json!({ "id": SPECIMEN }) }).map_err(step)?;
         let text = serde_json::to_string_pretty(&read).map_err(|e| step(e.to_string()))?;
         let file = out.join(format!("{name}.json"));
         std::fs::write(&file, text + "\n").map_err(|e| step(format!("cannot write {}: {e}", file.display())))?;
@@ -173,5 +187,16 @@ mod tests {
         // Then each declared state is there with its item, in the catalog's order
         let named: Vec<String> = states.iter().map(|(item, state)| format!("{item}.{state}")).collect();
         assert_eq!(named, ["icon.default", "icon.filled", "tab-dock.five-tabs"]);
+    }
+
+    #[test]
+    fn given_a_catalog_with_an_item_that_draws_on_the_whole_page_when_read_then_that_item_alone_is_read_as_the_page() {
+        // Given a catalog with a button, and a sheet marked as drawing on the page
+        let catalog = "[\n  { id: 'button', group: 'basics', title: 'Button', states: ['primary'] },\n  { id: 'sheet', group: 'overlays', title: 'Sheet', specimen: 'page', states: ['compact'] },\n]";
+        // When the items that draw on the page are read
+        let items = paged(catalog);
+        // Then the sheet is one, the button is not, and both keep their states
+        assert_eq!(items, ["sheet"]);
+        assert_eq!(declared(catalog).len(), 2);
     }
 }

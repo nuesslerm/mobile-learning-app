@@ -13,7 +13,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
-  layers --id T | --member M [--out F] [--device N] one element as a tree of drawn layers
+  layers --id T [--page] | --member M [--out F]    one element as a tree of drawn layers
   set-camera-input <file> [--grant-permission] [--device N] supplies a test image or video to the session's camera
 
 Tests:
