@@ -48,3 +48,23 @@ Use an isolated paired desktop and observer. Subscribe with `problem.subscribe`.
 - Wait for terminal answers by observing events and `problem.get`. Compare the saved base text with the reopened transcript. Retrieve the image using the answer ID and source ID. Resend the exact same request. Check the receipt, source count, generation, events and transcript again.
 
 Service tests exercise all five delivered combinations and reject invalid pairings. Reader tests cover the reopened projection. The pre-change service returned INVALID_PARAMS for the desktop field and the pre-change client discarded that field. The local suite passed 114 service tests, 39 Reader unit tests and the app type check. This fixture isolates the service contract. Installed shortcuts and the browser comparison have separate acceptance criteria.
+
+## Private hosted verification
+
+The ARM64 RCA service ran at [73e66430e](https://github.com/nuesslerm/mobile-learning-app/commit/73e66430ef72b4e2d34f44190844483d94c6e65b) in a dedicated OrbStack stack on the Mac. The deployed service and attached [executor](https://github.com/nuesslerm/mobile-learning-app/commit/0757f8ed08ecfd32eabde79d1adf416adad49a56) ran in separate containers. The web harness paired over private Tailscale HTTPS. The desktop sender and observer used the authenticated secure WebSocket. A second tailnet node independently returned the same revision from the health endpoint. [Service identity and results](hosted.json) · [Hosted CI](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52908106730)
+
+- [Screenshot](hosted-screenshot.mp4) gave A → B → D and €5 in 8.37 seconds.
+- [AX](hosted-ax.mp4) excluded B and identified the missing fares in 14.68 seconds.
+- [Hybrid](hosted-hybrid.mp4) combined both facts and returned A → C → D and €11 in 10.31 seconds.
+- [Repeat](hosted-repeat.mp4) returned the same receipt in 23 ms. No event, generation change, second source or chat change followed.
+- [Sources](hosted-sources.mp4) kept the closure text and original map in one card. The same byte and field comparisons used for local verification passed.
+
+The first harness launch hit a shared export that had been replaced and could not pair. The verified run used an isolated copy of the test export. The [first hosted trial](hosted-diagnostic.json) reproduced the cold failure with the image first, including the subsequent fetch errors. The comparison above used the same executor after its cancellation and cleanup completed. The two environments reproduced this failure independently. Keep it separate from the 1 MiB transport defect and from steady-state inference times. These trials used the original executor and a small diagram.
+
+## Full-window transport regression
+
+The [baseline](../replay/README.md) isolated a second problem with larger inputs. The [request parser change](https://github.com/nuesslerm/mobile-learning-app/commit/f595f7d09c8f38571769a1233b289ef488d47f0a) and [exec-proc 0.1.2 release](https://github.com/nuesslerm/mobile-learning-app/commit/2ab2fbb01e0042c8fb670839646143ba39fd1af3) allow at most 15 MiB in a single asynchronous prompt with inline PNG, JPEG or WebP data. Other content keeps the 1 MiB budget. Stdin sessions still enforce their original line limit even when sent a valid image request.
+
+- The original parser accepted 7 of 24 minimal envelopes made from the native archive. The revised parser accepted all 24. This is a transport result. It cannot establish answer correctness.
+- The executor flow originally returned InvalidArgs for two 800,000-byte image payloads. The released parser and updated executor passed the same flow through the scripted OpenCode HTTP server and a separate refusal test through a real stdin pipe.
+- 15 library tests and 30 executor unit tests passed, with one ignored executor test. Both targeted flow tests passed using the locked registry release. The evidence suite passed 32 checks including the four contract checks in [contract.test.mts](contract.test.mts).
