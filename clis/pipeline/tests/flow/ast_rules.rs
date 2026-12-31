@@ -68,18 +68,19 @@ fn workspace(root: &Path) {
 
 #[test]
 fn the_globs_of_a_rule_are_the_ring_directories_of_the_packages_of_its_types() {
-    // Given rule files with an empty generated region, one per selector: a ring, two rings, a ring limited to a type, an option of the arch table and a pure override
+    // Given rule files with an empty generated region, one per selector: a ring, two rings, a ring limited to a type, an option of the arch table, a ring of the packages with that option and a pure override
     let dir = repo_with(&[
         entry("backend/arch-rules/domain.yml", json!({ "rings": ["domain"] })),
         entry("backend/arch-rules/inner.yml", json!({ "rings": ["domain", "application"] })),
         entry("backend/arch-rules/trait.yml", json!({ "rings": ["domain", "api"], "types": ["rust-service"] })),
         entry("backend/arch-rules/contract.yml", json!({ "option": "kernel" })),
+        entry("backend/arch-rules/optioned.yml", json!({ "option": "kernel", "rings": ["domain", "application"] })),
         entry("backend/arch-rules/core.yml", json!({ "types": [], "pureOverride": true })),
         entry("clis/arch-rules/flat.yml", json!({ "option": "flat" })),
     ]);
     let root = dir.path();
     workspace(root);
-    for rule in ["domain", "inner", "trait", "contract", "core"] {
+    for rule in ["domain", "inner", "trait", "contract", "optioned", "core"] {
         put(root, &format!("backend/arch-rules/{rule}.yml"), &format!("id: {rule}\nfiles:\n{REGION}"));
     }
     put(root, "clis/arch-rules/flat.yml", &format!("id: flat\nfiles:\n{REGION}"));
@@ -90,6 +91,7 @@ fn the_globs_of_a_rule_are_the_ring_directories_of_the_packages_of_its_types() {
     assert_eq!(globs(root, "backend/arch-rules/inner.yml"), ["**/clis/tool/core/src/domain/**/*.rs", "**/libraries/agent-api/wire/src/domain/**/*.rs", "**/svc/core/src/application/**/*.rs", "**/svc/core/src/domain/**/*.rs", "**/svc/group/src/application/**/*.rs"]);
     assert_eq!(globs(root, "backend/arch-rules/trait.yml"), ["**/svc/core/src/domain/**/*.rs", "**/svc/rs/src/api/**/*.rs"], "the flat core's domain ring may hold a port");
     assert_eq!(globs(root, "backend/arch-rules/contract.yml"), ["**/libraries/agent-api/wire/src/**/*.rs"]);
+    assert_eq!(globs(root, "backend/arch-rules/optioned.yml"), ["**/libraries/agent-api/wire/src/domain/**/*.rs"], "only a package that sets the option");
     assert_eq!(globs(root, "backend/arch-rules/core.yml"), ["**/clis/tool/core/src/**/*.rs", "**/libraries/agent-api/wire/src/**/*.rs", "**/svc/core/src/**/*.rs", "**/svc/group/src/**/*.rs"], "every package that declares pure = true is a core, whatever its type; the adapter that does not is not");
     assert_eq!(globs(root, "clis/arch-rules/flat.yml"), ["**/tool/core/src/**/*.rs"]);
     assert!(drift(&layout(root, &[])).is_empty());

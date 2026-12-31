@@ -152,6 +152,7 @@ files:
   - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/testing/**/*.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"
+  - "**/libraries/use-case/rust/src/application/**/*.rs"
   - "**/libraries/waits/rust/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/agent-core/src/domain/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"

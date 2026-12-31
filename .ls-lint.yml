@@ -529,6 +529,12 @@ ls:
   libraries/rca-core/plugins/ladder/src/*:
     .dir: snake_case
     .rs: snake_case
+  libraries/use-case/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/use-case/rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/waits/rust/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

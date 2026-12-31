@@ -17,6 +17,7 @@ fn builds_every_example_name_of_the_contract() {
     for example in contract["examples"].as_array().expect("examples") {
         let with = &example["with"];
         let built = match text(example, "span") {
+            "app" => spans::app(text(with, "use_case")),
             "db" => spans::db(text(with, "store"), text(with, "op")),
             "http.client" => spans::http_client(text(with, "method"), text(with, "route")),
             "http.server" => spans::http_server(text(with, "method"), text(with, "route")),
@@ -38,6 +39,8 @@ fn names_exactly_the_attribute_keys_of_the_contract() {
         .flat_map(|s| s["attributes"].as_array().expect("attributes").iter().map(|a| a.as_str().expect("key")))
         .collect();
     let rust: BTreeSet<&str> = [
+        spans::ATTR_USE_CASE,
+        spans::ATTR_OUTCOME,
         spans::ATTR_DB_STORE,
         spans::ATTR_DB_OPERATION,
         spans::ATTR_HTTP_METHOD,

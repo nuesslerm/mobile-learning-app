@@ -23,13 +23,20 @@ pub(crate) fn is_pure(ty: Option<&str>, options: &Json, types: &Json) -> bool {
     ty.and_then(|t| types.get(t)).is_some_and(|s| s["pure"].as_bool() == Some(true)) || options["pure"].as_bool() == Some(true)
 }
 
+/// Whether an entry names the package: by its type, by an option of its arch table, or (for a rule over rings) by naming neither.
+fn selects(entry: &Json, p: &Typed, ty: &str, whole_src: bool) -> bool {
+    let set = |option: &str| p.options[option].as_bool() == Some(true);
+    let wanted = strings(&entry["types"]);
+    let named = wanted.iter().any(|t| t == ty) || entry["option"].as_str().is_some_and(set) || entry["allTypes"].as_bool() == Some(true);
+    let by_default = if whole_src { entry["pureOverride"].as_bool() == Some(true) && set("pure") } else { wanted.is_empty() && entry["option"].is_null() };
+    named || by_default
+}
+
 /// The glob lines of one rule file. An entry names the packages it covers by `types` or by an `option` of their arch table set to true (and `pureOverride` adds every package that opts in
-/// as pure) and what it covers in them by `rings`: `["domain"]` is `src/domain/**/*.rs`, `"*"` is every ring of the type, and the
+/// as pure) and what it covers in them by `rings`: `["domain"]` (of every package when neither `types` nor `option` is given) is `src/domain/**/*.rs`, `"*"` is every ring of the type, and the
 /// entry's `ringFiles` adds `src/<ring>.rs` where that file exists. Without `rings` it covers the whole `src`. `under` keeps the packages of one top folder,
 /// `binaries` only the files a binary starts in.
 pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]) -> String {
-    let wanted = strings(&entry["types"]);
-    let pure_override = entry["pureOverride"].as_bool() == Some(true);
     let ring_files = entry["ringFiles"].as_bool() == Some(true);
     let skip = strings(&entry["skipRings"]);
     let all_types = entry["allTypes"].as_bool() == Some(true);
@@ -45,13 +52,10 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
     for p in packages.iter().filter(|p| under.as_ref().is_none_or(|dir| p.dir.starts_with(dir))) {
         let shown = p.dir.strip_prefix(base).map(|r| r.trim_start_matches('/')).filter(|_| !base.is_empty()).unwrap_or(p.dir);
         let Some(ty) = p.ty.filter(|t| types.get(*t).is_some_and(|s| s["ecosystem"] == "rust")) else { continue };
-        let by_option = entry["option"].as_str().is_some_and(|name| p.options[name].as_bool() == Some(true));
         if excluded.iter().any(|n| n == p.name) || excluded_types.iter().any(|t| t == ty) {
             continue;
         }
-        let by_type = wanted.iter().any(|t| t == ty) || by_option || all_types;
-        let selected = if rings.is_empty() && !all_rings { by_type || (pure_override && p.options["pure"].as_bool() == Some(true)) } else { wanted.is_empty() || by_type };
-        if !selected {
+        if !selects(entry, p, ty, rings.is_empty() && !all_rings) {
             continue;
         }
         let src = root.join(p.dir).join("src");

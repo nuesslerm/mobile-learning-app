@@ -83,6 +83,7 @@ files:
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"
+  - "**/libraries/use-case/rust/src/application/**/*.rs"
   - "**/remote-chat-agent/agent-core/src/domain/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/domain/**/*.rs"

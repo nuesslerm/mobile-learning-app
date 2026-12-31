@@ -65,6 +65,7 @@ backend/*/target*/
 /target/*-build/
 libraries/logging/rust/target/
 libraries/waits/rust/target/
+libraries/use-case/rust/target/
 clis/mimic/script/target/
 clis/mimic/core/target/
 backend/*/dist/
