@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import denied from "./denied.json" with { type: "json" };
+import granted from "./granted.json" with { type: "json" };
 import runs from "./resilience.json" with { type: "json" };
 
 test("Given a denied text read, when a hybrid press follows, then one native-sized image arrives", () => {
@@ -56,7 +57,7 @@ test("Given a switch during capture, when window identity changes, then there is
 });
 
 test("Given installed runs, when reproducing the report, then desktop and Reader recordings are paired and intact", () => {
-  for (const { recordings, readerStartRecordingMs, timeline, window } of Object.values(runs)) {
+  for (const { recordings, readerStartRecordingMs, timeline, window } of Object.values({ ...runs, ...granted })) {
     assert.equal(window.width, 1512);
     assert.equal(window.height, 950);
     assert.ok(readerStartRecordingMs <= timeline[0].at);
@@ -76,4 +77,35 @@ test("Given Firefox on the built-in screen, when the configured mode is screensh
   assert.ok(!events.some(({ event }) => event === "ax.start"));
   assert.equal(events.filter(({ event }) => event === "receipt").length, 1);
   assert.deepEqual(sources.map(({ requested, kind }) => [requested, kind]), [["screenshot", "image"]]);
+});
+
+test("Given the same editor with permission, when captured twice, then each problem preserves one complete source", () => {
+  const ax = readFileSync(new URL("batches-ax.json", import.meta.url));
+  const image = readFileSync(new URL("batches.png", import.meta.url));
+  assert.match(JSON.parse(ax.toString()).blocks.map((b: { text: string }) => b.text).join(""), /Add TypeScript tests for batches/);
+  assert.notEqual(granted.ax.after.selected, granted.hybrid.after.selected);
+  for (const [mode, run] of Object.entries(granted)) {
+    const [answer] = Object.values(run.outcomes);
+    const [events] = Object.values(run.events);
+    assert.equal(answer.id, run.after.selected);
+    assert.equal(answer.id, answer.problem);
+    assert.equal(answer.sources.length, 1);
+    assert.equal(answer.sources[0].id, answer.id);
+    assert.equal(answer.sources[0].requested, mode);
+    assert.equal(answer.sources[0].kind, mode === "ax" ? "ax" : "image");
+    assert.equal(run.axSha256, createHash("sha256").update(ax).digest("hex"));
+    for (const name of ["submit", "receipt"]) {
+      assert.equal(events.filter(({ event }) => event === name).length, 1);
+    }
+    const at = (name: string) => events.find(({ event }) => event.startsWith(name))!.us;
+    assert.ok(at("ax.start") < at("ax.end") && at("ax.end") < at("submit"));
+    if (mode === "ax") {
+      assert.equal(run.imageSha256, null);
+      assert.ok(!events.some(({ event }) => event.startsWith("image.")));
+    } else {
+      assert.equal(run.imageSha256, createHash("sha256").update(image).digest("hex"));
+      assert.ok(at("image.start") < at("ax.end") && at("ax.start") < at("image.end"));
+      assert.ok(at("image.end") < at("submit"));
+    }
+  }
 });

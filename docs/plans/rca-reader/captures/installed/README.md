@@ -48,3 +48,16 @@ An isolated Swift test supplied accessibility values directly. Four checks faile
 [Chrome batches desktop](ax-denied-desktop.mp4) · [landscape web Reader](ax-denied-reader.mp4) · published run `run-d42d071d03eb4d8e`
 
 After installing that build, the actual AX-only shortcut still had no Accessibility grant. The Reader harness started at 1798697447701 ms UTC, with the desktop recording ready 762 ms later. Press `D46D149D-A250-4421-A04F-82883D8F4D37` began at 1798697448582 ms. It ended empty after 27 ms with zero text blocks, no image read and no submission. The 44-answer state, selection and event sequence 242 were byte-identical across the press. This exercises the permission guard only. Granted document reads and successful paired captures still require macOS consent.
+
+## Granted AX and simultaneous window capture
+
+After macOS consent, the signed build at `9592110cf` used Chrome's live TypeScript Playground with the [batches task](../problems/batches.ts). Select each mode in setup and press ⌃⌥⌘N once per mode without changing the document. The source window measured 1512 × 950 points on the built-in display. The landscape web Reader and the desktop sender were paired to the same private Mac deployment. [Measurements, capture IDs and recording offsets](granted.json) use elapsed microseconds starting at the installed shortcut handler.
+
+| Mode | Recordings | Time to receipt | Published harness run |
+| --- | --- | ---: | --- |
+| AX | [Chrome](ax-desktop.mp4) · [Reader](ax-reader.mp4) | 89.7 ms | `run-6e23cd3098217fb0` |
+| Hybrid | [Chrome](hybrid-desktop.mp4) · [Reader](hybrid-reader.mp4) | 228.3 ms | `run-d0bd19e9283cf405` |
+
+Both saved sources returned the same [345 AX blocks](batches-ax.json). AX only made no image request. In hybrid the reads started 7 μs apart and ended at 61.7 ms and 193.3 ms. One submission preserved the text together with the [3024 × 1900 window](batches.png). Each press opened its own problem. The earlier denied run above covers partial delivery.
+
+Both base answers completed and appeared in Reader. Both returned Python for a request to add TypeScript tests. The two higher levels generated for hybrid failed. Count both base answers as incorrect in quality analysis.
