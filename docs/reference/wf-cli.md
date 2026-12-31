@@ -1459,7 +1459,9 @@ set in a named family keeps it; a fixed-width family the canvas cannot load (Men
 spaced out to the page's width, and the script's answer names it in `standIns`.
 A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
 it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
-switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
+switch on, is spaced out to the width the page gave it. Figma keeps a one-line text's box on whole points: where it
+sets a text in its own font one point off the point the page's width reaches, the text is spaced to that point; a
+wider gap is left as it is, to show as a difference. A border takes one stroke colour, its first side's; a side in
 another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A box's
 shadows are drawn as its effects, under it or inside it, each in the pair of colours its two appearances give it; one
 that neither appearance colours is left out. A paint the script cannot carry yet (backdrop filter, background image, a

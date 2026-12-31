@@ -58,6 +58,7 @@ import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
 import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, SPARKLINE_STATES } from './chartStates';
 import { CODE_BLOCK_STATES, DIFF_VIEW_STATES, MARKDOWN_STATES } from './codeStates';
+import { AdmonitionItem, CardContentItem, CardHeaderItem, NoticeItem, PlacedInputItem, ProgressBarItem, TextareaItem, ToggleGroupItem } from './formStates';
 import { CARD_STATES, InsetGroupItem, ListItemItem, STAT_TILE_STATES } from './surfaceStates';
 
 export const SHOWCASE_ITEMS: ShowcaseItem[] = [
@@ -77,11 +78,19 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', Component: SegmentedControlItem, states: SEGMENTED_CONTROL_STATES },
   { id: 'chip', group: 'inputs', title: 'Chip', Component: ChipItem, states: CHIP_STATES },
   { id: 'range-pills', group: 'inputs', title: 'RangePills', Component: RangePillsItem, states: RANGE_PILLS_STATES },
+  PlacedInputItem,
+  TextareaItem,
+  ToggleGroupItem,
   { id: 'card', group: 'surfaces', title: 'Card', Component: CardItem, states: CARD_STATES },
   { id: 'list', group: 'surfaces', title: 'Lists', Component: ListItemsItem },
   ListItemItem,
   InsetGroupItem,
   { id: 'stat-tile', group: 'surfaces', title: 'StatTile', Component: StatTileItem, states: STAT_TILE_STATES },
+  CardHeaderItem,
+  CardContentItem,
+  ProgressBarItem,
+  NoticeItem,
+  AdmonitionItem,
   { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog', specimen: 'page', Component: AlertDialogItem, states: ALERT_DIALOG_STATES },
   { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog', specimen: 'page', Component: PromptDialogItem, states: PROMPT_DIALOG_STATES },
   { id: 'sheet', group: 'overlays', title: 'Sheet', frame: 'screen', specimen: 'page', Component: SheetExamples, states: SHEET_STATES },

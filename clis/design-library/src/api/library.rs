@@ -532,6 +532,37 @@ mod tests {
     }
 
     #[test]
+    fn given_a_title_a_hair_over_a_whole_point_that_the_canvas_sets_narrower_when_its_script_runs_then_its_box_reaches_the_pages_next_point() {
+        // Given a title in the system font at 16 px that the page measured 30.09 px wide, and one it measured 60 px wide
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-point-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let text = |y: u32, width: f64| json!({ "type": "text", "name": "Runs", "x": 0, "y": y, "width": width, "height": 20, "characters": "Runs", "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "family": "-apple-system", "size": 16, "weight": 600 } });
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 60, "height": 40, "children": [text(0, 30.09), text(20, 60.0)] } });
+        std::fs::write(layers.join("card-header.title.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run on a canvas that sets the four letters 30.75 wide
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the first title is 31 wide, the whole point its 30.09 px reach though its box on whole pixels is 30 wide,
+        // its letters let out by the 0.25 between them
+        let texts = &ran[2][0]["children"][0]["children"][0]["children"];
+        let table = -40.0 * 16.0 / 2048.0;
+        assert_eq!(texts[0]["width"], json!(31), "{texts}");
+        assert!((texts[0]["letterSpacing"]["value"].as_f64().unwrap() - (table + 0.25 / 4.0)).abs() < 1e-9, "{texts}");
+
+        // And the second, 29 points narrower than the page's, keeps the system's spacing: that gap is a difference to report
+        assert_eq!(texts[1]["letterSpacing"], json!({ "unit": "PIXELS", "value": table }));
+        assert_eq!(ran[0]["texts"][1], json!({ "variant": "CardHeader/Skin=orca, State=title", "text": "Runs", "web": 60, "figma": 30.75 }), "{}", ran[0]);
+    }
+
+    #[test]
     fn given_a_chart_band_drawn_faint_when_its_script_runs_then_the_band_follows_its_colour_and_stays_faint() {
         // Given a chart whose band is the line's blue at an eighth of its strength, captured dark and light
         crate::register_help();

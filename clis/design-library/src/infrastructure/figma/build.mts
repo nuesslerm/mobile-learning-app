@@ -17,6 +17,8 @@ interface Tree {
   // The family the page named, when it is not the system font.
   ff?: string;
   ln?: number;
+  // The whole points the text's width reaches on the page, where its box on whole pixels reaches another.
+  rw?: number;
   bx?: 1;
   tn?: 1;
   // The space the page sets between letters, in pixels, on top of the font's own.
@@ -513,10 +515,11 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     text.name = tree.n ?? characters;
     // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
     text.textAutoResize = tree.bx ? 'NONE' : lines > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
+    // The canvas cannot set figures tabular, a stand-in is not as wide, and its own font can land a point off: such a text
+    // is spaced to the whole point the page's width reaches. Further off in its own font is a difference to report.
+    const reach = tree.rw ?? Math.ceil(width - 0.01);
     if (text.textAutoResize !== 'WIDTH_AND_HEIGHT') text.resize(width, height);
-    // The canvas cannot set figures tabular, and a stand-in is not as wide: such a text is spaced out to the page's width,
-    // in the whole points the canvas keeps a text's box on.
-    else if ((tree.tn || standsIn) && characters) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (Math.ceil(width - 0.01) - text.width) / characters.length };
+    else if (characters && (tree.tn || standsIn || Math.abs(reach - text.width) <= 1)) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (reach - text.width) / characters.length };
     texts.push({ variant, text: characters, web: width, figma: Math.round(text.width * 100) / 100 });
     return text;
   }

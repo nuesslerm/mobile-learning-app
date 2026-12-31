@@ -6763,3 +6763,13 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Measured on the Mac: 1,232 captures (154 states, 4 skins, 2 appearances) take 11 min 11 s. All 1,232 pass at 0.2% or under; the worst is 0.19% (`sheet-header.title`, RN skin, 216 pixels of a 1,110 by 102 tile), the worst full-screen state 0.03% (`sheet-scroll.rows`, shadcn).
 - The record was written from a fresh capture. It equals the drawn one in all 1,232 fingerprints, and `wf design coverage` counts 51 of 116 members drawn, every shown one. Six prompt dialog files differ between the two captures by one field the fingerprint does not hold: React Native Web gives a modal `role="dialog"` only when its fade-in's end event has fired, and that can be after the capture settles. Nothing drawn or recorded reads it.
 - Decision: keep all of it. `Sheet` is the item's title now, so coverage counts it.
+
+### 2026-12-31 — eight form and feedback members, and a text's box put on the page's whole point (#141, C5)
+
+- `PlacedInput`, `Textarea`, `ToggleGroup`, `ProgressBar`, `Notice`, `Admonition`, `CardHeader` and `CardContent` got showcase items: 22 states a skin, none of them an overlay.
+- Decision: isolated mode hides a text area's resize grip too. It is the browser's own, as the caret and the scroll bars are, and the App skin's text area showed it as a dot in the corner.
+- Measured: Figma keeps a one-line text's box on whole points, and it measured about one text in six a point wider or narrower than the page did (91 of 554 in the App skin, 89 of 582 in Orca), in the same font. A tile as large as a card hid it; Orca's `card-header.title`, 370 by 22 points, read 0.25% off by one such point.
+- Decision: the generator spaces a text in its own font to the whole point the page's width reaches, when Figma set it one point off. A wider gap is left alone, so it shows as a difference. The tree now carries that point (`rw`) where the text's box, which sits on whole pixels, reaches another one. Tried first and dropped: the nearest whole point (29 App states failed, since a hugging box must cover the page's width), and the reach of the pixel box (11 failed: 32.09 points is 96 pixels, which reaches 32 points, not 33).
+- Measured on the Mac: 1,408 captures (176 states, 4 skins, 2 appearances) take 13 min. All 1,408 pass at 0.2% or under. The worst is 0.06% (`separator.default`, App skin); the last batch's worst was 0.19%, a text box one point off; the 22 new states read 0.00% in every skin and appearance.
+- The record was written from a fresh capture, and `wf design coverage` counts 59 of 116 members drawn, every shown one.
+- Decision: keep all of it.

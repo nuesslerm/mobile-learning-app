@@ -16,10 +16,10 @@ export interface IsolatedShowcaseStateProps {
 
 /**
  * Web: every animation is over at once, so a state that spins is the same picture on every read and one that fades in is in.
- * No caret, focus ring or scroll bar either: the first blinks, and all three are the browser's own, not the skin's.
+ * No caret, focus ring, scroll bar or resize grip either: the first blinks, and all four are the browser's own, not the skin's.
  */
 const STILL =
-  '*{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;caret-color:transparent!important;scrollbar-width:none!important}*:focus{outline:none!important}';
+  '*{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;caret-color:transparent!important;scrollbar-width:none!important;resize:none!important}*:focus{outline:none!important}';
 
 /** Isolated mode: one showcase state alone on a bare page at its natural size (the whole page for one that draws on it), the reference a Figma component is compared with. */
 export function IsolatedShowcaseState({ itemId, stateId, skinName, SkinWrap }: IsolatedShowcaseStateProps) {

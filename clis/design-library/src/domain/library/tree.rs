@@ -466,6 +466,11 @@ impl Packer<'_, '_> {
         }
         if kind == "text" {
             letters(layer, &mut out);
+            // The box is on whole pixels, which can hide the whole point the text's width reaches on the page.
+            let reach = (number(&layer["width"]) - 0.01).ceil();
+            if reach != (right - left - 0.01).ceil() {
+                out.insert("rw".into(), json!(reach as i64));
+            }
             return Value::Object(out);
         }
         if !matches!(kind, "frame") {

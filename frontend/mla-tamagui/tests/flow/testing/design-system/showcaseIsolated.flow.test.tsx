@@ -238,4 +238,85 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(first).toEqual(third);
     expect(second).not.toEqual(first);
   });
+
+  it.each([
+    { item: 'placed-input', state: 'empty', tag: 'input', value: '', placeholder: 'Enter a list name' },
+    { item: 'placed-input', state: 'filled', tag: 'input', value: 'Graph problems', placeholder: 'Enter a list name' },
+    { item: 'textarea', state: 'empty', tag: 'textarea', value: '', placeholder: 'Describe your approach' },
+    { item: 'textarea', state: 'filled', tag: 'textarea', value: 'Keep a map from each value to its index.', placeholder: 'Describe your approach' },
+  ])('Given $item holds text or none, When its state $state opens in isolated mode, Then its field holds that text and names what to type', async ({ item, state, tag, value, placeholder }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const field = specimen.querySelector(tag) as HTMLInputElement | HTMLTextAreaElement;
+    expect(field.value).toBe(value);
+    expect(field.placeholder).toBe(placeholder);
+  });
+
+  it('Given a textarea that is disabled, When its state opens in isolated mode, Then its text cannot be changed', async () => {
+    await app.render('/showcase', { search: { item: 'textarea', state: 'disabled' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const field = specimen.querySelector('textarea') as HTMLTextAreaElement;
+    expect(field.value).toBe('Keep a map from each value to its index.');
+    expect(field.readOnly || field.disabled).toBe(true);
+  });
+
+  it('Given a textarea the browser would let a reader resize, When its state opens in isolated mode, Then it shows no resize grip of the browser', async () => {
+    await app.render('/showcase', { search: { item: 'textarea', state: 'filled' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    expect(getComputedStyle(specimen.querySelector('textarea') as HTMLTextAreaElement).resize).toBe('none');
+  });
+
+  it('Given a toggle group with the second option chosen, When its state opens in isolated mode, Then the second option alone stands out', async () => {
+    await app.render('/showcase', { search: { item: 'toggle-group', state: 'second-chosen' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const options = ['Day', 'Week', 'Month'].map((label) => {
+      const text = Array.from(specimen.querySelectorAll('*')).find((node) => node.children.length === 0 && node.textContent === label) as Element;
+      return text.closest('[role="radio"], [role="button"], button') ?? text;
+    });
+    const [first, second, third] = options.map(look);
+    expect(first).toEqual(third);
+    expect(second).not.toEqual(first);
+  });
+
+  it.each([
+    { state: 'empty', now: '0' },
+    { state: 'half', now: '50' },
+    { state: 'full', now: '100' },
+  ])('Given a progress bar that is $state, When its state opens in isolated mode, Then it tells how far along it is out of 100', async ({ state, now }) => {
+    await app.render('/showcase', { search: { item: 'progress-bar', state } });
+
+    await screen.findByTestId('ShowcaseSpecimen');
+    const bar = screen.getByTestId('ShowcaseProgressBar');
+    expect([bar.getAttribute('role'), bar.getAttribute('aria-valuemin'), bar.getAttribute('aria-valuemax'), bar.getAttribute('aria-valuenow')]).toEqual(['progressbar', '0', '100', now]);
+    expect(screen.getByTestId('ShowcaseProgressBarFill')).toBeTruthy();
+    expect(screen.getByTestId('ShowcaseProgressBarTrack')).toBeTruthy();
+  });
+
+  it.each([
+    { item: 'notice', state: 'default', shows: ['The agent is offline', 'Pair this phone with your computer to start a session.', 'Pair now'], hides: [] },
+    { item: 'admonition', state: 'info', shows: ['Hint', 'One pass over the array is enough.'], hides: [] },
+    { item: 'admonition', state: 'error', shows: ['Wrong answer', 'One pass over the array is enough.'], hides: ['Hint'] },
+    { item: 'admonition', state: 'untitled', shows: ['One pass over the array is enough.'], hides: ['Hint'] },
+    { item: 'card-header', state: 'title', shows: ['Runs per day'], hides: ['The last seven days'] },
+    { item: 'card-header', state: 'title-and-detail', shows: ['Runs per day', 'The last seven days'], hides: [] },
+    { item: 'card-content', state: 'tight', shows: ['Two Sum', 'Solved in 4 minutes'], hides: [] },
+  ])('Given $item says something, When its state $state opens in isolated mode, Then it shows those words and no others of the item', async ({ item, state, shows, hides }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    for (const text of shows) expect(specimen.textContent).toContain(text);
+    for (const text of hides) expect(specimen.textContent).not.toContain(text);
+  });
+
+  it('Given a notice that offers one way out, When its state opens in isolated mode, Then that way out is a button named by its label', async () => {
+    await app.render('/showcase', { search: { item: 'notice', state: 'default' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const buttons = Array.from(specimen.querySelectorAll('[role="button"], button'));
+    expect(buttons.map((button) => button.textContent)).toEqual(['Pair now']);
+  });
 });
