@@ -5,7 +5,8 @@ timeout: 180
 units: chunk=1; chunk=2; chunk=3; chunk=4; chunk=5; chunk=6; chunk=7; chunk=8
 features: leetcode, coding-agent
 ---]]
--- Paused: voice and AI edit entry points are flagged off (domain/featureFlags.ts). Add focus: true and bake EXPO_PUBLIC_LEETCODE_AI_EDIT=1 into the export or update to run it again.
+-- Paused by the AI edit flag. Enable EXPO_PUBLIC_LEETCODE_AI_EDIT=1 for manual runs.
+-- Browser runs also need EXPO_PUBLIC_DEVICE_LAB=1, EXPO_PUBLIC_DEVICE_INPUTS=1 and an active wf fixtures session.
 -- device-lab voice edit: a problem solved by short spoken edits, one small change per turn. A prepared speech clip is the
 -- microphone; the app's three backend calls (transcribe, plan, edit stats) are answered by network stubs, so the test needs no
 -- backend: the plan answers are committed in features/leetcode/testing/voiceStubs. With --env live=1 the real backend
@@ -104,6 +105,7 @@ local function speak(say, n)
   -- each turn's clip is committed under e2e/voice, named by its words, so a runner needs no speech tool
   local fixture = "e2e/voice/" .. say:lower():gsub("[^a-z0-9]+", "-"):gsub("^-+", ""):gsub("-+$", "") .. ".wav"
   if exists(fixture) then return fixture end
+  if not android then return fixtures:speech(say) end
   local wav = ("%s/%s-%d.wav"):format(out, problem, n)
   local p = io.popen(("printf '%%s' %q | %s -m %s -f %s >/dev/null 2>&1; echo $?"):format(say, piper, model, wav))
   local code = p:read("*l"); p:close()
@@ -158,7 +160,8 @@ run_flow("open route", function()
     assert_true(seed ~= nil, ("no seed for %s chunk %d"):format(problem, chunk))
     link = link .. "?seed64=" .. base64url(seed)
   end
-  device:open_link(link)
+  device:open_link(android and link or fixtures:launch(link))
+  if not android then assert(fixtures:wait_until_paired(60000)) end
   wait_route({id='ProblemEditorScreen'}, 240)
   -- the static page paints its buttons before its scripts have hydrated them, and a tap before that is lost: wait for the first route.change
   if not android then
@@ -224,21 +227,21 @@ while true do
   local hits_before = stubbed and #device:get_network_stub_hits() or 0
   if stubbed then stub_turn(say, n) end
   local wav = speak(say, n)
-  local fh = assert(io.open(wav, "rb")); local size = fh:seek("end"); fh:close()
-  local clip_s = math.max(1, (size - 44) / 44100) -- piper writes 22.05 kHz 16-bit mono
-  device:set_microphone_input(wav)
+  local occurrence
+  if android then
+    device:set_microphone_input(wav)
+  else
+    occurrence = fixtures:upload("microphone", wav)
+  end
   if device:get_element({id='EditorHelperRails'}) then done() end
   device:tap_on({id='ProblemEditorVoiceStartButton'})
-  if not android then device:assert_visible({id='ProblemEditorVoiceToolbar-Send'}) end
-  local function mic_took() return device:get_device_state('microphone').consumed end
-  -- the first recording asks for the microphone first; "ALLOW" alone would also match "DON'T ALLOW"
-  if not device:extended_wait_until{condition=mic_took, timeout=4000, optional=true}
-    and android and device:extended_wait_until{visible={text='WHILE USING THE APP'}, timeout=3000, optional=true} then
-    device:tap_on({text='WHILE USING THE APP'})
-  end
-  device:extended_wait_until{condition=mic_took, timeout=10000, label='the recorder took the clip'}
-  sleep_ms(clip_s * 1000) -- the clip plays in real time from the recorder's start: stopping earlier would cut the sentence
   if android then
+    local function mic_took() return device:get_device_state('microphone').consumed end
+    if not device:extended_wait_until{condition=mic_took, timeout=4000, optional=true}
+      and device:extended_wait_until{visible={text='WHILE USING THE APP'}, timeout=3000, optional=true} then
+      device:tap_on({text='WHILE USING THE APP'})
+    end
+    device:extended_wait_until{condition=mic_took, timeout=10000, label='the recorder took the clip'}
     -- while recording, the waveform keeps uiautomator from going idle: Send is tapped where the toolbar draws it
     for i = 1, 8 do
       local x, y = across(467), from_bottom(i % 2 == 1 and 880 or 884)
@@ -252,8 +255,11 @@ while true do
       if device:get_element({id='ProblemEditorVoiceReviewSheet-TranscriptLabel'}) or device:get_element({id='ProblemEditorVoiceToolbar-Send'}) == nil then break end
     end
   else
-    -- the recorder can end by itself once the clip is over: then the review is already coming and Send is gone
-    if device:get_element({id='ProblemEditorVoiceToolbar-Send'}) then device:tap_on({id='ProblemEditorVoiceToolbar-Send'}, {optional=true}) end
+    device:assert_visible({id='ProblemEditorVoiceToolbar-Send'})
+    fixtures:wait(occurrence, "consumed", 15000)
+    fixtures:wait(occurrence, "finished", 45000)
+    device:tap_on({id='ProblemEditorVoiceToolbar-Send'})
+    fixtures:assert_queue_empty("microphone")
   end
   local heard, transcribe_logged
   local function info_log() return table.concat(device:get_logs{level='info'}, "\n") end

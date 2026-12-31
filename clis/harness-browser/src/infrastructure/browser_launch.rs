@@ -16,7 +16,6 @@ const LOAD_WAIT: Duration = Duration::from_secs(10);
 const BINDING_WRAPPER: &str = "(() => { for (const n of ['__mcpOpenedUrl', '__mcpFocusChange']) { const raw = window[n]; if (typeof raw !== 'function') continue; window[n] = (p) => raw(typeof p === 'string' ? p : JSON.stringify(p)); } })();";
 const KEYBOARD_SHOWN: &str = "(() => { const st = window.__shell && typeof window.__shell.getStatus === 'function' ? window.__shell.getStatus() : null; return st ? !!st.keyboardVisible : null; })()";
 const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const id = Math.random().toString(36).slice(2); const report = (focused) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn({ id, focused }); }; let focused = document.hasFocus(); const now = () => queueMicrotask(() => report(focused && isEditable(document.activeElement))); const gained = () => { focused = true; now(); }; document.addEventListener('focusin', gained, true); document.addEventListener('pointerdown', gained, true); document.addEventListener('focusout', now, true); window.addEventListener('focus', gained); window.addEventListener('blur', () => { focused = false; report(false); }); window.addEventListener('pagehide', () => report(false)); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
-const FAKE_MIC: &str = include_str!("../../../cdp/src/infrastructure/js/fake_mic.js");
 const FAKE_CAMERA: &str = include_str!("../../../cdp/src/infrastructure/js/fake_camera.js");
 const OPENED_URLS: &str = include_str!("../../../cdp/src/infrastructure/js/opened_urls.js");
 
@@ -121,14 +120,8 @@ pub fn open(args: &Value) -> Res<Session> {
 
     // a container's /dev/shm is 64 MB: a large page's renderer outgrew it on the CI runner (ERR_INSUFFICIENT_RESOURCES)
     let mut chrome_args = vec!["--autoplay-policy=no-user-gesture-required".to_string(), "--disable-dev-shm-usage".to_string()];
-    if let Some(audio) = text(args, "audioFile") {
-        if !std::path::Path::new(audio).exists() {
-            return Err(format!("--audio-file not found: {audio}"));
-        }
-        if !audio.to_ascii_lowercase().ends_with(".wav") {
-            return Err(format!("--audio-file must be a .wav -- Chromium's fake capturer reads PCM and falls back to a generated tone for anything else, which looks like a passing test that transcribes nothing. Got: {audio}"));
-        }
-        chrome_args.extend(["--use-fake-device-for-media-stream".to_string(), "--use-fake-ui-for-media-stream".to_string(), format!("--use-file-for-fake-audio-capture={audio}")]);
+    if text(args, "audioFile").is_some() {
+        return Err("Supply microphone recordings through wf fixtures and an enabled device lab build".into());
     }
     if emulates {
         chrome_args.extend([format!("--force-device-scale-factor={dpr}"), "--disable-site-isolation-trials".into(), "--use-fake-ui-for-media-stream".into(), "--use-fake-device-for-media-stream".into()]);
@@ -185,7 +178,6 @@ pub fn open(args: &Value) -> Res<Session> {
         }
         page.add_init_script(BINDING_WRAPPER)?;
         page.add_init_script(OPENED_URLS)?;
-        page.add_init_script(FAKE_MIC)?;
         page.add_init_script(FAKE_CAMERA)?;
         if keyboard_mock {
             page.add_init_script(FOCUS_SCRIPT)?;

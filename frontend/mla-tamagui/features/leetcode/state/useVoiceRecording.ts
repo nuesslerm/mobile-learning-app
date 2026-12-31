@@ -19,6 +19,7 @@ export interface UseVoiceRecordingResult {
    */
   amplitudes: number[];
   startRecording: () => Promise<void>;
+  cancelRecording: () => Promise<void>;
   stopRecording: () => Promise<VoiceRecording | null>;
 }
 
@@ -91,7 +92,14 @@ export function useVoiceRecording(): UseVoiceRecordingResult {
     }
   }, [audio, recording]);
 
+  const cancelRecording = useCallback(async () => {
+    recording.clearWaveform();
+    if (audio.cancel) await audio.cancel();
+    else await audio.stop();
+  }, [audio, recording]);
+
   return {
+    cancelRecording,
     ...snapshot,
     startRecording,
     stopRecording,

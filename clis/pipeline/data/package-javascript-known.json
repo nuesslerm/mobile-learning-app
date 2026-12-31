@@ -8,7 +8,6 @@
   ".opencode/plugin/load-env.js": "56058664b4cd27afd1481a3c29601b85ceae0d02",
   "backend/leetcode-backend/service/harness/node.js": "7200c9bbd04319ccebc8400cbbab1c55cdd7a1e7",
   "clis/cdp/src/infrastructure/js/fake_camera.js": "73f8215c03a60ffbf4ef1c23692f3d65a14ec35d",
-  "clis/cdp/src/infrastructure/js/fake_mic.js": "a9db8b9db1c9133c0d1be7fb942d25cab1132f88",
   "clis/cdp/src/infrastructure/js/indicators.js": "e2ab20ce4fd33ef06e31642399c6dd1843921114",
   "clis/cdp/src/infrastructure/js/opened_urls.js": "1da178358f4b4e17f0003ac877707c4edb1ad720",
   "clis/cdp/src/infrastructure/js/visual_collector.js": "75f5f93bce37c08cce303b5f84f6283104534b41",

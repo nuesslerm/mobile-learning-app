@@ -1,3 +1,4 @@
+import { useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import {
   RecordingPresets,
@@ -48,7 +49,20 @@ const AudioRecordingContext = createContext<AudioRecordingPort | null>(null);
  * get the same metering-derived level (0-1) the hook used to feed its
  * waveform.
  */
-export function ExpoAudioRecorderProvider({ children }: { children: ReactNode }) {
+export function ExpoAudioRecorderProvider({ audio, children }: { audio?: AudioRecordingPort; children: ReactNode }) {
+  return audio
+    ? <SuppliedAudio audio={audio}>{children}</SuppliedAudio>
+    : <HardwareAudio>{children}</HardwareAudio>;
+}
+
+function SuppliedAudio({ audio, children }: { audio: AudioRecordingPort; children: ReactNode }) {
+  useOnUnmount(() => {
+    void audio.cancel?.().catch((error) => Logger.withError(error).warn('audio.recorder.cancel_failed'));
+  });
+  return <AudioRecordingContext.Provider value={audio}>{children}</AudioRecordingContext.Provider>;
+}
+
+function HardwareAudio({ children }: { children: ReactNode }) {
   const recorder = useAudioRecorder(RECORDING_OPTIONS);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef(0);

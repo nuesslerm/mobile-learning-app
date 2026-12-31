@@ -71,7 +71,6 @@ fn defaults(d: &MockDaemon, s: &SlotSandbox) {
     d.rule("outerEval", "return r.count", vec![evaluated(json!(1))]);
     d.rule("outerEval", ").tree", vec![evaluated(json!([]))]);
     d.rule("outerEval", "dpr: devicePixelRatio", vec![evaluated(json!({ "width": 393, "height": 852, "dpr": 3 }))]);
-    d.rule("outerEval", "__mcpFakeMicState", vec![evaluated(json!({ "queued": [], "consumed": ["clip.wav"] }))]);
     d.rule("outerEval", "testids", vec![evaluated(json!({ "url": "http://x/", "title": "x", "testids": ["Go"], "text": "Go" }))]);
     d.rule("shellEval", "getStatus", vec![evaluated(json!({ "visible": true, "bounds": { "left": 0, "top": 582, "right": 393, "bottom": 852 } }))]);
     d.rule("waitObserve", "setTimeout(look,100)", vec![json!({ "result": json!({ "hit": go }).to_string() })]);
@@ -125,9 +124,9 @@ fn the_wait_verbs_return_on_the_event() {
     let waits = "local blue = function(c) return c.b > 200 and c.r < 80 end\n\
         local function met(f, ms, label) return device:extended_wait_until{condition=f, timeout=ms, interval=50, optional=true, label=label} ~= nil end\n\
         log(json.encode({ pixel = met(function() return blue(device:get_pixel('62.5%,37.5%')) end, 5000), keyboard = met(function() return not device:get_device_state('keyboard').visible end, 5000),\n\
-          recording = met(function() return device:get_device_state('microphone').consumed end, 5000), never = met(function() return device:get_device_state('keyboard').visible end, 300, 'keyboard back') }))";
+          recording = device.platform == 'android' and met(function() return device:get_device_state('microphone').consumed end, 5000), never = met(function() return device:get_device_state('keyboard').visible end, 300, 'keyboard back') }))";
     for platform in ["android", "browser"] {
-        // Given a screen that turns blue at (2,1), a keyboard that goes down and a recorder that takes the clip, each on the
+        // Given a screen that turns blue at (2,1), a keyboard that goes down and an Android recorder that takes the clip, each on the
         // fourth look
         let log = s.repo.join(format!("waits-{platform}.jsonl")).display().to_string();
         let env = [("STUB_FLIP", "3"), ("STUB_PNG_BEFORE", white.as_str()), ("STUB_PNG", blue.as_str()), ("STUB_IME", "false"), ("WF_WAIT_LOG", log.as_str())];
@@ -137,7 +136,6 @@ fn the_wait_verbs_return_on_the_event() {
             let flip = |before: Value, after: Value| vec![before.clone(), before.clone(), before, after];
             d.rule("screenshot", "", flip(json!({ "path": white }), json!({ "path": blue })));
             d.rule("shellEval", "getStatus", flip(evaluated(json!({ "visible": true, "bounds": { "left": 0, "top": 582, "right": 393, "bottom": 852 } })), evaluated(json!({ "visible": false, "bounds": null }))));
-            d.rule("outerEval", "__mcpFakeMicState", flip(evaluated(json!({ "queued": ["c.wav"], "consumed": [] })), evaluated(json!({ "queued": [], "consumed": ["c.wav"] }))));
             defaults(&d, &s);
             d
         });
@@ -147,9 +145,9 @@ fn the_wait_verbs_return_on_the_event() {
         assert_eq!(r.exit_code, 0, "{platform}: {}", out(&r));
         let line = r.stdout.lines().find(|l| l.contains("\"pixel\"")).unwrap_or_else(|| panic!("{platform}: {}", out(&r)));
         let v: Value = serde_json::from_str(line.split_once('{').map(|(_, rest)| format!("{{{rest}")).unwrap().trim()).unwrap();
-        assert_eq!((v["pixel"].clone(), v["keyboard"].clone(), v["recording"].clone(), v["never"].clone()), (json!(true), json!(true), json!(true), json!(false)), "{platform}: {v}");
+        assert_eq!((v["pixel"].clone(), v["keyboard"].clone(), v["recording"].clone(), v["never"].clone()), (json!(true), json!(true), json!(platform == "android"), json!(false)), "{platform}: {v}");
         let looks = match &browser {
-            Some(d) => vec![("px", d.count("screenshot", "")), ("rec", d.count("outerEval", "__mcpFakeMicState"))],
+            Some(d) => vec![("px", d.count("screenshot", ""))],
             None => {
                 let calls = s.calls("adb");
                 ["screencap", "inj.marker"].iter().zip(["px", "rec"]).map(|(needle, kind)| (kind, calls.iter().filter(|c| c.contains(needle)).count())).collect()

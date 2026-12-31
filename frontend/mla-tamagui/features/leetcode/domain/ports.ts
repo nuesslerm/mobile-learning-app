@@ -95,6 +95,7 @@ export interface AudioRecordingPort {
   requestPermission(): Promise<boolean>;
   start(): Promise<void>;
   stop(): Promise<VoiceRecording | null>;
+  cancel?(): Promise<void>;
   subscribe(l: (s: { isRecording: boolean; durationMs: number; level: number }) => void): () => void;
 }
 

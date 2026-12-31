@@ -269,8 +269,15 @@ export function useVoiceEdit(
     const editId = beginTurn('voice');
     Logger.info('voice_edit.start', { codeLength: currentCode.length, editId });
     setState({ ...EMPTY_STATE, phase: 'recording', source: 'voice', editId });
-    await recording.startRecording();
-  }, [currentCode.length, recording, beginTurn]);
+    try {
+      await recording.startRecording();
+    } catch (error) {
+      Logger.withError(error).warn('voice_edit.recording_failed');
+      const message = errorMessage(error);
+      endTurn('error', message);
+      showError(message);
+    }
+  }, [currentCode.length, recording, beginTurn, endTurn, showError]);
 
   const startTextEdit = useCallback(
     (initialText = '') => {
@@ -383,9 +390,15 @@ export function useVoiceEdit(
   const stop = useCallback(async () => {
     if (!recording.isRecording) return;
     Logger.info('voice_edit.stop', { durationMs: recording.durationMs });
-    const voiceRecording = await recording.stopRecording();
-    await runTranscribe(voiceRecording);
-  }, [recording, runTranscribe]);
+    try {
+      await runTranscribe(await recording.stopRecording());
+    } catch (error) {
+      Logger.withError(error).warn('voice_edit.stop_failed');
+      const message = errorMessage(error);
+      endTurn('error', message);
+      showError(message);
+    }
+  }, [recording, runTranscribe, endTurn, showError]);
 
   const updateTranscript = useCallback((text: string) => {
     setState((prev) =>
@@ -548,12 +561,12 @@ export function useVoiceEdit(
   const cancel = useCallback(() => {
     speculativePlanRef.current = null;
     Logger.info('voice_edit.cancel', {});
-    if (recording.isRecording) {
-      void recording.stopRecording();
+    if (state.phase === 'recording') {
+      void recording.cancelRecording().catch((error) => Logger.withError(error).warn('voice_edit.cancel_failed'));
     }
     endTurn('cancelled');
     setState(EMPTY_STATE);
-  }, [recording, endTurn]);
+  }, [recording, endTurn, state.phase]);
 
   const markApplied = useCallback(
     (applied: { pickedIndex?: number; codeAfter: string }) => {

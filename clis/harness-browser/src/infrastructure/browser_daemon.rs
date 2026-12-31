@@ -476,7 +476,7 @@ impl Daemon {
             "press" => self.press(args),
             "drag" => self.drag(args),
             "stroke" => self.stroke(args),
-            "audioInject" | "cameraInject" => self.inject(args, method == "audioInject"),
+            "cameraInject" => self.inject_camera(args),
             "tailnetForward" => self.tailnet_forward(args),
             "networkProxy" => {
                 let pattern = text(args, "pattern").ok_or("pattern is required")?.to_string();
@@ -787,64 +787,35 @@ impl Daemon {
         Ok(json!({ "stroked": reference, "points": count, "samples": samples, "sent": drawn.sent, "coalesced": drawn.moves - drawn.sent, "maxMoveMs": drawn.max_move_ms, "ms": drawn.ms, "pointer": if touch { "touch" } else { "mouse" } }))
     }
 
-    fn inject(&mut self, args: &Value, audio: bool) -> Res<Value> {
-        let noun = if audio { "audio-inject" } else { "camera-inject" };
+    fn inject_camera(&mut self, args: &Value) -> Res<Value> {
         let path = text(args, "path").ok_or("path is required")?.to_string();
         if !std::path::Path::new(&path).exists() {
-            return Err(format!("{noun} file not found: {path}"));
+            return Err(format!("camera-inject file not found: {path}"));
         }
         let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(|e| format!(".{}", e.to_ascii_lowercase())).unwrap_or_default();
-        let table: &[(&str, &str)] = if audio {
-            &[(".wav", "audio/wav"), (".mp3", "audio/mpeg"), (".m4a", "audio/mp4"), (".mp4", "audio/mp4"), (".aac", "audio/aac"), (".ogg", "audio/ogg"), (".opus", "audio/ogg"), (".webm", "audio/webm"), (".flac", "audio/flac")]
-        } else {
-            &[(".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".webp", "image/webp"), (".webm", "video/webm"), (".mp4", "video/mp4")]
-        };
+        let table = &[(".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".webp", "image/webp"), (".webm", "video/webm"), (".mp4", "video/mp4")];
         let Some((_, mime)) = table.iter().find(|(e, _)| *e == ext) else {
             let supported = table.iter().map(|(e, _)| *e).collect::<Vec<_>>().join(", ");
-            return Err(if audio {
-                format!("audio-inject cannot guess a media type for \"{}\" -- supported: {supported}", if ext.is_empty() { &path } else { &ext })
-            } else {
-                format!("camera-inject cannot show \"{}\" -- supported: {supported}", if ext.is_empty() { &path } else { &ext })
-            });
+            return Err(format!("camera-inject cannot show \"{}\" -- supported: {supported}", if ext.is_empty() { &path } else { &ext }));
         };
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
         let clip = json!({ "base64": cdp::BASE64.encode(&bytes), "mimeType": mime, "label": path });
         let page = self.find(args)?.page();
-        if audio {
-            // A refusal set with `permission` stands only until this grants; the fake microphone needs the grant.
-            let _ = page.set_permission("microphone", "granted");
-        }
-        // replace: one pending clip, as a phone's microphone has one input, and a fresh consumed list for it
-        let reset = if args.get("replace").and_then(Value::as_bool) == Some(true) { "const m = globalThis.__mcpFakeMic; if (m) { m.queue.length = 0; m.consumed.length = 0; }" } else { "" };
-        let expression = if audio {
-            format!("(() => {{ const push = globalThis.__mcpFakeMicPush; if (typeof push !== 'function') return false; {reset} push({clip}); return true; }})()")
-        } else {
-            format!("(async () => {{ const set = globalThis.__mcpFakeCameraSet; return typeof set === 'function' ? await set({clip}) : null; }})()")
-        };
+        let expression = format!("(async () => {{ const set = globalThis.__mcpFakeCameraSet; return typeof set === 'function' ? await set({clip}) : null; }})()");
         let (mut frames, mut size) = (0, json!({ "width": 0, "height": 0 }));
         for frame in page.frames()? {
             // A frame mid-navigation is skipped: the others still get the source.
             if let Ok(done) = page.eval_in_frame(&frame.id, &expression) {
-                if audio && done == json!(true) {
-                    frames += 1;
-                } else if !audio && done.is_object() {
+                if done.is_object() {
                     frames += 1;
                     size = done;
                 }
             }
         }
         if frames == 0 {
-            return Err(if audio {
-                "audio-inject found no frame with the fake microphone installed -- the init script lands on navigation, so navigate (or reload) after opening the browser".into()
-            } else {
-                "camera-inject: no frame has the fake camera installed -- is a page loaded?".into()
-            });
+            return Err("camera-inject: no frame has the fake camera installed -- is a page loaded?".into());
         }
-        Ok(if audio {
-            json!({ "label": path, "mimeType": mime, "bytes": bytes.len(), "frames": frames })
-        } else {
-            json!({ "path": path, "width": size["width"], "height": size["height"], "frames": frames })
-        })
+        Ok(json!({ "path": path, "width": size["width"], "height": size["height"], "frames": frames }))
     }
 
     fn tailnet_forward(&mut self, args: &Value) -> Res<Value> {

@@ -1,3 +1,4 @@
+import type { TerminalInputs, TerminalRecording } from '../../domain/ports';
 import { pickTerminalImage } from './pickTerminalImage';
 import { useOnUnmount } from '@lib/effects';
 import { useRef, useState } from 'react';
@@ -37,16 +38,48 @@ type Props = {
   insert: (text: string) => void;
   notify: (message: string) => void;
 };
-export function TerminalMedia({
-  pair,
-  checkout,
-  api,
-  editable,
-  insert,
-  notify,
-}: Props) {
-  const c = useTabColors(),
-    recorder = useAudioRecorder(options);
+export function TerminalMedia({ inputs, ...props }: Props & { inputs?: TerminalInputs }) {
+  return inputs ? <Controls {...props} media={inputs} /> : <Hardware {...props} />;
+}
+
+function Hardware(props: Props) {
+  const recorder = useAudioRecorder(options);
+  async function record(): Promise<TerminalRecording> {
+    if (!(await requestRecordingPermissionsAsync()).granted)
+      throw new Error('Allow microphone access in Settings to dictate.');
+    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+    try {
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch (error) {
+      await setAudioModeAsync({ allowsRecording: false });
+      throw error;
+    }
+    const finish = async (keep: boolean) => {
+      try {
+        await recorder.stop();
+        if (!recorder.uri) throw new Error('The recording could not be read.');
+        const { File } = await import('expo-file-system');
+        const file = new File(recorder.uri);
+        try {
+          return keep ? await file.arrayBuffer() : new ArrayBuffer(0);
+        } finally {
+          if (file.exists) file.delete();
+        }
+      } finally {
+        await setAudioModeAsync({ allowsRecording: false });
+      }
+    };
+    return { stop: () => finish(true), cancel: async () => { await finish(false); } };
+  }
+  return <Controls {...props} media={{ record, pickImage: pickTerminalImage }} />;
+}
+
+function Controls({
+  pair, checkout, api, editable, insert, notify, media,
+}: Props & { media: Pick<TerminalInputs, 'record' | 'pickImage'> }) {
+  const c = useTabColors();
+  const active = useRef<TerminalRecording | null>(null);
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
   const live = useRef(true),
@@ -55,11 +88,9 @@ export function TerminalMedia({
     holdStart = useRef<Promise<void> | null>(null);
   useOnUnmount(() => {
     live.current = false;
-    if (recorder.isRecording && !working.current)
-      void recorder
-        .stop()
-        .then(() => setAudioModeAsync({ allowsRecording: false }))
-        .catch((error) => Logger.withError(error).warn('coding_agent.audio_stop_failed'));
+    void active.current?.cancel()
+      .catch((error) => Logger.withError(error).warn('coding_agent.audio_stop_failed'));
+    active.current = null;
   });
   const failure = (cause: unknown, fallback: string) => {
     if (live.current) notify(cause instanceof Error ? cause.message : fallback);
@@ -69,7 +100,7 @@ export function TerminalMedia({
     working.current = true;
     setBusy(true);
     try {
-      const encoded = await pickTerminalImage();
+      const encoded = await media.pickImage();
       if (encoded === null) return;
       const jpeg = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
       const path = await api.terminalImage(pair, checkout, jpeg.buffer);
@@ -87,39 +118,23 @@ export function TerminalMedia({
     working.current = true;
     setBusy(true);
     try {
-      if (recorder.isRecording) {
-        await recorder.stop();
-        if (live.current) setRecording(false);
-        await setAudioModeAsync({ allowsRecording: false });
-        if (!recorder.uri) throw new Error('The recording could not be read.');
-        const { File } = await import('expo-file-system');
-        const file = new File(recorder.uri);
-        try {
-          const text = await api.transcribe(pair, await file.arrayBuffer());
-          if (live.current && text) insert(text);
-        } finally {
-          if (file.exists) file.delete();
-        }
-      } else {
-        if (!(await requestRecordingPermissionsAsync()).granted)
-          throw new Error('Allow microphone access in Settings to dictate.');
+      if (active.current) {
+        const clip = active.current;
+        active.current = null;
+        setRecording(false);
+        const wav = await clip.stop();
         if (!live.current) return;
-        await setAudioModeAsync({
-          allowsRecording: true,
-          playsInSilentMode: true,
-        });
-        await recorder.prepareToRecordAsync();
-        if (live.current) {
-          recorder.record();
-          setRecording(true);
-        } else {
-          await setAudioModeAsync({ allowsRecording: false });
-        }
+        const text = await api.transcribe(pair, wav);
+        if (live.current && text) insert(text);
+      } else {
+        const clip = await media.record();
+        if (!live.current) return await clip.cancel();
+        active.current = clip;
+        setRecording(true);
       }
     } catch (e) {
       Logger.withError(e).warn('coding_agent.terminal_dictation_failed');
       failure(e, 'Could not dictate into this terminal.');
-      await setAudioModeAsync({ allowsRecording: false });
       if (live.current) setRecording(false);
     } finally {
       working.current = false;
@@ -143,14 +158,14 @@ export function TerminalMedia({
           held.current = false;
         }}
         onLongPress={() => {
-          if (working.current || recorder.isRecording) return;
+          if (working.current || active.current) return;
           held.current = true;
           holdStart.current = toggle();
         }}
         onPressOut={() => {
           if (held.current) {
             void holdStart.current?.then(() => {
-              if (live.current && recorder.isRecording) void toggle();
+              if (live.current && active.current) void toggle();
             });
           }
         }}
