@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { libraryArtwork } from './libraryArtwork';
 import { useLibrary } from '../../state/library/useLibrary';
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 import { routeOpened, usePrefetchProblem } from './prefetch';
 
 const tabs = [
@@ -21,7 +21,7 @@ const tabs = [
 export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: ReturnType<typeof useRouteNavigation>['pushRoute']; onLibrary: () => void; onSearch: () => void }) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
-  const { libraryContent } = useLeetCodePorts();
+  const { libraryContent } = useLeetCode();
   const { lastOpened } = useLibrary();
   const resume = libraryContent.rows.find((row) => row.id === lastOpened);
   usePrefetchProblem(resume?.id);

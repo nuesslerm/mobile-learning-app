@@ -1,8 +1,8 @@
 import { Logger } from '@lib/logging';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import type { AudioRecordingPort, VoiceRecording } from '../domain/ports';
-import { useLeetCodePorts } from './ports';
+import type { VoiceRecording } from '../domain/ports';
+import { useLeetCode, type LeetCode } from './useCases';
 
 const BAR_COUNT = 14;
 
@@ -27,7 +27,7 @@ type RecordingSnapshot = Pick<UseVoiceRecordingResult, 'isRecording' | 'duration
 const idle: RecordingSnapshot = { isRecording: false, durationMs: 0, amplitudes: [] };
 const getServerSnapshot = () => idle;
 
-function createVoiceRecordingState(audio: AudioRecordingPort) {
+function createVoiceRecordingState(run: LeetCode['run']) {
   let snapshot = idle;
   let unsubscribe: (() => void) | undefined;
   const listeners = new Set<() => void>();
@@ -40,12 +40,15 @@ function createVoiceRecordingState(audio: AudioRecordingPort) {
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
-      unsubscribe ??= audio.subscribe(({ isRecording, durationMs, level }) => {
-        publish({
-          isRecording,
-          durationMs,
-          amplitudes: isRecording ? [...snapshot.amplitudes, level].slice(-BAR_COUNT) : [],
-        });
+      unsubscribe ??= run({
+        kind: 'FollowRecording',
+        listener: ({ isRecording, durationMs, level }) => {
+          publish({
+            isRecording,
+            durationMs,
+            amplitudes: isRecording ? [...snapshot.amplitudes, level].slice(-BAR_COUNT) : [],
+          });
+        },
       });
       return () => {
         listeners.delete(listener);
@@ -62,41 +65,35 @@ function createVoiceRecordingState(audio: AudioRecordingPort) {
 }
 
 export function useVoiceRecording(): UseVoiceRecordingResult {
-  const { audio } = useLeetCodePorts();
-  const recording = useMemo(() => createVoiceRecordingState(audio), [audio]);
+  const { run } = useLeetCode();
+  const recording = useMemo(() => createVoiceRecordingState(run), [run]);
   const snapshot = useSyncExternalStore(recording.subscribe, recording.getSnapshot, getServerSnapshot);
 
   const startRecording = useCallback(async () => {
-    const granted = await audio.requestPermission();
-    if (!granted) {
-      Logger.warn('voice_edit.record.permission_denied');
-      return;
-    }
-
     recording.prepare();
     try {
-      await audio.start();
+      const granted = await run({ kind: 'StartRecording' });
+      if (!granted) Logger.warn('voice_edit.record.permission_denied');
     } catch (err) {
       Logger.withError(err).error('voice_edit.record.start_failed');
       throw err;
     }
-  }, [audio, recording]);
+  }, [run, recording]);
 
   const stopRecording = useCallback(async (): Promise<VoiceRecording | null> => {
     recording.clearWaveform();
     try {
-      return await audio.stop();
+      return await run({ kind: 'StopRecording' });
     } catch (err) {
       Logger.withError(err).error('voice_edit.record.stop_failed');
       throw err;
     }
-  }, [audio, recording]);
+  }, [run, recording]);
 
   const cancelRecording = useCallback(async () => {
     recording.clearWaveform();
-    if (audio.cancel) await audio.cancel();
-    else await audio.stop();
-  }, [audio, recording]);
+    await run({ kind: 'CancelRecording' });
+  }, [run, recording]);
 
   return {
     cancelRecording,

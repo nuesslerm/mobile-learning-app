@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SYMBOL_GROUPS, isDefaultGroups, moveGroup } from '../../domain/editor-settings/symbolGroups';
-import { DEFAULT_RAIL_STYLE, DEFAULT_SYMBOL_BAR_SHOWN, useSymbolBarStore } from '../editor/symbolBarStore';
+import { useSymbolBarStore } from '../editor/symbolBarStore';
+import { DEFAULT_RAIL_STYLE, DEFAULT_SYMBOL_BAR_SHOWN } from '../../domain/editor-settings/defaults';
 
 // the real package's web shim reaches for `window`, which this node suite does not have: an in-memory storage stands in for it
 vi.mock('@react-native-async-storage/async-storage', () => {

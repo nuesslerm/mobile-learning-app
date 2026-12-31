@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ErrorCheckpoint, ErrorJump as EditorJump } from '../../../domain/editor/errorJump';
-import type { RunEditor } from '../../../domain/run/runEditor';
-import { createErrorJump } from '../useErrorJump';
+import type { ErrorCheckpoint, ErrorJump as EditorJump } from '../../editor/errorJump';
+import type { RunEditor } from '../runEditor';
+import { createErrorJump } from '../errorJump';
 
 const CHECKPOINT: ErrorCheckpoint = { text: 'a\nb', revision: 1 as never, instance: 'i' };
 

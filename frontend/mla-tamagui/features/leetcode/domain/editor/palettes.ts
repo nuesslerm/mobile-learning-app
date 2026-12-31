@@ -1,5 +1,3 @@
-import type { TextStyle } from 'react-native';
-
 const CODE_PALETTE_IDS = [
   'one-dark',
   'monokai',
@@ -19,7 +17,7 @@ export type CodePalette = {
   selection: string;
   classes: Record<
     string,
-    { color: string; fontStyle?: TextStyle['fontStyle'] }
+    { color: string; fontStyle?: 'normal' | 'italic' }
   >;
 };
 
@@ -161,9 +159,13 @@ const GITHUB_LIGHT: CodePalette = {
   },
 };
 
-export const CODE_PALETTES: Record<CodePaletteId, CodePalette> = {
+const CODE_PALETTES: Record<CodePaletteId, CodePalette> = {
   'one-dark': ONE_DARK,
   monokai: MONOKAI,
   'solarized-dark': SOLARIZED_DARK,
   'github-light': GITHUB_LIGHT,
 };
+
+export function getPalette(paletteId: CodePaletteId): CodePalette {
+  return CODE_PALETTES[paletteId];
+}

@@ -36,9 +36,9 @@ import { applyPlannedEdit, readBasis, type EditBasis, type EditOutcome, type Edi
 import { lineHeightFor } from '../../domain/editor-settings/editorPreferences';
 import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
 import { useCodeEditorSettingsStore } from '../../state/editor/editorSettings';
-import type { DocumentChange, EditorDocumentSource } from '../../state/editor/editorDocument';
+import type { DocumentChange, EditorDocumentSource } from '../../domain/editor/editorDocument';
 import { useEditorPreferencesStore } from '../../state/editor/editorPreferencesStore';
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 import { EditorPage } from './EditorPage';
 import { editorAppearanceFor, useEditorAppearance } from './useEditorAppearance';
 import type { EditResult } from '../../domain/editor/editing';
@@ -175,7 +175,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     const { backgroundColor } = useEditorAppearance(canvas);
 
     // HTML is static — no config injected. All config flows via postMessage.
-    const { editorBridge, clock, timers } = useLeetCodePorts();
+    const { editorBridge, clock, timers } = useLeetCode();
     const { source, htmlBytes } = useMemo(() => {
       const html = editorBridge.html();
       return { source: editorBridge.pageSource?.(html) ?? { html }, htmlBytes: html.length };

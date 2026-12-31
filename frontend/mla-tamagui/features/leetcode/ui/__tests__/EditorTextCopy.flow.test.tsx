@@ -11,7 +11,8 @@ import { Platform } from 'react-native';
 import { app } from '../../../../tests/flow/app';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 
 // The device tests read the document from CodeEditorText, a native node the app keeps in step with the page: the web view's own

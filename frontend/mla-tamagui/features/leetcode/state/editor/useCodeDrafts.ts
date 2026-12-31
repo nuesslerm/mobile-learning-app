@@ -2,8 +2,7 @@ import { Logger } from '@lib/logging';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import type { CodeDraftPort } from '../../domain/ports';
-import { useLeetCodePorts } from '../ports';
+import { useLeetCode, type LeetCode } from '../useCases';
 
 export type DraftStatus = 'saved' | 'saving' | 'unsaved';
 
@@ -16,7 +15,7 @@ export type CodeDraftSession = {
 type Draft = { code: string | null; status: DraftStatus; writeId?: symbol };
 type Drafts = Partial<Record<string, Draft>>;
 
-function codeDraftQuery(port: CodeDraftPort, problemId: string | undefined, languages: readonly string[]) {
+function codeDraftQuery(run: LeetCode['run'], problemId: string | undefined, languages: readonly string[]) {
   return queryOptions({
     queryKey: ['leetcode', 'code-drafts', problemId, languages] as const,
     enabled: problemId !== undefined,
@@ -25,10 +24,8 @@ function codeDraftQuery(port: CodeDraftPort, problemId: string | undefined, lang
     queryFn: async (): Promise<Drafts> => {
       if (problemId === undefined) return {};
       try {
-        return Object.fromEntries(await Promise.all(languages.map(async (language) => [
-          language,
-          { code: await port.read(problemId, language), status: 'saved' },
-        ] as const)));
+        const kept = await run({ kind: 'LoadCodeDrafts', problemId, languages });
+        return Object.fromEntries(Object.entries(kept).map(([language, code]) => [language, { code, status: 'saved' as const }]));
       } catch (error) {
         Logger.withError(error).error('leetcode.draft.read_failed');
         throw error;
@@ -46,9 +43,9 @@ type DraftWrite = {
 };
 
 export function useCodeDrafts(problemId: string | undefined, languages: readonly string[]) {
-  const { codeDrafts } = useLeetCodePorts();
+  const { run } = useLeetCode();
   const client = useQueryClient();
-  const options = useMemo(() => codeDraftQuery(codeDrafts, problemId, languages), [codeDrafts, problemId, languages]);
+  const options = useMemo(() => codeDraftQuery(run, problemId, languages), [run, problemId, languages]);
   const { data, isPending } = useQuery(options);
   const key = options.queryKey;
 
@@ -62,7 +59,7 @@ export function useCodeDrafts(problemId: string | undefined, languages: readonly
   const { mutate } = useMutation({
     networkMode: 'always',
     scope: { id: `leetcode:code-drafts:${problemId}` },
-    mutationFn: (write: DraftWrite) => codeDrafts.write(write.problemId, write.language, write.code),
+    mutationFn: ({ problemId: id, language, code }: DraftWrite) => run({ kind: 'SaveCodeDraft', problemId: id, language, code }),
     onSuccess: (_, write) => settle(write, 'saved'),
     onError: (error, write) => {
       Logger.withError(error).error('leetcode.draft.write_failed');

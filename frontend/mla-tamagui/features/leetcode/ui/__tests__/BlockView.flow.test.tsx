@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
 import { buildBlockModel } from '../../domain/blocks/blockModel';
-import { DEFAULT_BLOCK_VIEW, useBlockViewSettingStore } from '../../state/blockViewSettingStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useBlockViewSettingStore } from '../../state/blockViewSettingStore';
+import { DEFAULT_BLOCK_VIEW, DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 import { rowDescription } from '../blocks/BlockRow';
 

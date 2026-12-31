@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
 import { forgetLoggedLines, loggedLines } from '../../../../tests/flow/loggedLines';
-import { DEFAULT_CURSOR_HANDLE, useCursorHandleSettingStore } from '../../state/editor/cursorHandleSettingStore';
+import { useCursorHandleSettingStore } from '../../state/editor/cursorHandleSettingStore';
+import { DEFAULT_CURSOR_HANDLE } from '../../domain/editor-settings/defaults';
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => {

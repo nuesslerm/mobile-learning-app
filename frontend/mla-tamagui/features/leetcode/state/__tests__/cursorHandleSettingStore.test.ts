@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_CURSOR_HANDLE, useCursorHandleSettingStore } from '../editor/cursorHandleSettingStore';
+import { useCursorHandleSettingStore } from '../editor/cursorHandleSettingStore';
+import { DEFAULT_CURSOR_HANDLE } from '../../domain/editor-settings/defaults';
 
 // the real package's web shim reaches for `window`, which this node suite does not have: an in-memory storage stands in for it
 vi.mock('@react-native-async-storage/async-storage', () => {

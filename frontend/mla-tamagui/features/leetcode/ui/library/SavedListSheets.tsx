@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SavedProblemList } from '../../domain/library/library';
 import { useLibrary } from '../../state/library/useLibrary';
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 
 export function SavedListSheets({ problemId, onClose }: { problemId: string; onClose: () => void }) {
   const { lists, actions } = useLibrary();
@@ -56,7 +56,7 @@ export function SavedListSheets({ problemId, onClose }: { problemId: string; onC
 }
 
 function NewListSheet({ onClose, create }: { onClose: () => void; create: (values: Omit<SavedProblemList, 'id' | 'problemIds'>) => Promise<boolean> }) {
-  const { libraryCover } = useLeetCodePorts();
+  const { run } = useLeetCode();
   const colors = useSkinTheme().compact;
   const formSurface = colors.background === '#000' ? '#111113' : colors.surface;
   const [name, setName] = useState('');
@@ -69,7 +69,7 @@ function NewListSheet({ onClose, create }: { onClose: () => void; create: (value
   const chooseCover = async () => {
     try {
       setCoverError(false);
-      const uri = await libraryCover.pick();
+      const uri = await run({ kind: 'PickListCover' });
       if (uri) setCover(uri);
     } catch (error) {
       Logger.withError(error).error('leetcode.library.cover_failed');

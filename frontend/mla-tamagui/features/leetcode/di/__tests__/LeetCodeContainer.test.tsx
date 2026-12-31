@@ -13,7 +13,7 @@ import {
   createDefaultContainer,
   LeetCodeLiveContainer,
 } from '../LeetCodeContainer';
-import { LeetCodeContainerProvider, useLeetCodePorts } from '../../state/ports';
+import { useLeetCode, type LeetCode } from '../../state/useCases';
 
 const { expoAudioPort, useExpoAudioRecordingPortMock } = vi.hoisted(() => {
   const port: AudioRecordingPort = {
@@ -81,10 +81,10 @@ describe('createDefaultContainer', () => {
     expect(ports.voice.transcribe).toBeTypeOf('function');
   });
 
-  it('Given LeetCodeLiveContainer, When a child reads the ports, Then audio comes from the Expo adapter hook', () => {
-    let seen: AudioRecordingPort | undefined;
+  it('Given LeetCodeLiveContainer, When a child stops a recording, Then the Expo adapter hook is asked', async () => {
+    let seen: LeetCode | undefined;
     function Probe() {
-      seen = useLeetCodePorts().audio;
+      seen = useLeetCode();
       return null;
     }
 
@@ -93,17 +93,18 @@ describe('createDefaultContainer', () => {
         <Probe />
       </LeetCodeLiveContainer>
     );
+    await seen?.run({ kind: 'StopRecording' });
 
     expect(useExpoAudioRecordingPortMock).toHaveBeenCalledTimes(1);
-    expect(seen).toBe(expoAudioPort);
+    expect(expoAudioPort.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('Given DependencyOverridesProvider with a fake gateway and audio, When LeetCodeLiveContainer renders, Then the overrides reach useLeetCodePorts and voice stays live', () => {
-    const fakeGateway = { userStatus: () => 'from-the-fake-gateway' } as unknown as LeetCodeGatewayPort;
-    const fakeAudio = {} as AudioRecordingPort;
-    let seen: LeetCodePorts | undefined;
+  it('Given DependencyOverridesProvider with a fake gateway and audio, When LeetCodeLiveContainer renders, Then its use cases ask the overrides', async () => {
+    const fakeGateway = { userStatus: () => Promise.resolve('from-the-fake-gateway') } as unknown as LeetCodeGatewayPort;
+    const fakeAudio = { stop: () => Promise.resolve('from-the-fake-audio') } as unknown as AudioRecordingPort;
+    let seen: LeetCode | undefined;
     function Probe() {
-      seen = useLeetCodePorts();
+      seen = useLeetCode();
       return null;
     }
 
@@ -117,9 +118,27 @@ describe('createDefaultContainer', () => {
       </DependencyOverridesProvider>
     );
 
-    expect(seen?.gateway.userStatus()).toBe('from-the-fake-gateway');
-    expect(seen?.audio).toBe(fakeAudio);
-    expect(seen?.voice.transcribe).toBeTypeOf('function');
+    expect(await seen?.run({ kind: 'LoadLoginStatus' })).toBe('from-the-fake-gateway');
+    expect(await seen?.run({ kind: 'StopRecording' })).toBe('from-the-fake-audio');
+  });
+
+  it('Given two containers over the same storage, When a list is made in one, Then the other shows it', async () => {
+    const libraryStorage = { read: async () => null, write: async () => undefined };
+    const seen: LeetCode[] = [];
+    function Probe() {
+      seen.push(useLeetCode());
+      return null;
+    }
+
+    renderToString(
+      <DependencyOverridesProvider overrides={{ leetcode: { libraryStorage } }}>
+        <LeetCodeLiveContainer><Probe /></LeetCodeLiveContainer>
+        <LeetCodeLiveContainer><Probe /></LeetCodeLiveContainer>
+      </DependencyOverridesProvider>
+    );
+    await seen[0]?.library.create({ name: 'Graphs', description: '', private: false });
+
+    expect(seen[1]?.library.snapshot().lists.map((list) => list.name)).toEqual(['Favorite', 'Graphs']);
   });
 });
 
@@ -138,37 +157,13 @@ describe('the data ports of the container', () => {
   });
 });
 
-describe('useLeetCodePorts', () => {
+describe('useLeetCode', () => {
   it('Given no provider, When the hook renders, Then it throws the pinned message', () => {
     function Probe() {
-      useLeetCodePorts();
+      useLeetCode();
       return null;
     }
 
-    expect(() => renderToString(<Probe />)).toThrow(
-      'LeetCodeContainerProvider missing'
-    );
-  });
-
-  it('Given a provider with a value, When the hook renders, Then it returns that value', () => {
-    const fakeAudio = {} as AudioRecordingPort;
-    const ports = createDefaultContainer({
-      gateway: {} as LeetCodeGatewayPort,
-      voice: {} as VoiceEditTransportPort,
-      audio: fakeAudio,
-    });
-
-    function Probe() {
-      const consumed = useLeetCodePorts();
-      return <div>{consumed.audio === fakeAudio ? 'audio-ok' : 'audio-bad'}</div>;
-    }
-
-    const html = renderToString(
-      <LeetCodeContainerProvider value={ports}>
-        <Probe />
-      </LeetCodeContainerProvider>
-    );
-
-    expect(html).toContain('audio-ok');
+    expect(() => renderToString(<Probe />)).toThrow('LeetCodeProvider missing');
   });
 });

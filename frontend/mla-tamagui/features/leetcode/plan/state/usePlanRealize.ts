@@ -9,8 +9,8 @@ import { Platform } from 'react-native';
 
 import { VoiceEditTransportError } from '../../domain/ports';
 import type { ClientEditStat } from '../../domain/voice/editStats';
-import type { EditBasis, EditOutcome } from '../../domain/editor/voiceEditPlan';
-import { useLeetCodePorts } from '../../state/ports';
+import { EDITOR_NOT_READY, type EditBasis, type EditOutcome } from '../../domain/editor/voiceEditPlan';
+import { useLeetCode } from '../../state/useCases';
 import { usePlanStore } from '../state/planStore';
 
 import {
@@ -32,7 +32,6 @@ export interface PlanRealizeArgs extends PlanEditor {
   problemId: string;
 }
 
-const EDITOR_NOT_READY = 'The editor is not ready. Try again.';
 const STEP_STALE = 'The code changed while the step was being planned. Realize it again.';
 const STEP_NOT_APPLIED = 'The editor could not apply the step.';
 
@@ -58,7 +57,7 @@ export function usePlanRealize({
   basis: readBasis,
   applyEdit,
 }: PlanRealizeArgs): PlanRealizeResult {
-  const { voice } = useLeetCodePorts();
+  const { run } = useLeetCode();
   const [busyStepId, setBusyStepId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,12 +119,9 @@ export function usePlanRealize({
       });
 
       try {
-        const response = await voice.plan({
-          transcript: request.transcript,
-          currentCode: code,
-          language,
-          source,
-          editId,
+        const response = await run({
+          kind: 'PlanEdit',
+          instruction: { transcript: request.transcript, currentCode: code, language, source, editId },
         });
         stats.planWallMs = response.wallMs;
         stats.alternatives = response.alternatives.length;
@@ -156,7 +152,7 @@ export function usePlanRealize({
               'No valid alternative for this step.'
           );
           stats.error = reason;
-          void voice.sendEditStats(stats);
+          void run({ kind: 'ReportEdit', row: stats });
           Logger.info('leetcode.plan.realize.invalid', {
             problemId,
             stepId,
@@ -171,7 +167,7 @@ export function usePlanRealize({
         if (!outcome.ok) {
           const reason = refusalCopy(outcome);
           stats.error = reason;
-          void voice.sendEditStats(stats);
+          void run({ kind: 'ReportEdit', row: stats });
           Logger.info('leetcode.plan.realize.refused', {
             problemId,
             stepId,
@@ -187,7 +183,7 @@ export function usePlanRealize({
         if (!lines) {
           const reason = 'The applied edit produced no new lines.';
           stats.error = reason;
-          void voice.sendEditStats(stats);
+          void run({ kind: 'ReportEdit', row: stats });
           Logger.warn('leetcode.plan.realize.no_lines', {
             problemId,
             stepId,
@@ -202,7 +198,7 @@ export function usePlanRealize({
         usePlanStore.getState().markStaleFrom(problemId, index + 1);
         stats.outcome = 'auto';
         stats.codeCharsAfter = modifiedText.length;
-        void voice.sendEditStats(stats);
+        void run({ kind: 'ReportEdit', row: stats });
         Logger.info('leetcode.plan.realize.applied', {
           problemId,
           stepId,
@@ -219,7 +215,7 @@ export function usePlanRealize({
               : String(err)
         );
         stats.error = message;
-        void voice.sendEditStats(stats);
+        void run({ kind: 'ReportEdit', row: stats });
         Logger.withError(err)
           .withMetadata({
             problemId,
@@ -234,7 +230,7 @@ export function usePlanRealize({
         setBusyStepId(null);
       }
     },
-    [applyEdit, readBasis, language, problemId, voice]
+    [applyEdit, readBasis, language, problemId, run]
   );
 
   return { realize, busyStepId, error };

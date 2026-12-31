@@ -20,7 +20,8 @@ import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCodeHistoryStore } from '../../state/codeHistoryStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import { useUnsavedChangesRequestStore } from '../../state/unsavedChangesRequestStore';
 import { useLeetCodeAuthStore, type CodeRunnerPort, type LeetCodeGatewayPort, type LeetCodePortOverrides, type RunResponse, type VoiceEditTransportPort } from '../..';
 

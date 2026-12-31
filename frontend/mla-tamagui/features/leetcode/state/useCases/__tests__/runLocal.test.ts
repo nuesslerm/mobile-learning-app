@@ -1,18 +1,21 @@
+import { bindUseCases } from '@lib/use-case';
 import { describe, expect, it } from 'vitest';
 
 import type { ErrorCheckpoint } from '../../../domain/editor/errorJump';
 import type { CodeRunnerPort, RunCodeParams } from '../../../domain/ports';
 import { createFakeCodeRunner, passingRun } from '../../../testing/fakeCodeRunner';
-import { runLocalOnce } from '../runLocalOnce';
+import { runLocalHandler } from '../runs';
+
+const runWith = (runner: CodeRunnerPort) => bindUseCases({ RunLocal: runLocalHandler }, { runner, clock: () => 0 });
 
 const GIVEN: RunCodeParams = { lang: 'python3', code: 'screen text', methodName: 'f', testCases: [] };
 const checkpointOf = (text: string): ErrorCheckpoint => ({ text, revision: 1 as never, instance: 'i' });
 
-describe('runLocalOnce', () => {
+describe('RunLocal', () => {
   it('Given an editor that answers a checkpoint, When it runs, Then the runner receives the checkpoint text, not the screen text', async () => {
     const runner = createFakeCodeRunner();
 
-    const outcome = await runLocalOnce({ runner, editor: { checkpoint: async () => checkpointOf('editor text') }, given: GIVEN, isCurrent: () => true, problemId: 'p', mode: 'tests' });
+    const outcome = await runWith(runner)({ kind: 'RunLocal', editor: { checkpoint: async () => checkpointOf('editor text') }, given: GIVEN, isCurrent: () => true, problemId: 'p', mode: 'tests' });
 
     expect(runner.calls[0]?.code).toBe('editor text');
     expect(outcome.kind).toBe('answered');
@@ -21,7 +24,7 @@ describe('runLocalOnce', () => {
   it('Given no checkpoint in time, When it runs, Then it runs on the screen text', async () => {
     const runner = createFakeCodeRunner();
 
-    await runLocalOnce({ runner, editor: { checkpoint: async () => null }, given: GIVEN, isCurrent: () => true, problemId: 'p', mode: 'tests' });
+    await runWith(runner)({ kind: 'RunLocal', editor: { checkpoint: async () => null }, given: GIVEN, isCurrent: () => true, problemId: 'p', mode: 'tests' });
 
     expect(runner.calls[0]?.code).toBe('screen text');
   });
@@ -35,7 +38,7 @@ describe('runLocalOnce', () => {
       },
     };
 
-    const outcome = await runLocalOnce({ runner, editor: null, given: GIVEN, isCurrent: () => current, problemId: 'p', mode: 'tests' });
+    const outcome = await runWith(runner)({ kind: 'RunLocal', editor: null, given: GIVEN, isCurrent: () => current, problemId: 'p', mode: 'tests' });
 
     expect(outcome.kind).toBe('discarded');
   });
@@ -43,8 +46,8 @@ describe('runLocalOnce', () => {
   it('Given a screen that has not heard of the last key, When the answer lands, Then the editor decides whether the code moved', async () => {
     const seen: (string | undefined)[] = [];
 
-    const outcome = await runLocalOnce({
-      runner: createFakeCodeRunner(),
+    const outcome = await runWith(createFakeCodeRunner())({
+      kind: 'RunLocal',
       editor: { checkpoint: async () => checkpointOf('editor text') },
       given: GIVEN,
       isCurrent: (params, editorText) => {
@@ -62,8 +65,8 @@ describe('runLocalOnce', () => {
   it('Given a key typed in the editor during the run, When the answer lands, Then the outcome is discarded', async () => {
     const texts = ['before', 'after'];
 
-    const outcome = await runLocalOnce({
-      runner: createFakeCodeRunner(),
+    const outcome = await runWith(createFakeCodeRunner())({
+      kind: 'RunLocal',
       editor: { checkpoint: async () => checkpointOf(texts.shift() ?? 'after') },
       given: GIVEN,
       isCurrent: (params, editorText) => editorText === params.code,
@@ -82,7 +85,7 @@ describe('runLocalOnce', () => {
       },
     };
 
-    const outcome = await runLocalOnce({ runner, editor: null, given: GIVEN, isCurrent: () => true, problemId: 'p', mode: 'tests' });
+    const outcome = await runWith(runner)({ kind: 'RunLocal', editor: null, given: GIVEN, isCurrent: () => true, problemId: 'p', mode: 'tests' });
 
     expect(outcome).toMatchObject({ kind: 'failed', error: boom });
   });

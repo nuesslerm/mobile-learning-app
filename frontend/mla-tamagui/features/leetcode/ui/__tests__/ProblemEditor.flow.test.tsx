@@ -18,7 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProblemCatalog } from '../../domain/problemCatalog';
 import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import { useSymbolBarStore } from '../../state/editor/symbolBarStore';
 
 // Native Expo/RN modules the screen's module graph pulls in but that cannot

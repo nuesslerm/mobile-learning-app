@@ -6954,4 +6954,10 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - The Tamil font was loaded from a hook. It is a port now, and the query client's defaults still give a font an earlier visit loaded for the first frame.
 - `use-case-runs-through-its-binding` reported `registerSkinSwitchHandler` of `@lib/skin`. It now looks only at names from the package's own files, which is where a feature's handlers are.
 - `reader` followed with 18. A problem feed and a recording are handles a port returns, so the messages that act on one carry it: a port that remembered "the current one" could close or cancel the wrong one when a screen is reopened. Its preferences went from `AsyncStorage` in a hook to a port.
+
+### 2026-12-31: leetcode on use cases (#121, U3.8)
+
+- 17 use cases. The saved lists stay one store per storage, shared by every route's container; it lives in `domain/` and gets two functions, to load and to save, which are use cases.
+- `use-case-runs-through-its-binding` reported a test's local list of `handlers` and a `createPageHandlers()` factory. A handler map now counts only when it is imported from the package's own files or exported at the top of the file.
+
 - Design library, charts and keyboard toolbar (#141 C8, C9): 75 of 116 members drawn. 1,752 of 1,752 states (219 a skin, Dark and Light) are within 0.2% of the browser, the worst 0.06%; a fresh capture of all of them took 20 minutes and matches what was drawn.

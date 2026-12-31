@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LeetCodeLiveContainer } from '../../../di/LeetCodeContainer';
 import type { VoiceEditTransportPort } from '../../../domain/ports';
-import { applyPlannedEdit, readBasis, type EditTarget } from '../../../domain/editor/voiceEditPlan';
-import { STALE_EDIT, useVoiceApply } from '../../../state/useVoiceApply';
+import { applyPlannedEdit, type EditTarget, readBasis, STALE_EDIT } from '../../../domain/editor/voiceEditPlan';
+import { useVoiceApply } from '../../../state/useVoiceApply';
 import { useVoiceEdit, type AutoApplyPlan } from '../../../state/useVoiceEdit';
 
 const STARTER = 'class Solution:\n    def isPalindrome(self, s: str) -> bool:\n        ';

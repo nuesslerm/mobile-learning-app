@@ -2,10 +2,8 @@ import { Logger } from '@lib/logging';
 import type { EditAlternative } from '../domain/voice/commands';
 import { useCallback } from 'react';
 
-import { planVoiceEdit, type EditBasis, type EditOutcome, type EditRefusal, type EditTarget } from '../domain/editor/voiceEditPlan';
-import { EDITOR_NOT_READY, type AutoApplyPlan, type UseVoiceEditResult } from './useVoiceEdit';
-
-export const STALE_EDIT = 'The code changed while the edit was being planned. Say it again.';
+import { EDITOR_NOT_READY, planVoiceEdit, STALE_EDIT, type EditBasis, type EditOutcome, type EditRefusal, type EditTarget } from '../domain/editor/voiceEditPlan';
+import type { AutoApplyPlan, UseVoiceEditResult } from './useVoiceEdit';
 
 const REFUSAL_COPY: Record<EditRefusal, string> = {
   stale: STALE_EDIT,

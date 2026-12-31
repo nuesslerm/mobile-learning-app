@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Blind75Problem } from '../../domain/models';
 import { useLibrary } from '../../state/library/useLibrary';
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 import { NeetCodeLesson } from './NeetCodeLesson';
 import { problemUrl, shareProblem } from './libraryShare';
 import { routeOpened, usePrefetchEditor } from './prefetch';
@@ -25,7 +25,7 @@ export function ProblemDetailScreen({ id }: { id: string }) {
   const { leave, pushRoute } = useRouteNavigation();
   const colors = useSkinTheme().compact;
   const { top, bottom } = useSafeAreaInsets();
-  const { libraryContent } = useLeetCodePorts();
+  const { libraryContent } = useLeetCode();
   // The export holds one template page for every id: hydrate as that page, then look the problem up.
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const problem = hydrated ? libraryContent.problem(id) : undefined;

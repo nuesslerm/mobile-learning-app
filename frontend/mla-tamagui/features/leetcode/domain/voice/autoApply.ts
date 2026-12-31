@@ -1,4 +1,4 @@
-import type { EditAlternative } from '../domain/voice/commands';
+import type { EditAlternative } from './commands';
 
 const AUTO_APPLY_THRESHOLD = 0.85;
 

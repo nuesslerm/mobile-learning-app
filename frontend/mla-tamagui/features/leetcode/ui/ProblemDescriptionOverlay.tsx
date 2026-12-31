@@ -2,13 +2,13 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 
 import { ProblemDescriptionSheet } from './ProblemDescriptionSheet';
-import { useLeetCodePorts } from '../state/ports';
+import { useLeetCode } from '../state/useCases';
 import { useDismissOverlayRoute } from './dismissOverlayRoute';
 
 export function ProblemDescriptionOverlay() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const dismiss = useDismissOverlayRoute(id);
-  const { libraryContent } = useLeetCodePorts();
+  const { libraryContent } = useLeetCode();
   const problem = id ? libraryContent.problem(id) : undefined;
 
   useFocusEffect(useCallback(() => {

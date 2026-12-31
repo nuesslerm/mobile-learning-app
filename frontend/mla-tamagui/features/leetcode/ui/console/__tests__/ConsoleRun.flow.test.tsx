@@ -11,7 +11,8 @@ import { ProblemCatalog } from '../../../domain/problemCatalog';
 import type { TestResult } from '../../../domain/run/execution';
 import { createPyodideRunner, type RunnerLimits } from '../../../data/pyodide/pyodideRunner';
 import { useConsoleCasesStore } from '../../../state/console/consoleCasesStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../../domain/editor-settings/defaults';
 import { answers, createFakePageHost, createGatedCodeRunner, passingRun, type GatedCodeRunner } from '../../../testing';
 
 const gateway = {

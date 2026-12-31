@@ -12,9 +12,10 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_AUTOCOMPLETE, DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import { useSymbolBarStore } from '../../state/editor/symbolBarStore';
-import { DEFAULT_AUTOCOMPLETE, useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
+import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 
 // Suggestions on the real editor, through the screen: the list opens as a person types, a tap or the Indent key takes a suggestion, Return

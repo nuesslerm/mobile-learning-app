@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 import { LibraryDock } from './LibraryDock';
 
 const categories = [
@@ -34,7 +34,7 @@ export function LibraryHomeScreen() {
   const [width, setWidth] = useState(390);
   const scroll = useRef<ScrollViewInstance>(null);
   const navigation = useNavigation();
-  const { libraryContent } = useLeetCodePorts();
+  const { libraryContent } = useLeetCode();
   const [expanded, setExpanded] = useState(false);
   const groups = useMemo(() => Array.from(new Set(libraryContent.studyPlan.map((entry) => entry.group))), [libraryContent]);
   const bannerWidth = Math.round(width * 0.835);

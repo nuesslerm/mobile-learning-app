@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createEditorDocument } from './editorDocument';
+import { createEditorDocument } from '../editorDocument';
 
 describe('the problem editor document', () => {
   it('given the editor is starting, when the native input types before blur, then the WebView buffer stays unchanged until the input hands it over', () => {

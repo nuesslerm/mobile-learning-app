@@ -6,18 +6,16 @@ import { consoleResultOf, consoleResultOfFailure, type ConsoleResult } from '../
 import { planRun, type RunMode, type RunPlan } from '../../domain/console/runPlan';
 import { consoleCases, EMPTY_DRAFTS, MAX_CUSTOM_CASES, selectedCase, type ConsoleCase } from '../../domain/console/testcases';
 import type { Blind75Problem } from '../../domain/models';
-import type { CodeRunnerPort } from '../../domain/ports';
 import type { RunEditor } from '../../domain/run/runEditor';
-import { runLocalOnce } from '../run/runLocalOnce';
-import type { ErrorJump } from '../run/useErrorJump';
+import { useLeetCode } from '../useCases';
+import type { ErrorJump } from '../../domain/run/errorJump';
 import { useConsoleCasesStore } from './consoleCasesStore';
 
 export type ConsoleTab = 'testcase' | 'result';
 export type ConsoleCloseReason = 'sheet' | 'editor-focus' | 'plan-tab' | 'voice' | 'back' | 'line';
 
-/** What the screen lends a run: the runner, the editor, the buffer as it is now and what to do around the answer. */
+/** What the screen lends a run: the editor, the buffer as it is now and what to do around the answer. */
 export type ConsoleRuntime = {
-  runner: CodeRunnerPort;
   editor: () => RunEditor | null | undefined;
   latest: () => { text: string; lang: string };
   dismissKeyboard: () => void;
@@ -64,6 +62,7 @@ export type ConsoleState = {
 
 /** The console's open state and tab, the testcases of the problem on screen (session-only) and the runs made from it. */
 export function useConsole(problem: Blind75Problem | undefined, runtime: ConsoleRuntime): ConsoleState {
+  const { run: ask } = useLeetCode();
   const problemId = problem?.id;
   const [open, setOpen] = React.useState(false);
   const openRef = React.useRef(false);
@@ -175,8 +174,8 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
       pendingRef.current = true;
       setPending(mode);
       Logger.info('editor_v2.console.run_start', { problemId, mode, cases: plan.cases.length, lang: plan.lang });
-      const done = await runLocalOnce({
-        runner: rt.runner,
+      const done = await ask({
+        kind: 'RunLocal',
         editor: rt.editor(),
         given: plan.params,
         isCurrent: (params, editorText) => {
@@ -205,7 +204,7 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
       const jumped = await runtimeRef.current.errorJump.show(done.checkpoint, place);
       if (jumped.kind === 'shown' && editorAttached.current) setOutcome((was) => (was && was.result === result ? { ...was, marked: true } : was));
     },
-    [problem, problemId, store, openConsole, clearResult]
+    [ask, problem, problemId, store, openConsole, clearResult]
   );
 
   const showLine = React.useCallback(async () => {

@@ -7,7 +7,8 @@ import { createDeviceRunnerRouter } from '../../data/runner/deviceRunnerRouter';
 import { createJavaScriptRunner } from '../../data/javascript/javascriptRunner';
 import { createPyodideRunner } from '../../data/pyodide/pyodideRunner';
 import type { RunnerLimits } from '../../data/runner/pageRunner';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import { answers, createFakePageHost, type FakePageHost, type FakePageScript } from '../../testing';
 
 const BACKEND_RUN: RunResponse = { source: 'backend-run', kind: 'test', state: 'SUCCESS', requestId: 'backend', run_success: true, status_msg: 'Accepted', total_correct: 5, total_testcases: 5 };

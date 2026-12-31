@@ -6,7 +6,7 @@ import { View } from 'react-native';
 
 import { CANVAS_GUTTER_BORDER, CANVAS_GUTTER_TEXT_END, CANVAS_GUTTER_WIDTH, CANVAS_LINE_INSET, CANVAS_LINE_INSET_END } from '../../domain/editor/canvasMetrics';
 import { CONTRAST_SYNTAX, gutterNumbers, highlightForOverlay, type OverlayLanguage } from '../../domain/editor/overlayHighlight';
-import type { DocumentChange } from '../../state/editor/editorDocument';
+import type { DocumentChange } from '../../domain/editor/editorDocument';
 import type { EditorLanguage } from '../editor-header/editorLanguageMenu';
 import type { EditorInputHandle } from './EditorInput';
 import type { useEditorAppearance } from './useEditorAppearance';
