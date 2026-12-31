@@ -28,6 +28,11 @@ it.each([
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given a start word, an end word');
   expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two paths reach cog');
+  await session.tap('ReaderExpandExplanation');
+  expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Two paths reach cog');
+  await session.tap('ReaderCloseExplanation');
+  expect(screen.queryByTestId('ReaderFullExplanation')).toBeNull();
+  expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
   await session.tap('ReaderToggle');
   expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');

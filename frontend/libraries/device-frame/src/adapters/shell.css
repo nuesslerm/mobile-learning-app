@@ -97,6 +97,18 @@ body {
   background: #000;
 }
 
+.mcp-landscape-island {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: 50%;
+  right: 11px;
+  margin: 0;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 124px;
+}
+
 .mcp-statusbar-glyphs {
   flex: 1 1 0;
   display: inline-flex;

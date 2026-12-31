@@ -224,19 +224,63 @@ function streamedCode(blocks: ReadonlyMap<string, string[]>) {
   return [{ step: 'solution', lines, pseudo, highlighted }];
 }
 
+function displayFormula(answer = '') {
+  const match = /(?:^|\n)[ \t]*(?:\$\$([^$]+)\$\$|\$([^$\n]+)\$|\\\[([\s\S]+?)\\\])[ \t]*(?=\n|$)/.exec(answer.trimEnd());
+  if (!match) return;
+  const expression = (match[1] ?? match[2] ?? match[3]).trim();
+  if (!expression || expression.length > 300) return;
+  return {
+    expression,
+    cue: plainText(answer.slice(0, match.index)),
+    after: plainText(answer.slice(match.index + match[0].length)) || undefined,
+  };
+}
+
+function walkthrough(raw = '') {
+  const symbols = [];
+  let reading;
+  const steps = [];
+  for (const row of raw.split('\n')) {
+    const line = row.trim().replace(/^[-*•]\s+/, '');
+    if (!line) continue;
+    if (/^Read:/i.test(line)) reading = plainText(line.slice(5));
+    else if (/^Key:/i.test(line)) {
+      const pair = /^Key:\s*\$([^$]{1,90})\$\s*(?:=|:|—)\s*(.+)$/i.exec(line);
+      if (pair) symbols.push({ expression: pair[1], meaning: plainText(pair[2]) });
+    } else if (!/^no (?:nontrivial )?(?:captured |prior |user )*(?:attempt|code)\b.*(?:provided|supplied|visible|captured)/i.test(line)) {
+      steps.push(row);
+    }
+  }
+  return { reading, symbols, walkthrough: plainText(steps.join('\n')).split('\n').filter(Boolean) };
+}
+
 export function parseStream(text: string) {
   const { fields, blocks } = readStream(text);
   const value = (key: string) => plainText(fields.get(key));
+  const formula = displayFormula(fields.get('answer'));
+  const detail = walkthrough(fields.get('walkthrough'));
+  if (formula) {
+    const [cue, ...extra] = formula.cue.split(/\n{2,}/);
+    formula.cue = cue;
+    detail.walkthrough.push(...extra.filter(Boolean));
+  }
   const explanation = value('answer')
     ? {
         answer: value('answer'),
+        formula,
         examples: value('example') ? [value('example')] : [],
         takeaway: value('takeaway'),
-        walkthrough: value('walkthrough').split('\n').filter(Boolean),
+        ...detail,
+        exampleFormula: displayFormula(fields.get('example')),
         cost: value('cost'),
       }
     : undefined;
-  return { question: value('question'), code: streamedCode(blocks), explanation };
+  return {
+    question: value('question'),
+    questionFormula: displayFormula(fields.get('question')),
+    code: streamedCode(blocks),
+    explanation,
+  };
 }
 
 function sections(answer: Pick<RemoteAnswer, 'steps'>, code: ReturnType<typeof parseStream>['code']) {
@@ -336,6 +380,7 @@ function turnOf(projection: Projection, answer: RemoteAnswer, prior: Prior | und
     seen: answer.read,
     sources,
     question,
+    questionFormula: part.questionFormula,
     focusSteps: followUp ? focusedSections(code) : [],
     problemTitle: roots.get(answer.problem)?.split('\n')[0],
     title: part.explanation?.answer,
@@ -413,7 +458,21 @@ function placeCursor(book: Journal, path: Path, prior: Path | undefined, request
   return { ...path, choices, cursor: { turn: target.id, option } };
 }
 
-export function project(state: Snapshot, local: Journal): Journal {
+function projectText(state: Snapshot, local: Journal, deltaId: string) {
+  const incoming = state.answers.find(a => a.id === deltaId);
+  if (!incoming || incoming.archived || (incoming.base && incoming.status !== 'complete')) return local;
+  const turn = local.turns[incoming.question];
+  // An in-flight root cannot change thread topology. Revisions and forks still need reconciliation.
+  if (incoming.status !== 'working' || incoming.parent || incoming.previous || incoming.base ||
+      turn?.revision !== incoming.id || turn.revisions?.length !== 1 || turn.alternatives?.length) return;
+  const projection: Projection = { book: empty, local, records: new Map(), roots: new Map(), bases: new Map() };
+  const draft = turnOf(projection, incoming, undefined);
+  return update(local, turn.id, { ...draft, seen: turn.seen });
+}
+
+export function project(state: Snapshot, local: Journal, deltaId?: string): Journal {
+  const partial = deltaId && projectText(state, local, deltaId);
+  if (partial) return partial;
   const visible = state.answers.filter(
     (a) => !a.archived && a.status !== 'unavailable' && (!a.base || a.status === 'complete')
   );

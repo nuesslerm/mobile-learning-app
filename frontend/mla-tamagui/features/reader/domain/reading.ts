@@ -74,11 +74,14 @@ function notesOwnLine(options: Options, commentedCode: boolean) {
 export function rowsFor(code: readonly CodeSection[], options: Options, focus?: readonly string[]) {
   const rows: Row[] = [];
   let line = 0;
-  for (const section of code) line = addSection(rows, section, options, line, !!focus && !focus.includes(section.step));
+  // Measure the first block across sections so streaming and later folds keep the same depth.
+  const unit = code.flatMap(s => options.language === 'Pseudocode' && s.pseudo ? s.pseudo : s.lines)
+    .find(source => /^\s+\S/.test(source))?.match(/^\s+/)?.[0].length ?? 2;
+  for (const section of code) line = addSection(rows, section, options, line, !!focus && !focus.includes(section.step), unit);
   return rows;
 }
 
-function addSection(rows: Row[], section: CodeSection, options: Options, from: number, hidden: boolean) {
+function addSection(rows: Row[], section: CodeSection, options: Options, from: number, hidden: boolean, unit: number) {
   const { note } = section;
   const pseudo = options.language === 'Pseudocode' && section.pseudo;
   const lines = pseudo || section.lines;
@@ -110,7 +113,7 @@ function addSection(rows: Row[], section: CodeSection, options: Options, from: n
   lines.forEach((source, i) => {
     line++;
     const text = source.trimStart();
-    const prefix = ' '.repeat(Math.round((source.length - text.length) / 2) * Number(options.indent));
+    const prefix = ' '.repeat(Math.round((source.length - text.length) / unit) * Number(options.indent));
     const folded = foldOf(text, options, hidden);
     if (folded) {
       if (rows.at(-1)?.fold !== folded.fold) add(folded.label, -1, folded.fold);

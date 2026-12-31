@@ -135,8 +135,14 @@ export function useJournal({
     remote.current = undefined;
     feed.current = openProblems?.(
       pair,
-      (state) => {
+      (state, deltaId) => {
         if (connection.current !== pair) return;
+        if (deltaId) {
+          remote.current = state;
+          current.current = project(state, current.current, deltaId);
+          setBook(current.current);
+          return;
+        }
         const incoming = state.answers.find((a) => a.id === state.selected);
         const switched =
           remote.current &&

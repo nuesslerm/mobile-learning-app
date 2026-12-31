@@ -2,6 +2,8 @@ import { Icon, PlacedText } from '@lib/skin/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Journal, Path, Position } from '../domain/journal';
+import type { Explanation } from '../domain/answer';
+import { MathBlock } from './Examples';
 import { Glass } from './GlassMenu';
 
 function Disclosure({ title, open, toggle }: { title: string; open: boolean; toggle: () => void }) {
@@ -29,6 +31,37 @@ function Branch({ last, depth, children }: { last: boolean; depth: number; child
       )}
       {children}
     </View>
+  );
+}
+
+function RowLabel({
+  title,
+  formula,
+  base,
+  selected,
+}: {
+  title: string;
+  formula?: Explanation['formula'];
+  base: boolean;
+  selected: boolean;
+}) {
+  return (
+    <>
+      {(!formula || formula.cue) && (
+        <PlacedText
+          lineBreakStrategyIOS="standard"
+          style={[styles.label, base && styles.question, selected && styles.current]}
+        >
+          {formula?.cue ?? title}
+        </PlacedText>
+      )}
+      {formula && (
+        <View pointerEvents="none">
+          <MathBlock equation={formula} compact />
+          {!!formula.after && <PlacedText style={styles.label}>{formula.after}</PlacedText>}
+        </View>
+      )}
+    </>
   );
 }
 
@@ -76,7 +109,7 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
     const choices = turn.alternatives ?? [];
     const direct = forks.some((p) => !p.parent?.option);
     const prefix = active.cursor.turn === key ? 'ReaderApproach-' : 'ReaderEntry-' + key + '-';
-    function row(title: string, option?: string) {
+    function row(title: string, option?: string, formula?: Explanation['formula']) {
       const selected = active.cursor.turn === key && active.cursor.option === option;
       const followup = first && !!path.parent && !option;
       const disclosure = option ? key + '/' + option : key;
@@ -101,12 +134,7 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
             {!turn.seen && !option && <PlacedText style={styles.unread}>New</PlacedText>}
             <View style={styles.copy}>
               {followup && <PlacedText style={styles.tag}>Follow-up</PlacedText>}
-              <PlacedText
-                lineBreakStrategyIOS="standard"
-                style={[styles.label, !option && styles.question, selected && styles.current]}
-              >
-                {title}
-              </PlacedText>
+              <RowLabel title={title} formula={formula} base={!option} selected={selected} />
             </View>
             {selected && <Icon name="check" size={18} color="#84e6d1" />}
           </Pressable>
@@ -128,11 +156,15 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
     const label = initial ? turn.title || 'Original solution' : turn.question;
     return (
       <View key={key}>
-        {row(label || 'Reading the question…')}
+        {row(
+          label || 'Reading the question…',
+          undefined,
+          initial ? turn.explanation?.formula : turn.questionFormula
+        )}
         {expanded &&
           choices.map((choice, i) => (
             <Branch key={choice.id} depth={depth} last={i === choices.length - 1 && !direct}>
-              {row(choice.title, choice.id)}
+              {row(choice.title, choice.id, choice.explanation.formula)}
               {open.has(key + '/' + choice.id) && replies(choice.id)}
             </Branch>
           ))}
@@ -174,7 +206,12 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
   return (
     <View style={styles.pane}>
       <Glass sheet>
-        <ScrollView ref={list} testID="ReaderHistoryPane" contentContainerStyle={styles.list}>
+        <ScrollView
+          ref={list}
+          testID="ReaderHistoryPane"
+          style={styles.scroll}
+          contentContainerStyle={styles.list}
+        >
           <PlacedText accessibilityRole="header" style={styles.heading}>
             History
           </PlacedText>
@@ -187,14 +224,50 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
 }
 
 const styles = StyleSheet.create({
-  pane: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '50%' },
-  list: { paddingLeft: 9, paddingRight: 60, paddingTop: 10, paddingBottom: 78, gap: 7 },
-  heading: { marginLeft: 12, fontSize: 15, lineHeight: 21, color: '#dce6f4', fontWeight: '600' },
+  pane: {
+    backgroundColor: '#171f2d',
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: '50%',
+  },
+  scroll: { marginBottom: 70 },
+  list: {
+    paddingLeft: 9,
+    paddingRight: 60,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 7,
+  },
+  heading: {
+    marginLeft: 12,
+    fontSize: 15,
+    lineHeight: 21,
+    color: '#dce6f4',
+    fontWeight: '600',
+  },
   problem: { gap: 2 },
-  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#243145', borderRadius: 12 },
-  title: { flex: 1, color: '#f1f5fc', fontSize: 17, fontWeight: '600', lineHeight: 22 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#243145',
+    borderRadius: 12,
+  },
+  title: {
+    flex: 1,
+    color: '#f1f5fc',
+    fontSize: 17,
+    fontWeight: '600',
+    lineHeight: 22,
+  },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: 10 },
-  disclose: { height: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
+  disclose: {
+    height: 44,
+    width: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   target: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -211,9 +284,27 @@ const styles = StyleSheet.create({
   current: { fontWeight: '600', color: '#f1f5fc' },
   tag: { color: '#9eb6cd', fontSize: 12, fontWeight: '600', lineHeight: 16 },
   indent: { paddingLeft: 23 },
-  stem: { position: 'absolute', top: 0, left: 12, bottom: 0, width: 1, backgroundColor: '#536984' },
+  stem: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    bottom: 0,
+    width: 1,
+    backgroundColor: '#536984',
+  },
   end: { height: 22, bottom: undefined },
-  arm: { position: 'absolute', top: 22, left: 12, width: 10, height: 1, backgroundColor: '#536984' },
-  selected: { backgroundColor: '#203d46', borderLeftColor: '#84e6d1', borderLeftWidth: 3 },
+  arm: {
+    position: 'absolute',
+    top: 22,
+    left: 12,
+    width: 10,
+    height: 1,
+    backgroundColor: '#536984',
+  },
+  selected: {
+    backgroundColor: '#203d46',
+    borderLeftColor: '#84e6d1',
+    borderLeftWidth: 3,
+  },
   unread: { color: '#84e6d1', fontSize: 13, fontWeight: '600' },
 });

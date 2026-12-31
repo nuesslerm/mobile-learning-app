@@ -12,7 +12,7 @@ export type Session = ReturnType<typeof useJournal>;
 export type Answer = NonNullable<Session['answer']>;
 type Mode = 'new' | 'fork' | 'continue';
 export type SettingsPanel = 'code' | 'columns' | 'defaults' | 'comments';
-type Panel = SettingsPanel | 'sources' | 'capture' | 'retry' | 'add' | 'history';
+type Panel = SettingsPanel | 'explanation' | 'formula' | 'sources' | 'capture' | 'retry' | 'add' | 'history';
 
 /** Focus hides code around the answer's own steps, so every shown section needs its pseudocode. */
 function canFocus(answer: Answer, options: Options) {
@@ -52,8 +52,19 @@ export function useWorkspace(session: Session, answer: Answer) {
   const { options } = reading;
   const focused = reading.state.focus;
   const focusable = canFocus(answer, options);
-  const page = codePage(answer, options, focused && focusable ? answer.focusSteps : undefined, expanded, screen);
-  const sheet = panel === 'history' || panel === 'sources' || panel === 'defaults';
+  const page = codePage(
+    answer,
+    options,
+    focused && focusable ? answer.focusSteps : undefined,
+    expanded,
+    screen
+  );
+  const sheet =
+    panel === 'explanation' ||
+    panel === 'formula' ||
+    panel === 'history' ||
+    panel === 'sources' ||
+    panel === 'defaults';
 
   function openUnread() {
     if (replies.length === 1 && unread === 1) session.select(replies[0].id, { turn: replies[0].local[0] });

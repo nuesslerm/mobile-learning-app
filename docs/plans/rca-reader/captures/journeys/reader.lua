@@ -7,7 +7,7 @@ local function mark(name)
  f:write(tostring(now_ms()))
  f:close()
 end
-local function take(s) device:take_screenshot(env.out.."/"..s..".png") end
+local function take(s) device:take_screenshot(env.out.."/harness/"..s..".png") end
 local function tap(id) device:tap_on({id=id}) end
 local function see(id,ms) device:extended_wait_until{visible={id=id},timeout=ms or 12000} end
 local function waitfile(s,ms)
@@ -30,11 +30,13 @@ see("LandscapeReader",45000)
 if env.entry=="return" then see("ReaderSources",30000) end
 take("before")
 -- When two original views of this browser task arrive through the sender.
+local review=dofile("docs/plans/rca-reader/captures/journeys/review/scroll.lua")
 for i=1,2 do
  mark("ready"..i)
  local settled=waitfile("settled"..i,93000)
  take("after"..i)
  mark("seen"..i)
+ if settled=="complete" then review(i.."-",take) end
 end
 -- Then inspect the selected source group and reopen its saved discussion in ordinary chat.
 tap("ReaderSources")

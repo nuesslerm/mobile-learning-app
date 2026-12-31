@@ -29,6 +29,13 @@ const symbols = new Map(
     notin: '∉',
     subseteq: '⊆',
     emptyset: '∅',
+    bigvee: '⋁',
+    bigwedge: '⋀',
+    wedge: '∧',
+    vee: '∨',
+    land: '∧',
+    lor: '∨',
+    varnothing: '∅',
     forall: '∀',
     exists: '∃',
     cup: '∪',
@@ -56,7 +63,7 @@ const superscript = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺⁼⁽⁾ᵃᵉʰⁱʲᵏ�
 
 function indexText(mark: string, value: string) {
   const alphabet = mark === '_' ? subscript : superscript;
-  const chars = Array.from(value, c => alphabet['0123456789-+=()aehijklmnoprstuvx'.indexOf(c)]);
+  const chars = Array.from(value, (c) => alphabet['0123456789-+=()aehijklmnoprstuvx'.indexOf(c)]);
   return chars.every(Boolean) ? chars.join('') : mark + '(' + value + ')';
 }
 
@@ -69,19 +76,16 @@ function math(value: string) {
       /\\(?:d?frac|tfrac)(?![a-zA-Z])\s*(?:\{([^{}]+)\}|(\w))\s*(?:\{([^{}]+)\}|(\w))/g,
       (_, a, b, c, d) => part(a ?? b) + '/' + part(c ?? d)
     )
+    .replace(/\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}/g, ' → ($1) ')
+    .replace(/\\(land|lor|wedge|vee)(?=\\)/g, (_, name) => ' ' + symbols.get(name) + ' ')
     .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
-    .replace(
-      /\\(?:text|mathit|mathrm|mathbf|mathcal|operatorname)\{([^{}]*)\}/g,
-      '$1'
-    )
+    .replace(/\\(?:text|mathit|mathrm|mathbf|mathcal|operatorname)\{([^{}]*)\}/g, '$1')
     .replace(/\\([a-zA-Z]+)/g, (_, name) => symbols.get(name) ?? name)
-    .replace(/\\([,;!{} ])/g, (_, token) =>
-      '{}'.includes(token) ? token : ' '
-    )
+    .replace(/\\([,;!{} ])/g, (_, token) => ('{}'.includes(token) ? token : ' '))
     .replace(/\b(min|max)_\{\(([^{}]+)\)\}/g, '$1 over ($2)')
     .replace(/\b(min|max)_\{([^{}]+)\}/g, '$1 over $2')
     .replace(/([_^])(?:\{([^{}]+)\}|(-?\d+|[A-Za-z]))/g, (_, op, a, b) => indexText(op, a ?? b))
-    .replace(/\s*([+=≤≥≠])\s*/g, ' $1 ')
+    .replace(/\s*([+=≤≥≠∧∨∈∉])\s*/g, ' $1 ')
     .replace(/,(?![\s\d])/g, ', ')
     .replace(/([⌊⌈])\s+/g, '$1')
     .replace(/\s+([⌋⌉])/g, '$1')
@@ -148,4 +152,67 @@ export function illustration(text: string) {
     if (readable) parts.push(readable);
   }
   return parts;
+}
+
+function arrivalTimes(rows: string[][]) {
+  const queue: [number, number][] = [];
+  rows.forEach((row, y) =>
+    row.forEach((v, x) => {
+      if (v === '0') queue.push([x, y]);
+    })
+  );
+  if (!queue.length) return false;
+  for (const [x, y] of queue) {
+    for (const [i, j] of [
+      [x - 1, y],
+      [x + 1, y],
+      [x, y - 1],
+      [x, y + 1],
+    ]) {
+      if (rows[j]?.[i] !== '+') continue;
+      rows[j][i] = String(Number(rows[y][x]) + 1);
+      queue.push([i, j]);
+    }
+  }
+  for (const row of rows) {
+    for (const [i, cell] of row.entries()) if (cell === '+') row[i] = '∞';
+  }
+  return true;
+}
+
+export function gridExample(text: string) {
+  const match = /^(Illustration[.:]?\s*)?(Grid|Wave):\s*([^→\n]+?)\s*(?:→|->)\s*(.{1,24})$/i.exec(
+    text.trim()
+  );
+  if (!match) return;
+  const rows = match[3].split('/').map((row) => row.trim().split(/\s+/));
+  if (rows.length < 2 || rows.length > 4 || rows[0].length > 6) return;
+  const wave = match[2].toLowerCase() === 'wave';
+  const allowed = wave ? /^[.0+]$/ : /^(?:\.|-?\d{1,2})$/;
+  if (rows.some((row) => row.length !== rows[0].length || row.some((cell) => !allowed.test(cell)))) return;
+  let result = match[4];
+  if (wave) {
+    if (!arrivalTimes(rows)) return;
+    const cells = rows.flat();
+    const last = Math.max(...cells.map(Number).filter(Number.isFinite));
+    const unit = /\bminutes?\b/i.test(result)
+      ? last === 1
+        ? ' minute'
+        : ' minutes'
+      : /\bmins?\b/i.test(result)
+        ? ' min'
+        : '';
+    result = cells.includes('∞') ? '−1' : String(last) + unit;
+  }
+  return { illustration: !!match[1], rows, result, wave };
+}
+
+export function labelledPath(expression: string) {
+  const parts = expression.split(/\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}/);
+  if (parts.length < 3 || parts.length > 7) return;
+  const stops = parts.filter((_, i) => i % 2 === 0).map((stop) => stop.trim());
+  if (!stops.every((stop) => /^\w{1,4}$/.test(stop))) return;
+  const labels = parts.filter((_, i) => i % 2 === 1).map((label) => math(label).trim());
+  if (!labels.every((label) => label.length > 0 && label.length <= 24 && !/[{}]/.test(label))) return;
+  return { stops, labels };
 }

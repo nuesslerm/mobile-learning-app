@@ -7,18 +7,25 @@ import { cues } from '../domain/presentation';
 import { hasFork } from '../domain/journal';
 import { Action, type RailProps } from './Action';
 import { Capture, Recovery, Sources } from './Capture';
-import { AnswerCue, Examples } from './Examples';
+import { AnswerCue, ExplanationDetail, FormulaDetail } from './Examples';
 import { Glass, GlassMenu } from './GlassMenu';
 import { History } from './History';
 import { Rail } from './Rail';
 import { Settings } from './Settings';
 import { Spread } from './Spread';
 import { Sending, StatusButton } from './Status';
-import { useWorkspace, type Answer, type Session, type SettingsPanel, type WorkspaceState } from './useWorkspace';
+import {
+  useWorkspace,
+  type Answer,
+  type Session,
+  type SettingsPanel,
+  type WorkspaceState,
+} from './useWorkspace';
 
 type RailGroup = RailProps['groups'][number];
 
 function ExplanationPane({
+  explain,
   answer,
   besideRail,
   screen,
@@ -26,6 +33,7 @@ function ExplanationPane({
   remember,
 }: {
   answer: ReaderAnswer;
+  explain: () => void;
   besideRail: boolean;
   screen: WorkspaceState['screen'];
   position: number;
@@ -37,28 +45,35 @@ function ExplanationPane({
   const lines = Math.max(1, Math.min(3, Math.floor((height / 5 - 12) / (18 * fontScale))));
   const insets = useSafeAreaInsets();
   const inset = besideRail ? 0 : insets.left;
+  const clearance = besideRail ? screen.right + 52 : 12;
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
+      style={besideRail && { marginBottom: screen.bottom + 50 }}
       testID="ReaderExplanation"
       contentOffset={{ x: 0, y: position }}
       scrollEventThrottle={100}
       onScroll={(e) => remember(e.nativeEvent.contentOffset.y)}
-      contentContainerStyle={[styles.content, { paddingLeft: 7 + inset }]}
+      contentContainerStyle={[styles.content, { paddingLeft: 7 + inset, paddingRight: clearance }]}
     >
       <View testID="ReaderQuestion">
-        {summary.length ? summary.slice(0, lines).map((text, i) => (
-          <PlacedText key={i} style={styles.question} numberOfLines={1}>• {text}</PlacedText>
-        )) : (
-          <PlacedText style={styles.question} numberOfLines={lines}>{question}</PlacedText>
+        {summary.length ? (
+          summary.slice(0, lines).map((text, i) => (
+            <PlacedText key={i} style={styles.question}>
+              • {text}
+            </PlacedText>
+          ))
+        ) : (
+          <PlacedText style={styles.question} numberOfLines={lines}>
+            {question}
+          </PlacedText>
         )}
       </View>
       {explanation && (
         <>
-          <AnswerCue text={explanation.answer} />
-          {!!explanation.examples.length && <Examples lines={explanation.examples} inset={inset} />}
+          <AnswerCue open={explain} lesson={explanation} inset={inset + clearance - 12} />
           <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
-          <View style={[styles.walkthrough, besideRail && styles.nearActions]}>
+          <View testID="ReaderWalkthrough" style={styles.walkthrough}>
             {explanation.walkthrough.map((step, index) => (
               <PlacedText key={index} style={styles.detail}>
                 {step}
@@ -115,6 +130,7 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
         {...reachable(expanded && !w.panel)}
       >
         <ExplanationPane
+          explain={() => w.setPanel('formula')}
           key={active}
           answer={answer}
           screen={screen}
@@ -177,7 +193,12 @@ function explanationControls(w: WorkspaceState): RailGroup {
     },
   ];
   return [
-    { id: 'ReaderSources', icon: 'image', label: 'Sources', press: () => setPanel('sources') },
+    {
+      id: 'ReaderSources',
+      icon: 'image',
+      label: 'Sources',
+      press: () => setPanel('sources'),
+    },
     {
       id: 'ReaderComments',
       icon: 'message-square',
@@ -193,7 +214,22 @@ function explanationControls(w: WorkspaceState): RailGroup {
       press: () => setPanel('history'),
     },
     ...(w.focusable ? focus : []),
-    { id: 'ReaderToggle', label: 'Minimize explanation', icon: 'chevron-down', press: w.toggle },
+    {
+      id: 'ReaderExpandExplanation',
+      label: 'Expand explanation',
+      icon: 'maximize-2',
+      disabled: !w.answer.explanation,
+      press: () => {
+        session.holdRevision();
+        setPanel('explanation');
+      },
+    },
+    {
+      id: 'ReaderToggle',
+      label: 'Minimize explanation',
+      icon: 'chevron-down',
+      press: w.toggle,
+    },
   ];
 }
 
@@ -204,8 +240,19 @@ function explanationLabel({ replies, unread }: WorkspaceState['place']) {
 
 function openControls(w: WorkspaceState): RailGroup {
   return [
-    { id: 'ReaderAdd', label: 'Add', icon: 'plus', menu: 'add', press: () => w.setPanel('add') },
-    { id: 'ReaderToggle', label: explanationLabel(w.place), badge: w.place.unread, press: w.toggle },
+    {
+      id: 'ReaderAdd',
+      label: 'Add',
+      icon: 'plus',
+      menu: 'add',
+      press: () => w.setPanel('add'),
+    },
+    {
+      id: 'ReaderToggle',
+      label: explanationLabel(w.place),
+      badge: w.place.unread,
+      press: w.toggle,
+    },
   ];
 }
 
@@ -246,11 +293,7 @@ function Controls({ w }: { w: WorkspaceState }) {
       onTouchCancel={motion.brighten}
       {...reachable(!panel)}
       pointerEvents={panel ? 'none' : 'auto'}
-      style={[
-        styles.actions,
-        { bottom, right, opacity: quick ? 1 : motion.opacity },
-        panel && styles.hidden,
-      ]}
+      style={[styles.actions, { bottom, right, opacity: quick ? 1 : motion.opacity }, panel && styles.hidden]}
     >
       {expanded && !quick && <Navigation w={w} />}
       <Rail
@@ -298,9 +341,24 @@ function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }
 }
 
 const additions = [
-  { mode: 'new', mark: '+', title: 'New problem', hint: 'Start without the previous code or screenshots' },
-  { mode: 'fork', mark: '?', title: 'New question', hint: 'Branch from the selected answer' },
-  { mode: 'continue', mark: '↳', title: 'Follow-up', hint: 'Continue from this answer' },
+  {
+    mode: 'new',
+    mark: '+',
+    title: 'New problem',
+    hint: 'Start without the previous code or screenshots',
+  },
+  {
+    mode: 'fork',
+    mark: '?',
+    title: 'New question',
+    hint: 'Branch from the selected answer',
+  },
+  {
+    mode: 'continue',
+    mark: '↳',
+    title: 'Follow-up',
+    hint: 'Continue from this answer',
+  },
 ] as const;
 
 function AddMenu({ w }: { w: WorkspaceState }) {
@@ -330,6 +388,10 @@ function OpenPanel({ w, chat }: { w: WorkspaceState; chat?: (thread?: string) =>
   switch (panel) {
     case undefined:
       return null;
+    case 'explanation':
+      return w.answer.explanation ? <ExplanationDetail lesson={w.answer.explanation} close={close} /> : null;
+    case 'formula':
+      return w.answer.explanation ? <FormulaDetail lesson={w.answer.explanation} close={close} /> : null;
     case 'history':
       return (
         <History
@@ -390,7 +452,7 @@ export function Workspace({
       )}
       <Controls w={w} />
       <OpenPanel w={w} chat={chat} />
-      {w.sheet && (
+      {w.sheet && panel !== 'formula' && panel !== 'explanation' && (
         <View style={[styles.actions, { right: screen.right, bottom: screen.bottom }]}>
           <Glass>
             <Action id="ReaderCloseHistory" icon="x" label="Close" press={w.close} />
@@ -414,7 +476,7 @@ const styles = StyleSheet.create({
     paddingLeft: 7,
     paddingRight: 12,
     paddingTop: 12,
-    paddingBottom: 84,
+    paddingBottom: 12,
     gap: 8,
   },
   question: {
@@ -425,7 +487,6 @@ const styles = StyleSheet.create({
   },
   takeaway: { color: '#eef3fa', fontSize: 15, fontWeight: '600' },
   walkthrough: { gap: 8 },
-  nearActions: { paddingRight: 48 },
   detail: { color: '#d9e3f2', fontSize: 14, lineHeight: 19 },
   actions: {
     position: 'absolute',

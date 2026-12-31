@@ -351,7 +351,7 @@ it.each(['Dark', 'OLED', 'Light'])(
     await select('imports', 'Shown');
     expect(text()).toContain('from collections import deque');
     await select('indent', '4');
-    expect(text()).toContain('    if q:');
+    expect(text().replaceAll('\u00a0', ' ')).toContain('    if q:');
     await select('length', 'Full');
     expect(text()).toContain('Keep its order.');
     await select('density', 'Hidden');

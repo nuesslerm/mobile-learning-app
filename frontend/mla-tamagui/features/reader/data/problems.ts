@@ -39,7 +39,12 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const files = new Map<number, { id: string; source: string }>();
   const cached = new Map<string, string>();
-  function publish(value: Snapshot) {
+  function publish(value: Snapshot, deltaId?: string) {
+    // A delta changes only text. Source hydration and attachment requests happen on snapshots.
+    if (deltaId) {
+      receive(value, deltaId);
+      return;
+    }
     receive({
       ...value,
       answers: value.answers.map((a) => ({
@@ -195,8 +200,10 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
           if (transcribing) transcribed(frame.result?.text);
           else submitted(frame.result.id);
         } else if (frame.event?.type?.startsWith('problem.') && state) {
-          state = applyEvent(state, frame.event);
-          publish(state);
+          const nextState = applyEvent(state, frame.event);
+          if (state === nextState) return;
+          state = nextState;
+          publish(state, frame.event.type === 'problem.delta' ? frame.event.id : undefined);
         }
       } catch (error) {
         Logger.withError(error).warn('reader.invalid_stream');

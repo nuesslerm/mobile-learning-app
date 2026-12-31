@@ -249,6 +249,22 @@ export const DEVICE_REGISTRY: readonly DeviceSpec[] = [
     identity: IPHONE_WEBVIEW,
   },
   {
+    id: 'iphone-14-pro',
+    platform: 'ios',
+    label: 'iPhone 14 Pro',
+    bezel: {
+      kind: 'custom',
+      asset: 'phone-dynamic-island',
+      insetRect: { top: 58, right: 14, bottom: 68, left: 14 },
+    },
+    viewport: { width: 393, height: 852 },
+    dpr: 3,
+    safeArea: { top: 59, right: 0, bottom: 34, left: 0 },
+    supportsLandscape: true,
+    screenCornerRadius: 55,
+    identity: IPHONE_WEBVIEW,
+  },
+  {
     id: 'iphone-15-pro',
     platform: 'ios',
     label: 'iPhone 15 Pro',
@@ -375,6 +391,7 @@ export type DevicePreset =
   | 'iphone-se'
   | 'iphone-8'
   | 'iphone-15'
+  | 'iphone-14-pro'
   | 'iphone-15-pro'
   | 'iphone-16-pro'
   | 'ipad-mini'
@@ -422,6 +439,9 @@ export function resolveOrientedSafeArea(
 ): SafeAreaInsets {
   if (orientation === 'portrait' || !spec.supportsLandscape)
     return spec.safeArea;
+  if (spec.bezel.kind === 'custom' && spec.bezel.asset === 'phone-dynamic-island') {
+    return { top: 0, bottom: 21, left: spec.safeArea.top, right: spec.safeArea.top };
+  }
   return rotateInsetsClockwise(spec.safeArea);
 }
 

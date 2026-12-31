@@ -9,6 +9,10 @@ export type CodeSection = {
 
 export type Explanation = {
   answer: string;
+  formula?: { expression: string; cue: string; after?: string };
+  reading?: string;
+  symbols?: readonly { expression: string; meaning: string }[];
+  exampleFormula?: { expression: string; cue: string; after?: string };
   examples: readonly string[];
   takeaway: string;
   walkthrough: readonly string[];
@@ -28,6 +32,7 @@ export type ReaderAnswer = {
   title?: string;
   alternatives?: readonly Approach[];
   question?: string;
+  questionFormula?: Explanation['formula'];
   code?: readonly CodeSection[];
   explanation?: Explanation;
 };

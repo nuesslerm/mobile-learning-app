@@ -8,7 +8,7 @@ export type Connection = { url: string; token: string; scope: string };
 export type Delivery = 'saving' | 'transcribing' | 'sending' | 'retry' | 'offline';
 export type OpenProblems = (
   pair: Connection,
-  receive: (state: Snapshot) => void,
+  receive: (state: Snapshot, deltaId?: string) => void,
   warning: (message: string) => void,
   progress?: (stage?: Delivery) => void
 ) => ProblemFeed;

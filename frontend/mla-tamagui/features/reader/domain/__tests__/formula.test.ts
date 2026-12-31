@@ -1,0 +1,141 @@
+import { defaults, rowsFor } from '../reading';
+import { gridExample, labelledPath } from '../presentation';
+import { expect, it } from 'vitest';
+import { parseStream } from '../problems';
+
+it('Given a coupon formula, when Reader receives both delimiters, then the equation retains the exact TeX and the cue stays separate', () => {
+  const expression = String.raw`\min_{(u,v,c)} d_1[u]+\left\lfloor\frac c2\right\rfloor+d_n[v]`;
+  const message = '## Answer\nTwo shortest-path searches\n\n$$\n' + expression;
+  expect(parseStream(message).explanation?.formula).toBeUndefined();
+  const view = parseStream(message + '\n$$\n## Cost\n$O(n)$');
+  expect(view.explanation?.formula).toEqual({
+    expression,
+    cue: 'Two shortest-path searches',
+  });
+  expect(view.explanation?.cost).toBe('O(n)');
+});
+
+it('Given inline prices, when extracting a display equation, then prose stays intact', () => {
+  const view = parseStream('## Answer\nSpend $3 or $5.');
+  expect(view.explanation?.formula).toBeUndefined();
+  expect(view.explanation?.answer).toBe('Spend $3 or $5.');
+});
+
+it('Given different source indents, when code streams and reopens, then each nesting level takes two spaces without editing the saved program', () => {
+  for (const unit of ['  ', '    ', '\t']) {
+    const lines = ['class Solver:', unit + 'def run(self):', unit.repeat(2) + 'return 1'];
+    for (const suffix of ['', '\n```']) {
+      const code = parseStream('## Code\n```python\n' + lines.join('\n') + suffix).code!;
+      expect(rowsFor(code, defaults).map((row) => row.text)).toEqual([
+        'class Solver:',
+        '  def run(self):',
+        '    return 1',
+      ]);
+      expect(code[0].lines).toEqual(lines);
+    }
+  }
+});
+
+it('Given a spatial example, when Reader draws arrival times, then blank positions and the final result survive', () => {
+  expect(gridExample('Illustration: Grid: 0 1 2 / 1 2 . / . 3 4 → 4 min')).toEqual({
+    illustration: true,
+    wave: false,
+    rows: [
+      ['0', '1', '2'],
+      ['1', '2', '.'],
+      ['.', '3', '4'],
+    ],
+    result: '4 min',
+  });
+  expect(gridExample('Grid: 0 1 / 1 → 4')).toBeUndefined();
+  expect(gridExample('Grid: 0 1 / 1 2 →')).toBeUndefined();
+});
+
+it('Given a four-neighbor wave, when generating the diagram, then arrival times respect obstacles and disconnected cells', () => {
+  expect(gridExample('Wave: 0 + + / + + . / . + + → 4 min')?.rows).toEqual([
+    ['0', '1', '2'],
+    ['1', '2', '.'],
+    ['.', '3', '4'],
+  ]);
+  expect(gridExample('Wave: 0 . + / + . + → -1')?.rows).toEqual([
+    ['0', '.', '∞'],
+    ['1', '.', '∞'],
+  ]);
+  expect(gridExample('Wave: + . / . + → 0')).toBeUndefined();
+});
+
+it('Given a formula key and plain English reading, when the answer loads, then detail stays separate from the compact steps', () => {
+  const view = parseStream(String.raw`## Answer
+Choose the cheapest flight
+$$\lfloor c/2\rfloor$$
+## Example
+$$\lfloor 3/2\rfloor + 1 = 2$$
+## Walkthrough
+Try each flight
+No nontrivial captured attempt was supplied.
+Read: Halve its price, rounding down.
+Key: $c$ = Original price
+Key: $\lfloor x\rfloor$ = Round down`).explanation!;
+  expect(view.walkthrough).toEqual(['Try each flight']);
+  expect(view.reading).toBe('Halve its price, rounding down.');
+  expect(view.symbols).toEqual([
+    { expression: 'c', meaning: 'Original price' },
+    { expression: String.raw`\lfloor x\rfloor`, meaning: 'Round down' },
+  ]);
+  expect(view.exampleFormula?.expression).toContain('3/2');
+});
+
+it('Given a labelled route followed by a total, when parsed, then both the arrows and result survive in order', () => {
+  const expression = String.raw`1 \xrightarrow{3\text{ discounted to }1} 2 \xrightarrow{1} 3`;
+  const view = parseStream(`## Answer
+Choose the cheapest route
+## Example
+$${expression}$
+
+Total price: $1 + 1 = 2$.`).explanation!;
+  expect(labelledPath(expression)).toEqual({
+    stops: ['1', '2', '3'],
+    labels: ['3 discounted to 1', '1'],
+  });
+  expect(labelledPath(expression.slice(0, -1))).toBeUndefined();
+  expect(view.exampleFormula).toEqual({
+    expression,
+    cue: '',
+    after: 'Total price: 1 + 1 = 2.',
+  });
+});
+
+it('Given Word Break math in a history title, when read without MathML, then operators and words stay distinct', () => {
+  const view = parseStream(String.raw`## Answer
+$$dp[i]=\bigvee_{w\in wordDict}\big(s[i-|w|:i]=w\wedge dp[i-|w|]\big)$$`).explanation!;
+  expect(view.answer).toContain('⋁');
+  expect(view.answer).toContain('w ∈ wordDict');
+  expect(view.answer).toContain('w ∧ dp');
+  expect(view.answer).not.toMatch(/wedge|bigvee/);
+});
+
+it('Given a paragraph before a rule, when the Reader opens, then the example precedes the extra detail', () => {
+  const view = parseStream(String.raw`## Answer
+Spread from all sources.
+
+A queue holds the current layer. Every layer takes one minute.
+
+$$T=\max d(v)$$
+## Example
+Wave: 0 + / + + → 2 min
+## Walkthrough
+Count complete layers.`).explanation!;
+  expect(view.formula?.cue).toBe('Spread from all sources.');
+  expect(view.examples).toEqual(['Wave: 0 + / + + → 2 min']);
+  expect(view.walkthrough).toEqual([
+    'Count complete layers.',
+    'A queue holds the current layer. Every layer takes one minute.',
+  ]);
+});
+
+it('Given a four-neighbor spread, when a result conflicts with the cells, then the diagram reports the computed last arrival or unreachable outcome', () => {
+  expect(gridExample('Wave: 0 + + / + + . / . + + → 3 minutes')?.result).toBe('4 minutes');
+  expect(gridExample('Wave: 0 + 0 / . . . → 2 minutes')?.result).toBe('1 minute');
+  expect(gridExample('Wave: 0 . + / + . + → 4 minutes')?.result).toBe('−1');
+  expect(gridExample('Wave: 0 . / . . → 2 min')?.result).toBe('0 min');
+});

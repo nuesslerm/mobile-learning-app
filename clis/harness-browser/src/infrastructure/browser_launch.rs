@@ -64,6 +64,9 @@ fn oriented_viewport(spec: &Value, orientation: &str) -> (f64, f64) {
 fn oriented_safe_area(spec: &Value, orientation: &str) -> Value {
     let s = &spec["safeArea"];
     if orientation == "landscape" && spec["supportsLandscape"].as_bool() == Some(true) {
+        if spec["bezel"]["asset"] == "phone-dynamic-island" {
+            return json!({ "top": 0, "right": s["top"], "bottom": 21, "left": s["top"] });
+        }
         json!({ "top": s["left"], "right": s["top"], "bottom": s["right"], "left": s["bottom"] })
     } else {
         s.clone()

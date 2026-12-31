@@ -1,54 +1,231 @@
 import { PlacedText } from '@lib/skin/ui';
-import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { illustration } from '../domain/presentation';
+import Formula from './Formula';
+import type { Explanation } from '../domain/answer';
+import { gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
 function Diagram({ rows }: { rows: string[][] }) {
   return (
     <View testID="ReaderDiagram" style={styles.diagramRows}>
       {rows.map((row, j) => (
-        <ScrollView key={j} horizontal contentContainerStyle={styles.edge}>
+        <View key={j} style={styles.wrapping}>
           {row.map((node, n) => (
-            <View key={n} style={styles.edge}>
+            <View key={n} style={[styles.edge, styles.segment]}>
               {n > 0 && <PlacedText style={styles.arrow}>→</PlacedText>}
-              <PlacedText style={styles.node}>{node}</PlacedText>
+              <PlacedText style={[styles.node, n === row.length - 1 && styles.result]}>{node}</PlacedText>
             </View>
           ))}
-        </ScrollView>
+        </View>
       ))}
     </View>
   );
 }
 
-function Equation({ line }: { line: string }) {
-  const tokens = line.split(/([a-zA-Z0-9]+\/[a-zA-Z0-9]+)/);
-  if (tokens.length === 1) return <PlacedText style={styles.answer}>{line}</PlacedText>;
-  return (
-    <ScrollView horizontal>
-      <View style={styles.equation} accessible accessibilityLabel={line}>
-        {tokens.map((token, i) => {
-          if (i % 2 === 0)
-            return (
-              <PlacedText key={i} style={styles.formula}>
-                {token}
-              </PlacedText>
-            );
-          const [top, bottom] = token.split('/');
-          return (
-            <View key={i} style={styles.fraction}>
-              <PlacedText style={styles.term}>{top}</PlacedText>
-              <View style={styles.bar} />
-              <PlacedText style={styles.term}>{bottom}</PlacedText>
+type Equation = NonNullable<Explanation['formula']>;
+
+export function MathBlock({
+  equation,
+  symbols,
+  compact,
+}: {
+  equation: Equation;
+  compact?: boolean;
+  symbols?: Explanation['symbols'];
+}) {
+  const path = labelledPath(equation.expression);
+  if (path && !symbols?.length) {
+    return (
+      <View style={styles.edge} accessible accessibilityLabel={notation('$' + equation.expression + '$')}>
+        <PlacedText style={styles.node}>{path.stops[0]}</PlacedText>
+        {path.labels.map((label, index) => (
+          <View key={index} style={[styles.edge, { flex: Math.max(5, label.length) }]}>
+            <View style={styles.connection}>
+              <PlacedText style={styles.price}>{label}</PlacedText>
+              <View style={styles.shaft}>
+                <View style={styles.point} />
+              </View>
             </View>
-          );
-        })}
+            <PlacedText style={[styles.node, index === path.labels.length - 1 && styles.result]}>
+              {path.stops[index + 1]}
+            </PlacedText>
+          </View>
+        ))}
       </View>
-    </ScrollView>
+    );
+  }
+  return (
+    <View style={styles.equation}>
+      <Formula
+        expression={equation.expression}
+        fallback={notation('$' + equation.expression + '$')}
+        symbols={symbols?.map((term) => ({
+          ...term,
+          label: notation('$' + term.expression + '$'),
+        }))}
+        compact={compact}
+        dom={{
+          useExpoDOMWebView: false,
+          matchContents: true,
+          scrollEnabled: false,
+          style: { backgroundColor: 'transparent' },
+        }}
+      />
+    </View>
   );
 }
 
-export function AnswerCue({ text }: { text: string }) {
+function EquationButton({ equation, open }: { equation: Equation; open: () => void }) {
+  return (
+    <>
+      {equation.cue && <Cue text={equation.cue} />}
+      <Pressable
+        testID="ReaderEquation"
+        accessibilityRole="button"
+        accessibilityLabel="Explain this formula"
+        onPress={open}
+        style={styles.formulaButton}
+      >
+        <View pointerEvents="none" style={styles.expression}>
+          <MathBlock equation={equation} />
+        </View>
+        <PlacedText style={styles.help}>?</PlacedText>
+      </Pressable>
+      {equation.after && <Cue text={equation.after} />}
+    </>
+  );
+}
+
+function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }) {
+  const example = lesson.exampleFormula;
+  if (!example) return lesson.examples.length ? <Examples lines={lesson.examples} inset={inset} /> : null;
+  return (
+    <View style={styles.worked}>
+      {!!example.cue && <PlacedText style={styles.example}>{example.cue}</PlacedText>}
+      <MathBlock equation={example} />
+      {!!example.after && <PlacedText style={styles.example}>{example.after}</PlacedText>}
+    </View>
+  );
+}
+
+type DetailProps = { lesson: Explanation; close: () => void };
+
+function DetailFrame({
+  id,
+  button,
+  close,
+  children,
+}: {
+  id: string;
+  button: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const safe = useSafeAreaInsets();
+  return (
+    <View
+      testID={id}
+      accessibilityViewIsModal
+      style={[
+        styles.detail,
+        {
+          paddingLeft: safe.left + 16,
+          paddingRight: safe.right + 8,
+          paddingTop: safe.top + 10,
+          paddingBottom: Math.max(safe.bottom, 8),
+        },
+      ]}
+    >
+      {children}
+      <Pressable accessibilityRole="button" testID={button} onPress={close} style={styles.close}>
+        <PlacedText style={styles.closeLabel}>Done</PlacedText>
+      </Pressable>
+    </View>
+  );
+}
+
+export function ExplanationDetail({ lesson, close }: DetailProps) {
+  const safe = useSafeAreaInsets();
+  const formula = lesson.formula;
+  const cue = formula ? formula.cue || lesson.reading || lesson.takeaway : lesson.answer;
+  const steps = (
+    <View style={styles.steps}>
+      {lesson.walkthrough.map((line, i) => (
+        <PlacedText key={i} style={styles.answer}>
+          {line}
+        </PlacedText>
+      ))}
+      <PlacedText style={styles.answer}>{lesson.cost}</PlacedText>
+    </View>
+  );
+  return (
+    <DetailFrame id="ReaderFullExplanation" button="ReaderCloseExplanation" close={close}>
+      <ScrollView testID="ReaderFullBody" style={styles.body} contentContainerStyle={styles.lesson}>
+        <View style={[styles.columnText, styles.compactColumn]}>
+          <Cue text={cue} />
+          <WorkedExample lesson={lesson} inset={safe.left + 16} />
+          {formula?.after && <Cue text={formula.after} />}
+          {lesson.takeaway !== cue && <PlacedText style={styles.meaning}>{lesson.takeaway}</PlacedText>}
+          {formula && steps}
+        </View>
+        <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
+          {lesson.reading && lesson.reading !== cue && (
+            <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>
+          )}
+          {formula && <MathBlock equation={formula} symbols={lesson.symbols} />}
+          {!formula && steps}
+        </View>
+      </ScrollView>
+    </DetailFrame>
+  );
+}
+
+export function FormulaDetail({ lesson, close }: DetailProps) {
+  const safe = useSafeAreaInsets();
+  const equation = lesson.formula ?? lesson.exampleFormula;
+  if (!equation) return null;
+  return (
+    <DetailFrame id="ReaderFormulaDetail" button="ReaderCloseFormula" close={close}>
+      <PlacedText style={styles.headingText}>How to read this formula</PlacedText>
+      <ScrollView testID="ReaderFormulaBody" style={styles.body} contentContainerStyle={styles.lesson}>
+        <View style={styles.columnText}>
+          <PlacedText style={styles.meaning}>{lesson.reading || lesson.takeaway || equation.cue}</PlacedText>
+          <WorkedExample lesson={lesson} inset={safe.left} />
+          {!lesson.reading &&
+            lesson.walkthrough.map((line, i) => (
+              <PlacedText key={i} style={styles.answer}>
+                {line}
+              </PlacedText>
+            ))}
+        </View>
+        <View testID="ReaderFormulaTerms" style={styles.columnText}>
+          <MathBlock equation={equation} symbols={lesson.symbols} />
+        </View>
+      </ScrollView>
+    </DetailFrame>
+  );
+}
+
+export function AnswerCue({ lesson, inset, open }: { lesson: Explanation; inset: number; open: () => void }) {
+  return (
+    <>
+      {lesson.formula ? (
+        <EquationButton equation={lesson.formula} open={open} />
+      ) : (
+        <Cue text={lesson.answer} />
+      )}
+      {lesson.exampleFormula && !lesson.formula ? (
+        <EquationButton equation={lesson.exampleFormula} open={open} />
+      ) : (
+        <WorkedExample lesson={lesson} inset={inset} />
+      )}
+    </>
+  );
+}
+
+function Cue({ text }: { text: string }) {
   return illustration(text).map((part, i) => {
     if (typeof part !== 'string') return <Diagram key={i} rows={part} />;
     return part
@@ -60,7 +237,6 @@ export function AnswerCue({ text }: { text: string }) {
         if (nodes.length > 1 && nodes.length <= 4 && nodes.every((label) => label.length <= 16)) {
           return <Diagram key={key} rows={[nodes]} />;
         }
-        if (line.length <= 46 && /[⌊⌋₀-₉ₐ-ₓ=∑]/.test(line)) return <Equation key={key} line={line} />;
         return (
           <PlacedText key={key} style={styles.answer}>
             {line}
@@ -72,6 +248,19 @@ export function AnswerCue({ text }: { text: string }) {
 
 function Prose({ text }: { text: string }) {
   return text.split(/\n{2,}/).map((paragraph, i) => {
+    const nodes = paragraph.replace(/^Illustration[:. ]*\s*/i, '').split(/\s*(?:→|->)\s*/);
+    if (
+      nodes.length > 1 &&
+      nodes.length <= 5 &&
+      nodes.every((node) => node && node.length <= 18 && !node.includes('\n'))
+    ) {
+      return (
+        <View key={i} style={styles.diagramRows}>
+          {/^Illustration/i.test(paragraph) && <PlacedText style={styles.label}>Illustration</PlacedText>}
+          <Diagram rows={[nodes]} />
+        </View>
+      );
+    }
     const rows = paragraph.split('\n').map((line) => line.split('  ·  '));
     if (rows.length < 2 || rows[0].length < 2 || rows.some((row) => row.length !== rows[0].length)) {
       return (
@@ -81,25 +270,80 @@ function Prose({ text }: { text: string }) {
       );
     }
     return (
-      <ScrollView key={i} horizontal testID="ReaderTable">
-        {rows[0].map((_, column) => (
-          <View key={column}>
-            {rows.map((row, index) => (
-              <PlacedText key={index} style={[styles.cell, index === 0 && styles.heading]}>
-                {row[column]}
+      <View key={i} testID="ReaderTable">
+        {rows.map((row, index) => (
+          <View key={index} style={styles.tableRow}>
+            {row.map((cell, column) => (
+              <PlacedText key={column} style={[styles.cell, index === 0 && styles.heading]}>
+                {cell}
               </PlacedText>
             ))}
           </View>
         ))}
-      </ScrollView>
+      </View>
     );
   });
 }
 
 export function Examples({ lines, inset }: { lines: readonly string[]; inset: number }) {
+  const grid = lines.length === 1 && gridExample(lines[0]);
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
   const available = width / 2 - 19 - inset;
+  if (grid) {
+    const cells = grid.rows.flat();
+    const peak = Math.max(1, ...cells.map(Number).filter(Number.isFinite));
+    const description = grid.rows
+      .map((row) =>
+        row.map((cell) => (cell === '.' ? 'blocked' : cell === '∞' ? 'unreachable' : cell)).join(', ')
+      )
+      .join('. Next row: ');
+    const outcome = cells.includes('∞') ? '∞ unreachable' : 'Last arrival';
+    return (
+      <View
+        testID="ReaderGrid"
+        style={styles.edge}
+        accessible
+        accessibilityLabel={description + '. Result: ' + grid.result}
+      >
+        <View style={styles.grid}>
+          {grid.rows.map((row, i) => (
+            <View key={i} style={styles.tiles}>
+              {row.map((cell, j) => (
+                <PlacedText
+                  key={j}
+                  style={[
+                    styles.tile,
+                    cell === '∞'
+                      ? styles.unreachable
+                      : cell !== '.' && {
+                          backgroundColor:
+                            'rgba(64,204,182,' + (0.18 + (0.42 * Math.max(0, Number(cell))) / peak) + ')',
+                        },
+                  ]}
+                >
+                  {cell === '.' ? '' : cell}
+                </PlacedText>
+              ))}
+            </View>
+          ))}
+        </View>
+        <PlacedText style={styles.arrow}>→</PlacedText>
+        <View style={styles.gridKey}>
+          {grid.illustration && <PlacedText style={styles.label}>Illustration</PlacedText>}
+          {grid.wave && (
+            <>
+              <PlacedText style={styles.label}>
+                0 start{cells.includes('.') ? ' · blank = blocked' : ''}
+              </PlacedText>
+              <PlacedText style={styles.label}>{outcome}</PlacedText>
+            </>
+          )}
+          <PlacedText style={[styles.node, styles.result]}>{grid.result}</PlacedText>
+        </View>
+      </View>
+    );
+  }
   const chip = 56;
   if (!columns || available < columns.length * (chip + 12) || fontScale > 1.1) {
     return (
@@ -148,17 +392,93 @@ export function Examples({ lines, inset }: { lines: readonly string[]; inset: nu
 
 const styles = StyleSheet.create({
   answer: { color: '#f1f5fc', fontSize: 15, lineHeight: 20 },
-  equation: { flexDirection: 'row', alignItems: 'center' },
-  formula: { color: '#f1f5fc', fontSize: 18, lineHeight: 26 },
-  fraction: { minWidth: 18, marginHorizontal: 2 },
-  bar: { height: 1, backgroundColor: '#f1f5fc' },
-  term: { color: '#f1f5fc', fontSize: 14, lineHeight: 16, textAlign: 'center' },
-  cell: { color: '#ffd390', paddingVertical: 3, paddingHorizontal: 6, fontSize: 13, lineHeight: 17 },
+  grid: { gap: 2 },
+  gridKey: { flexShrink: 1, alignItems: 'flex-start', gap: 2 },
+  unreachable: { color: '#ffd390', backgroundColor: '#594027' },
+  tiles: { flexDirection: 'row', gap: 2 },
+  tile: {
+    backgroundColor: '#283143',
+    width: 25,
+    lineHeight: 22,
+    textAlign: 'center',
+    color: '#ffffff',
+    fontSize: 13,
+    borderRadius: 4,
+  },
+  connection: { flex: 1, gap: 5, paddingBottom: 9 },
+  price: {
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 18,
+    color: '#f1f5fc',
+  },
+  shaft: { height: 2, backgroundColor: '#84e6d1', marginHorizontal: 2 },
+  point: {
+    position: 'absolute',
+    top: -3,
+    right: 0,
+    width: 8,
+    height: 8,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+    borderColor: '#84e6d1',
+    transform: [{ rotate: '45deg' }],
+  },
+  equation: { minHeight: 40 },
+  expression: { flex: 1, minWidth: 0 },
+  formulaButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  help: {
+    fontWeight: '700',
+    color: '#98efdc',
+    textAlign: 'center',
+    width: 22,
+    lineHeight: 22,
+    borderRadius: 11,
+    backgroundColor: '#254344',
+  },
+  detail: { ...StyleSheet.absoluteFill, backgroundColor: '#151d2b' },
+  body: { flex: 1 },
+  worked: { gap: 4, paddingVertical: 4 },
+  headingText: { color: '#98efdc', fontSize: 17, fontWeight: '600' },
+  close: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 22,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: '#98efdc',
+  },
+  closeLabel: { color: '#112c30', fontSize: 16, fontWeight: '700' },
+  lesson: { flexDirection: 'row', gap: 24, paddingTop: 12, paddingBottom: 8 },
+  compactColumn: { gap: 8 },
+  steps: { gap: 3 },
+  columnText: { flex: 1, gap: 14, minWidth: 0 },
+  meaning: { fontSize: 18, lineHeight: 25, color: '#f1f5fc' },
+  segment: { maxWidth: '100%' },
+  wrapping: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  tableRow: { flexDirection: 'row' },
+  cell: {
+    flex: 1,
+    minWidth: 0,
+    color: '#ffd390',
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+    fontSize: 13,
+    lineHeight: 17,
+  },
   heading: { color: '#b6c8df', backgroundColor: '#283951', fontWeight: '600' },
   diagramRows: { gap: 5 },
   edge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   arrow: { fontSize: 17, color: '#84e6d1' },
+  label: { color: '#b6c8df', fontSize: 13 },
+  result: { backgroundColor: '#1e413e', color: '#a5f5df', fontWeight: '600' },
   node: {
+    flexShrink: 1,
     backgroundColor: '#283951',
     color: '#eaf2ff',
     borderRadius: 6,

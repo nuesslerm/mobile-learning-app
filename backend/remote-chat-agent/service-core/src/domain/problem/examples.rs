@@ -226,10 +226,58 @@ fn index_pairs(text: &str, trace: &str) -> Option<Check> {
     })
 }
 
+fn addend(term: &str) -> Option<u64> {
+    if let Ok(value) = term.parse() {
+        return Some(value);
+    }
+    let (a, b) = if let Some(inner) = term.strip_prefix('⌊').and_then(|s| s.strip_suffix('⌋')) {
+        inner.split_once('/')?
+    } else {
+        term.strip_prefix(r"\lfloor\frac{")?
+            .strip_suffix(r"}\rfloor")?
+            .split_once("}{")?
+    };
+    a.parse::<u64>().ok()?.checked_div(b.parse().ok()?)
+}
+
+// An inconsistent substitution is evidence of a mistake. A true sum alone can't verify the route.
+fn wrong_sum(math: &str) -> Option<bool> {
+    let compact = math
+        .split_whitespace()
+        .collect::<String>()
+        .replace(r"\left", "")
+        .replace(r"\right", "");
+    let (terms, total) = compact.split_once('=')?;
+    let sum = terms
+        .split('+')
+        .try_fold(0_u64, |sum, term| sum.checked_add(addend(term)?))?;
+    Some(sum != total.parse::<u64>().ok()?)
+}
+
+fn inconsistent_total(trace: &str) -> bool {
+    let mut blocks = trace.split("$$");
+    while let Some(prose) = blocks.next() {
+        if prose.lines().any(|line| {
+            line.trim()
+                .strip_prefix('$')
+                .and_then(|s| s.strip_suffix('$'))
+                .and_then(wrong_sum)
+                == Some(true)
+        }) || blocks.next().and_then(wrong_sum) == Some(true)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn check(text: &str) -> Check {
     let (Some(task), Some(trace)) = (heading(text, "Question"), heading(text, "Example")) else {
         return Check::Unknown;
     };
+    if inconsistent_total(&trace) {
+        return Check::Contradicted;
+    }
     let task = task.to_lowercase().replace('`', "");
     let trace = trace.to_lowercase().replace('`', "");
     if (task.contains("one letter") || task.contains("one-letter")) && task.contains("shortest") {

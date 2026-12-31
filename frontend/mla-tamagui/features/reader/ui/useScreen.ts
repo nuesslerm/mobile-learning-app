@@ -10,7 +10,7 @@ export function useScreen() {
     height: height || 390,
     fontScale: fontScale || 1,
     left: Math.max(14, insets.left),
-    right: Math.max(8, insets.right - insets.left),
+    right: Math.max(8, insets.right),
     bottom: Math.max(22, insets.bottom),
   };
 }

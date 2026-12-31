@@ -152,6 +152,9 @@ function ScreenFrame({
       }}
     >
       <AppIframe {...iframeProps} />
+      {orientation === 'landscape' && hasDynamicIsland(spec) && !document && (
+        <span aria-hidden="true" className="mcp-statusbar-island mcp-landscape-island" />
+      )}
       {safeArea.top > 0 && (
         <div
           className="mcp-statusbar"

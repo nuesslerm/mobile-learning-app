@@ -248,6 +248,28 @@ mod tests {
     use super::{edits, problems, replace, steps};
 
     #[test]
+    fn given_a_wrong_worked_total_when_the_program_is_valid_then_repair_only_the_example() {
+        let draft = "## Question\nApply one coupon\n## Answer\nTry each fare\n## Code\n~~~python\nprint(2)\n~~~\n## Example\nRoute: $1 \\xrightarrow{3} 2 \\xrightarrow{1} 3$\n\n$$\n1+\\left\\lfloor\\frac{3}{2}\\right\\rfloor+1=2\n$$\n## Takeaway\nRound down\n## Walkthrough\nHalve the first fare\n## Cost\nO(1)";
+        assert_eq!(problems(draft, true), ["Example"]);
+        let fixed = draft.replace("1+\\left", "0+\\left");
+        assert!(problems(&fixed, true).is_empty());
+        for expression in ["$1 + 1 = 3$", "$$4 + 5 = 3$$", "$$0+⌊3/2⌋+1=3$$"] {
+            let bad = replace(draft, &format!("## Example\n{expression}"), &["Example"]);
+            assert_eq!(problems(&bad, true), ["Example"]);
+        }
+        for expression in [
+            "$x + 1 = 3$",
+            "$$1+1=2$$",
+            "$$1+⌊3/0⌋=2$$",
+            "$$18446744073709551615+1=0$$",
+            "1 + 1 = 3 is false",
+        ] {
+            let unknown = replace(draft, &format!("## Example\n{expression}"), &["Example"]);
+            assert!(problems(&unknown, true).is_empty());
+        }
+    }
+
+    #[test]
     fn given_no_captured_example_when_the_model_declines_then_only_the_example_needs_repair() {
         let draft = "## Question\nApply one coupon\n## Answer\nHalve one fare\n## Example\nInput:\nOutput:\nThe captured example values are not visible, so no numerical input or output can be verified.\n## Takeaway\nRound down\n## Walkthrough\nApply\n## Cost\nO(1)";
         assert_eq!(problems(draft, false), ["Example"]);

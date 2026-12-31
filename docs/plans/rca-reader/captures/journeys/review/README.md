@@ -1,0 +1,20 @@
+# Landscape Reader visual review
+
+December 31 · GPT-6 vision · original approach · headless web, iPhone 14 Pro landscape, 852 × 393 points at 3×. The full frames include the Dynamic Island, home indicator and harness tap markers. Each clip starts 3.2 seconds into the recording, after test pairing. The UI reads the original saved RCA response and preserves its status. These checks cover how stored answers display. They do not measure fresh inference or simulator behavior.
+
+The reviewer looked at the first explanation, tapped the equation, checked that Done returned to the original view, then opened History and selected the original solution again. The learner is new to programming and has at most first-year university math.
+
+| Recording and harness ID | What a beginner can see | Judgment |
+| --- | --- | --- |
+| Rotting Oranges · `run-443c52c617964a46` | On the first screen, start at 0, skip the blank cells and follow the increasing numbers. One step costs a minute. Two steps reach the upper right. The lower right is last at minute 4. In detail the equation and all six definitions fit together. | The worked example reads correctly. The overview could state which neighbors change and why an isolated orange gives −1. The source run hit its deadline, so Retry is accurate. |
+| Earlier three-case formula · `run-1fe3dc9473618640` | All three rows are visible. The saved answer says BFS and FIFO without introducing them. Its supplied numeric grid assigns minute 1 to the upper-right cell, two steps from the start. | Fails comprehension and example accuracy. This motivated sending initial cells and calculating arrival times from them. Keep the original result visible as a regression case. |
+| Flight Discount · `run-ef211fb7be436d19` | The arrow from 1 to 2 shows the fare falling from 3 to 1. The next leg costs 1. The displayed total is 2. The expanded explanation gives a reason to compare flights and keeps both arrows and the total. | The arithmetic is readable. The stored key still uses v where the formula uses a and b, and leaves the set of flights implicit. The source run also timed out. |
+| Word Break · `run-851b5db959c51fff` | History preserves every term in the original and alternative formulas, including OR, AND, membership and ranges. Opening the selected row works. | The lettering is legible. The saved original recurrence tests a one-character slice and cannot explain all word lengths. The alternative expresses the general rule, but a novice still needs an example of a split and the meaning of DP. |
+
+The old answers remain failures for instructional quality. Recheck new responses after prompt and deadline work. Include disconnected cells, the no-fresh case, follow-up math, and the same four views on the simulator. The original follow-up question and the assistant’s equation are different fields. A separate unit test exercises that distinction.
+
+Local review recordings were retired on December 31 at the owner’s request. The observations and run IDs remain for comparison.
+
+## Full-screen explanation
+
+GPT-6 vision reviewed the saved Oranges answer in the web harness on an iPhone 14 Pro landscape profile. The first layout left space below the diagram and pushed the steps below the symbol key. Run `run-8dbb2e04e9a89c16` put the steps under the diagram. In `review-answer-fullscreen.png`, the numbered cells, four-minute result, explanation, formula and four symbol definitions are visible together. The final row is close to the lower edge. The recording scrolls the complete body and returns to the original answer. The diagram makes the answer traceable, but “breadth-first” and “enqueue” still assume prior knowledge. This saved answer does not pass beginner review.

@@ -183,7 +183,9 @@ it('Given a held optimization, when a new revision arrives during relaunch, then
 });
 
 it('Given a live answer with a table, when projected, then the numbers stay readable and code retains its syntax', () => {
-  const live = parseStream('## Answer\nCheck `seen`\n## Example\n| Value | Seen |\n|---:|:---|\n| `7` | Yes |\n## Code\n~~~python\nx = 2 ** 3\n~~~');
+  const live = parseStream(
+    '## Answer\nCheck `seen`\n## Example\n| Value | Seen |\n|---:|:---|\n| `7` | Yes |\n## Code\n~~~python\nx = 2 ** 3\n~~~'
+  );
   expect(live.explanation?.answer).toBe('Check seen');
   expect(live.explanation?.examples[0]).toBe('Value  ·  Seen\n7  ·  Yes');
   expect(live.explanation?.examples[0]).not.toContain('|');
@@ -244,4 +246,41 @@ it('Given desktop captures, when Reader reconnects, then each source keeps its o
     expect(turn.sources).toEqual([source]);
     expect(turn.revisions?.[0].sources).toEqual([source]);
   }
+});
+
+it('Given a streaming root alongside older answers, when a text delta arrives, then it matches full replay and leaves old turns untouched', () => {
+  const older = answer('old', 'old', 'prior');
+  const draft = {
+    ...first,
+    problem: 'active',
+    status: 'working' as const,
+    text: '## Question\nCount routes',
+  };
+  const start = { ...initial, answers: [older, draft] };
+  const book = project(start, empty);
+  const state = {
+    ...start,
+    answers: [older, { ...draft, text: draft.text + '\n## Answer\nVisit neighbors' }],
+  };
+  const visible = project(state, book, draft.id);
+  expect(visible.turns).toEqual(project(state, book).turns);
+  expect(visible.paths).toBe(book.paths);
+  expect(visible.turns.old).toBe(book.turns.old);
+  expect(visible.turns.q1.explanation?.answer).toBe('Visit neighbors');
+});
+
+it('Given math in a follow-up, when opening History, then the question keeps its own expression and an accessible label', () => {
+  const followup = answer('reply', 'q2', 'fork', first.id);
+  followup.text = String.raw`## Question
+Why does this work?
+$$a \lor b \land c$$
+## Answer
+Use the second option.
+$$x \in S$$`;
+  const book = project({ ...initial, answers: [first, followup] }, empty);
+  expect(book.turns.q2.question).toBe('Why does this work?\na ∨ b ∧ c');
+  expect(book.turns.q2.questionFormula).toEqual({
+    cue: 'Why does this work?',
+    expression: String.raw`a \lor b \land c`,
+  });
 });
