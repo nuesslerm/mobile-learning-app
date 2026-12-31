@@ -11,7 +11,7 @@ fn line(r: &RunResult) -> Value {
 }
 
 #[test]
-fn given_a_skin_contract_and_a_showcase_that_names_two_of_its_three_members_when_coverage_is_asked_then_the_third_is_missing() {
+fn given_a_skin_contract_and_a_showcase_that_names_two_of_its_three_members_when_coverage_is_asked_then_the_third_is_missing_and_neither_is_drawn() {
     // Given a contract of three members, and showcase items that reach two of them through the skin
     let dir = tempfile::tempdir().unwrap();
     let contract = dir.path().join("Skin.ts");
@@ -19,14 +19,18 @@ fn given_a_skin_contract_and_a_showcase_that_names_two_of_its_three_members_when
     let showcase = dir.path().join("items");
     std::fs::create_dir(&showcase).unwrap();
     std::fs::write(showcase.join("basics.tsx"), "export const item = () => <skin.Button><skin.Card /></skin.Button>;\n").unwrap();
+    // And a catalog that declares a state of the button, which no record holds
+    let (catalog, record) = (dir.path().join("catalog.ts"), dir.path().join("fingerprints.json"));
+    std::fs::write(&catalog, "[{ id: 'button', group: 'basics', title: 'Button', states: ['default'] }]").unwrap();
 
     // When coverage is asked under the new noun
-    let ran = run_wf(&["design", "coverage", "--contract", contract.to_str().unwrap(), "--showcase", showcase.to_str().unwrap()], &RunOpts::default());
+    let at = |path: &std::path::Path| path.display().to_string();
+    let ran = run_wf(&["design", "coverage", "--contract", &at(&contract), "--showcase", &at(&showcase), "--catalog", &at(&catalog), "--fingerprints", &at(&record)], &RunOpts::default());
 
-    // Then the one line names the command, the counts and the member no item shows
+    // Then the one line names the command, the counts, the member no item shows and the two not drawn
     assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
     let answer = line(&ran);
-    assert_eq!((&answer["ok"], &answer["command"], &answer["result"]), (&json!(true), &json!("design coverage"), &json!({ "members": 3, "shown": 2, "missing": ["Chip"] })), "{answer}");
+    assert_eq!((&answer["ok"], &answer["command"], &answer["result"]), (&json!(true), &json!("design coverage"), &json!({ "members": 3, "shown": 2, "drawn": 0, "missing": ["Chip"], "undrawn": ["Button", "Card"] })), "{answer}");
 }
 
 #[test]

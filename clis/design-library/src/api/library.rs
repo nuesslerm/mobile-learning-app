@@ -9,7 +9,7 @@ use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
 
 pub(crate) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page", "font", "out", "max-chars", "fingerprints"], flags: &["bind", "arrange"], positional: Positional::None, ..Spec::NONE };
-pub(super) const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
+pub(super) const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase", "catalog", "fingerprints"], positional: Positional::None, ..Spec::NONE };
 pub(super) const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "scheme", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
 pub(super) const STRUCTURE_SPEC: Spec = Spec { values: &["layers", "skins", "page", "out"], flags: &["check"], positional: Positional::None, ..Spec::NONE };
@@ -74,8 +74,8 @@ pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
 }
 
 pub(super) fn coverage(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
-    let at = Sources { contract: p.val("contract").map(str::to_string), items: p.val("showcase").map(str::to_string), ..Sources::default() };
-    shown::coverage(&*wired.showcase(at))
+    let at = Sources { contract: p.val("contract").map(str::to_string), items: p.val("showcase").map(str::to_string), catalog: p.val("catalog").map(str::to_string), ..Sources::default() };
+    shown::coverage(&*wired.canvas(super::recorded(p)), &*wired.showcase(at), "wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]")
 }
 
 #[cfg(test)]
@@ -680,8 +680,8 @@ mod tests {
     }
 
     #[test]
-    fn given_a_contract_and_showcase_items_when_coverage_is_asked_then_the_members_no_item_shows_are_listed() {
-        // Given a contract of three members and one showcase item that draws two of them
+    fn given_a_contract_and_showcase_items_when_coverage_is_asked_then_the_members_no_item_shows_and_the_ones_not_drawn_are_listed() {
+        // Given a contract of three members and one showcase item that shows two of them
         crate::register_help();
         let dir = std::env::temp_dir().join(format!("wf-design-coverage-{}", std::process::id()));
         let items = dir.join("items");
@@ -689,14 +689,21 @@ mod tests {
         let contract = dir.join("Skin.ts");
         std::fs::write(&contract, "export interface Other {\n  Hidden: ComponentType<object>;\n}\nexport interface Skin {\n  /** A label. */\n  Badge: ComponentType<BadgeProps>;\n  Chip?: ComponentType<ChipProps>;\n  Spinner: ComponentType<object>;\n}\n").unwrap();
         std::fs::write(items.join("basics.tsx"), "function A() { const skin = useSkin(); return <skin.Badge><skin.Chip /></skin.Badge>; }").unwrap();
+        // And a catalog that declares two states of each, with a record that holds both of the badge's in each
+        // appearance and the chip's in dark alone
+        let catalog = dir.join("catalog.ts");
+        std::fs::write(&catalog, "[{ id: 'badge', group: 'basics', title: 'Badge', states: ['default', 'count'] },\n { id: 'chip', group: 'inputs', title: 'Chip', states: ['off', 'on'] }]").unwrap();
+        let record = dir.join("fingerprints.json");
+        let badge = json!({ "badge.default": "a", "badge.count": "b" });
+        std::fs::write(&record, json!({ "skins": { "orca": { "badge.default": "a", "badge.count": "b", "chip.off": "c", "chip.on": "d" } }, "light": { "orca": badge } }).to_string()).unwrap();
 
         // When coverage is asked
-        let args: Vec<String> = ["--contract", contract.to_str().unwrap(), "--showcase", items.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        let args: Vec<String> = ["--contract", contract.to_str().unwrap(), "--showcase", items.to_str().unwrap(), "--catalog", catalog.to_str().unwrap(), "--fingerprints", record.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
         let answer = coverage(&parse_spec(&args, &COVERAGE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
 
-        // Then only the member no item draws is missing
-        assert_eq!(answer, json!({ "members": 3, "shown": 2, "missing": ["Spinner"] }));
+        // Then the member no item shows is missing, and of the two shown only the one recorded whole is drawn
+        assert_eq!(answer, json!({ "members": 3, "shown": 2, "drawn": 1, "missing": ["Spinner"], "undrawn": ["Chip"] }));
     }
 
     fn structure(p: &Parsed) -> Result<Value, Failure> {

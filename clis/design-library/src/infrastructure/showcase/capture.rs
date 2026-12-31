@@ -28,6 +28,12 @@ fn declared(catalog: &str) -> Vec<(String, String)> {
     item.captures_iter(catalog).flat_map(states).collect()
 }
 
+/// `(item, title)` of every item the catalog's source declares states for, in its order.
+fn titled(catalog: &str) -> Vec<(String, String)> {
+    let item = regex::Regex::new(r"\{\s*id:\s*'([^']+)'[^{}]*?title:\s*'([^']+)'[^{}]*?states:\s*\[").expect("a fixed pattern");
+    item.captures_iter(catalog).map(|found| (found[1].to_string(), found[2].to_string())).collect()
+}
+
 /// The specimen's layers once two reads in a row agree, the page given the chance to change in between.
 fn settled(device: &BrowserDevice) -> Result<Value, String> {
     let started = Instant::now();
@@ -54,9 +60,19 @@ pub(crate) struct Plan {
     scheme: String,
 }
 
-pub(crate) fn plan(at: &Sources) -> Result<Plan, Failure> {
+/// The catalog's source and where it was read from.
+fn catalog(at: &Sources) -> Result<(String, std::path::PathBuf), Failure> {
     let catalog = at.catalog.as_ref().map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(CATALOG));
     let source = std::fs::read_to_string(&catalog).map_err(|e| failed(format!("cannot read {}: {e}", catalog.display()), "give --catalog the file that declares SHOWCASE_CATALOG"))?;
+    Ok((source, catalog))
+}
+
+pub(crate) fn titles(at: &Sources) -> Result<Vec<(String, String)>, Failure> {
+    Ok(titled(&catalog(at)?.0))
+}
+
+pub(crate) fn plan(at: &Sources) -> Result<Plan, Failure> {
+    let (source, catalog) = catalog(at)?;
     let states = declared(&source);
     if states.is_empty() {
         return Err(failed(format!("{} declares no showcase state", catalog.display()), "declare states on a showcase item first"));

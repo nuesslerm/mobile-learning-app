@@ -1047,7 +1047,7 @@ Commands:
                          a component, and reads it back
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
-  coverage               which members of the skin contract no showcase item shows
+  coverage               which members of the skin contract are not shown in the showcase or not drawn in Figma
   undeclared --export <dir> --skin <id>
                          which states the fuzzer brings a showcase item into that its catalog entry does not declare
   sheet --layers <dir> --skin <id> --out <file>
@@ -1123,9 +1123,9 @@ their layers added up. The directory is what --layers takes in `wf design stale`
 
 ### `wf design coverage`
 
-Which members of the skin contract no showcase item shows, so they cannot be used in a Figma screen yet. It reports and never fails on a finding.
+Which members of the skin contract no showcase item shows, and which are shown and not drawn in the Figma library. It reads files only and never fails on a finding.
 
-Usage: `wf design coverage [--contract <file>] [--showcase <dir>]`
+Usage: `wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]`
 
 Examples:
 
@@ -1136,16 +1136,21 @@ wf design coverage
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf design coverage [--contract <file>] [--showcase <dir>]
+Usage: wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]
 
-Which members of the skin contract no showcase item shows. A component enters the Figma library only through a showcase
-item, so a missing member cannot be used in a Figma screen yet. A member counts as shown when an item's source names it
-as `skin.<Member>`. It reports and never fails on a finding.
+How far the skin contract has come into the Figma library: which members no showcase item shows, and which are shown
+and not drawn. A component enters the library only through a showcase item, so a missing member cannot be used in a
+Figma screen yet. A member counts as shown when an item's source names it as `skin.<Member>`. It counts as drawn when
+the catalog holds an item titled with its name that declares states, and the record holds every one of them as drawn,
+for each recorded skin in the dark and the light appearance. It reads files only and never fails on a finding.
 
-  --contract  the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
-  --showcase  the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+  --contract      the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
+  --showcase      the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+  --catalog       the file that declares SHOWCASE_CATALOG (default: the showcase's own)
+  --fingerprints  the record of what was drawn (default: frontend/libraries/skin/figma/fingerprints.json)
 
-Result: {members, shown, missing}: the counts, and the names of the members without an item in contract order.
+Result: {members, shown, drawn, missing, undrawn}: the three counts, the names of the members without an item, and the
+names of the members shown and not drawn, both in contract order.
 ```
 
 </details>

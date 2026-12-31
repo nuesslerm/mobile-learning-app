@@ -29,6 +29,10 @@ impl Showcase for WebShowcase {
         Ok(capture::plan(&self.at)?.states)
     }
 
+    fn titles(&self) -> Result<Vec<(String, String)>, Failure> {
+        capture::titles(&self.at)
+    }
+
     fn capture(&self, shown: &Shown, skin: &str, out: &Path) -> Result<(Vec<String>, u64), Failure> {
         capture::capture(&self.at, shown, skin, out)
     }

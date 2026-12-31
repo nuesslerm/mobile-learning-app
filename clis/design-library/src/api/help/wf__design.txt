@@ -14,7 +14,7 @@ Commands:
                          a component, and reads it back
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
-  coverage               which members of the skin contract no showcase item shows
+  coverage               which members of the skin contract are not shown in the showcase or not drawn in Figma
   undeclared --export <dir> --skin <id>
                          which states the fuzzer brings a showcase item into that its catalog entry does not declare
   sheet --layers <dir> --skin <id> --out <file>

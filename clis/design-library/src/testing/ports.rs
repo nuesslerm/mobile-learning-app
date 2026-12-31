@@ -122,6 +122,10 @@ impl Showcase for GivenShowcase {
         Ok(self.captures.iter().map(|(item, state, _)| (item.to_string(), state.to_string())).collect())
     }
 
+    fn titles(&self) -> Result<Vec<(String, String)>, Failure> {
+        Ok(Vec::new())
+    }
+
     fn capture(&self, _shown: &Shown, _skin: &str, _out: &Path) -> Result<(Vec<String>, u64), Failure> {
         Ok((self.captures.iter().map(|(item, state, _)| format!("{item}.{state}")).collect(), 0))
     }
