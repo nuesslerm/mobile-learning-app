@@ -131,9 +131,8 @@ function PairedActions({
   return (
     <>
       <Item id="ReaderScreenshot" label="Screenshot" press={() => askForShortcut(true)} />
-      {(Platform.OS === 'ios' || Platform.OS === 'web') && s.dictate && s.record && (
+      {(Platform.OS === 'ios' || Platform.OS === 'web') && s.dictate && (
         <Dictation
-          record={s.record}
           disabled={waiting}
           notify={(message) => {
             askForShortcut(false);

@@ -1,6 +1,7 @@
 import type { DeviceInputs } from '@lib/app-platform';
 import type { ProblemFeed, Snapshot } from './problems';
 import type { Journal, Evidence, Turn } from './journal';
+import type { PreferencesPort } from './preferences';
 import type { ReaderSource, ReaderAnswer } from './answer';
 import type { interpret, parseAnswer } from './response';
 
@@ -45,9 +46,10 @@ export type ReaderPorts = {
   ) => Promise<ReturnType<typeof parseAnswer>>;
   saved: (pair: Connection) => Promise<Journal | undefined>;
   save: (pair: Connection, book: Journal) => void;
+  preferences: PreferencesPort;
   clipboard: (kind: 'address' | 'text', pasted?: string) => Promise<string>;
   photos: (scope: string, source?: 'camera' | 'photos') => Promise<Evidence[]>;
-  pasteSource?: (scope: string) => Promise<Evidence[]>;
-  record?: DeviceInputs['record'];
+  pasteSource: (scope: string) => Promise<Evidence[]>;
+  record: DeviceInputs['record'];
   pasteButton?: boolean;
 };

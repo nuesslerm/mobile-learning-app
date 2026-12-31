@@ -1,7 +1,7 @@
 import { tracedPort } from '@lib/tracing';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { traceUseCases } from '../testing';
-import { bindUseCases, type Handler, type Message } from './useCase';
+import { bindUseCases, type AnswerOf, type Handler, type Message } from './useCase';
 
 type Shelf = { find(id: string): Promise<string>; count(): number };
 type Mail = { send(text: string): Promise<void> };
@@ -90,6 +90,7 @@ describe('bindUseCases', () => {
 
   it('given the types of a feature, when a message, a port or a handler does not fit, then it does not compile', () => {
     const { run } = library();
+    expectTypeOf<AnswerOf<Message<'FindShelf', string | undefined>>>().toEqualTypeOf<string | undefined>();
     const neverRun = () => {
       // @ts-expect-error -- no such use case
       void run({ kind: 'BurnBook' });

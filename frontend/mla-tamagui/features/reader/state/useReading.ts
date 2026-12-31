@@ -1,17 +1,11 @@
 import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRef, useState } from 'react';
-import { preserveDefaults } from './preserveDefaults';
+import { preserveDefaults, type Preferences } from '../domain/preferences';
 import { defaults, type Options } from '../domain/reading';
-type Saved = {
-  preset: Options;
-  order: string[];
-  overrides: Record<string, Options>;
-  focus: boolean;
-  anchors: Record<string, { step: string; line: number; explanation: number }>;
-};
-const base: Saved = {
+import { useReader } from './useCases';
+
+const base: Preferences = {
   preset: defaults,
   order: ['Settings', 'Code', 'Columns'],
   overrides: {},
@@ -19,7 +13,7 @@ const base: Saved = {
   anchors: {},
 };
 export function useReading(id: string) {
-  const key = 'reader.preferences.v1';
+  const { run } = useReader();
   const cache = useRef(base);
   const [, set] = useState(base);
   const state = cache.current;
@@ -29,16 +23,16 @@ export function useReading(id: string) {
   function persist() {
     clearTimeout(timer.current);
     timer.current = undefined;
-    void AsyncStorage.setItem(key, JSON.stringify(cache.current)).catch(() =>
+    void run({ kind: 'SavePreferences', value: cache.current }).catch(() =>
       Logger.warn('reader.preference_write_failed')
     );
   }
   useLifetime(() => {
     let live = true;
-    void AsyncStorage.getItem(key)
-      .then((raw) => {
-        if (live && raw && cache.current === base) {
-          cache.current = JSON.parse(raw) as Saved;
+    void run({ kind: 'LoadPreferences' })
+      .then((saved) => {
+        if (live && saved && cache.current === base) {
+          cache.current = saved;
           if (visible.current) set(cache.current);
         }
       })
@@ -48,7 +42,7 @@ export function useReading(id: string) {
       if (timer.current) persist();
     };
   });
-  function update(patch: Partial<Saved>, render = true) {
+  function update(patch: Partial<Preferences>, render = true) {
     const next = { ...cache.current, ...patch };
     cache.current = next;
     if (render) set(next);
@@ -63,7 +57,7 @@ export function useReading(id: string) {
   function change(next: Options) {
     update({ overrides: { ...cache.current.overrides, [id]: next } });
   }
-  function remember(patch: Partial<Saved['anchors'][string]>) {
+  function remember(patch: Partial<Preferences['anchors'][string]>) {
     const anchors = cache.current.anchors;
     update(
       {

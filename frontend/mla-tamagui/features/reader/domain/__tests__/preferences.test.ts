@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { defaults } from '../../domain/reading';
-import { preserveDefaults } from '../preserveDefaults';
+import { defaults } from '../reading';
+import { preserveDefaults } from '../preferences';
 
 it('Given two known solutions, When defaults change, Then existing custom and inherited settings survive and new solutions use the new preset', () => {
   const custom = { ...defaults, size: '16' };

@@ -3,8 +3,8 @@ import { appSpan, ATTR, tracer, type Span } from '@lib/tracing';
 declare const answer: unique symbol;
 
 /** A request to one use case. `kind` is the use case's name in the trace; `Output` is what it answers, a promise when it has to wait. */
-export type Message<Kind extends string = string, Output = unknown> = { readonly kind: Kind; readonly [answer]?: Output };
-export type AnswerOf<M> = M extends { readonly [answer]?: infer Output } ? Output : never;
+export type Message<Kind extends string = string, Output = unknown> = { readonly kind: Kind; readonly [answer]?: [Output] };
+export type AnswerOf<M> = M extends { readonly [answer]?: [infer Output] } ? Output : never;
 
 /** The use case of one message. Only the function `bindUseCases` returns calls it. */
 export type Handler<M extends Message, Ports = unknown> = (message: M, ports: Ports) => AnswerOf<M>;

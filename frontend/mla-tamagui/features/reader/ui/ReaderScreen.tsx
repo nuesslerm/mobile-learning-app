@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, PlacedText } from '@lib/skin/ui';
 
-import type { ReaderPorts } from '../domain/ports';
+import { useReader } from '../state/useCases';
 import { useJournal } from '../state/useJournal';
 import { Capture } from './Capture';
 import { Glass } from './GlassMenu';
@@ -10,11 +10,12 @@ import { Sending } from './Status';
 import { useScreen } from './useScreen';
 import { Workspace } from './Workspace';
 
-export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
-  const session = useJournal(ports);
+export function ReaderScreen() {
+  const { chat } = useReader();
+  const session = useJournal();
   const { right, bottom } = useScreen();
   const [capture, show] = useState(false);
-  if (session.answer) return <Workspace session={session} answer={session.answer} chat={ports.chat} />;
+  if (session.answer) return <Workspace session={session} answer={session.answer} chat={chat} />;
   return (
     <View style={styles.screen} testID="LandscapeReader">
       {!capture && <Sending session={session} />}
@@ -28,7 +29,7 @@ export function ReaderScreen({ ports }: { ports: ReaderPorts }) {
             show(false);
           }}
           reset={() => show(false)}
-          chat={ports.chat}
+          chat={chat}
           mode="new"
         />
       ) : (

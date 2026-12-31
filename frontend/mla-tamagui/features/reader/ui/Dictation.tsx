@@ -1,18 +1,20 @@
 import { useOnUnmount } from '@lib/effects';
-import { InputError, type DeviceRecording, type DeviceInputs } from '@lib/app-platform';
+import { InputError, type DeviceRecording } from '@lib/app-platform';
 import { Logger } from '@lib/logging';
 import { PlacedText } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useReader } from '../state/useCases';
+
 type Props = {
-  record: DeviceInputs['record'];
   submit: (uri: string) => void;
   notify: (message: string) => void;
   disabled: boolean;
 };
 
-export function Dictation({ record, submit, notify, disabled }: Props) {
+export function Dictation({ submit, notify, disabled }: Props) {
+  const { run } = useReader();
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const live = useRef(true);
@@ -26,7 +28,8 @@ export function Dictation({ record, submit, notify, disabled }: Props) {
   }
   useOnUnmount(() => {
     live.current = false;
-    void detach()?.clip.cancel().catch((error) => Logger.withError(error).warn('reader.speech_stop_failed'));
+    const active = detach();
+    if (active) void run({ kind: 'CancelRecording', recording: active.clip }).catch((error) => Logger.withError(error).warn('reader.speech_stop_failed'));
   });
   async function press(cancel = false) {
     if (busy.current || disabled) return;
@@ -37,18 +40,18 @@ export function Dictation({ record, submit, notify, disabled }: Props) {
       if (active) {
         setRecording(false);
         if (cancel) {
-          await active.clip.cancel();
+          await run({ kind: 'CancelRecording', recording: active.clip });
           notify('Recording cancelled.');
         } else {
-          const file = await active.clip.stop();
+          const file = await run({ kind: 'FinishRecording', recording: active.clip });
           if (live.current) active.send(file.uri);
         }
         return;
       }
       notify('Starting microphone…');
-      const clip = await record();
+      const clip = await run({ kind: 'StartRecording' });
       if (!live.current) {
-        await clip.cancel();
+        await run({ kind: 'CancelRecording', recording: clip });
         return;
       }
       const started = Date.now();
