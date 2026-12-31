@@ -169,7 +169,9 @@ function readStream(text: string) {
   let section = '',
     block = '';
   const appendLine = (line: string) => fields.set(section, (fields.get(section) ?? '') + line + '\n');
-  for (const line of text.split('\n')) {
+  const inputOutput = /^(## Example[ \t]*\n\s*)(~~~|\x60{3})(?:text|plaintext)?\n([^\x60~]+?)\n\2\s*\n\2(?:text|plaintext)?\n([^\x60~]+?)\n\2[ \t]*$/gm;
+  const labeled = text.replace(inputOutput, '$1Input: $3\n\nOutput: $4');
+  for (const line of labeled.split('\n')) {
     const fence = /^\s*(?:```|~~~)([\w-]*)\s*$/.exec(line);
     if (block) {
       if (fence) block = '';

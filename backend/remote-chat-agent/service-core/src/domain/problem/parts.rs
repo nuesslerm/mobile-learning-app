@@ -154,6 +154,27 @@ fn flowchart(source: &str) -> bool {
     edge
 }
 
+fn empty_example_field(example: &str) -> bool {
+    let labels = ["input:", "output:"];
+    let mut lines = example
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .peekable();
+    while let Some(line) = lines.next() {
+        let field = line.trim_matches('*').to_ascii_lowercase();
+        if labels.contains(&field.as_str())
+            && lines.peek().is_none_or(|next| {
+                let next = next.trim_matches('*').to_ascii_lowercase();
+                labels.iter().any(|label| next.starts_with(label))
+            })
+        {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
     let mut invalid = Vec::new();
     for name in SECTIONS {
@@ -171,7 +192,8 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
         }
     }
     if let Some(example) = body(text, "Example") {
-        let mut bad = super::examples::check(text) == super::examples::Check::Contradicted;
+        let mut bad = empty_example_field(example)
+            || super::examples::check(text) == super::examples::Check::Contradicted;
         if example.contains("\x60\x60\x60mermaid") || example.contains("~~~mermaid") {
             let valid = fence(example, "mermaid").is_some_and(flowchart);
             bad |= !valid;
@@ -226,17 +248,27 @@ mod tests {
     use super::{edits, problems, replace, steps};
 
     #[test]
+    fn given_no_captured_example_when_the_model_declines_then_only_the_example_needs_repair() {
+        let draft = "## Question\nApply one coupon\n## Answer\nHalve one fare\n## Example\nInput:\nOutput:\nThe captured example values are not visible, so no numerical input or output can be verified.\n## Takeaway\nRound down\n## Walkthrough\nApply\n## Cost\nO(1)";
+        assert_eq!(problems(draft, false), ["Example"]);
+        let supplied = replace(draft, "## Example\nIllustration\n7 → 3", &["Example"]);
+        assert!(problems(&supplied, false).is_empty());
+        let multiline = replace(draft, "## Example\nInput:\n7\nOutput:\n3", &["Example"]);
+        assert!(problems(&multiline, false).is_empty());
+    }
+
+    #[test]
     fn given_a_complete_fence_when_python_is_malformed_then_only_code_needs_repair() {
-        let draft="## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\ndef add(a,b)\n  return a+b\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)";
+        let draft = "## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\ndef add(a,b)\n  return a+b\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)";
         assert_eq!(problems(draft, true), ["Code"]);
         let corrected = draft.replace("a,b)", "a,b):");
         assert!(problems(&corrected, true).is_empty());
     }
 
     #[test]
-    fn given_a_shorter_replacement_when_step_or_line_references_are_stale_then_recheck_the_walkthrough(
-    ) {
-        let previous="## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\na=1\n# Add\na+=1\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nstep-2 Add\nLine 3 increases a\n## Cost\nO(1)";
+    fn given_a_shorter_replacement_when_step_or_line_references_are_stale_then_recheck_the_walkthrough()
+     {
+        let previous = "## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\na=1\n# Add\na+=1\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nstep-2 Add\nLine 3 increases a\n## Cost\nO(1)";
         assert!(problems(previous, true).is_empty());
         assert_eq!(
             problems(&previous.replace("# Add\na+=1", ""), true),
@@ -264,7 +296,7 @@ mod tests {
 
     #[test]
     fn given_an_interrupted_diagram_when_repaired_then_valid_code_and_ranges_are_preserved() {
-        let text="## Code\n~~~python\n# Count\nreturn n\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\na-->";
+        let text = "## Code\n~~~python\n# Count\nreturn n\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\na-->";
         assert!(problems(text, true).contains(&"Example"));
         let repaired = replace(
             text,

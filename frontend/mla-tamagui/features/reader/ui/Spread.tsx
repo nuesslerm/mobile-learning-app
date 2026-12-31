@@ -49,8 +49,9 @@ function Line({
   show: Props['show'];
 }) {
   const palette = colors[o.theme as keyof typeof colors] ?? colors.Dark;
-  const text = row.text;
-  const indent = text.length - text.trimStart().length;
+  const indent = row.text.length - row.text.trimStart().length;
+  // Single-line web text collapses leading spaces, including spaces before syntax spans.
+  const text = Platform.OS === 'web' ? '\u00a0'.repeat(indent) + row.text.slice(indent) : row.text;
   const comment = row.comment;
   const style = {
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
@@ -58,7 +59,7 @@ function Line({
     lineHeight: height,
     color: palette[comment ? 2 : 1],
   };
-  const number = o.numbers === 'On' ? String(row.line).padStart(3) + ' ' : '';
+  const number = o.numbers === 'On' ? String(row.line).padStart(3, '\u00a0') + '\u00a0' : '';
   if (row.fold)
     return (
       <Pressable

@@ -7,7 +7,7 @@ import { cues } from '../domain/presentation';
 import { hasFork } from '../domain/journal';
 import { Action, type RailProps } from './Action';
 import { Capture, Recovery, Sources } from './Capture';
-import { Examples } from './Examples';
+import { AnswerCue, Examples } from './Examples';
 import { Glass, GlassMenu } from './GlassMenu';
 import { History } from './History';
 import { Rail } from './Rail';
@@ -55,7 +55,7 @@ function ExplanationPane({
       </View>
       {explanation && (
         <>
-          <PlacedText style={styles.answer}>{explanation.answer}</PlacedText>
+          <AnswerCue text={explanation.answer} />
           {!!explanation.examples.length && <Examples lines={explanation.examples} inset={inset} />}
           <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
           <View style={[styles.walkthrough, besideRail && styles.nearActions]}>
@@ -423,7 +423,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 18,
   },
-  answer: { color: '#f1f5fc', fontSize: 15, lineHeight: 20 },
   takeaway: { color: '#eef3fa', fontSize: 15, fontWeight: '600' },
   walkthrough: { gap: 8 },
   nearActions: { paddingRight: 48 },

@@ -51,12 +51,23 @@ const symbols = new Map(
   })
 );
 
+const subscript = '₀₁₂₃₄₅₆₇₈₉₋₊₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ';
+const superscript = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺⁼⁽⁾ᵃᵉʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛˣ';
+
+function indexText(mark: string, value: string) {
+  const alphabet = mark === '_' ? subscript : superscript;
+  const chars = Array.from(value, c => alphabet['0123456789-+=()aehijklmnoprstuvx'.indexOf(c)]);
+  return chars.every(Boolean) ? chars.join('') : mark + '(' + value + ')';
+}
+
 function math(value: string) {
   const part = (x: string) => (/^[\w.]+$/.test(x) ? x : '(' + x + ')');
   return value
+    .replace(/\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle|[bB]ig(?:g)?[lrm]?)(?![a-zA-Z])/g, '')
+    .replace(/\\(lfloor|lceil|rfloor|rceil|left|right)(?![a-zA-Z])/g, (_, name) => symbols.get(name) ?? '')
     .replace(
-      /\\(?:d?frac|tfrac)\{([^{}]*)\}\{([^{}]*)\}/g,
-      (_, a, b) => part(a) + '/' + part(b)
+      /\\(?:d?frac|tfrac)(?![a-zA-Z])\s*(?:\{([^{}]+)\}|(\w))\s*(?:\{([^{}]+)\}|(\w))/g,
+      (_, a, b, c, d) => part(a ?? b) + '/' + part(c ?? d)
     )
     .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
     .replace(
@@ -67,15 +78,11 @@ function math(value: string) {
     .replace(/\\([,;!{} ])/g, (_, token) =>
       '{}'.includes(token) ? token : ' '
     )
-    .replace(/([_^])(?:\{(-?\d+)\}|(\d+))/g, (_, op, a, b) =>
-      (a ?? b).replace(
-        /./g,
-        (digit: string) =>
-          (op === '^' ? '⁰¹²³⁴⁵⁶⁷⁸⁹⁻' : '₀₁₂₃₄₅₆₇₈₉₋')[
-            '0123456789-'.indexOf(digit)
-          ]
-      )
-    )
+    .replace(/\b(min|max)_\{\(([^{}]+)\)\}/g, '$1 over ($2)')
+    .replace(/\b(min|max)_\{([^{}]+)\}/g, '$1 over $2')
+    .replace(/([_^])(?:\{([^{}]+)\}|(-?\d+|[A-Za-z]))/g, (_, op, a, b) => indexText(op, a ?? b))
+    .replace(/\s*([+=≤≥≠])\s*/g, ' $1 ')
+    .replace(/,(?![\s\d])/g, ', ')
     .replace(/([⌊⌈])\s+/g, '$1')
     .replace(/\s+([⌋⌉])/g, '$1')
     .trim();

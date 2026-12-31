@@ -58,3 +58,37 @@ it('Given a worked example with fenced input, when streamed, then only its data 
   const part = parseStream('## Answer\nSum\n## Example\nInput:\n~~~text\n3 4\n1 2 3\n~~~\nOutput: 6');
   expect(part.explanation?.examples).toEqual(['Input:\n3 4\n1 2 3\nOutput: 6']);
 });
+
+it('Given indexed distances and a discount, when reading the formula, then symbols are typeset without changing Python identifiers', () => {
+  const view = parseStream(String.raw`## Answer
+\(\min(d_1[a]+\lfloor\frac{c}{2}\rfloor+d_{n}[b])\)
+## Code
+~~~python
+def solve():
+  for a, b, c in flights:
+    print(d_n[b] + c // 2)
+~~~`);
+  expect(view.explanation?.answer).toBe('min(d₁[a] + ⌊c/2⌋ + dₙ[b])');
+  expect(view.code?.[0].lines[2]).toBe('    print(d_n[b] + c // 2)');
+});
+
+it('Given display math from the model, when sizing delimiters, then the Reader shows only the equation', () => {
+  expect(notation(String.raw`$\displaystyle \min\bigl(dist[n][0],dist[n][1]\bigr)$`)).toBe(
+    'min(dist[n][0], dist[n][1])'
+  );
+});
+
+it('Given two bare example blocks, when both close, then identify the input and result without duplicating labels', () => {
+  const view = parseStream('## Answer\nFind a route\n## Example\n~~~text\n3 4\n1 2 3\n~~~\n\n~~~text\n2\n~~~');
+  expect(view.explanation?.examples).toEqual(['Input: 3 4\n1 2 3\n\nOutput: 2']);
+});
+
+it('Given single-token TeX fractions and a set of edges, when typeset, then each symbol and scope is readable', () => {
+  expect(notation(String.raw`$$\min_{(u,v,c)} d_1[u]+\left\lfloor\frac c2\right\rfloor+d_n[v]$$`)).toBe(
+    'min over (u, v, c) d₁[u] + ⌊c/2⌋ + dₙ[v]'
+  );
+});
+
+it('Given a domain expressed in words, when showing an extremum, then introduce the domain explicitly', () => {
+  expect(notation(String.raw`$time = \max_{\text{fresh orange}} distance$`)).toBe('time = max over fresh orange distance');
+});
