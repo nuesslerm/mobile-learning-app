@@ -225,9 +225,10 @@ function streamedCode(blocks: ReadonlyMap<string, string[]>) {
 }
 
 function displayFormula(answer = '') {
-  const match = /(?:^|\n)[ \t]*(?:\$\$([^$]+)\$\$|\$([^$\n]+)\$|\\\[([\s\S]+?)\\\])[ \t]*(?=\n|$)/.exec(answer.trimEnd());
-  if (!match) return;
-  const expression = (match[1] ?? match[2] ?? match[3]).trim();
+  const block = /(?:^|\n)[ \t]*(?:\$\$([^$]+)\$\$|\$([^$\n]+)\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\))[ \t]*(?=\n|$)/;
+  const match = block.exec(answer.trimEnd());
+  if (!match || match[4]?.includes('\\)')) return;
+  const expression = (match[1] ?? match[2] ?? match[3] ?? match[4]).trim();
   if (!expression || expression.length > 300) return;
   return {
     expression,

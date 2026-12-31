@@ -53,3 +53,16 @@ it('Given a narrow History row, when the equation wraps, then every term remains
     act(() => root.unmount());
   }
 });
+
+it('Given untrusted terms when rendering native math then fractions stay typeset and markup stays inert', async () => {
+  const { mathDocument } = await import('../mathDocument');
+  const html = mathDocument({
+    expression: String.raw`\frac{3}{2}`,
+    fallback: '3/2',
+    symbols: [{ expression: 'x', meaning: '<img src=x onerror=alert(1)>', label: 'x' }],
+  });
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  expect(page.querySelector('mfrac')?.textContent).toBe('32');
+  expect(page.querySelector('section')?.textContent).toContain('<img');
+  expect(page.querySelector('img,script')).toBeNull();
+});

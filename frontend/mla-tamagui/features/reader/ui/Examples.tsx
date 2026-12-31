@@ -7,19 +7,37 @@ import type { Explanation } from '../domain/answer';
 import { gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
-function Diagram({ rows }: { rows: string[][] }) {
+function Ownership({ owner, field }: { owner: string; field: string }) {
+  const name = (id: string) => id.replace(/([a-z0-9])([A-Z])/g, '$1\u200b$2');
+  return (
+    <View accessible accessibilityLabel={owner + ' has ' + field} style={styles.edge}>
+      <PlacedText style={[styles.node, styles.type]}>{name(owner)}</PlacedText>
+      <View style={styles.relationship}>
+        <PlacedText style={styles.label}>has</PlacedText>
+        <PlacedText style={styles.arrow}>→</PlacedText>
+      </View>
+      <PlacedText style={[styles.node, styles.type, styles.result]}>{name(field)}</PlacedText>
+    </View>
+  );
+}
+
+function Diagram({ rows, design }: { rows: string[][]; design?: boolean }) {
   return (
     <View testID="ReaderDiagram" style={styles.diagramRows}>
-      {rows.map((row, j) => (
-        <View key={j} style={styles.wrapping}>
-          {row.map((node, n) => (
-            <View key={n} style={[styles.edge, styles.segment]}>
-              {n > 0 && <PlacedText style={styles.arrow}>→</PlacedText>}
-              <PlacedText style={[styles.node, n === row.length - 1 && styles.result]}>{node}</PlacedText>
-            </View>
-          ))}
-        </View>
-      ))}
+      {rows.map((row, j) =>
+        design && row.length === 2 ? (
+          <Ownership key={j} owner={row[0]} field={row[1]} />
+        ) : (
+          <View key={j} style={styles.wrapping}>
+            {row.map((node, n) => (
+              <View key={n} style={[styles.edge, styles.segment]}>
+                {n > 0 && <PlacedText style={styles.arrow}>→</PlacedText>}
+                <PlacedText style={[styles.node, n === row.length - 1 && styles.result]}>{node}</PlacedText>
+              </View>
+            ))}
+          </View>
+        )
+      )}
     </View>
   );
 }
@@ -66,12 +84,6 @@ export function MathBlock({
           label: notation('$' + term.expression + '$'),
         }))}
         compact={compact}
-        dom={{
-          useExpoDOMWebView: false,
-          matchContents: true,
-          scrollEnabled: false,
-          style: { backgroundColor: 'transparent' },
-        }}
       />
     </View>
   );
@@ -100,7 +112,10 @@ function EquationButton({ equation, open }: { equation: Equation; open: () => vo
 
 function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }) {
   const example = lesson.exampleFormula;
-  if (!example) return lesson.examples.length ? <Examples lines={lesson.examples} inset={inset} /> : null;
+  if (!example)
+    return lesson.examples.length ? (
+      <Examples lines={lesson.examples} inset={inset} design={lesson.cost.startsWith('Design trade-off:')} />
+    ) : null;
   return (
     <View style={styles.worked}>
       {!!example.cue && <PlacedText style={styles.example}>{example.cue}</PlacedText>}
@@ -171,9 +186,7 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
           {formula && steps}
         </View>
         <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
-          {lesson.reading && lesson.reading !== cue && (
-            <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>
-          )}
+          {lesson.reading && lesson.reading !== cue && <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>}
           {formula && <MathBlock equation={formula} symbols={lesson.symbols} />}
           {!formula && steps}
         </View>
@@ -211,11 +224,7 @@ export function FormulaDetail({ lesson, close }: DetailProps) {
 export function AnswerCue({ lesson, inset, open }: { lesson: Explanation; inset: number; open: () => void }) {
   return (
     <>
-      {lesson.formula ? (
-        <EquationButton equation={lesson.formula} open={open} />
-      ) : (
-        <Cue text={lesson.answer} />
-      )}
+      {lesson.formula ? <EquationButton equation={lesson.formula} open={open} /> : <Cue text={lesson.answer} />}
       {lesson.exampleFormula && !lesson.formula ? (
         <EquationButton equation={lesson.exampleFormula} open={open} />
       ) : (
@@ -285,7 +294,7 @@ function Prose({ text }: { text: string }) {
   });
 }
 
-export function Examples({ lines, inset }: { lines: readonly string[]; inset: number }) {
+export function Examples({ lines, inset, design }: { lines: readonly string[]; inset: number; design?: boolean }) {
   const grid = lines.length === 1 && gridExample(lines[0]);
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
@@ -294,9 +303,7 @@ export function Examples({ lines, inset }: { lines: readonly string[]; inset: nu
     const cells = grid.rows.flat();
     const peak = Math.max(1, ...cells.map(Number).filter(Number.isFinite));
     const description = grid.rows
-      .map((row) =>
-        row.map((cell) => (cell === '.' ? 'blocked' : cell === '∞' ? 'unreachable' : cell)).join(', ')
-      )
+      .map((row) => row.map((cell) => (cell === '.' ? 'blocked' : cell === '∞' ? 'unreachable' : cell)).join(', '))
       .join('. Next row: ');
     const outcome = cells.includes('∞') ? '∞ unreachable' : 'Last arrival';
     return (
@@ -333,9 +340,7 @@ export function Examples({ lines, inset }: { lines: readonly string[]; inset: nu
           {grid.illustration && <PlacedText style={styles.label}>Illustration</PlacedText>}
           {grid.wave && (
             <>
-              <PlacedText style={styles.label}>
-                0 start{cells.includes('.') ? ' · blank = blocked' : ''}
-              </PlacedText>
+              <PlacedText style={styles.label}>0 start{cells.includes('.') ? ' · blank = blocked' : ''}</PlacedText>
               <PlacedText style={styles.label}>{outcome}</PlacedText>
             </>
           )}
@@ -351,7 +356,7 @@ export function Examples({ lines, inset }: { lines: readonly string[]; inset: nu
         {lines
           .flatMap(illustration)
           .map((part, i) =>
-            typeof part === 'string' ? <Prose key={i} text={part} /> : <Diagram key={i} rows={part} />
+            typeof part === 'string' ? <Prose key={i} text={part} /> : <Diagram key={i} rows={part} design={design} />
           )}
       </View>
     );
@@ -376,10 +381,7 @@ export function Examples({ lines, inset }: { lines: readonly string[]; inset: nu
           {column.map((word) => (
             <PlacedText
               key={word}
-              style={[
-                styles.word,
-                column.length > 1 ? styles.branch : i === columns.length - 1 && styles.end,
-              ]}
+              style={[styles.word, column.length > 1 ? styles.branch : i === columns.length - 1 && styles.end]}
             >
               {word}
             </PlacedText>
@@ -473,6 +475,14 @@ const styles = StyleSheet.create({
   },
   heading: { color: '#b6c8df', backgroundColor: '#283951', fontWeight: '600' },
   diagramRows: { gap: 5 },
+  type: {
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  relationship: { alignItems: 'center' },
   edge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   arrow: { fontSize: 17, color: '#84e6d1' },
   label: { color: '#b6c8df', fontSize: 13 },

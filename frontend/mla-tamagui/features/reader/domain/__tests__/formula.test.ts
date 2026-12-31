@@ -120,6 +120,19 @@ Total price: $1 + 1 = 2$.`).explanation!;
   });
 });
 
+it('Given a route in inline LaTeX on its own line, when reading the example, then prices label the arrows', () => {
+  const view = parseStream(String.raw`## Answer
+Compare routes.
+## Example
+\(1 \xrightarrow{3} 2 \xrightarrow{1} 3\)
+
+Total: \(1+1=2\).`).explanation!;
+  expect(labelledPath(view.exampleFormula!.expression)).toEqual({ stops: ['1', '2', '3'], labels: ['3', '1'] });
+  expect(view.exampleFormula?.after).toBe('Total: 1 + 1 = 2.');
+  expect(parseStream(String.raw`## Answer
+\(x\) flights cost \(y\)`).explanation?.formula).toBeUndefined();
+});
+
 it('Given Word Break math in a history title, when read without MathML, then operators and words stay distinct', () => {
   const view = parseStream(String.raw`## Answer
 $$dp[i]=\bigvee_{w\in wordDict}\big(s[i-|w|:i]=w\wedge dp[i-|w|]\big)$$`).explanation!;

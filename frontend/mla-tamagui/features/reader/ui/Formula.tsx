@@ -1,16 +1,7 @@
-'use dom';
-
-import type { DOMProps } from 'expo/dom';
 import { createElement, useCallback } from 'react';
 import temml from 'temml';
 
-type Props = {
-  expression: string;
-  fallback: string;
-  symbols?: readonly { expression: string; meaning: string; label: string }[];
-  compact?: boolean;
-  dom?: DOMProps;
-};
+import type { FormulaContent as Props } from './formulaContent';
 
 function wrapRows(host: HTMLDivElement) {
   const math = host.querySelector('math');
@@ -22,7 +13,12 @@ function wrapRows(host: HTMLDivElement) {
     return part;
   });
   const lines = document.createElement('div');
-  Object.assign(lines.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '3px' });
+  Object.assign(lines.style, {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    gap: '3px',
+  });
   lines.append(...rows);
   host.replaceChildren(lines);
 }
@@ -101,7 +97,11 @@ function staticRows(symbols: Props['symbols']) {
       createElement(
         'div',
         { style: { flex: '0 0 34%', minWidth: 0, color: '#98efdc' } },
-        createElement(Expression, { expression: term.expression, fallback: term.label, compact: true })
+        createElement(Expression, {
+          expression: term.expression,
+          fallback: term.label,
+          compact: true,
+        })
       ),
       createElement('span', null, term.meaning)
     )
