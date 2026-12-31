@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Practice room · editor control</title>
+<style>
+body{max-width:970px;margin:6vh auto;background:#101b27;color:#ecf0f3;font:23px system-ui}
+small{color:#8fbdfe;text-transform:uppercase;letter-spacing:2px}
+textarea{background:#071019;color:#f5f8ff;line-height:1.55;border:2px solid #6795ca;border-radius:8px;font:23px/1.6 monospace;padding:14px;width:95%;height:330px}
+output{display:block;color:#86e1bd;white-space:pre;font:21px/1.6 monospace}
+</style>
+<small>Controlled editing exercise</small>
+<h1>Repair the lower bound</h1>
+<p>Find the first index where the sorted array has a value at least as large as the target. Where should the equality case go?</p>
+<textarea id="source" aria-label="Lower bound implementation" spellcheck="false"></textarea>
+<output id="report"></output>
+<script>
+const input = document.getElementById("source");
+const report = document.getElementById("report");
+input.value = "\n".repeat(12) + `function lowerBound(a: number[], target: number) {
+  let lo = 0, hi = a.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (a[mid] <= target) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}` + "\n".repeat(12);
+const i = input.value.indexOf("<=");
+let blurs = 0;
+input.focus();
+input.setSelectionRange(i, i + 2);
+input.scrollTop = 12 * 36.8;
+input.addEventListener("blur", () => { blurs++; });
+input.addEventListener("input", () => {
+  if (input.value.includes("a[mid] < target")) document.title = "Practice room · editor control · edited";
+});
+function paint() {
+  report.textContent = [
+    "Focus   " + (document.activeElement === input && document.hasFocus() ? "editor" : "away") +
+    "        Focus losses   " + blurs + "        Scroll   " + input.scrollTop,
+    "Selection   " + input.selectionStart + "–" + input.selectionEnd + "        Operator   " + input.value.split("a[mid] ")[1].split(" ")[0]
+  ].join("\n");
+  requestAnimationFrame(paint);
+}
+paint();
+</script></html>

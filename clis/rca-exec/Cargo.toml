@@ -28,7 +28,7 @@ wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle" }
 exec-proto = { version = "0.1", registry = "mla" }
 exec-fs = { version = "0.1", registry = "mla" }
-exec-proc = { version = "0.1.2", registry = "mla" }
+exec-proc = { version = "0.1.3", registry = "mla" }
 exec-git = { version = "0.1", registry = "mla" }
 exec-pty = { version = "0.1", registry = "mla" }
 exec-hosted = { version = "0.1", registry = "mla" }
@@ -45,7 +45,7 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 telemetry = { version = "0.1", registry = "mla", features = ["service"] }
 exec-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-fs = { version = "0.1", registry = "mla", features = ["testing"] }
-exec-proc = { version = "0.1.2", registry = "mla", features = ["testing"] }
+exec-proc = { version = "0.1.3", registry = "mla", features = ["testing"] }
 exec-git = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-hosted = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-preview = { version = "0.1", registry = "mla", features = ["testing"] }

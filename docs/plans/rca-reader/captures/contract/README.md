@@ -68,3 +68,10 @@ The [baseline](../replay/README.md) isolated a second problem with larger inputs
 - The original parser accepted 7 of 24 minimal envelopes made from the native archive. The revised parser accepted all 24. This is a transport result. It cannot establish answer correctness.
 - The executor flow originally returned InvalidArgs for two 800,000-byte image payloads. The released parser and updated executor passed the same flow through the scripted OpenCode HTTP server and a separate refusal test through a real stdin pipe.
 - 15 library tests and 30 executor unit tests passed, with one ignored executor test. Both targeted flow tests passed using the locked registry release. The evidence suite passed 32 checks including the four contract checks in [contract.test.mts](contract.test.mts).
+
+### Full executor verification
+
+The [hosted flow](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52909774385/job/163806625296) caught a diagnostic change for multiline input. The [regression fix](https://github.com/nuesslerm/mobile-learning-app/commit/2ba902b54162caed912af3c4247f43e0c1b4a92b) preserves the recorded refusal. The new library test reproduced the failure before the fix. All 16 library tests passed afterward. The executor now pins the [0.1.3 release](https://github.com/nuesslerm/mobile-learning-app/commit/a02f1a4817eb5759cb0b7ac9f28016859706a5d7).
+
+- The macOS run passed 30 unit tests and 166 flows. One of each was ignored. Seven flows failed. Their assumptions include Linux process metadata in `/proc`, an existing `/etc/hostname`, and Linux Control-click behavior. No recorded expectations changed.
+- A separate Debian Bookworm ARM64 container with Chromium and the released registry package passed 173 flows with one ignored in 69.91 seconds. This includes all recorded exchanges and the large image and stdin cases. The first container setup kept Cargo registry fixtures only in a build cache, so ten fixture-dependent checks could not load their inputs. Including those published test files in the runtime image resolved that setup problem.

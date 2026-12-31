@@ -21,4 +21,22 @@ The two press timestamps were 158 ms apart. RCA returned one image source with t
 - The first recorded hybrid attempt returned a 132 × 40 thumbnail. A second diagnostic logged a 66 × 20 sharing label under Chrome's PID ahead of the browser. The app now recognizes this contained label. The corrected run above recovered the full window while the OS indicator remained active.
 - Two full Firefox breaker replays with the revised executor reached RCA. The cold run hit the 30 s deadline. The second view streamed partial code before the same deadline. Count both as generation failures. The previous request-size rejection occurred earlier in the pipeline.
 
-The [Swift behavior checks](../../../../../clis/cmla/Tests/CaptureTests.swift) cover mode isolation, target resolution, overlapping reads, one source per press, destination encoding, unavailable inputs, deadline expiry and transport validation. Real granted AX, target change, rapid submissions, failure recovery and preservation of editing state require separate installed observations.
+The [Swift behavior checks](../../../../../clis/cmla/Tests/CaptureTests.swift) cover mode isolation, target resolution, overlapping reads, one source per press, destination encoding, unavailable inputs, deadline expiry and transport validation. The granted Accessibility path still needs an installed trial.
+
+## Failure, recovery and focus
+
+[Installed client revision](https://github.com/nuesslerm/mobile-learning-app/commit/952ecf3fb8c4af45dac4533b7e2467cdac6cd561) · [Host times, press IDs, API state, recording digests and published run IDs](resilience.json)
+
+CMLA used the same signature, server and permissions as the first trial. The browser stayed at MacBook size. Each desktop recording is scoped to the original window. Use the paired Reader movie and service observations to distinguish a dropped attempt from a successful delivery. The host clock records the exact key injection and observation times. The independent encoders can start on different frames.
+
+| Source and mode | Desktop | Landscape web Reader | Observation |
+| --- | --- | --- | --- |
+| Chrome batches · hybrid New problem | [Outage](outage-desktop.mp4) | [Reader](outage-reader.mp4) | Stopped only the dedicated RCA deployment. One submission failed with connection refused. Restarted RCA and CMLA. Keychain pairing survived. The failed press stayed absent through subsequent captures. |
+| Chrome batches · screenshot then hybrid New problem | [Rapid](rapid-desktop.mp4) | [Reader](rapid-reader.mp4) | Pressed 389 ms apart. The first call used only the image. It returned at 12.24 s, after the second returned at 129 ms. The first revised its original question. The second started a separate problem and stayed selected. The new base answer completed. The older revision failed generation. |
+| Chrome batches → Firefox · configured hybrid | [Switch](switch-desktop.mp4) | [Reader](switch-reader.mp4) | Switched to the controlled Firefox window after image acquisition started. CMLA rejected the changed target at 57 ms. No submission. The original Chrome recording continues showing Chrome by design. |
+| Chrome editor control · hybrid New problem | [Editing](editing-desktop.mp4) | [Reader](editing-reader.mp4) | Focus stayed on the editor. No blur. Scroll stayed at 441.5. The selected range 158–160 survived the shortcut. Typing `<` replaced `<=` and moved the caret to 159. The front process, window, cursor and clipboard change count stayed the same. |
+| Firefox batches · screenshot New problem | [Firefox](firefox-desktop.mp4) | [Reader](firefox-reader.mp4) | Selected screenshot in setup and pressed New problem on Firefox. No AX read ran. The only receipt arrived at 144 ms. RCA returned the 867,015-byte 3024 × 1900 window. The answer streamed 2,493 characters and timed out. |
+
+The outage trial initially compared the global event sequence. The counter fell from 154 to 153 after service restart. RCA saves the library before incrementing the notification counter. Comparing all 29 saved answers, the selected ID and every source before and after the restart showed identical state. Further snapshots after the next two presses also excluded the failed ID. Keep the counter discontinuity visible for reconnect testing.
+
+The [editor control](editing.html) is a local interaction test. It is outside the ranked corpus. Open it in Chrome at 1512 × 950 without changing the selection. Capture, then type `<`. The output under the editor shows the result. An initial keyboard driver returned before the character was visible. The recorded trial used a normal System Events keystroke and waited for the document to report that the edit landed. Only the test driver types or switches windows.
