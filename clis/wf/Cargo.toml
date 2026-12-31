@@ -21,6 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 wf-fixtures = { path = "../fixtures" }
+wf-design = { path = "../design-library" }
 toolchain = { path = "../toolchain" }
 wf-kit = { path = "../wf-kit" }
 rca = { path = "../rca" }

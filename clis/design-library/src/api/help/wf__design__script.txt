@@ -1,0 +1,64 @@
+Usage: wf design script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir>
+                       [--page <name>] [--font <family>] [--max-chars <n>] [--fingerprints <file>]
+
+Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase
+state. An agent runs each script, in order, through the Figma connector's use_figma. A set or variant that is already on
+the page is redrawn in place, so its instances keep pointing at it.
+
+  --layers     a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --light      the same states captured in the light appearance (`wf design capture --scheme light`), --layers then
+               being the dark ones: each paint becomes a pair of colours and is bound to a variable (below)
+  --bind       with --light: a state Figma already holds as captured (its fingerprint is the recorded one) is not
+               redrawn, only its paints are bound, layer for layer; the other states are drawn
+  --arrange    a state Figma already holds as captured is not redrawn: only its auto-layout is switched on (below);
+               the other states are drawn. Not with --bind: binding paints is a run of its own
+  --skin       the skin the captures show; every variant is named `Skin=<id>, State=<state>`
+  --out        where the scripts go: <skin>-01.js, <skin>-02.js, ...
+  --page       the Figma page the sets go on (default: Library (generated))
+  --font       the font family every text is set in; the file must be able to load it (default: the family the
+               captures were set in, the system font as SF Pro, or Inter when they hold no text)
+  --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
+  --fingerprints  the record --bind and --arrange read (default: the repository's, which `wf design stale --write` keeps)
+
+An item's states stay in one script. Its set's fill is bound to the colour variable `backdrop` of the variable
+collection `Skin`, which the run creates if the file lacks it: a mode per skin, holding the skin's name (`skin`) and the
+backdrop its states were captured on. A set so shows the backdrop of the skin whose mode it stands in, whichever skin
+was drawn last. After every run
+the sets on the page are stacked top to bottom, so a set that gained variants pushes the ones below it down. Boxes are
+snapped to device pixels the way the browser paints them and placed, each holding on to its parent's edges (both when
+it fills the parent inside its padding and border or grows along a flex row or column, the middle when centred, else
+the nearer one; text and icons keep their size).
+
+A box the page laid out as a flex row or column without wrapping then becomes an auto-layout frame, innermost first:
+its direction, gap, padding (a border included), alignment, the boxes that fill it or stand out of its flow, and
+hugging where its content sizes it. The canvas lays the frame out itself, and the auto-layout is kept only where every
+box in it stays on the device pixels it was drawn on; a frame that hugs is tried at its drawn size before it is given
+up. A frame that fails stays placed with its pins and is named: the page held something the capture does not (a
+margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
+auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
+
+SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out.
+A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
+it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
+switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
+another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A paint the
+script cannot carry yet (shadow, backdrop filter, background image, a border in two colours on a box with no fill, and a
+canvas, image, video or iframe) is named in `skipped`.
+
+With --light the run keeps a variable collection `Scheme` with the modes `Dark` and `Light`, and in it one colour
+variable `<skin>/<name>` per pair of a dark and a light colour, alpha included. A pair takes the name of the swatch
+of the showcase item `colors` that shows it (`Color-colors.bgBase` gives `colors/bgBase`), else
+`unnamed/<dark hex>_<light hex>` with `-<alpha %>` after a hex that is not opaque. Every fill, border, text and icon
+line is bound to its pair's variable, and the skin's `backdrop` becomes an alias of its pair, so a frame set to the
+Light mode shows the light appearance. Both captures must hold the same states drawn with the same layers; the first
+that differs ends the run with its name. Fingerprints are of the dark capture alone.
+
+Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, with --light {colours, bound}: the names
+of the pairs, and the states that are only bound; with --arrange {arranged}: the states that are only arranged. A
+script returns {page, sets: [{name, id, created, variants: [{name, id, created, width, height}]}], texts: [{variant,
+text, web, figma}], unbound, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in the web
+render beside its width in Figma, the variants --bind could not bind because Figma holds other layers than the capture
+(draw those without --bind), and the auto-layouts: how many frames have one now, the frames that stay placed as
+`<set>/<variant>/<layer path> <points a box moved>`, the variants --arrange found with other layers than the capture
+(draw those), and the farthest a box of a kept auto-layout moved, in points. The builder is TypeScript: Node 22.13
+or later (WF_NODE, else node on the PATH) reads it.

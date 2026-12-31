@@ -34,8 +34,8 @@ Commands:
   browser                     The browser harness, Chromium framed as a phone:
                               Maestro's device verbs, start-device, hierarchy,
                               the debugger, tunnel, tailnet-forward
-  figma                       The Figma library, generated from the showcase:
-                              script
+  design                      The design library, drawn from the showcase:
+                              capture, script, stale, coverage, fidelity
   vm                          The VM: exec, logs, ledger, recover, deps, creds,
                               terraform, net, ops
   secret                      Secrets and tool logins: list, get, set, env,

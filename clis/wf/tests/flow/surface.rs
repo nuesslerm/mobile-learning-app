@@ -41,7 +41,7 @@ fn linked_crates() -> Vec<PathBuf> {
 /// its committed text.
 fn help_table() -> Vec<HelpEntry> {
     let row = Regex::new(r#"^ {4}\(("[^"]*"), (true|false), include_str!\("help/([^"]+)"\)\),$"#).unwrap();
-    let source = |dir: &PathBuf| ["src", "src/infrastructure"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
+    let source = |dir: &PathBuf| ["src", "src/infrastructure", "src/api"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
     let mut crates: Vec<PathBuf> = linked_crates().into_iter().filter(|dir| source(dir).is_some()).collect();
     crates.sort();
     crates
@@ -240,7 +240,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["run", "check", "ship", "rca", "flow", "test", "fuzzer", "ci", "fixtures", "ios", "android", "browser", "figma", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["run", "check", "ship", "rca", "flow", "test", "fuzzer", "ci", "fixtures", "ios", "android", "browser", "design", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {

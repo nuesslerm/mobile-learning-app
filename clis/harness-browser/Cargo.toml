@@ -25,7 +25,6 @@ cli-http = { path = "../http" }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 base64 = "0.22"
-sha2 = "0.10"
 tiny_http = "0.12"
 nix = { version = "0.31", default-features = false, features = ["signal", "process"] }
 signal-hook = "0.4"

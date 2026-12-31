@@ -30,7 +30,7 @@ describe('which runbooks read a file', () => {
     ['the HTTP listener that server answers through', 'clis/harness-core/src/infrastructure/staticd.rs', { browser: BROWSER, android: [] }],
     ['the browser protocol crate', 'clis/cdp/src/infrastructure/attached.rs', { browser: BROWSER, android: [] }],
     ['the browser driver', 'clis/harness-browser/src/infrastructure/browser_launch.rs', { browser: BROWSER, android: [] }],
-    ['the Figma half of the browser crate', 'clis/harness-browser/src/infrastructure/figma.rs', NONE],
+    ['the design library crate', 'clis/design-library/src/infrastructure/figma/mod.rs', NONE],
     ['the record of what Figma last showed', 'frontend/libraries/skin/figma/fingerprints.json', NONE],
     ['the workflow that runs them', '.github/workflows/e2e-tests.yml', NONE],
     ['the Android driver', 'clis/harness-android/src/infrastructure/driver.rs', { browser: [], android: ANDROID }],

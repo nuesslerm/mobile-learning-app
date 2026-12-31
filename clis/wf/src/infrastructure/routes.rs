@@ -24,7 +24,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("fixtures", wf_fixtures::run),
     ("ios", wf_harness::ios::run),
     ("browser", wf_harness::browser::run),
-    ("figma", wf_harness::figma::run),
+    ("design", wf_design::COMMANDS[0].1),
     ("vm", deploy::run_vm),
     ("secret", secret),
     ("repo", repo),

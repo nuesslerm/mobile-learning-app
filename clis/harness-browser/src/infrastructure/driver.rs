@@ -31,7 +31,7 @@ pub(crate) fn visible_hierarchy_with_markup() -> String {
 }
 
 /// A TypeScript page script as the JavaScript a page runs: Node (`WF_NODE`, else `node`) blanks its types out.
-pub(crate) fn page_script(source: &str) -> Result<String, String> {
+pub fn page_script(source: &str) -> Result<String, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     let node = std::env::var_os("WF_NODE").unwrap_or_else(|| "node".into());
@@ -122,7 +122,7 @@ impl DaemonClient {
     }
 }
 
-pub(crate) struct BrowserDevice {
+pub struct BrowserDevice {
     client: DaemonClient,
     /// A test's own session: it opens it on the first open_link and closes it at the end. An attached one is left as it is.
     owned: bool,
@@ -221,12 +221,12 @@ impl BrowserDevice {
     }
 
     /// A session someone else opened (a CLI verb's): it is driven as it is and never closed here.
-    pub(crate) fn attach(session: String) -> Self {
+    pub fn attach(session: String) -> Self {
         BrowserDevice { client: DaemonClient::new(session, false), owned: false, opened: Cell::new(true), video: RefCell::default(), points: RefCell::default(), stubs: RefCell::default(), screen: RefCell::default() }
     }
 
     /// The screen as a PNG at `path`; with `height`, a screen grown to that many CSS pixels for the shot.
-    pub(crate) fn picture(&self, path: &str, height: Option<f64>) -> Result<(u32, u32), String> {
+    pub fn picture(&self, path: &str, height: Option<f64>) -> Result<(u32, u32), String> {
         let r = self.client.call("screenshot", height.map_or(json!({}), |height| json!({ "height": height })))?;
         let src = r["path"].as_str().ok_or("screenshot: the daemon named no file")?;
         if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -237,7 +237,7 @@ impl BrowserDevice {
     }
 
     /// The element with this test id, or a member's drawn root, as a tree of drawn layers: boxes relative to it, paints, text and layout.
-    pub(crate) fn layers(&self, spec: &Value) -> Result<Value, String> {
+    pub fn layers(&self, spec: &Value) -> Result<Value, String> {
         let expression = format!("(() => {{ {}\nreturn readLayers({spec}); }})()", page_script(LAYERS)?);
         let read = self.client.eval(true, &expression)?;
         match read["error"].as_str() {
@@ -811,7 +811,7 @@ impl harness_core::platform::Platform for BrowserPlatform {
 }
 
 /// The browser session a verb drives: `--device`, else the only open one. Exit 2 when several are open, 1 when none is.
-pub(crate) fn browser_session(given: Option<&str>) -> Result<String, (i32, String)> {
+pub fn browser_session(given: Option<&str>) -> Result<String, (i32, String)> {
     if let Some(n) = given {
         return Ok(n.to_string());
     }

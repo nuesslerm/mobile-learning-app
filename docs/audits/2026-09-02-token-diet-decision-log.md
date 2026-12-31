@@ -6664,3 +6664,15 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - In one [Chromium replay](../plans/device-inputs/web-journey.md), attaching the speech phase to an existing landscape device took 121 ms for setup. Navigating to a fresh document took 347 ms. The full phase took 7.9 s including playback, screenshots and recording. Keep reuse opt-in for split recordings where the tab must retain authentication. Ordinary tests continue to start in isolation. An unnamed reuse request and an invalid orientation each returned a usage error.
 - One live Two Sum turn per build with the same WAV took 16.9 s before removing the browser microphone override and 12.6 s after. The [event receipts](../plans/device-inputs/consumers.json) show 2,434 ms and 2,618 ms of audio respectively. Both edits applied. Keep the fixture completion signal and remove the override. Model latency varies too much to attribute a speedup to this change.
 - One local debug CLI replay uploaded the [29 recorded inputs](../plans/device-inputs/inputs/) in 28 operations and checked each pending digest in 178 ms. The two photos shared one operation. Use the recorded bytes by default so the replay does not depend on the generation cache, system voice or JPEG encoder.
+
+### 2026-12-31 — the Python fuzzer keeps calling `wf` once per action (#141)
+
+- Measured on the Mac, debug build, 8 runs each: `wf browser --help` through the binary the fuzzer calls took 68 ms at the median (53 to 122), the thin harness binary 11 ms, the launcher shim 3,958 ms. The fuzzer calls the binary, never the shim.
+- Decision: no long-lived harness process and no Python binding. 68 ms a call is small beside a settle wait of 250 ms, and one process per action keeps a crash in one action out of the next.
+
+### 2026-12-31 — `wf figma` is `wf design`, in its own crate (#141, T2)
+
+- The design code (4,988 lines, 50 unit tests, 8 end-to-end tests) moved out of `clis/harness-browser` into `clis/design-library`. There is no alias: `wf figma` answers `unknown command`.
+- Benchmark (Mac, debug build, 8 runs, no model): `wf design coverage` took 119 ms at the median (109 to 133) in `wf` and 107 ms (86 to 131) in the thin binary `wf-design`. The crate's unit target took 8.6 s, its three flow tests 0.9 s and its seven capture tests with a real Chromium 19.6 s.
+- The capture tests found no Chromium on a Mac: the test kit hands the daemon an empty home and looked for Playwright's browsers under `~/.cache` only. It now looks under `~/Library/Caches` too.
+- Decision: keep. The browser harness crate holds no design code.

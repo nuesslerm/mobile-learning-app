@@ -18,6 +18,7 @@ files:
   - "**/ci-database/src/bin/**/*.rs"
   - "**/conductor-serve/src/bin/**/*.rs"
   - "**/deploy/src/bin/**/*.rs"
+  - "**/design-library/src/bin/**/*.rs"
   - "**/electron-run/src/bin/**/*.rs"
   - "**/harness-flow/src/bin/**/*.rs"
   - "**/knowledge/src/bin/**/*.rs"
