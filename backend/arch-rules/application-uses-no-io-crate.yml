@@ -5,6 +5,7 @@ message: An application module names no database, HTTP or file-system crate (std
 files:
   # BEGIN generated:rule-files
   - "**/clis/conductor-serve/src/application/**/*.rs"
+  - "**/clis/design-library/src/application/**/*.rs"
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/dbs/ci-store/src/application/**/*.rs"

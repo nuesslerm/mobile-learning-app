@@ -1,174 +1,53 @@
-//! `wf design sheet` and `wf design fidelity`: the pixel check of the Figma library against the web render. `sheet` writes
-//! the script that lays one skin's drawn states out for a single screenshot; `fidelity` compares that screenshot, state
-//! by state, with the screen shots taken beside the captures. Text is judged by its box: each text is painted over as a
-//! block of its own colour on both sides, since two renderers never draw the same glyphs alike.
-use crate::infrastructure::figma::{failed, record, runnable, states, Failure};
-use crate::domain::library::tree::tiles;
-use harness_core::golden::{self, Image, Tolerance};
-use serde_json::{json, Value};
+//! `wf design sheet` and `wf design fidelity`: one skin's drawn states laid out for a single picture, and how far each
+//! is from its web render.
+use super::Wiring;
+use crate::application::fidelity::Fidelity;
+use crate::application::ports::Sources;
+use crate::application::{draw, failed, fidelity as compare, Failure};
+use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
 
-const SHEET: &str = include_str!("../figma/sheet.mts");
-const SHEET_PAGE: &str = "Fidelity sheet (generated)";
-pub(crate) const SHEET_SPEC: Spec = Spec { values: &["layers", "skin", "out", "page", "scheme"], positional: Positional::None, ..Spec::NONE };
-pub(crate) const FIDELITY_SPEC: Spec = Spec { values: &["layers", "sheet", "boxes", "fingerprints", "out"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SHEET_SPEC: Spec = Spec { values: &["layers", "skin", "out", "page", "scheme"], positional: Positional::None, ..Spec::NONE };
+pub(super) const FIDELITY_SPEC: Spec = Spec { values: &["layers", "sheet", "boxes", "fingerprints", "out"], positional: Positional::None, ..Spec::NONE };
 
-pub(crate) fn sheet(p: &Parsed) -> Result<Value, Failure> {
+pub(super) fn sheet(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design sheet --layers <dir> --skin <id> --out <file> [--scheme light|dark]";
     let (Some(layers), Some(skin), Some(out)) = (p.val("layers"), p.val("skin"), p.val("out")) else {
         return Err(failed("want --layers <dir>, --skin <id> and --out <file>", usage));
     };
-    let page = p.val("page").unwrap_or("Library (generated)");
-    let all = states(Path::new(layers))?;
-    let scale = all[0].capture["screen"]["dpr"].as_f64().unwrap_or(1.0);
     let scheme = match p.val("scheme") {
         Some("light") => Some("Light"),
         Some("dark") => Some("Dark"),
         Some(_) => return Err(failed("--scheme wants light or dark", usage)),
         None => None,
     };
-    let data = json!({ "page": page, "sheet": SHEET_PAGE, "scale": scale, "scheme": scheme, "tiles": tiles(&all, skin) });
-    let text = format!("{}\nreturn await buildSheet({data});\n", runnable(SHEET)?);
-    let write = Path::new(out).parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(out, &text));
-    write.map_err(|e| failed(format!("cannot write {out}: {e}"), "give --out a file that can be written"))?;
-    Ok(json!({ "script": out, "chars": text.chars().count(), "states": all.len(), "skin": skin, "page": page, "sheet": SHEET_PAGE, "scale": scale, "scheme": scheme }))
+    let page = p.val("page").unwrap_or(super::library::PAGE);
+    draw::sheet(&*wired.canvas(None), &*wired.showcase(Sources::default()), Path::new(layers), skin, page, scheme, Path::new(out))
 }
 
-pub(crate) fn picture(path: &Path, next: &'static str) -> Result<Image, Failure> {
-    let bytes = std::fs::read(path).map_err(|e| failed(format!("cannot read {}: {e}", path.display()), next))?;
-    golden::decode(&bytes).map_err(|e| failed(format!("{} is not a PNG: {e}", path.display()), next))
-}
-
-/// Four JSON numbers, or nothing when one of them is not a number.
-fn numbers(of: [&Value; 4]) -> Option<[f64; 4]> {
-    Some([of[0].as_f64()?, of[1].as_f64()?, of[2].as_f64()?, of[3].as_f64()?])
-}
-
-/// A box of four numbers as whole pixels at a scale, or nothing when one of them is not a number.
-fn pixels(of: [&Value; 4], scale: f64) -> Option<[usize; 4]> {
-    numbers(of).map(|all| all.map(|value| (value * scale).round().max(0.0) as usize))
-}
-
-/// The part of an image a box covers, clipped to the image.
-fn crop(image: &Image, [x, y, width, height]: [usize; 4]) -> Image {
-    let (x, y) = (x.min(image.width), y.min(image.height));
-    let (width, height) = (width.min(image.width - x), height.min(image.height - y));
-    let mut rgba = Vec::with_capacity(width * height * 4);
-    for row in y..y + height {
-        let start = (row * image.width + x) * 4;
-        rgba.extend_from_slice(&image.rgba[start..start + width * 4]);
-    }
-    Image { width, height, rgba }
-}
-
-/// A text's box and colour, in pixels of the picture it is in.
-type Block = ([usize; 4], [u8; 3]);
-
-/// `#f5f5f7` as its three bytes; black when it is not a colour.
-fn rgb(hex: &Value) -> [u8; 3] {
-    let digits = hex.as_str().unwrap_or_default().trim_start_matches('#');
-    let part = |at: usize| digits.get(at..at + 2).and_then(|pair| u8::from_str_radix(pair, 16).ok()).unwrap_or(0);
-    [part(0), part(2), part(4)]
-}
-
-/// A box from its left, top, width and height at a scale, each edge on the nearest pixel so neighbours still meet.
-fn block([x, y, width, height]: [f64; 4], scale: f64, colour: [u8; 3]) -> Block {
-    let edge = |v: f64| (v * scale).round().max(0.0) as usize;
-    ([edge(x), edge(y), edge(x + width) - edge(x), edge(y + height) - edge(y)], colour)
-}
-
-/// Every text of a captured tree as a block, in device pixels from the element's corner. Figma keeps a text's box on
-/// whole points, so the web's box grows to whole points the same way before it is scaled.
-fn web_blocks(layer: &Value, dpr: f64, into: &mut Vec<Block>) {
-    if layer["type"] == "text" {
-        let whole = |side: f64| (side - 0.01).ceil();
-        let at = numbers([&layer["x"], &layer["y"], &layer["width"], &layer["height"]]);
-        into.extend(at.map(|[x, y, width, height]| block([x, y, whole(width), whole(height)], dpr, rgb(&layer["fill"]["hex"]))));
-    }
-    for child in layer["children"].as_array().into_iter().flatten() {
-        web_blocks(child, dpr, into);
-    }
-}
-
-/// The picture with each block painted over it, clipped to the picture.
-fn blocked(image: &Image, blocks: &[Block]) -> Image {
-    let mut out = image.clone();
-    for &([x, y, width, height], [r, g, b]) in blocks {
-        for row in y.min(out.height)..(y + height).min(out.height) {
-            for column in x.min(out.width)..(x + width).min(out.width) {
-                let at = (row * out.width + column) * 4;
-                out.rgba[at..at + 4].copy_from_slice(&[r, g, b, 255]);
-            }
-        }
-    }
-    out
-}
-
-/// How many pixels differ between two pictures, and the canvas they were compared on.
-pub(crate) fn differing(figma: &Image, web: &Image) -> (usize, usize, usize) {
-    let (mask, width, height) = golden::compare(figma, web, &Tolerance::default());
-    (mask.iter().filter(|differs| **differs).count(), width, height)
-}
-
-fn keep(image: &Image, path: &Path) -> Result<(), Failure> {
-    let write = golden::encode(image).and_then(|bytes| std::fs::write(path, bytes).map_err(|e| e.to_string()));
-    write.map_err(|e| failed(format!("cannot write {}: {e}", path.display()), "give --out a directory that can be written"))
-}
-
-pub(crate) fn fidelity(p: &Parsed) -> Result<Value, Failure> {
+pub(super) fn fidelity(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design fidelity --layers <dir> --sheet <png> --boxes <file>";
     let (Some(layers), Some(sheet), Some(boxes)) = (p.val("layers"), p.val("sheet"), p.val("boxes")) else {
         return Err(failed("want --layers <dir>, --sheet <png> and --boxes <file>", usage));
     };
-    let threshold = record(p, usage)?.1["threshold"].as_f64().unwrap_or(0.01);
-    let all = states(Path::new(layers))?;
-    let sheet = picture(Path::new(sheet), "screenshot the sheet again, at its full size")?;
-    let answer = std::fs::read_to_string(boxes).map_err(|e| failed(format!("cannot read {boxes}: {e}"), usage))?;
-    let answer: Value = serde_json::from_str(&answer).map_err(|e| failed(format!("{boxes} is not JSON: {e}"), "save what the sheet script answered, as it is"))?;
-    if let Some(out) = p.val("out") {
-        std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {out}: {e}"), "give --out a directory that can be written"))?;
-    }
-    let (mut rows, mut over, mut missing) = (Vec::new(), Vec::new(), Vec::new());
-    for s in &all {
-        let name = format!("{}.{}", s.item, s.state);
-        let (origin, root, dpr) = (&s.capture["origin"], &s.capture["root"], s.capture["screen"]["dpr"].as_f64().unwrap_or(1.0));
-        let Some(on_screen) = pixels([&origin["x"], &origin["y"], &root["width"], &root["height"]], dpr) else {
-            return Err(failed(format!("the capture of {name} does not say where the element stood"), "capture it again: wf browser layers records the origin"));
-        };
-        let shot = Path::new(layers).join(format!("{name}.png"));
-        let tile = &answer["boxes"][&name];
-        let (Some(on_sheet), true) = (pixels([&tile[0], &tile[1], &tile[2], &tile[3]], 1.0), shot.is_file()) else {
-            missing.push(name);
-            continue;
-        };
-        let web = crop(&picture(&shot, "take the screen shot again: wf browser take-screenshot")?, on_screen);
-        let figma = crop(&sheet, on_sheet);
-        let mut on_web = Vec::new();
-        web_blocks(root, dpr, &mut on_web);
-        let drawn = answer["texts"][&name].as_array().into_iter().flatten();
-        let on_figma: Vec<Block> = drawn.filter_map(|text| Some(block(numbers([&text[0], &text[1], &text[2], &text[3]])?, 1.0, rgb(&text[4])))).collect();
-        let (glyphs, ..) = differing(&figma, &web);
-        let judged = (blocked(&web, &on_web), blocked(&figma, &on_figma));
-        let (changed, width, height) = differing(&judged.1, &judged.0);
-        let share = |count: usize| ((count as f64 / (width * height).max(1) as f64) * 10_000.0).round() / 10_000.0;
-        if let Some(out) = p.val("out") {
-            for (image, kind) in [(&judged.0, "web"), (&judged.1, "figma"), (&web, "web.drawn"), (&figma, "figma.drawn")] {
-                keep(image, &Path::new(out).join(format!("{name}.{kind}.png")))?;
-            }
-        }
-        if share(changed) > threshold {
-            over.push(name.clone());
-        }
-        rows.push(json!({ "state": name, "width": width, "height": height, "texts": on_web.len(), "changed": changed, "share": share(changed), "glyphs": share(glyphs) }));
-    }
-    let pass = over.is_empty() && missing.is_empty();
-    Ok(json!({ "threshold": threshold, "states": rows, "failed": over, "missing": missing, "pass": pass }))
+    let ask = Fidelity { layers: Path::new(layers), sheet: Path::new(sheet), boxes: Path::new(boxes), out: p.val("out").map(Path::new), usage };
+    compare::fidelity(&*wired.canvas(p.val("fingerprints")), &*wired.showcase(Sources::default()), &ask)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use harness_core::golden::{self, Image};
+    use serde_json::json;
+
+    fn sheet(p: &Parsed) -> Result<Value, Failure> {
+        super::sheet(p, &crate::di::Wired)
+    }
+
+    fn fidelity(p: &Parsed) -> Result<Value, Failure> {
+        super::fidelity(p, &crate::di::Wired)
+    }
     use wf_kit::args::parse_spec;
 
     fn args(of: &[&str]) -> Vec<String> {
@@ -190,7 +69,7 @@ mod tests {
         }
         let at = |path: &Path| path.to_str().unwrap().to_string();
         let drawing = args(&["--layers", &at(&layers), "--skin", "orca", "--out", &at(&out)]);
-        crate::infrastructure::figma::script(&parse_spec(&drawing, &crate::infrastructure::figma::SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        crate::api::library::script(&parse_spec(&drawing, &crate::api::library::SPEC).unwrap(), &crate::di::Wired).map_err(|f| f.error).unwrap();
         let draw = std::fs::read_to_string(out.join("orca-01.js")).unwrap();
 
         // And a third state captured since, which Figma does not hold yet
@@ -244,7 +123,7 @@ mod tests {
         let drawn = |name: &str, more: &[&str]| {
             let out = dir.join(name);
             let asked = args(&[&["--layers", &at(&dark), "--skin", "orca", "--out", &at(&out)], more].concat());
-            crate::infrastructure::figma::script(&parse_spec(&asked, &crate::infrastructure::figma::SPEC).unwrap()).map_err(|f| f.error).unwrap();
+            crate::api::library::script(&parse_spec(&asked, &crate::api::library::SPEC).unwrap(), &crate::di::Wired).map_err(|f| f.error).unwrap();
             std::fs::read_to_string(out.join("orca-01.js")).unwrap()
         };
         let (both, dark_only) = (drawn("both", &["--light", &at(&light)]), drawn("dark-only", &[]));

@@ -19,6 +19,7 @@ files:
   - "**/clis/conductor-serve/src/infrastructure/**/*.rs"
   - "**/clis/deploy/src/domain/**/*.rs"
   - "**/clis/deploy/src/infrastructure/**/*.rs"
+  - "**/clis/design-library/src/application/**/*.rs"
   - "**/clis/design-library/src/domain/**/*.rs"
   - "**/clis/design-library/src/infrastructure/**/*.rs"
   - "**/clis/design-library/src/testing/**/*.rs"

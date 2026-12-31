@@ -1,1 +1,47 @@
+//! The `wf design` verbs: argv in, one JSON line out. Each asks a use case through the ports its caller wired.
+mod capture;
+mod fidelity;
 pub mod help_table;
+mod library;
+mod screen;
+mod tokens;
+
+use crate::application::ports::{Canvas, Showcase, Sources};
+use crate::application::Failure;
+use serde_json::json;
+use wf_kit::args::parse_spec;
+
+/// The adapters behind the two ports, made for one run of a verb.
+pub trait Wiring {
+    /// `record` is the file of what the canvas was last drawn from, when not the repository's own.
+    fn canvas(&self, record: Option<&str>) -> Box<dyn Canvas>;
+    fn showcase(&self, at: Sources) -> Box<dyn Showcase>;
+}
+
+pub fn run(args: &[String], wired: &dyn Wiring) -> Option<i32> {
+    let (verb, rest) = args.split_first()?;
+    let (command, outcome, next) = match verb.as_str() {
+        "script" => ("design script", library::script(&parse_spec(rest, &library::SPEC)?, wired), "run each script in order through the Figma connector's use_figma"),
+        "coverage" => ("design coverage", library::coverage(&parse_spec(rest, &library::COVERAGE_SPEC)?, wired), "give a missing member a showcase item with declared states before a screen that uses it is drawn"),
+        "stale" => ("design stale", library::stale(&parse_spec(rest, &library::STALE_SPEC)?, wired), "redraw the stale and new states in Figma (wf design script), then record them with --write"),
+        "sheet" => ("design sheet", fidelity::sheet(&parse_spec(rest, &fidelity::SHEET_SPEC)?, wired), "run the script through use_figma and save its answer, screenshot the node it names as `sheet` at its full size, then wf design fidelity"),
+        "fidelity" => ("design fidelity", fidelity::fidelity(&parse_spec(rest, &fidelity::FIDELITY_SPEC)?, wired), "look at a failed state's two crops (--out) before changing the builder"),
+        "capture" => ("design capture", capture::capture(&parse_spec(rest, &capture::SPEC)?, wired), "wf design stale --layers <the directory> --skin <the skin> says which of them Figma is behind on"),
+        "undeclared" => ("design undeclared", capture::undeclared(&parse_spec(rest, &capture::UNDECLARED_SPEC)?, wired), "declare each reported screen as a state of its showcase item (catalog.ts and the item), or leave it: nothing fails on this list"),
+        "screen" => ("design screen", screen::screen(&parse_spec(rest, &screen::SCREEN_SPEC)?, wired), "run the script through use_figma and save its answer as it is, then wf design layout once per skin"),
+        "layout" => ("design layout", screen::layout(&parse_spec(rest, &screen::LAYOUT_SPEC)?, wired), "a defect inside an instance is the library's: fix the capture or the builder and redraw; one between instances is the screen's"),
+        "tokens" => ("design tokens", tokens::tokens(&parse_spec(rest, &tokens::SPEC)?, wired), "run the script through use_figma: once for the library page, once more with --page for each page of screens"),
+        _ => return None,
+    };
+    Some(match outcome {
+        Ok(result) => {
+            let code = i32::from(result["pass"] == json!(false));
+            println!("{}", json!({ "ok": true, "command": command, "result": result, "next": next }));
+            code
+        }
+        Err(Failure { error, next }) => {
+            println!("{}", json!({ "ok": false, "command": command, "error": error, "next": next }));
+            1
+        }
+    })
+}

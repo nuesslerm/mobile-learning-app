@@ -6676,3 +6676,10 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Benchmark (Mac, debug build, 8 runs, no model): `wf design coverage` took 119 ms at the median (109 to 133) in `wf` and 107 ms (86 to 131) in the thin binary `wf-design`. The crate's unit target took 8.6 s, its three flow tests 0.9 s and its seven capture tests with a real Chromium 19.6 s.
 - The capture tests found no Chromium on a Mac: the test kit hands the daemon an empty home and looked for Playwright's browsers under `~/.cache` only. It now looks under `~/Library/Caches` too.
 - Decision: keep. The browser harness crate holds no design code.
+
+### 2026-12-31 — the design library's use cases reach Figma and the browser through two ports (#141, T2)
+
+- `clis/design-library` now has an `application` ring: seven use cases that name neither Figma nor a browser, a `Canvas` port (the Figma adapter writes the programs and keeps the record) and a `Showcase` port (the web adapter captures, crawls and reads the sources). The verbs in `api` parse argv and call a use case; `di` wires the two adapters.
+- Two use-case tests run on in-memory doubles of both ports, with no Node, no browser and no file: 52 unit tests in 0.9 s (50 before), 3 flow tests, 7 capture tests with a real Chromium in 18.9 s, and the `wf design undeclared` end-to-end test in 12.8 s.
+- Benchmark (Mac, debug build, 15 runs, no model, machine under load from other sessions): `wf design coverage` took 142 ms at the median (78 to 213) in `wf` and 131 ms (72 to 143) in `wf-design`; 119 ms and 107 ms before the split, inside the spread of these runs. Each verb boxes two adapters, which is not measurable beside process start.
+- Decision: keep.

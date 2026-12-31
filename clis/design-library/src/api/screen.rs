@@ -1,108 +1,60 @@
-//! `wf design screen` and `wf design layout`: the check of a screen drawn in Figma from library instances. `screen` writes
-//! the script that reads the screen's frames; `layout` judges one skin's frame from that answer, the skin's captures
-//! and the layers of the real screen.
-use crate::infrastructure::figma::{failed, runnable, states, Failure};
-use crate::infrastructure::showcase::fidelity::{differing, picture};
-use harness_core::golden::Image;
-use crate::domain::screen::judge::{by_hand, judge, Specimens};
-use crate::domain::library::tree::{set_name, State};
-use serde_json::{json, Value};
+//! `wf design screen` and `wf design layout`: the check of a screen drawn on the canvas from library instances. `screen`
+//! writes the program that reads the screen's frames; `layout` judges one skin's frame from that answer, the skin's
+//! captures and the layers of the real screen.
+use super::Wiring;
+use crate::application::check_screen::{check, Check};
+use crate::application::ports::Sources;
+use crate::application::{draw, failed, Failure};
+use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
 
-const SCREEN: &str = include_str!("screen.mts");
 /// The skin the app ships in: the other skins' screens are compared with its screen.
 const BASE: &str = "tamagui";
-pub(crate) const SCREEN_SPEC: Spec = Spec { values: &["name", "page", "out"], positional: Positional::None, ..Spec::NONE };
-pub(crate) const LAYOUT_SPEC: Spec = Spec { values: &["screens", "skin", "base", "base-layers", "layers", "real", "tokens", "figma-shot", "real-shot"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SCREEN_SPEC: Spec = Spec { values: &["name", "page", "out"], positional: Positional::None, ..Spec::NONE };
+pub(super) const LAYOUT_SPEC: Spec = Spec { values: &["screens", "skin", "base", "base-layers", "layers", "real", "tokens", "figma-shot", "real-shot"], positional: Positional::None, ..Spec::NONE };
 
-pub(crate) fn screen(p: &Parsed) -> Result<Value, Failure> {
+pub(super) fn screen(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design screen --name <text> --out <file> [--page <name>]";
     let (Some(name), Some(out)) = (p.val("name"), p.val("out")) else {
         return Err(failed("want --name <text> and --out <file>", usage));
     };
-    let page = p.val("page").unwrap_or("Exploration");
-    let text = format!("{}\nreturn await readScreens({});\n", runnable(SCREEN)?, json!({ "page": page, "name": name }));
-    let write = Path::new(out).parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(out, &text));
-    write.map_err(|e| failed(format!("cannot write {out}: {e}"), "give --out a file that can be written"))?;
-    Ok(json!({ "script": out, "chars": text.chars().count(), "page": page, "name": name }))
+    draw::screens(&*wired.canvas(None), name, p.val("page").unwrap_or("Exploration"), Path::new(out))
 }
 
-fn by_set(captures: &[State]) -> Specimens<'_> {
-    captures.iter().map(|state| ((set_name(&state.item), state.state.clone()), &state.capture["root"])).collect()
-}
-
-fn json_file(path: &str, next: &'static str) -> Result<Value, Failure> {
-    let text = std::fs::read_to_string(path).map_err(|e| failed(format!("cannot read {path}: {e}"), next))?;
-    serde_json::from_str(&text).map_err(|e| failed(format!("{path} is not JSON: {e}"), next))
-}
-
-/// A picture a whole number of times as large as `width` by `height`, each block of device pixels averaged into its
-/// one point; any other picture as it is. So the count does not hang on who scaled the screen shot down, or how.
-fn averaged(image: Image, width: usize, height: usize) -> Image {
-    let times = image.width / width.max(1);
-    if times < 2 || image.width != width * times || image.height != height * times {
-        return image;
-    }
-    let block = |x: usize, y: usize, channel: usize| {
-        let sum: usize = (0..times * times).map(|n| usize::from(image.rgba[((y * times + n / times) * image.width + x * times + n % times) * 4 + channel])).sum();
-        ((sum + times * times / 2) / (times * times)) as u8
-    };
-    let rgba = (0..width * height * 4).map(|at| block(at / 4 % width, at / 4 / width, at % 4)).collect();
-    Image { width, height, rgba }
-}
-
-pub(crate) fn layout(p: &Parsed) -> Result<Value, Failure> {
+pub(super) fn layout(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design layout --screens <file> --skin <id> --layers <dir> --real <file> [--base-layers <dir>]";
     let (Some(screens), Some(skin), Some(layers), Some(real)) = (p.val("screens"), p.val("skin"), p.val("layers"), p.val("real")) else {
         return Err(failed("want --screens <file>, --skin <id>, --layers <dir> and --real <file>", usage));
     };
-    let base = p.val("base").unwrap_or(BASE);
-    let answer = json_file(screens, "save what the script of wf design screen answered as it is")?;
-    let all = answer["screens"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let of = |wanted: &str| {
-        let found = all.iter().find(|screen| screen["skins"] == json!([wanted]));
-        let held: Vec<String> = all.iter().map(|screen| format!("{} {}", screen["name"], screen["skins"])).collect();
-        found.ok_or_else(|| failed(format!("no screen drawn in the skin {wanted} alone; the answer holds: {}", held.join(", ")), "draw the screen once per skin, every instance bound to the skin's mode, then read it again"))
+    let ask = Check {
+        screens: Path::new(screens),
+        skin,
+        base: p.val("base").unwrap_or(BASE),
+        layers: Path::new(layers),
+        base_layers: p.val("base-layers").map(Path::new),
+        real: Path::new(real),
+        drawn_shot: p.val("figma-shot").map(Path::new),
+        real_shot: p.val("real-shot").map(Path::new),
+        usage,
     };
-    let drawn = of(skin)?;
-    let captures = states(Path::new(layers))?;
-    let base_captures = match (skin == base, p.val("base-layers")) {
-        (true, _) => Vec::new(),
-        (false, Some(dir)) => states(Path::new(dir))?,
-        (false, None) => return Err(failed(format!("want --base-layers <dir>: the captures of the skin {base}, which say what its tap targets are"), usage)),
-    };
-    let (specimens, base_specimens) = (by_set(&captures), by_set(&base_captures));
-    let against = if skin == base { None } else { Some((of(base)?, &base_specimens)) };
-    let real = json_file(real, "capture the real screen in this skin with wf browser layers --id <the screen's test id> --out")?;
-    if !real["root"].is_object() {
-        return Err(failed("the real screen's capture has no root layer", "capture it again with wf browser layers --out"));
-    }
-    let mut result = judge(drawn, against, &specimens, &real["root"]).map_err(|e| failed(e, usage))?;
-    let [unbound, foreign] = by_hand(drawn, &crate::infrastructure::figma::tokens::source(p)?);
-    if !(unbound.is_empty() && foreign.is_empty()) {
-        result["pass"] = json!(false);
-    }
-    result["unbound"] = json!(unbound);
-    result["foreign"] = json!(foreign);
-    result["skin"] = json!(skin);
-    result["base"] = json!(against.map(|_| base));
-    result["pixels"] = match (p.val("figma-shot"), p.val("real-shot")) {
-        (Some(figma), Some(app)) => {
-            let next = "give both pictures as PNG: the frame's screenshot, and the real screen's at that size or a whole multiple of it";
-            let frame = picture(Path::new(figma), next)?;
-            let (changed, width, height) = differing(&frame, &averaged(picture(Path::new(app), next)?, frame.width, frame.height));
-            json!({ "changed": changed, "of": width * height, "share": changed as f64 / (width * height).max(1) as f64 })
-        }
-        (None, None) => Value::Null,
-        _ => return Err(failed("want both --figma-shot <png> and --real-shot <png>, or neither", usage)),
-    };
-    Ok(result)
+    let at = Sources { tokens: p.val("tokens").map(str::to_string), ..Sources::default() };
+    check(&*wired.canvas(None), &*wired.showcase(at), &ask)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use harness_core::golden::Image;
+    use serde_json::json;
+
+    fn screen(p: &Parsed) -> Result<Value, Failure> {
+        super::screen(p, &crate::di::Wired)
+    }
+
+    fn layout(p: &Parsed) -> Result<Value, Failure> {
+        super::layout(p, &crate::di::Wired)
+    }
     use harness_core::golden;
     use wf_kit::args::parse_spec;
 
