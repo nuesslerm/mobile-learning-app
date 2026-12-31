@@ -6924,3 +6924,7 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - The socket router read files and thread snapshots from the ports itself. Those are use cases now (`ListFiles`, `ReadFile`, `FollowShell`, `FollowThread`, `ReadProjection`), so every request of a client is in the trace.
 - Not use cases: answers that are constants, a stream's follower after its first answer, and the live preview's pictures (up to ten a second under one `ViewPreview`).
 - `core/tests/flow_traces.rs` runs all 193 and compares the names in the trace with the list.
+
+## 2026-12-31 · Reader follow-up review (#143)
+
+Scrolling the first answer can pin it. In the first hosted Workers pair the second screenshot still showed the old code beside View update. The harness now opens that action when present and waits for it to disappear before reviewing the revision. The headless Chrome hybrid and Firefox screenshot pairs passed in 106.0 and 96.1 seconds. The waits took 21 and 12 ms respectively. The saved revisions matched all 1,967 and 2,748 characters in chat. Keep the interaction and score content separately. Both answers still missed proposal details.
