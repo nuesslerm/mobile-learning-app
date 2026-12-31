@@ -16,17 +16,13 @@
     "./theme": "./src/core/theme/index.ts",
     "./theme/*": "./src/core/theme/*.ts",
     "./primitives": "./src/core/primitives.tsx",
-    "./lib/skiaWeb": {
-      "browser": "./src/core/lib/skiaWeb.web.ts",
-      "default": "./src/core/lib/skiaWeb.ts"
-    },
     "./lib/*": "./src/core/lib/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.json --ignore-known",
-    "test": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/organisms/__tests__",
-    "test:unit": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/organisms/__tests__",
+    "test": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/core frontend/libraries/tamagui-design-system/src/organisms",
+    "test:unit": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/core frontend/libraries/tamagui-design-system/src/organisms",
     "test:flow": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/atoms/text.flow.test.tsx frontend/libraries/tamagui-design-system/src/molecules/__tests__/Tabs.flow.test.tsx"
   },
   "dependencies": {

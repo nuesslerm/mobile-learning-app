@@ -4,9 +4,9 @@ import Foundation
 enum SettingsStore {
     private static let defaults = UserDefaults.standard
 
-    static var mode: InputMode? {
-        get { defaults.string(forKey: "captureMode").flatMap(InputMode.init(rawValue:)) }
-        set { defaults.set(newValue?.rawValue, forKey: "captureMode") }
+    static var mode: InputMode {
+        get { InputMode(preference: defaults.string(forKey: "captureMode")) }
+        set { defaults.set(newValue.rawValue, forKey: "captureMode") }
     }
 
     private static func key(_ action: Shortcut) -> String {

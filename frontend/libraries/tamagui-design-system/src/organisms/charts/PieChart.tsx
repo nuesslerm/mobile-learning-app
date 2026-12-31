@@ -5,6 +5,8 @@ import { useTheme, XStack, YStack } from '../../core/primitives';
 import { Text } from '../../atoms/text';
 import { View } from '../../atoms/view';
 
+import { markColor, tokenValue } from './chartInk';
+
 export type PieChartColor =
   | 'primary'
   | 'destructive'
@@ -29,33 +31,6 @@ export type PieChartProps = {
 };
 
 const DEFAULT_RADIUS = 72;
-
-type ThemeToken = { val?: string };
-type ThemeShape = Record<string, ThemeToken | undefined>;
-
-// react-native-svg takes plain strings, so semantic names resolve through
-// the theme here; every colour still originates from a theme token.
-function tokenValue(theme: ThemeShape, name: string): string {
-  const token = theme[name];
-
-  return token?.val ?? (theme.transparent as ThemeToken).val ?? 'transparent';
-}
-
-function resolveTokenName(
-  color: PieChartColor | undefined
-): 'primary' | 'destructive' | 'success' | 'accent' | 'warning' | 'muted' {
-  switch (color) {
-    case 'primary':
-    case 'destructive':
-    case 'success':
-    case 'accent':
-    case 'warning':
-    case 'muted':
-      return color;
-    default:
-      return 'primary';
-  }
-}
 
 function polar(radius: number, angle: number) {
   return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
@@ -129,7 +104,7 @@ function PieChart({
               <Path
                 key={`slice-${index}`}
                 d={slicePath(radius, innerRadius, startAngle, endAngle)}
-                fill={tokenValue(theme, resolveTokenName(datum.color))}
+                fill={markColor(theme, datum.color)}
                 onPress={datum.onPress}
               />
             ))}
@@ -166,12 +141,7 @@ function PieChart({
                   width={12}
                   height={12}
                   rounded="pill"
-                  style={{
-                                    backgroundColor: tokenValue(
-                                      theme,
-                                      resolveTokenName(d.color)
-                                    ),
-                                  }}
+                  style={{ backgroundColor: markColor(theme, d.color) }}
                   testID={`${testID}-Legend-Item-${index}-Swatch`}
                 />
                 <Text

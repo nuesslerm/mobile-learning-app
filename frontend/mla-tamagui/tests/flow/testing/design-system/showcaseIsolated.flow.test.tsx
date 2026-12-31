@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { createFlowApp, flowSkin, screen, waitFor } from '@lib/flow-test-harness';
+import { act, createFlowApp, flowSkin, screen, waitFor } from '@lib/flow-test-harness';
 import { SHOWCASE_CATALOG, SHOWCASE_ITEMS } from '@lib/skin';
 import { describe, expect, it } from 'vitest';
 
@@ -15,6 +15,13 @@ function look(element: Element): string[] {
     const style = getComputedStyle(node);
     return [style.backgroundColor, style.color, style.opacity, style.fontWeight];
   });
+}
+
+/** The App skin reads the keyboard itself, from the field in focus: a state that shows it up has its field focused here. */
+async function focusFieldFor(state: string): Promise<void> {
+  if (state !== 'keyboard-up') return;
+  const field = await screen.findByTestId('ShowcaseKeyboardField');
+  await act(async () => field.focus());
 }
 
 describe(`showcase isolated mode (${flowSkin})`, () => {
@@ -167,6 +174,7 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     await app.render('/showcase', { search: { item, state } });
 
     const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    await focusFieldFor(state);
     // A state that draws on the page may draw outside the specimen: what it opened is named instead.
     if (page) expect((await screen.findAllByTestId(/^ShowcaseOverlay/)).length).toBeGreaterThan(0);
     else expect(specimen.childElementCount).toBeGreaterThan(0);
@@ -414,5 +422,48 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     const scroll = await screen.findByTestId('ShowcaseOverlay-Scroll');
     expect(scroll.textContent).toContain('Valid Sudoku');
     expect(getComputedStyle(scroll).maxHeight).toBe('120px');
+  });
+
+  it.each([
+    { state: 'keyboard-down', toolbar: false },
+    { state: 'keyboard-up', toolbar: true },
+  ])('Given a page whose field has a keyboard toolbar, When its state $state opens in isolated mode, Then the toolbar with its keys is up only with the keyboard', async ({ state, toolbar }) => {
+    await app.render('/showcase', { search: { item: 'keyboard-toolbar-target', state } });
+
+    expect((await screen.findByTestId('ShowcaseKeyboardField')).closest('[data-testid="ShowcaseSpecimen"]')).toBeTruthy();
+    await focusFieldFor(state);
+    if (toolbar) expect(await screen.findByTestId('ShowcaseKeyboardKey-Tab')).toBeTruthy();
+    else expect(screen.queryByTestId('ShowcaseKeyboardKey-Tab')).toBeNull();
+  });
+
+  it('Given a toolbar key of each tone, When their states open in isolated mode, Then each is painted in a colour of its own and a disabled one fainter', async () => {
+    const painted: Record<string, string[]> = {};
+    for (const state of ['label', 'accent', 'success', 'danger', 'disabled']) {
+      const session = await app.render('/showcase', { search: { item: 'keyboard-toolbar-button', state } });
+      const key = (await screen.findByTestId('ShowcaseSpecimen')).querySelector('[data-testid^="ShowcaseKeyboardKey-"]') as Element;
+      const text = Array.from(key.querySelectorAll('*')).find((node) => node.children.length === 0 && node.textContent) as Element;
+      painted[state] = [getComputedStyle(text).color, getComputedStyle(key).opacity];
+      session.unmount();
+    }
+    const { label, accent, success, danger, disabled } = painted;
+    expect(new Set([label[0], accent[0], success[0], danger[0]]).size).toBe(4);
+    expect(Number(disabled[1])).toBeLessThan(Number(label[1] || '1'));
+  });
+
+  it.each([
+    { item: 'pie-chart', state: 'default', shows: ['Easy', 'Medium', 'Hard'] },
+    { item: 'pie-chart', state: 'empty', shows: ['Nothing solved yet'] },
+    { item: 'stacked-bar-chart', state: 'default', shows: ['Mon', 'Tue', 'Wed', 'Input', 'Output'] },
+    { item: 'stacked-bar-chart', state: 'empty', shows: ['No tokens spent'] },
+    { item: 'time-series-chart', state: 'with-threshold', shows: ['gateway', 'worker'] },
+    { item: 'time-series-chart', state: 'empty', shows: ['No samples yet'] },
+  ])('Given $item says what it holds beside its drawing, When its state $state opens in isolated mode, Then its words show and nothing is drawn on a canvas', async ({ item, state, shows }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    await waitFor(() => {
+      for (const text of shows) expect(specimen.textContent).toContain(text);
+    });
+    expect(specimen.querySelector('canvas, [data-chart]')).toBeNull();
   });
 });

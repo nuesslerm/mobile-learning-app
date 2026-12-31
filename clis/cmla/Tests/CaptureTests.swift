@@ -67,12 +67,20 @@ struct CaptureTests {
         for (name, passed) in cases where !passed { FileHandle.standardError.write(Data("failed: \(name)\n".utf8)) }
         guard cases.allSatisfy({ $0.1 }) else { exit(1) }
 
+        // Given browser shortcuts, when no valid preference exists, then both request hybrid.
+        for action in [Shortcut.configured, .newProblem] {
+            precondition(action.mode(browser: true, selected: InputMode(preference: nil)) == .hybrid)
+            precondition(action.mode(browser: true, selected: InputMode(preference: "unknown")) == .hybrid)
+            for mode in InputMode.allCases {
+                let saved = InputMode(preference: mode.rawValue)
+                precondition(action.mode(browser: true, selected: saved) == mode)
+                precondition(action.mode(browser: false, selected: saved) == .screenshot)
+            }
+        }
+
         // Given explicit shortcuts, when used in another app, then only explicit AX reads text.
         precondition(Shortcut.ax.mode(browser: false, selected: .screenshot) == .ax)
         precondition(Shortcut.screenshot.mode(browser: true, selected: .ax) == .screenshot)
-        precondition(Shortcut.configured.mode(browser: false, selected: .ax) == .screenshot)
-        precondition(Shortcut.newProblem.mode(browser: true, selected: .hybrid) == .hybrid)
-        precondition(Shortcut.configured.mode(browser: true, selected: nil) == nil)
 
         // Given a sharing label, when resolving the active target, then require a containing browser.
         func window(_ id: UInt32, _ frame: CGRect, _ title: String) -> WindowTarget {

@@ -172,7 +172,12 @@ export function readLayers(spec: LayersSpec): LayersRead {
     const fill = color(paintColor);
     if (fill) out.fill = fill;
     if (cs.textDecorationLine && cs.textDecorationLine !== 'none') out.decoration = cs.textDecorationLine;
-    if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) out.truncated = true;
+    // The range of a cut text measures all of its words: the box is what the page leaves of them.
+    if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) {
+      out.truncated = true;
+      const end = el.getBoundingClientRect().right - px(cs.borderRightWidth) - px(cs.paddingRight);
+      out.width = round(Math.max(0, Math.min(rect.width, end - rect.left)));
+    }
     return out;
   };
   // Code keeps its spaces and line breaks (`white-space: pre` and its kin); other text shows a run of them as one space.

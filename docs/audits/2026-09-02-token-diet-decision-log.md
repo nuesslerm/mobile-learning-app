@@ -6898,3 +6898,20 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - A group that adds to another group's answers says `call.answered_by(group)`. `Group::handle` has the name of a use case's handler, and the rule that forbids calling a handler has no exceptions.
 - `application/attachments.rs` had no caller and is deleted.
 - The #143 spans around each model call (`reader.generate`, `llm.chat`) moved with the code they measure.
+
+### 2026-12-31 — the first recorded publish of the design library (#141, T3)
+
+- `wf design publish --record <file.mp4>` films the container browser's own pictures (a frame every 200 ms through the browser harness's ffmpeg encoder), since no port leaves the container. The library's 72 changes were published in 1 min 47 s, and the version history's newest entry opens with the commit, `057fc8524`.
+- The film shows the signed-in account's name in the libraries dialog and in the version history. Decision: the verb does not blur; its help says to look first. The published copy has those places blacked out, checked on the frames around them.
+- **A loading editor shows a way in that it then takes away.** With nothing unpublished, the rail still shows "Review unpublished changes" for a moment, so 5 of the first 6 reads after the publish failed on a button that was gone. The verb now looks for the way in on every read, and a click says when its control was redrawn. After that: 8 of 8.
+- Fixed on the way: the wait for the publish to finish looked for the exact text "Publishing library" and missed the counter Figma adds to it ("579 / 1214"). The history wait after it covered for that.
+
+### 2026-12-31 — the keyboard toolbar and the charts, and five faults found by looking at the pictures (#141, C8 and C9)
+
+- **Fidelity does not prove that a drawing looks right.** It compares a text's box, colour and wrapping, never its letters, so all 1,576 drawn states passed while Figma showed "Graph p" where the app shows "Graph…". Decision: before a batch is drawn, someone looks at its rendered pictures in all four skins, and the evidence of a batch is pictures of the UI, not a recording of a tool.
+- Cut text: `wf browser layers` measured all the words of a text cut with an ellipsis. It now gives the width the page leaves, and the generator draws the text truncated. A text clamped to several lines is still not detected; no drawn state has one.
+- The App skin's bar and line charts drew through Skia, which has no layers to read on the web. They are SVG now, as the pie chart was, and `skiaWeb` is gone.
+- The App charts' `accent` and `muted` series were surface greys, hard to see on a surface. A chart mark takes `chart-accent` (purple in `ios-native`, the theme's own accent elsewhere) and `muted-foreground`.
+- In the Orca, RN and shadcn skins the toolbar's leading slot was not as high as the rail, so the editor's cursor pad was short. It stretches now.
+- The design system's `test:unit` ran one folder: its chart and theme tests never ran. It runs `src/core` and `src/organisms` now, 114 tests.
+- `KeyboardToolbarScroll` lifts its content only above a keyboard with a height, which the web does not have: that state is left to the simulator capture (S).
