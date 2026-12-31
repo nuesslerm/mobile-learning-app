@@ -55,59 +55,6 @@
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings features/leetcode",
         "cwd": "frontend/mla-tamagui"
       }
-    },
-    "check:bundle:editor": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{projectRoot}/data/editor/cm6/**/*",
-        "{projectRoot}/domain/editor/**/*",
-        "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
-        "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/libraries/logging/ts/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/cm6-bundle.mts",
-        "{workspaceRoot}/pnpm-lock.yaml",
-        "toolchain"
-      ],
-      "options": {
-        "command": "node scripts/cm6-bundle.mts --check",
-        "cwd": "frontend/mla-tamagui"
-      }
-    },
-    "check:bundle:javascript": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{projectRoot}/data/javascript/**/*",
-        "!{projectRoot}/data/javascript/__tests__/**/*",
-        "{projectRoot}/data/runner/judgeProtocol.ts",
-        "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mts",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-bundle.mts",
-        "{workspaceRoot}/pnpm-lock.yaml",
-        "toolchain"
-      ],
-      "options": {
-        "command": "node scripts/js-runner-bundle.mts --check",
-        "cwd": "frontend/mla-tamagui"
-      }
-    },
-    "check:bundle:pyodide": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{projectRoot}/data/pyodide/**/*",
-        "!{projectRoot}/data/pyodide/__tests__/**/*",
-        "{projectRoot}/data/runner/judgeProtocol.ts",
-        "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/pyodide-bundle.mts",
-        "{workspaceRoot}/pnpm-lock.yaml",
-        "toolchain"
-      ],
-      "options": {
-        "command": "node scripts/pyodide-bundle.mts --check",
-        "cwd": "frontend/mla-tamagui"
-      }
     }
   },
   "namedInputs": {

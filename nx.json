@@ -216,18 +216,22 @@
         {
           "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
         },
+        "!{projectRoot}/features/leetcode/data/editor/cm6/**/__tests__/**",
         {
           "fileset": "{projectRoot}/features/leetcode/domain/editor/**"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/code-editor-api/src/**/__tests__/**",
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
         },
+        "!{workspaceRoot}/libraries/logging/ts/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
         },
@@ -249,6 +253,7 @@
         {
           "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
         },
+        "!{projectRoot}/features/leetcode/data/editor/cm6/**/__tests__/**",
         "!{projectRoot}/features/leetcode/data/editor/cm6/cm6Bundle.ts",
         {
           "fileset": "{projectRoot}/features/leetcode/domain/editor/**"
@@ -256,12 +261,15 @@
         {
           "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/code-editor-api/src/**/__tests__/**",
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
         },
+        "!{workspaceRoot}/libraries/logging/ts/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
         },
@@ -282,12 +290,14 @@
         {
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
         },
+        "!{projectRoot}/features/leetcode/data/pyodide/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/package.json"
         },
@@ -307,6 +317,7 @@
         {
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
         },
+        "!{projectRoot}/features/leetcode/data/pyodide/**/__tests__/**",
         "!{projectRoot}/features/leetcode/data/pyodide/pyodidePage.ts",
         "!{projectRoot}/features/leetcode/data/pyodide/assets/**",
         {
@@ -315,6 +326,7 @@
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/package.json"
         },
@@ -340,6 +352,7 @@
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/js-runner-build.mts"
         },
@@ -372,6 +385,7 @@
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/js-runner-build.mts"
         },
