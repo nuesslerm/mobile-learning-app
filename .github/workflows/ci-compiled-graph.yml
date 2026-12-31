@@ -376,7 +376,8 @@ jobs:
           OPENCODE_GO_API_KEY=$(wf secret get OPENCODE_GO_API_KEY --backend bitwarden 2>/dev/null) || { echo "::error::the vault gave no OPENCODE_GO_API_KEY for the opencode server"; exit 1; }
           echo "::add-mask::$OPENCODE_GO_API_KEY"
           export OPENCODE_GO_API_KEY
-          wf test backends up --only rca-service,rca-exec --wait 240 > "$RUNNER_TEMP/backends.json"
+          # outside the checkout: opencode reads the git repository its folder is in, and in this partial clone that took minutes
+          wf test backends up --only rca-service,rca-exec --dir "$RUNNER_TEMP/rca" --wait 240 > "$RUNNER_TEMP/backends.json"
       - name: Ask the model
         id: ask
         if: steps.push.outputs.parts != '0'
@@ -386,7 +387,7 @@ jobs:
         run: wf ci review ask --base "$BASE" --backends "$RUNNER_TEMP/backends.json" --out "$RUNNER_TEMP/findings.json"
       - name: Stop the service
         if: always() && steps.push.outputs.parts != '0'
-        run: wf test backends down
+        run: wf test backends down --dir "$RUNNER_TEMP/rca"
       # also when one of several questions went unanswered: the others' findings count
       - name: Post what is new on the pull request
         if: ${{ !cancelled() && (steps.ask.outcome == 'success' || steps.ask.outcome == 'failure') }}
