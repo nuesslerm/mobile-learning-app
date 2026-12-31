@@ -2,6 +2,7 @@
 timeout: 360
 features: reader, coding-agent
 ---]]
+local inputs=(env.inputs or "docs/plans/device-inputs/inputs").."/consumers/"
 local function see(id)
  return device:extended_wait_until{visible={id=id},timeout=20000}
 end
@@ -20,7 +21,7 @@ end
 
 if env.stage == "video" then
   -- Given a generated camera clip, when the device lab opens it, then a browser decoder plays every frame.
-  local id=fixtures:upload("video", fixtures:video("Camera video 142"))
+  local id=fixtures:upload("video", inputs.."camera.mp4")
   device:open_link(fixtures:launch(env.APP_URL.."?deviceVideo=1"),{relaunch=true})
   assert(fixtures:wait_until_paired(30000))
   device:extended_wait_until{visible={text="Check camera video"},timeout=15000}
@@ -69,14 +70,14 @@ elseif env.stage == "terminal" then
    device:tap_on({css='[aria-label="'..title..'"]'})
   end
   -- Given a real terminal, a supplied JPEG should be staged in the checkout and inserted without submitting.
-  local photo=fixtures:upload("photos",{paths={env.image}})
+  local photo=fixtures:upload("photos",{paths={env.image or inputs.."graph.jpg"}})
   action("Attach image")
   fixtures:wait(photo,"consumed",10000)
   fixtures:wait(photo,"finished",10000)
   has(".*jpg.*",18000)
   snap("terminal-image")
   -- Given a mono WAV, when recording finishes, dictation should return through real T3 transcription.
-  local mic=fixtures:upload("microphone",env.wav)
+  local mic=fixtures:upload("microphone",env.wav or "e2e/voice/declare-an-empty-dictionary-called-visited.wav")
   action("Dictate")
   fixtures:wait(mic,"consumed",10000)
   fixtures:wait(mic,"finished",16000)
