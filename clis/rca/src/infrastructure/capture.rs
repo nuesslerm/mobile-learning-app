@@ -151,18 +151,55 @@ fn deliver(
     )
 }
 
+fn fixture(args: &wf_kit::args::Parsed, url: &str, bearer: &str) -> Result<Value, String> {
+    if !args.flag("cmla-fixture")
+        || ["directory", "at", "watch", "flush"]
+            .iter()
+            .any(|key| args.flag(key))
+        || (args.positional.is_empty() && args.val("ax").is_none())
+    {
+        return Err("Use --cmla-fixture with --ax <document>, a PNG, or both. Queue and override options are unavailable".into());
+    }
+    let runner = wf_kit::root::repo_root().join("clis/cmla/dist/CMLAFixture");
+    let input = json!({
+        "client": {"endpoint": format!("{}/agent/v1/socket", url.trim_end_matches('/')), "token": bearer},
+        "newProblem": args.flag("new"),
+        "ax": args.val("ax"),
+        "image": args.positional.first(),
+    });
+    let output = waits::output_with_input(
+        std::process::Command::new(runner).env_clear(),
+        Some(input.to_string().as_bytes()),
+        Duration::from_secs(50),
+    )
+    .map_err(|err| {
+        format!("Build the macOS test client with clis/cmla/build.sh --fixture ({err})")
+    })?;
+    let reply: Value =
+        serde_json::from_slice(&output.stdout).map_err(|_| "Invalid CMLA test client response")?;
+    if !output.status.success() || reply["ok"] != true {
+        return Err(reply["error"]
+            .as_str()
+            .unwrap_or("CMLA fixture failed")
+            .into());
+    }
+    Ok(reply)
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let args = parse_spec(
         args,
         &Spec {
-            values: &["url", "secret-env", "at", "directory"],
-            flags: &["new", "watch", "flush"],
+            values: &["url", "secret-env", "at", "directory", "ax"],
+            flags: &["new", "watch", "flush", "cmla-fixture"],
             positional: Positional::AtMost(1),
             ..Spec::NONE
         },
     )?;
-    if args.flag("new") && args.flag("at")
-        || (args.positional.is_empty() && !args.flag("watch") && !args.flag("flush"))
+    let use_fixture = args.flag("cmla-fixture") || args.val("ax").is_some();
+    if !use_fixture
+        && (args.flag("new") && args.flag("at")
+            || (args.positional.is_empty() && !args.flag("watch") && !args.flag("flush")))
     {
         return None;
     }
@@ -170,6 +207,9 @@ pub fn run(args: &[String]) -> Option<i32> {
         let url = args.val("url").ok_or("Pass --url ws://host:port")?;
         let bearer = std::env::var(args.val("secret-env").unwrap_or("RCA_BEARER"))
             .map_err(|_| "Missing device bearer")?;
+        if use_fixture {
+            return fixture(&args, url, &bearer);
+        }
         let mut config = Config::new(url, bearer);
         config.connect_timeout = Duration::from_secs(2);
         config.call_timeout = Duration::from_secs(5);

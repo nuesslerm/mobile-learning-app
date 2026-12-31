@@ -6802,3 +6802,7 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Decision: the range starts at the last finished run's commit. Runs queue and only the newest waiting push starts, so a range of one push would leave the replaced ones unread. Over the last 25 runs that range held at most 75 KB of code, so six questions of 40 KB are enough.
 - Decision: the model's step holds no credential. An ask through `rca-service` runs with every tool allowed and refuses the read-only agent (`agent` is not supported), so the isolation is an empty folder and an environment without tokens.
 - Decision (H2): no TypeScript or shell client of `model-call`. The review is its second reader, in Rust, and `rca-code ask` serves a shell script.
+
+## 2026-12-31 15:14 UTC · CMLA fixture trigger (#143)
+
+Keep the debug-only sender for repeatable headless verification. [Six CLI calls](../plans/rca-reader/captures/journeys/trigger/results.json) delivered one original and one repeat per mode. Local AX took 555/355 ms, local PNG 1,155/519 ms and hosted hybrid 499/507 ms through receipt. All three repeats preserved a single source. The hosted model timed out after delivery. Use separate live checks for the shortcut and acquisition timing.

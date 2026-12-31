@@ -5173,6 +5173,7 @@ Examples:
 
 ```sh
 wf rca capture --url ws://127.0.0.1:8787 --new screenshot.png
+wf rca capture --url ws://127.0.0.1:8787 --cmla-fixture --ax document.json view.png
 ```
 
 <details><summary>Full help</summary>
@@ -5186,6 +5187,8 @@ command from a desktop shortcut with the screenshot path as its argument.
 Use loopback or the private tailnet and a paired device bearer.
 
 Options:
+  --cmla-fixture         Use the macOS debug sender once with a loopback ws:// origin
+  --ax <document>        CMLA AX JSON for --cmla-fixture, alone or with a PNG
   --new                  Start another problem
   --at <answer>          Target one answer for this capture only
   --secret-env <name>    Environment variable holding the bearer (RCA_BEARER)
@@ -5197,6 +5200,10 @@ Options:
 
 Run one watcher for automatic reconnect. Keep the queue directory on this
 device. It contains original screenshots until RCA acknowledges receipt.
+
+Build the test client with clis/cmla/build.sh --fixture in a trusted checkout.
+The fixture path takes a PNG, --ax, or both. It never uses the window, keychain
+or offline queue. Only --new, --url and --secret-env apply to this path.
 ```
 
 </details>

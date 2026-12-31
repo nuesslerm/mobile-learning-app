@@ -87,11 +87,17 @@ struct IngestClient: Codable {
         return result
     }
 
-    func destination() async throws -> String? {
+    private func destination() async throws -> String? {
         try await call("problem.destination", [String: String]()).selected
     }
 
-    func submit(_ capture: Press.Request) async throws {
-        guard try await call("problem.capture", capture).id != nil else { throw Failure.refused }
+    func deliver(_ press: Press, trace: Trace, read: () async -> Press.Source?) async throws -> String? {
+        async let selected = press.newProblem ? nil : try destination()
+        guard let source = await read() else { return nil }
+        let request = press.submission(source, selected: try await selected)
+        trace.log("submit")
+        guard let id = try await call("problem.capture", request).id else { throw Failure.refused }
+        trace.log("receipt")
+        return id
     }
 }

@@ -9,6 +9,7 @@ use tokio::time::Instant;
 pub(super) struct Schedule {
     pub pseudo: bool,
     pub steer: bool,
+    pub share_question: bool,
     pub trial: Trial,
     inference: Option<watch::Sender<Option<String>>>,
 }
@@ -18,6 +19,7 @@ impl Schedule {
         Self {
             pseudo,
             steer,
+            share_question: false,
             trial,
             inference: (trial == Trial::Interpret).then(|| watch::channel(None).0),
         }

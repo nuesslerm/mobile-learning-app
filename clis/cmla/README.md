@@ -45,3 +45,19 @@ clis/cmla/dist/check
 ```
 
 A development build (`CMLA_DEBUG=1`) records timing, dimensions and failure metadata in `~/Library/Logs/CMLA.log`. Development launch arguments `-benchmarkDeadline 200` and `-benchmarkVisible YES` select the shorter deadline and a viewport filter. Verify actual fact equivalence before scoring a visible-only sample. The [installed run report](../../docs/plans/rca-reader/captures/installed/README.md) includes the observed limitations.
+
+### Replay one capture without taking focus
+
+Use a trusted checkout on macOS and an isolated RCA test service. Supply its paired device bearer in `RCA_BEARER`. Build the debug executable separately. The app can stay open and the normal build excludes this executable.
+
+```sh
+clis/cmla/build.sh --fixture
+wf rca capture --cmla-fixture --url ws://127.0.0.1:8787 --new --ax first.json first.png
+wf rca capture --cmla-fixture --url ws://127.0.0.1:8787 --ax second.json second.png
+```
+
+Choose the [paired inputs](../../docs/plans/rca-reader/captures/comparison/acquisition.json) by browser, case and step. Use the AX file alone for text, the PNG alone for screenshot or both for hybrid. The JSON file contains `scope` and ordered `blocks`, each with a role and text. Use the original PNG bytes. A missing or malformed supplied file fails the attempt. The test command reads no windows or Keychain entries and never queues a retry.
+
+Each invocation makes a fresh press. The native sender uses the current RCA selection unless given `--new`. The output includes the fresh `id`, requested `mode`, timestamp, sequence and acknowledged `receipt` ID. A duplicate can return an earlier receipt. Wait for Reader and the saved thread separately before scoring the answer.
+
+This verifies assembly, destination lookup and delivery. Keep a separate installed test for global shortcuts, focus, permission behavior and live acquisition timing.
