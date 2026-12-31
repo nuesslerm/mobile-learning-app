@@ -130,6 +130,13 @@ export interface AppInfoPort {
   build(): Promise<string | null>;
 }
 
+export type TerminalRecording = { stop(): Promise<ArrayBuffer>; cancel(): Promise<void> };
+export interface TerminalInputs {
+  pickImage(): Promise<string | null>;
+  record(): Promise<TerminalRecording>;
+  paste(): Promise<string>;
+}
+
 export type PairingCameraPermission = { granted: boolean; canAskAgain: boolean };
 export interface PairingCameraPort {
   get(): Promise<PairingCameraPermission>;
@@ -140,6 +147,7 @@ export type CodingAgentPorts = {
   imageActionsFor(image: ChatImageFile, signal: AbortSignal): ImageActions | Promise<ImageActions>;
   copyMessage(text: string): Promise<boolean>;
   pairingCamera: PairingCameraPort;
+  terminalInputs?: TerminalInputs;
   pastePairingLink?: () => Promise<string>;
   t3Mobile?: T3MobilePort;
   workspaceTabs?: WorkspaceTabsPort;

@@ -2,7 +2,6 @@ use crate::browser_support::{parse, line, browser_session, serve_page};
 use crate::support::{Aux, BrowserSession};
 use serde_json::{json, Value};
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 const STATE_PAGE: &str = "<!doctype html><title>app</title><body style=\"margin:0\">\n<a id=\"l\" target=\"_blank\" href=\"https://example.com/x\" style=\"display:block;padding:20px\">link</a>\n<button id=\"w\" onclick=\"window.open('/rel')\" style=\"margin:20px;padding:10px\">win</button>\n<button id=\"n\" onclick=\"window.open('https://example.org/y','_blank','noopener')\" style=\"margin:20px;padding:10px\">noopener</button>\n</body>";
@@ -236,18 +235,9 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
     assert!(Path::new(&video.replace(".mp4", ".inputs.jsonl")).exists());
     assert_eq!((check.exit_code, line(&check)["result"]["pass"].clone()), (0, json!(true)), "{}", check.stdout);
 
-    // When a page asks for the microphone with an audio file, and the file is missing or not a WAV
-    let wav = s.repo.join("tone.wav");
-    assert!(Command::new("ffmpeg").args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1"]).arg(&wav).status().unwrap().success());
-    std::fs::write(s.repo.join("tone.mp3"), "x").unwrap();
-    let missing = s.try_open("m", json!({ "audioFile": s.repo.join("nope.wav").display().to_string() }));
-    let not_wav = s.try_open("n", json!({ "audioFile": s.repo.join("tone.mp3").display().to_string() }));
-    s.open("mic", json!({ "audioFile": wav.display().to_string() }));
-    s.rpc("navigate", json!({ "name": "mic", "url": s.origin }));
-    let tracks = s.rpc("eval", json!({ "name": "mic", "expression": "navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getAudioTracks().length)" }));
-    // Then the page gets a stream, and the others are refused
-    assert!(missing.as_ref().unwrap_err().contains("--audio-file not found") && not_wav.as_ref().unwrap_err().contains("--audio-file must be a .wav"), "{missing:?} {not_wav:?}");
-    assert!(tracks.to_string().contains('1'), "{tracks}");
+    // When an old client asks for a microphone file, then the driver points to the fixture service
+    let mic = s.try_open("mic", json!({ "audioFile": "clip.wav" }));
+    assert!(mic.as_ref().unwrap_err().contains("wf fixtures"), "{mic:?}");
 
     // When a page answers 401 and the session has HTTP credentials
     let auth = Aux::spawn("require('http').createServer((q,r)=>{const ok=q.headers.authorization==='Basic '+Buffer.from('u:p').toString('base64');if(!ok){r.writeHead(401,{'WWW-Authenticate':'Basic realm=\"t\"'});return r.end('denied')}r.end('welcome u')}).listen(0,'127.0.0.1',function(){console.log(this.address().port)})");

@@ -138,7 +138,7 @@ vm                           The VM's neighbours: BetterStack logs and the tailn
 | the `repo` group's `bundle [--check]` | pnpm --filter mla-tamagui run build:editor-bundle (check:editor-bundle) |
 | `wf run <script.lua>` | wf android test <lua> / wf browser test <lua>; `wf run <package>` now builds, checks and tests a package |
 | android run, browser run (renamed; each an unknown verb since H8) | wf android test <lua>, wf browser test <lua> (`--env`, `--test-output-dir`, `--logpoint` on the browser only; `--goldens` is gone) |
-| browser tap, type, press, navigate, trace, screenshot, snapshot, audio-inject, video-check, open, close, list, debug-set (renamed; each an unknown verb since H8) | wf browser tap-on, input-text, press-key, open-link, draw-strokes-on, take-screenshot (or assert-screenshot), hierarchy, set-microphone-input, check-taps, start-device, stop-device, list-devices, set-breakpoint |
+| browser tap, type, press, navigate, trace, screenshot, snapshot, audio-inject, video-check, open, close, list, debug-set (renamed; each an unknown verb since H8) | wf browser tap-on, input-text, press-key, open-link, draw-strokes-on, take-screenshot (or assert-screenshot), hierarchy, wf fixtures upload microphone, check-taps, start-device, stop-device, list-devices, set-breakpoint |
 | browser goldens (renamed; an unknown verb since H8) | wf flow goldens |
 | android tap, type, press, open, trace, screenshot, keyboard, edit-text, warnings, record start/stop, adb shell, up, down, features (renamed; each an unknown verb since H8, and adb shell is raw adb again) | wf android tap-on, input-text, press-key (or back), open-link, draw-strokes-on, take-screenshot, get-device-state keyboard, get-element --id CodeEditorInput, get-logs (and clear-logs), start-recording/stop-recording, run-shell, start-device, stop-device, list-devices |
 | android text, find, wait, stroke, launch, install, help, start, stop, status (dropped; each exits 2 saying why) | input-text, get-element and hierarchy, extended-wait-until, draw-strokes-on, open-link, adb install -r, --help, start-device, stop-device, list-devices |
@@ -3215,11 +3215,11 @@ The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-c
 | `start-recording` | startRecording | both | {path} |
 | `stop-recording` | stopRecording | both | {files} |
 | `get-element` | (ours) | both | {bounds: {left, top, right, bottom, cx, cy}, text} or null |
-| `get-device-state` | (ours) | both | {screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed}}, or the one part asked for |
+| `get-device-state` | (ours) | both | {screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed} \| null}, or the one part asked for |
 | `get-pixel` | (ours) | both | {r, g, b} |
 | `get-logs` | (ours) | both | ["<level>: <message> (at <frames>)", ...] |
 | `clear-logs` | (ours) | both | {cleared} |
-| `set-microphone-input` | (ours) | both | {path, bytes} |
+| `set-microphone-input` | (ours) | android only | {path, bytes} |
 | `draw-strokes-on` | (ours) | both | {strokes, points} |
 | `run-shell` | (ours) | android only | {stdout, exit_code} (Lua: stdout, exit_code) |
 
@@ -3391,7 +3391,13 @@ On the iOS simulator, start Metro with both `EXPO_PUBLIC_DEVICE_LAB=1` and
 `EXPO_PUBLIC_DEVICE_INPUTS=1`. Open the app once to warm a cold Metro build before minting a
 60-second invitation. For a manually operated app, use the loopback port from the private launch
 file and append `?wfInput=<port>.<session>.<code>` to the launch URL. Keep that URL private.
-In an iOS test, generate the invitation immediately before opening the app.
+On web, enable the same two public flags for `wf test prepare --web --force` and serve the export
+locally. Use `wf browser start-device --device reader --screen-size iphone-15-pro --orientation landscape`
+and `wf browser test <file> --device reader --reuse-device` for multiple stages in the same tab.
+Omit reuse for an isolated test. Browser microphone state is null. Use the occurrence returned by
+the fixture service for consumption, cancellation and completion.
+
+In either test, generate the invitation immediately before opening the app.
 
 ```lua
 device:open_link(fixtures:launch(env.APP_URL), {relaunch=true})

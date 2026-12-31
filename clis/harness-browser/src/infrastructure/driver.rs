@@ -66,7 +66,6 @@ const KEYBOARD: &str = "(() => { const st = window.__shell && typeof window.__sh
 /// Without a device frame a phone raises its keyboard for the focused editable element, one inside a web view too.
 const FOCUSED_EDITABLE: &str = "(()=>{let a=document.activeElement;while(a&&a.tagName==='IFRAME'){try{a=a.contentDocument.activeElement}catch{return true}}return !!a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName))})()";
 
-const MICROPHONE: &str = "(globalThis.__mcpFakeMicState ? globalThis.__mcpFakeMicState() : null)";
 
 const SUMMARY: &str = "(()=>{const ids=[...document.querySelectorAll('[data-testid]')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0}).map(e=>e.getAttribute('data-testid'));return {url:location.href,title:document.title,testids:[...new Set(ids)].slice(0,60),text:((document.body&&document.body.innerText)||'').slice(0,400)}})()";
 
@@ -421,12 +420,6 @@ if(unknown||t0-w.at<={look_ms}+20)wake();else w.wake=wake;timer=setTimeout(()=>d
         Ok(json!({ "visible": self.client.eval(true, FOCUSED_EDITABLE)? == Value::Bool(true), "bounds": null }))
     }
 
-    fn microphone(&self) -> Result<Value, String> {
-        let m = self.client.eval(true, MICROPHONE)?;
-        let last = |k: &str| m[k].as_array().and_then(|a| if k == "queued" { a.first() } else { a.last() }).cloned();
-        let consumed = m["consumed"].as_array().is_some_and(|a| !a.is_empty());
-        Ok(json!({ "input": last("queued").or_else(|| last("consumed")), "consumed": consumed }))
-    }
 }
 
 impl Device for BrowserDevice {
@@ -492,9 +485,8 @@ impl Device for BrowserDevice {
         Ok(json!({ "strokes": r["strokes"], "points": r["samples"] }))
     }
 
-    fn set_microphone_input(&self, path: &str) -> Result<Value, String> {
-        let r = self.client.call("audioInject", json!({ "path": absolute(path), "replace": true }))?;
-        Ok(json!({ "path": path, "bytes": r["bytes"] }))
+    fn set_microphone_input(&self, _: &str) -> Result<Value, String> {
+        Err("Use wf fixtures upload microphone with an enabled device lab build".into())
     }
 
     fn run_shell(&self, _cmd: &str) -> Result<(String, i32), String> {
@@ -579,7 +571,7 @@ impl Device for BrowserDevice {
             let v = match part {
                 Part::Screen => self.screen()?,
                 Part::Keyboard => self.keyboard()?,
-                Part::Microphone => self.microphone()?,
+                Part::Microphone => Value::Null,
             };
             out.insert(part.name().into(), v);
         }

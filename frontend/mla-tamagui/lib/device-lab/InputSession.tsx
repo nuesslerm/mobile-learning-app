@@ -6,6 +6,7 @@ import { PlacedText } from '@lib/skin/ui';
 import { getLinkingURL } from 'expo-linking';
 import { useState, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { VideoCheck } from './VideoCheck';
 import { connectInputs } from './inputs';
 
 async function unavailable(): Promise<never> {
@@ -48,6 +49,7 @@ export function InputSession({ children }: { children: ReactNode }) {
       <View style={{ flex: 1 }} pointerEvents={hidden ? 'none' : 'auto'} accessibilityElementsHidden={!!hidden}>
         {children}
       </View>
+      {!hidden && session?.inputs && <VideoCheck inputs={session.inputs} />}
       {hidden && (
         <View testID={session ? 'DeviceLabFailed' : 'DeviceLabConnecting'}
           style={[StyleSheet.absoluteFill, { backgroundColor: '#152435', justifyContent: 'center', padding: 32 }]}>

@@ -1,5 +1,6 @@
 import { ContextBoundary, type DeviceInputs } from '@lib/app-platform';
 import { tracedPort } from '@lib/tracing';
+import { terminalInputs } from '../data/t3/terminalInputs';
 import { createWorkspaceTabsApi } from '../data/t3/workspaceTabs';
 import { ChatTextGate } from './ChatTextGate';
 import { imageActionsFor } from '../data/imageActions';
@@ -51,6 +52,7 @@ export function createDefaultPorts(
     copyMessage: overrides.copyMessage ?? copyMessage,
     pairingCamera: overrides.pairingCamera ?? pairingCamera,
     pastePairingLink: overrides.pastePairingLink,
+    terminalInputs: overrides.terminalInputs,
     workspaceTabs: traceOptional(overrides.workspaceTabs ?? (overrides.t3Mobile ? undefined : createWorkspaceTabsApi()), 'workspace_tabs'),
     t3Mobile: tracedPort(overrides.t3Mobile ?? createT3MobileApi(), 't3_mobile'),
     mobile: traceOptional(
@@ -85,20 +87,19 @@ function AppearanceGate({ children }: { children: ReactNode }) {
 export function CodingAgentContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(CODING_AGENT_OVERRIDES);
   const { inputs } = useDependencyOverrides<{ inputs: DeviceInputs }>('deviceInputs');
+  const media = useMemo(() => inputs && terminalInputs(inputs), [inputs]);
   const { ports, queryClient } = useMemo(() => ({
-    ports: createDefaultPorts(inputs ? {
+    ports: createDefaultPorts(media ? {
       pairingCamera: {
         get: async () => ({ granted: false, canAskAgain: false }),
         request: async () => ({ granted: false, canAskAgain: false }),
       },
-      pastePairingLink: async () => {
-        const item = await inputs.paste();
-        return 'text' in item ? item.text : '';
-      },
+      terminalInputs: media,
+      pastePairingLink: media.paste,
       ...overrides,
     } : overrides),
     queryClient: createCodingAgentQueryClient(),
-  }), [overrides, inputs]);
+  }), [overrides, media]);
   return (
     <ContextBoundary name="coding-agent">
       <CodingAgentPortsProvider value={ports}>

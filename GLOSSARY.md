@@ -16,17 +16,75 @@ The catalogue that presents each **design system** component on its own, in ever
 
 One named appearance of a **showcase** item (for example default, pressed, disabled). Each item declares a finite list of them.
 
-**Figma library**
+**Design library**
 
-The Figma components generated from the **showcase**: one component per item, with a variant per **skin** and **showcase state**. Code is its source; nobody edits it by hand.
+The components drawn from the **showcase** in a design tool: one component per item, with a variant per **skin** and **showcase state**. Code is its source; nobody edits it by hand.
+_Avoid_: Figma library
+
+**Library file**
+
+The published design file that holds the **design library** and nothing else. Other design files use its components instead of copies.
+
+**Skin page**
+
+A page of the **library file** that shows every component in one **skin**.
+
+**Compare page**
+
+A page of the **library file** that shows every component in all **skins** side by side.
 
 **Exploration area**
 
-The part of the Figma file where screens are composed from **Figma library** components and token-bound layout frames, rather than generated from code.
+A design file's pages where screens are composed from **design library** components and token-bound layout frames, rather than generated from code.
 
 **Web render**
 
-The app's web export showing one **showcase** item in one **showcase state**, alone on a bare page at its natural size. It is the reference a **Figma library** component is compared with.
+The app's web export showing one **showcase** item in one **showcase state**, alone on a bare page at its natural size. It is the reference a **design library** component is compared with.
+
+### Screens
+
+**Screen state**
+
+One named way a route can look: its base view, or a view the code picks on a condition such as loading, empty or failed.
+_Avoid_: Screen fingerprint, page state
+
+**Chart**
+
+The map of routes, **screen states** and the actions between them, read from the app's source without opening a device.
+_Avoid_: Interaction map
+
+**Screen list**
+
+The ranked **screen states** the **chart** selects for capture, each with the path that reaches it.
+
+**Scenario**
+
+A named set of prepared data a feature can start with, so that a chosen **screen state** can be opened on purpose.
+
+**App screens file**
+
+The generated design file that shows each **screen state** of the **screen list** in every **skin**, as the phone shows it and as the browser shows it.
+
+### Model selection
+
+**Subscription**
+
+A paid plan that gives access to a set of models, either at a flat rate or by use.
+_Avoid_: Pool, provider
+
+**Job type**
+
+The kind of work a model is asked to do, such as writing a unit, judging a text or judging an image.
+_Avoid_: Shape
+
+**Entry test**
+
+The fixed tasks a model must pass before it is given work of one **job type**.
+
+**Model table**
+
+Every model our **subscriptions** offer, with what it can take in, what it costs and the **job types** whose **entry test** it passed.
+_Avoid_: Model ladder
 
 ### Problems and conversations
 

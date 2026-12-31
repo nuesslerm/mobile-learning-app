@@ -74,29 +74,24 @@ fn an_attached_session_proxies_stubs_and_forwards_network_and_feeds_fake_media()
     assert_eq!(by_url, Ok(json!({ "navigated": format!("{origin}/hello") })));
     assert!(server.requests().len() > heard_after_path && a.eval("document.body.innerText").contains("metro"));
 
-    // When a clip goes to a page with the fake microphone, and a picture to one with the fake camera
-    let wav = a.repo.join("clip.wav");
-    std::fs::write(&wav, "RIFFfake").unwrap();
+    // When a picture goes to the camera and a client attempts the retired microphone operation
     let png = a.repo.join("pic.png");
     std::fs::write(&png, "png").unwrap();
-    let (wav, png) = (wav.display().to_string(), png.display().to_string());
+    let png = png.display().to_string();
     a.go("data:text/html,<p>x</p>").unwrap();
-    a.eval("globalThis.__mcpFakeMicPush = (c) => { window.pushed = [c.label, c.mimeType, c.base64]; return 1 }");
     a.eval("globalThis.__mcpFakeCameraSet = async (s) => ({ width: 640, height: 480 })");
-    let audio = a.rpc("audioInject", json!({ "path": wav }));
+    let audio = a.call("audioInject", json!({ "path": "clip.wav" }));
     let camera = a.rpc("cameraInject", json!({ "path": png }));
-    // Then the clip is queued in the frame that has the fake microphone, and the camera reports the picture's size
-    use base64::Engine;
-    assert_eq!(audio, json!({ "label": wav, "mimeType": "audio/wav", "bytes": 8, "frames": 1 }));
-    assert_eq!(parse(&a.eval("window.pushed")), json!([wav, "audio/wav", base64::engine::general_purpose::STANDARD.encode("RIFFfake")]));
+    // Then only the camera accepts the input
+    assert!(audio.is_err(), "{audio:?}");
     assert_eq!(camera, json!({ "path": png, "width": 640, "height": 480, "frames": 1 }));
 
-    // When a clip of an unknown type or a missing one is injected
+    // When an image of an unknown type or a missing one is injected
     let odd = a.repo.join("clip.xyz");
     std::fs::write(&odd, "x").unwrap();
-    let unknown = a.call("audioInject", json!({ "path": odd.display().to_string() }));
-    let missing = a.call("audioInject", json!({ "path": "/nope.wav" }));
+    let unknown = a.call("cameraInject", json!({ "path": odd.display().to_string() }));
+    let missing = a.call("cameraInject", json!({ "path": "/nope.png" }));
     // Then each fails with its own message
-    assert!(unknown.as_ref().unwrap_err().contains("cannot guess a media type for \".xyz\""), "{unknown:?}");
-    assert!(missing.as_ref().unwrap_err().contains("audio-inject file not found: /nope.wav"), "{missing:?}");
+    assert!(unknown.as_ref().unwrap_err().contains("cannot show \".xyz\""), "{unknown:?}");
+    assert!(missing.as_ref().unwrap_err().contains("camera-inject file not found: /nope.png"), "{missing:?}");
 }

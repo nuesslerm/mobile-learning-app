@@ -1,3 +1,4 @@
+import { useCodingAgentPorts } from '../../state/ports';
 import { type WorkspaceTabInputHandle } from '@lib/skin';
 import { Button } from '@lib/skin/ui';
 import {
@@ -47,6 +48,7 @@ type Props = {
   tab: WorkspaceTab;
 };
 export function TerminalTab({ api, pair, layout, tab }: Props) {
+  const { terminalInputs } = useCodingAgentPorts();
   const dimensions = useRef(initialSize);
   const viewport = useRef({ width: 440, height: 0 });
   const [size, setSize] = useState(initialSize);
@@ -162,14 +164,15 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
             terminal
             label="Paste"
             onPress={() =>
-              void import('expo-clipboard')
-                .then((m) => m.getStringAsync())
+              void (terminalInputs ? terminalInputs.paste() : import('expo-clipboard').then((m) => m.getStringAsync()))
                 .then((value) => {
+                  setMediaError('');
                   if (value) stream.current()?.write(value);
                 })
-                .catch((e) =>
-                  Logger.withError(e).warn('coding_agent.terminal_paste_failed')
-                )
+                .catch((e) => {
+                  Logger.withError(e).warn('coding_agent.terminal_paste_failed');
+                  setMediaError(e instanceof Error ? e.message : 'Could not paste clipboard text.');
+                })
             }
           />
           {Object.entries({
@@ -272,6 +275,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
             </View>
           </Pressable>
           <TerminalMedia
+            inputs={terminalInputs}
             pair={pair}
             checkout={layout.checkout}
             api={api}

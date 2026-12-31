@@ -1,6 +1,6 @@
 # Generate the Figma library from code
 
-Designing is easier in Figma than in code, so making Figma the source of the **design system** was the tempting choice. Code stays the only source instead: the **Figma library** is generated from the **showcase**, one component per item with a variant per **skin** and **showcase state**, and nobody edits it by hand. Four skins fulfil one contract in code already, and a hand-kept Figma copy of all four would drift with every commit.
+Designing is easier in Figma than in code, so making Figma the source of the **design system** was the tempting choice. Code stays the only source instead: the **design library** is generated from the **showcase**, one component per item with a variant per **skin** and **showcase state**, and nobody edits it by hand. Four skins fulfil one contract in code already, and a hand-kept Figma copy of all four would drift with every commit.
 
 Ideation still happens in Figma, in the **exploration area**, which uses only library components and token-bound layout frames. An approved exploration becomes an issue that links its frame. The code changes, then the library is regenerated. Nothing flows from Figma to code automatically.
 

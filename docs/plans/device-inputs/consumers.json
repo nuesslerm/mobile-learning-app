@@ -1,0 +1,613 @@
+{
+  "before": {
+    "harness": [
+      {
+        "run": "run-88bba2fcd60c7b99",
+        "verdict": "error",
+        "started": "2026-12-31T00:54:21.785Z",
+        "duration": 0.0,
+        "files": 3,
+        "dashboard": true,
+        "stage": "d4Video"
+      },
+      {
+        "run": "run-2e721e46d6611c86",
+        "verdict": "pass",
+        "started": "2026-12-31T00:54:33.745Z",
+        "duration": 3.9,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4VideoA"
+      },
+      {
+        "run": "run-0c2bf8c2fffa9cb1",
+        "verdict": "fail",
+        "started": "2026-12-31T00:54:45.451Z",
+        "duration": 16.3,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Voice"
+      },
+      {
+        "run": "run-2d0a927fe3ca3438",
+        "verdict": "pass",
+        "started": "2026-12-31T00:55:54.204Z",
+        "duration": 16.9,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Voice2"
+      },
+      {
+        "run": "run-509b95285dc035a9",
+        "verdict": "pass",
+        "started": "2026-12-31T00:56:27.742Z",
+        "duration": 2.5,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Chat"
+      },
+      {
+        "run": "run-613b431d3eb1f216",
+        "verdict": "fail",
+        "started": "2026-12-31T00:56:56.027Z",
+        "duration": 29.2,
+        "files": 8,
+        "dashboard": true,
+        "stage": "d4Open"
+      },
+      {
+        "run": "run-0ffc35f13f5fc841",
+        "verdict": "error",
+        "started": "2026-12-31T00:57:20.311Z",
+        "duration": 0.6,
+        "files": 3,
+        "dashboard": true,
+        "stage": "d4Connect"
+      },
+      {
+        "run": "run-7b57426b8aa47cc9",
+        "verdict": "pass",
+        "started": "2026-12-31T00:57:29.565Z",
+        "duration": 3.0,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Connect2"
+      },
+      {
+        "run": "run-d43bd2775853893d",
+        "verdict": "pass",
+        "started": "2026-12-31T00:57:43.529Z",
+        "duration": 2.9,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Open2"
+      },
+      {
+        "run": "run-425935b97cf7f3c6",
+        "verdict": "pass",
+        "started": "2026-12-31T00:57:53.725Z",
+        "duration": 1.4,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Tabs"
+      },
+      {
+        "run": "run-9d9185652461a7dc",
+        "verdict": "pass",
+        "started": "2026-12-31T00:58:05.722Z",
+        "duration": 1.4,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Term"
+      },
+      {
+        "run": "run-519423ccdde1d372",
+        "verdict": "pass",
+        "started": "2026-12-31T00:58:30.958Z",
+        "duration": 6.3,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Files"
+      },
+      {
+        "run": "run-d996a70cd5b9547c",
+        "verdict": "pass",
+        "started": "2026-12-31T00:58:49.408Z",
+        "duration": 2.0,
+        "files": 5,
+        "dashboard": true,
+        "stage": "d4Paste"
+      }
+    ],
+    "history": [
+      {
+        "id": "42af55f3135f4eb487276a4235413535",
+        "source": "video",
+        "hashes": [
+          "7316fd9bc1c9ea6e29c5e08768494f0537af49fdd43a709e08e48a552cc8f656"
+        ],
+        "queuedAt": 1798678473885,
+        "consumedAt": 1798678474584,
+        "outcome": "finished",
+        "endedAt": 1798678474590,
+        "error": null
+      },
+      {
+        "id": "ffd7905bc2ea4e29a34d0ebad0b9f034",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798678558889,
+        "consumedAt": 1798678559221,
+        "outcome": "finished",
+        "endedAt": 1798678561655,
+        "error": null
+      },
+      {
+        "id": "a0f0e0a964bd430a83ce1f379fd674ab",
+        "source": "photos",
+        "hashes": [
+          "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c"
+        ],
+        "queuedAt": 1798678711085,
+        "consumedAt": 1798678711366,
+        "outcome": "finished",
+        "endedAt": 1798678711375,
+        "error": null
+      },
+      {
+        "id": "b661697892f2408b95d89c8018a00a32",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798678712105,
+        "consumedAt": 1798678712373,
+        "outcome": "finished",
+        "endedAt": 1798678714809,
+        "error": null
+      },
+      {
+        "id": "be5a6c66cd954bf38b9e4f725671a63c",
+        "source": "clipboard",
+        "hashes": [
+          "7e3e45029eba4f4d5beafb9bdc2319b190e7f07c7dfa1357ab171063948046f4"
+        ],
+        "queuedAt": 1798678730268,
+        "consumedAt": 1798678730531,
+        "outcome": "finished",
+        "endedAt": 1798678730535,
+        "error": null
+      }
+    ],
+    "pending": 0,
+    "voice": {
+      "agent": false,
+      "turns": [
+        {
+          "n": 1,
+          "heard": "Declare an empty dictionary called \"visited.\"",
+          "warnings": 0,
+          "buffer": "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        visited = {}",
+          "say": "declare an empty dictionary called visited",
+          "outcome": "applied"
+        }
+      ],
+      "problem": "two-sum",
+      "chunk": 1
+    }
+  },
+  "after": {
+    "harness": [
+      {
+        "run": "run-14f9002df1e4971a",
+        "verdict": "pass",
+        "started": "2026-12-31T01:01:37.855Z",
+        "duration": 3.7,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v5Video"
+      },
+      {
+        "run": "run-5d8363bf58120563",
+        "verdict": "pass",
+        "started": "2026-12-31T01:01:50.879Z",
+        "duration": 12.6,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v5Voice"
+      },
+      {
+        "run": "run-ad41b8d4e7817ecd",
+        "verdict": "pass",
+        "started": "2026-12-31T01:02:13.697Z",
+        "duration": 2.9,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v5Reader"
+      },
+      {
+        "run": "run-952ffcf8f21d90f6",
+        "verdict": "pass",
+        "started": "2026-12-31T01:02:28.632Z",
+        "duration": 5.4,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v5Chat"
+      },
+      {
+        "run": "run-d89abbe77e218d32",
+        "verdict": "pass",
+        "started": "2026-12-31T01:02:41.174Z",
+        "duration": 7.9,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v5Files"
+      }
+    ],
+    "history": [
+      {
+        "id": "9cb41e9ea0a6415c8c4e857b2511498c",
+        "source": "video",
+        "hashes": [
+          "7316fd9bc1c9ea6e29c5e08768494f0537af49fdd43a709e08e48a552cc8f656"
+        ],
+        "queuedAt": 1798678897940,
+        "consumedAt": 1798678898551,
+        "outcome": "finished",
+        "endedAt": 1798678898557,
+        "error": null
+      },
+      {
+        "id": "892e2f97d98549a78ce6bc885f838570",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798678915655,
+        "consumedAt": 1798678915952,
+        "outcome": "finished",
+        "endedAt": 1798678918570,
+        "error": null
+      },
+      {
+        "id": "a05e3b89d32c4176a119ffdd9c47a42d",
+        "source": "photos",
+        "hashes": [
+          "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c"
+        ],
+        "queuedAt": 1798678961262,
+        "consumedAt": 1798678961517,
+        "outcome": "finished",
+        "endedAt": 1798678961526,
+        "error": null
+      },
+      {
+        "id": "e769972fd57e4b9d8c3f2b78863ac768",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798678962313,
+        "consumedAt": 1798678962606,
+        "outcome": "finished",
+        "endedAt": 1798678965042,
+        "error": null
+      },
+      {
+        "id": "8dd064abe6bf4ea89e8fb3f97c493da5",
+        "source": "clipboard",
+        "hashes": [
+          "7e3e45029eba4f4d5beafb9bdc2319b190e7f07c7dfa1357ab171063948046f4"
+        ],
+        "queuedAt": 1798678967859,
+        "consumedAt": 1798678968116,
+        "outcome": "finished",
+        "endedAt": 1798678968123,
+        "error": null
+      }
+    ],
+    "pending": 0,
+    "voice": {
+      "problem": "two-sum",
+      "agent": false,
+      "turns": [
+        {
+          "heard": "Declare an empty dictionary called \"visited.\"",
+          "warnings": 0,
+          "n": 1,
+          "outcome": "applied",
+          "buffer": "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        visited = {}",
+          "say": "declare an empty dictionary called visited"
+        }
+      ],
+      "chunk": 1
+    }
+  },
+  "integrated": {
+    "harness": [
+      {
+        "run": "run-98bf7e7f37ba0dc3",
+        "verdict": "pass",
+        "started": "2026-12-31T01:13:48.547Z",
+        "duration": 5.4,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v6Video"
+      },
+      {
+        "run": "run-3144a9246d72c75e",
+        "verdict": "pass",
+        "started": "2026-12-31T01:13:53.991Z",
+        "duration": 15.4,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v6Voice"
+      },
+      {
+        "run": "run-0aaece12f97fbde2",
+        "verdict": "pass",
+        "started": "2026-12-31T01:14:09.592Z",
+        "duration": 3.2,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v6Reader"
+      },
+      {
+        "run": "run-84a4e19a4111db58",
+        "verdict": "pass",
+        "started": "2026-12-31T01:14:13.176Z",
+        "duration": 5.5,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v6Chat"
+      },
+      {
+        "run": "run-b7bbb2cfc3931ee0",
+        "verdict": "pass",
+        "started": "2026-12-31T01:14:18.815Z",
+        "duration": 8.3,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v6Files"
+      }
+    ],
+    "history": [
+      {
+        "id": "75eb71beef7e49e299556f84baf9d8ea",
+        "source": "video",
+        "hashes": [
+          "7316fd9bc1c9ea6e29c5e08768494f0537af49fdd43a709e08e48a552cc8f656"
+        ],
+        "queuedAt": 1798679628719,
+        "consumedAt": 1798679629293,
+        "outcome": "finished",
+        "endedAt": 1798679629298,
+        "error": null
+      },
+      {
+        "id": "dcd65bde269b4002ad224279c462644c",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798679638712,
+        "consumedAt": 1798679639052,
+        "outcome": "finished",
+        "endedAt": 1798679641671,
+        "error": null
+      },
+      {
+        "id": "2234bc3bae5549dcb83c1ca25666dae5",
+        "source": "photos",
+        "hashes": [
+          "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c"
+        ],
+        "queuedAt": 1798679658939,
+        "consumedAt": 1798679659202,
+        "outcome": "finished",
+        "endedAt": 1798679659207,
+        "error": null
+      },
+      {
+        "id": "affdc5006f9e4747af87ca941dc11fe4",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798679659960,
+        "consumedAt": 1798679660235,
+        "outcome": "finished",
+        "endedAt": 1798679662664,
+        "error": null
+      },
+      {
+        "id": "73c68a3ddccd42b3b0b750dbad3e5eb6",
+        "source": "clipboard",
+        "hashes": [
+          "7e3e45029eba4f4d5beafb9bdc2319b190e7f07c7dfa1357ab171063948046f4"
+        ],
+        "queuedAt": 1798679665723,
+        "consumedAt": 1798679666041,
+        "outcome": "finished",
+        "endedAt": 1798679666050,
+        "error": null
+      }
+    ],
+    "pending": 0,
+    "voice": {
+      "turns": [
+        {
+          "say": "declare an empty dictionary called visited",
+          "n": 1,
+          "outcome": "applied",
+          "heard": "Declare an empty dictionary called \"visited.\"",
+          "buffer": "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        visited = {}",
+          "warnings": 0
+        }
+      ],
+      "agent": false,
+      "chunk": 1,
+      "problem": "two-sum"
+    }
+  },
+  "final": {
+    "harness": [
+      {
+        "run": "run-7c5cd12505d8bc42",
+        "verdict": "pass",
+        "started": "2026-12-31T01:14:49.782Z",
+        "duration": 3.6,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v7Video"
+      },
+      {
+        "run": "run-3040aa82343d8ee6",
+        "verdict": "pass",
+        "started": "2026-12-31T01:14:53.473Z",
+        "duration": 15.2,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v7Voice"
+      },
+      {
+        "run": "run-4799c9e17bf78124",
+        "verdict": "pass",
+        "started": "2026-12-31T01:15:09.035Z",
+        "duration": 3.0,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v7Reader"
+      },
+      {
+        "run": "run-4eeb8850eb585638",
+        "verdict": "pass",
+        "started": "2026-12-31T01:15:12.450Z",
+        "duration": 6.5,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v7Chat"
+      },
+      {
+        "run": "run-4a94bb86f0d444a2",
+        "verdict": "pass",
+        "started": "2026-12-31T01:15:19.047Z",
+        "duration": 11.0,
+        "files": 5,
+        "dashboard": true,
+        "stage": "v7Files"
+      }
+    ],
+    "history": [
+      {
+        "id": "5c345e436ed54ac0835d3b3c9a3118e8",
+        "source": "video",
+        "hashes": [
+          "7316fd9bc1c9ea6e29c5e08768494f0537af49fdd43a709e08e48a552cc8f656"
+        ],
+        "queuedAt": 1798679689887,
+        "consumedAt": 1798679690406,
+        "outcome": "finished",
+        "endedAt": 1798679690413,
+        "error": null
+      },
+      {
+        "id": "2bd5007ec14f419996a4d17a483b767f",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798679699033,
+        "consumedAt": 1798679699377,
+        "outcome": "finished",
+        "endedAt": 1798679702062,
+        "error": null
+      },
+      {
+        "id": "a9f2c3e1ed5244b08db5c3a292a80211",
+        "source": "photos",
+        "hashes": [
+          "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c"
+        ],
+        "queuedAt": 1798679719152,
+        "consumedAt": 1798679719439,
+        "outcome": "finished",
+        "endedAt": 1798679719448,
+        "error": null
+      },
+      {
+        "id": "675c41e26cf349a39cdf3837249e88ce",
+        "source": "microphone",
+        "hashes": [
+          "d30d42e47de5304434f80851d4f4d4d80c2e1ba091629af3ba27cab084355912"
+        ],
+        "queuedAt": 1798679720427,
+        "consumedAt": 1798679720834,
+        "outcome": "finished",
+        "endedAt": 1798679723265,
+        "error": null
+      },
+      {
+        "id": "a7fc357486d34397a3e3ef3cca7cbb45",
+        "source": "clipboard",
+        "hashes": [
+          "7e3e45029eba4f4d5beafb9bdc2319b190e7f07c7dfa1357ab171063948046f4"
+        ],
+        "queuedAt": 1798679728599,
+        "consumedAt": 1798679728885,
+        "outcome": "finished",
+        "endedAt": 1798679728892,
+        "error": null
+      }
+    ],
+    "pending": 0,
+    "voice": {
+      "turns": [
+        {
+          "n": 1,
+          "warnings": 0,
+          "buffer": "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        visited = {}",
+          "heard": "Declare an empty dictionary called \"visited.\"",
+          "outcome": "applied",
+          "say": "declare an empty dictionary called visited"
+        }
+      ],
+      "agent": false,
+      "chunk": 1,
+      "problem": "two-sum"
+    }
+  },
+  "terminalJPEG": [
+    "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c",
+    "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c",
+    "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c",
+    "beefc0cd74c150414098d253fcee69f2a8ca7f32fdc8186461c8a0f7890abf7c"
+  ],
+  "web": {
+    "production": {
+      "bytes": 13170406,
+      "__device_inputs_v1__": 0,
+      "device_lab.inputs_paired": 0,
+      "Device input pairing failed": 0,
+      "Check camera video": 0,
+      "wfInput": 0,
+      "Missing device input for ": 0
+    },
+    "lab": {
+      "bytes": 15072408,
+      "__device_inputs_v1__": 1,
+      "device_lab.inputs_paired": 1,
+      "Device input pairing failed": 1,
+      "Check camera video": 1,
+      "wfInput": 4,
+      "Missing device input for ": 1
+    }
+  },
+  "sha256": {
+    "consumers.lua": "6d0b861e9d0f06ab729a0aee4b4e2bb6bc3ba5ae6622d2e87700289d6722a6f0",
+    "voice-edit.lua": "149f646f2f270a8199864260fbfb00d0bdffbf05c2e3e811822324930b3c23fe",
+    "consumers.mp4": "9dc8ee32c19a4fd6971a3125e7064c9ab50426edbca0a8f1f95c70bb4c849da3"
+  }
+}

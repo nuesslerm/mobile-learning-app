@@ -20,10 +20,9 @@ taps (I13), the input log and `wf browser check-taps`.
 
 ## Rules: the human input model
 
-- **Act only through input.** Taps go through `wf browser tap-on`. Speech goes through `wf browser set-microphone-input`:
-  a spoken clip set as the microphone's next recording, which starts playing when the app starts recording.
-  `wf browser get-element` and `wf browser hierarchy` read the page; nothing clicks, focuses, sets a value or
-  dispatches an event.
+- **Use normal controls.** Use `wf browser` for taps and observations. Supply speech through
+  [the fixture service](../reference/wf-cli.md). In a paired lab build the recorder consumes the
+  queued clip on Start. Keep transcript review, planning and edit application live.
 - **Touch taps with dots.** Every tap is a touch tap that draws its dot.
 - **Look before each decision.** Take a screenshot (`wf browser take-screenshot .agents/tmp/device-lab-g1/<step>.png`)
   or read `wf browser hierarchy` before choosing the next step, as a person reads the screen.
@@ -31,49 +30,50 @@ taps (I13), the input log and `wf browser check-taps`.
 
 ## Setup
 
+Start a [working RCA chain](../solutions/architecture/rca-chain.md) with transcription and a
+model executor. Use an ask root within the executor's checkout. Set `EXPO_PUBLIC_AGENT_BASE_URL`
+to this service. A full exercise also needs a working LeetCode backend for Run Local and Submit.
+Keep credentials and the resulting export private.
+
+In a separate terminal, set `WF_FIXTURES_DIR` to a new private directory and run `wf fixtures serve`.
+Use the same directory in the test terminal. For a single live turn with a local server on port 8800, run
+
 ```bash
-wf browser tailnet-forward --host remote-chat-agent-prod --port 8787 --local-port 8787
-wf browser tailnet-forward --host leetcode-backend-prod --port 8789 --local-port 8789   # use the name `wf vm net device list` shows; it was leetcode-backend-prod-2 on 2026-10-05
-# While remote-chat-agent-prod is off the tailnet (docs/gaps/device-lab-live-agent-unreachable.md), run the
-# agent from this checkout instead, as production runs it: opencode serve with the vault's provider keys (the
-# setup in device-lab-tamil-writing.md), the faster-whisper sidecar production runs (tiny.en), and the agent
-# pointed at both. All three run in the background; the export's agent URL is http://127.0.0.1:8787 either way.
-#   python3 -m venv .agents/tmp/stt-venv && .agents/tmp/stt-venv/bin/pip install -r backend/remote-chat-agent/stt/requirements.txt
-#   STT_MODEL=tiny.en PORT=8790 .agents/tmp/stt-venv/bin/python backend/remote-chat-agent/stt/server.py
-#   (cd backend/remote-chat-agent && STT_URL=http://127.0.0.1:8790/transcribe OPENCODE_SERVER_URL=http://127.0.0.1:4096 \
-#     pnpm exec tsx --env-file=.env.defaults src/index.ts)
-# The lab export with live backends (S1). Run Local needs the credential, which is inlined
-# into dist/: never publish or commit dist/.
-EXPO_PUBLIC_DEVICE_LAB=1 EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN="$(wf secret get VM_GATEWAY_AUTH_SEED)" \
-  pnpm --filter mla-tamagui run export:web
-# Serve under the export's baseUrl (/mla-tamagui). Served at the root, a dynamic route such as
-# /tamil/uyir-1 renders "No lesson with id [lessonId]" (dry run, 2026-10-05).
-mkdir -p .agents/tmp/device-lab-serve && ln -sfn "$PWD/frontend/mla-tamagui/dist" .agents/tmp/device-lab-serve/mla-tamagui
+export WF_FIXTURES_SESSION=voice
+export EXPO_PUBLIC_DEVICE_LAB=1 EXPO_PUBLIC_DEVICE_INPUTS=1 EXPO_PUBLIC_LEETCODE_AI_EDIT=1
+wf test prepare --web --force
+mkdir -p .agents/tmp/device-lab-serve .agents/tmp/device-lab-g1
+ln -sfn "$PWD/frontend/mla-tamagui/dist" .agents/tmp/device-lab-serve/mla-tamagui
 setsid nohup node frontend/mla-tamagui/e2e/lib/staticServer.mts .agents/tmp/device-lab-serve 8800 \
   > .agents/tmp/device-lab-serve.log 2>&1 & echo $! > .agents/tmp/device-lab-serve.pid
-# The voice: piper, offline.
-python3 -m venv .agents/tmp/tts-venv && .agents/tmp/tts-venv/bin/pip install piper-tts
-.agents/tmp/tts-venv/bin/python -m piper.download_voices en_US-lessac-medium --data-dir .agents/tmp/voice-models
-mkdir -p .agents/tmp/device-lab-g1
+wf fixtures create
+wf browser test e2e/voice-edit.lua --env base=http://127.0.0.1:8800/mla-tamagui \
+  --env out="$PWD/.agents/tmp/device-lab-g1" --env problem=two-sum --env chunk=1 --env live=1 \
+  --test-output-dir .agents/tmp/device-lab-g1/bundle
+wf fixtures end
+wf test publish .agents/tmp/device-lab-g1/bundle
 ```
 
-As in the source runbook, put no proxy in front of the two backends: the device frame's live network reaches them.
+The Lua journey launches the editor with a single-use invitation and checks pairing before recording.
+For a manual run, open the editor with the [private launch parameters](../reference/wf-cli.md).
+Keep the invitation out of screenshots and logs. End the session after collecting its report.
+Stop the temporary server and use `wf fixtures shutdown` when done with all sessions.
+The default browser scenario without `live=1` uses deterministic backend replies and cannot prove transcription.
 
 ## One spoken turn
 
 Every row of the source runbook's problem tables is one turn. Every control is tapped by its id; a selector finds it in
 the app frame, beside the editor's own frame.
 
-1. **Say it.** Synthesise the row's `say` text and queue it:
-   `printf '%s' "<say>" | .agents/tmp/tts-venv/bin/piper -m .agents/tmp/voice-models/en_US-lessac-medium.onnx -f <wav>`,
-   then `wf browser set-microphone-input <wav>`.
-2. **Record.** `wf browser tap-on --id ProblemEditorVoiceStartButton`; wait until the recorder took the clip
-   (`wf browser extended-wait-until --condition "device:get_device_state('microphone').consumed" --timeout 5000`) and
-   the clip's length has played; `wf browser tap-on --id ProblemEditorVoiceToolbar-Send`.
+1. **Prepare speech.** Use the supplied WAV or generate a clip with
+   `clip=$(wf fixtures speech "<say>" | jq -r .path)`. Run
+   `id=$(wf fixtures upload microphone "$clip" | jq -r '.items[0].id')`.
+2. **Record.** Tap with `wf browser tap-on --id ProblemEditorVoiceStartButton`. Wait for
+   `wf fixtures wait "$id" consumed 15000` and `wf fixtures wait "$id" finished 45000`.
+   Then use `wf browser tap-on --id ProblemEditorVoiceToolbar-Send`. Stop on a failed wait.
 3. **Read the transcript** in `ProblemEditorVoiceReviewSheet-TranscriptInput` and take a screenshot. A mis-hearing
    that keeps the meaning ("paleontrome" for palindrome) is sent as it is; the planner reads intent. One that
-   changes it (a name, a number, an operator) is said again: queue the clip once more, slower
-   (`--length-scale 1.15`), and tap `ProblemEditorVoiceReviewSheet-ReRecord`, which starts a new recording.
+   changes it (a name, a number, an operator) is said again: queue a fresh clip and tap `ProblemEditorVoiceReviewSheet-ReRecord`, which starts a new recording.
 4. **Send** with `ProblemEditorVoiceReviewSheet-Send`. The edit applies on its own, or the alternative picker
    opens: read each row's label, summary and invalid reason, and tap the row that does what was said
    (`ProblemEditorAlternativePicker-Row-<n>`), or `ProblemEditorAlternativePicker-Close` when every row is
@@ -98,7 +98,7 @@ Each problem gets its own browser, so each has its own video.
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 1 | `wf browser start-device --device voice --screen-size iphone-15-pro`, `wf browser start-recording .agents/tmp/device-lab-g1/<problem>.mp4`, then `wf browser open-link http://127.0.0.1:8800/mla-tamagui/leetcode/valid-palindrome`; screenshot | The problem in the screen frame: status bar, home indicator, the Python stub, the keyboard up |
+| 1 | `wf browser start-device --device voice --screen-size iphone-15-pro`, `wf browser start-recording .agents/tmp/device-lab-g1/<problem>.mp4`, then open the paired editor as above; screenshot | The problem in the screen frame: status bar, home indicator, the Python stub, the keyboard up |
 | 2 | Put the keyboard away (turn step 5) | The mic and Run Local in view |
 | 3 | One turn for every row of problem 1 in `e2e/voice-edit.lua` | That turn's expected code; record the turn's transcript, outcome, timings and the Run Local count in the step notes |
 | 4 | `wf browser stop-recording`, then `wf browser stop-device --device voice` | Names the `.mp4`; its input log lies beside it in `.agents/tmp/device-lab-g1/` |

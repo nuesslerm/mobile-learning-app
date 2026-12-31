@@ -12,6 +12,8 @@ import { deviceLibraryCover } from '../data/library/deviceLibraryCover';
 import { deviceLibrary } from '../data/library/deviceLibrary';
 import { deviceCodeDrafts } from '../data/editor/deviceCodeDrafts';
 import { createWebViewEditorBridge } from '../data/editor/cm6/webViewEditorBridge';
+import type { DeviceInputs } from '@lib/app-platform';
+import { deviceAudio } from '../data/deviceAudio';
 import { ExpoAudioRecorderProvider, useExpoAudioRecordingPort } from '../data/ExpoAudioRecorderAdapter';
 import { createGatewayCodeRunner } from '../data/gatewayCodeRunner';
 import { createSelectingCodeRunner } from '../data/selectingCodeRunner';
@@ -86,9 +88,11 @@ function LeetCodePortsFromOverrides({ children }: { children: ReactNode }) {
 }
 
 export function LeetCodeLiveContainer({ children }: { children: ReactNode }) {
+  const { inputs } = useDependencyOverrides<{ inputs: DeviceInputs }>('deviceInputs');
+  const audio = useMemo(() => inputs && deviceAudio(inputs), [inputs]);
   return (
     <ContextBoundary name="leetcode">
-      <ExpoAudioRecorderProvider>
+      <ExpoAudioRecorderProvider audio={audio}>
         <LeetCodePortsFromOverrides>{children}</LeetCodePortsFromOverrides>
       </ExpoAudioRecorderProvider>
     </ContextBoundary>
