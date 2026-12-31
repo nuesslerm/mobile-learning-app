@@ -1,5 +1,5 @@
 use crate::domain::library::{presses, receipt};
-use crate::domain::problem::{Answer, Capture, Mode};
+use crate::domain::problem::{parts, Answer, Capture, Mode};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use super::schedule::Schedule;
@@ -144,12 +144,7 @@ impl Problems {
             library.selected = Some(entry.id.clone());
         }
         let mut work = vec![entry.clone()];
-        let extra = entry.sources.iter().any(|s| s.kind == "image")
-            || entry
-                .sources
-                .last()
-                .is_some_and(|s| s.text.to_lowercase().contains("optimiz"));
-        if extra {
+        if needs_alternatives(&entry, parent.as_ref()) {
             for level in entry.level + 1..=2 {
                 let prior = library.answers.iter().rev().find(|a| {
                     a.question == entry.question && a.level == level && a.status != "unavailable"
@@ -166,6 +161,9 @@ impl Problems {
                 work.push(variant);
             }
         }
+        if let (Some(pending), Some(previous)) = (&mut draft, &entry.previous) {
+            pending.confirm_parent(previous);
+        }
         let original_len = library.answers.len();
         library.answers.extend(work.iter().cloned());
         if let Err(e) = self.save(&library) {
@@ -180,4 +178,15 @@ impl Problems {
         }
         Ok(receipt(&entry))
     }
+}
+
+fn needs_alternatives(entry: &Answer, parent: Option<&Answer>) -> bool {
+    if parent.is_none() || entry.previous.is_some() {
+        let proposal = entry.sources.iter().any(|s| s.ax().is_some_and(|doc| doc.design_title()));
+        if proposal || parent.is_some_and(|p| parts::design(&p.text)) {
+            return false;
+        }
+    }
+    entry.sources.iter().any(|s| s.kind == "image")
+        || entry.sources.last().is_some_and(|s| s.text.to_lowercase().contains("optimiz"))
 }

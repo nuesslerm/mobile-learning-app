@@ -1434,8 +1434,22 @@ async fn given_a_large_window_when_solving_then_the_model_sees_a_preview_and_sou
 #[tokio::test(start_paused = true)]
 async fn given_a_slow_route_when_a_window_adds_evidence_then_solving_overlaps_without_publishing_early(
 ) {
+    slow_revision("complete", "## Answer\nEVIDENCE").await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_failed_answer_when_a_second_view_repeats_it_then_solving_uses_the_routing_time() {
+    slow_revision("failed", "## Answer\nREPEAT").await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_interrupted_answer_when_more_evidence_arrives_then_solving_uses_the_routing_time() {
+    slow_revision("interrupted", "## Answer\nEVIDENCE").await;
+}
+
+async fn slow_revision(status: &str, classification: &'static str) {
     let provider = Arc::new(Script {
-        route: Some("## Answer\nEVIDENCE"),
+        route: Some(classification),
         route_delay: 12,
         ..Default::default()
     });
@@ -1451,6 +1465,7 @@ async fn given_a_slow_route_when_a_window_adds_evidence_then_solving_overlaps_wi
         .await
         .unwrap();
     settle(&owner).await;
+    owner.lock().answers[0].status = status.into();
     let before = owner.snapshot();
     let mut wire = desktop("scroll", "screenshot", true, false);
     wire["parent"] = "root".into();
@@ -1525,7 +1540,7 @@ async fn given_a_slow_repeat_when_the_draft_is_pending_then_no_backup_or_chat_is
 async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_instructions() {
     let provider = Arc::new(Script::default());
     let (owner, _) = chat_engine(&provider);
-    let mut wire = desktop("root", "ax", false, true);
+    let mut wire = desktop("root", "hybrid", true, true);
     wire["sources"][0]["desktop"]["ax"]["blocks"][0]["text"] =
         "Design doc of recurring events".into();
     owner
@@ -1534,6 +1549,8 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
         .unwrap();
     settle(&owner).await;
     let tasks = provider.tasks.lock().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(owner.snapshot()["answers"].as_array().unwrap().len(), 1);
     assert!(tasks[0].prompt.contains("@dataclass"));
     assert!(!tasks[0].prompt.contains("time and space Big O"));
 }

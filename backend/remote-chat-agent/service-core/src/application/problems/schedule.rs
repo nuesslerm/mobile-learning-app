@@ -204,7 +204,7 @@ impl Problems {
         };
         if source.desktop.is_none()
             || source.image.is_none()
-            || prior.status != "complete"
+            || (prior.status != "complete" && !needs_retry(prior))
             || capture.steer
             || capture.trial != Trial::Combined
             || prior.sources.iter().any(|s| s.id == source.id)
@@ -235,6 +235,7 @@ impl Problems {
         schedule.prepare(self, &entry, &mut task, start);
         let (confirm, ready) = oneshot::channel();
         let summary = crate::domain::problem::heading(&prior.text, "Question")
+            .filter(|_| !needs_retry(prior))
             .filter(|text| {
                 text.split_once("\n\n")
                     .is_some_and(|(_, facts)| !facts.trim().is_empty())
@@ -263,7 +264,7 @@ impl Problems {
         });
         Some(RevisionDraft {
             parent: prior.id.clone(),
-            confirm,
+            confirm: Some(confirm),
             updates,
             worker,
         })
@@ -274,17 +275,24 @@ impl Problems {
 // Dropping the draft cancels its workers without writing to Reader or chat.
 pub(super) struct RevisionDraft {
     parent: String,
-    confirm: oneshot::Sender<()>,
+    confirm: Option<oneshot::Sender<()>>,
     updates: watch::Receiver<String>,
     worker: tokio::task::JoinSet<Result<(), String>>,
 }
 
 impl RevisionDraft {
+    pub(super) fn confirm_parent(&mut self, parent: &str) {
+        if self.parent == parent {
+            if let Some(ready) = self.confirm.take() {
+                let _ = ready.send(());
+            }
+        }
+    }
+
     pub(super) async fn publish(
         mut self,
         mut emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
-        let _ = self.confirm.send(());
         while self.updates.changed().await.is_ok() {
             emit(&self.updates.borrow_and_update())?;
         }

@@ -134,6 +134,7 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
                 }
                 Some("REPEAT") if previous.is_some() && needs_retry(&prior) => {
                     capture.mode = Mode::Revise;
+                    return owner.accept_capture(capture, start, draft);
                 }
                 Some("REPEAT") if previous.is_some() => {
                     let mut library = owner.lock();
