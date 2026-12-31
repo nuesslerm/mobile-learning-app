@@ -2,6 +2,8 @@
 
 [Issue 143](https://github.com/nuesslerm/mobile-learning-app/issues/143) · [Input manifest and scoring rubric](pilot.json) · [Preflight results](preflight/report.json)
 
+[Native Chrome and Firefox recordings, images and installed shortcut result](native/README.md)
+
 ## B1 source preparation
 
 Use the same six live pages in ordinary Chrome and Firefox. The first three use public third-party content. The other three use our own exercises in the real TypeScript Playground, including its editor, compiled output, toolbars and cookie banner. No local page counts toward this pilot.
@@ -23,7 +25,7 @@ Use a **1512 × 950 point outer window** on a small MacBook Pro layout, allowing
 
 Start a separate conversation for each browser and case. The second capture adds evidence to that question. Use the per-step facts and answer checks, then the case's final rubric and vectors. Keep third-party pages with personal or restricted content out of the published files. Reproduce them using the links and actions above. Save permitted exercise images and hashes separately from any recordings with harness annotations.
 
-The installed CMLA 0.1.0 build 1 executable matches the workspace build (SHA-256 `b400d5423c4a8f4993b92701ad8ba9cea1095fee17660b7d0a10cc280404a2fe`). Inspection found the existing ⌃⌥⌘S path captures the main display and runs OCR. AX was off and the destination unset, so the clipboard fallback applies. Run that baseline only with controlled material on the entire display. The installed shortcut, window images and Reader delivery still need separate evidence.
+The installed CMLA 0.1.0 build 1 executable matches the workspace build (SHA-256 `b400d5423c4a8f4993b92701ad8ba9cea1095fee17660b7d0a10cc280404a2fe`). Inspection found the existing ⌃⌥⌘S path captures the main display and runs OCR. AX was off and the destination unset, so the clipboard fallback applies. Run that baseline only with controlled material on the entire display. The [installed test](native/README.md) reached a Vision error before the clipboard fallback. Reader replay is a separate step.
 
 ## Source checks
 
