@@ -23,7 +23,7 @@ use rca_group_agent::host::CliLauncher;
 use rca_exec_channel::Registry;
 use rca_group_accounts::{AccountsGroup, GitAiGroup, HostAccounts, HostDirs, HostLogin, ModelApi, ProviderDirs, Sessions};
 use rca_group_agent::{AgentLifecycleGroup, AgentQueueGroup, AgentRequestsGroup, AgentThreadsGroup, Runner};
-use rca_service_core::application::agent_groups::{RunsGroup, RunsPort, ActivityGroup, EngineThreads, FilesEditGroup, FilesGroup, ServiceGroup, StateGroup, StateHub, STATE_EVENTS_KEPT, StateStore, StateWatchGroup, TerminalGroup, GitGroup, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup, ExecutorCredentials, WorkspaceGroup, WorktreesGroup, ScheduleClock, ScheduleGroup, ScheduleIds, ScheduleStore, ScheduleWatchGroup, Schedules, ThreadsTrigger, AttachmentClock, AttachmentIds, Attachments, AttachmentsGroup, BlobStore, CatalogGroup, CatalogSpeech, StagesAttachments, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, BrowserGroup, MemoryPanes, PaneStore, Notifications, NotificationsGroup, Panes, PanesGroup};
+use rca_service_core::application::agent_groups::{RunsGroup, RunsPort, ActivityGroup, EngineThreads, FilesEditGroup, FilesGroup, ServiceGroup, StateGroup, StateHub, STATE_EVENTS_KEPT, StateStore, StateWatchGroup, TerminalGroup, GitGroup, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup, ExecutorCredentials, WorkspaceGroup, WorktreesGroup, ScheduleClock, ScheduleGroup, ScheduleIds, ScheduleStore, ScheduleWatchGroup, Schedules, ThreadsTrigger, AttachmentClock, AttachmentIds, Attachments, AttachmentsGroup, BlobStore, CatalogGroup, CatalogSpeech, StagesAttachments, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, BrowserGroup, MemorySleep, SleepStore, MemoryPanes, PaneStore, Notifications, NotificationsGroup, Panes, PanesGroup};
 use std::sync::Arc;
 
 /// What the `accounts` and `git.ai` groups stand on: where the choice of the default provider is kept, and the model the service asks. The logins are the executor's.
@@ -122,6 +122,10 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Some(dir) => Arc::new(infrastructure::panes::PaneFile::at(std::path::Path::new(dir).join("agent-api").join("panes.json"))),
         None => Arc::new(MemoryPanes::default()),
     };
+    let sleeps: Arc<dyn SleepStore> = match &config.state_dir {
+        Some(dir) => Arc::new(infrastructure::sleeping::SleepFile::at(std::path::Path::new(dir).join("agent-api").join("sleeping-terminals.json"))),
+        None => Arc::new(MemorySleep::default()),
+    };
     let panes = Panes::new(Arc::new(SystemClock), pane_store, runner.engine().clone());
     {
         let (journal, marks, engine) = (notifications.clone(), panes.clone(), runner.engine().clone());
@@ -141,10 +145,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(FilesEditGroup::new(executors.clone())),
         Arc::new(WorkspaceGroup::new(executors.clone())),
         Arc::new(WorktreesGroup::new(executors.clone())),
-        Arc::new(match &config.state_dir {
-            Some(dir) => TerminalGroup::new(executors.clone(), Arc::new(SystemClock)).with_sleep_store(Arc::new(infrastructure::sleeping::SleepFile::at(std::path::Path::new(dir).join("agent-api").join("sleeping-terminals.json")))),
-            None => TerminalGroup::new(executors.clone(), Arc::new(SystemClock)),
-        }),
+        Arc::new(TerminalGroup::new(executors.clone(), Arc::new(SystemClock), sleeps)),
         Arc::new(GitGroup::new(executors.clone())),
         Arc::new(HostedPrGroup::new(executors.clone())),
         Arc::new(HostedIssueGroup::new(executors.clone())),
@@ -163,7 +164,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(CatalogGroup::new(executors.clone(), Arc::new(infrastructure::catalog::SystemClock), speech, config.opencode_models.as_deref())),
         Arc::new(RunsGroup::new(runs)),
         Arc::new(PreviewGroup::new(executors.clone())),
-        Arc::new(PreviewSessionGroup::new(previews.clone()).with_browser(browser.clone())),
+        Arc::new(PreviewSessionGroup::new(previews.clone(), Some(browser.clone()))),
         Arc::new(PreviewWatchGroup::new(previews)),
         browser,
         Arc::new(NotificationsGroup::new(notifications)),

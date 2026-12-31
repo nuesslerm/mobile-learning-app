@@ -12,9 +12,8 @@ use agent_api_agent::{code, message, FinishReason, MessageAttachment, Role, Stat
 use agent_api_proto::Event;
 use crate::application::gateway::{NoGateway, TurnGateway};
 use crate::application::host::CliLauncher;
-use rca_cli_driver::application::claude_sessions::ClaudeSessions;
-use rca_cli_driver::application::sessions::Sessions;
-use rca_cli_driver::application::ports::SessionDriver;
+use rca_cli_driver::infrastructure::claude_sessions::ClaudeSessions;
+use rca_cli_driver::infrastructure::sessions::Sessions;
 use rca_cli_driver::domain::{Driver, ToolServer, TurnRequest, Verdict};
 use rca_exec_channel::remote::ExecutorChannel;
 use rca_exec_channel::Executors;
@@ -154,7 +153,7 @@ impl Prepared {
                 return;
             }
             let linker = runner.launcher.linker(&task.channel);
-            match runner.sessions.turn(&workspace, linker.as_ref(), &request).await {
+            match runner.sessions.turn(&workspace, linker, request).await {
                 Ok(events) => {
                     if runner.in_flight().stopping(&task.thread) {
                         runner.sessions.interrupt(&task.thread);
@@ -232,7 +231,7 @@ impl Runner {
                 }
             }
         });
-        let sessions = Arc::new(Sessions { claude, ..Sessions::default() });
+        let sessions = Arc::new(Sessions::new(claude));
         let runner = Arc::new_cyclic(|me| Runner { engine, executors, sessions, mcp, launcher, mcp_tokens: Default::default(), gateway, in_flight: Arc::new(InFlight::default()), waiting: Waiting::default(), edit_holds: Default::default(), me: me.clone() });
         let me = Arc::downgrade(&runner);
         runner.engine.on_settled(Arc::new(move |thread| {

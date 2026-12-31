@@ -22,10 +22,15 @@ serde_json.workspace = true
 tokio.workspace = true
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-schedules = { version = "0.1", registry = "mla" }
+use-case.workspace = true
 rca-agent-core = { path = "../agent-core" }
 
 [dev-dependencies]
+rca-group-schedules = { path = ".", features = ["testing"] }
+futures-util.workspace = true
+use-case = { workspace = true, features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-lib"
 pure = true
+useCases = true

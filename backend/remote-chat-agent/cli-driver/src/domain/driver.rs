@@ -1,5 +1,5 @@
-//! The drivers and the request of one turn. Every driver runs as a live process or server the service talks to (`application::claude_sessions`,
-//! `application::codex_sessions`, `application::opencode_sessions`): there is no CLI invocation per turn.
+//! The drivers and the request of one turn. Every driver runs as a live process or server the service talks to (`infrastructure::claude_sessions`,
+//! `infrastructure::codex_sessions`, `infrastructure::opencode_sessions`): there is no CLI invocation per turn.
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Driver {

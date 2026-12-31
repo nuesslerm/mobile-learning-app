@@ -2068,8 +2068,10 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "futures-util",
+ "rca-cli-driver",
  "serde_json",
  "tokio",
+ "use-case",
  "uuid",
  "waits 0.3.4",
 ]
@@ -2119,9 +2121,11 @@ dependencies = [
  "rca-agent-core",
  "rca-cli-driver",
  "rca-exec-channel",
+ "rca-group-accounts",
  "serde",
  "serde_json",
  "tokio",
+ "use-case",
  "waits 0.3.4",
 ]
 
@@ -2264,9 +2268,11 @@ dependencies = [
  "exec-proto",
  "rca-agent-core",
  "rca-exec-channel",
+ "rca-group-preview",
  "serde",
  "serde_json",
  "tokio",
+ "use-case",
 ]
 
 [[package]]
@@ -2276,10 +2282,13 @@ dependencies = [
  "agent-api-proto",
  "agent-api-schedules",
  "async-trait",
+ "futures-util",
  "rca-agent-core",
+ "rca-group-schedules",
  "serde",
  "serde_json",
  "tokio",
+ "use-case",
  "waits 0.3.4",
 ]
 
@@ -2311,6 +2320,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "use-case",
  "waits 0.3.4",
 ]
 

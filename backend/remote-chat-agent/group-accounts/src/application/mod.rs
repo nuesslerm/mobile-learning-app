@@ -1,8 +1,9 @@
-pub mod accounts;
+pub mod failure;
 pub mod git_ai;
-pub mod host;
 pub mod ports;
-pub mod sessions;
+pub mod providers;
+pub mod sign_in;
+pub mod usage;
 
 #[cfg(test)]
 mod tests;

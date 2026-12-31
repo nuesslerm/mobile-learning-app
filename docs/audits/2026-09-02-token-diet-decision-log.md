@@ -6852,3 +6852,10 @@ One local invocation each of `wf test publish --no-record` on the same iPhone fl
 - A method that only relays to the executor shares one use case per group (`AskGit`, `AskProvider`, `AskFiles`, `UsePage`). The span of the executor call below it names the action.
 - A subscription is a use case that opens the stream and returns the job. Its span covers the opening, not the hours the stream may stay open.
 - Both rule sets still scan with no finding after the eight groups were added, and all 180 packages pass the layout check.
+
+### 2026-12-31: use cases for the larger groups and the CLI driver (#121, U3.4)
+
+- 54 use cases: terminal 13, preview 8, schedules 11, accounts and `git.ai` 14, `cli-driver` 8.
+- The live sessions of a CLI (`claude_sessions`, `codex_sessions`, `opencode_sessions`) each speak one tool's protocol behind the `SessionDriver` port, so they moved from `application` to `infrastructure`. What stays in `application` is the action on a turn and which CLI it reaches.
+- What only reads memory and is asked in loops (`alive`, `can_allow_edits`, `form_len`) stays a plain method of the front door and opens no span.
+- All tests of the five packages were kept. The service's flow suite fails the same 7 tests on a Mac before and after (paths under `/private`, `/proc`, no Chromium), so the hosted run decides.

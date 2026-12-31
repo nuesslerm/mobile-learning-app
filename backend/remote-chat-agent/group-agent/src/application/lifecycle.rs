@@ -12,6 +12,7 @@ use agent_api_agent::{queue, Status, TranscriptItem, TranscriptResult};
 use agent_api_proto::{GroupName, Response};
 use async_trait::async_trait;
 use rca_agent_core::{Call, Group, Served};
+use rca_cli_driver::application::roll_back_turns::RollBackTurns;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -165,9 +166,9 @@ impl AgentLifecycleGroup {
             let executors = self.runner.executors();
             let channel = executors.get(workspace).ok_or_else(|| Refusal::invalid("no executor for Codex rollback"))?;
             let place = executors.place(workspace);
-            let cwd = std::path::Path::new(place.prefix.as_deref().unwrap_or("."));
+            let cwd = place.prefix.as_deref().unwrap_or(".").into();
             let linker = self.runner.launcher().linker(&channel);
-            self.runner.sessions().codex.rollback(workspace, linker.as_ref(), cwd, &p.thread, &codex.session, turns.len() - kept - 1)
+            self.runner.sessions().roll_back(RollBackTurns { workspace: workspace.into(), linker, cwd, thread: p.thread.clone(), session: codex.session.clone(), count: turns.len() - kept - 1 })
                 .await.map_err(Refusal::invalid)?;
         }
         let mut restored = false;

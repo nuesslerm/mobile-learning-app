@@ -177,7 +177,7 @@ Use Markdown text, tables and fenced Mermaid diagrams for worked examples. Strea
 
 ## Capture experiment verification
 
-RCA's [running turn](../../../backend/remote-chat-agent/group-agent/src/application/runner.rs) accepts a steering prompt. [OpenCode](../../../backend/remote-chat-agent/cli-driver/src/application/opencode_sessions.rs) sends it to the live session. Verify when the result first incorporates the update. A successful send alone cannot establish that. For B, start independent work without waiting for a completed parent turn. Keep each result tied to its evidence so an older completion cannot replace a newer correction.
+RCA's [running turn](../../../backend/remote-chat-agent/group-agent/src/application/runner.rs) accepts a steering prompt. [OpenCode](../../../backend/remote-chat-agent/cli-driver/src/infrastructure/opencode_sessions.rs) sends it to the live session. Verify when the result first incorporates the update. A successful send alone cannot establish that. For B, start independent work without waiting for a completed parent turn. Keep each result tied to its evidence so an older completion cannot replace a newer correction.
 
 ### Paired replay
 
