@@ -171,7 +171,8 @@ fn calls(editor: &Value) -> Vec<&str> {
 
 #[test]
 fn given_a_library_file_with_more_unpublished_changes_than_the_dialog_holds_at_once_when_it_is_published_then_the_history_entry_names_the_commit_and_each_and_a_second_publish_presses_nothing() {
-    // Given a signed-in browser whose editor lists three components and a collection as unpublished, two rows at a time
+    // Given a signed-in browser whose editor lists three components and a collection as unpublished, two rows at a time, and
+    // redraws the button that opens the list as it is pressed
     let dir = tempfile::tempdir().unwrap();
     let opts = browser(dir.path(), json!([["Components", "CompactHeader", "Modified"], ["Components", "Card", "Added"], ["Components", "Chip", "Removed"], ["Variable collections", "Space", "Added"]]), false);
     let head = std::process::Command::new("git").args(["rev-parse", "--short=9", "HEAD"]).output().unwrap();
@@ -189,8 +190,10 @@ fn given_a_library_file_with_more_unpublished_changes_than_the_dialog_holds_at_o
     // And the browser ran under the asked profile, and was quit at the end
     assert_eq!((&looked["profile"], &looked["browser"], calls(&looked).last()), (&json!("figma-test"), &json!("quit"), Some(&"quit")), "{looked}");
 
-    // When the library is published
-    let ran = run_wf(&["design", "publish", "--file", "FILEKEY", "--profile", "figma-test"], &opts);
+    // When the library is published and recorded, on a machine whose ffmpeg keeps what it is given
+    let (video, ffmpeg) = (dir.path().join("publish.mp4"), dir.path().join("ffmpeg"));
+    create_sh_stub(&ffmpeg, "for last; do :; done; cat > \"$last\"");
+    let ran = run_wf(&["design", "publish", "--file", "FILEKEY", "--profile", "figma-test", "--record", video.to_str().unwrap()], &opts.clone().env("FFMPEG_PATH", ffmpeg.to_str().unwrap()));
 
     // Then the description names the commit and each change, and is the newest entry of the file's history
     let published = line(&ran);
@@ -200,6 +203,10 @@ fn given_a_library_file_with_more_unpublished_changes_than_the_dialog_holds_at_o
     assert_eq!((&published["result"]["description"], &published["result"]["history"]), (&json!(said), &json!(said)), "{published}");
     let after = editor(dir.path());
     assert_eq!((&after["url"], &after["history"], &after["browser"]), (&json!("https://www.figma.com/design/FILEKEY"), &json!([said, "an older publish"]), &json!("quit")), "{after}");
+
+    // And the recording holds the browser's pictures
+    assert_eq!(published["result"]["recording"], json!(video), "{published}");
+    assert!(std::fs::read_to_string(&video).unwrap().starts_with("the files"));
 
     // When it is published again
     let again = line(&run_wf(&["design", "publish", "--file", "FILEKEY", "--profile", "figma-test"], &opts));

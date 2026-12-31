@@ -1,6 +1,7 @@
 //! The Figma adapter of the canvas. Drawing never talks to Figma: a plan becomes a Plugin API script an agent runs through
 //! the Figma connector's use_figma, and what the script answers comes back as a file the agent saved. Publishing does,
 //! through the editor (`publish`).
+mod film;
 mod publish;
 
 use crate::application::ports::{Canvas, Package, Place, Plan, Record};
@@ -33,6 +34,7 @@ pub struct FigmaCanvas {
     record: PathBuf,
     file: Option<String>,
     profile: String,
+    recording: Option<PathBuf>,
     /// Each script as Figma runs it, by its entry point: Node strips a script's types once a run.
     scripts: RefCell<HashMap<&'static str, String>>,
 }
@@ -40,7 +42,7 @@ pub struct FigmaCanvas {
 impl FigmaCanvas {
     pub fn new(at: Place) -> Self {
         let record = at.record.map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
-        FigmaCanvas { record, file: at.file, profile: at.profile.unwrap_or_else(|| publish::PROFILE.into()), scripts: RefCell::default() }
+        FigmaCanvas { record, file: at.file, profile: at.profile.unwrap_or_else(|| publish::PROFILE.into()), recording: at.recording.map(PathBuf::from), scripts: RefCell::default() }
     }
 
     /// The library file's key: the one given, else the one the record names.
@@ -153,15 +155,15 @@ impl Canvas for FigmaCanvas {
 
     fn unpublished(&self) -> Result<Vec<Change>, Failure> {
         let file = self.file()?;
-        publish::unpublished(&publish::Container::found(&self.profile), &file)
+        publish::unpublished(&publish::Container::found(&self.profile, None), &file)
     }
 
     fn publish(&self, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure> {
         let file = self.file()?;
-        publish::publish(&publish::Container::found(&self.profile), &file, describe)
+        publish::publish(&publish::Container::found(&self.profile, self.recording.clone()), &file, describe)
     }
 
     fn sign_in(&self) -> Result<String, Failure> {
-        publish::sign_in(&publish::Container::found(&self.profile))
+        publish::sign_in(&publish::Container::found(&self.profile, None))
     }
 }

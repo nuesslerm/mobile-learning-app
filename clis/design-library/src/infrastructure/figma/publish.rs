@@ -1,6 +1,7 @@
 //! Publishing through Figma's own editor, the only way there is: Figma has no call for it. The editor runs in a browser
 //! inside a Linux container, windowed on a screen of the container's own (Figma refuses a headless browser), so no window
 //! can reach the owner's screen. Its profile, signed in once, is a volume of the container runtime, outside the repository.
+use super::film::Film;
 use crate::application::{failed, Failure};
 use crate::domain::library::publish::Change;
 use harness_browser::browser::{CONTAINER_BROWSERS, CONTAINER_IMAGE};
@@ -19,7 +20,7 @@ pub(super) const PROFILE: &str = "figma-student";
 /// The container's screen, wide enough for the editor's panels, or for a sign-in the narrowest a window can be.
 const EDITOR: [&str; 2] = ["1600", "1200"];
 const PHONE: [&str; 2] = ["500", "1000"];
-const LIBRARIES: [&str; 2] = ["Libraries", "Review unpublished changes"];
+const PUBLISH_FILE: &str = "Publish this file";
 const DIALOG: &str = "dialog \"Publish library\"";
 const DESCRIPTION: &str = "Description of changes (optional)";
 const CALL: Duration = Duration::from_secs(120);
@@ -31,6 +32,7 @@ const QUIT: Duration = Duration::from_secs(60);
 
 const INSTALL: &str = "wf design publish runs where a container runtime is (OrbStack or Docker on the Mac): start it; if the first start was too slow, pull the image once that wf design publish --help names";
 const SIGN_IN: &str = "sign in once: wf design publish --sign-in prints a link that shows Figma's sign-in page on any device, a phone is enough, and waits for the sign-in; then run this again";
+const FFMPEG: &str = "install ffmpeg or set FFMPEG_PATH, or leave --record out";
 const HELD: &str = "another publish may be running, or one was cut off: docker rm -f wf-design-<profile>, then run this again";
 const LOOK: &str = "look at the page yourself: wf design publish --sign-in shows the container's browser; Figma may have renamed a control this verb presses";
 
@@ -128,6 +130,8 @@ pub(super) struct Container {
     /// speaks the browser's lines.
     stand_in: Option<PathBuf>,
     profile: String,
+    /// The video a visit is recorded to.
+    recording: Option<PathBuf>,
 }
 
 /// The browser of one visit: a line asked, a line answered.
@@ -153,8 +157,8 @@ impl Line {
 }
 
 impl Container {
-    pub(super) fn found(profile: &str) -> Container {
-        Container { stand_in: std::env::var_os("WF_DESIGN_BROWSER").map(PathBuf::from), profile: profile.to_string() }
+    pub(super) fn found(profile: &str, recording: Option<PathBuf>) -> Container {
+        Container { stand_in: std::env::var_os("WF_DESIGN_BROWSER").map(PathBuf::from), profile: profile.to_string(), recording }
     }
 
     fn name(&self) -> String {
@@ -199,7 +203,16 @@ impl Container {
     /// `work` on the browser opened on `url`. Whatever comes of it, the browser is quit, which saves its sign-in.
     fn visit<T>(&self, url: &str, screen: [&str; 2], work: impl FnOnce(&Arc<Tab>) -> Result<T, Failure>) -> Result<T, Failure> {
         let tab = Arc::new(self.open(url, screen)?);
-        let done = work(&tab);
+        let [width, height] = screen.map(|side| side.parse().unwrap_or_default());
+        let film = self.recording.as_deref().map(|path| Film::of(tab.clone(), path, (width, height))).transpose();
+        let done = film.map_err(|e| failed(e, FFMPEG)).and_then(|film| {
+            let done = work(&tab);
+            // What the visit did stands, whatever became of its video.
+            if let Some(Err(e)) = film.map(Film::end) {
+                eprintln!("wf design publish: the recording was not written: {e}");
+            }
+            done
+        });
         let quit = tab.quit();
         done.and_then(|done| quit.map(|()| done))
     }
@@ -225,17 +238,25 @@ impl Tab {
         Ok(Page::read(&self.call("state", json!({}))?))
     }
 
-    fn until(&self, what: &str, within: Duration, met: impl Fn(&Page) -> bool) -> Result<Page, Failure> {
-        let read = || match self.page() {
-            Ok(page) => met(&page).then_some(Ok(page)),
-            Err(failure) => Some(Err(failure)),
-        };
-        waits::wait_until(what, within, read).map_err(|missed| failed(missed.to_string(), LOOK))?
+    /// What `attempt` finds, tried until it finds something; a failure ends it.
+    fn tried<T>(&self, what: &str, within: Duration, mut attempt: impl FnMut() -> Result<Option<T>, Failure>) -> Result<T, Failure> {
+        waits::wait_until(what, within, || attempt().transpose()).map_err(|missed| failed(missed.to_string(), LOOK))?
     }
 
-    fn press(&self, page: &Page, role: &str, name: &str) -> Result<(), Failure> {
-        let at = page.control(role, name).ok_or_else(|| failed(format!("the page has no {role} named {name}"), LOOK))?;
-        self.call("click", json!({ "ref": at })).map(|_| ())
+    fn until(&self, what: &str, within: Duration, met: impl Fn(&Page) -> bool) -> Result<Page, Failure> {
+        self.tried(what, within, || Ok(Some(self.page()?).filter(&met)))
+    }
+
+    /// Whether the control was pressed: one the editor has redrawn since it was read is not.
+    fn click(&self, at: &str) -> Result<bool, Failure> {
+        Ok(!self.call("click", json!({ "ref": at }))?["clicked"].is_null())
+    }
+
+    fn press(&self, role: &str, name: &str) -> Result<(), Failure> {
+        self.tried(&format!("the {role} {name} to be pressed"), SHOWN, || match self.page()?.control(role, name) {
+            Some(at) => Ok(self.click(at)?.then_some(())),
+            None => Ok(None),
+        })
     }
 
     /// Quits the browser through itself, so it saves its cookies, and waits until the container is gone.
@@ -251,21 +272,27 @@ impl Tab {
 
     /// The publish dialog with its changes listed, reached from the editor through Assets and the libraries.
     fn dialog(&self) -> Result<Page, Failure> {
-        let mut page = self.until("the Figma editor to load", LOADED, |page| page.control("button", "Assets").is_some() || page.signed_out())?;
+        let page = self.until("the Figma editor to load", LOADED, |page| page.control("button", "Assets").is_some() || page.signed_out())?;
         if page.signed_out() {
             return Err(failed("Figma is signed out in the container's browser", SIGN_IN));
         }
-        if page.control("button", "Publish this file").is_none() {
-            let libraries = |page: &Page| LIBRARIES.into_iter().find(|named| page.control("button", named).is_some());
-            if libraries(&page).is_none() {
-                self.press(&page, "button", "Assets")?;
-                page = self.until("the libraries button to show", SHOWN, |page| libraries(page).is_some())?;
+        // A loading editor shows the way to unpublished changes it no longer has, so the way is looked for on every read.
+        let mut ways = vec!["Libraries", "Review unpublished changes", "Assets"];
+        self.tried("the Publish this file button to show", SHOWN, || {
+            let page = self.page()?;
+            if page.control("button", PUBLISH_FILE).is_some() {
+                return Ok(Some(()));
             }
-            let named = libraries(&page).ok_or_else(|| failed("the assets panel has no libraries button", LOOK))?;
-            self.press(&page, "button", named)?;
-            page = self.until("the Publish this file button to show", SHOWN, |page| page.control("button", "Publish this file").is_some())?;
-        }
-        self.press(&page, "button", "Publish this file")?;
+            let way = ways.iter().find_map(|way| Some((*way, page.control("button", way)?)));
+            if let Some((way, at)) = way {
+                if self.click(at)? {
+                    // Assets leads to the libraries; either of the others is the last press.
+                    ways.retain(|other| way == "Assets" && *other != way);
+                }
+            }
+            Ok(None)
+        })?;
+        self.press("button", PUBLISH_FILE)?;
         self.until("the publish dialog to list its changes", SHOWN, Page::listed)
     }
 
@@ -292,10 +319,8 @@ impl Tab {
     /// The entry the version history holds that opens as `said` does.
     fn entry(&self, said: &str) -> Result<String, Failure> {
         let head: String = said.chars().take(40).collect();
-        let page = self.page()?;
-        self.press(&page, "button", "Edit file menu")?;
-        let menu = self.until("the file menu to open", SHOWN, |page| page.control("menuitem", "Show version history").is_some())?;
-        self.press(&menu, "menuitem", "Show version history")?;
+        self.press("button", "Edit file menu")?;
+        self.press("menuitem", "Show version history")?;
         let listed = self.until("the version history to list the publish", PUBLISHED, |page| page.texts.iter().any(|text| text.starts_with(&head)));
         let listed = listed.map_err(|failure| failed(format!("Publish was pressed, but the history shows no entry that opens with {head}: {}", failure.error), LOOK))?;
         Ok(listed.texts.into_iter().find(|text| text.starts_with(&head)).unwrap_or_default())
@@ -329,7 +354,7 @@ pub(super) fn unpublished(container: &Container, file: &str) -> Result<Vec<Chang
     container.visit(&address(file), EDITOR, |tab| {
         let dialog = tab.dialog()?;
         let found = tab.changes(&dialog)?;
-        tab.press(&dialog, "button", "Cancel")?;
+        tab.press("button", "Cancel")?;
         Ok(found)
     })
 }
@@ -339,14 +364,14 @@ pub(super) fn publish(container: &Container, file: &str, describe: &dyn Fn(&[Cha
         let dialog = tab.dialog()?;
         let found = tab.changes(&dialog)?;
         if found.is_empty() {
-            tab.press(&dialog, "button", "Cancel")?;
+            tab.press("button", "Cancel")?;
             return Ok((found, None));
         }
         let said = describe(&found);
         let field = dialog.control("textbox", DESCRIPTION).ok_or_else(|| failed("the publish dialog has no description field", LOOK))?;
         tab.call("type", json!({ "ref": field, "text": said }))?;
-        tab.press(&tab.page()?, "button", "Publish")?;
-        tab.until("the publish to finish", PUBLISHED, |page| !page.outline.contains(DIALOG) && !page.texts.iter().any(|text| text == "Publishing library"))?;
+        tab.press("button", "Publish")?;
+        tab.until("the publish to finish", PUBLISHED, |page| !page.outline.contains(DIALOG) && !page.texts.iter().any(|text| text.starts_with("Publishing library")))?;
         let entry = tab.entry(&said)?;
         Ok((found, Some(entry)))
     })
