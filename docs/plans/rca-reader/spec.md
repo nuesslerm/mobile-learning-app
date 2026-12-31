@@ -48,13 +48,15 @@ Selecting a problem, question or optimization changes the shared destination for
 
 Choose the [capture action and source](../landscape-reader/spec.md#analysis-and-follow-ups) in sequence. Bind the action and destination at the first step for local microphone, camera, photo library and clipboard input.
 
-Desktop capture operates independently of the reader menu. **Screenshot** only explains the shortcut. There is no pending action, expiry timer or desktop acknowledgement for the hint. The desktop sender binds the destination at capture time using its existing selection and override rules. Its durable receipt and offline queue still apply.
+Desktop capture operates independently of the reader menu. **Screenshot** only explains the shortcut. There is no pending action, expiry timer or desktop acknowledgement for the hint. Bind the destination at capture time using the existing selection and override rules. For [CMLA](browser-capture.md#what-cmla-sends), apply the screenshot interpretation and revision rules to a single desktop capture, whether it contains AX text, an image or both.
 
-Send a desktop capture without opening the menu. Repeat from the same starting state after tapping **Screenshot** under each action. Verify identical routing and no extra problem, question or fork caused by the menu. Change the selected answer before using the shortcut and verify the current destination applies. Repeat offline and confirm a queued capture retains its original destination after reconnect.
+Send a desktop capture without opening the menu. Repeat from the same starting state after tapping **Screenshot** under each action. Verify identical routing and no extra problem, question or fork caused by the menu. Change the selected answer before using the shortcut and verify the current destination applies. For the RCA desktop sender, repeat offline and confirm a queued capture retains its original destination after reconnect.
 
 For **Follow-up**, RCA determines whether the content requests an answer or adds evidence, regardless of the source. For example, a photo of “Why does this use a queue?” asks a question. Spoken words supplying the missing input limit can revise the current answer. Test both against the latest entry and against an older entry with a completed successor. **New question** always forks and **New problem** always starts fresh.
 
 ### Offline capture
+
+These queue rules apply to the existing RCA desktop sender. [CMLA submissions](browser-capture.md#delivery-and-failures) can be lost before RCA accepts them. Once accepted, the same server-side persistence and ordering rules apply to both senders.
 
 At capture time, persist a stable capture ID, device-local sequence, timestamp, evidence and the last known destination including path, question and solution version. If there is no active problem, assign a provisional problem ID shared by subsequent captures until an explicit switch. Bind queued work to that destination even when the learner navigates elsewhere. No cross-device timestamp reconciliation is needed.
 

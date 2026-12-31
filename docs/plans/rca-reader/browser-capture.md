@@ -11,7 +11,7 @@ The [previous journey](../device-inputs/web-journey.md) verified delivery and co
 ## Agreed scope
 
 1. Capture real browser views and replay the sequences through RCA. Preserve permitted inputs, their order and the expected facts for each step. Use one browser window per sequence. Exclude stitching across windows.
-2. Compare macOS accessibility text (AX) and actual screenshots from equivalent browser states. Send one representation per capture. CMLA does no OCR. Prefer AX when outcomes are comparable. Use screenshots where AX loses material context or produces worse results.
+2. Compare three modes from equivalent browser states in Chrome and Firefox. Hybrid runs macOS accessibility extraction (AX) and window capture in parallel and sends both in one request. AX alone and screenshot alone are independent alternatives. CMLA does no OCR. Use hybrid as the starting default and measure when either input alone achieves the same result.
 3. Use the installed macOS CMLA shortcut, real RCA inference and landscape Reader on the iPhone simulator. Repeat with the web Reader. Record the desktop and Reader so each trigger can be followed to the displayed result. A file replay alone cannot verify the shortcut.
 4. Isolate losses during capture, delivery, interpretation, routing, generation and display. Refine CMLA, RCA, model selection and prompts where the evidence warrants a change. Repeat the same cases and keep before and after results.
 
@@ -19,21 +19,41 @@ The [previous journey](../device-inputs/web-journey.md) verified delivery and co
 
 The [active window](../../../GLOSSARY.md#problems-and-conversations) is the app window the learner is using when the shortcut fires. The active capture context is the destination in RCA. Changing windows alone cannot change that destination.
 
-| Action | Behavior |
-| --- | --- |
-| Automatic capture | For a browser, use native macOS AX when adequate. Fall back to an image of the same window if AX cannot supply enough context. For another app, take an image of its active window. |
-| Always screenshot | Take an image of the active window directly, including in browsers. |
-| New problem and capture | Start a separate problem explicitly. Keep this configurable action separate from the two ways to capture. |
+| Action | Initial shortcut | Behavior |
+| --- | --- | --- |
+| Default capture | ⌃⌥⌘S | Start AX and screenshot together for a browser. For other apps take an image of the active window. |
+| Screenshot only | ⌃⌥⌘D | Take an image of the active window directly. Skip text extraction. |
+| AX only | Configurable | Request native macOS accessibility text alone. Never take a screenshot in this mode. |
+| New problem and capture | ⌃⌥⌘N | Start a separate problem explicitly using the default mode. |
+
+Make all four actions available to learners through ordinary shortcut configuration. AX only must work without developer settings. The choice of capture mode is independent of the destination.
 
 CMLA runs in the background. Each capture requires a shortcut. No CMLA menus, windows, notifications, toasts, progress indicators or clipboard changes during use. Preserve typing, app focus, selection, cursor and scroll position. Leave macOS privacy controls and indicators intact. Separate permission setup from capture. Never broaden a failed window lookup to the whole app or display.
 
-CMLA handles pairing, capture, destination selection, delivery and brief status reporting. RCA acknowledges durable receipt. Reader begins showing the inferred task and streaming answer as soon as each becomes available. A failure must be discoverable and recoverable without interrupting the active app.
+### Delivery and failures
+
+CMLA handles pairing, capture, destination selection and submission. Each press starts a fresh capture immediately, even during another upload or answer. Bind the source, destination and sequence at the press. Upload and process concurrently. RCA uses the press order to reconcile updates even when a later capture finishes first.
+
+Production capture and submission failures are silent. The learner can retry by pressing the shortcut again. CMLA keeps no persistent queue, schedules no automatic retry and can lose unsent work on exit. Development builds may record timings and failure reasons without captured content or visible indicators. Keep OS permission controls intact.
+
+Once RCA accepts a capture, its normal durable receipt, saved conversation and streaming behavior apply. Reader shows the inferred task and answer as they become available. The [existing offline sender](spec.md#offline-capture) retains its own queue. That queue is outside the CMLA path.
 
 ### What CMLA sends
 
 Use the operating system accessibility interfaces for the active browser document. Keep extraction read-only. Exclude other tabs, navigation controls, unrelated windows and other apps. Preserve headings, paragraphs, code indentation and repeated lines, file names, tables, selections, editor contents, terminal output and test failures where exposed. CMLA does no inference or task-specific interpretation.
 
-Send the complete state for each capture within the chosen scope. RCA compares successive captures, reconciles overlapping evidence and identifies the current implementation. A learner deleting code and a learner scrolling code out of view must be distinguishable when the available evidence permits it.
+Send the complete state for each capture within the chosen scope. A hybrid submission has one capture ID, sequence, timestamp and destination covering both inputs. Neither input starts its own turn. RCA reconciles facts within the capture, compares successive captures and identifies the current implementation. Preserve small meaningful differences such as a changed comparison operator. Distinguish deleted code from code scrolled out of view when the evidence permits it.
+
+### Sources and counting
+
+Reader and saved chat keep the original structured AX text or image available in Sources. Group both originals under the same hybrid capture. Count a follow-up once if it contributes new evidence to the path. Keep the count separate from unread answers.
+
+| Sequence on the same question | Added to follow-up count | Result |
+| --- | ---: | --- |
+| AX provides the initial statement | 0 | Begin the answer. |
+| A screenshot repeats the statement | 0 | Keep the answer. Skip duplicate generation. |
+| A hybrid capture adds a diagram and a constraint | 1 | Revise the answer using both facts. |
+| A later capture changes only an input limit | 1 | Reconsider affected approaches on the same question. |
 
 ### Benchmark material
 
@@ -48,9 +68,20 @@ Start with one case in each category. Verify the method on those six, then expan
 | Browser IDE debugging | 4 | Existing code and failures |
 | Browser IDE test writing | 4 | Missing coverage and edge cases |
 
-Use realistic 30–60 minute IDE tasks. Compare visible AX text, the whole active document when available, and a window image. Record which facts each method actually exposed. Measure whether offscreen content improves results or adds noise. A later scroll can reveal facts that whole-document AX already supplied. Measure model input usage and latency directly for each representation.
+Use realistic 30–60 minute IDE tasks. Limit browser coverage to Chrome and Firefox. Run each mode in a fresh conversation with the same starting state and follow-up sequence. Keep the RCA model, prompt and settings fixed for the initial comparison. Log any unavoidable differences.
 
-Rank the methods independently in each category by correctness first, then time to first useful answer, completion time and inference cost, in that order. Use the results to recommend the default. Keep both representations available for independent testing and explicit use.
+### Comparing hybrid, AX only and screenshot only
+
+| Comparison | How to run it | What it tells us |
+| --- | --- | --- |
+| Equivalent information | Use matched views where the same task facts are available in all three modes. Restrict AX to visible content here. Verify the facts before scoring. | How well RCA interprets each representation and what the extra input costs. |
+| Real use | Repeat the same interactions with each mode at its natural scope. Allow whole-document AX when available. Record which facts each step actually exposes. | How many presses and how much time it takes to reach a correct answer, including any benefit or distraction from offscreen text. |
+
+Keep cases with genuinely missing information in the real-use results. For example, an image-only diagram can be absent from AX. A later scroll can expose a constraint that AX already supplied. Neither case establishes interpretation quality under equal inputs.
+
+Rank the modes per category by correctness, time to first useful answer, completion time and inference cost, in that order. Report cases where hybrid fixes an error, adds a new error, or merely adds latency or cost for the same result. Use real-use results to recommend the default. Preserve explicit access to the individual modes.
+
+Measure from the shortcut press. Record AX and image start and finish independently, time until the request is ready, payload size, RCA receipt, first painted content, first useful output, first correct useful output and completion. Record model input usage and inference cost. For hybrid measure elapsed time across both overlapping operations. Report failed and partial attempts so losing one input cannot make hybrid appear faster.
 
 On controlled pages, check for visible browser warnings, prompts and interaction changes. Record the browser and OS versions, permissions and whether a recording was active. A run without observable disruption establishes that result for the tested configuration only.
 
@@ -73,25 +104,29 @@ Define expected facts and executable checks before each run. Compare recognized 
 
 ### Answers for different tasks
 
-Keep the existing Reader interaction model. RCA adapts the structured answer to the task. Reader and chat render the same saved result. Show additional optimization levels only when a distinct approach helps.
+Keep the existing Reader interaction model. RCA adapts the structured answer to the task. Reader and chat render the same saved result. Show additional optimization levels only when a distinct approach helps. Score the earliest useful output separately from the earliest correct useful output. A heading or restatement alone qualifies for neither. Validate completed solutions with executable tests wherever possible.
 
-| Task | What the answer needs |
-| --- | --- |
-| Algorithm | Approach, implementation, walkthrough and complexity |
-| Feature | Design, implementation steps, relevant files and code |
-| Debugging | Root cause, affected code, correction and verification |
-| Test writing | Coverage gaps, cases, implementation and rationale |
-| Unstructured notes | Inferred requirements, assumptions and proposed solution |
+| Task | First useful output | What the completed answer needs |
+| --- | --- | --- |
+| LeetCode | Applicable approach or meaningful implementation | Approach, implementation, walkthrough and complexity |
+| Competitive programming | Viable algorithm addressing relevant constraints | Implementation, examples, limits and complexity |
+| Google Docs | Actionable requirement inferred from the notes | Inferred requirements, assumptions and proposed solution |
+| Browser IDE implementation | Concrete design decision or implementation step | Design, steps, relevant files and code |
+| Browser IDE debugging | Evidence-backed diagnosis or actionable investigation | Root cause, affected code, correction and verification |
+| Browser IDE test writing | Relevant missing test case | Coverage gaps, cases, implementation and rationale |
 
 ## Gaps in the current path
 
 At [the inspected revision](https://github.com/nuesslerm/mobile-learning-app/commit/95c59a21da1d5304e74e3d3c40986e928dce9cfc), [CMLA](../../../clis/cmla/Sources/CMLA/AppDelegate.swift) requests screen access at launch and checks it on every capture. Its AX option adds text after full-display capture and local OCR. The [AX extractor](../../../clis/cmla/Sources/CMLA/AXTextExtractor.swift) can fall back from the focused window to the application. The [upload](../../../clis/cmla/Sources/CMLA/IngestClient.swift) contains text and metadata, with no image.
 
+The [timing log](../../../clis/cmla/Sources/CMLA/AppDelegate.swift#L13-L28) reviewed on 31 December 2026 contained 17 successful captures. The full-display image step took 46–191 ms, with a median of 85 ms. Local OCR took a further 150 ms at the median. No sample reported extracted AX lines. These historical timings describe the old sequential path only. The [AX traversal](../../../clis/cmla/Sources/CMLA/AXTextExtractor.swift#L56-L72) checks a 2.5 s deadline between nodes. The new window-only and parallel paths need independent measurements.
+
 The [RCA desktop sender](../../../clis/rca/src/infrastructure/capture.rs) already queues images and retains their destinations. It submits a capture with a parent as a revision. The [request versus evidence decision](../../../backend/remote-chat-agent/service-core/src/application/agent_groups/problems/turns.rs) runs for a continuation with a parent. Test an explicit new question on the desktop path to expose the difference.
 
 ## Open decisions
 
-- What signals should cause immediate screenshot fallback? What if RCA discovers a gap after delivery?
-- Where should setup, failure information and retries live? How should rapid key presses and tab changes be handled?
-- What should Reader show as the original source for text? How should it count overlapping or cross-format captures?
-- Which browser and app combinations must pass, and what should count as a useful partial answer for each task?
+- When should hybrid send a single available input if the other is slow or fails?
+- How should CMLA handle a change of window or tab between the two reads?
+- How should RCA handle contradictions between the two inputs?
+- What should AX only do outside a browser? How should learners discover and configure the shortcut?
+- How much of the benchmark should run on each browser and through the installed app?

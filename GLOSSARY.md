@@ -138,11 +138,11 @@ The window the learner is viewing and using when they press the desktop shortcut
 
 **Desktop capture**
 
-Material the learner sends from the **active window** with one use of a desktop shortcut. It can be **accessibility text** or a **desktop screenshot**. The reader’s Screenshot hint leaves the destination unchanged.
+Material the learner sends from the **active window** with one use of a desktop shortcut. It can include **accessibility text**, a **desktop screenshot** or both. The reader’s Screenshot hint leaves the destination unchanged.
 
-**Automatic capture**
+**Hybrid capture**
 
-A **desktop capture** that uses **accessibility text** when it can represent the active browser page adequately. Otherwise it uses a **desktop screenshot**.
+A single **desktop capture** combining **accessibility text** and a **desktop screenshot** of the same browser view. The two describe one moment in the learner’s work.
 
 **Accessibility text**
 
@@ -197,7 +197,7 @@ A completed answer to a **follow-up question** the learner has yet to open in an
 
 **Follow-up capture count**
 
-The number of distinct follow-up screenshots successfully processed on a path. Several screenshots can supply evidence for one answer. A spoken question can yield an answer without any screenshot.
+The number of follow-up captures that add distinct evidence on a path. A **hybrid capture** can add at most one. Repeating the same information in another format adds none. A spoken question can yield an answer without adding a desktop capture.
 _Avoid_ unread count, entry total
 
 **Problem history**
