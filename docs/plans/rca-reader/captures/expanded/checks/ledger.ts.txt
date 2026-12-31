@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+
+// Given ties and tombstones, when replaying out of order, then old values cannot replace or resurrect newer ones.
+const row = (account: string, rev: number, cents: number, disabled = false) =>
+  ({ account, rev, cents, disabled });
+const log = [row("a", 3, 5), row("b", 2, 8), row("a", 3, 7), row("b", 4, 1, true), row("b", 1, 5)];
+const copy = structuredClone(log);
+const result = collapse(log);
+assert.equal(result.get("a"), 5, "tie");
+assert.equal(result.has("b"), false, "tombstone");
+assert.deepEqual(log, copy, "unchanged");
+
+// Given a reactivation, when reading keys, then even zero-valued reserved names keep their first-seen place.
+const active = collapse([row("c", 1, 5, true), row("__proto__", 1, 0), row("c", 3, 8)]);
+assert.equal(active.get("__proto__"), 0, "zero");
+assert.deepEqual([...active.keys()], ["c", "__proto__"], "order");
+assert.equal(collapse([]).size, 0);

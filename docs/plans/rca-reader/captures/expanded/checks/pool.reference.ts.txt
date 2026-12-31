@@ -1,0 +1,17 @@
+async function pool<T>(jobs: Work<T>[], limit: number) {
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError();
+  const results: Outcome<T>[] = [];
+  let next = 0;
+  async function worker() {
+    while (next < jobs.length) {
+      const i = next++;
+      try {
+        results[i] = { ok: true, value: await jobs[i]() };
+      } catch (error) {
+        results[i] = { ok: false, error };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs.length, limit) }, worker));
+  return results;
+}

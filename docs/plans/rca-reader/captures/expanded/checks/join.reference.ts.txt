@@ -1,0 +1,20 @@
+class Downloads<V> {
+  private entries = new Map<string, Promise<V>>();
+  constructor(private load: Loader<V>) {}
+
+  get(key: string) {
+    const existing = this.entries.get(key);
+    if (existing) return existing;
+    const pending = Promise.resolve().then(() => this.load(key));
+    this.entries.set(key, pending);
+    const clear = () => {
+      if (this.entries.get(key) === pending) this.entries.delete(key);
+    };
+    void pending.then(clear, clear);
+    return pending;
+  }
+
+  forget(key: string) {
+    this.entries.delete(key);
+  }
+}

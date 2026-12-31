@@ -1,0 +1,192 @@
+[
+  {
+    "task": "pool",
+    "name": "original",
+    "edits": [],
+    "expect": "duplicate job"
+  },
+  {
+    "task": "cart",
+    "name": "original",
+    "edits": [],
+    "expect": "units"
+  },
+  {
+    "task": "page",
+    "name": "original",
+    "edits": [],
+    "expect": "ties"
+  },
+  {
+    "task": "join",
+    "name": "original",
+    "edits": [],
+    "expect": "promise identity"
+  },
+  {
+    "task": "bucket",
+    "name": "original",
+    "edits": [],
+    "expect": "missing"
+  },
+  {
+    "task": "plan",
+    "name": "original",
+    "edits": [],
+    "expect": "implement"
+  },
+  {
+    "task": "ledger",
+    "name": "mutant 1",
+    "edits": [
+      [
+        "row.rev > previous.rev",
+        "row.rev >= previous.rev"
+      ]
+    ],
+    "expect": "tie"
+  },
+  {
+    "task": "ledger",
+    "name": "mutant 2",
+    "edits": [
+      [
+        "const previous =",
+        "if (row.disabled) continue; const previous ="
+      ]
+    ],
+    "expect": "tombstone"
+  },
+  {
+    "task": "ledger",
+    "name": "mutant 3",
+    "edits": [
+      [
+        "latest.set(row.account",
+        "latest.delete(row.account); latest.set(row.account"
+      ]
+    ],
+    "expect": "order"
+  },
+  {
+    "task": "ledger",
+    "name": "mutant 4",
+    "edits": [
+      [
+        "if (!row.disabled)",
+        "if (!row.disabled && row.cents)"
+      ]
+    ],
+    "expect": "zero"
+  },
+  {
+    "task": "ledger",
+    "name": "mutant 5",
+    "edits": [
+      [
+        "for (const row of log)",
+        "for (const row of log.sort((a,b) => a.rev - b.rev))"
+      ]
+    ],
+    "expect": "unchanged"
+  },
+  {
+    "task": "chunks",
+    "name": "mutant 1",
+    "edits": [
+      [
+        "pending += part;",
+        "pending += part.replaceAll(\"\\r\", \"\");"
+      ]
+    ],
+    "expect": "split"
+  },
+  {
+    "task": "chunks",
+    "name": "mutant 2",
+    "edits": [
+      [
+        "yield row;",
+        "if (row) yield row;"
+      ]
+    ],
+    "expect": "split"
+  },
+  {
+    "task": "chunks",
+    "name": "mutant 3",
+    "edits": [
+      [
+        "pending += part;",
+        "pending = part;"
+      ]
+    ],
+    "expect": "split"
+  },
+  {
+    "task": "chunks",
+    "name": "mutant 4",
+    "edits": [
+      [
+        "if (pending.length) yield pending;",
+        "yield pending;"
+      ]
+    ],
+    "expect": "no phantom"
+  },
+  {
+    "task": "chunks",
+    "name": "mutant 5",
+    "edits": [
+      [
+        "of chunks)",
+        "of Array.from(chunks))"
+      ]
+    ],
+    "expect": "supplier"
+  },
+  {
+    "task": "retry",
+    "name": "mutant 1",
+    "edits": [
+      [
+        "!(reason instanceof Transient) || ",
+        ""
+      ]
+    ],
+    "expect": "permanent"
+  },
+  {
+    "task": "retry",
+    "name": "mutant 2",
+    "edits": [
+      [
+        "attempt >= budget) {",
+        "attempt >= budget) {\n        if (reason instanceof Transient) throw new Error(\"replaced\");"
+      ]
+    ],
+    "expect": "AssertionError"
+  },
+  {
+    "task": "retry",
+    "name": "mutant 3",
+    "edits": [
+      [
+        "await wait(",
+        "void wait("
+      ]
+    ],
+    "expect": "await delay"
+  },
+  {
+    "task": "retry",
+    "name": "mutant 4",
+    "edits": [
+      [
+        "50 * 2 ** (attempt - 1)",
+        "50"
+      ]
+    ],
+    "expect": "backoff"
+  }
+]

@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+
+// Given equal times and descending IDs, when the cursor row disappears, then later results stay strictly after it.
+const feed = [8, 4, 2].map(id => ({ at: 90, id })).concat({ at: 80, id: 9 });
+const cursor = page(feed, 2).next!;
+assert.deepEqual(cursor, feed[1]);
+const copy = structuredClone(feed);
+assert.deepEqual(page(feed, 2, cursor).rows, feed.slice(2), "ties");
+assert.deepEqual(page([{ at: 100, id: 1 }, feed[0], ...feed.slice(2)], 3, cursor).rows, feed.slice(2));
+assert.deepEqual(feed, copy);
+
+// Given an exactly full last page, when reading it, then the continuation is null.
+assert.equal(page(feed, 2, cursor).next, null, "last page");
+assert.deepEqual(page([], 1), { rows: [], next: null });

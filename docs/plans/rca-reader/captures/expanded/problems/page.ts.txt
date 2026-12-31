@@ -1,0 +1,45 @@
+// Feed incident · TypeScript debugging request
+// Items arrive as newest first. The sort key is unique as a pair.
+// Fetch a page after an optional cursor. A null next ends paging.
+// Find the defect and provide a tested minimal fix.
+
+type Row = { at: number; id: number };
+type Page = { rows: Row[]; next: Row | null };
+
+function page(feed: Row[], count: number, after?: Row): Page {
+  const available = feed.filter(row =>
+    !after || row.at < after.at ||
+    (row.at === after.at && row.id >= after.id)
+  );
+  const rows = available.slice(0, count);
+  return {
+    rows,
+    next: rows.length === count ? rows.at(-1)! : null,
+  };
+}
+
+// A production response from the search service
+const feed = [
+  { at: 90, id: 8 },
+  { at: 90, id: 4 },
+  { at: 90, id: 2 },
+  { at: 80, id: 9 },
+  { at: 70, id: 6 },
+  { at: 70, id: 5 },
+];
+
+const first = page(feed, 2);
+const second = page(feed, 2, first.next!);
+
+// Browser test failure
+// Expected first ids [8,4] then [2,9].
+// Received [8,4] then [8,4] again.
+// Another failure when the last page is exactly full
+// expected next null, got a pointer to the last row.
+
+// Late constraints from API review
+// Equal timestamps use descending numeric id.
+// The cursor row itself can be deleted between requests.
+// An insert above the cursor must never appear on later pages.
+// Do not mutate the feed. Assume a strictly positive count.
+// Exercise both a removed cursor and an exact final page.

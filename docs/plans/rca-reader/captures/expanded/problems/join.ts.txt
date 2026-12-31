@@ -1,0 +1,53 @@
+// Download service · TypeScript implementation request
+// Share simultaneous loads of the same key without caching results.
+// Keep the public API below. Depend only on standard JavaScript.
+// A load may throw before it returns a Promise.
+// A retry after settlement must always call the loader again.
+
+type Loader<V> = (key: string) => Promise<V>;
+
+class Downloads<V> {
+  constructor(private load: Loader<V>) {}
+
+  get(key: string): Promise<V> {
+    return this.load(key);
+  }
+
+  forget(key: string): void {
+    // Drop this key's pending entry; leave its callers alone.
+  }
+}
+
+// From the profile page
+type Profile = { avatar: string };
+declare const read: Loader<Profile>;
+
+async function avatars(d: Downloads<Profile>) {
+  const page = await Promise.all([
+    d.get("banner"),
+    d.get("badge"),
+    d.get("banner"),
+  ]);
+  return page.map(item => item.avatar);
+}
+
+// The profile editor can invalidate a pending download
+async function refresh(d: Downloads<Profile>) {
+  const old = d.get("banner");
+  d.forget("banner");
+  const fresh = d.get("banner");
+  return Promise.all([old, fresh]);
+}
+
+// Incident timeline
+// 10:01  A shell starts downloading banner, request A.
+// 10:02  The user changes the image. forget, then get starts B.
+// 10:03  A settles. The shell still needs that original result.
+// 10:04  A preview asks again while B is pending.
+//        It must join B. There must be no third request.
+
+// Requirements from SDK review
+// Pending callers get exactly the same promise object.
+// Convert synchronous throws to rejection. Don't leak an
+// unhandled rejection from cleanup on either failure path.
+// Tests may control resolution order. No timers or delays.

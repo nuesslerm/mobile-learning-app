@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+
+// Given a pending wait, when work fails temporarily, then the next call cannot start early.
+const pending = Promise.withResolvers<void>();
+const waiting = Promise.withResolvers<void>();
+const seen: number[] = [];
+const delays: number[] = [];
+let quit = false;
+const result = request(async i => {
+  seen.push(i);
+  if (i < 3) throw new Transient();
+  return 0;
+}, async ms => {
+  delays.push(ms);
+  waiting.resolve();
+  await pending.promise;
+}, 3);
+await waiting.promise;
+assert.deepEqual(seen, [1], "await delay");
+pending.resolve();
+assert.equal(await result, 0);
+assert.deepEqual(delays, [50, 100], "backoff");
+assert.deepEqual(seen, [1, 2, 3]);
+
+// Given permanent, exhausted and wait errors, when stopping, then callers receive the exact failure.
+const permanent = new Error("stop");
+const last = new Transient("limit");
+const stop = async () => { quit = true; };
+await assert.rejects(request(async () => { throw permanent; }, stop, 2), e => e === permanent);
+assert.equal(quit, false, "permanent");
+await assert.rejects(request(async () => { throw last; }, stop, 1), e => e === last);
+assert.equal(quit, false);
+await assert.rejects(request(async () => { throw last; }, async () => { throw permanent; }, 2), e => e === permanent);
+for (const n of [0, -1, 1.5]) await assert.rejects(request(async () => 1, stop, n), RangeError);

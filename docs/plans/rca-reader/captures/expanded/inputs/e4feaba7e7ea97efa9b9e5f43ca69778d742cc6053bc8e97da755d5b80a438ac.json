@@ -1,0 +1,1165 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "We use optional cookies to improve your experience on our websites, such as through social media connections, and to display personalized advertising based on your online activity. If you reject optional cookies, only cookies necessary to provide you the services will be used. You may change your selection by clicking “Manage Cookies” at the bottom of the page. "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy Statement"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Third-Party Cookies"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Skip to main content"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Docs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Handbook"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Tools"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TS Playground - An online editor for exploring TypeScript and JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript 7 and multi-file projects are now available."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Try the new Playground!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "⇥"
+    },
+    {
+      "role": "AXTextArea",
+      "text": "// PR review · write TypeScript tests for request()\n// Exercise the public return value, errors and call order.\n// Use only the assertion helper below. No timers or mocks library.\n// Keep request unchanged. Run all your tests from async run().\n\nfunction check(ok: boolean, name: string) {\n  if (!ok) throw new Error(name);\n}\n\nclass Transient extends Error {}\n"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"use strict\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// PR review · write TypeScript tests for "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "request()"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Exercise the public return value, errors and ca"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ll order."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Use only the assertion helper below. No timers "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "or mocks library."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Keep request unchanged. Run all your tests from"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " async run()."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " check"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ok"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " name"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ok"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "new"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "name"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "class"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Transient"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "extends"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "async"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " request"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "load"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " wait"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " budget"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Number"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "isInteger"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "budget"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "||"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " budget "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "<"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "new"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "RangeError"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "();"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "for"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "let"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " attempt "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";;"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " attempt"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "++)"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "try"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "            "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "return"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "await"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " load"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "attempt"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "catch"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "reason"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "            "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(!("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "reason "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "instanceof"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Transient"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "||"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " attempt "
+    },
+    {
+      "role": "AXStaticText",
+      "text": ">="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " budget"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "                "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " reason"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "            "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "            "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "await"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " wait"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "50"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "*"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "**"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "attempt "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "-"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "));"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "async"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " happyPath"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "()"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    check"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "await"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " request"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "async"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "()"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "=>"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "5"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "async"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "()"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "=>"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "==="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "5"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"initial success\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Mutation report from last night's build"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Survived: permanent errors retried once."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Survived: final failure replaced by a new Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Survived: calls wait without awaiting it."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Survived: uses a fixed delay for every retry."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Include a deferred wait controlled by the test."
+    },
+    {
+      "role": "AXStaticText",
+      "text": " Prove load"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// has not started again until wait completes. Als"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "o check a"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// rejected wait and invalid budgets. Check identi"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ty of errors."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// No sleeping and no Date.now(). The budget inclu"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "des call one."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Customize"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Site Colours"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Code Font"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Popular Documentation Pages"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Everyday Types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "All of the common types in TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Creating Types from Types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Techniques to make more elegant types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "More on Functions"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide types to functions in JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "More on Objects"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide a type shape to JavaScript objects"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Narrowing"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How TypeScript infers types based on runtime behavior"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Variable Declarations"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to create and type JavaScript variables"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript in 5 minutes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "An overview of building a TypeScript web app"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TSConfig Options"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "All the configuration options for a project"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Classes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide types to JavaScript ES6 classes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Made with ♥ in Redmond, Boston, SF & Dublin"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "© 2012-"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2026"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " Microsoft"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Terms of Use"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Using TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Get Started"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TSConfig Ref"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Code Samples"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Why TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Design"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Get Help"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Blog"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "GitHub Repo"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community Chat"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "@TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Mastodon"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Stack Overflow"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Web Repo"
+    }
+  ],
+  "scope": "document"
+}

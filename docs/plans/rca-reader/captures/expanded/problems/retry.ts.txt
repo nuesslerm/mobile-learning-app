@@ -1,0 +1,46 @@
+// PR review · write TypeScript tests for request()
+// Exercise the public return value, errors and call order.
+// Use only the assertion helper below. No timers or mocks library.
+// Keep request unchanged. Run all your tests from async run().
+
+function check(ok: boolean, name: string) {
+  if (!ok) throw new Error(name);
+}
+
+class Transient extends Error {}
+
+async function request<T>(
+  load: (attempt: number) => Promise<T>,
+  wait: (ms: number) => Promise<void>,
+  budget: number,
+): Promise<T> {
+  if (!Number.isInteger(budget) || budget < 1) {
+    throw new RangeError();
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await load(attempt);
+    } catch (reason) {
+      if (!(reason instanceof Transient) || attempt >= budget) {
+        throw reason;
+      }
+      await wait(50 * 2 ** (attempt - 1));
+    }
+  }
+}
+
+async function happyPath() {
+  check(await request(async () => 5, async () => {}, 1) === 5,
+    "initial success");
+}
+
+// Mutation report from last night's build
+// Survived: permanent errors retried once.
+// Survived: final failure replaced by a new Error.
+// Survived: calls wait without awaiting it.
+// Survived: uses a fixed delay for every retry.
+
+// Include a deferred wait controlled by the test. Prove load
+// has not started again until wait completes. Also check a
+// rejected wait and invalid budgets. Check identity of errors.
+// No sleeping and no Date.now(). The budget includes call one.

@@ -1,0 +1,44 @@
+// Import preview · TypeScript test request
+// We receive text chunks ending at arbitrary positions.
+// Exercise the generator directly, including partial reads.
+// Add a synchronous run() with no dependencies.
+// Keep records unchanged. Use check for assertions.
+
+function* records(chunks: Iterable<string>): Generator<string> {
+  let pending = "";
+  for (const part of chunks) {
+    pending += part;
+    let end = pending.indexOf("\n");
+    while (end !== -1) {
+      let row = pending.slice(0, end);
+      if (row.endsWith("\r")) row = row.slice(0, -1);
+      yield row;
+      pending = pending.slice(end + 1);
+      end = pending.indexOf("\n");
+    }
+  }
+  if (pending.length) yield pending;
+}
+
+function check(ok: boolean, label: string) {
+  if (!ok) throw new Error(label);
+}
+
+// Current smoke test
+const output = Array.from(records(["first\nsecond\n"]));
+check(output.length === 2, "two rows");
+
+// Representative transport data
+const fragments = [
+  "left\r", "", "\n\nright", "\r", "x", "\n", "tail\r",
+];
+
+// Follow-up from review
+// An empty row is real. A terminal LF adds no extra row.
+// A lone CR is data except immediately before LF.
+// Kill these changes: normalize every CR, skip empty rows,
+// flush pending text per chunk, add a final empty row.
+// Prove laziness by limiting input consumption. A generator
+// yielding two complete lines then throwing should allow
+// two reads before propagating that exact error on the third.
+// Also cover empty input and a split CRLF.

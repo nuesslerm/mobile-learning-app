@@ -1,0 +1,47 @@
+// Ledger · test-writing assignment in TypeScript
+// Protect this pure function against subtle import regressions.
+// Write a synchronous run() using check below. No imports.
+// Don't change collapse or use a snapshot of the whole result.
+
+type Update = {
+  account: string;
+  rev: number;
+  disabled: boolean;
+  cents: number;
+};
+
+function collapse(log: readonly Update[]): Map<string, number> {
+  const latest = new Map<string, Update>();
+  for (const row of log) {
+    const previous = latest.get(row.account);
+    if (!previous || row.rev > previous.rev) {
+      latest.set(row.account, row);
+    }
+  }
+  const balances = new Map<string, number>();
+  for (const row of latest.values()) {
+    if (!row.disabled) balances.set(row.account, row.cents);
+  }
+  return balances;
+}
+
+function check(ok: boolean, message: string) {
+  if (!ok) throw new Error(message);
+}
+
+// Existing coverage
+const only = { account: "a", rev: 1, disabled: false, cents: 5 };
+check(collapse([only]).get("a") === 5, "one active account");
+
+// Review findings
+// Requirement: preserve first-seen account order even after
+// reactivation. For equal revisions the first write wins.
+// Zero is a valid balance. Events may arrive out of order.
+// Empty input and reserved property names are both legal.
+
+// Surviving mutations
+// 1. Accept equal revisions as updates.
+// 2. Drop disabled rows before finding the latest.
+// 3. Delete a key then reinsert it on every newer revision.
+// 4. Skip zero balances. 5. Sort the input in place.
+// Cover all five. Explain why each assertion can fail.
