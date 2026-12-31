@@ -85,6 +85,11 @@
   },
   "overrides": [
     {
+      // a switch counts as one branch; plain JavaScript may not change without becoming TypeScript, and then this holds for it too
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": { "complexity": ["error", { "max": 20, "variant": "modified" }] }
+    },
+    {
       "files": ["**/*.{ts,tsx}"],
       "rules": {
         // AbortSignal.timeout() typechecks and works in every browser check, but Hermes lacks it: it crashed a real device
@@ -255,7 +260,7 @@
     {
       // tests drive the code from outside: they may use the ambient globals the rules above keep out of the rings
       "files": ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**"],
-      "rules": { "no-restricted-globals": "off", "no-restricted-imports": "off" }
+      "rules": { "complexity": "off", "no-restricted-globals": "off", "no-restricted-imports": "off" }
     },
     {
       // the one home of effect hooks: each is owner-approved, one file per hook (issue 119, decision 13)

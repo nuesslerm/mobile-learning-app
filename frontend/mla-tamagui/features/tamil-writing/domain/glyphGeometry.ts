@@ -258,6 +258,36 @@ export type InkCluster = {
   pixels: number;
 };
 
+type Cell = { column: number; row: number };
+
+function neighboursOf({ column, row }: Cell, size: number): Cell[] {
+  const cells: Cell[] = [];
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const next = { column: column + dx, row: row + dy };
+      if (next.column >= 0 && next.row >= 0 && next.column < size && next.row < size) cells.push(next);
+    }
+  }
+  return cells;
+}
+
+/** The open pixels reachable from `start`, corners included; marks them as seen. */
+function connectedPixels(start: Cell, size: number, open: Uint8Array, seen: Uint8Array): Cell[] {
+  const queue = [start];
+  const members: Cell[] = [];
+  seen[start.row * size + start.column] = 1;
+  for (let cell = queue.pop(); cell; cell = queue.pop()) {
+    members.push(cell);
+    for (const next of neighboursOf(cell, size)) {
+      const index = next.row * size + next.column;
+      if (open[index] !== 1 || seen[index] !== 0) continue;
+      seen[index] = 1;
+      queue.push(next);
+    }
+  }
+  return members;
+}
+
 /**
  * Patches of the letter that no stroke accounts for, grouped.
  *
@@ -292,35 +322,7 @@ export function uncoveredClusters(
       const start = row * size + column;
       if (open[start] !== 1 || seen[start] === 1) continue;
 
-      const queue = [{ column, row }];
-      seen[start] = 1;
-      const members: Point[] = [];
-
-      while (queue.length > 0) {
-        const cell = queue.pop();
-        if (!cell) break;
-        members.push(pixelCentre(raster, cell.column, cell.row));
-        for (let dy = -1; dy <= 1; dy += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const nextColumn: number = cell.column + dx;
-            const nextRow: number = cell.row + dy;
-            if (
-              nextColumn < 0 ||
-              nextRow < 0 ||
-              nextColumn >= size ||
-              nextRow >= size
-            ) {
-              continue;
-            }
-            const index = nextRow * size + nextColumn;
-            if (open[index] === 1 && seen[index] === 0) {
-              seen[index] = 1;
-              queue.push({ column: nextColumn, row: nextRow });
-            }
-          }
-        }
-      }
-
+      const members = connectedPixels({ column, row }, size, open, seen).map((cell) => pixelCentre(raster, cell.column, cell.row));
       if (members.length < minPixels) continue;
       const minX = Math.min(...members.map((p) => p.x));
       const maxX = Math.max(...members.map((p) => p.x));

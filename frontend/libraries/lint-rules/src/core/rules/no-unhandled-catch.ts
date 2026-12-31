@@ -17,62 +17,6 @@ function containsThrow(node: Statement): boolean {
   return false;
 }
 
-function containsLoggerCall(node: Statement | undefined): boolean {
-  if (!node) return false;
-
-  let found = false;
-  // Walk the statement body looking for a logger call that references the
-  // catch parameter (or any logger call if no param name is provided).
-  function walk(n: Node): void {
-    if (found) return;
-    if (n.type === 'CallExpression') {
-      const callee = n.callee;
-      // logError(logger, err, ...) / logWarnError(logger, err, ...)
-      if (callee.type === 'Identifier' && /^(logError|logWarnError)$/.test(callee.name)) {
-        found = true;
-        return;
-      }
-      if (callee.type === 'MemberExpression') {
-        const obj = callee.object;
-        // logger.withError(err) / logger.withMetadata({ err }) / log.error(...)
-        if (obj.type === 'MemberExpression' && obj.property.type === 'Identifier' && /^(logger|log)$|Log(ger)?$/.test(obj.property.name)) {
-          found = true;
-          return;
-        }
-        if (
-          obj.type === 'Identifier' &&
-          (obj.name === 'logger' ||
-            obj.name === 'log' ||
-            /Log(ger)?$/.test(obj.name))
-        ) {
-          found = true;
-          return;
-        }
-        // chained .withError(err).error(...)
-        if (obj.type === 'CallExpression') {
-          walk(obj);
-          if (found) return;
-        }
-      }
-    }
-    for (const key of Object.keys(n)) {
-      if (key === 'parent') continue;
-      const value = (n as unknown as Record<string, unknown>)[key];
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item && typeof (item as Node).type === 'string') {
-            walk(item as Node);
-          }
-        }
-      } else if (value && typeof (value as Node).type === 'string') {
-        walk(value as Node);
-      }
-    }
-  }
-  walk(node);
-  return found;
-}
-
 function children(n: Node): Node[] {
   const out: Node[] = [];
   for (const key of Object.keys(n)) {
@@ -83,6 +27,22 @@ function children(n: Node): Node[] {
     }
   }
   return out;
+}
+
+const LOGGER_NAME = /^(logger|log)$|Log(ger)?$/;
+
+/** `logError(logger, err)`, `logger.withError(err)`, `this.log.error(...)`; a chain is found through the call it starts from. */
+function isLoggerCall(n: Node): boolean {
+  if (n.type !== 'CallExpression') return false;
+  const { callee } = n;
+  if (callee.type === 'Identifier') return /^(logError|logWarnError)$/.test(callee.name);
+  if (callee.type !== 'MemberExpression') return false;
+  const owner = callee.object.type === 'MemberExpression' ? callee.object.property : callee.object;
+  return owner.type === 'Identifier' && LOGGER_NAME.test(owner.name);
+}
+
+function containsLoggerCall(n: Node): boolean {
+  return isLoggerCall(n) || children(n).some(containsLoggerCall);
 }
 
 function references(n: Node, name: string): boolean {

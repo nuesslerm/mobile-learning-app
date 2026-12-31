@@ -57,78 +57,71 @@ export function readingRow(rows: readonly Row[], anchor: { step: string; line: n
   const available = same.length ? same : rows;
   return available.find((row) => row.line >= anchor.line) ?? available.at(-1);
 }
+const isImport = (text: string) => /^(import |from \S+ import )/.test(text);
+const isComment = (text: string) => /^(#|\/\/)/.test(text);
+
+/** The line that stands in for folded code, or undefined for a line that is shown. */
+function foldOf(text: string, options: Options, hidden: boolean) {
+  if (isImport(text)) return options.imports === 'Hidden' ? { fold: 'imports' as const, label: '…  imports' } : undefined;
+  return hidden ? { fold: 'context' as const, label: '…  surrounding code' } : undefined;
+}
+
+/** Whether a section's note gets a comment line of its own, for want of a comment to join. */
+function notesOwnLine(options: Options, commentedCode: boolean) {
+  return options.density === 'Dense' || (!commentedCode && options.density !== 'Hidden');
+}
+
 export function rowsFor(code: readonly CodeSection[], options: Options, focus?: readonly string[]) {
   const rows: Row[] = [];
   let line = 0;
-  for (const section of code) {
-    const pseudo = options.language === 'Pseudocode' && section.pseudo;
-    const lines = pseudo || section.lines;
-    const marks = pseudo ? (section.pseudoHighlights ?? []) : section.highlighted;
-    const hidden = focus && !focus.includes(section.step);
-    let first = true;
-    function add(text: string, i: number, fold?: Row['fold']) {
-      rows.push({
-        step: section.step,
-        line,
-        text,
-        first,
-        comment: /^\s*(#|\/\/)/.test(text),
-        emphasis: marks.includes(i),
-        fold,
-      });
-      first = false;
-    }
-    let commented = false;
-    let added = false;
-    lines.forEach((source, i) => {
-      line++;
-      const indent = source.length - source.trimStart().length;
-      const text = source.trimStart();
-      const prefix = ' '.repeat(Math.round(indent / 2) * Number(options.indent));
-      if (/^(import |from \S+ import )/.test(text)) {
-        if (options.imports === 'Hidden') {
-          if (rows.at(-1)?.fold !== 'imports') add('…  imports', -1, 'imports');
-          return;
-        }
-      } else if (hidden) {
-        if (rows.at(-1)?.fold !== 'context') add('…  surrounding code', -1, 'context');
-        return;
-      }
-      if (!text && options.compact === 'On') return;
-      if (/^(#|\/\/)/.test(text)) {
-        if (options.density === 'Hidden' || (commented && options.density === 'Sparse')) return;
-        commented = true;
-        const brief = text.split(/(?<=[.!?]) | — /)[0];
-        add(
-          prefix +
-            (options.length === 'Brief' ? brief : text) +
-            (section.note && options.length === 'Full' && options.density !== 'Dense' && !added
-              ? ' ' + section.note
-              : ''),
-          i
-        );
-        if (options.density !== 'Dense') added = true;
-        return;
-      }
-      if (
-        (options.density === 'Dense' ||
-          ((pseudo || !lines.some((l) => l.trimStart().startsWith('#'))) && options.density !== 'Hidden')) &&
-        (marks.includes(i) || (i === 0 && !marks.length)) &&
-        section.note &&
-        !added
-      ) {
-        add(
-          prefix +
-            (pseudo ? '// ' : '# ') +
-            (options.length === 'Brief' ? section.note.split('. ')[0] : section.note),
-          i
-        );
-        added = true;
-      }
-      add(prefix + text, i);
-    });
-  }
+  for (const section of code) line = addSection(rows, section, options, line, !!focus && !focus.includes(section.step));
   return rows;
+}
+
+function addSection(rows: Row[], section: CodeSection, options: Options, from: number, hidden: boolean) {
+  const { note } = section;
+  const pseudo = options.language === 'Pseudocode' && section.pseudo;
+  const lines = pseudo || section.lines;
+  const marks = pseudo ? (section.pseudoHighlights ?? []) : section.highlighted;
+  const brief = options.length === 'Brief';
+  const ownLine = notesOwnLine(options, !pseudo && lines.some((l) => l.trimStart().startsWith('#')));
+  let line = from;
+  let first = true;
+  let commented = false;
+  let added = false;
+  function add(text: string, i: number, fold?: Row['fold']) {
+    const comment = isComment(text.trimStart());
+    rows.push({ step: section.step, line, text, first, comment, emphasis: marks.includes(i), fold });
+    first = false;
+  }
+  function addComment(text: string, prefix: string, i: number) {
+    if (options.density === 'Hidden' || (commented && options.density === 'Sparse')) return;
+    commented = true;
+    const joined = note && !brief && options.density !== 'Dense' && !added ? ' ' + note : '';
+    add(prefix + (brief ? text.split(/(?<=[.!?]) | — /)[0] : text) + joined, i);
+    if (options.density !== 'Dense') added = true;
+  }
+  function addNote(prefix: string, i: number) {
+    const marked = marks.includes(i) || (i === 0 && !marks.length);
+    if (!note || added || !ownLine || !marked) return;
+    add(prefix + (pseudo ? '// ' : '# ') + (brief ? note.split('. ')[0] : note), i);
+    added = true;
+  }
+  lines.forEach((source, i) => {
+    line++;
+    const text = source.trimStart();
+    const prefix = ' '.repeat(Math.round((source.length - text.length) / 2) * Number(options.indent));
+    const folded = foldOf(text, options, hidden);
+    if (folded) {
+      if (rows.at(-1)?.fold !== folded.fold) add(folded.label, -1, folded.fold);
+      return;
+    }
+    if (!text && options.compact === 'On') return;
+    if (isComment(text)) return addComment(text, prefix, i);
+    addNote(prefix, i);
+    add(prefix + text, i);
+  });
+  return line;
 }
 export function wrap(rows: Row[], width: number, smart: boolean) {
   const result: Row[] = [];

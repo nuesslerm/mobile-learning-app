@@ -32,6 +32,22 @@ function messageFor(status: BlockModelStatus, rows: number): string | null {
 
 const sameDrag = (a: DragState | null, b: DragState): boolean => a !== null && a.plan?.slot.id === b.plan?.slot.id && a.pointer.x === b.pointer.x && a.pointer.y === b.pointer.y;
 
+function labelOf(source: DragState['source'], rows: readonly { readonly id: string; readonly label: string }[]): string | undefined {
+  if (source.kind === 'palette') return paletteItem(source.item)?.label;
+  return rows.find((row) => row.id === source.id)?.label;
+}
+
+function DragGhost({ label, y }: { label: string; y: number }) {
+  const { colors } = useSkinTheme();
+  return (
+    <View pointerEvents="none" testID="BlockGhost" style={{ position: 'absolute', left: GUTTER, right: 7, top: y - ROW_HEIGHT / 2, height: ROW_HEIGHT, paddingHorizontal: 7, justifyContent: 'center', borderRadius: 5, borderWidth: 1, borderColor: colors.accentBlue, backgroundColor: colors.bgRaised, opacity: 0.9 }}>
+      <Text variant="code" numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 /** The code as rows, for Python once the editor is ready: the body of the Blocks tab. It reads the editor through its typed API and a drop is one call to it. */
 export function BlockView({ language, ready, editor: sourceEditor }: BlocksSource) {
   const { colors } = useSkinTheme();
@@ -98,8 +114,7 @@ export function BlockView({ language, ready, editor: sourceEditor }: BlocksSourc
 
   const rows = model?.rows ?? [];
   const message = dropMessage ?? messageFor(status, rows.length);
-  const source = drag?.source;
-  const draggedLabel = source?.kind === 'block' ? rows.find((row) => row.id === source.id)?.label : source?.kind === 'palette' ? paletteItem(source.item)?.label : undefined;
+  const draggedLabel = drag ? labelOf(drag.source, rows) : undefined;
   return (
     <View testID="ProblemEditorBlockView" style={{ margin: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase, overflow: 'hidden' }}>
       {model ? <BlockPalette shell={shell} /> : null}
@@ -108,11 +123,7 @@ export function BlockView({ language, ready, editor: sourceEditor }: BlocksSourc
           <BlockRow key={row.id} row={row} shell={shell} />
         ))}
         {drag && draggedLabel !== undefined ? (
-          <View pointerEvents="none" testID="BlockGhost" style={{ position: 'absolute', left: GUTTER, right: 7, top: drag.pointer.y - ROW_HEIGHT / 2, height: ROW_HEIGHT, paddingHorizontal: 7, justifyContent: 'center', borderRadius: 5, borderWidth: 1, borderColor: colors.accentBlue, backgroundColor: colors.bgRaised, opacity: 0.9 }}>
-            <Text variant="code" numberOfLines={1}>
-              {draggedLabel}
-            </Text>
-          </View>
+          <DragGhost label={draggedLabel} y={drag.pointer.y} />
         ) : null}
         {drag?.plan ? <BlockDropIndicator plan={drag.plan} /> : null}
       </View>

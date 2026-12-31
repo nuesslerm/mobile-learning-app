@@ -10,6 +10,7 @@ import {
   type Position,
   type Evidence,
   type Journal,
+  type Path,
   type Turn,
 } from './journal';
 
@@ -137,62 +138,63 @@ export function applyEvent(state: Snapshot, raw: unknown): Snapshot {
   return next;
 }
 
-export function parseStream(text: string) {
+/** A heading while it still streams in, or one this format does not know. */
+const partialHeading = /^#{1,2}(?: [A-Za-z]*)?$/;
+
+function codeLanguage(label: string, known: ReadonlyMap<string, unknown>) {
+  const language = label
+    .toLowerCase()
+    .replace('python3', 'python')
+    .replace(/^(text|pseudo|plaintext)$/, 'pseudocode');
+  return language || (known.has('python') ? 'pseudocode' : 'python');
+}
+
+function readStream(text: string) {
   const fields = new Map<string, string>();
   const blocks = new Map<string, string[]>();
   let section = '',
     block = '';
   for (const line of text.split('\n')) {
     const fence = /^\s*(?:```|~~~)([\w-]*)\s*$/.exec(line);
-    if (fence && block) {
-      block = '';
-      continue;
-    }
     if (block) {
-      if (!/^`{1,2}$/.test(line)) blocks.get(block)?.push(line);
+      if (fence) block = '';
+      else if (!/^`{1,2}$/.test(line)) blocks.get(block)?.push(line);
       continue;
     }
     if (fence && section === 'code') {
-      block =
-        fence[1]
-          .toLowerCase()
-          .replace('python3', 'python')
-          .replace(/^(text|pseudo|plaintext)$/, 'pseudocode') ||
-        (blocks.has('python') ? 'pseudocode' : 'python');
+      block = codeLanguage(fence[1], blocks);
       blocks.set(block, []);
       continue;
     }
     const name = /^##\s+(Question|Answer|Code|Example|Takeaway|Walkthrough|Cost)\s*$/i.exec(line);
-    if (name) {
-      section = name[1].toLowerCase();
-      continue;
-    }
-    if (!section || /^#{1,2}(?: [A-Za-z]*)?$/.test(line)) continue;
-    fields.set(section, (fields.get(section) ?? '') + line + '\n');
+    if (name) section = name[1].toLowerCase();
+    else if (section && !partialHeading.test(line)) fields.set(section, (fields.get(section) ?? '') + line + '\n');
   }
-  const value = (key: string) =>
-    (fields.get(key)?.trim() ?? '')
-      .replace(/`([^`\n]+)`/g, '$1')
-      .replace(/\*\*([^*\n]+)\*\*/g, '$1')
-      .replace(/^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/gm, '')
-      .replace(/^\|(.+)\|[ \t]*$/gm, (_, row: string) => row.split('|').map((cell) => cell.trim()).join('  ·  '))
-      .replace(/\n{3,}/g, '\n\n');
-  const lines = blocks.get('python');
-  while (lines?.length && !lines.at(-1)?.trim()) lines.pop();
+  return { fields, blocks };
+}
+
+function plainText(markdown = '') {
+  return markdown
+    .trim()
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/gm, '')
+    .replace(/^\|(.+)\|[ \t]*$/gm, (_, row: string) => row.split('|').map((cell) => cell.trim()).join('  ·  '))
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+function streamedCode(blocks: ReadonlyMap<string, string[]>) {
+  const lines = blocks.get('python') ?? [];
   const pseudo = blocks.get('pseudocode');
-  const code =
-    lines?.length || pseudo?.length
-      ? [
-          {
-            step: 'solution',
-            lines: lines ?? [],
-            pseudo,
-            highlighted: (lines ?? []).flatMap((line, index) =>
-              line.trimStart().startsWith('#') ? [index] : []
-            ),
-          },
-        ]
-      : undefined;
+  while (lines.length && !lines.at(-1)?.trim()) lines.pop();
+  if (!lines.length && !pseudo?.length) return undefined;
+  const highlighted = lines.flatMap((line, index) => (line.trimStart().startsWith('#') ? [index] : []));
+  return [{ step: 'solution', lines, pseudo, highlighted }];
+}
+
+export function parseStream(text: string) {
+  const { fields, blocks } = readStream(text);
+  const value = (key: string) => plainText(fields.get(key));
   const explanation = value('answer')
     ? {
         answer: value('answer'),
@@ -202,7 +204,7 @@ export function parseStream(text: string) {
         cost: value('cost'),
       }
     : undefined;
-  return { question: value('question'), code, explanation };
+  return { question: value('question'), code: streamedCode(blocks), explanation };
 }
 
 function sections(answer: Pick<RemoteAnswer, 'steps'>, code: ReturnType<typeof parseStream>['code']) {
@@ -243,126 +245,160 @@ export function destination(state: Snapshot, turn: Turn, option?: string) {
   );
 }
 
-export function project(state: Snapshot, local: Journal): Journal {
-  let book = empty;
-  const visible = state.answers.filter(
-    (a) => !a.archived && a.status !== 'unavailable' && (!a.base || a.status === 'complete')
-  );
-  const records = new Map(visible.map((a) => [a.id, a]));
-  const roots = new Map<string, string>();
-  const bases = new Map<string, string>();
-  for (const a of visible) {
-    const prior = a.parent ? records.get(a.parent) : undefined;
-    const previous = prior ? book.turns[prior.question] : undefined;
-    const part = parseStream(a.text);
-    const id = a.question;
-    const old = book.turns[id];
-    if (a.parent && !previous && !old) continue;
-    if (
-      a.status !== 'complete' &&
-      !a.base_complete &&
-      (old?.code || old?.explanation || (prior && prior.thread !== a.thread))
-    )
-      continue;
-    const original = local.turns[id];
-    const sources = a.sources.map((s) => ({
-      ...s,
-      uri: s.uri ?? original?.sources.find((x) => x.id === s.id)?.uri,
-    }));
-    const question = part.question || a.sources.at(-1)?.text;
-    if (!roots.has(a.problem) && question) roots.set(a.problem, question);
-    const code =
-      sections(a, part.code) ??
-      (prior && previous && prior.thread !== bases.get(prior.question)
-        ? previous.alternatives?.find((o) => o.id === prior.thread)?.code
-        : previous?.code);
-    const revisions = [
+/** The journal while the answers are added to it, oldest first. */
+type Projection = {
+  book: Journal;
+  local: Journal;
+  records: ReadonlyMap<string, RemoteAnswer>;
+  /** The first question of each problem. */
+  roots: Map<string, string>;
+  /** The thread that first answered each question. */
+  bases: Map<string, string>;
+};
+type Prior = { answer: RemoteAnswer; turn: Turn };
+
+function priorOf({ book, records }: Projection, answer: RemoteAnswer): Prior | undefined {
+  const prior = answer.parent ? records.get(answer.parent) : undefined;
+  if (!prior || !book.turns[prior.question]) return undefined;
+  return { answer: prior, turn: book.turns[prior.question] };
+}
+
+/** Whether an unfinished answer would replace something that can already be read. */
+function hidesFinished({ records }: Projection, answer: RemoteAnswer, old: Turn | undefined) {
+  if (answer.status === 'complete' || answer.base_complete) return false;
+  if (old?.code || old?.explanation) return true;
+  const parent = answer.parent ? records.get(answer.parent) : undefined;
+  return !!parent && parent.thread !== answer.thread;
+}
+
+function inheritedCode({ bases }: Projection, prior: Prior | undefined) {
+  if (!prior) return undefined;
+  const { answer, turn } = prior;
+  if (answer.thread === bases.get(answer.question)) return turn.code;
+  return turn.alternatives?.find((o) => o.id === answer.thread)?.code;
+}
+
+function turnOf(projection: Projection, answer: RemoteAnswer, prior: Prior | undefined): Turn {
+  const { book, local, records, roots } = projection;
+  const id = answer.question;
+  const old = book.turns[id];
+  const part = parseStream(answer.text);
+  const latest = answer.sources.at(-1);
+  const sources = answer.sources.map((s) => ({
+    ...s,
+    uri: s.uri ?? local.turns[id]?.sources.find((x) => x.id === s.id)?.uri,
+  }));
+  const question = part.question || latest?.text;
+  if (!roots.has(answer.problem) && question) roots.set(answer.problem, question);
+  const code = sections(answer, part.code) ?? inheritedCode(projection, prior);
+  const followUp = !!answer.parent && records.has(answer.parent) && !answer.previous;
+  return {
+    id,
+    revisions: [
       ...(old?.revisions ?? []),
-      { id: a.id, thread: a.thread, text: a.text, steps: a.steps, sources },
-    ];
-    const turn: Turn = {
-      id,
-      revisions,
-      path: a.thread,
-      revision: a.id,
-      order: old?.order ?? a.sources.at(-1)?.at ?? 0,
-      seen: a.read,
-      sources,
-      question,
-      focusSteps: prior && !a.previous ? focusedSections(code) : [],
-      problemTitle: roots.get(a.problem)?.split('\n')[0],
-      title: part.explanation?.answer,
-      code,
-      explanation: part.explanation,
-    };
-    if (!bases.has(id)) bases.set(id, a.thread);
-    if (old && a.thread !== bases.get(id)) {
-      if (turn.code && turn.explanation) {
-        const option = {
-          id: a.thread,
-          title: turn.title ?? 'Optimized',
-          code: turn.code,
-          explanation: turn.explanation,
-          focusSteps: focusedSections(turn.code),
-        };
-        book = update(book, id, {
-          revisions,
-          alternatives: [...(old.alternatives ?? []).filter((o) => o.id !== a.thread), option],
-        });
-      }
-    } else if (old) {
-      book = update(book, id, {
-        ...turn,
-        path: old.path,
-        alternatives: old.alternatives,
-      });
-    } else if (previous && prior) {
-      const option = bases.get(prior.question) !== prior.thread ? prior.thread : undefined;
-      book = append(
-        book,
-        {
-          path: previous.path,
-          at: { turn: previous.id, option },
-          fork: prior.thread !== a.thread,
-        },
-        turn
-      );
-    } else book = start(book, turn);
-  }
-  // The initial server snapshot cannot contain a demo opened before pairing.
+      { id: answer.id, thread: answer.thread, text: answer.text, steps: answer.steps, sources },
+    ],
+    path: answer.thread,
+    revision: answer.id,
+    order: old?.order ?? latest?.at ?? 0,
+    seen: answer.read,
+    sources,
+    question,
+    focusSteps: followUp ? focusedSections(code) : [],
+    problemTitle: roots.get(answer.problem)?.split('\n')[0],
+    title: part.explanation?.answer,
+    code,
+    explanation: part.explanation,
+  };
+}
+
+function withAlternative(book: Journal, old: Turn, turn: Turn, thread: string) {
+  if (!turn.code || !turn.explanation) return book;
+  const option = {
+    id: thread,
+    title: turn.title ?? 'Optimized',
+    code: turn.code,
+    explanation: turn.explanation,
+    focusSteps: focusedSections(turn.code),
+  };
+  return update(book, turn.id, {
+    revisions: turn.revisions,
+    alternatives: [...(old.alternatives ?? []).filter((o) => o.id !== thread), option],
+  });
+}
+
+function addAnswer(projection: Projection, answer: RemoteAnswer): Journal {
+  const { book, bases } = projection;
+  const id = answer.question;
+  const old = book.turns[id];
+  const prior = priorOf(projection, answer);
+  if (answer.parent && !prior && !old) return book;
+  if (hidesFinished(projection, answer, old)) return book;
+  const turn = turnOf(projection, answer, prior);
+  if (!bases.has(id)) bases.set(id, answer.thread);
+  if (old && answer.thread !== bases.get(id)) return withAlternative(book, old, turn, answer.thread);
+  if (old) return update(book, id, { ...turn, path: old.path, alternatives: old.alternatives });
+  if (!prior) return start(book, turn);
+  const { thread, question } = prior.answer;
+  const option = bases.get(question) !== thread ? thread : undefined;
+  const at = { turn: prior.turn.id, option };
+  return append(book, { path: prior.turn.path, at, fork: thread !== answer.thread }, turn);
+}
+
+/** The initial server snapshot cannot contain a demo opened before pairing. */
+function withDemos(book: Journal, local: Journal) {
   for (const path of local.paths) {
     if (local.turns[path.local[0]]?.sources[0]?.kind !== 'example' || book.turns[path.local[0]]) continue;
     const turns = Object.fromEntries(path.local.map((id) => [id, local.turns[id]]));
     book = { ...book, paths: [...book.paths, path], turns: { ...book.turns, ...turns } };
   }
+  return book;
+}
+
+function hasOption(turn: Turn | undefined, id: string) {
+  return !!turn?.alternatives?.some((o) => o.id === id);
+}
+
+/** Keeps the reader's own place and choices, or opens the path at the answer the server selected. */
+function placeCursor(book: Journal, path: Path, prior: Path | undefined, requested: RemoteAnswer | undefined): Path {
+  const saved = prior?.cursor;
+  const choices = Object.fromEntries(
+    Object.entries(prior?.choices ?? {}).filter(
+      ([turn, id]) => path.local.includes(turn) && hasOption(book.turns[turn], id)
+    )
+  );
+  if (
+    saved &&
+    (!saved.option || hasOption(book.turns[saved.turn], saved.option)) &&
+    sequence(path).some((x) => x.turn === saved.turn)
+  )
+    return { ...path, choices, cursor: saved };
+  if (!requested) return path;
+  const target = book.turns[requested.question];
+  if (target?.path !== path.id) return path;
+  const option = hasOption(target, requested.thread) ? requested.thread : undefined;
+  if (option) choices[target.id] = option;
+  return { ...path, choices, cursor: { turn: target.id, option } };
+}
+
+export function project(state: Snapshot, local: Journal): Journal {
+  const visible = state.answers.filter(
+    (a) => !a.archived && a.status !== 'unavailable' && (!a.base || a.status === 'complete')
+  );
+  const records = new Map(visible.map((a) => [a.id, a]));
+  const projection: Projection = { book: empty, local, records, roots: new Map(), bases: new Map() };
+  for (const answer of visible) projection.book = addAnswer(projection, answer);
+  const book = withDemos(projection.book, local);
   const requested = state.selected ? records.get(state.selected) : undefined;
-  const target = requested ? book.turns[requested.question] : undefined;
+  const target = requested && book.turns[requested.question];
   const active =
     book.paths.find((p) => p.id === local.active) ??
     book.paths.find((p) => p.id === target?.path) ??
     book.paths.at(-1);
   if (!active) return empty;
-  const paths = book.paths.map((p) => {
-    const prior = local.paths.find((x) => x.id === p.id);
-    const saved = prior?.cursor;
-    const choices = Object.fromEntries(
-      Object.entries(prior?.choices ?? {}).filter(([turn, id]) =>
-        p.local.includes(turn) && book.turns[turn].alternatives?.some((o) => o.id === id)
-      )
-    );
-    if (
-      saved &&
-      (!saved.option || book.turns[saved.turn]?.alternatives?.some((o) => o.id === saved.option)) &&
-      sequence(p).some((x) => x.turn === saved.turn)
-    )
-      return { ...p, choices, cursor: saved };
-    if (target?.path === p.id && requested) {
-      const option = target.alternatives?.find((a) => a.id === requested.thread)?.id;
-      if (option) choices[target.id] = option;
-      return { ...p, choices, cursor: { turn: target.id, option } };
-    }
-    return p;
-  });
+  const paths = book.paths.map((p) =>
+    placeCursor(book, p, local.paths.find((x) => x.id === p.id), requested)
+  );
   const held = Object.fromEntries(
     Object.entries(local.held ?? {}).filter(([, revision]) => records.has(revision))
   );

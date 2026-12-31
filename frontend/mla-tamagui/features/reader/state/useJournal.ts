@@ -26,7 +26,7 @@ import {
   type Origin,
   type Evidence,
 } from '../domain/journal';
-import type { Approach } from '../domain/answer';
+import { distinctApproaches, improvementLevels, promptOf, questionOf } from '../domain/generation';
 import type { Connection, ReaderPorts } from '../domain/ports';
 
 import { discuss, discussionAnswer } from '../domain/discussion';
@@ -50,6 +50,25 @@ function serial() {
 function blank(id: string, order: number, sources: Evidence[]): Turn {
   return { id, path: id, order, seen: false, revision: id, sources };
 }
+function newEvidence(inputs: Evidence[], known: Evidence[]) {
+  const ids = new Set(known.map((s) => s.id));
+  return inputs.filter((s) => {
+    if (ids.has(s.id)) return false;
+    ids.add(s.id);
+    return true;
+  });
+}
+type Inferred = Awaited<ReturnType<ReaderPorts['infer']>>;
+type Generated = Awaited<ReturnType<ReaderPorts['generate']>>;
+type Capture = {
+  id: string;
+  order: number;
+  prior?: Turn;
+  fresh: Evidence[];
+  mode: 'new' | 'fork' | 'continue';
+  pseudo: boolean;
+};
+
 export function useJournal({
   demos,
   openProblems,
@@ -234,8 +253,69 @@ export function useJournal({
       )
     );
   }
-  async function run(job: Job) {
+  function placeAnswer(job: Job, task: Inferred, sources: Evidence[], question: string, result: Generated) {
+    const { id, origin, prior, order, root } = job;
+    const revise = prior && origin && !origin.fork && !origin.at.option && task.kind === 'context';
+    const turnId = root ?? (revise ? prior.id : id);
+    const turn = {
+      ...blank(turnId, order, sources),
+      attempt: task.attempt,
+      problemTitle: task.problemTitle || prior?.problemTitle,
+      title: result.title,
+      question,
+      code: result.code,
+      explanation: result.explanation,
+      focusSteps: origin ? result.focusSteps : undefined,
+      revision: id,
+    };
+    if (root || revise) change(amend(current.current, turn));
+    else if (origin) change(append(current.current, origin, turn));
+    return turnId;
+  }
+  async function answerJob(job: Job, signal: AbortSignal) {
     const { id, origin, prior, inputs, pair: auth, order, root } = job;
+    const sources = orderedSources(prior?.sources ?? [], inputs);
+    const task = await infer(auth, prior, sources, signal);
+    if (signal.aborted) return;
+    const question = questionOf(task);
+    if (root && current.current.turns[root]?.order === order)
+      change(update(current.current, root, { question, problemTitle: task.problemTitle, attempt: task.attempt }));
+    const optimized = !!origin?.at.option;
+    const prompt = promptOf(task, question);
+    const generateOne = (level: number) =>
+      generate(
+        auth,
+        prior,
+        prompt,
+        level,
+        signal,
+        optimized ? 'Retain the selected optimized algorithm' : task.strategies[level]
+      );
+    const alternates = task.alternates ?? [];
+    const base = generateOne(0);
+    const extra = Promise.allSettled((optimized ? [] : improvementLevels(task)).map(generateOne));
+    const otherReadings = Promise.allSettled(alternates.map((q) => generate(auth, prior, q, 0, signal)));
+    const result = await base;
+    if (signal.aborted) return;
+    const turnId = placeAnswer(job, task, sources, question, result);
+    const alternatives = distinctApproaches(result, await extra);
+    if (!signal.aborted && current.current.turns[turnId]?.revision === id)
+      change(update(current.current, turnId, { alternatives }));
+    for (const [i, reply] of (await otherReadings).entries()) {
+      const parent = current.current.turns[turnId];
+      if (reply.status !== 'fulfilled' || signal.aborted || parent?.revision !== id) continue;
+      const fork = blank(id + '-reading-' + i, order, sources);
+      change(
+        append(
+          current.current,
+          { path: parent.path, at: { turn: turnId }, fork: true },
+          { ...fork, ...reply.value, question: alternates[i] }
+        )
+      );
+    }
+  }
+  async function run(job: Job) {
+    const { id, order, root } = job;
     if (controllers.current.has(id)) return;
     const control = new AbortController();
     const { signal } = control;
@@ -243,94 +323,8 @@ export function useJournal({
     setJobs((list) => [...list, job]);
     setFailed((list) => list.filter((j) => j.id !== id));
     setMessage('');
-    const sources = orderedSources(prior?.sources ?? [], inputs);
     try {
-      const task = await infer(auth, prior, sources, signal);
-      if (signal.aborted) return;
-      const question = [
-        task.question,
-        ...task.assumptions.filter((a) => !task.question.toLowerCase().includes(a.toLowerCase())).slice(0, 2),
-      ].join('\n');
-      if (root && current.current.turns[root]?.order === order)
-        change(
-          update(current.current, root, {
-            question,
-            problemTitle: task.problemTitle,
-            attempt: task.attempt,
-          })
-        );
-      const improvements = origin?.at.option
-        ? []
-        : [1, 2].filter((i) => !task.strategies.length || task.strategies[i]);
-      const prompt = task.attempt
-        ? question +
-          '\nAssess the captured attempt separately before explaining your answer. Captured attempt:\n' +
-          task.attempt
-        : question;
-      const generateOne = (level: number) =>
-        generate(
-          auth,
-          prior,
-          prompt,
-          level,
-          signal,
-          origin?.at.option ? 'Retain the selected optimized algorithm' : task.strategies[level]
-        );
-      const base = generateOne(0);
-      const extra = Promise.allSettled(improvements.map(generateOne));
-      const otherReadings = Promise.allSettled(
-        (task.alternates ?? []).map((q) => generate(auth, prior, q, 0, signal))
-      );
-      const result = await base;
-      if (signal.aborted) return;
-      const revise = prior && origin && !origin.fork && !origin.at.option && task.kind === 'context';
-      const turnId = root ?? (revise ? prior.id : id);
-      const focusSteps = origin ? result.focusSteps : undefined;
-      const turn = {
-        ...blank(turnId, order, sources),
-        attempt: task.attempt,
-        problemTitle: task.problemTitle || prior?.problemTitle,
-        title: result.title,
-        question,
-        code: result.code,
-        explanation: result.explanation,
-        focusSteps,
-        revision: id,
-      };
-      if (root || revise) change(amend(current.current, turn));
-      else if (origin) change(append(current.current, origin, turn));
-      const alternatives: Approach[] = [];
-      const signature = (a: typeof result) =>
-        a.code
-          .flatMap((s) => s.lines)
-          .map((l) => l.trim())
-          .filter((l) => l && !l.startsWith('#'))
-          .join('\n');
-      const known = new Set([signature(result)]);
-      for (const item of await extra) {
-        if (
-          item.status !== 'fulfilled' ||
-          known.has(signature(item.value)) ||
-          alternatives.some((a) => a.title === item.value.title)
-        )
-          continue;
-        known.add(signature(item.value));
-        alternatives.push({ ...item.value, id: 'opt-' + alternatives.length });
-      }
-      if (!signal.aborted && current.current.turns[turnId]?.revision === id)
-        change(update(current.current, turnId, { alternatives }));
-      for (const [i, reply] of (await otherReadings).entries()) {
-        const parent = current.current.turns[turnId];
-        if (reply.status !== 'fulfilled' || signal.aborted || parent?.revision !== id) continue;
-        const fork = blank(id + '-reading-' + i, order, sources);
-        change(
-          append(
-            current.current,
-            { path: parent.path, at: { turn: turnId }, fork: true },
-            { ...fork, ...reply.value, question: task.alternates?.[i] }
-          )
-        );
-      }
+      await answerJob(job, signal);
     } catch {
       if (!signal.aborted && (!root || current.current.turns[root]?.order === order)) {
         control.abort();
@@ -342,28 +336,42 @@ export function useJournal({
       setJobs((list) => list.filter((j) => j.id !== id));
     }
   }
+  function answersHere({ origin }: Job) {
+    return (
+      !origin?.fork &&
+      origin?.path === path?.id &&
+      origin?.at.turn === cursor?.turn &&
+      origin?.at.option === cursor?.option
+    );
+  }
+  function sendCapture(to: ProblemFeed, { id, order, prior, fresh, mode, pseudo }: Capture) {
+    const example = prior?.sources[0]?.kind === 'example' ? prior : undefined;
+    const context: Evidence[] = example
+      ? [{ id: 'example-' + order, kind: 'chat', at: order - 1, text: contextText(example) }]
+      : [];
+    void to
+      .submit({
+        id,
+        parent: example ? undefined : ((prior && selected)?.id ?? prior?.revision),
+        pseudo,
+        mode: !prior || example ? 'new' : mode,
+        sources: [...context, ...fresh],
+      })
+      .catch((error) => {
+        Logger.withError(error).warn('reader.capture_failed');
+        setDelivery(undefined);
+        setMessage('Could not save this capture.');
+      });
+  }
   function submit(inputs: Evidence[], mode: 'new' | 'fork' | 'continue', pseudo = false) {
     const auth = connection.current;
     if (!auth || !inputs.length) return false;
     const prior = mode === 'new' ? undefined : answer;
     const inFlight =
       mode === 'continue'
-        ? jobs
-            .filter(
-              (j) =>
-                !j.origin?.fork &&
-                j.origin?.path === path?.id &&
-                j.origin?.at.turn === cursor?.turn &&
-                j.origin?.at.option === cursor?.option
-            )
-            .flatMap((j) => j.inputs.filter((s) => s.kind === 'image'))
+        ? jobs.filter(answersHere).flatMap((j) => j.inputs.filter((s) => s.kind === 'image'))
         : [];
-    const ids = new Set(orderedSources(prior?.sources ?? [], inFlight).map((s) => s.id));
-    const fresh = inputs.filter((s) => {
-      if (ids.has(s.id)) return false;
-      ids.add(s.id);
-      return true;
-    });
+    const fresh = newEvidence(inputs, orderedSources(prior?.sources ?? [], inFlight));
     if (!fresh.length) {
       setMessage('These sources are already included.');
       return false;
@@ -374,24 +382,7 @@ export function useJournal({
     const root = origin ? undefined : id;
     if (root) change(start(current.current, blank(root, order, fresh)));
     if (feed.current) {
-      const target = prior && selected;
-      const fromExample = prior?.sources[0]?.kind === 'example';
-      const parent = fromExample ? undefined : target?.id ?? prior?.revision;
-      void feed.current
-        .submit({
-          id,
-          parent,
-          pseudo,
-          mode: !prior || fromExample ? 'new' : mode,
-          sources: fromExample
-            ? [{ id: 'example-' + order, kind: 'chat', at: order - 1, text: contextText(prior) }, ...fresh]
-            : fresh,
-        })
-        .catch((error) => {
-          Logger.withError(error).warn('reader.capture_failed');
-          setDelivery(undefined);
-          setMessage('Could not save this capture.');
-        });
+      sendCapture(feed.current, { id, order, prior, fresh, mode, pseudo });
       return true;
     }
     void run({

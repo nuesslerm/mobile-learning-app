@@ -6,20 +6,16 @@
       "tool": "a vitest alias target that answers any icon name, so a static ES module cannot stand in"
     },
     {
-      "path": "frontend/feature-kit/vitest.react-native.stub.cjs",
-      "tool": "a vitest alias target for react-native, loaded through require.resolve in the setup file"
-    },
-    {
       "path": "frontend/feature-kit/vitest.svg.stub.cjs",
-      "tool": "a vitest alias target for react-native-svg in the rn-skin and shadcn-skin configs, loaded as CommonJS like the react-native stub"
+      "tool": "a vitest alias target for react-native-svg in the rn-skin and shadcn-skin configs, loaded as CommonJS"
     },
     {
       "path": "frontend/feature-kit/vitest.expo-router.stub.cjs",
-      "tool": "a vitest alias target for expo-router in the rn-skin and shadcn-skin configs, loaded as CommonJS like the react-native stub"
+      "tool": "a vitest alias target for expo-router in the rn-skin and shadcn-skin configs, loaded as CommonJS"
     },
     {
       "path": "frontend/feature-kit/vitest.safe-area.stub.cjs",
-      "tool": "a vitest alias target for react-native-safe-area-context in the rn-skin and shadcn-skin configs, loaded as CommonJS like the react-native stub"
+      "tool": "a vitest alias target for react-native-safe-area-context in the rn-skin and shadcn-skin configs, loaded as CommonJS"
     },
     {
       "path": "frontend/libraries/flow-test-harness/src/adapters/stubs/lucide-react-native.cjs",

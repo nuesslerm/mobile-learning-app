@@ -98,9 +98,13 @@ const kit = path.join(planted, '..', '..');
 const frontend = path.join(kit, '..');
 
 function oxlintRules(variant: 'clean' | 'dirty', fixture = 'oxlint', config = path.join(frontend, '.oxlintrc.json')): Record<string, string[]> {
+  return lintedWith(config, (dir) => cpSync(path.join(planted, fixture, variant), dir, { recursive: true }));
+}
+
+function lintedWith(config: string, plant: (dir: string) => void): Record<string, string[]> {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'oxlint-planted-'));
   try {
-    cpSync(path.join(planted, fixture, variant), dir, { recursive: true });
+    plant(dir);
     const configText = readFileSync(config, 'utf8')
       .replace('./libraries/lint-rules', path.join(frontend, 'libraries', 'lint-rules'))
       .replace('"typeAware": true', '"typeAware": false');
@@ -134,6 +138,19 @@ describe('oxlint arch overrides', () => {
       'libraries/gesture-geometry/src/m.test.ts': ['no-restricted-properties'],
     });
   });
+});
+
+describe('the complexity limit of both lint configs', () => {
+  const branches = (count: number) => `export const f = (a: number) => { ${'if (a > 1) a += 1; '.repeat(count)}return a; };\n`;
+  const wideSwitch = `export function f(a: number) { switch (a) { ${Array.from({ length: 40 }, (_, i) => `case ${i}: return ${i};`).join(' ')} default: return a; } }\n`;
+  for (const config of [path.join(frontend, '.oxlintrc.json'), path.join(frontend, '..', '.oxlintrc.json')]) {
+    it(`Given functions at the limit, over it and in a test, When linted with ${path.relative(path.join(frontend, '..'), config)}, Then only the one over it is reported`, () => {
+      const reported = lintedWith(config, (dir) => {
+        for (const [file, code] of Object.entries({ 'atLimit.ts': branches(19), 'over.ts': branches(20), 'wideSwitch.ts': wideSwitch, 'over.test.ts': branches(20) })) writeFileSync(path.join(dir, file), code);
+      });
+      assert.deepEqual(reported, { 'over.ts': ['complexity'] });
+    });
+  }
 });
 
 describe('oxlint type-4 tool rules (.oxlintrc.arch.json)', () => {

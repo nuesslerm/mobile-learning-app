@@ -6629,6 +6629,15 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Found on the way: the span of a command itself ended after its exporter and never arrived, and `git status` could wait forever for the build it was part of (`wf-lazy` as git's filter).
 - Decision: keep.
 
+### 2026-12-31 — a TypeScript function has at most 20 ways through it (#131, item 3.7)
+
+- The rule: `complexity` at 20 with a `switch` as one branch, in both lint configs, for TypeScript files outside tests. It runs before a commit and in CI like every lint rule. No exceptions; the 112 functions over it (worst: 99) were split first.
+- Measured over 12,268 functions in 2,032 files: 399 have more than 10 ways through them, 132 more than 15, none more than 20.
+- Cognitive complexity, measured with the reference implementation: 99 functions over 15, 35 over 20, 13 over 25. 12 of those 13 are over 15 in the branch count too, so a second rule would add a dependency and one finding. Decision: no separate limit; lower this one to 15 instead.
+- Rust, counted the same way over 28,729 functions and closures: 368 over 10, 158 over 15, 78 over 20, 24 over 30, worst 117. The compiler's own lint for it counts the branches inside log and assert macros, so its numbers say more about logging than about the code. Decision: a rule of our own with the same count, starting at 30.
+- Found on the way: the four skins' Markdown parser looped forever on a code fence with more than one word after it.
+- Decision: keep.
+
 ### 2026-12-30 — reuse generated media across device input sessions (#142)
 
 - One macOS CLI run per case with a fresh cache, a debug build and no model. Generating “Why do we need a queue?” took 1,194 ms. Repeating it took 53 ms with the same 12,861 bytes. Changing the sentence took 1,072 ms and produced a different digest. A PNG took 689 ms and a two-second video using that frame took 166 ms.

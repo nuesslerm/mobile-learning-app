@@ -30,6 +30,29 @@ export function sourceControlHeading(props: Pick<SourceControlProps, 'page' | 's
   };
 }
 
+/** Which of the screen's lists are up, what the file list holds, and what reaching the end of the commits does. */
+export function sourceControlLists(props: SourceControlProps) {
+  const { page, tab } = props;
+  const loadsMore = page === 'commits' && !props.error && !props.loading && !props.loadingMore;
+  return {
+    files: page === 'changes' ? props.comparison?.files : props.detail?.files,
+    showsPullRequest: page === 'changes' && tab === 'pr',
+    showsFiles: page === 'detail' || (page === 'changes' && tab === 'changes'),
+    onEndReached: loadsMore ? props.onLoadMore : undefined,
+  };
+}
+
+/** The row that leads to the commits a branch is ahead by. */
+export function commitsLabel(ahead: number | undefined): string {
+  return ahead === undefined ? 'Commits' : plural(ahead, 'commit', 'commits');
+}
+
+/** What a commit changed, `+` where the list was cut off. */
+export function changedFilesLabel(detail: NonNullable<SourceControlProps['detail']>): string {
+  if (detail.initial) return 'Initial commit';
+  return detail.limited ? detail.files.length + '+ files' : plural(detail.files.length, 'file', 'files');
+}
+
 export function fileTotals(files: readonly SourceFile[] | undefined) {
   return files?.reduce((sum, file) => ({ added: sum.added + (file.additions ?? 0), removed: sum.removed + (file.deletions ?? 0) }), { added: 0, removed: 0 });
 }
@@ -71,21 +94,20 @@ export function useLinkPullRequest(panel: Panel, done: () => void) {
 
 const plural = (count: number, one: string, many: string) => count + ' ' + (count === 1 ? one : many);
 
+function checksLabel(checks: SourcePullRequest['checks']): string {
+  if (!checks) return 'Checks unavailable';
+  if (checks.failing) return plural(checks.failing, 'check failed', 'checks failed');
+  if (checks.pending) return plural(checks.pending, 'check running', 'checks running');
+  return checks.passing ? plural(checks.passing, 'check passed', 'checks passed') : 'No checks reported';
+}
+
 /** A pull request in the words the screen shows: its state, its checks, its review and whether it merges. */
 export function pullRequestFacts(pr: SourcePullRequest) {
   const { checks } = pr;
   return {
     state: pr.state === 'open' ? (pr.draft ? 'Draft' : 'Open') : pr.state === 'merged' ? 'Merged' : 'Closed',
     tone: pr.state === 'merged' ? ('merged' as const) : pr.state === 'closed' ? ('closed' as const) : pr.draft ? ('draft' as const) : ('open' as const),
-    checks: !checks
-      ? 'Checks unavailable'
-      : checks.failing
-        ? plural(checks.failing, 'check failed', 'checks failed')
-        : checks.pending
-          ? plural(checks.pending, 'check running', 'checks running')
-          : checks.passing
-            ? plural(checks.passing, 'check passed', 'checks passed')
-            : 'No checks reported',
+    checks: checksLabel(checks),
     checksTone: checks?.failing ? ('failing' as const) : checks?.pending ? ('pending' as const) : ('quiet' as const),
     review: !pr.reviewDecision ? undefined : pr.reviewDecision === 'approved' ? 'Approved' : pr.reviewDecision === 'changes_requested' ? 'Changes requested' : 'Review required',
     merge: pr.mergeable === 'mergeable' ? 'No conflicts with ' + pr.base : pr.mergeable === 'conflicting' ? 'Conflicts with ' + pr.base : 'Mergeability unknown',
@@ -94,6 +116,27 @@ export function pullRequestFacts(pr: SourcePullRequest) {
 }
 
 export type FoldedRow = { line: SourceCodeLine; index: number } | { fold: number; index: number; scope?: string };
+
+const indentOf = (line: SourceCodeLine) => (line.text.match(/^[ \t]*/)?.[0] ?? '').replace(/\t/g, '    ').length;
+
+/** Names each fold after the block it sits in: the nearest line above its end that is indented less. */
+function nameFolds(rows: readonly FoldedRow[], lines: readonly SourceCodeLine[]): void {
+  const folds = rows.filter((row): row is Extract<FoldedRow, { fold: number }> => 'fold' in row);
+  const scopes: { indent: number; text: string }[] = [];
+  let nextFold = 0;
+  for (let i = 0; i < lines.length && nextFold < folds.length; i++) {
+    const line = lines[i]!;
+    const text = line.text.trim();
+    if (line.kind === 'delete' || !text) continue;
+    const indent = indentOf(line);
+    while (scopes.length && scopes[scopes.length - 1]!.indent >= indent) scopes.pop();
+    while (folds[nextFold] && folds[nextFold]!.index + folds[nextFold]!.fold <= i) {
+      folds[nextFold]!.scope = scopes[scopes.length - 1]?.text;
+      nextFold++;
+    }
+    scopes.push({ indent, text });
+  }
+}
 
 /** A diff's lines with each long run of unchanged ones folded to three either side, a fold named after the block it sits in. */
 export function foldedRows(lines: SourceCodeLine[], expanded: ReadonlySet<number>): FoldedRow[] {
@@ -117,21 +160,7 @@ export function foldedRows(lines: SourceCodeLine[], expanded: ReadonlySet<number
     }
     start = end;
   }
-  const folds = rows.filter((row): row is Extract<FoldedRow, { fold: number }> => 'fold' in row);
-  const scopes: { indent: number; text: string }[] = [];
-  let nextFold = 0;
-  for (let i = 0; i < lines.length && nextFold < folds.length; i++) {
-    const line = lines[i]!;
-    const text = line.text.trim();
-    if (line.kind === 'delete' || !text) continue;
-    const indent = (line.text.match(/^[ \t]*/)?.[0] ?? '').replace(/\t/g, '    ').length;
-    while (scopes.length && scopes[scopes.length - 1]!.indent >= indent) scopes.pop();
-    while (folds[nextFold] && folds[nextFold]!.index + folds[nextFold]!.fold <= i) {
-      folds[nextFold]!.scope = scopes[scopes.length - 1]?.text;
-      nextFold++;
-    }
-    scopes.push({ indent, text });
-  }
+  nameFolds(rows, lines);
   return rows;
 }
 

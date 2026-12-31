@@ -76,7 +76,79 @@ function TaskPractice({ topic, task, progress, save }: {
   );
 }
 
-function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnType<typeof useTaskPractice> }) {
+type Practice = ReturnType<typeof useTaskPractice>;
+
+function ListenButtons({ id, practice }: { id: string; practice: Practice }) {
+  const played = practice.played?.id === id ? practice.played : undefined;
+  return (
+    <View style={styles.audio}>
+      <CourseButton label="Play Tamil" testID="TamilPlayAudio"
+        accessibilityLabel={played?.slow === false ? 'Play Tamil, recording played' : undefined} onPress={() => { void practice.play(id, false); }} />
+      <CourseButton label="Slow" testID="TamilSlowAudio"
+        accessibilityLabel={played?.slow === true ? 'Slow, recording played' : undefined} onPress={() => { void practice.play(id, true); }} />
+    </View>
+  );
+}
+
+function AnswerArea({ exercise, tileMode, selected, typed, setTyped, disabled, remove }: {
+  exercise: Exercise; tileMode: boolean; selected: readonly Tile[]; typed: string | undefined; setTyped: (text: string) => void;
+  disabled: boolean; remove: (tile: Tile) => void;
+}) {
+  const colors = useSkinTheme().compact;
+  if (exercise.kind === 'fill') {
+    const [answer] = selected;
+    const blank = answer
+      ? <AnswerTile key={exercise.blank} tile={answer} disabled={disabled} selected onPress={() => remove(answer)} />
+      : <View key={exercise.blank} style={[styles.blank, { borderColor: colors.gold }]} accessibilityLabel="Blank" />;
+    return (
+      <View style={styles.tiles}>
+        {exercise.words.map((word, index) => index === exercise.blank ? blank
+          : <PlacedText key={index} style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{word}</PlacedText>)}
+      </View>
+    );
+  }
+  if (tileMode)
+    return (
+      <View style={[styles.tiles, styles.answerArea, { borderColor: colors.raised }]} testID="TamilAnswerTiles" collapsable={false}>
+        {selected.map((tile) => <AnswerTile key={tile.id} tile={tile} selected disabled={disabled} onPress={() => remove(tile)} />)}
+      </View>
+    );
+  return (
+    <PlacedInput accessibilityLabel="Type your answer in Tamil" testID="TamilTypedAnswer"
+      placeholder="Type in Tamil" placeholderTextColor={colors.muted} value={typed} editable={!disabled}
+      onChangeText={setTyped} autoCorrect={false} multiline style={[styles.input, { color: colors.foreground, backgroundColor: colors.surface }]} />
+  );
+}
+
+function WordBank({ tiles, selected, disabled, select }: {
+  tiles: readonly Tile[]; selected: readonly Tile[]; disabled: boolean; select: (tile: Tile) => void;
+}) {
+  const colors = useSkinTheme().compact;
+  return (
+    <View style={styles.tiles} testID="TamilWordBank" collapsable={false}>
+      {tiles.map((tile) => selected.some((item) => item.id === tile.id)
+        ? <View key={tile.id} style={[styles.ghost, { backgroundColor: colors.surface }]}><PlacedText style={styles.hidden}>{tile.word}</PlacedText></View>
+        : <AnswerTile key={tile.id} tile={tile} disabled={disabled} onPress={() => select(tile)} />)}
+    </View>
+  );
+}
+
+function Feedback({ exercise, feedback, play }: { exercise: Exercise; feedback: NonNullable<Practice['feedback']>; play: () => void }) {
+  const colors = useSkinTheme().compact;
+  return (
+    <FloatingSurface glass={false} style={styles.card} testID="TamilAnswerFeedback">
+      <PlacedText accessibilityLiveRegion="polite" style={[styles.prompt, { color: feedback.correct ? colors.green : colors.red }]}>
+        {feedback.correct ? 'Correct' : 'Incorrect'}
+      </PlacedText>
+      <PlacedText style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{exercise.tamil}</PlacedText>
+      {!feedback.correct && exercise.kind === 'fill' && <PlacedText style={[styles.label, { color: colors.foreground }]}>Missing word · {feedback.expected}</PlacedText>}
+      <PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.transliteration} · {exercise.english}</PlacedText>
+      {exercise.kind !== 'listen' && <CourseButton label="Play Tamil" onPress={play} />}
+    </FloatingSurface>
+  );
+}
+
+function Prompt({ exercise, practice }: { exercise: Exercise; practice: Practice }) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -86,6 +158,8 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnTy
   const [tiles] = useState(() => tilesFor(exercise));
   const { feedback, pending } = practice;
   const disabled = Boolean(feedback) || pending;
+
+  const answered = tileMode ? selected.length > 0 : !!typed?.trim();
 
   function changeMode() {
     if (tileMode && typed === undefined) setTyped(selected.map((tile) => tile.word).join(' '));
@@ -114,63 +188,25 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnTy
           <PlacedText style={[styles.label, { color: colors.muted }]}>{practice.number}/{practice.total}</PlacedText>
         </View>
         <PlacedText style={[styles.heading, { color: colors.foreground }]}>{titles[exercise.kind]}</PlacedText>
-        {exercise.kind === 'listen' && (
-          <View style={styles.audio}>
-            <CourseButton label="Play Tamil" testID="TamilPlayAudio"
-              accessibilityLabel={practice.played?.id === exercise.id && practice.played.slow === false ? 'Play Tamil, recording played' : undefined} onPress={() => { void practice.play(exercise.id, false); }} />
-            <CourseButton label="Slow" testID="TamilSlowAudio"
-              accessibilityLabel={practice.played?.id === exercise.id && practice.played.slow === true ? 'Slow, recording played' : undefined} onPress={() => { void practice.play(exercise.id, true); }} />
-          </View>
-        )}
+        {exercise.kind === 'listen' && <ListenButtons id={exercise.id} practice={practice} />}
         {exercise.kind === 'translate' && (
           <FloatingSurface glass={false} style={styles.card}><PlacedText style={[styles.prompt, { color: colors.foreground }]}>{exercise.english}</PlacedText></FloatingSurface>
         )}
         {exercise.kind === 'fill' && <PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.english}</PlacedText>}
-        {exercise.kind === 'fill' ? (
-          <View style={styles.tiles}>
-            {exercise.words.map((word, index) => index === exercise.blank
-              ? selected[0] ? <AnswerTile key={index} tile={selected[0]} disabled={disabled} selected onPress={() => remove(selected[0])} />
-                : <View key={index} style={[styles.blank, { borderColor: colors.gold }]} accessibilityLabel="Blank" />
-              : <PlacedText key={index} style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{word}</PlacedText>)}
-          </View>
-        ) : tileMode ? (
-          <View style={[styles.tiles, styles.answerArea, { borderColor: colors.raised }]} testID="TamilAnswerTiles" collapsable={false}>
-            {selected.map((tile) => <AnswerTile key={tile.id} tile={tile} selected disabled={disabled} onPress={() => remove(tile)} />)}
-          </View>
-        ) : (
-          <PlacedInput accessibilityLabel="Type your answer in Tamil" testID="TamilTypedAnswer"
-            placeholder="Type in Tamil" placeholderTextColor={colors.muted} value={typed} editable={!disabled}
-            onChangeText={setTyped} autoCorrect={false} multiline style={[styles.input, { color: colors.foreground, backgroundColor: colors.surface }]} />
-        )}
-        {tileMode && (
-          <View style={styles.tiles} testID="TamilWordBank" collapsable={false}>
-            {tiles.map((tile) => selected.some((item) => item.id === tile.id)
-              ? <View key={tile.id} style={[styles.ghost, { backgroundColor: colors.surface }]}><PlacedText style={styles.hidden}>{tile.word}</PlacedText></View>
-              : <AnswerTile key={tile.id} tile={tile} disabled={disabled} onPress={() => select(tile)} />)}
-          </View>
-        )}
+        <AnswerArea exercise={exercise} tileMode={tileMode} selected={selected} typed={typed} setTyped={setTyped} disabled={disabled} remove={remove} />
+        {tileMode && <WordBank tiles={tiles} selected={selected} disabled={disabled} select={select} />}
         {exercise.kind === 'translate' && !feedback && (
           <CourseButton label={tileMode ? 'Use keyboard' : 'Use word bank'} testID="TamilSwitchAnswer" disabled={pending} onPress={changeMode} />
         )}
         {exercise.kind === 'listen' && !feedback && (
           <CourseButton label="Can’t listen now" testID="TamilSkipListening" disabled={pending} onPress={() => { void practice.skip(); }} />
         )}
-        {feedback && (
-          <FloatingSurface glass={false} style={styles.card} testID="TamilAnswerFeedback">
-            <PlacedText accessibilityLiveRegion="polite" style={[styles.prompt, { color: feedback.correct ? colors.green : colors.red }]}>
-              {feedback.correct ? 'Correct' : 'Incorrect'}
-            </PlacedText>
-            <PlacedText style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{exercise.tamil}</PlacedText>
-            {!feedback.correct && exercise.kind === 'fill' && <PlacedText style={[styles.label, { color: colors.foreground }]}>Missing word · {feedback.expected}</PlacedText>}
-            <PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.transliteration} · {exercise.english}</PlacedText>
-            {exercise.kind !== 'listen' && <CourseButton label="Play Tamil" onPress={() => { void practice.play(exercise.id, false); }} />}
-          </FloatingSurface>
-        )}
+        {feedback && <Feedback exercise={exercise} feedback={feedback} play={() => { void practice.play(exercise.id, false); }} />}
         {practice.error && <CourseMessage text={practice.error} />}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
         <CourseButton label={feedback ? 'Continue' : 'Check'} testID={feedback ? 'TamilContinue' : 'TamilCheck'}
-          disabled={pending || (!feedback && (tileMode ? selected.length === 0 : !typed?.trim()))}
+          disabled={pending || (!feedback && !answered)}
           onPress={() => {
             Keyboard.dismiss();
             if (feedback) void practice.advance();

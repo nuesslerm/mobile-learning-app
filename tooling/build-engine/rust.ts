@@ -86,6 +86,34 @@ type Tests = 'flow' | 'integration' | 'e2e' | false;
 // Read from the manifests, not `cargo metadata`: the graph is built in every CI job, and only some of them have a toolchain
 const toml = (root: string, file: string) => parse(readFileSync(join(root, file), 'utf8')) as unknown as Manifest;
 
+type Workspace = { root: string; dir: string; manifest: Manifest };
+
+/** The names of the crates `dir` depends on by path, directly or through the workspace's own table. */
+function pathDependencies({ root, dir: wsDir, manifest }: Workspace, dir: string, sections: (Dependencies | undefined)[]): string[] {
+  return sections
+    .flatMap((deps) => Object.entries(deps ?? {}))
+    .map(([key, spec]) => {
+      if (typeof spec === 'string') return null;
+      const shared = spec.workspace === true ? manifest.workspace?.dependencies?.[key]?.path : undefined;
+      if (shared) return join(wsDir, shared);
+      return spec.path ? join(dir, spec.path) : null;
+    })
+    .filter((d): d is string => Boolean(d))
+    .map((d) => toml(root, join(relative(root, resolve(root, d)), 'Cargo.toml')).package!.name);
+}
+
+function checkMetadata(file: string, { flow = {}, e2e }: Metadata): void {
+  if ('groups' in flow || 'shared' in flow) {
+    throw new Error(`${file}: flow targets are discovered from tests/flow_units, remove flow.groups and flow.shared`);
+  }
+  if (e2e && Object.keys(e2e).some((key) => !['inputs', 'uses', 'prerequisites', 'tools'].includes(key))) {
+    throw new Error(`${file}: e2e targets are discovered from tests/e2e_units; remove hand-authored groups and file partitions`);
+  }
+  if (e2e?.prerequisites?.some((task) => !/^[\w@/.-]+:[\w.-]+$/.test(task))) {
+    throw new Error(`${file}: e2e prerequisites must name an exact project:target`);
+  }
+}
+
 function crates(root: string, manifest: string): Crate[] {
   const ws = toml(root, manifest);
   const wsDir = dirname(manifest);
@@ -103,40 +131,22 @@ function crates(root: string, manifest: string): Crate[] {
       m['build-dependencies'],
       ...targetDependencies.flatMap((t) => [t.dependencies, t['build-dependencies']]),
     ];
-    const pathDependencies = (sections: (Dependencies | undefined)[]) => sections
-      .flatMap((deps) => Object.entries(deps ?? {}))
-      .map(([key, spec]) => {
-        const fromWorkspace =
-          typeof spec !== 'string' && spec.workspace === true ? ws.workspace?.dependencies?.[key] : null;
-        if (fromWorkspace?.path) return join(wsDir, fromWorkspace.path);
-        return typeof spec !== 'string' && spec.path ? join(dir, spec.path) : null;
-      })
-      .filter((d): d is string => Boolean(d))
-      .map((d) => toml(root, join(relative(root, resolve(root, d)), 'Cargo.toml')).package!.name);
-    const buildDeps = [...new Set(pathDependencies(production))];
-    const deps = [...new Set([...buildDeps, ...pathDependencies([m['dev-dependencies'], ...targetDependencies.map((t) => t['dev-dependencies'])])])];
-    const flow = pkg.metadata?.flow ?? {};
-    const integration = pkg.metadata?.integration ?? {};
-    if ('groups' in flow || 'shared' in flow) {
-      throw new Error(`${join(dir, 'Cargo.toml')}: flow targets are discovered from tests/flow_units, remove flow.groups and flow.shared`);
-    }
-    const e2e = pkg.metadata?.e2e;
-    if (e2e && Object.keys(e2e).some((key) => !['inputs', 'uses', 'prerequisites', 'tools'].includes(key))) {
-      throw new Error(`${join(dir, 'Cargo.toml')}: e2e targets are discovered from tests/e2e_units; remove hand-authored groups and file partitions`);
-    }
-    if (e2e?.prerequisites?.some((task) => !/^[\w@/.-]+:[\w.-]+$/.test(task))) {
-      throw new Error(`${join(dir, 'Cargo.toml')}: e2e prerequisites must name an exact project:target`);
-    }
+    const workspace: Workspace = { root, dir: wsDir, manifest: ws };
+    const buildDeps = [...new Set(pathDependencies(workspace, dir, production))];
+    const deps = [...new Set([...buildDeps, ...pathDependencies(workspace, dir, [m['dev-dependencies'], ...targetDependencies.map((t) => t['dev-dependencies'])])])];
+    const metadata = pkg.metadata ?? {};
+    checkMetadata(join(dir, 'Cargo.toml'), metadata);
+    const { arch, unit, flow = {}, integration = {}, e2e } = metadata;
     return {
       name: pkg.name,
       binaries: (m.bin ?? []).map(({ name }) => name),
-      architecture: pkg.metadata?.arch?.type,
+      architecture: arch?.type,
       dir: relative(root, resolve(root, dir)),
       manifest,
       deps,
       buildDeps,
       e2e: e2e ?? null,
-      tools: { unit: pkg.metadata?.unit?.tools, flow: flow.tools, integration: integration.tools, e2e: e2e?.tools },
+      tools: { unit: unit?.tools, flow: flow.tools, integration: integration.tools, e2e: e2e?.tools },
       // `[package.metadata.flow] platform`: true opts in to the platform tier, false opts out of the scan's verdict, absent leaves it to the scan
       platform: typeof flow.platform === 'boolean' ? flow.platform : null,
       // Files and binaries the flow tests read beyond the crate.
@@ -185,53 +195,50 @@ function packageOf(root: string, dir: string): string | null {
 // a crate's tasks take the `platform` input only in the platform tier (below). No other project defines `native`.
 const NATIVE: Record<string, string[]> = { native: ['nativeToolchain'] };
 
-// Rust source with comments and string and char literals blanked, so a scan sees code only (a `cfg(unix)` in a test string is no cfg)
-function rustCode(text: string): string {
+// Where the comment that starts at `i` ends; null when none starts there. A line comment leaves its newline, a block comment may nest.
+function commentEnd(text: string, i: number): number | null {
+  if (text.startsWith('//', i)) {
+    const newline = text.indexOf('\n', i);
+    return newline < 0 ? text.length : newline;
+  }
+  if (!text.startsWith('/*', i)) return null;
+  let at = i + 2;
+  for (let depth = 1; depth && at < text.length; ) {
+    const step = text.startsWith('/*', at) ? 1 : text.startsWith('*/', at) ? -1 : 0;
+    depth += step;
+    at += step ? 2 : 1;
+  }
+  return at;
+}
+
+// Where the string or char literal that starts at `i` ends; null when none starts there.
+function literalEnd(text: string, i: number): number | null {
   const char = /'(?:\\[^']+|[^\\'])'/y;
   const raw = /b?r(#*)"/y;
+  char.lastIndex = raw.lastIndex = i;
+  const rawOpen = /\w/.test(text[i - 1] ?? ' ') ? null : raw.exec(text);
+  if (rawOpen) {
+    const close = text.indexOf(`"${rawOpen[1]}`, raw.lastIndex);
+    return close < 0 ? text.length : close + 1 + rawOpen[1].length;
+  }
+  if (text[i] === '"') {
+    let at = i + 1;
+    while (at < text.length && text[at] !== '"') at += text[at] === '\\' ? 2 : 1;
+    return at + 1;
+  }
+  return char.test(text) ? char.lastIndex : null;
+}
+
+// Rust source with comments and string and char literals blanked, so a scan sees code only (a `cfg(unix)` in a test string is no cfg)
+function rustCode(text: string): string {
   let out = '';
   let i = 0;
   while (i < text.length) {
-    const c = text[i];
-    raw.lastIndex = i;
-    const rawOpen =
-      (c === 'r' || c === 'b') && !/\w/.test(text[i - 1] ?? ' ')
-        ? raw.exec(text)
-        : null;
-    char.lastIndex = i;
-    if (c === '/' && text[i + 1] === '/') {
-      while (i < text.length && text[i] !== '\n') i++;
-    } else if (c === '/' && text[i + 1] === '*') {
-      i += 2;
-      for (let depth = 1; depth && i < text.length; ) {
-        if (text.startsWith('/*', i)) {
-          depth++;
-          i += 2;
-        } else if (text.startsWith('*/', i)) {
-          depth--;
-          i += 2;
-        } else i++;
-      }
-      out += ' ';
-    } else if (rawOpen) {
-      const close = text.indexOf(`"${rawOpen[1]}`, raw.lastIndex);
-      i = close < 0 ? text.length : close + 1 + rawOpen[1].length;
-      out += ' ';
-    } else if (c === '"') {
-      for (
-        i++;
-        i < text.length && text[i] !== '"';
-        i += text[i] === '\\' ? 2 : 1
-      );
-      i++;
-      out += ' ';
-    } else if (c === "'" && char.test(text)) {
-      i = char.lastIndex;
-      out += ' ';
-    } else {
-      out += c;
-      i++;
-    }
+    const comment = commentEnd(text, i);
+    const end = comment ?? literalEnd(text, i);
+    if (end === null) out += text[i];
+    else if (!text.startsWith('//', i)) out += ' ';
+    i = end ?? i + 1;
   }
   return out;
 }
@@ -296,20 +303,15 @@ const platformTier = (root: string, c: Crate) => c.platform ?? scan(root, c.dir)
 const PACKAGE_TYPES = 'clis/pipeline/data/package-types.json';
 type TestModule = { name: string; layer: string; file: string };
 
-function testModules(root: string, { dir, architecture }: Crate, binary: 'flow' | 'e2e', units: string): TestModule[] {
+/** The module files of a suite, in the layer folders the crate's architecture declares. */
+function moduleFiles(root: string, dir: string, architecture: string | undefined, units: string): TestModule[] {
   const modules = join(root, dir, 'tests', units);
-  const suite = join(dir, 'tests', `${binary}.rs`);
-  if (!existsSync(modules)) {
-    if (binary === 'flow' || !existsSync(join(root, suite))) return [];
-    throw new Error(`${suite}: expected independently cached modules in tests/${units}`);
-  }
-  const source = readFileSync(join(root, suite), 'utf8');
   const { types } = JSON.parse(readFileSync(join(root, PACKAGE_TYPES), 'utf8')) as {
     types: Record<string, { ecosystem: string; rings: Record<string, string[]>; ringTests: Record<string, string> }>;
   };
   const type = architecture && types[architecture];
   if (!type || type.ecosystem !== 'rust') throw new Error(`${dir}/Cargo.toml: cached test modules require a Rust package type`);
-  const entries = readdirSync(modules, { withFileTypes: true }).flatMap((entry) => {
+  return readdirSync(modules, { withFileTypes: true }).flatMap((entry) => {
     const layer = entry.name;
     if (!entry.isDirectory() || !(Object.hasOwn(type.rings, layer) || Object.hasOwn(type.ringTests, layer))) {
       throw new Error(`${dir}/tests/${units}/${layer}: expected a layer declared by the ${architecture} architecture`);
@@ -321,13 +323,28 @@ function testModules(root: string, { dir, architecture }: Crate, binary: 'flow' 
       return { name: file.name.slice(0, -3), layer, file: `${units}/${layer}/${file.name}` };
     });
   }).sort((a, b) => a.name.localeCompare(b.name));
-  const names = entries.map(({ name }) => name);
+}
+
+/** A module name is a libtest filter, so none may be missing, repeated or the end of another. */
+function checkModuleNames(suite: string, units: string, names: string[]): void {
   if (new Set(names).size !== names.length) throw new Error(`${suite}: module names must be unique across layers`);
   if (names.length === 0) throw new Error(`${suite}: expected at least one test module in tests/${units}`);
   for (const name of names) {
     const overlap = names.find((other) => other !== name && other.endsWith(name));
     if (overlap) throw new Error(`${suite}: the Rust test filter ${name}:: also matches ${overlap}::`);
   }
+}
+
+function testModules(root: string, { dir, architecture }: Crate, binary: 'flow' | 'e2e', units: string): TestModule[] {
+  const modules = join(root, dir, 'tests', units);
+  const suite = join(dir, 'tests', `${binary}.rs`);
+  if (!existsSync(modules)) {
+    if (binary === 'flow' || !existsSync(join(root, suite))) return [];
+    throw new Error(`${suite}: expected independently cached modules in tests/${units}`);
+  }
+  const source = readFileSync(join(root, suite), 'utf8');
+  const entries = moduleFiles(root, dir, architecture, units);
+  checkModuleNames(suite, units, entries.map(({ name }) => name));
   const missing = new Map(entries.map(({ name, file }) => [name, file]));
   const supportPaths = { flow: 'flow/support', e2e: 'e2e_support|flow/support' }[binary];
   const declarations = new RegExp(String.raw`^(#\[allow\(dead_code\)\]\s*)?#\[path\s*=\s*"((?:${units}/[a-z][a-z0-9_]*|${supportPaths})/[a-z][a-z0-9_]*\.rs)"\]\s*mod\s+([a-z][a-z0-9_]*)\s*;`, 'gm');
@@ -654,39 +671,82 @@ export const createNodes: CreateNodes = [
           targets: {},
         };
     }
-    for (const c of all.values()) {
+    // The probe a deployment is checked with, for a crate that has one, and the named input it is keyed by
+    const deploymentProbe = (c: Crate): { targets: Record<string, RustTask>; namedInputs: Record<string, Input[]> } => {
+      if (!existsSync(join(root, c.dir, 'tests/deployed_verification.rs'))) return { targets: {}, namedInputs: {} };
       const pkg = packageOf(root, c.dir);
-      const deps = c.deps.filter((d) => all.has(d)).map((d) => all.get(d)!);
-      const probeTargets: Record<string, RustTask> = {};
-      const probeInputs: Record<string, Input[]> = {};
-      if (existsSync(join(root, c.dir, 'tests/deployed_verification.rs'))) {
-        const owner = pkg ? packageJson(root, pkg).name : projectOf(c);
-        const sources = closure([c], (crate) => crate === c ? crate.deps : crate.buildDeps);
-        const production = sources.flatMap(({ dir }) => [
-          `${dir}/**`,
-          ...['target/**', 'tests/**', 'benches/**', '**/*.md'].map((glob) => `!${dir}/${glob}`),
-        ]);
-        const sourceInput = `deploymentProbeSources-${c.name}`;
-        probeInputs[sourceInput] = fileSets(production, ['.cargo/config.toml', 'rust-toolchain.toml', 'clis/pipeline/src/infrastructure/deployment_probe.rs', ...sources.flatMap((source) => [...workspaceFiles(source.manifest), ...embeddedCode(source)])]);
-        const inputs: Input[] = [
-          'platform',
-          { runtime: 'rustc -vV' },
-          { runtime: 'cc --version' },
-          { externalDependencies: [] },
-          ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
-          { input: sourceInput, projects: [projectOf(c)] },
-          ...fileSets([`${c.dir}/tests/deployed_verification.rs`, `${c.dir}/tests/deployed_verification/**/*`], []),
-          lockSlice(c.manifest, [c.name]),
-        ];
-        probeTargets[`build-deployment-probe-${c.name}`] = {
-          ...rustTask(inputs, `wf test prepare-deployment-probe --crate ${c.name} --manifest ${c.manifest}`),
-          outputs: [`{workspaceRoot}/.agents/tmp/deployment-probes/${c.name}`],
-          metadata: {
-            tags: ['ring:testing', `package:${projectOf(c)}`, 'language:rust'],
-            deploymentProbe: { crate: c.name, dir: c.dir, owner },
-          },
-        };
+      const owner = pkg ? packageJson(root, pkg).name : projectOf(c);
+      const sources = closure([c], (crate) => crate === c ? crate.deps : crate.buildDeps);
+      const production = sources.flatMap(({ dir }) => [
+        `${dir}/**`,
+        ...['target/**', 'tests/**', 'benches/**', '**/*.md'].map((glob) => `!${dir}/${glob}`),
+      ]);
+      const sourceInput = `deploymentProbeSources-${c.name}`;
+      const reads = fileSets(production, ['.cargo/config.toml', 'rust-toolchain.toml', 'clis/pipeline/src/infrastructure/deployment_probe.rs', ...sources.flatMap((source) => [...workspaceFiles(source.manifest), ...embeddedCode(source)])]);
+      const inputs: Input[] = [
+        'platform',
+        { runtime: 'rustc -vV' },
+        { runtime: 'cc --version' },
+        { externalDependencies: [] },
+        ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
+        { input: sourceInput, projects: [projectOf(c)] },
+        ...fileSets([`${c.dir}/tests/deployed_verification.rs`, `${c.dir}/tests/deployed_verification/**/*`], []),
+        lockSlice(c.manifest, [c.name]),
+      ];
+      const probe = {
+        ...rustTask(inputs, `wf test prepare-deployment-probe --crate ${c.name} --manifest ${c.manifest}`),
+        outputs: [`{workspaceRoot}/.agents/tmp/deployment-probes/${c.name}`],
+        metadata: {
+          tags: ['ring:testing', `package:${projectOf(c)}`, 'language:rust'],
+          deploymentProbe: { crate: c.name, dir: c.dir, owner },
+        },
+      };
+      return { targets: { [`build-deployment-probe-${c.name}`]: probe }, namedInputs: { [sourceInput]: reads } };
+    };
+    // The builds of a binary that is deployed or released on its own
+    const releaseBuilds = (c: Crate): Record<string, RustTask> => {
+      if (!deployBins.has(c.name)) return {};
+      const builds: Record<string, RustTask> = {};
+      const sources = closure([c], (crate) => crate.buildDeps);
+      if (c.name === 'wf') {
+        const linked = sources.slice(1).filter(({ name }) => deployBins.has(name));
+        if (linked.length) {
+          throw new Error(`${c.manifest}: wf links its separately deployed binaries: ${linked.map(({ name }) => name).join(', ')}`);
+        }
       }
+      const inputs = binaryReads(c);
+      const binary = `-p ${c.name} --bin ${c.name} --manifest-path ${c.manifest}`;
+      const metadata = { job: 'wf-build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] };
+      builds[RELEASE_BUILD] = {
+        ...rustTask(inputs, `unset CARGO_TARGET_DIR && cargo build --locked --release --target-dir "$PWD/clis/target" ${binary}`),
+        outputs: [`{workspaceRoot}/clis/target/release/${c.name}`],
+        metadata,
+      };
+      // the binaries beside wf run on a developer's machine or in an image of their own; CI runs wf alone
+      if (c.name === 'wf') {
+        const deployInputs: Input[] = [
+          { runtime: 'musl-gcc --version' },
+          ...['WF_CLI_DEPLOY_TARGET', 'CC_x86_64_unknown_linux_musl', 'CFLAGS_x86_64_unknown_linux_musl', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS'].map((env) => ({ env })),
+        ];
+        const commands = [
+          'test -n "$WF_CLI_DEPLOY_TARGET" && test -n "$CARGO_TARGET_DIR"',
+          'build_sha=$(git rev-parse HEAD)',
+          'started=$(date +%s%3N)',
+          `WF_BUILD_SHA="$build_sha" cargo build --locked --profile deploy --timings --target "$WF_CLI_DEPLOY_TARGET" ${binary}`,
+          'timings="$CARGO_TARGET_DIR/cli-deploy-timings"',
+          'mkdir -p "$timings"',
+          `cp "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" "$timings/${c.name}.html"`,
+          `printf '%s\\n' "$started" > "$timings/${c.name}.start"`,
+          `mkdir -p ${DEPLOY_BINS}`,
+          `install -m 755 "$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}" ${DEPLOY_BINS}/${c.name}`,
+        ];
+        builds[DEPLOY_BUILD] = { ...rustTask([...inputs, ...deployInputs], commands.join(' && ')), outputs: [`{workspaceRoot}/${DEPLOY_BINS}/${c.name}`], metadata };
+      }
+      return builds;
+    };
+    const crateProject = (c: Crate): ProjectConfiguration => {
+      const deps = c.deps.filter((d) => all.has(d)).map((d) => all.get(d)!);
+      const probe = deploymentProbe(c);
       const tier = platformTier(root, c) ? ['platform'] : [];
       const checks = [...OWN, ...tier, ...extra(c, [], false)];
       const unit = hasUnitTests(root, c.dir)
@@ -800,44 +860,6 @@ export const createNodes: CreateNodes = [
           )),
         ];
       }));
-      const builds = nativeBuild(c);
-      if (deployBins.has(c.name)) {
-        const sources = closure([c], (crate) => crate.buildDeps);
-        if (c.name === 'wf') {
-          const linked = sources.slice(1).filter(({ name }) => deployBins.has(name));
-          if (linked.length) {
-            throw new Error(`${c.manifest}: wf links its separately deployed binaries: ${linked.map(({ name }) => name).join(', ')}`);
-          }
-        }
-        const inputs = binaryReads(c);
-        const binary = `-p ${c.name} --bin ${c.name} --manifest-path ${c.manifest}`;
-        const metadata = { job: 'wf-build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] };
-        builds[RELEASE_BUILD] = {
-          ...rustTask(inputs, `unset CARGO_TARGET_DIR && cargo build --locked --release --target-dir "$PWD/clis/target" ${binary}`),
-          outputs: [`{workspaceRoot}/clis/target/release/${c.name}`],
-          metadata,
-        };
-        // the binaries beside wf run on a developer's machine or in an image of their own; CI runs wf alone
-        if (c.name === 'wf') {
-          const deployInputs: Input[] = [
-            { runtime: 'musl-gcc --version' },
-            ...['WF_CLI_DEPLOY_TARGET', 'CC_x86_64_unknown_linux_musl', 'CFLAGS_x86_64_unknown_linux_musl', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS'].map((env) => ({ env })),
-          ];
-          const commands = [
-            'test -n "$WF_CLI_DEPLOY_TARGET" && test -n "$CARGO_TARGET_DIR"',
-            'build_sha=$(git rev-parse HEAD)',
-            'started=$(date +%s%3N)',
-            `WF_BUILD_SHA="$build_sha" cargo build --locked --profile deploy --timings --target "$WF_CLI_DEPLOY_TARGET" ${binary}`,
-            'timings="$CARGO_TARGET_DIR/cli-deploy-timings"',
-            'mkdir -p "$timings"',
-            `cp "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" "$timings/${c.name}.html"`,
-            `printf '%s\\n' "$started" > "$timings/${c.name}.start"`,
-            `mkdir -p ${DEPLOY_BINS}`,
-            `install -m 755 "$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}" ${DEPLOY_BINS}/${c.name}`,
-          ];
-          builds[DEPLOY_BUILD] = { ...rustTask([...inputs, ...deployInputs], commands.join(' && ')), outputs: [`{workspaceRoot}/${DEPLOY_BINS}/${c.name}`], metadata };
-        }
-      }
       const usesRca = RCA_BINARIES.every((name) => c.integration.uses.includes(name));
       const withRcaBins = (t: RustTask): RustTask =>
         usesRca
@@ -854,17 +876,18 @@ export const createNodes: CreateNodes = [
         ...(integration ? { 'integration': withRcaBins(integration) } : {}),
         ...Object.fromEntries(Object.entries(integrationTargets).map(([k, t]) => [k, withRcaBins(t)])),
         ...(integration ? Object.fromEntries(Object.entries(replayTargets).map(([k, t]) => [k, withRcaBins(t)])) : {}),
-        ...probeTargets,
+        ...probe.targets,
         ...e2eTargets,
       };
-      byManifest.get(c.manifest)![c.dir] = {
+      return {
         name: `crate-${c.name}`,
         tags: ['rust'],
-        namedInputs: { ...NATIVE, embedded: embeddedCode(c).map((file) => `{workspaceRoot}/${file}`), ...probeInputs },
+        namedInputs: { ...NATIVE, embedded: embeddedCode(c).map((file) => `{workspaceRoot}/${file}`), ...probe.namedInputs },
         implicitDependencies: [...new Set(deps.map(projectOf))],
-        targets: withSuites(c, { ...clippy, ...targets, ...unit, ...builds }) as ProjectConfiguration['targets'],
+        targets: withSuites(c, { ...clippy, ...targets, ...unit, ...nativeBuild(c), ...releaseBuilds(c) }) as ProjectConfiguration['targets'],
       };
-    }
+    };
+    for (const c of all.values()) byManifest.get(c.manifest)![c.dir] = crateProject(c);
     for (const file of files.filter((f) => f.endsWith('package.json') && !f.startsWith('references/'))) {
       const { scripts = {} } = readJsonFile<{ scripts?: Record<string, string> }>(join(root, file));
       const tested = Object.keys(scripts).find((script) => /^(test|lint|check|typecheck)\b/.test(script) && scripts[script].includes('cargo '));

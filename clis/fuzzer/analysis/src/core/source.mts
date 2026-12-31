@@ -52,6 +52,12 @@ export function unwrap(ts: Compiler, node: ts.Node | undefined): ts.Node | undef
   return node;
 }
 
+/** What a `const` was given; undefined for any other declaration. */
+export function constInitializer(ts: Compiler, binding: ts.Node | undefined): ts.Expression | undefined {
+  return binding && ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
+    (binding.parent.flags & ts.NodeFlags.Const) ? binding.initializer : undefined;
+}
+
 export function literal(ts: Compiler, node: ts.Node | undefined): string | null {
   node = unwrap(ts, node);
   return node && ts.isStringLiteralLike(node) ? node.text : null;
@@ -131,20 +137,25 @@ function exits(ts: Compiler, statement: ts.Statement | undefined): boolean {
     exits(ts, statement.thenStatement) && exits(ts, statement.elseStatement);
 }
 
+/** The conditions an earlier `if` of the block leaves behind because one of its branches exits. */
+function earlierExits(ts: Compiler, block: ts.Block, child: ts.Node): GuardBranch[] {
+  const branches: GuardBranch[] = [];
+  for (let index = block.statements.findIndex(statement => statement === child) - 1; index >= 0; index--) {
+    const preceding = block.statements[index];
+    if (!ts.isIfStatement(preceding)) continue;
+    const thenExits = exits(ts, preceding.thenStatement);
+    const elseExits = exits(ts, preceding.elseStatement);
+    if (thenExits !== elseExits) branches.push({ expression: preceding.expression, when: elseExits });
+  }
+  return branches;
+}
+
 export function guardContext(ts: Compiler, node: ts.Node, boundary: ts.Node | null): GuardContext {
   const branches: GuardBranch[] = [];
   let repeated = false;
   for (let child = node; child.parent && child !== boundary; child = child.parent) {
     const parent = child.parent;
-    if (ts.isBlock(parent)) {
-      for (let index = parent.statements.findIndex(statement => statement === child) - 1; index >= 0; index--) {
-        const preceding = parent.statements[index];
-        if (!ts.isIfStatement(preceding)) continue;
-        const thenExits = exits(ts, preceding.thenStatement);
-        const elseExits = exits(ts, preceding.elseStatement);
-        if (thenExits !== elseExits) branches.push({ expression: preceding.expression, when: elseExits });
-      }
-    }
+    if (ts.isBlock(parent)) branches.push(...earlierExits(ts, parent, child));
     if (ts.isIfStatement(parent) || ts.isConditionalExpression(parent)) {
       const condition = ts.isIfStatement(parent) ? parent.expression : parent.condition;
       const positive = ts.isIfStatement(parent) ? parent.thenStatement : parent.whenTrue;
@@ -200,47 +211,41 @@ function isLinking(ts: Compiler, receiver: ts.Identifier, declaration: Declarati
   });
 }
 
+function drawerDispatch(ts: Compiler, arg: ts.Node | undefined): 'drawer-open' | 'drawer-close' | undefined {
+  if (!arg || !ts.isObjectLiteralExpression(arg)) return undefined;
+  const type = arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'type');
+  const action = type && literal(ts, type.initializer);
+  if (action === 'OPEN_DRAWER') return 'drawer-open';
+  return action === 'CLOSE_DRAWER' ? 'drawer-close' : undefined;
+}
+
+function routerAction(ts: Compiler, call: ts.CallExpression, callee: ts.PropertyAccessExpression): Effect | null {
+  const receiver = callee.expression.getText();
+  const fromParentDrawer = /^(?:nav|navigation)\.getParent\(\)$/.test(receiver);
+  if (!/^(?:router|nav|navigation|drawer)$/.test(receiver) && !fromParentDrawer) return null;
+  const name = callee.name.text;
+  const drawer = name === 'dispatch' && drawerDispatch(ts, call.arguments[0]);
+  if (drawer) return { kind: drawer, target: 'sidebar', ...(fromParentDrawer ? { fromParentDrawer: true } : {}) };
+  if (name === 'setParams') return { kind: 'route-params', routeParams: { expression: call.getText() } };
+  const kind = NAVIGATION_METHODS.get(name);
+  return kind ? { kind, argument: call.arguments[0] } : null;
+}
+
 function callAction(ts: Compiler, call: ts.CallExpression, sheets: ReadonlyMap<string, string>,
                     declaration: Declaration): Effect | null {
   const callee = unwrap(ts, call.expression);
-  if (!callee) return null;
   const arg = call.arguments[0];
-  const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
-  if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
-      && name === 'openURL' && isLinking(ts, callee.expression, declaration)) {
-    return { kind: 'open-url', argument: arg };
+  if (callee && ts.isPropertyAccessExpression(callee)) {
+    const opensUrl = callee.name.text === 'openURL' && ts.isIdentifier(callee.expression) &&
+      isLinking(ts, callee.expression, declaration);
+    return opensUrl ? { kind: 'open-url', argument: arg } : routerAction(ts, call, callee);
   }
-  if (ts.isPropertyAccessExpression(callee)) {
-    const receiver = callee.expression.getText();
-    const fromParentDrawer = /^(?:nav|navigation)\.getParent\(\)$/.test(receiver);
-    if (/^(?:router|nav|navigation|drawer)$/.test(receiver) || fromParentDrawer) {
-      if (name === 'dispatch' && arg && ts.isObjectLiteralExpression(arg)) {
-        const type = arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'type');
-        const action = type && literal(ts, type.initializer);
-        if (action === 'OPEN_DRAWER' || action === 'CLOSE_DRAWER') {
-          return {
-            kind: action === 'OPEN_DRAWER' ? 'drawer-open' : 'drawer-close',
-            target: 'sidebar',
-            ...(fromParentDrawer ? { fromParentDrawer: true } : {}),
-          };
-        }
-      }
-      if (name === 'setParams') {
-        return { kind: 'route-params', routeParams: { expression: call.getText() } };
-      }
-      const kind = name && NAVIGATION_METHODS.get(name);
-      if (kind) return { kind, argument: arg };
-    }
-  }
-  const helper = ts.isIdentifier(callee) && NAVIGATION_HELPERS.get(callee.text);
+  if (!callee || !ts.isIdentifier(callee)) return null;
+  const helper = NAVIGATION_HELPERS.get(callee.text);
   if (helper) return { kind: helper, argument: arg };
-  const sheet = ts.isIdentifier(callee) && sheets.get(callee.text);
-  if (sheet && arg) {
-    if (arg.kind === ts.SyntaxKind.TrueKeyword || arg.kind === ts.SyntaxKind.FalseKeyword) {
-      return { kind: arg.kind === ts.SyntaxKind.TrueKeyword ? 'sheet-open' : 'sheet-close', target: sheet };
-    }
-  }
-  return null;
+  const sheet = sheets.get(callee.text);
+  if (sheet && arg?.kind === ts.SyntaxKind.TrueKeyword) return { kind: 'sheet-open', target: sheet };
+  return sheet && arg?.kind === ts.SyntaxKind.FalseKeyword ? { kind: 'sheet-close', target: sheet } : null;
 }
 
 export function sheetSetters(ts: Compiler, boundary: ts.Node): Map<string, string> {
@@ -382,6 +387,26 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
   return written;
 }
 
+const CONTINUATIONS = new Map([
+  ['then', ['fulfilled', 'rejected']], ['catch', ['rejected']], ['finally', ['settled']],
+]);
+const FOCUSED: Condition = { expression: 'focused screen can start a navigation action', when: true };
+
+function optionalAccess(ts: Compiler, node: ts.Expression): boolean {
+  return ts.isPropertyAccessExpression(node) && Boolean(node.questionDotToken);
+}
+
+/** `guards` and that whatever makes this call optional is there. */
+function callGuards(ts: Compiler, call: ts.CallExpression, runtime: Effect | undefined, guards: Condition[]): Condition[] {
+  const callee = call.expression;
+  const request = runtime?.browserRequest ?? runtime?.terminalRequest;
+  const needsReceiver = request?.requiresConnection || (runtime?.abortRequest && optionalAccess(ts, callee));
+  if (needsReceiver && ts.isPropertyAccessExpression(callee)) {
+    return [...guards, { expression: callee.expression.getText(), when: true }];
+  }
+  return call.questionDotToken || optionalAccess(ts, callee) ? [...guards, { expression: callee.getText(), when: true }] : guards;
+}
+
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string, {
                                  inputChoices, returnedHandler, promise, isQueryRefetch, runtimeEffect, isUseRef, followSetterAliases = true,
@@ -398,97 +423,108 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
   const active = new Set<ts.Node>();
   const continuationGuards = new Set<Condition>();
   const routeGateGuards = new Set<Condition>();
+  function reachedGuards(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings,
+                         navigation: boolean): Condition[] | undefined {
+    const context = [...guards];
+    if (!ts.isBinaryExpression(node) && !ts.isCallExpression(node)) return context;
+    for (const { expression, when } of guardContext(ts, node, boundary).branches ?? []) {
+      const known = knownStringGuard(ts, expression, declaration, bindings, navigation);
+      if (known === undefined) context.push({ expression: expression.getText(), when });
+      else if (known !== when) return undefined;
+    }
+    return context;
+  }
+  function assignment(node: ts.BinaryExpression, guards: Condition[]): void {
+    const stateEffect = animatedWrite(ts, node, declaration);
+    if (stateEffect) actions.push({ kind: 'state-write', stateEffect, guards });
+    const ref = refWrite(ts, node, declaration, isUseRef);
+    if (ref) actions.push({ kind: 'ref-write', stateEffect: ref, guards });
+  }
+  function gatedRoute(node: ts.CallExpression, guards: Condition[], bindings: LiteralBindings): boolean {
+    const method = routeGateMethod(ts, node.expression, declaration);
+    const target = node.arguments[0];
+    if (method === 'leave' && target && !node.questionDotToken) {
+      const guard = { ...FOCUSED };
+      routeGateGuards.add(guard);
+      inspect(target, [...guards, guard], bindings);
+      return true;
+    }
+    if (method === 'pushRoute') {
+      actions.push({ kind: 'push', argument: target, guards: [...guards, { ...FOCUSED }] });
+      return true;
+    }
+    if (!target || !declaredRouteHelper(ts, node.expression, declaration, 'backOrReplace')) return false;
+    actions.push({ kind: 'back', guards: [...guards, { expression: 'router.canGoBack()', when: true }] });
+    actions.push({ kind: 'replace', argument: target, guards: [...guards, { expression: 'router.canGoBack()', when: false }] });
+    return true;
+  }
+  function sheetDismissal(node: ts.CallExpression, guards: Condition[], bindings: LiteralBindings): boolean {
+    const sheet = dismissOwner(ts, node.expression, declaration);
+    const arg = unwrap(ts, node.arguments[0]);
+    if (!sheet || node.questionDotToken || node.arguments.length > 1 ||
+        (arg && !ts.isIdentifier(arg) && !ts.isArrowFunction(arg) && !ts.isFunctionExpression(arg))) return false;
+    const after = arg && !(ts.isIdentifier(arg) && arg.text === 'undefined' && !declaration(arg)) ? arg : undefined;
+    const onClose = properties(ts, sheet).get('onClose');
+    actions.push({ kind: 'sheet-dismiss', guards,
+      sheetDismiss: { expression: node.getText(), callback: after ? 'after' : 'onClose' } });
+    const completed = [...guards, { expression: 'sheet dismissal completed', when: true }];
+    inspect(after ?? onClose, completed, bindings);
+    if (after) inspect(onClose, [...completed, { expression: 'skin runs onClose with the supplied callback', when: true }], bindings);
+    return true;
+  }
+  function stateWrites(node: ts.CallExpression, navigation: Effect | null, bindings: LiteralBindings, input?: StateInput) {
+    const setsSheet = navigation?.kind === 'sheet-open' || navigation?.kind === 'sheet-close';
+    const local = !navigation || setsSheet ? localWrite(ts, node.expression, declaration,
+      literalArgument(ts, node.arguments[0], declaration, bindings) ?? node.arguments[0], input, followSetterAliases) : undefined;
+    if (local) return [local];
+    return navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
+  }
+  function navigate(node: ts.CallExpression, navigation: Effect, guards: Condition[], bindings: LiteralBindings): void {
+    const callee = node.expression;
+    actions.push({
+      ...navigation, argument: forwardedArgument(ts, navigation.argument, declaration, bindings, isSource) ?? navigation.argument,
+      guards: ts.isPropertyAccessExpression(callee) && callee.questionDotToken
+        ? [...guards, { expression: callee.expression.getText(), when: true }] : guards,
+    });
+  }
+  function followCall(node: ts.CallExpression, context: Condition[], bindings: LiteralBindings): void {
+    const callee = node.expression;
+    const runtime = runtimeEffect?.(node);
+    const guards = callGuards(ts, node, runtime, context);
+    if (runtime) {
+      actions.push({ ...runtime, guards });
+      return;
+    }
+    if (isQueryRefetch?.(callee)) {
+      actions.push({ kind: 'query-refetch', queryRefetch: callee.getText(), guards });
+      return;
+    }
+    const access = ts.isPropertyAccessExpression(callee) ? callee : undefined;
+    const resolved = ts.isIdentifier(callee) ? callee : access && returnedHandler?.(access);
+    if (resolved && isSource(resolved)) {
+      inspect(resolved, guards, bindings, node.arguments.map(arg => forwardedArgument(ts, arg, declaration, bindings, isSource)));
+      return;
+    }
+    const stages = access && CONTINUATIONS.get(access.name.text);
+    if (!access || !stages || !promise?.(access.expression)) return;
+    for (const [index, stage] of stages.entries()) {
+      const guard = { expression: `${access.expression.getText()} ${stage}`, when: true };
+      continuationGuards.add(guard);
+      inspect(node.arguments[index], [...guards, guard], bindings);
+    }
+  }
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
     const navigation = ts.isCallExpression(node) ? callAction(ts, node, sheets, declaration) : null;
-    const context = [...guards];
-    if (ts.isBinaryExpression(node) || ts.isCallExpression(node)) {
-      for (const { expression, when } of guardContext(ts, node, boundary).branches ?? []) {
-        const known = knownStringGuard(ts, expression, declaration, bindings, navigation !== null);
-        if (known === undefined) context.push({ expression: expression.getText(), when });
-        else if (known !== when) return;
-      }
-    }
-    if (ts.isBinaryExpression(node)) {
-      const stateEffect = animatedWrite(ts, node, declaration);
-      if (stateEffect) actions.push({ kind: 'state-write', stateEffect, guards: context });
-      const ref = refWrite(ts, node, declaration, isUseRef);
-      if (ref) actions.push({ kind: 'ref-write', stateEffect: ref, guards: context });
-    }
+    const context = reachedGuards(node, boundary, guards, bindings, navigation !== null);
+    if (!context) return;
+    if (ts.isBinaryExpression(node)) assignment(node, context);
     if (ts.isCallExpression(node)) {
-      const method = routeGateMethod(ts, node.expression, declaration);
-      if (method === 'leave' && node.arguments[0] && !node.questionDotToken) {
-        const guard = { expression: 'focused screen can start a navigation action', when: true };
-        routeGateGuards.add(guard);
-        inspect(node.arguments[0], [...context, guard], bindings);
-        return;
-      }
-      if (method === 'pushRoute') {
-        actions.push({ kind: 'push', argument: node.arguments[0],
-          guards: [...context, { expression: 'focused screen can start a navigation action', when: true }] });
-        return;
-      }
-      if (declaredRouteHelper(ts, node.expression, declaration, 'backOrReplace') && node.arguments[0]) {
-        actions.push({ kind: 'back', guards: [...context, { expression: 'router.canGoBack()', when: true }] });
-        actions.push({ kind: 'replace', argument: node.arguments[0],
-          guards: [...context, { expression: 'router.canGoBack()', when: false }] });
-        return;
-      }
-      const sheet = dismissOwner(ts, node.expression, declaration);
-      const arg = unwrap(ts, node.arguments[0]);
-      if (sheet && !node.questionDotToken && node.arguments.length <= 1 &&
-          (!arg || ts.isIdentifier(arg) || ts.isArrowFunction(arg) || ts.isFunctionExpression(arg))) {
-        const after = arg && !(ts.isIdentifier(arg) && arg.text === 'undefined' && !declaration(arg)) ? arg : undefined;
-        const onClose = properties(ts, sheet).get('onClose');
-        actions.push({ kind: 'sheet-dismiss', guards: context,
-          sheetDismiss: { expression: node.getText(), callback: after ? 'after' : 'onClose' } });
-        const completed = [...context, { expression: 'sheet dismissal completed', when: true }];
-        inspect(after ?? onClose, completed, bindings);
-        if (after) inspect(onClose, [...completed, { expression: 'skin runs onClose with the supplied callback', when: true }], bindings);
-        return;
-      }
-      const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'
-        ? localWrite(ts, node.expression, declaration,
-          literalArgument(ts, node.arguments[0], declaration, bindings) ?? node.arguments[0], input, followSetterAliases) : undefined;
-      const stateEffects = local ? [local] : navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
-      if (navigation) {
-        const navGuards = ts.isPropertyAccessExpression(node.expression) && node.expression.questionDotToken
-          ? [...context, { expression: node.expression.expression.getText(), when: true }] : context;
-        actions.push({
-          ...navigation, argument: forwardedArgument(ts, navigation.argument, declaration, bindings, isSource) ?? navigation.argument,
-          guards: navGuards,
-        });
-      }
-      for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards: context });
-      if (!navigation && !stateEffects.length) {
-        const callee = node.expression;
-        const resolved = ts.isIdentifier(callee) ? callee
-          : ts.isPropertyAccessExpression(callee) ? returnedHandler?.(callee) : undefined;
-        const runtime = runtimeEffect?.(node);
-        const request = runtime?.browserRequest ?? runtime?.terminalRequest;
-        const receiverGuard = request?.requiresConnection || (runtime?.abortRequest &&
-          ts.isPropertyAccessExpression(callee) && callee.questionDotToken);
-        const callGuards = receiverGuard && ts.isPropertyAccessExpression(callee)
-          ? [...context, { expression: callee.expression.getText(), when: true }]
-          : node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
-          ? [...context, { expression: callee.getText(), when: true }] : context;
-        if (runtime) {
-          actions.push({ ...runtime, guards: callGuards });
-        } else if (isQueryRefetch?.(callee)) {
-          actions.push({ kind: 'query-refetch', queryRefetch: callee.getText(), guards: callGuards });
-        } else if (resolved && isSource(resolved)) {
-          inspect(resolved, callGuards, bindings, node.arguments.map(arg => forwardedArgument(ts, arg, declaration, bindings, isSource)));
-        } else if (ts.isPropertyAccessExpression(callee) &&
-                   ['then', 'catch', 'finally'].includes(callee.name.text) && promise?.(callee.expression)) {
-          const stages = callee.name.text === 'then' ? ['fulfilled', 'rejected']
-            : callee.name.text === 'catch' ? ['rejected'] : callee.name.text === 'finally' ? ['settled'] : [];
-          for (const [index, stage] of stages.entries()) {
-            const guard = { expression: `${callee.expression.getText()} ${stage}`, when: true };
-            continuationGuards.add(guard);
-            inspect(node.arguments[index], [...callGuards, guard], bindings);
-          }
-        }
-      }
+      if (gatedRoute(node, context, bindings) || sheetDismissal(node, context, bindings)) return;
+      const writes = stateWrites(node, navigation, bindings, input);
+      if (navigation) navigate(node, navigation, context, bindings);
+      for (const stateEffect of writes) actions.push({ kind: 'state-write', stateEffect, guards: context });
+      if (!navigation && !writes.length) followCall(node, context, bindings);
     }
     const nestedGuards = ts.isCatchClause(node) ? [...guards, { expression: 'An exception was thrown', when: true }] : guards;
     ts.forEachChild(node, child => visit(child, boundary, nestedGuards, bindings, input));
@@ -504,37 +540,54 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       active.delete(node);
     }
   }
+  function inspectReference(node: ts.Identifier | ts.PropertyAccessExpression, guards: Condition[], inherited: LiteralBindings,
+                            passed: readonly (ForwardedBinding | undefined)[], options?: readonly string[]): void {
+    if (isQueryRefetch?.(node)) {
+      actions.push({ kind: 'query-refetch', queryRefetch: node.getText(), guards });
+      return;
+    }
+    const runtime = ts.isPropertyAccessExpression(node) ? runtimeEffect?.(node) : undefined;
+    if (runtime) {
+      actions.push({ ...runtime, guards });
+      return;
+    }
+    const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration, undefined,
+      options ? { values: options } : undefined, followSetterAliases) : undefined;
+    if (local && event === 'onSelect') {
+      actions.push({ kind: 'state-write', stateEffect: local, guards, fromSelectionInput: true });
+      return;
+    }
+    const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
+    for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
+    if (stateEffects.length) return;
+    const resolved = returnedHandler?.(node) ?? declaration(node);
+    if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed, options);
+  }
+  function inspectBody(node: ts.Node, guards: Condition[], inherited: LiteralBindings,
+                       passed: readonly (ForwardedBinding | undefined)[], options?: readonly string[]): void {
+    const parameters = ts.isFunctionLike(node) ? node.parameters : undefined;
+    const written = parameters && (options || passed.some(Boolean)) ? writtenBindings(ts, node, declaration) : new Set<ts.Node>();
+    const bindings = new Map(inherited);
+    parameters?.forEach((parameter, index) => {
+      const value = passed[index];
+      if (value && !written.has(parameter) && ts.isIdentifier(parameter.name)) bindings.set(parameter, value);
+    });
+    const parameter = parameters?.[0];
+    const input = options && parameter && ts.isIdentifier(parameter.name) && !written.has(parameter)
+      ? { values: options, source: parameter } : undefined;
+    visit(node, node, guards, bindings, input);
+  }
   function inspectNode(node: ts.Node, guards: Condition[], inherited: LiteralBindings,
                        passed: readonly (ForwardedBinding | undefined)[], options?: readonly string[]): void {
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-      if (isQueryRefetch?.(node)) {
-        actions.push({ kind: 'query-refetch', queryRefetch: node.getText(), guards });
-        return;
-      }
-      const runtime = ts.isPropertyAccessExpression(node) ? runtimeEffect?.(node) : undefined;
-      if (runtime) {
-        actions.push({ ...runtime, guards });
-        return;
-      }
-      const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration, undefined,
-        options ? { values: options } : undefined, followSetterAliases) : undefined;
-      if (local && event === 'onSelect') {
-        actions.push({ kind: 'state-write', stateEffect: local, guards, fromSelectionInput: true });
-        return;
-      }
-      const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
-      for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
-      if (stateEffects.length) return;
-      const resolved = returnedHandler?.(node) ?? declaration(node);
-      if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed, options);
+      inspectReference(node, guards, inherited, passed, options);
     } else if (ts.isConditionalExpression(node) &&
                (withoutValue(ts, node.whenTrue, declaration) || withoutValue(ts, node.whenFalse, declaration))) {
       for (const [when, branch] of [[true, node.whenTrue], [false, node.whenFalse]] as const) {
-        if (!withoutValue(ts, branch, declaration)) {
-          const first = actions.length;
-          inspect(branch, [...guards, { expression: node.condition.getText(), when }], inherited, passed, options);
-          for (const action of actions.slice(first)) action.afterOptionalHandler = true;
-        }
+        if (withoutValue(ts, branch, declaration)) continue;
+        const first = actions.length;
+        inspect(branch, [...guards, { expression: node.condition.getText(), when }], inherited, passed, options);
+        for (const action of actions.slice(first)) action.afterOptionalHandler = true;
       }
     } else if (ts.isVariableDeclaration(node)) {
       inspect(node.initializer, guards, inherited, passed, options);
@@ -546,18 +599,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       if (returned) inspect(returned, guards, inherited, passed, options);
       else visit(node, node, guards, inherited);
     } else {
-      const bindings = new Map(inherited);
-      if (passed.some(Boolean) && ts.isFunctionLike(node)) {
-        const written = writtenBindings(ts, node, declaration);
-        node.parameters.forEach((parameter, index) => {
-          const value = passed[index];
-          if (value && !written.has(parameter) && ts.isIdentifier(parameter.name)) bindings.set(parameter, value);
-        });
-      }
-      const parameter = ts.isFunctionLike(node) ? node.parameters[0] : undefined;
-      const input = options && parameter && ts.isIdentifier(parameter.name) && !writtenBindings(ts, node, declaration).has(parameter)
-        ? { values: options, source: parameter } : undefined;
-      visit(node, node, guards, bindings, input);
+      inspectBody(node, guards, inherited, passed, options);
     }
   }
   inspect(handler, [], new Map(), [], inputChoices);
@@ -585,6 +627,12 @@ function routeReturns(ts: Compiler, body: ts.Block): ts.ReturnStatement[] {
   return returns;
 }
 
+function syncFunction(ts: Compiler, node: ts.Node | undefined):
+  ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration | undefined {
+  if (!node || (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node) && !ts.isFunctionDeclaration(node))) return undefined;
+  return node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword) ? undefined : node;
+}
+
 function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: Declaration, isSource: SourceFilter,
                          seen = new Set<ts.Node>()): ts.Node | undefined {
   const node = unwrap(ts, input);
@@ -595,14 +643,12 @@ function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: 
   if (!isCall && ts.isStringLiteralLike(binding)) return binding;
   const next = new Set([...seen, node, binding]);
   let value = binding;
-  if (ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
-      (binding.parent.flags & ts.NodeFlags.Const) && binding.initializer) {
-    value = routeExpression(ts, binding.initializer, declaration, isSource, next) ?? binding;
+  const initializer = constInitializer(ts, binding);
+  if (initializer) {
+    value = routeExpression(ts, initializer, declaration, isSource, next) ?? binding;
     if (!isCall) return value;
   }
-  if (!isCall || (!ts.isArrowFunction(value) && !ts.isFunctionExpression(value) && !ts.isFunctionDeclaration(value)) ||
-      value.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)) return node;
-  const body = value.body;
+  const body = isCall ? syncFunction(ts, value)?.body : undefined;
   if (!body) return node;
   if (!ts.isBlock(body)) return routeExpression(ts, body, declaration, isSource, next);
   const returns = routeReturns(ts, body);
@@ -615,11 +661,8 @@ function guardedRouteReturns(ts: Compiler, call: ts.CallExpression, declaration:
   { expression: ts.Expression; guards: Condition[] }[] {
   const binding = declaration(call.expression);
   if (!binding || !isSource(binding)) return [];
-  const builder = ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
-      binding.parent.flags & ts.NodeFlags.Const ? unwrap(ts, binding.initializer) : binding;
-  if (!builder || (!ts.isArrowFunction(builder) && !ts.isFunctionExpression(builder) && !ts.isFunctionDeclaration(builder)) ||
-      builder.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)) return [];
-  const body = builder.body;
+  const builder = syncFunction(ts, unwrap(ts, constInitializer(ts, binding)) ?? binding);
+  const body = builder?.body;
   if (!body || !ts.isBlock(body) || !exits(ts, body)) return [];
   const returns = routeReturns(ts, body);
   const alternatives: { expression: ts.Expression; guards: Condition[] }[] = [];
@@ -631,6 +674,28 @@ function guardedRouteReturns(ts: Compiler, call: ts.CallExpression, declaration:
     alternatives.push({ expression: result.expression, guards: guardContext(ts, result, builder).guards });
   }
   return alternatives.length > 1 ? alternatives : [];
+}
+
+/** The route a template starts with, when all it adds is a query. */
+function queriedRoute(ts: Compiler, expression: ts.TemplateExpression, declaration: Declaration,
+                      isSource: SourceFilter): ts.Node | undefined {
+  const first = expression.templateSpans[0];
+  if (expression.head.text || !first || !/^[?#]/.test(first.literal.text)) return undefined;
+  const prefix = routeExpression(ts, first.expression, declaration, isSource);
+  if (!prefix || prefix === expression) return undefined;
+  const isRoute = ts.isStringLiteralLike(prefix) || (ts.isTemplateExpression(prefix) && prefix.head.text.startsWith('/'));
+  return isRoute ? prefix : undefined;
+}
+
+/** The segments of a template's path, null for one that is filled in; undefined when a value covers only part of a segment. */
+function pathSegments(expression: ts.TemplateExpression): (string | null)[] | undefined {
+  const pieces = [expression.head.text, ...expression.templateSpans.map(span => span.literal.text)];
+  const marker = '\u0000';
+  const path = pieces.join(marker).split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  if (!path.startsWith('/') || path.startsWith('//') || pieces.some(piece => piece.includes(marker))) return undefined;
+  const segments = path.slice(1).split('/');
+  if (!segments.every(segment => segment === marker || (segment && !segment.includes(marker)))) return undefined;
+  return segments.map(segment => segment === marker ? null : segment);
 }
 
 function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSource: SourceFilter,
@@ -654,23 +719,10 @@ function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSour
   if (exactHost) return { target: url, externalHost: exactHost };
   const externalHost = templateHost(ts, expression, declaration, isSource);
   if (externalHost) return { target, targetExpression, externalHost };
-  const first = expression.templateSpans[0];
-  if (!expression.head.text && expression.templateSpans.length && /^[?#]/.test(first.literal.text)) {
-    const prefix = routeExpression(ts, first.expression, declaration, isSource);
-    if (prefix && prefix !== expression && (ts.isStringLiteralLike(prefix) ||
-        (ts.isTemplateExpression(prefix) && prefix.head.text.startsWith('/')))) {
-      return targetOf(ts, { ...action, argument: prefix }, declaration, isSource, original ?? arg);
-    }
-  }
-  const pieces = [expression.head.text, ...expression.templateSpans.map(span => span.literal.text)];
-  const marker = '\u0000';
-  const template = pieces.join(marker);
-  const path = template.split(/[?#]/, 1)[0].replace(/\/+$/, '');
-  const segments = path.slice(1).split('/');
-  const canonical = path.startsWith('/') && !path.startsWith('//') && pieces.every(piece => !piece.includes(marker)) &&
-    segments.every(segment => segment === marker || (segment && !segment.includes(marker)));
-  return { target, targetExpression,
-    ...(canonical ? { targetSegments: segments.map(segment => segment === marker ? null : segment) } : {}) };
+  const prefix = queriedRoute(ts, expression, declaration, isSource);
+  if (prefix) return targetOf(ts, { ...action, argument: prefix }, declaration, isSource, original ?? arg);
+  const targetSegments = pathSegments(expression);
+  return { target, targetExpression, ...(targetSegments ? { targetSegments } : {}) };
 }
 
 export function webHost(text: string, complete = true): string | undefined {
@@ -686,10 +738,8 @@ function constantString(ts: Compiler, expression: ts.Node, declaration: Declarat
   const next = new Set([...seen, node]);
   if (ts.isIdentifier(node)) {
     const binding = declaration(node);
-    if (!binding || !isSource(binding) || !ts.isVariableDeclaration(binding) ||
-        !ts.isVariableDeclarationList(binding.parent) || !(binding.parent.flags & ts.NodeFlags.Const) ||
-        !binding.initializer) return undefined;
-    return constantString(ts, binding.initializer, declaration, isSource, next);
+    const initializer = binding && isSource(binding) ? constInitializer(ts, binding) : undefined;
+    return initializer && constantString(ts, initializer, declaration, isSource, next);
   }
   if (!ts.isTemplateExpression(node)) return undefined;
   let value = node.head.text;
@@ -716,38 +766,50 @@ function templateHost(ts: Compiler, expression: ts.TemplateExpression, declarati
 
 type MappedRow = { parameter: ts.ParameterDeclaration; fields: ReadonlyMap<string, string>; target: string };
 
-function readonlyMapRows(ts: Compiler, expression: ts.Node, declaration: Declaration, isSource: SourceFilter): MappedRow[] {
-  if (!ts.isPropertyAccessExpression(expression) || !ts.isIdentifier(expression.expression)) return [];
+/** The parameter whose field `expression` reads and the list it is an item of, inside `list.map(item => …)`. */
+function mappedItem(ts: Compiler, expression: ts.PropertyAccessExpression, declaration: Declaration):
+  { parameter: ts.ParameterDeclaration; list: ts.Node | undefined } | undefined {
+  if (!ts.isIdentifier(expression.expression)) return undefined;
   const parameter = declaration(expression.expression);
-  if (!parameter || !ts.isParameter(parameter) || !ts.isIdentifier(parameter.name)) return [];
+  if (!parameter || !ts.isParameter(parameter) || !ts.isIdentifier(parameter.name)) return undefined;
   const callback = parameter.parent;
   const call = callback.parent;
   if (!ts.isCallExpression(call) || call.arguments[0] !== callback || callback.parameters[0] !== parameter ||
-      !ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'map') return [];
-  const table = declaration(call.expression.expression);
-  if (!table || !isSource(table) || !ts.isVariableDeclaration(table) || !ts.isVariableDeclarationList(table.parent) ||
-      !(table.parent.flags & ts.NodeFlags.Const)) return [];
-  let assertion = table.initializer;
+      !ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'map') return undefined;
+  return { parameter, list: declaration(call.expression.expression) };
+}
+
+function readonlyElements(ts: Compiler, table: ts.Node): readonly ts.Expression[] {
+  let assertion = constInitializer(ts, table);
   while (assertion && (ts.isSatisfiesExpression(assertion) || ts.isParenthesizedExpression(assertion))) {
     assertion = assertion.expression;
   }
-  if (!assertion || !ts.isAsExpression(assertion) || assertion.type.getText() !== 'const' ||
-      !ts.isArrayLiteralExpression(assertion.expression)) return [];
+  return assertion && ts.isAsExpression(assertion) && assertion.type.getText() === 'const' &&
+    ts.isArrayLiteralExpression(assertion.expression) ? assertion.expression.elements : [];
+}
 
+function rowFields(ts: Compiler, element: ts.Expression): Map<string, string> | undefined {
+  if (!ts.isObjectLiteralExpression(element)) return undefined;
+  const fields = new Map<string, string>();
+  for (const property of element.properties) {
+    if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name) || fields.has(property.name.text)) return undefined;
+    const value = literal(ts, property.initializer);
+    if (value !== null) fields.set(property.name.text, value);
+  }
+  return fields;
+}
+
+function readonlyMapRows(ts: Compiler, expression: ts.Node, declaration: Declaration, isSource: SourceFilter): MappedRow[] {
+  const item = ts.isPropertyAccessExpression(expression) ? mappedItem(ts, expression, declaration) : undefined;
+  if (!ts.isPropertyAccessExpression(expression) || !item?.list || !isSource(item.list)) return [];
   const rows: MappedRow[] = [];
   const destinations = new Set<string>();
-  for (const element of assertion.expression.elements) {
-    if (!ts.isObjectLiteralExpression(element)) return [];
-    const fields = new Map<string, string>();
-    for (const property of element.properties) {
-      if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name) || fields.has(property.name.text)) return [];
-      const value = literal(ts, property.initializer);
-      if (value !== null) fields.set(property.name.text, value);
-    }
-    const path = fields.get(expression.name.text);
-    if (!path || (!(path.startsWith('/') && !path.startsWith('//')) && !webHost(path)) || destinations.has(path)) return [];
+  for (const element of readonlyElements(ts, item.list)) {
+    const fields = rowFields(ts, element);
+    const path = fields?.get(expression.name.text);
+    if (!fields || !path || (!/^\/(?!\/)/.test(path) && !webHost(path)) || destinations.has(path)) return [];
     destinations.add(path);
-    rows.push({ parameter, fields, target: path });
+    rows.push({ parameter: item.parameter, fields, target: path });
   }
   return rows;
 }

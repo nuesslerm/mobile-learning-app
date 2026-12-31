@@ -6,7 +6,7 @@ import type { Pairing } from '../domain/mobile';
 import { RcaUnavailable, WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
 import { queryIdentity } from './queryIdentity';
 
-type Checkout = {
+export type Checkout = {
   api: T3MobilePort;
   pair: Pairing;
   checkoutId: string;

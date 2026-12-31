@@ -113,6 +113,64 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
       warning('Could not send this capture. It remains on this device.');
     }
   }
+  function saveQueue(failure: string, then: () => void | Promise<void>) {
+    void serialize(key, persist)
+      .then(then)
+      .catch((error) => Logger.withError(error).warn(failure));
+  }
+  function transcribed(text: unknown) {
+    const [recorded, ...later] = queue;
+    const uri = recorded.sources.find((s) => s.kind === 'speech')?.uri;
+    transcribing = false;
+    sending = undefined;
+    if (typeof text !== 'string' || !text.trim()) {
+      progress?.();
+      warning('No speech detected. Record a new question.');
+      queue = later.map((item) =>
+        item.parent === recorded.id ? { ...item, parent: recorded.parent, mode: recorded.mode } : item
+      );
+    } else {
+      const sources = recorded.sources.map((source) =>
+        source.kind === 'speech'
+          ? { id: source.id, kind: source.kind, at: source.at, text: text.trim() }
+          : source
+      );
+      queue = [{ ...recorded, sources }, ...later];
+    }
+    saveQueue('reader.transcript_failed', async () => {
+      void drain();
+      if (uri) await discard(uri);
+    });
+  }
+  function submitted(id: string) {
+    const [sent, ...later] = queue;
+    queue = later.map((item) => (item.parent === sent.id && id !== sent.id ? { ...item, parent: id } : item));
+    sending = undefined;
+    progress?.();
+    saveQueue('reader.ack_failed', drain);
+  }
+  function subscribed(value: unknown) {
+    state = snapshot.parse(value);
+    attempt = 0;
+    publish(state);
+    if (selected) {
+      send('problem.select', { id: selected });
+      selected = undefined;
+    }
+    void drain();
+  }
+  function refused(id: number, message: string | undefined) {
+    warning(message || 'RCA could not process this request.');
+    if (id !== sending) return;
+    progress?.('retry');
+    transcribing = false;
+    sending = undefined;
+  }
+  function received(frame: { id: number; result: string }, file: { source: string }) {
+    void saveImage(file.source, frame.result)
+      .catch((error) => Logger.withError(error).warn('reader.source_failed'))
+      .finally(() => files.delete(frame.id));
+  }
   function connect() {
     if (!live) return;
     const current = readerSocket(pair);
@@ -126,87 +184,16 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
       try {
         const frame = JSON.parse(String(data));
         if (frame.error) {
-          warning(frame.error.message || 'RCA could not process this request.');
-          if (frame.id === sending) {
-            progress?.('retry');
-            transcribing = false;
-            sending = undefined;
-          }
+          refused(frame.id, frame.error.message);
           if (frame.id === subscription) current.close();
           return;
         }
         const file = files.get(frame.id);
-        if (file) {
-          void saveImage(file.source, frame.result)
-            .catch((error) => Logger.withError(error).warn('reader.source_failed'))
-            .finally(() => files.delete(frame.id));
-          return;
-        }
-        if (frame.id === subscription) {
-          state = snapshot.parse(frame.result);
-          attempt = 0;
-          publish(state);
-          if (selected) {
-            send('problem.select', { id: selected });
-            selected = undefined;
-          }
-          void drain();
-        } else if (frame.id !== undefined && frame.id === sending) {
-          if (transcribing) {
-            const uri = queue[0].sources.find((s) => s.kind === 'speech')?.uri;
-            const text = frame.result?.text;
-            transcribing = false;
-            sending = undefined;
-            if (typeof text !== 'string' || !text.trim()) {
-              progress?.();
-              warning('No speech detected. Record a new question.');
-              const silent = queue[0];
-              queue = queue
-                .slice(1)
-                .map((item) =>
-                  item.parent === silent.id ? { ...item, parent: silent.parent, mode: silent.mode } : item
-                );
-            } else {
-              queue = [
-                {
-                  ...queue[0],
-                  sources: queue[0].sources.map((source) =>
-                    source.kind === 'speech'
-                      ? {
-                          id: source.id,
-                          kind: source.kind,
-                          at: source.at,
-                          text: text.trim(),
-                        }
-                      : source
-                  ),
-                },
-                ...queue.slice(1),
-              ];
-            }
-            void serialize(key, persist)
-              .then(async () => {
-                void drain();
-                if (uri) await discard(uri);
-              })
-              .catch((error) => Logger.withError(error).warn('reader.transcript_failed'));
-            return;
-          }
-          const submitted = queue[0];
-          queue = queue
-            .slice(1)
-            .map((item) =>
-              item.parent === submitted.id && frame.result.id !== submitted.id
-                ? { ...item, parent: frame.result.id }
-                : item
-            );
-          sending = undefined;
-          progress?.();
-          void serialize(key, persist)
-            .then(drain)
-            .catch((error) => {
-              Logger.withError(error).warn('reader.ack_failed');
-            });
+        if (file) received(frame, file);
+        else if (frame.id === subscription) subscribed(frame.result);
+        else if (frame.id !== undefined && frame.id === sending) {
+          if (transcribing) transcribed(frame.result?.text);
+          else submitted(frame.result.id);
         } else if (frame.event?.type?.startsWith('problem.') && state) {
           state = applyEvent(state, frame.event);
           publish(state);

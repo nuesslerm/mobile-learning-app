@@ -25,6 +25,24 @@ const bad = (path: string, message: string): Parsed<never> => ({ ok: false, erro
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
+type Field = readonly [key: string, holds: (value: unknown) => boolean, message: string];
+const isBoolean = (value: unknown) => typeof value === 'boolean';
+const isString = (value: unknown) => typeof value === 'string';
+const isLabel = (value: unknown): value is string => typeof value === 'string' && LABEL.test(value);
+const isIdentifier = (value: unknown): value is string => typeof value === 'string' && value.length <= MAX_NAME && IDENTIFIER.test(value);
+const isTreeBudget = (value: unknown) => isInt(value) && value <= MAX_TREE_BUDGET_MS;
+const isIntWithin = (value: unknown, from: number, to: number) => typeof value === 'number' && Number.isInteger(value) && value >= from && value <= to;
+
+/** The refusal of the first given field that does not hold, null when all do. */
+function refusedField(value: Record<string, unknown>, fields: readonly Field[], at = ''): Parsed<never> | null {
+  const refused = fields.find(([key, holds]) => value[key] !== undefined && !holds(value[key]));
+  return refused ? bad(`${at}${refused[0]}`, refused[2]) : null;
+}
+
+/** The given ones among `fields` of `value`, which were checked before. */
+const givenFields = <T>(value: Record<string, unknown>, fields: readonly (keyof T & string)[]): Partial<T> =>
+  Object.fromEntries(fields.filter((key) => value[key] !== undefined).map((key) => [key, value[key]])) as Partial<T>;
+
 function parseRange(value: unknown, path: string): Parsed<Range> {
   if (!isObject(value) || !isInt(value.from) || !isInt(value.to)) return bad(path, 'a range is {from, to} of non-negative integers');
   if (value.from > value.to) return bad(path, 'a range has from <= to');
@@ -34,16 +52,21 @@ function parseRange(value: unknown, path: string): Parsed<Range> {
 function parsePoint(value: unknown, path: string, steps: readonly unknown[]): Parsed<Point> {
   if (isInt(value)) return { ok: true, value };
   if (!isObject(value)) return bad(path, 'a point is a position, {at, assoc} or {step}');
-  if ('at' in value) {
-    if (!isInt(value.at) || (value.assoc !== 1 && value.assoc !== -1)) return bad(path, '{at, assoc} needs a non-negative integer and an assoc of -1 or 1');
-    return { ok: true, value: { at: value.at, assoc: value.assoc } };
-  }
+  if (!('at' in value)) return parseStepPoint(value, path, steps);
+  if (!isInt(value.at) || (value.assoc !== 1 && value.assoc !== -1)) return bad(path, '{at, assoc} needs a non-negative integer and an assoc of -1 or 1');
+  return { ok: true, value: { at: value.at, assoc: value.assoc } };
+}
+
+const STEP_POINT_FIELDS: readonly Field[] = [
+  ['edge', (value) => value === 'start' || value === 'end', 'edge is start or end'],
+  ['offset', isInt, 'offset is a non-negative integer'],
+];
+
+function parseStepPoint(value: Record<string, unknown>, path: string, steps: readonly unknown[]): Parsed<Point> {
   if (!isInt(value.step) || value.step >= steps.length) return bad(`${path}.step`, 'a point names an existing step');
   const target = steps[value.step];
   if (isObject(target) && target.op === 'select') return bad(`${path}.step`, 'a point cannot name a select step');
-  if (value.edge !== undefined && value.edge !== 'start' && value.edge !== 'end') return bad(`${path}.edge`, 'edge is start or end');
-  if (value.offset !== undefined && !isInt(value.offset)) return bad(`${path}.offset`, 'offset is a non-negative integer');
-  return { ok: true, value: { step: value.step, ...(value.edge ? { edge: value.edge } : {}), ...(value.offset === undefined ? {} : { offset: value.offset }) } };
+  return refusedField(value, STEP_POINT_FIELDS, `${path}.`) ?? { ok: true, value: { step: value.step, ...givenFields<{ edge: 'start' | 'end'; offset: number }>(value, ['edge', 'offset']) } };
 }
 
 function parseTarget(value: unknown, path: string): Parsed<Range | 'selection'> {
@@ -64,41 +87,64 @@ function parseDestination(value: unknown, path: string): Parsed<Destination> {
   return { ok: true, value: { into: range.value, at: value.at, ...(value.block === undefined ? {} : { block: value.block }) } };
 }
 
-function parseSemanticStep(value: Record<string, unknown>, op: SemanticStepOp, path: string, guard: { expect?: string }): Parsed<SemanticStep> {
-  if (op === 'insertSnippet') {
-    const at = parseDestination(value.at, `${path}.at`);
-    if (!at.ok) return at;
-    if (typeof value.text !== 'string') return bad(`${path}.text`, 'text is a string');
-    const text = normalizeText(value.text);
-    if (text.trim() === '' || text.length > MAX_SNIPPET) return bad(`${path}.text`, `a snippet is 1 to ${MAX_SNIPPET} characters and not blank`);
-    return { ok: true, value: { op, at: at.value, text } };
-  }
-  if (op === 'renameSymbol') {
-    if (!isInt(value.at)) return bad(`${path}.at`, 'at is a non-negative integer');
-    if (typeof value.to !== 'string' || value.to.length > MAX_NAME || !IDENTIFIER.test(value.to)) return bad(`${path}.to`, `to is an identifier of at most ${MAX_NAME} characters`);
-    return { ok: true, value: { op, at: value.at, to: value.to, ...guard } };
-  }
+type Guard = { expect?: string };
+
+function parseSnippet(value: Record<string, unknown>, path: string): Parsed<SemanticStep> {
+  const at = parseDestination(value.at, `${path}.at`);
+  if (!at.ok) return at;
+  if (typeof value.text !== 'string') return bad(`${path}.text`, 'text is a string');
+  const text = normalizeText(value.text);
+  if (text.trim() === '' || text.length > MAX_SNIPPET) return bad(`${path}.text`, `a snippet is 1 to ${MAX_SNIPPET} characters and not blank`);
+  return { ok: true, value: { op: 'insertSnippet', at: at.value, text } };
+}
+
+function parseRename(value: Record<string, unknown>, path: string, guard: Guard): Parsed<SemanticStep> {
+  if (!isInt(value.at)) return bad(`${path}.at`, 'at is a non-negative integer');
+  if (!isIdentifier(value.to)) return bad(`${path}.to`, `to is an identifier of at most ${MAX_NAME} characters`);
+  return { ok: true, value: { op: 'renameSymbol', at: value.at, to: value.to, ...guard } };
+}
+
+const isHeader = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= MAX_HEADER && !/[\r\n]/.test(value);
+
+function parseSemanticStep(value: Record<string, unknown>, op: SemanticStepOp, path: string, guard: Guard): Parsed<SemanticStep> {
+  if (op === 'insertSnippet') return parseSnippet(value, path);
+  if (op === 'renameSymbol') return parseRename(value, path, guard);
   const node = parseTarget(value.node, `${path}.node`);
   if (!node.ok) return node;
-  if (op === 'extractNode') {
-    if (typeof value.name !== 'string' || value.name.length > MAX_NAME || !IDENTIFIER.test(value.name)) return bad(`${path}.name`, `name is an identifier of at most ${MAX_NAME} characters`);
-    return { ok: true, value: { op, node: node.value, name: value.name, ...guard } };
+  switch (op) {
+    case 'extractNode':
+      if (!isIdentifier(value.name)) return bad(`${path}.name`, `name is an identifier of at most ${MAX_NAME} characters`);
+      return { ok: true, value: { op, node: node.value, name: value.name, ...guard } };
+    case 'reindentBlock':
+      if (value.by !== undefined && !isIntWithin(value.by, -MAX_REINDENT, MAX_REINDENT)) return bad(`${path}.by`, `by is an integer from -${MAX_REINDENT} to ${MAX_REINDENT}`);
+      return { ok: true, value: { op, node: node.value, ...givenFields<{ by: number }>(value, ['by']) } };
+    case 'moveNode': {
+      const to = parseDestination(value.to, `${path}.to`);
+      return to.ok ? { ok: true, value: { op, node: node.value, to: to.value, ...guard } } : to;
+    }
+    case 'wrapNode':
+      if (!isHeader(value.header)) return bad(`${path}.header`, `a header is one non-empty line of at most ${MAX_HEADER} characters`);
+      return { ok: true, value: { op, node: node.value, header: value.header, ...guard } };
+    default:
+      return { ok: true, value: { op, node: node.value, ...guard } };
   }
-  if (op === 'reindentBlock') {
-    const by = value.by;
-    if (by !== undefined && !(typeof by === 'number' && Number.isInteger(by) && Math.abs(by) <= MAX_REINDENT)) return bad(`${path}.by`, `by is an integer from -${MAX_REINDENT} to ${MAX_REINDENT}`);
-    return { ok: true, value: { op, node: node.value, ...(by === undefined ? {} : { by: by as number }) } };
-  }
-  if (op === 'moveNode') {
-    const to = parseDestination(value.to, `${path}.to`);
-    return to.ok ? { ok: true, value: { op, node: node.value, to: to.value, ...guard } } : to;
-  }
-  if (op === 'wrapNode') {
-    const header = value.header;
-    if (typeof header !== 'string' || header.trim() === '' || header.length > MAX_HEADER || /[\r\n]/.test(header)) return bad(`${path}.header`, `a header is one non-empty line of at most ${MAX_HEADER} characters`);
-    return { ok: true, value: { op, node: node.value, header, ...guard } };
-  }
-  return { ok: true, value: { op, node: node.value, ...guard } };
+}
+
+function parseSelect(value: Record<string, unknown>, path: string, steps: readonly unknown[]): Parsed<Step> {
+  const anchor = parsePoint(value.anchor, `${path}.anchor`, steps);
+  if (!anchor.ok) return anchor;
+  if (value.reveal !== undefined && typeof value.reveal !== 'boolean') return bad(`${path}.reveal`, 'reveal is a boolean');
+  const reveal = value.reveal === true ? { reveal: true } : {};
+  if (value.head === undefined) return { ok: true, value: { op: 'select', anchor: anchor.value, ...reveal } };
+  const head = parsePoint(value.head, `${path}.head`, steps);
+  return head.ok ? { ok: true, value: { op: 'select', anchor: anchor.value, head: head.value, ...reveal } } : head;
+}
+
+function parseTyped(value: Record<string, unknown>, path: string): Parsed<Step> {
+  if (typeof value.text !== 'string') return bad(`${path}.text`, 'text is a string');
+  const text = normalizeText(value.text);
+  if (text.length === 0 || text.length > MAX_TYPED) return bad(`${path}.text`, `a type step takes 1 to ${MAX_TYPED} characters: a keystroke, not a paste`);
+  return { ok: true, value: { op: 'type', text } };
 }
 
 function parseStep(value: unknown, index: number, steps: readonly unknown[]): Parsed<Step> {
@@ -107,37 +153,37 @@ function parseStep(value: unknown, index: number, steps: readonly unknown[]): Pa
   const expect = value.expect;
   if (expect !== undefined && typeof expect !== 'string') return bad(`${path}.expect`, 'expect is a string');
   const guard = typeof expect === 'string' ? { expect: normalizeText(expect) } : {};
-  if (value.op === 'replace') {
-    const range = parseTarget(value.range, `${path}.range`);
-    if (!range.ok) return range;
-    if (typeof value.text !== 'string') return bad(`${path}.text`, 'text is a string');
-    return { ok: true, value: { op: 'replace', range: range.value, text: normalizeText(value.text), ...guard } };
+  switch (value.op) {
+    case 'replace': {
+      const range = parseTarget(value.range, `${path}.range`);
+      if (!range.ok) return range;
+      if (typeof value.text !== 'string') return bad(`${path}.text`, 'text is a string');
+      return { ok: true, value: { op: 'replace', range: range.value, text: normalizeText(value.text), ...guard } };
+    }
+    case 'move': {
+      const range = parseTarget(value.range, `${path}.range`);
+      if (!range.ok) return range;
+      if (!isInt(value.to)) return bad(`${path}.to`, 'to is a non-negative integer');
+      return { ok: true, value: { op: 'move', range: range.value, to: value.to, ...guard } };
+    }
+    case 'select':
+      return parseSelect(value, path, steps);
+    case 'type':
+      return parseTyped(value, path);
+    case 'complete':
+      return { ok: true, value: { op: 'complete' } };
   }
-  if (value.op === 'move') {
-    const range = parseTarget(value.range, `${path}.range`);
-    if (!range.ok) return range;
-    if (!isInt(value.to)) return bad(`${path}.to`, 'to is a non-negative integer');
-    return { ok: true, value: { op: 'move', range: range.value, to: value.to, ...guard } };
-  }
-  if (value.op === 'select') {
-    const anchor = parsePoint(value.anchor, `${path}.anchor`, steps);
-    if (!anchor.ok) return anchor;
-    if (value.reveal !== undefined && typeof value.reveal !== 'boolean') return bad(`${path}.reveal`, 'reveal is a boolean');
-    const reveal = value.reveal === true ? { reveal: true } : {};
-    if (value.head === undefined) return { ok: true, value: { op: 'select', anchor: anchor.value, ...reveal } };
-    const head = parsePoint(value.head, `${path}.head`, steps);
-    return head.ok ? { ok: true, value: { op: 'select', anchor: anchor.value, head: head.value, ...reveal } } : head;
-  }
-  if (value.op === 'type') {
-    if (typeof value.text !== 'string') return bad(`${path}.text`, 'text is a string');
-    const text = normalizeText(value.text);
-    if (text.length === 0 || text.length > MAX_TYPED) return bad(`${path}.text`, `a type step takes 1 to ${MAX_TYPED} characters: a keystroke, not a paste`);
-    return { ok: true, value: { op: 'type', text } };
-  }
-  if (value.op === 'complete') return { ok: true, value: { op: 'complete' } };
   if (isSemanticOp(value.op)) return parseSemanticStep(value, value.op, path, guard);
   return { ok: false, error: { code: 'unsupported', message: `this editor has no step ${value.op}`, what: `step:${value.op}` } };
 }
+
+const APPLY_FIELDS: readonly Field[] = [
+  ['budgetMs', isTreeBudget, `budgetMs is an integer from 0 to ${MAX_TREE_BUDGET_MS}`],
+  ['at', isInt, 'at is a revision: a non-negative integer'],
+  ['stale', (value) => value === 'reject' || value === 'map', 'stale is reject or map'],
+  ['instance', isString, 'instance is a string'],
+  ['label', isLabel, 'a label matches /^[a-z0-9][a-z0-9.-]{0,31}$/'],
+];
 
 export function parseApply(params: unknown): Parsed<ApplyParams> {
   if (!isObject(params) || !Array.isArray(params.steps)) return bad('steps', 'apply takes {steps: Step[]}');
@@ -148,27 +194,12 @@ export function parseApply(params: unknown): Parsed<ApplyParams> {
     if (!step.ok) return step;
     steps.push(step.value);
   }
-  if (steps.length > 1 && steps.some((step) => step.op === 'type' || step.op === 'complete')) return bad('steps', 'a type or complete step is the only step of its call');
+  const live = steps.some((step) => step.op === 'type' || step.op === 'complete');
+  if (steps.length > 1 && live) return bad('steps', 'a type or complete step is the only step of its call');
   if (steps.some(isSemanticStep) && steps.some((step) => step.op === 'replace' || step.op === 'move')) return bad('steps', 'a node step cannot share a call with a replace or move step');
   if (params.preview !== undefined && typeof params.preview !== 'boolean') return bad('preview', 'preview is a boolean');
-  if (params.preview === true && steps.some((step) => step.op === 'type' || step.op === 'complete')) return bad('preview', 'a type or complete step cannot be previewed');
-  if (params.budgetMs !== undefined && !(isInt(params.budgetMs) && params.budgetMs <= MAX_TREE_BUDGET_MS)) return bad('budgetMs', `budgetMs is an integer from 0 to ${MAX_TREE_BUDGET_MS}`);
-  if (params.at !== undefined && !isInt(params.at)) return bad('at', 'at is a revision: a non-negative integer');
-  if (params.stale !== undefined && params.stale !== 'reject' && params.stale !== 'map') return bad('stale', 'stale is reject or map');
-  if (params.instance !== undefined && typeof params.instance !== 'string') return bad('instance', 'instance is a string');
-  if (params.label !== undefined && (typeof params.label !== 'string' || !LABEL.test(params.label))) return bad('label', 'a label matches /^[a-z0-9][a-z0-9.-]{0,31}$/');
-  return {
-    ok: true,
-    value: {
-      steps,
-      ...(params.at === undefined ? {} : { at: params.at as number }),
-      ...(params.stale === undefined ? {} : { stale: params.stale as 'reject' | 'map' }),
-      ...(params.instance === undefined ? {} : { instance: params.instance as string }),
-      ...(params.label === undefined ? {} : { label: params.label as string }),
-      ...(params.preview === undefined ? {} : { preview: params.preview as boolean }),
-      ...(params.budgetMs === undefined ? {} : { budgetMs: params.budgetMs as number }),
-    },
-  };
+  if (params.preview === true && live) return bad('preview', 'a type or complete step cannot be previewed');
+  return refusedField(params, APPLY_FIELDS) ?? { ok: true, value: { steps, ...givenFields<ApplyParams>(params, ['at', 'stale', 'instance', 'label', 'preview', 'budgetMs']) } };
 }
 
 export function parseRead(params: unknown): Parsed<ReadParams> {
@@ -196,36 +227,47 @@ export function parseLoad(params: unknown): Parsed<LoadParams> {
   return selection.ok ? { ok: true, value: { text: params.text, selection: selection.value } } : selection;
 }
 
+function parseMark(raw: unknown, path: string, before: readonly MarkSpec[]): Parsed<MarkSpec> {
+  if (!isObject(raw)) return bad(path, 'a mark is {id, kind, range}');
+  if (!isLabel(raw.id)) return bad(`${path}.id`, 'an id matches /^[a-z0-9][a-z0-9.-]{0,31}$/');
+  if (before.some((spec) => spec.id === raw.id)) return bad(`${path}.id`, 'an id appears once in a set');
+  if (typeof raw.kind !== 'string' || !(MARK_KINDS as readonly string[]).includes(raw.kind)) return bad(`${path}.kind`, `kind is ${MARK_KINDS.join(' or ')}`);
+  const range = parseRange(raw.range, `${path}.range`);
+  if (!range.ok) return range;
+  if (raw.hidden !== undefined && typeof raw.hidden !== 'boolean') return bad(`${path}.hidden`, 'hidden is a boolean');
+  return { ok: true, value: { id: raw.id, kind: raw.kind as MarkKind, range: range.value, ...(raw.hidden === undefined ? {} : { hidden: raw.hidden }) } };
+}
+
+function parseMarkSet(value: unknown): Parsed<MarkSpec[]> {
+  if (!Array.isArray(value) || value.length > MAX_MARKS) return bad('marks.set', `set is an array of at most ${MAX_MARKS} marks`);
+  const specs: MarkSpec[] = [];
+  for (const [index, raw] of value.entries()) {
+    const spec = parseMark(raw, `marks.set[${index}]`, specs);
+    if (!spec.ok) return spec;
+    specs.push(spec.value);
+  }
+  return { ok: true, value: specs };
+}
+
+function parseMarkClear(value: unknown): Parsed<readonly string[] | 'all'> {
+  if (value === 'all') return { ok: true, value };
+  if (!Array.isArray(value) || value.length > MAX_MARKS) return bad('marks.clear', `clear is all or an array of at most ${MAX_MARKS} ids`);
+  const wrong = value.findIndex((id) => !isLabel(id));
+  return wrong < 0 ? { ok: true, value: [...value] as string[] } : bad(`marks.clear[${wrong}]`, 'an id matches /^[a-z0-9][a-z0-9.-]{0,31}$/');
+}
+
 function parseMarks(value: unknown): Parsed<NonNullable<ViewParams['marks']>> {
   if (!isObject(value)) return bad('marks', 'marks is {set?, clear?}');
   const parsed: { set?: MarkSpec[]; clear?: readonly string[] | 'all' } = {};
   if (value.set !== undefined) {
-    if (!Array.isArray(value.set) || value.set.length > MAX_MARKS) return bad('marks.set', `set is an array of at most ${MAX_MARKS} marks`);
-    const specs: MarkSpec[] = [];
-    for (const [index, raw] of value.set.entries()) {
-      const path = `marks.set[${index}]`;
-      if (!isObject(raw)) return bad(path, 'a mark is {id, kind, range}');
-      if (typeof raw.id !== 'string' || !LABEL.test(raw.id)) return bad(`${path}.id`, 'an id matches /^[a-z0-9][a-z0-9.-]{0,31}$/');
-      if (specs.some((spec) => spec.id === raw.id)) return bad(`${path}.id`, 'an id appears once in a set');
-      if (typeof raw.kind !== 'string' || !(MARK_KINDS as readonly string[]).includes(raw.kind)) return bad(`${path}.kind`, `kind is ${MARK_KINDS.join(' or ')}`);
-      const range = parseRange(raw.range, `${path}.range`);
-      if (!range.ok) return range;
-      if (raw.hidden !== undefined && typeof raw.hidden !== 'boolean') return bad(`${path}.hidden`, 'hidden is a boolean');
-      specs.push({ id: raw.id, kind: raw.kind as MarkKind, range: range.value, ...(raw.hidden === undefined ? {} : { hidden: raw.hidden }) });
-    }
-    parsed.set = specs;
+    const set = parseMarkSet(value.set);
+    if (!set.ok) return set;
+    parsed.set = set.value;
   }
   if (value.clear !== undefined) {
-    if (value.clear === 'all') parsed.clear = 'all';
-    else {
-      if (!Array.isArray(value.clear) || value.clear.length > MAX_MARKS) return bad('marks.clear', `clear is all or an array of at most ${MAX_MARKS} ids`);
-      const ids: string[] = [];
-      for (const [index, id] of value.clear.entries()) {
-        if (typeof id !== 'string' || !LABEL.test(id)) return bad(`marks.clear[${index}]`, 'an id matches /^[a-z0-9][a-z0-9.-]{0,31}$/');
-        ids.push(id);
-      }
-      parsed.clear = ids;
-    }
+    const clear = parseMarkClear(value.clear);
+    if (!clear.ok) return clear;
+    parsed.clear = clear.value;
   }
   return { ok: true, value: parsed };
 }
@@ -256,25 +298,27 @@ export function parseView(params: unknown): Parsed<ViewParams> {
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const short = (value: unknown): value is string => typeof value === 'string' && value.length <= 128;
 
+const COMPLETION_ENTRY_FIELDS: readonly Field[] = [
+  ['type', (value) => typeof value === 'string' && value.length <= 32, 'type is a string of at most 32 characters'],
+  ['detail', (value) => typeof value === 'string' && value.length <= 64, 'detail is a string of at most 64 characters'],
+  ['boost', (value) => isIntWithin(value, -99, 99), 'boost is an integer from -99 to 99'],
+];
+
+function parseCompletionEntry(raw: unknown, path: string): Parsed<CompletionEntry> {
+  if (!isObject(raw) || typeof raw.label !== 'string' || !COMPLETION_LABEL.test(raw.label)) return bad(`${path}.label`, 'a label is 1 to 64 word characters');
+  return refusedField(raw, COMPLETION_ENTRY_FIELDS, `${path}.`) ?? { ok: true, value: { label: raw.label, ...givenFields<CompletionEntry>(raw, ['type', 'detail', 'boost']) } };
+}
+
 function parseCompletion(value: unknown): Parsed<CompletionConfig> {
   if (!isObject(value) || typeof value.enabled !== 'boolean') return bad('completion.enabled', 'enabled is a boolean');
+  const given = value.entries === undefined ? [] : value.entries;
+  if (!Array.isArray(given)) return bad('completion.entries', 'entries is an array');
+  if (given.length > MAX_COMPLETIONS) return bad('completion.entries', `at most ${MAX_COMPLETIONS} entries`);
   const entries: CompletionEntry[] = [];
-  if (value.entries !== undefined) {
-    if (!Array.isArray(value.entries)) return bad('completion.entries', 'entries is an array');
-    if (value.entries.length > MAX_COMPLETIONS) return bad('completion.entries', `at most ${MAX_COMPLETIONS} entries`);
-    for (const [index, raw] of value.entries.entries()) {
-      const path = `completion.entries[${index}]`;
-      if (!isObject(raw) || typeof raw.label !== 'string' || !COMPLETION_LABEL.test(raw.label)) return bad(`${path}.label`, 'a label is 1 to 64 word characters');
-      if (raw.type !== undefined && !(typeof raw.type === 'string' && raw.type.length <= 32)) return bad(`${path}.type`, 'type is a string of at most 32 characters');
-      if (raw.detail !== undefined && !(typeof raw.detail === 'string' && raw.detail.length <= 64)) return bad(`${path}.detail`, 'detail is a string of at most 64 characters');
-      if (raw.boost !== undefined && !(typeof raw.boost === 'number' && Number.isInteger(raw.boost) && raw.boost >= -99 && raw.boost <= 99)) return bad(`${path}.boost`, 'boost is an integer from -99 to 99');
-      entries.push({
-        label: raw.label,
-        ...(raw.type === undefined ? {} : { type: raw.type as string }),
-        ...(raw.detail === undefined ? {} : { detail: raw.detail as string }),
-        ...(raw.boost === undefined ? {} : { boost: raw.boost as number }),
-      });
-    }
+  for (const [index, raw] of given.entries()) {
+    const entry = parseCompletionEntry(raw, `completion.entries[${index}]`);
+    if (!entry.ok) return entry;
+    entries.push(entry.value);
   }
   return { ok: true, value: { enabled: value.enabled, entries } };
 }
@@ -299,53 +343,39 @@ export function parseTree(params: unknown): Parsed<TreeParams> {
   return { ok: true, value };
 }
 
+const CONFIG_FIELDS: readonly Field[] = [
+  ['language', isString, 'language is a string'],
+  ['wrap', isBoolean, 'wrap is a boolean'],
+  ['whitespace', isBoolean, 'whitespace is a boolean'],
+  ['tabSize', (value) => isIntWithin(value, 1, 32), 'tabSize is an integer from 1 to 32'],
+  ['fontSize', finite, 'fontSize is a finite number'],
+  ['lineHeight', finite, 'lineHeight is a finite number'],
+];
+const PALETTE_FIELDS: readonly Field[] = [
+  ['dark', isBoolean, 'dark is a boolean'],
+  ['syntax', (value) => value === 'default' || value === 'contrast', 'syntax is default or contrast'],
+  ...PALETTE_KEYS.map((key): Field => [key, short, `${key} is a string of at most 128 characters`]),
+];
+
+function parsePalette(value: unknown): Parsed<Partial<Palette>> {
+  if (!isObject(value)) return bad('palette', 'palette is an object');
+  return refusedField(value, PALETTE_FIELDS, 'palette.') ?? { ok: true, value: givenFields<Palette>(value, ['dark', 'syntax', ...PALETTE_KEYS]) };
+}
+
 export function parseConfigPatch(params: unknown): Parsed<ConfigPatch> {
   if (!isObject(params)) return bad('', 'configure takes an object');
-  const patch: { -readonly [K in keyof ConfigPatch]?: ConfigPatch[K] } = {};
-  if (params.language !== undefined) {
-    if (typeof params.language !== 'string') return bad('language', 'language is a string');
-    patch.language = params.language as Language;
-  }
-  if (params.wrap !== undefined) {
-    if (typeof params.wrap !== 'boolean') return bad('wrap', 'wrap is a boolean');
-    patch.wrap = params.wrap;
-  }
-  if (params.whitespace !== undefined) {
-    if (typeof params.whitespace !== 'boolean') return bad('whitespace', 'whitespace is a boolean');
-    patch.whitespace = params.whitespace;
-  }
-  if (params.tabSize !== undefined) {
-    if (!isInt(params.tabSize) || params.tabSize < 1 || params.tabSize > 32) return bad('tabSize', 'tabSize is an integer from 1 to 32');
-    patch.tabSize = params.tabSize;
-  }
-  for (const key of ['fontSize', 'lineHeight'] as const) {
-    if (params[key] === undefined) continue;
-    if (!finite(params[key])) return bad(key, `${key} is a finite number`);
-    patch[key] = params[key] as number;
-  }
+  const refused = refusedField(params, CONFIG_FIELDS);
+  if (refused) return refused;
+  const patch: { -readonly [K in keyof ConfigPatch]?: ConfigPatch[K] } = givenFields<ConfigPatch>(params, ['language', 'wrap', 'whitespace', 'tabSize', 'fontSize', 'lineHeight']);
   if (params.completion !== undefined) {
     const completion = parseCompletion(params.completion);
     if (!completion.ok) return completion;
     patch.completion = completion.value;
   }
   if (params.palette !== undefined) {
-    if (!isObject(params.palette)) return bad('palette', 'palette is an object');
-    const palette: { -readonly [K in keyof Palette]?: Palette[K] } = {};
-    if (params.palette.dark !== undefined) {
-      if (typeof params.palette.dark !== 'boolean') return bad('palette.dark', 'dark is a boolean');
-      palette.dark = params.palette.dark;
-    }
-    if (params.palette.syntax !== undefined) {
-      if (params.palette.syntax !== 'default' && params.palette.syntax !== 'contrast') return bad('palette.syntax', 'syntax is default or contrast');
-      palette.syntax = params.palette.syntax;
-    }
-    for (const key of PALETTE_KEYS) {
-      const value = params.palette[key];
-      if (value === undefined) continue;
-      if (!short(value)) return bad(`palette.${key}`, `${key} is a string of at most 128 characters`);
-      palette[key] = value;
-    }
-    patch.palette = palette;
+    const palette = parsePalette(params.palette);
+    if (!palette.ok) return palette;
+    patch.palette = palette.value;
   }
   return { ok: true, value: patch };
 }

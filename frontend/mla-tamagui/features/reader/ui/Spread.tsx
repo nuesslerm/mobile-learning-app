@@ -173,23 +173,159 @@ function Sheet({ rows, settings: s }: { rows: Row[]; settings: Props }) {
     </View>
   );
 }
-export function Spread(s: Props) {
-  const { options: o, plan, split, width, height, opacity, brighten, anchor } = s;
-  const { pages, lineHeight, wrapped, capacity } = plan;
+/** One column scrolls down line by line, several scroll sideways page by page. */
+function spreadLayout({ plan, split, left, width, height, bottom }: Props) {
+  const { pages, lineHeight, wrapped } = plan;
   const count = split ? 1 : plan.n;
-  const vertical = count === 1;
-  const inset = count === 3 || (!vertical && pages.length > count) ? s.left : 0;
+  if (count === 1)
+    return {
+      vertical: true,
+      inset: 0,
+      wide: width,
+      total: wrapped.length,
+      shown: (height - 12) / lineHeight,
+      clearance: bottom + 48,
+      stride: lineHeight,
+    };
+  const inset = count === 3 || pages.length > count ? left : 0;
   const wide = (width - inset) / count;
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [tracking, track] = useState(false);
-  const [position, setPosition] = useState(0);
-  const total = vertical ? wrapped.length : pages.length;
-  const reduced = useReducedMotion();
-  const shown = vertical ? (height - 12) / lineHeight : count;
-  const clearance = vertical ? s.bottom + 48 : 0;
-  const stride = vertical ? lineHeight : wide;
-  const lens = mapViewport(total, shown, stride, clearance, position);
+  return { vertical: false, inset, wide, total: pages.length, shown: count, clearance: 0, stride: wide };
+}
+
+function mapPlacement({ options, split, width, bottom, left }: Props) {
+  const horizontal = options.map === 'Bottom';
+  const length = Math.min(split ? 132 : 152, width * 0.46);
+  const mapEdge = split ? (options.side === 'Right' ? { right: 8 } : { left: 8 }) : { right: 62 };
+  const edge = horizontal
+    ? { bottom, ...mapEdge, width: length, height: 44 }
+    : { bottom, ...(options.map === 'Left' ? { left } : mapEdge), width: 44, height: length };
+  return { horizontal, length, edge };
+}
+
+function mapBars({ pages, wrapped, capacity }: Props['plan'], vertical: boolean, horizontal: boolean) {
+  if (!vertical) return pages;
+  if (!horizontal) return [wrapped];
+  return Array.from({ length: Math.ceil(wrapped.length / capacity) }, (_, i) =>
+    wrapped.slice(i * capacity, (i + 1) * capacity)
+  );
+}
+
+function Minimap({
+  settings: s,
+  vertical,
+  wide,
+  lens,
+  position,
+  label,
+  scrollTo,
+  move,
+}: {
+  settings: Props;
+  vertical: boolean;
+  wide: number;
+  lens: ReturnType<typeof mapViewport>;
+  position: number;
+  label: string | undefined;
+  scrollTo: (offset: number) => void;
+  move: (unit: number) => void;
+}) {
   const { range, at, viewport, percent } = lens;
+  const { horizontal, length, edge } = mapPlacement(s);
+  const [tracking, track] = useState(false);
+  const reduced = useReducedMotion();
+  const target = useRef(0);
+  function seek(e: GestureResponderEvent) {
+    const ratio = (horizontal ? e.nativeEvent.locationX : e.nativeEvent.locationY) / length;
+    target.current = lens.seek(ratio);
+    scrollTo(target.current);
+  }
+  function release() {
+    track(false);
+    s.brighten();
+    if (!vertical) move(Math.round(target.current / wide));
+  }
+  return (
+    <Animated.View
+      testID="ReaderMap"
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Code minimap"
+      accessibilityValue={{
+        min: 0,
+        max: Math.ceil(range),
+        now: Math.max(0, Math.min(Math.round(position), Math.ceil(range))),
+        text: label,
+      }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => {
+        s.brighten();
+        move(Math.round(at) + (e.nativeEvent.actionName === 'increment' ? 1 : -1));
+      }}
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={(e) => {
+        track(true);
+        s.hold();
+        seek(e);
+      }}
+      onResponderMove={seek}
+      onResponderRelease={release}
+      onResponderTerminate={release}
+      style={[
+        styles.map,
+        edge,
+        {
+          opacity: tracking ? 1 : s.opacity,
+          transform: [{ scale: tracking && !reduced ? 1.06 : 1 }],
+        },
+      ]}
+    >
+      <View pointerEvents="none" style={[styles.fill, { flexDirection: horizontal ? 'row' : 'column' }]}>
+        {mapBars(s.plan, vertical, horizontal).map((bar, i) => (
+          <View
+            key={i}
+            style={{
+              flex: vertical && horizontal ? bar.length : 1,
+              padding: 3,
+              overflow: 'hidden',
+            }}
+          >
+            {bar
+              .filter((_, j) => j % Math.ceil(bar.length / 100) === 0)
+              .map((r, j) => (
+                <View
+                  key={j}
+                  style={{
+                    flex: 1,
+                    maxHeight: 1,
+                    marginBottom: 0.55,
+                    width: (Math.min(98, Math.max(5, r.text.length * 2)) + '%') as `${number}%`,
+                    backgroundColor: r.emphasis ? '#9cfbea' : '#879bb4',
+                  }}
+                />
+              ))}
+          </View>
+        ))}
+        <View
+          style={[
+            styles.lens,
+            horizontal
+              ? { left: `${percent}%`, width: `${viewport}%`, top: 0, bottom: 0 }
+              : { top: `${percent}%`, height: `${viewport}%`, left: 0, right: 0 },
+          ]}
+        />
+      </View>
+    </Animated.View>
+  );
+}
+
+export function Spread(s: Props) {
+  const { options: o, plan, width, height, anchor } = s;
+  const { pages, lineHeight, wrapped } = plan;
+  const { vertical, inset, wide, total, shown, clearance, stride } = spreadLayout(s);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [position, setPosition] = useState(0);
+  const lens = mapViewport(total, shown, stride, clearance, position);
+  const { range, at } = lens;
   function scrollTo(offset: number) {
     scroll.current?.scrollTo({
       x: vertical ? 0 : offset,
@@ -210,38 +346,8 @@ export function Spread(s: Props) {
     if (!row) return;
     move(vertical ? wrapped.indexOf(row) : pages.findIndex((p) => p.includes(row)));
   }
-  const horizontal = o.map === 'Bottom';
-  const length = Math.min(split ? 132 : 152, width * 0.46);
-  const mapEdge = split ? (o.side === 'Right' ? { right: 8 } : { left: 8 }) : { right: 62 };
-  const edge = horizontal
-    ? { bottom: s.bottom, ...mapEdge, width: length, height: 44 }
-    : {
-        bottom: s.bottom,
-        ...(o.map === 'Left' ? { left: s.left } : mapEdge),
-        width: 44,
-        height: length,
-      };
-  const target = useRef(0);
-  function seek(e: GestureResponderEvent) {
-    const ratio = (horizontal ? e.nativeEvent.locationX : e.nativeEvent.locationY) / length;
-    target.current = lens.seek(ratio);
-    scrollTo(target.current);
-  }
-  function release() {
-    track(false);
-    brighten();
-    if (!vertical) move(Math.round(target.current / wide));
-  }
   const palette = colors[o.theme as keyof typeof colors] ?? colors.Dark;
-  const bars =
-    vertical && !horizontal
-      ? [wrapped]
-      : vertical
-        ? Array.from({ length: Math.ceil(wrapped.length / capacity) }, (_, i) =>
-            wrapped.slice(i * capacity, (i + 1) * capacity)
-          )
-        : pages;
-  const label = vertical ? wrapped[Math.floor(at)]?.step : pages[Math.round(at)]?.[0]?.step;
+  const label = (vertical ? wrapped[Math.floor(at)] : pages[Math.round(at)]?.[0])?.step;
   return (
     <View style={{ width, height, backgroundColor: palette[0] }}>
       <ScrollView
@@ -284,86 +390,16 @@ export function Spread(s: Props) {
         </View>
       )}
       {o.map !== 'Off' && total > 0 && (
-        <Animated.View
-          testID="ReaderMap"
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="Code minimap"
-          accessibilityValue={{
-            min: 0,
-            max: Math.ceil(range),
-            now: Math.max(0, Math.min(Math.round(position), Math.ceil(range))),
-            text: label,
-          }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(e) => {
-            brighten();
-            move(Math.round(at) + (e.nativeEvent.actionName === 'increment' ? 1 : -1));
-          }}
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => {
-            track(true);
-            s.hold();
-            seek(e);
-          }}
-          onResponderMove={seek}
-          onResponderRelease={release}
-          onResponderTerminate={release}
-          style={[
-            styles.map,
-            edge,
-            {
-              opacity: tracking ? 1 : opacity,
-              transform: [{ scale: tracking && !reduced ? 1.06 : 1 }],
-            },
-          ]}
-        >
-          <View pointerEvents="none" style={[styles.fill, { flexDirection: horizontal ? 'row' : 'column' }]}>
-            {bars.map((bar, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: vertical && horizontal ? bar.length : 1,
-                  padding: 3,
-                  overflow: 'hidden',
-                }}
-              >
-                {bar
-                  .filter((_, j) => j % Math.ceil(bar.length / 100) === 0)
-                  .map((r, j) => (
-                    <View
-                      key={j}
-                      style={{
-                        flex: 1,
-                        maxHeight: 1,
-                        marginBottom: 0.55,
-                        width: (Math.min(98, Math.max(5, r.text.length * 2)) + '%') as `${number}%`,
-                        backgroundColor: r.emphasis ? '#9cfbea' : '#879bb4',
-                      }}
-                    />
-                  ))}
-              </View>
-            ))}
-            <View
-              style={[
-                styles.lens,
-                horizontal
-                  ? {
-                      left: `${percent}%`,
-                      width: `${viewport}%`,
-                      top: 0,
-                      bottom: 0,
-                    }
-                  : {
-                      top: `${percent}%`,
-                      height: `${viewport}%`,
-                      left: 0,
-                      right: 0,
-                    },
-              ]}
-            />
-          </View>
-        </Animated.View>
+        <Minimap
+          settings={s}
+          vertical={vertical}
+          wide={wide}
+          lens={lens}
+          position={position}
+          label={label}
+          scrollTo={scrollTo}
+          move={move}
+        />
       )}
     </View>
   );

@@ -39,18 +39,45 @@ type Props = {
 };
 
 const floating = Platform.OS === 'ios';
-export function ConsoleSheet({ problem, console: state, colorScheme, fieldError, result, footer, onSheetClosed, onSheetHidden, editorHeightBelowNativeHeader, nativeHeaderBottom }: Props) {
+const FLOATING_APPEARANCE = { backdrop: 'dim', backdropOpacity: 0, cornerRadius: 38, bottomCornerRadius: 46, handleStyle: CONSOLE_HANDLE, floating: { horizontalInset: 8, bottomInset: 8 } } as const;
+
+function consoleAppearance(colorScheme: 'light' | 'dark', editing: boolean): React.ComponentProps<typeof Sheet>['appearance'] {
+  if (!floating) return { backdrop: 'none', backdropOpacity: 0 };
+  const darkGlass = colorScheme === 'dark';
+  return {
+    ...FLOATING_APPEARANCE,
+    surfaceStyle: editing ? FLOATING_EDIT_CONTENT : FLOATING_CONTENT,
+    glass: { scheme: colorScheme, tint: darkGlass ? 'rgba(10, 10, 10, 0.17)' : undefined, overlay: darkGlass ? 'rgba(0,0,0,0.40)' : undefined },
+  };
+}
+
+/** The native header stands above the sheet's own backdrop, so a tap on it is caught in a window of its own. */
+function HeaderBackdrop({ top, height, onPress }: { top: number; height: number; onPress: () => void }) {
+  return (
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>
+      <Pressable
+        testID="ConsoleNativeHeaderBackdrop"
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss console"
+        onPress={onPress}
+        style={{ position: 'absolute', top, left: 0, right: 0, height }}
+      />
+    </FullWindowOverlay>
+  );
+}
+
+type TestcasePanelProps = Pick<Props, 'problem' | 'fieldError'> & {
+  state: ConsoleState;
+  darkGlass: boolean;
+  editing: boolean;
+  setEditing: (editing: boolean) => void;
+};
+
+function TestcasePanel({ problem, state, fieldError, darkGlass, editing, setEditing }: TestcasePanelProps) {
   const captions = React.useMemo(() => captionsOf(problem), [problem]);
   const firstField = React.useRef<React.ElementRef<typeof TextInput>>(null);
   const [focusAdded, setFocusAdded] = React.useState(false);
-  const [editing, setEditing] = React.useState(false);
   const { selected } = state;
-  const { height: windowHeight } = useWindowDimensions();
-  const { top } = useSafeAreaInsets();
-  const headerBottom = nativeHeaderBottom ?? (editorHeightBelowNativeHeader ? windowHeight - editorHeightBelowNativeHeader : 0);
-  const headerHeight = Math.max(0, headerBottom - top);
-  const darkGlass = floating && colorScheme === 'dark';
-  if (!state.open && editing) setEditing(false);
 
   const add = () => {
     if (!state.addCase()) return;
@@ -64,6 +91,34 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
     else firstField.current?.focus();
   };
 
+  return (
+    <View role="tabpanel" testID="ConsolePanel-testcase" style={{ gap: floating ? (editing ? 7 : 10) : 13 }}>
+      <CaseChips neutral={floating} darkGlass={darkGlass} editing={editing} cases={state.cases} selectedId={selected?.id ?? null} atCap={state.atCap} onSelect={(id) => { setFocusAdded(false); state.select(id); }} onAdd={add} onEdit={edit} onRemove={floating && editing ? state.removeCase : undefined} />
+      {selected ? (
+        <>
+          <CaseFields inset={floating} surfaceColor={darkGlass ? CASE_CARD : undefined} entry={selected} captions={captions} firstField={firstField} focusOnAppear={focusAdded} fieldError={fieldError} onEdit={(name, text) => state.editField(selected.id, name, text)} />
+          {selected.kind === 'custom' && !floating ? (
+            <Button label="Delete case" testID="ConsoleDeleteCase" icon="trash-2" onPress={() => state.removeCase(selected.id)} />
+          ) : null}
+        </>
+      ) : (
+        <Text variant="muted" testID="ConsoleNoCases">
+          {state.hasBundled ? 'Add a case or reset to the samples.' : 'This problem has no bundled cases.'}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export function ConsoleSheet({ problem, console: state, colorScheme, fieldError, result, footer, onSheetClosed, onSheetHidden, editorHeightBelowNativeHeader, nativeHeaderBottom }: Props) {
+  const [editing, setEditing] = React.useState(false);
+  const { height: windowHeight } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
+  const headerBottom = nativeHeaderBottom ?? (editorHeightBelowNativeHeader ? windowHeight - editorHeightBelowNativeHeader : 0);
+  const headerHeight = Math.max(0, headerBottom - top);
+  const darkGlass = floating && colorScheme === 'dark';
+  if (!state.open && editing) setEditing(false);
+
   const sheet = (
     <Sheet
       accessible={false}
@@ -75,26 +130,12 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
       testID="ConsoleSheet"
       // Nothing behind the floating console is dimmed: over the dark editor a dim only showed on the header, which turned grey
       // the moment the sheet rose. The clear backdrop still closes the sheet on a tap.
-      appearance={{ backdrop: floating ? 'dim' : 'none', backdropOpacity: 0, cornerRadius: floating ? 38 : undefined, bottomCornerRadius: floating ? 46 : undefined, handleStyle: floating ? CONSOLE_HANDLE : undefined, surfaceStyle: floating ? (editing ? FLOATING_EDIT_CONTENT : FLOATING_CONTENT) : undefined, floating: floating ? { horizontalInset: 8, bottomInset: 8 } : undefined, glass: { scheme: floating ? colorScheme : undefined, tint: darkGlass ? 'rgba(10, 10, 10, 0.17)' : undefined, overlay: darkGlass ? 'rgba(0,0,0,0.40)' : undefined } }}
+      appearance={consoleAppearance(colorScheme, editing)}
     >
       <SegmentedControl variant="thumb" tone={floating ? "neutral" : "accent"} density={floating ? "compact" : "default"} trackStyle={darkGlass ? CONSOLE_TAB_TRACK : undefined} thumbStyle={darkGlass ? CONSOLE_TAB_THUMB : undefined} testID="ConsoleTabs" options={TABS} value={state.tab} onChange={(tab) => state.setTab(tab as ConsoleTab)} />
       <SheetScroll tapsReachControls contentContainerStyle={{ gap: 12, paddingBottom: 12 }} testID="ConsoleBody">
         {state.tab === 'testcase' ? (
-          <View role="tabpanel" testID="ConsolePanel-testcase" style={{ gap: floating ? (editing ? 7 : 10) : 13 }}>
-            <CaseChips neutral={floating} darkGlass={darkGlass} editing={editing} cases={state.cases} selectedId={selected?.id ?? null} atCap={state.atCap} onSelect={(id) => { setFocusAdded(false); state.select(id); }} onAdd={add} onEdit={edit} onRemove={floating && editing ? state.removeCase : undefined} />
-            {selected ? (
-              <>
-                <CaseFields inset={floating} surfaceColor={darkGlass ? CASE_CARD : undefined} entry={selected} captions={captions} firstField={firstField} focusOnAppear={focusAdded} fieldError={fieldError} onEdit={(name, text) => state.editField(selected.id, name, text)} />
-                {selected.kind === 'custom' && !floating ? (
-                  <Button label="Delete case" testID="ConsoleDeleteCase" icon="trash-2" onPress={() => state.removeCase(selected.id)} />
-                ) : null}
-              </>
-            ) : (
-              <Text variant="muted" testID="ConsoleNoCases">
-                {state.hasBundled ? 'Add a case or reset to the samples.' : 'This problem has no bundled cases.'}
-              </Text>
-            )}
-          </View>
+          <TestcasePanel problem={problem} state={state} fieldError={fieldError} darkGlass={darkGlass} editing={editing} setEditing={setEditing} />
         ) : (
           <View role="tabpanel" testID="ConsolePanel-result">
             {result}
@@ -112,23 +153,7 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
           {sheet}
         </View>
       )}
-      {floating && state.open && headerHeight > 0 ? (
-        <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>
-          <Pressable
-            testID="ConsoleNativeHeaderBackdrop"
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss console"
-            onPress={onSheetClosed}
-            style={{
-              position: 'absolute',
-              top,
-              left: 0,
-              right: 0,
-              height: headerHeight,
-            }}
-          />
-        </FullWindowOverlay>
-      ) : null}
+      {floating && state.open && headerHeight > 0 ? <HeaderBackdrop top={top} height={headerHeight} onPress={onSheetClosed} /> : null}
     </>
   );
 }

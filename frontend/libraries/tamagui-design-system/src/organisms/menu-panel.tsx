@@ -211,6 +211,93 @@ function ConfirmCard({
  */
 export { MenuTouchCaptureContext };
 
+/** The panel as a card in its own window over the page, whose dimmed rest closes it. */
+function MenuCard({ testID, open, width, maxHeight, radius, position, glass, colors, onClose, onDismiss, children }: {
+  testID: string;
+  open: boolean;
+  width: number;
+  maxHeight: number;
+  radius: number;
+  position: CardPosition;
+  glass: boolean;
+  colors: Colors;
+  onClose: () => void;
+  onDismiss: () => void;
+  children: ReactNode;
+}) {
+  const captureTouch = useContext(MenuTouchCaptureContext);
+  return (
+    <Modal
+      visible={open}
+      transparent
+      onDismiss={onDismiss}
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <Pressable
+        testID={`${testID}Backdrop`}
+        accessibilityLabel="Close menu"
+        onPress={onClose}
+        style={[styles.backdrop, { backgroundColor: glass ? 'transparent' : colors.scrim }]}
+      />
+      <View
+        onStartShouldSetResponderCapture={captureTouch}
+        testID={`${testID}Content`}
+        style={[
+          styles.card,
+          {
+            width,
+            maxHeight,
+            borderRadius: radius,
+            ...position,
+            backgroundColor: glass ? 'transparent' : colors.surface,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        {glass ? (
+          <GlassView pointerEvents="none" glassEffectStyle="regular" tintColor="rgba(20,20,22,0.45)" style={[styles.glassCard, { borderRadius: radius }]} />
+        ) : null}
+        <ScrollView testID={`${testID}Scroll`} nestedScrollEnabled showsVerticalScrollIndicator={false} bounces={false}>
+          {children}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const drawsGlass = () => Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+function useMenuColors(): Colors {
+  const theme = useTheme();
+  return {
+    surface: theme.color2?.val ?? '#1c1c1e',
+    border: theme.borderColor?.val ?? 'rgba(128,128,128,0.35)',
+    label: theme.color?.val ?? '#ffffff',
+    muted: theme.color11?.val ?? 'rgba(160,160,160,1)',
+    pressed: theme.color5?.val ?? 'rgba(128,128,128,0.2)',
+    destructive: theme.destructive?.val ?? '#ff453a',
+    popoverButton: 'rgba(128,128,128,0.28)',
+    scrim: 'rgba(0,0,0,0.28)',
+  };
+}
+
+type CardPosition = { left: number; bottom: number } | { right: number; top: number } | { right: number; bottom: number };
+
+/** Where the card stands in the window: on the asked side of its trigger, or near the top right while the trigger is not measured. */
+function cardPosition(anchor: Anchor | null, placement: NonNullable<MenuPanelProps['placement']>, width: number, window: { width: number; height: number }): CardPosition {
+  if (!anchor) return { right: EDGE + 4, ...(placement === 'below' ? { top: FALLBACK_TOP } : { bottom: FALLBACK_TOP }) };
+  const end = anchor.x + anchor.width;
+  if (placement === 'beside' && end + GAP * 2 + width + EDGE <= window.width) {
+    return { left: end + GAP * 2, bottom: Math.max(EDGE, window.height - anchor.y - anchor.height - 20) };
+  }
+  const right = Math.min(window.width - width - EDGE, Math.max(EDGE, window.width - end));
+  if (placement === 'below') return { right, top: anchor.y + anchor.height + GAP };
+  const gap = placement === 'overlap' ? -anchor.height - GAP : GAP;
+  return { right, bottom: Math.max(EDGE, window.height - anchor.y + gap) };
+}
+
 export function MenuPanel({
   icon,
   accessibilityLabel,
@@ -226,25 +313,13 @@ export function MenuPanel({
   panelWidth = PANEL_WIDTH,
   panelRadius = 20,
 }: MenuPanelProps) {
-  const captureTouch = useContext(MenuTouchCaptureContext);
   const [open, setOpen] = useState(false);
   const [afterDismiss, setAfterDismiss] = useState<(() => void) | null>(null);
   const [path, setPath] = useState<MenuPath>(ROOT_PATH);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const triggerRef = useRef<ComponentRef<typeof Pressable>>(null);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const theme = useTheme();
-
-  const colors: Colors = {
-    surface: theme.color2?.val ?? '#1c1c1e',
-    border: theme.borderColor?.val ?? 'rgba(128,128,128,0.35)',
-    label: theme.color?.val ?? '#ffffff',
-    muted: theme.color11?.val ?? 'rgba(160,160,160,1)',
-    pressed: theme.color5?.val ?? 'rgba(128,128,128,0.2)',
-    destructive: theme.destructive?.val ?? '#ff453a',
-    popoverButton: 'rgba(128,128,128,0.28)',
-    scrim: 'rgba(0,0,0,0.28)',
-  };
+  const colors = useMenuColors();
 
   const view = resolveMenuView(items, path);
   const nativePopover = (placement === 'above' || placement === 'beside') && glass && supportsMenuPanelPopover();
@@ -380,22 +455,8 @@ export function MenuPanel({
   }
 
   const width = Math.min(panelWidth, windowWidth - 2 * EDGE);
-  const beside = placement === 'beside' && anchor && anchor.x + anchor.width + GAP * 2 + width + EDGE <= windowWidth;
-  const nativeGlass = glass && Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
-  const right = anchor
-    ? Math.min(windowWidth - width - EDGE, Math.max(EDGE, windowWidth - (anchor.x + anchor.width)))
-    : EDGE + 4;
-  const overlap = placement === 'overlap' && anchor;
-  const position = beside
-    ? { left: anchor.x + anchor.width + GAP * 2, bottom: Math.max(EDGE, windowHeight - anchor.y - anchor.height - 20) }
-    : {
-        right,
-        ...(placement === 'below'
-          ? { top: anchor ? anchor.y + anchor.height + GAP : FALLBACK_TOP }
-          : { bottom: overlap
-            ? Math.max(EDGE, windowHeight - overlap.y - overlap.height - GAP)
-            : anchor ? Math.max(EDGE, windowHeight - anchor.y + GAP) : FALLBACK_TOP }),
-      };
+  const nativeGlass = glass && drawsGlass();
+  const position = cardPosition(anchor, placement, width, { width: windowWidth, height: windowHeight });
 
   // The card must fit the room left on its side of the trigger; a longer list scrolls inside it.
   const maxHeight = 'top' in position
@@ -432,46 +493,23 @@ export function MenuPanel({
     <>
       {triggerButton}
       {open || afterDismiss ? (
-        <Modal
-          visible={open}
-          transparent
+        <MenuCard
+          testID={testID}
+          open={open}
+          width={width}
+          maxHeight={maxHeight}
+          radius={panelRadius}
+          position={position}
+          glass={nativeGlass}
+          colors={colors}
+          onClose={closePanel}
           onDismiss={() => {
             setAfterDismiss(null);
             afterDismiss?.();
           }}
-          animationType="none"
-          onRequestClose={closePanel}
-          statusBarTranslucent
         >
-          <Pressable
-            testID={`${testID}Backdrop`}
-            accessibilityLabel="Close menu"
-            onPress={closePanel}
-            style={[styles.backdrop, { backgroundColor: nativeGlass ? "transparent" : colors.scrim }]}
-          />
-          <View
-            onStartShouldSetResponderCapture={captureTouch}
-            testID={`${testID}Content`}
-            style={[
-              styles.card,
-              {
-                width,
-                maxHeight,
-                borderRadius: panelRadius,
-                ...position,
-                backgroundColor: nativeGlass ? 'transparent' : colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            {nativeGlass ? (
-              <GlassView pointerEvents="none" glassEffectStyle="regular" tintColor="rgba(20,20,22,0.45)" style={[styles.glassCard, { borderRadius: panelRadius }]} />
-            ) : null}
-            <ScrollView testID={`${testID}Scroll`} nestedScrollEnabled showsVerticalScrollIndicator={false} bounces={false}>
-              {renderView()}
-            </ScrollView>
-          </View>
-        </Modal>
+          {renderView()}
+        </MenuCard>
       ) : null}
     </>
   );

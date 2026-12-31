@@ -27,6 +27,14 @@ Use TypeScript (`.ts`, `.tsx`, `.mts`, or `.cts`) for every new JS-family source
 - **Domain data is zod-validated TypeScript**, including test fixtures: a reference solution is a typed record, not a loose `.js` file.
 - **A tool that refuses a TypeScript config gets it generated before use:** the source stays `.ts` (typed against the tool's own config type), a `wf` step evaluates it and writes the form the tool reads (for example `.dependency-cruiser.ts` to JSON for `depcruise --config`), and the generated file is never committed. Tools that load TypeScript themselves (Metro since Expo SDK 57, Babel since 7.28, `app.config.ts`) use it directly.
 
+## Complexity
+
+A TypeScript function has at most 20 ways through it. The linter's `complexity` rule counts each `if`, `?:`, loop, `&&`, `||`, `??`, `?.` and default value; a `switch` is one, whatever its cases. Nested functions count for themselves. Tests are left out, and so is plain JavaScript, which must become TypeScript once it is edited. There is no exception list and no inline exception: split the function.
+
+What worked when the first 112 functions were split: a component's sections become components, its state and handlers a hook; a chain of `if`s over a kind becomes a table from kind to function; the calculation behind a screen becomes one pure function in `domain/`. A condition inside a dependency array counts too.
+
+TypeScript has no second limit for cognitive complexity: of the 13 functions above 25, 12 also have more than 15 ways through them, so lowering this limit to 15 finds them.
+
 ## Typed Python and clean architecture
 
 Annotate Python function parameters and return types. `wf fuzzer check-code` runs Ruff and ty on new Python files and on the Python fuzzer. It also type-checks the TypeScript analyzer. The Python migration baseline records existing fuzzer diagnostics by source, rule, and count and names older standalone Python files awaiting adoption. Remove entries as each file is typed.

@@ -121,19 +121,15 @@ function routeNames(scope: Scope): Pick<RouteGroup, 'family' | 'label' | 'path'>
   return { family: FAMILIES[family] ?? 'App', label, path: route };
 }
 
-export function readMap(value: unknown): MapIndex {
-  if (!record(value) || value.schema !== 'fuzzer-interaction-map/1' || !Array.isArray(value.routes) ||
-      !Array.isArray(value.interactions) || !record(value.graph) ||
-      !Array.isArray(value.graph.nodes) || !Array.isArray(value.graph.edges)) {
-    throw new Error('The deployment does not contain a valid interaction graph.');
-  }
-  const map = value as InteractionMap;
+function interactionMap(value: unknown): InteractionMap {
+  const lists = record(value) && value.schema === 'fuzzer-interaction-map/1' && record(value.graph)
+    ? [value.routes, value.interactions, value.graph.nodes, value.graph.edges] : [undefined];
+  if (!lists.every(Array.isArray)) throw new Error('The deployment does not contain a valid interaction graph.');
+  return value as InteractionMap;
+}
+
+function routeIndex() {
   const byRoute = new Map<string, RouteGroup>();
-  const byAction = new Map<string, Action>();
-  const byBranch = new Map<string, RenderBranch>();
-  const byPriority = new Map<string, ActionPriority>();
-  const nodes = new Map(map.graph.nodes.map(node => [node.id, node]));
-  const edges = new Map(map.graph.edges.map(edge => [edge.action, edge]));
   function group(scope: Scope, source?: string): RouteGroup {
     const id = scopeKey(scope);
     const existing = byRoute.get(id);
@@ -142,38 +138,57 @@ export function readMap(value: unknown): MapIndex {
     byRoute.set(id, created);
     return created;
   }
-  for (const route of map.routes) group(route, route.source);
-  for (const candidate of map.interactions) {
+  return { byRoute, group };
+}
+
+/** Each interaction with its edge and the two nodes the edge joins. */
+function readActions({ interactions, graph }: InteractionMap): Map<string, Action> {
+  const nodes = new Map(graph.nodes.map(node => [node.id, node]));
+  const edges = new Map(graph.edges.map(edge => [edge.action, edge]));
+  const byAction = new Map<string, Action>();
+  for (const candidate of interactions) {
     const edge = edges.get(candidate.id);
     const from = edge && nodes.get(edge.from);
     const to = edge?.to ? nodes.get(edge.to) : null;
     if (!edge || !from || (edge.to && !to) || byAction.has(candidate.id)) {
       throw new Error('The interaction graph contains a missing or duplicate link.');
     }
-    const action = { ...candidate, edge, from, to: to ?? null };
-    byAction.set(action.id, action);
-    group(action, action.layout).actions.push(action);
+    byAction.set(candidate.id, { ...candidate, edge, from, to: to ?? null });
   }
-  for (const branch of map.renderBranches ?? []) {
-    group(branch, branch.layout).branches.push(branch);
-    byBranch.set(branch.id, branch);
-  }
-  for (const priority of map.priorities ?? []) {
-    if (byAction.has(priority.candidate)) byPriority.set(priority.candidate, priority);
-  }
+  return byAction;
+}
+
+function readTriggers({ graph }: InteractionMap, byAction: ReadonlyMap<string, Action>): Map<string, string[]> {
   const branches = new Map<string, Set<string>>();
-  for (const edge of map.graph.renderEdges ?? []) {
+  for (const edge of graph.renderEdges ?? []) {
     const ids = branches.get(edge.branch) ?? new Set<string>();
     for (const id of edge.triggers) if (byAction.has(id)) ids.add(id);
     branches.set(edge.branch, ids);
   }
+  return new Map([...branches].map(([id, triggers]) => [id, [...triggers]]));
+}
+
+const FAMILY_ORDER = ['App', 'Shared', 'Algorithms', 'Tamil', 'Coding Agent', 'Dashboards'];
+
+export function readMap(value: unknown): MapIndex {
+  const map = interactionMap(value);
+  const { byRoute, group } = routeIndex();
+  for (const route of map.routes) group(route, route.source);
+  const byAction = readActions(map);
+  for (const action of byAction.values()) group(action, action.layout).actions.push(action);
+  const byBranch = new Map<string, RenderBranch>();
+  for (const branch of map.renderBranches ?? []) {
+    group(branch, branch.layout).branches.push(branch);
+    byBranch.set(branch.id, branch);
+  }
+  const priorities = (map.priorities ?? []).filter(priority => byAction.has(priority.candidate));
   const revision = map.sourceRevision;
-  const order = ['App', 'Shared', 'Algorithms', 'Tamil', 'Coding Agent', 'Dashboards'];
-  const routes = [...byRoute.values()].sort((first, second) =>
-    order.indexOf(first.family) - order.indexOf(second.family) || first.path.localeCompare(second.path));
   return {
-    routes, byRoute, byAction, byBranch, byPriority, rankingEvidence: map.rankingEvidence, nodeCount: nodes.size,
-    branchTriggers: new Map([...branches].map(([id, triggers]) => [id, [...triggers]])),
+    routes: [...byRoute.values()].sort((first, second) =>
+      FAMILY_ORDER.indexOf(first.family) - FAMILY_ORDER.indexOf(second.family) || first.path.localeCompare(second.path)),
+    byRoute, byAction, byBranch, byPriority: new Map(priorities.map(priority => [priority.candidate, priority])),
+    rankingEvidence: map.rankingEvidence, nodeCount: new Set(map.graph.nodes.map(node => node.id)).size,
+    branchTriggers: readTriggers(map, byAction),
     revision: revision && /^[\da-f]{40}$/i.test(revision) ? revision : 'dev',
   };
 }
@@ -201,4 +216,65 @@ export function groupKey(node: GraphNode): string {
 export function sourceUrl(revision: string, source: Location): string {
   const path = source.path.split('/').map(encodeURIComponent).join('/');
   return `https://github.com/nuesslerm/mobile-learning-app/blob/${revision}/${path}#L${source.line}`;
+}
+
+function searchable(action: Action): string {
+  return [actionName(action), action.event, action.action, action.component, action.target, outcome(action)]
+    .join(' ').toLowerCase();
+}
+
+/** The routes a search and a resolution filter leave, and the actions they leave in one route. */
+export function filterMap(routes: readonly RouteGroup[], search: string, filter: 'all' | Resolution) {
+  const query = search.trim().toLowerCase();
+  const matches = (group: RouteGroup) => `${group.label} ${group.path} ${group.family}`.toLowerCase().includes(query);
+  const actionsOf = (group: RouteGroup) => group.actions.filter(item => (filter === 'all' || item.edge.resolution === filter) &&
+    (!query || matches(group) || searchable(item).includes(query)));
+  return { actionsOf, visible: routes.filter(group => (filter === 'all' && matches(group)) || actionsOf(group).length > 0) };
+}
+
+const NO_CONNECTION = 'With no connection, the control sends nothing. ';
+const NO_TERMINAL = 'With no terminal connection, the control sends nothing. ';
+
+function browserOutcome({ operation, requiresConnection }: NonNullable<Action['browserRequest']>): string {
+  if (operation === 'reconnect')
+    return 'The current connection closes if it exists. With an active subscriber, the app requests a new connection, which can succeed or report an error.';
+  return `${requiresConnection ? NO_CONNECTION : ''}An open socket can send the request. A closed socket drops it.`;
+}
+
+function terminalOutcome({ operation, requiresConnection }: NonNullable<Action['terminalRequest']>): string {
+  if (operation === 'reconnect')
+    return 'The current terminal connection closes if it exists. With an active subscriber, the app requests a new connection, which can return output or report an error.';
+  const sent = operation === 'resize'
+    ? 'Unchanged dimensions send nothing. Changed dimensions are sent when a terminal is attached, or saved for attachment.'
+    : 'An open socket sends the input. A closed socket drops it.';
+  return `${requiresConnection ? NO_TERMINAL : ''}${sent}`;
+}
+
+const OUTCOMES: readonly ((action: Action) => string | undefined)[] = [
+  ({ editorHistory: history }) => history && `Restore the ${history.operation === 'undo' ? 'previous' : 'next'} document and selection when the editor has that history entry. Otherwise the editor document stays as it is.`,
+  ({ clipboardEffect: clipboard }) => clipboard && (clipboard.operation === 'read'
+    ? 'The clipboard can return text or an empty string. Access can also fail.'
+    : 'The system can accept the new clipboard text or reject the write.'),
+  ({ keyboardDismiss: keyboard }) => keyboard && (keyboard.surface === 'editor'
+    ? 'A focused editor can lose focus and hide its keyboard. An unfocused editor stays unfocused.'
+    : 'An open native keyboard can close. If it is already closed, the screen stays as it is.'),
+  ({ browserRequest }) => browserRequest && browserOutcome(browserRequest),
+  ({ terminalRequest }) => terminalRequest && terminalOutcome(terminalRequest),
+  ({ sheetDismiss: sheet }) => sheet && `${sheet.callback === 'onClose'
+    ? 'On dismissal, the sheet runs its onClose callback.'
+    : 'On dismissal, the sheet runs the supplied callback. Some skins also run onClose.'} An animated skin can skip the callback if a dismissal is already in progress or the animation is interrupted.`,
+  ({ abortRequest }) => abortRequest && 'An active controller signals cancellation. A signal that has already aborted stays aborted. Any operation using the signal decides how to respond.',
+];
+
+/** What can happen when the control runs, in words: what the graph alone does not settle. */
+export function possibleOutcomes(action: Action): string[] {
+  return OUTCOMES.flatMap(describe => describe(action) || []);
+}
+
+/** The code the action was read from, when the graph keeps it. */
+export function sourceExpression(action: Action): string | undefined {
+  const effects = [action.editorHistory, action.clipboardEffect, action.editorInsert, action.keyboardDismiss, action.browserRequest,
+    action.terminalRequest, action.sheetDismiss].map(effect => effect?.expression);
+  return [action.handlerExpression, action.targetExpression, action.queryRefetch, ...effects, action.abortRequest,
+    action.stateEffect?.value.expression].find(Boolean);
 }

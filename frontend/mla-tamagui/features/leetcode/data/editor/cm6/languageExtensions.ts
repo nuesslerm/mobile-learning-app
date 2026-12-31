@@ -40,6 +40,27 @@ function pythonTypeNames(view: EditorView): Set<string> {
   return names;
 }
 
+type TreeNode = Parameters<Parameters<ReturnType<typeof syntaxTree>['iterate']>[0]['enter']>[0];
+
+/** A name in a type annotation, or a call to one of the document's own classes. */
+function isPythonType(node: TreeNode, inAnnotation: boolean, isKnownType: () => boolean) {
+  if (node.name !== 'VariableName' && node.name !== 'PropertyName') return false;
+  if (inAnnotation) return true;
+  return node.name === 'VariableName'
+    && node.node.parent?.name === 'CallExpression'
+    && node.node.prevSibling === null
+    && isKnownType();
+}
+
+/** A `const name = () => …`: the parser calls it a variable, the reader a function. */
+function isFunctionBinding(node: TreeNode) {
+  if (node.name !== 'VariableDefinition' || node.node.parent?.name !== 'VariableDeclaration') return false;
+  const equals = node.node.nextSibling;
+  if (equals?.name !== 'Equals') return false;
+  const initializer = equals.nextSibling?.name;
+  return initializer === 'FunctionExpression' || initializer === 'ArrowFunction';
+}
+
 function contrastMarksInView(view: EditorView, language: ContrastLanguage, knownTypes: ReadonlySet<string>) {
   const marks = new RangeSetBuilder<Decoration>();
   const tree = syntaxTree(view.state);
@@ -49,27 +70,12 @@ function contrastMarksInView(view: EditorView, language: ContrastLanguage, known
       from,
       to,
       enter(node) {
-        if (language === 'python' && node.name === 'TypeDef') {
-          annotationEnd = Math.max(annotationEnd, node.to);
-        }
+        if (language === 'python' && node.name === 'TypeDef') annotationEnd = Math.max(annotationEnd, node.to);
         if (node.from < from || node.from >= to) return;
-        if (language === 'python') {
-          const inAnnotation = node.from < annotationEnd && (node.name === 'VariableName' || node.name === 'PropertyName');
-          const constructor = node.name === 'VariableName'
-            && node.node.parent?.name === 'CallExpression'
-            && node.node.prevSibling === null
-            && knownTypes.has(view.state.sliceDoc(node.from, node.to));
-          if (inAnnotation || constructor) {
-            marks.add(node.from, node.to, typeReference);
-          }
-          return;
-        }
-        if (node.name !== 'VariableDefinition' || node.node.parent?.name !== 'VariableDeclaration') return;
-        const equals = node.node.nextSibling;
-        if (equals?.name !== 'Equals') return;
-        const initializer = equals.nextSibling?.name;
-        if (initializer === 'FunctionExpression' || initializer === 'ArrowFunction') {
-          marks.add(node.from, node.to, functionBinding);
+        if (language === 'javascript') {
+          if (isFunctionBinding(node)) marks.add(node.from, node.to, functionBinding);
+        } else if (isPythonType(node, node.from < annotationEnd, () => knownTypes.has(view.state.sliceDoc(node.from, node.to)))) {
+          marks.add(node.from, node.to, typeReference);
         }
       },
     });

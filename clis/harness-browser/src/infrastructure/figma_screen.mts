@@ -104,11 +104,20 @@ function flags(node: ReadNode): string {
   return `${node.clipsContent ? 'c' : ''}${SCROLLS[node.overflowDirection ?? ''] ?? ''}${node.layoutPositioning === 'ABSOLUTE' ? 'a' : ''}`;
 }
 
+// What a plain frame's row ends with: its flags and what it uses, each left out when nothing follows it.
+async function frameCells(node: ReadNode, inside: boolean): Promise<[] | [string] | [string, Use[]]> {
+  const own = flags(node);
+  const used = !inside && node.type === 'FRAME' ? await uses(node) : [];
+  if (used.length > 0) return [own, used];
+  return own ? [own] : [];
+}
+
 export async function readScreens(data: ScreenData) {
   const page = figma.root.children.find((candidate) => candidate.name === data.page);
   if (!page) throw new Error(`no page named ${data.page}`);
   await figma.setCurrentPageAsync(page);
   const screens = [];
+  const bare = (type: string) => type !== 'FRAME' && type !== 'INSTANCE';
   for (const frame of (page.children ?? []).filter((node) => node.type === 'FRAME' && node.name.startsWith(data.name))) {
     const origin = frame.absoluteBoundingBox ?? { x: 0, y: 0, width: 0, height: 0 };
     const layers: Row[] = [];
@@ -117,7 +126,7 @@ export async function readScreens(data: ScreenData) {
     const read = async (node: ReadNode, parent: number, inside: boolean): Promise<void> => {
       const at = node.absoluteBoundingBox;
       if (!node.visible || !at) return;
-      if (!inside && node.type !== 'FRAME' && node.type !== 'INSTANCE') foreign.push([node.name, node.type]);
+      if (!inside && bare(node.type)) foreign.push([node.name, node.type]);
       if (!DRAWN.includes(node.type)) return;
       const box = [at.x - origin.x, at.y - origin.y, at.width, at.height].map((value) => Math.round(value * 100) / 100) as [number, number, number, number];
       const place = layers.length;
@@ -131,10 +140,7 @@ export async function readScreens(data: ScreenData) {
         skins.add(picked('Skin'));
         layers.push([parent, 'i', node.name, ...box, [main.parent?.name ?? main.name, picked('State'), picked('Skin'), flags(node)]]);
       } else {
-        const own = flags(node);
-        const used = !inside && node.type === 'FRAME' ? await uses(node) : [];
-        if (used.length > 0) layers.push([parent, 'f', node.name, ...box, own, used]);
-        else layers.push(own ? [parent, 'f', node.name, ...box, own] : [parent, 'f', node.name, ...box]);
+        layers.push([parent, 'f', node.name, ...box, ...(await frameCells(node, inside))]);
       }
       for (const child of node.children ?? []) await read(child, place, inside || Boolean(main));
     };

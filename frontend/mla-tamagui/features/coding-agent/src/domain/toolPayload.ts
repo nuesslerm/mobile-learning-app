@@ -26,18 +26,31 @@ export interface ToolPayload {
   output?: string;
 }
 
-interface McpIdentity {
+export interface McpIdentity {
   server: string;
   tool: string;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+/** What a payload says, before it is shaped for one of its readers. */
+export interface PayloadFacts {
+  kind: ToolPayloadKind;
+  title: string | null;
+  command: string | null;
+  files: readonly string[];
+  mcp: McpIdentity | null;
+  url: string | null;
+  detail: string | undefined;
+  diff: string | undefined;
+  output: string | undefined;
+}
+
+export function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object'
     ? (value as Record<string, unknown>)
     : null;
 }
 
-function asTrimmedString(value: unknown): string | null {
+export function asTrimmedString(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
@@ -61,6 +74,16 @@ function formatCommandValue(value: unknown): string | null {
     }
   }
   return parts.length > 0 ? parts.join(' ') : null;
+}
+
+function firstText(candidates: readonly unknown[]): string | null {
+  for (const candidate of candidates) {
+    const text = asTrimmedString(candidate);
+    if (text !== null) {
+      return text;
+    }
+  }
+  return null;
 }
 
 function stripTrailingExitCode(value: string): string {
@@ -167,16 +190,8 @@ function sniffMcpIdentity(
 ): McpIdentity | null {
   const data = asRecord(payload?.data);
   const item = asRecord(data?.item);
-  const server =
-    asTrimmedString(item?.server) ??
-    asTrimmedString(data?.serverName) ??
-    asTrimmedString(data?.mcpServerId) ??
-    asTrimmedString(data?.server);
-  const tool =
-    asTrimmedString(item?.tool) ??
-    asTrimmedString(item?.toolName) ??
-    asTrimmedString(data?.toolName) ??
-    asTrimmedString(data?.name);
+  const server = firstText([item?.server, data?.serverName, data?.mcpServerId, data?.server]);
+  const tool = firstText([item?.tool, item?.toolName, data?.toolName, data?.name]);
   if (server === null && tool === null) {
     return null;
   }
@@ -186,11 +201,7 @@ function sniffMcpIdentity(
 function sniffUrl(payload: Record<string, unknown> | null): string | null {
   const data = asRecord(payload?.data);
   const item = asRecord(data?.item);
-  return (
-    asTrimmedString(item?.url) ??
-    asTrimmedString(data?.url) ??
-    asTrimmedString(payload?.url)
-  );
+  return firstText([item?.url, data?.url, payload?.url]);
 }
 
 function sniffToolPayloadKind(
@@ -219,11 +230,8 @@ function sniffToolPayloadKind(
   return 'tool';
 }
 
-function sniffTitle(
-  payload: Record<string, unknown> | null,
-  fallback: string
-): string {
-  return asTrimmedString(payload?.title) ?? fallback;
+function mcpName(mcp: McpIdentity): string {
+  return [mcp.server, mcp.tool].filter((part) => part.length > 0).join('.');
 }
 
 function sniffDetail(
@@ -249,10 +257,7 @@ function sniffDetail(
     return url ?? query ?? undefined;
   }
   if (kind === 'mcp' && mcp !== null) {
-    if (mcp.server.length > 0 && mcp.tool.length > 0) {
-      return `${mcp.server}.${mcp.tool}`;
-    }
-    return mcp.server.length > 0 ? mcp.server : mcp.tool;
+    return mcpName(mcp);
   }
   return asTrimmedString(payload?.detail) ?? undefined;
 }
@@ -261,14 +266,7 @@ function sniffOutput(payload: Record<string, unknown> | null): string | undefine
   const data = asRecord(payload?.data);
   const item = asRecord(data?.item);
   const result = asRecord(item?.result);
-  return (
-    asTrimmedString(data?.output) ??
-    asTrimmedString(item?.output) ??
-    asTrimmedString(item?.aggregatedOutput) ??
-    asTrimmedString(result?.output) ??
-    asTrimmedString(payload?.output) ??
-    undefined
-  );
+  return firstText([data?.output, item?.output, item?.aggregatedOutput, result?.output, payload?.output]) ?? undefined;
 }
 
 function sniffDiff(payload: Record<string, unknown> | null): string | undefined {
@@ -285,6 +283,26 @@ function sniffDiff(payload: Record<string, unknown> | null): string | undefined 
   return undefined;
 }
 
+export function readPayload(payload: unknown): PayloadFacts {
+  const record = asRecord(payload);
+  const command = extractCommand(record);
+  const files = extractChangedFiles(record);
+  const mcp = sniffMcpIdentity(record);
+  const url = sniffUrl(record);
+  const kind = sniffToolPayloadKind(record, command, files, mcp, url);
+  return {
+    kind,
+    title: asTrimmedString(record?.title),
+    command,
+    files,
+    mcp,
+    url,
+    detail: sniffDetail(kind, record, command, files, mcp, url),
+    diff: sniffDiff(record),
+    output: sniffOutput(record),
+  };
+}
+
 /**
  * Sniff a tool-payload record into the canonical `{kind, title, detail?,
  * command?, path?, url?, diff?, output?}` shape. `fallbackTitle` is used when
@@ -294,17 +312,8 @@ export function sniffToolPayload(
   payload: unknown,
   fallbackTitle = ''
 ): ToolPayload {
-  const record = asRecord(payload);
-  const command = extractCommand(record);
-  const files = extractChangedFiles(record);
-  const mcp = sniffMcpIdentity(record);
-  const url = sniffUrl(record);
-  const kind = sniffToolPayloadKind(record, command, files, mcp, url);
-  const detail = sniffDetail(kind, record, command, files, mcp, url);
-  const diff = sniffDiff(record);
-  const output = sniffOutput(record);
-  const title = sniffTitle(record, fallbackTitle);
-  const result: ToolPayload = { kind, title };
+  const { kind, title, command, files, mcp, url, detail, diff, output } = readPayload(payload);
+  const result: ToolPayload = { kind, title: title ?? fallbackTitle };
   if (detail !== undefined) result.detail = detail;
   if (kind === 'command' && command !== null) result.command = command;
   if (
@@ -314,15 +323,7 @@ export function sniffToolPayload(
     result.path = files[0];
   }
   if (kind === 'web_search' && url !== null) result.url = url;
-  if (kind === 'mcp' && mcp !== null) {
-    const identity =
-      mcp.server.length > 0 && mcp.tool.length > 0
-        ? `${mcp.server}.${mcp.tool}`
-        : mcp.server.length > 0
-          ? mcp.server
-          : mcp.tool;
-    result.command = identity;
-  }
+  if (kind === 'mcp' && mcp !== null) result.command = mcpName(mcp);
   if (diff !== undefined) result.diff = diff;
   if (output !== undefined) result.output = output;
   return result;

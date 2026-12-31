@@ -78,6 +78,24 @@ const LAYOUT = {
   strokesIncludedInLayout: false,
 };
 
+const fills = (kid: DoubleNode, side: 'width' | 'height') => (side === 'width' ? kid.layoutSizingHorizontal : kid.layoutSizingVertical) === 'FILL';
+const lead = (free: number, how: string) => (how === 'CENTER' ? free / 2 : how === 'MAX' ? free : 0);
+
+// What a frame keeps free around its content: at the start of each axis, and in all. A stroke counted in the layout is room its content
+// never has, like padding.
+function insets(frame: DoubleNode) {
+  const inked = (weight: number | undefined) => (frame.strokesIncludedInLayout ? (weight ?? 0) : 0);
+  const before = { width: frame.paddingLeft + inked(frame.strokeLeftWeight), height: frame.paddingTop + inked(frame.strokeTopWeight) };
+  const pads = { width: before.width + frame.paddingRight + inked(frame.strokeRightWeight), height: before.height + frame.paddingBottom + inked(frame.strokeBottomWeight) };
+  return { before, pads };
+}
+
+// Sets the size of a frame that hugs along its line. One placed by pins keeps its middle where it was, as the canvas does.
+function hug(frame: DoubleNode, main: 'width' | 'height', at: 'x' | 'y', content: number): void {
+  if (frame.parent?.layoutMode === 'NONE') frame[at] += (frame[main] - content) / 2;
+  frame[main] = content;
+}
+
 // Auto-layout as the canvas does it, as far as the builder uses it: boxes in a line with a gap inside the padding, a
 // box that fills taking the room left, a frame that hugs taking its content's size.
 function settle(frame: DoubleNode): void {
@@ -86,20 +104,12 @@ function settle(frame: DoubleNode): void {
   if (!kids.length) return;
   const row = frame.layoutMode === 'HORIZONTAL';
   const [main, cross, at, over] = row ? (['width', 'height', 'x', 'y'] as const) : (['height', 'width', 'y', 'x'] as const);
-  // A stroke counted in the layout is room its content never has, like padding.
-  const inked = (weight: number | undefined) => (frame.strokesIncludedInLayout ? (weight ?? 0) : 0);
-  const before = { width: frame.paddingLeft + inked(frame.strokeLeftWeight), height: frame.paddingTop + inked(frame.strokeTopWeight) };
-  const pads = { width: before.width + frame.paddingRight + inked(frame.strokeRightWeight), height: before.height + frame.paddingBottom + inked(frame.strokeBottomWeight) };
-  const fills = (kid: DoubleNode, side: 'width' | 'height') => (side === 'width' ? kid.layoutSizingHorizontal : kid.layoutSizingVertical) === 'FILL';
+  const { before, pads } = insets(frame);
   const between = frame.primaryAxisAlignItems === 'SPACE_BETWEEN' && kids.length > 1;
   const gaps = between ? 0 : frame.itemSpacing * (kids.length - 1);
   const stiff = kids.filter((kid) => !fills(kid, main));
   const taken = stiff.reduce((sum, kid) => sum + kid[main], 0);
-  if (frame.primaryAxisSizingMode === 'AUTO' && stiff.length === kids.length) {
-    // A frame placed by pins that hugs keeps its middle where it was, as the canvas does.
-    if (frame.parent?.layoutMode === 'NONE') frame[at] += (frame[main] - (taken + gaps + pads[main])) / 2;
-    frame[main] = taken + gaps + pads[main];
-  }
+  if (frame.primaryAxisSizingMode === 'AUTO' && stiff.length === kids.length) hug(frame, main, at, taken + gaps + pads[main]);
   if (frame.counterAxisSizingMode === 'AUTO' && kids.every((kid) => !fills(kid, cross))) frame[cross] = Math.max(...kids.map((kid) => kid[cross])) + pads[cross];
   for (const kid of kids) {
     if (fills(kid, main)) kid[main] = (frame[main] - pads[main] - taken - gaps) / (kids.length - stiff.length);
@@ -107,7 +117,6 @@ function settle(frame: DoubleNode): void {
     if (fills(kid, main) || fills(kid, cross)) settle(kid);
   }
   const spare = frame[main] - pads[main] - gaps - kids.reduce((sum, kid) => sum + kid[main], 0);
-  const lead = (free: number, how: string) => (how === 'CENTER' ? free / 2 : how === 'MAX' ? free : 0);
   let cursor = before[main] + (between ? 0 : lead(spare, frame.primaryAxisAlignItems));
   for (const kid of kids) {
     kid[at] = cursor;

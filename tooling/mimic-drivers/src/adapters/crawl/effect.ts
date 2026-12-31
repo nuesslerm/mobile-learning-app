@@ -7,30 +7,39 @@ import type { Json } from '../../core/protocol.ts'
 import type { Shape } from '../../core/crawl/shape.ts'
 
 const OPENERS: Record<string, string> = { '(': ')', '[': ']', '{': '}' }
+const CLOSERS = new Set(Object.values(OPENERS))
 const MAX_DEPTH = 12
+
+/** Where the string or comment that starts at `i` ends; `i` itself when none starts there. */
+function skipQuoted(text: string, i: number): number {
+  const c = text[i]!
+  if (c === '"' || c === "'" || c === '`') {
+    let at = i + 1
+    while (at < text.length && text[at] !== c) at += text[at] === '\\' ? 2 : 1
+    return at + 1
+  }
+  if (text.startsWith('//', i)) {
+    const newline = text.indexOf('\n', i)
+    return newline < 0 ? text.length : newline + 1
+  }
+  if (!text.startsWith('/*', i)) return i
+  const close = text.indexOf('*/', i + 2)
+  return close < 0 ? text.length : close + 2
+}
 
 /** Characters of `text` from `from` up to (not including) the first `stop` at bracket depth zero, strings and comments skipped. */
 function scan(text: string, from: number, stop: (c: string, i: number) => boolean): number {
   let depth = 0
   for (let i = from; i < text.length; i++) {
+    const next = skipQuoted(text, i)
+    if (next > i) {
+      i = next - 1
+      continue
+    }
     const c = text[i]!
-    if (c === '"' || c === "'" || c === '`') {
-      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++
-      continue
-    }
-    if (c === '/' && text[i + 1] === '/') {
-      while (i < text.length && text[i] !== '\n') i++
-      continue
-    }
-    if (c === '/' && text[i + 1] === '*') {
-      i = text.indexOf('*/', i + 2)
-      if (i < 0) return text.length
-      i++
-      continue
-    }
     if (depth === 0 && stop(c, i)) return i
     if (OPENERS[c]) depth++
-    else if (c === ')' || c === ']' || c === '}') {
+    else if (CLOSERS.has(c)) {
       if (depth === 0) return i
       depth--
     }
@@ -85,6 +94,27 @@ const NUMBERS = /^Schema\.(Number|Int|Finite|NonNegativeInt|PositiveInt|Positive
 
 type Resolved = { shape: Shape; opt: boolean }
 
+const STRINGS = /^Schema\.(String|NonEmptyString|Trimmed|NonEmptyTrimmedString|Uuid|URL|Date|DateTimeUtc|DateTimeUtcFromString|DateFromString|BigInt|Redacted)$/
+const plain = (shape: Shape): Resolved => ({ shape, opt: false })
+const anything = (): Resolved => plain({ k: 'any' })
+
+/** `s` with the length or range its checks (`.check(Schema.isMinLength(1))`) name. */
+function bounded(s: Shape, checks: string): Shape {
+  const names = s.k === 'str' ? ['isMinLength', 'isMaxLength'] : s.k === 'num' ? ['isGreaterThan(?:OrEqualTo)?', 'isLessThan(?:OrEqualTo)?'] : null
+  if (!names) return s
+  const [min, max] = names.map((name) => new RegExp(`${name}\\((-?\\d+)\\)`).exec(checks)?.[1])
+  return { ...s, ...(min ? { min: Number(min) } : {}), ...(max ? { max: Number(max) } : {}) }
+}
+
+/** The shape of a schema that takes no arguments; undefined for a name that is none. */
+function constant(head: string, checks: string): Resolved | undefined {
+  if (STRINGS.test(head)) return plain(bounded({ k: 'str', ...(head.includes('NonEmpty') ? { min: 1 } : {}) }, checks))
+  if (NUMBERS.test(head)) return plain(bounded({ k: 'num' }, checks))
+  if (head === 'Schema.Boolean') return plain({ k: 'bool' })
+  if (head === 'Schema.Null') return plain({ k: 'lit', v: [null] })
+  return /^Schema\.(Unknown|Any|Object|Json|Void|Undefined|Never)$/.test(head) ? anything() : undefined
+}
+
 export class Resolver {
   unknown = new Set<string>()
   private index: Index
@@ -137,85 +167,71 @@ export class Resolver {
   }
 
   resolve(raw: string, depth = 0): Resolved {
+    if (depth > MAX_DEPTH) return anything()
     const expr = raw.trim()
-    const any: Resolved = { shape: { k: 'any' }, opt: false }
-    if (depth > MAX_DEPTH) return any
     const tailAt = scan(expr, 0, (_c, i) => TAIL.test(expr.slice(i)) && expr[i] === '.')
     const head = expr.slice(0, tailAt).trim()
-    const tail = expr.slice(tailAt)
-    const bound = (s: Shape): Shape => {
-      if (s.k === 'str') {
-        const min = /isMinLength\((\d+)\)/.exec(tail)?.[1]
-        const max = /isMaxLength\((\d+)\)/.exec(tail)?.[1]
-        return { ...s, ...(min ? { min: Number(min) } : {}), ...(max ? { max: Number(max) } : {}) }
-      }
-      if (s.k === 'num') {
-        const min = /isGreaterThan(?:OrEqualTo)?\((-?\d+)\)/.exec(tail)?.[1]
-        const max = /isLessThan(?:OrEqualTo)?\((-?\d+)\)/.exec(tail)?.[1]
-        return { ...s, ...(min ? { min: Number(min) } : {}), ...(max ? { max: Number(max) } : {}) }
-      }
-      return s
-    }
+    const checks = expr.slice(tailAt)
+    if (head.startsWith('{')) return plain({ k: 'obj', f: this.fields(this.entries(head) ?? [], depth) })
     const call = /^([A-Za-z_][\w.]*)\(/.exec(head)
-    if (head.startsWith('{')) return { shape: { k: 'obj', f: this.fields(this.entries(head) ?? [], depth) }, opt: false }
-    if (call) {
-      const name = call[1]!
-      const open = call[0].length - 1
-      const args = splitTop(inside(head, open))
-      switch (name) {
-        case 'Schema.Struct':
-          return { shape: bound({ k: 'obj', f: this.fields(this.entries(args[0] ?? '{}') ?? [], depth) }), opt: false }
-        case 'Schema.optional':
-        case 'Schema.optionalKey':
-        case 'Schema.UndefinedOr':
-        case 'Schema.optionalWith':
-          return { shape: this.resolve(args[0] ?? '', depth + 1).shape, opt: true }
-        case 'Schema.NullOr':
-        case 'Schema.mutable':
-        case 'Schema.Option':
-        case 'Schema.suspend':
-          return { shape: this.resolve((args[0] ?? '').replace(/^\(\)\s*=>\s*/, ''), depth + 1).shape, opt: false }
-        case 'Schema.Array':
-        case 'Schema.NonEmptyArray':
-        case 'Schema.mutableArray': {
-          const min = name === 'Schema.NonEmptyArray' ? 1 : Number(/isMinLength\((\d+)\)/.exec(tail)?.[1] ?? 0) || undefined
-          return { shape: { k: 'arr', of: this.resolve(args[0] ?? '', depth + 1).shape, ...(min ? { min } : {}) }, opt: false }
-        }
-        case 'Schema.Union':
-        case 'Schema.Union.members': {
-          const list = args[0]?.startsWith('[') ? splitTop(inside(args[0], 0)) : args
-          return { shape: { k: 'union', of: list.map((a) => this.resolve(a, depth + 1).shape) }, opt: false }
-        }
-        case 'Schema.Literal':
-          return { shape: { k: 'lit', v: [literal(args[0] ?? '')] }, opt: false }
-        case 'Schema.Literals':
-        case 'Schema.Enum':
-          return { shape: { k: 'lit', v: splitTop(inside(args[0] ?? '[]', 0)).map(literal) }, opt: false }
-        case 'Schema.Record':
-        case 'Schema.ReadonlyMap':
-          return { shape: { k: 'rec' }, opt: false }
-        case 'Schema.TemplateLiteral':
-          return { shape: { k: 'str' }, opt: false }
-        default:
-          if (this.has(name)) return this.resolve(this.index.get(name)!, depth + 1)
-          this.unknown.add(name)
-          return any
-      }
-    }
-    if (/^Schema\.(String|NonEmptyString|Trimmed|NonEmptyTrimmedString|Uuid|URL|Date|DateTimeUtc|DateTimeUtcFromString|DateFromString|BigInt|Redacted)$/.test(head)) {
-      return { shape: bound({ k: 'str', ...(head.includes('NonEmpty') ? { min: 1 } : {}) }), opt: false }
-    }
-    if (NUMBERS.test(head)) return { shape: bound({ k: 'num' }), opt: false }
-    if (head === 'Schema.Boolean') return { shape: { k: 'bool' }, opt: false }
-    if (head === 'Schema.Null') return { shape: { k: 'lit', v: [null] }, opt: false }
-    if (/^Schema\.(Unknown|Any|Object|Json|Void|Undefined|Never)$/.test(head)) return any
-    if (/^[A-Za-z_]\w*(\.\w+)+$/.test(head) && !head.startsWith('Schema.')) {
-      const m = this.member(head, depth)
-      if (m) return this.resolve(m, depth + 1)
-    }
-    if (/^[A-Za-z_]\w*$/.test(head) && this.has(head)) return this.resolve(this.index.get(head)!, depth + 1)
+    if (call) return this.constructed(call[1]!, splitTop(inside(head, call[0].length - 1)), checks, depth)
+    const fixed = constant(head, checks)
+    if (fixed) return fixed
+    const named = this.named(head, depth)
+    if (named !== undefined) return this.resolve(named, depth + 1)
     if (head) this.unknown.add(head.slice(0, 60))
-    return any
+    return anything()
+  }
+
+  /** What `Name` or `Name.a.b` stands for in the index. */
+  private named(head: string, depth: number): string | undefined {
+    if (/^[A-Za-z_]\w*$/.test(head)) return this.index.get(head)
+    const isPath = /^[A-Za-z_]\w*(\.\w+)+$/.test(head) && !head.startsWith('Schema.')
+    return (isPath && this.member(head, depth)) || undefined
+  }
+
+  /** The shape of `name(...args)`. */
+  private constructed(name: string, args: string[], checks: string, depth: number): Resolved {
+    const [first = ''] = args
+    switch (name) {
+      case 'Schema.Struct':
+        return plain({ k: 'obj', f: this.fields(this.entries(first || '{}') ?? [], depth) })
+      case 'Schema.optional':
+      case 'Schema.optionalKey':
+      case 'Schema.UndefinedOr':
+      case 'Schema.optionalWith':
+        return { shape: this.resolve(first, depth + 1).shape, opt: true }
+      case 'Schema.NullOr':
+      case 'Schema.mutable':
+      case 'Schema.Option':
+      case 'Schema.suspend':
+        return plain(this.resolve(first.replace(/^\(\)\s*=>\s*/, ''), depth + 1).shape)
+      case 'Schema.Array':
+      case 'Schema.NonEmptyArray':
+      case 'Schema.mutableArray': {
+        const min = name === 'Schema.NonEmptyArray' ? 1 : Number(/isMinLength\((\d+)\)/.exec(checks)?.[1] ?? 0)
+        return plain({ k: 'arr', of: this.resolve(first, depth + 1).shape, ...(min ? { min } : {}) })
+      }
+      case 'Schema.Union':
+      case 'Schema.Union.members': {
+        const members = first.startsWith('[') ? splitTop(inside(first, 0)) : args
+        return plain({ k: 'union', of: members.map((a) => this.resolve(a, depth + 1).shape) })
+      }
+      case 'Schema.Literal':
+        return plain({ k: 'lit', v: [literal(first)] })
+      case 'Schema.Literals':
+      case 'Schema.Enum':
+        return plain({ k: 'lit', v: splitTop(inside(first || '[]', 0)).map(literal) })
+      case 'Schema.Record':
+      case 'Schema.ReadonlyMap':
+        return plain({ k: 'rec' })
+      case 'Schema.TemplateLiteral':
+        return plain({ k: 'str' })
+    }
+    const alias = this.index.get(name)
+    if (alias !== undefined) return this.resolve(alias, depth + 1)
+    this.unknown.add(name)
+    return anything()
   }
 }
 

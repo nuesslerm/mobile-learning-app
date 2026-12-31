@@ -58,176 +58,133 @@ function pushFile(
   }
 }
 
+function startFile(line: string): ParsedDiffFile {
+  const match = GIT_HEADER.exec(line);
+  const oldPath = stripGitPrefix(match?.[1] ?? '');
+  return {
+    path: stripGitPrefix(match?.[2] ?? ''),
+    ...(oldPath.length > 0 ? { oldPath } : {}),
+    additions: 0,
+    deletions: 0,
+    hunks: [],
+  };
+}
+
+function readOldPath(file: ParsedDiffFile, rawPath: string): void {
+  if (rawPath === '/dev/null') {
+    delete file.oldPath;
+    return;
+  }
+  const oldPath = stripGitPrefix(rawPath);
+  if (oldPath.length === 0) {
+    return;
+  }
+  file.oldPath = oldPath;
+  if (file.path.length === 0) {
+    file.path = oldPath;
+  }
+}
+
+/** Reads a line that names one of the file's paths; false when `line` is another kind of line. */
+function readPathLine(file: ParsedDiffFile, line: string): boolean {
+  const renamedFrom = RENAME_FROM.exec(line);
+  if (renamedFrom) {
+    file.oldPath = stripGitPrefix(renamedFrom[1] ?? '') || file.oldPath;
+    return true;
+  }
+  const renamedTo = RENAME_TO.exec(line);
+  if (renamedTo) {
+    file.path = stripGitPrefix(renamedTo[1] ?? '') || file.path;
+    return true;
+  }
+  if (line.startsWith('--- ')) {
+    readOldPath(file, line.slice(4).trim());
+    return true;
+  }
+  if (line.startsWith('+++ ')) {
+    const newPath = line.slice(4).trim();
+    if (newPath !== '/dev/null') {
+      file.path = stripGitPrefix(newPath) || file.path;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** The hunk whose header is `lines[at]`, read for as many lines as the header counts; null when the header is malformed. */
+function readHunk(lines: readonly string[], at: number): ParsedDiffHunk | null {
+  const header = lines[at] ?? '';
+  const match = HUNK_HEADER.exec(header);
+  if (!match) {
+    return null;
+  }
+  let [oldNo, oldLeft, newNo, newLeft] = [match[1], match[2], match[3], match[4]].map((part) => Number.parseInt(part ?? '1', 10)) as [number, number, number, number];
+  if (![oldNo, oldLeft, newNo, newLeft].every(Number.isFinite)) {
+    return null;
+  }
+  const hunk: ParsedDiffHunk = { header, lines: [] };
+  for (let index = at + 1; index < lines.length && (oldLeft > 0 || newLeft > 0); index += 1) {
+    const line = lines[index] ?? '';
+    const marker = line[0] ?? ' ';
+    const text = line.slice(1);
+    if (marker === '+') {
+      hunk.lines.push({ kind: 'add', text, newNo });
+    } else if (marker === '-') {
+      hunk.lines.push({ kind: 'del', text, oldNo });
+    } else if (marker === ' ') {
+      hunk.lines.push({ kind: 'ctx', text, oldNo, newNo });
+    } else {
+      break;
+    }
+    if (marker !== '+') {
+      oldNo += 1;
+      oldLeft -= 1;
+    }
+    if (marker !== '-') {
+      newNo += 1;
+      newLeft -= 1;
+    }
+  }
+  return hunk;
+}
+
 export function parseUnifiedDiff(text: string): ParsedDiffFile[] {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const files: ParsedDiffFile[] = [];
-
   let current: ParsedDiffFile | null = null;
-  let hunk: ParsedDiffHunk | null = null;
-  let oldNo = 0;
-  let newNo = 0;
-  let skipUntilNextFile = false;
-  let fileIsSkipped = false;
+  let malformed = false;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
-
     if (line.startsWith('diff --git ')) {
-      if (!fileIsSkipped) {
+      if (!malformed) {
         pushFile(files, current);
       }
-      const match = GIT_HEADER.exec(line);
-      const oldPath = match ? stripGitPrefix(match[1] ?? '') : '';
-      const newPath = match ? stripGitPrefix(match[2] ?? '') : '';
-      current = {
-        path: newPath,
-        ...(oldPath.length > 0 ? { oldPath } : {}),
-        additions: 0,
-        deletions: 0,
-        hunks: [],
-      };
-      hunk = null;
-      oldNo = 0;
-      newNo = 0;
-      skipUntilNextFile = false;
-      fileIsSkipped = false;
+      current = startFile(line);
+      malformed = false;
       continue;
     }
-
     if (current === null) {
       continue;
     }
-
     if (line.startsWith('Binary files ')) {
       pushFile(files, current);
       current = null;
-      hunk = null;
-      skipUntilNextFile = false;
-      fileIsSkipped = false;
+      malformed = false;
       continue;
     }
-
-    const renameFromMatch = RENAME_FROM.exec(line);
-    if (renameFromMatch) {
-      const renamed = stripGitPrefix(renameFromMatch[1] ?? '');
-      if (renamed.length > 0) {
-        current.oldPath = renamed;
-      }
+    if (readPathLine(current, line) || malformed || !line.startsWith('@@')) {
       continue;
     }
-
-    const renameToMatch = RENAME_TO.exec(line);
-    if (renameToMatch) {
-      const renamed = stripGitPrefix(renameToMatch[1] ?? '');
-      if (renamed.length > 0) {
-        current.path = renamed;
-      }
+    const hunk = readHunk(lines, index);
+    if (hunk === null) {
+      malformed = true;
       continue;
     }
-
-    if (line.startsWith('--- ')) {
-      const trimmed = line.slice(4).trim();
-      if (trimmed === '/dev/null') {
-        delete current.oldPath;
-      } else {
-        const oldPath = stripGitPrefix(trimmed);
-        if (oldPath.length > 0) {
-          current.oldPath = oldPath;
-          if (current.path.length === 0) {
-            current.path = oldPath;
-          }
-        }
-      }
-      continue;
-    }
-
-    if (line.startsWith('+++ ')) {
-      const trimmed = line.slice(4).trim();
-      if (trimmed !== '/dev/null') {
-        const newPath = stripGitPrefix(trimmed);
-        if (newPath.length > 0) {
-          current.path = newPath;
-        }
-      }
-      continue;
-    }
-
-    if (skipUntilNextFile) {
-      continue;
-    }
-
-    if (line.startsWith('@@') && !HUNK_HEADER.test(line)) {
-      skipUntilNextFile = true;
-      fileIsSkipped = true;
-      hunk = null;
-      continue;
-    }
-
-    const hunkMatch = HUNK_HEADER.exec(line);
-    if (hunkMatch) {
-      const oldStart = Number.parseInt(hunkMatch[1] ?? '0', 10);
-      const oldLenRaw = hunkMatch[2];
-      const newStart = Number.parseInt(hunkMatch[3] ?? '0', 10);
-      const newLenRaw = hunkMatch[4];
-      const oldLen =
-        oldLenRaw === undefined ? 1 : Number.parseInt(oldLenRaw, 10);
-      const newLen =
-        newLenRaw === undefined ? 1 : Number.parseInt(newLenRaw, 10);
-      if (
-        !Number.isFinite(oldStart) ||
-        !Number.isFinite(oldLen) ||
-        !Number.isFinite(newStart) ||
-        !Number.isFinite(newLen) ||
-        oldLen < 0 ||
-        newLen < 0
-      ) {
-        skipUntilNextFile = true;
-        fileIsSkipped = true;
-        hunk = null;
-        continue;
-      }
-      hunk = { header: line, lines: [] };
-      current.hunks.push(hunk);
-      oldNo = oldStart;
-      newNo = newStart;
-      let oldRemaining = oldLen;
-      let newRemaining = newLen;
-      let bodyRead = 0;
-      while (oldRemaining > 0 || newRemaining > 0) {
-        const bodyLine = lines[index + 1 + bodyRead];
-        if (bodyLine === undefined) {
-          break;
-        }
-        const marker = bodyLine[0];
-        const text = bodyLine.length > 0 ? bodyLine.slice(1) : '';
-        if (marker === '+') {
-          hunk.lines.push({ kind: 'add', text, newNo });
-          newNo += 1;
-          newRemaining -= 1;
-        } else if (marker === '-') {
-          hunk.lines.push({ kind: 'del', text, oldNo });
-          oldNo += 1;
-          oldRemaining -= 1;
-        } else if (marker === ' ' || marker === undefined) {
-          hunk.lines.push({ kind: 'ctx', text, oldNo, newNo });
-          oldNo += 1;
-          newNo += 1;
-          oldRemaining -= 1;
-          newRemaining -= 1;
-        } else {
-          break;
-        }
-        bodyRead += 1;
-      }
-      index += bodyRead;
-      current.additions += hunk.lines.filter((l) => l.kind === 'add').length;
-      current.deletions += hunk.lines.filter((l) => l.kind === 'del').length;
-      continue;
-    }
-
-    if (line.startsWith('\\')) {
-      continue;
-    }
+    current.hunks.push(hunk);
+    current.additions += hunk.lines.filter((l) => l.kind === 'add').length;
+    current.deletions += hunk.lines.filter((l) => l.kind === 'del').length;
+    index += hunk.lines.length;
   }
 
   pushFile(files, current);

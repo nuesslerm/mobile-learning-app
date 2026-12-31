@@ -123,6 +123,19 @@ function rows({
   ];
 }
 
+/** The open menu's rows and panel, which scroll once they no longer fit. */
+function menuSize(quick: RailProps['quick'], count: number, scale: number, width: number, available: number) {
+  const add = quick?.menu === 'add';
+  const compact = quick?.field === 'size';
+  const rowHeight = Math.max(44, Math.ceil((add ? 32 : compact ? 44 : 48) * scale));
+  const menuInset = compact ? 2 : 8;
+  const idealWidth = (add ? 280 : 298) * scale;
+  const panelWidth = Math.min(width, Math.ceil(idealWidth));
+  const menuHeight = rowHeight * count + menuInset * 2 + Math.max(0, count - 1);
+  const overflow = menuHeight > available || panelWidth < idealWidth;
+  return { add, rowHeight, menuInset, panelWidth, overflow, panelHeight: overflow ? available : menuHeight };
+}
+
 export function Rail(props: RailProps) {
   const { groups, quick, show } = props;
   const namespace = useId();
@@ -132,29 +145,19 @@ export function Rail(props: RailProps) {
   const glass = isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
   const entries = rows(props);
   const scale = Math.max(1, fontScale);
-  const add = quick?.menu === 'add';
-  const compact = quick?.field === 'size';
-  const rowHeight = Math.max(
-    44,
-    Math.ceil((add ? 32 : compact ? 44 : 48) * scale)
-  );
-  const menuInset = compact ? 2 : 8;
-  const idealWidth = (add ? 280 : 298) * scale;
-  const panelWidth = Math.min(
-    width - insets.left - insets.right - 20,
-    Math.ceil(idealWidth)
-  );
   const available = height - Math.max(22, insets.bottom) - insets.top - 8;
-  const menuHeight =
-    rowHeight * entries.length +
-    menuInset * 2 +
-    Math.max(0, entries.length - 1);
-  const overflow = menuHeight > available || panelWidth < idealWidth;
+  const { add, rowHeight, menuInset, panelWidth, overflow, panelHeight } = menuSize(
+    quick,
+    entries.length,
+    scale,
+    width - insets.left - insets.right - 20,
+    available
+  );
   // Keep the glass canvas anchored during morphs. Only the visible controls should intercept touches.
   const hostSize = quick
     ? {
         width: panelWidth,
-        height: overflow ? available : menuHeight,
+        height: panelHeight,
       }
     : {
         width: 46,

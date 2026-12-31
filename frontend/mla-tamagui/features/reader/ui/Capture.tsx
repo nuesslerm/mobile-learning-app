@@ -1,4 +1,4 @@
-import { PasteField } from './PasteField';
+import { PasteField, type PasteProps } from './PasteField';
 import { Dictation } from './Dictation';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
@@ -14,8 +14,190 @@ export function Item({ label, press, id }: { label: string; press: () => void; i
     </Pressable>
   );
 }
-function PasteAction({ id, label, paste }: import('./PasteField').PasteProps) {
+function PasteAction({ id, label, paste }: PasteProps) {
   return <Item id={id} label={label} press={() => paste()} />;
+}
+
+type Mode = 'new' | 'fork' | 'continue';
+type Source = 'photos' | 'camera' | 'clipboard';
+const titles = { new: 'New problem', fork: 'New question', continue: 'Follow-up' } as const;
+
+/** The example answer on screen, which follow-ups can be tried on before a device is paired. */
+function demoFor(s: Session, mode: Mode) {
+  return !s.paired && mode !== 'new' && s.answer?.code ? s.demo : undefined;
+}
+
+function hintFor(s: Session, mode: Mode) {
+  if (mode === 'continue') return 'Use this answer and its sources.';
+  if (mode === 'fork')
+    return demoFor(s, mode)
+      ? 'Try a follow-up on this code. The original stays in History.'
+      : 'Branch from this answer. Keep the original.';
+  if (s.answer) return 'Start fresh. This answer stays in History.';
+  return s.paired ? 'Choose an input for this problem.' : 'Connect to send a problem.';
+}
+
+function OpenJobs({ session: s, close }: { session: Session; close: () => void }) {
+  return (
+    <>
+      {s.failed.map((job) => (
+        <Item
+          id="ReaderRetry"
+          key={job.id}
+          label={'Retry · ' + job.inputs[0].text}
+          press={() => {
+            void s.retry(job);
+            close();
+          }}
+        />
+      ))}
+      {s.canCancel &&
+        s.jobs.map((job) => (
+          <Item
+            key={job.id}
+            id={'ReaderCancel-' + job.id}
+            label={'Cancel · ' + job.inputs[0].text}
+            press={() => {
+              s.cancel(job.id);
+              close();
+            }}
+          />
+        ))}
+    </>
+  );
+}
+
+function PairForm({ session: s, close, done }: { session: Session; close: () => void; done: () => void }) {
+  const [host, setHost] = useState('');
+  const [code, setCode] = useState('');
+  const Paste = s.pasteButton ? PasteField : PasteAction;
+  return (
+    <View style={styles.pair}>
+      <Paste
+        id="ReaderAddress"
+        label={host || 'Paste RCA address'}
+        paste={(value) => {
+          setCode('');
+          void s.paste('address', value).then(setHost);
+        }}
+      />
+      {!!host && (
+        <Paste
+          id="ReaderInvite"
+          label={code ? 'Replace pairing code' : 'Paste pairing code'}
+          paste={(value) => void s.paste('text', value).then(setCode)}
+        />
+      )}
+      {!!host && !!code && (
+        <Item
+          id="ReaderConnect"
+          label="Connect"
+          press={() => {
+            void s.pair(host, code).then((ok) => {
+              if (!ok) return;
+              if (s.paired && s.answer) close();
+              done();
+            });
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+function PairedActions({
+  session: s,
+  mode,
+  pseudo,
+  chat,
+  close,
+  start,
+  waiting,
+  askForShortcut,
+  capture,
+}: {
+  session: Session;
+  mode: Mode;
+  pseudo: boolean;
+  chat?: (thread?: string) => void;
+  close: () => void;
+  start: () => void;
+  waiting: boolean;
+  askForShortcut: (yes: boolean) => void;
+  capture: (source: Source) => Promise<void>;
+}) {
+  return (
+    <>
+      <Item id="ReaderScreenshot" label="Screenshot" press={() => askForShortcut(true)} />
+      {(Platform.OS === 'ios' || Platform.OS === 'web') && s.dictate && s.record && (
+        <Dictation
+          record={s.record}
+          disabled={waiting}
+          notify={(message) => {
+            askForShortcut(false);
+            s.showMessage(message);
+          }}
+          submit={(uri) => {
+            if (s.dictate?.(uri, mode, pseudo)) start();
+          }}
+        />
+      )}
+      <View style={styles.media}>
+        <Item id="ReaderCamera" label="Camera" press={() => void capture('camera')} />
+        <Item id="ReaderPick" label="Photo library" press={() => void capture('photos')} />
+      </View>
+      <Item id="ReaderPaste" label="Clipboard" press={() => void capture('clipboard')} />
+      {mode === 'continue' && chat && !s.demo && s.answer?.code && (
+        <Item
+          id="ReaderChat"
+          label="Discuss this answer in chat"
+          press={() => {
+            const thread = s.share();
+            close();
+            chat(thread);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function DemoActions({ session: s, mode, close }: { session: Session; mode: Mode; close: () => void }) {
+  const demo = demoFor(s, mode);
+  if (!demo) return null;
+  const fork = mode === 'fork';
+  const follow = (second: boolean) => {
+    s.example(second, fork);
+    close();
+  };
+  return (
+    <>
+      <Item id={fork ? 'ReaderBranch' : 'ReaderCount'} label={demo.prompts[0]} press={() => follow(false)} />
+      <Item id="ReaderOne" label={demo.prompts[1]} press={() => follow(true)} />
+    </>
+  );
+}
+
+function pairLabel(s: Session, mode: Mode) {
+  if (s.paired) return 'Pair another RCA device';
+  return demoFor(s, mode) ? 'Connect RCA to ask your own' : 'Connect to RCA';
+}
+
+function Header({ title, pairing, back }: { title: string; pairing: boolean; back: () => void }) {
+  return (
+    <View style={styles.header}>
+      <PlacedText style={styles.title}>{title}</PlacedText>
+      <Pressable
+        testID="ReaderCaptureBack"
+        accessibilityRole="button"
+        accessibilityLabel={pairing ? 'Back' : 'Cancel'}
+        onPress={back}
+        style={styles.cancel}
+      >
+        <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
+      </Pressable>
+    </View>
+  );
 }
 
 export function Capture({
@@ -35,35 +217,18 @@ export function Capture({
   close: () => void;
   reset: () => void;
   chat?: (thread?: string) => void;
-  mode: 'new' | 'fork' | 'continue';
+  mode: Mode;
 }) {
-  const [host, setHost] = useState('');
-  const [code, setCode] = useState('');
   const [shortcut, setShortcut] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [height, setHeight] = useState(s.paired ? 264 : 166);
-  const demo = !s.paired && mode !== 'new' && s.answer?.code && s.demo;
-  const title = mode === 'new' ? 'New problem' : mode === 'fork' ? 'New question' : 'Follow-up';
-  const hint =
-    mode === 'new'
-      ? s.answer
-        ? 'Start fresh. This answer stays in History.'
-        : s.paired
-          ? 'Choose an input for this problem.'
-          : 'Connect to send a problem.'
-      : mode === 'fork'
-        ? demo
-          ? 'Try a follow-up on this code. The original stays in History.'
-          : 'Branch from this answer. Keep the original.'
-        : 'Use this answer and its sources.';
   const start = () => {
     if (mode === 'new') reset();
     close();
   };
   const native = Platform.OS === 'ios';
-  const Paste = s.pasteButton ? PasteField : PasteAction;
-  async function capture(source: 'photos' | 'camera' | 'clipboard') {
+  async function capture(source: Source) {
     if (waiting) return;
     setShortcut(false);
     setWaiting(true);
@@ -73,6 +238,8 @@ export function Capture({
       setWaiting(false);
     }
   }
+  const reading = waiting ? 'Reading input…' : hintFor(s, mode);
+  const hint = shortcut ? 'Take a screenshot with the desktop shortcut.' : reading;
   const content = (
     <ScrollView
       onContentSizeChange={
@@ -86,153 +253,38 @@ export function Capture({
       style={native ? styles.nativeForm : styles.form}
       contentContainerStyle={styles.content}
     >
-      <View style={styles.header}>
-        <PlacedText style={styles.title}>{pairing ? 'Connect to RCA' : title}</PlacedText>
-        <Pressable
-          testID="ReaderCaptureBack"
-          accessibilityRole="button"
-          accessibilityLabel={pairing ? 'Back' : 'Cancel'}
-          onPress={() => {
-            if (!pairing) return close();
-            setCode('');
-            setHost('');
-            s.dismissMessage();
-            setPairing(false);
-          }}
-          style={styles.cancel}
-        >
-          <Icon name={pairing ? 'chevron-left' : 'x'} color="#eef3fa" size={18} />
-        </Pressable>
-      </View>
-      {!pairing && (
-        <PlacedText style={styles.hint}>
-          {shortcut ? 'Take a screenshot with the desktop shortcut.' : waiting ? 'Reading input…' : hint}
-        </PlacedText>
-      )}
+      <Header
+        title={pairing ? 'Connect to RCA' : titles[mode]}
+        pairing={pairing}
+        back={() => {
+          if (!pairing) return close();
+          s.dismissMessage();
+          setPairing(false);
+        }}
+      />
+      {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
       {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
-      {mode === 'continue' &&
-        s.failed.map((job) => (
-          <Item
-            id="ReaderRetry"
-            key={job.id}
-            label={'Retry · ' + job.inputs[0].text}
-            press={() => {
-              void s.retry(job);
-              close();
-            }}
-          />
-        ))}
-      {mode === 'continue' &&
-        s.canCancel &&
-        s.jobs.map((job) => (
-          <Item
-            key={job.id}
-            id={'ReaderCancel-' + job.id}
-            label={'Cancel · ' + job.inputs[0].text}
-            press={() => {
-              s.cancel(job.id);
-              close();
-            }}
-          />
-        ))}
+      {mode === 'continue' && <OpenJobs session={s} close={close} />}
       {pairing ? (
-        <View style={styles.pair}>
-          <Paste
-            id="ReaderAddress"
-            label={host || 'Paste RCA address'}
-            paste={(value) => {
-              setCode('');
-              void s.paste('address', value).then(setHost);
-            }}
-          />
-          {!!host && (
-            <Paste
-              id="ReaderInvite"
-              label={code ? 'Replace pairing code' : 'Paste pairing code'}
-              paste={(value) => void s.paste('text', value).then(setCode)}
-            />
-          )}
-          {!!host && !!code && (
-            <Item
-              id="ReaderConnect"
-              label="Connect"
-              press={() => {
-                void s.pair(host, code).then((ok) => {
-                  if (ok) {
-                    setCode('');
-                    setHost('');
-                    if (s.paired && s.answer) close();
-                    setPairing(false);
-                  }
-                });
-              }}
-            />
-          )}
-        </View>
+        <PairForm session={s} close={close} done={() => setPairing(false)} />
       ) : (
         <>
           {s.paired && (
-            <>
-              <Item id="ReaderScreenshot" label="Screenshot" press={() => setShortcut(true)} />
-              {(native || Platform.OS === 'web') && s.dictate && s.record && (
-                <Dictation
-                  record={s.record}
-                  disabled={waiting}
-                  notify={(message) => {
-                    setShortcut(false);
-                    s.showMessage(message);
-                  }}
-                  submit={(uri) => {
-                    if (s.dictate?.(uri, mode, pseudo)) start();
-                  }}
-                />
-              )}
-              <View style={styles.media}>
-                <Item id="ReaderCamera" label="Camera" press={() => void capture('camera')} />
-                <Item id="ReaderPick" label="Photo library" press={() => void capture('photos')} />
-              </View>
-              <Item id="ReaderPaste" label="Clipboard" press={() => void capture('clipboard')} />
-              {mode === 'continue' && chat && !s.demo && s.answer?.code && (
-                <Item
-                  id="ReaderChat"
-                  label="Discuss this answer in chat"
-                  press={() => {
-                    const thread = s.share();
-                    close();
-                    chat(thread);
-                  }}
-                />
-              )}
-            </>
-          )}
-          {demo && (
-            <>
-              <Item
-                id={mode === 'fork' ? 'ReaderBranch' : 'ReaderCount'}
-                label={demo.prompts[0]}
-                press={() => {
-                  s.example(false, mode === 'fork');
-                  close();
-                }}
-              />
-              <Item
-                id="ReaderOne"
-                label={demo.prompts[1]}
-                press={() => {
-                  s.example(true, mode === 'fork');
-                  close();
-                }}
-              />
-            </>
-          )}
-          {(!s.paired || mode === 'continue') && (
-            <Item
-              id="ReaderPair"
-              label={
-                s.paired ? 'Pair another RCA device' : demo ? 'Connect RCA to ask your own' : 'Connect to RCA'
-              }
-              press={() => setPairing(true)}
+            <PairedActions
+              session={s}
+              mode={mode}
+              pseudo={pseudo}
+              chat={chat}
+              close={close}
+              start={start}
+              waiting={waiting}
+              askForShortcut={setShortcut}
+              capture={capture}
             />
+          )}
+          <DemoActions session={s} mode={mode} close={close} />
+          {(!s.paired || mode === 'continue') && (
+            <Item id="ReaderPair" label={pairLabel(s, mode)} press={() => setPairing(true)} />
           )}
           {mode === 'new' && (!s.paired || !s.answer) && (
             <Item
