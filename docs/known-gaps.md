@@ -47,6 +47,7 @@ Pre-2026-10 history: [archive](archive/README.md).
 - leetcode · The console browser goldens are light theme only · 38d · [console-dark-browser-golden](gaps/console-dark-browser-golden.md)
 - leetcode · Dragging the console sheet down is not proved in the browser e2e · 38d · [console-drag-dismiss-proof](gaps/console-drag-dismiss-proof.md)
 - leetcode · dispose() of the shared page runner does not cancel an execute() already awaiting the page · 38d · [page-runner-dispose-does-not-cancel-execute-in-flight](gaps/page-runner-dispose-does-not-cancel-execute-in-flight.md)
+- leetcode · In the browser the console's result list scrolls to the Stdout card and springs back to the top · 0d · [js-local-run-result-list-springs-back](gaps/js-local-run-result-list-springs-back.md)
 - leetcode-editor · The suggestion list is read before the parse has caught up, so two checks fail under load · 40d · [completion-popup-flakes-under-load](gaps/completion-popup-flakes-under-load.md)
 - leetcode-editor · The language switch and the suggestions have no Android e2e unit · 40d · [editor-language-and-suggestions-have-no-android-e2e](gaps/editor-language-and-suggestions-have-no-android-e2e.md)
 - leetcode-editor · The editor's suggestions are off by default and offer names only · 40d · [editor-suggestions-followups](gaps/editor-suggestions-followups.md)

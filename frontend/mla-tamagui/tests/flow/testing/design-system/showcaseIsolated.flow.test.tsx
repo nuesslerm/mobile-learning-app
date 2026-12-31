@@ -319,4 +319,61 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     const buttons = Array.from(specimen.querySelectorAll('[role="button"], button'));
     expect(buttons.map((button) => button.textContent)).toEqual(['Pair now']);
   });
+
+  it.each([
+    { item: 'screen-header', state: 'title', shows: ['Lists'], hides: ['12 problems'], controls: [] },
+    { item: 'screen-header', state: 'with-subtitle', shows: ['Lists', '12 problems'], hides: [], controls: [] },
+    { item: 'screen-header', state: 'with-actions', shows: ['Lists'], hides: [], controls: ['Search', 'New list'] },
+    { item: 'menu-screen-header', state: 'title', shows: ['Graph problems'], hides: ['12 problems', 'Online'], controls: [] },
+    { item: 'menu-screen-header', state: 'with-actions-and-menu', shows: ['Graph problems', '12 problems'], hides: [], controls: ['Share', 'More'] },
+    { item: 'menu-screen-header', state: 'two-groups', shows: ['Graph problems'], hides: [], controls: ['Share', 'Add to favourites', 'More'] },
+    { item: 'menu-screen-header', state: 'with-status', shows: ['Graph problems', 'Online'], hides: [], controls: ['More'] },
+  ])('Given $item heads a screen, When its state $state opens in isolated mode, Then it shows its words and names each control it offers', async ({ item, state, shows, hides, controls }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    for (const text of shows) expect(specimen.textContent).toContain(text);
+    for (const text of hides) expect(specimen.textContent).not.toContain(text);
+    const named = Array.from(specimen.querySelectorAll('[aria-label]')).map((control) => control.getAttribute('aria-label'));
+    expect(named).toEqual(expect.arrayContaining(controls));
+  });
+
+  it.each([
+    { item: 'screen-header', state: 'title', back: false },
+    { item: 'screen-header', state: 'with-back', back: true },
+    { item: 'menu-screen-header', state: 'title', back: false },
+    { item: 'menu-screen-header', state: 'with-back-and-menu', back: true },
+  ])('Given $item on a screen a reader can leave or not, When its state $state opens in isolated mode, Then it offers a way back only where there is one', async ({ item, state, back }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const named = Array.from(specimen.querySelectorAll('[aria-label]')).map((control) => control.getAttribute('aria-label') ?? '');
+    expect(named.some((name) => /back/i.test(name))).toBe(back);
+  });
+
+  it('Given a header whose menu has not been opened, When its state opens in isolated mode, Then the menu button stands alone and its choices are not on the page', async () => {
+    await app.render('/showcase', { search: { item: 'menu-screen-header', state: 'with-back-and-menu' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    expect(screen.getByTestId('ShowcaseMenuScreenHeader-More')).toBeTruthy();
+    expect(specimen.textContent).not.toContain('Rename');
+    expect(specimen.textContent).not.toContain('Delete');
+  });
+
+  it.each([
+    { item: 'screen-scroll', state: 'default', shows: ['Two Sum', 'Valid Anagram', 'Merge Intervals'] },
+    { item: 'collapsing-header', state: 'expanded', shows: ['Favourites', '12 problems', 'Two Sum', 'Valid Anagram', 'Merge Intervals'] },
+  ])('Given $item holds the body of a screen, When its state $state opens in isolated mode, Then everything it holds is on the page', async ({ item, state, shows }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    for (const text of shows) expect(specimen.textContent).toContain(text);
+  });
+
+  it('Given a control that sits on the glass of the platform, When its state opens in isolated mode, Then the control shows its icon whether or not there is glass behind it', async () => {
+    await app.render('/showcase', { search: { item: 'glass-fill', state: 'in-control' } });
+
+    await screen.findByTestId('ShowcaseSpecimen');
+    expect(screen.getByTestId('ShowcaseGlassFill').querySelector('svg')).toBeTruthy();
+  });
 });

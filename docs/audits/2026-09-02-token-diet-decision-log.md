@@ -6773,3 +6773,15 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Measured on the Mac: 1,408 captures (176 states, 4 skins, 2 appearances) take 13 min. All 1,408 pass at 0.2% or under. The worst is 0.06% (`separator.default`, App skin); the last batch's worst was 0.19%, a text box one point off; the 22 new states read 0.00% in every skin and appearance.
 - The record was written from a fresh capture, and `wf design coverage` counts 59 of 116 members drawn, every shown one.
 - Decision: keep all of it.
+
+### 2026-12-31 — five screen chrome members, and a flaky browser unit traced to the console's list (#141, C6)
+
+- `ScreenHeader`, `MenuScreenHeader`, `ScreenScroll`, `CollapsingHeader` and `GlassFill` got showcase items: 14 states a skin. A header shows with the room it leaves for the status bar, as it does at the top of a screen.
+- Decision: `ScreenScroll` shows one state. `underHeader` moves the content only beneath the platform's glass bar; on the web its capture equals the default's in all four skins, so a second variant would say nothing. It is the simulator's to show (S).
+- Decision: `CollapsingHeader` shows the expanded state only. The collapsed bar comes from a scroll, and the port has nothing to set it with.
+- `GlassFill` draws nothing on the web in any skin (the glass is the platform's own): its item is a round control with an icon and no glass behind it. The glass too is the simulator's to show.
+- Fixed on the way: the App skin's `Textarea` showed its placeholder in the colour of typed text. It now uses the muted colour its `TextField` uses; `textarea.empty` was the one recorded state whose capture changed.
+- Measured on the Mac: 1,520 captures (190 states, 4 skins, 2 appearances) take 14.5 min beside another session's work. All 1,520 pass at 0.2% or under, the worst 0.06% (`separator.default`, App skin); the 14 new states read 0.00% in every skin and appearance. Drawing takes 32 programs in three calls (12, 12, 8 and the two after them).
+- The record was written from a fresh capture, and `wf design coverage` counts 64 of 116 members drawn, every shown one.
+- The C5 commit's CI run went red on one browser unit, `js-local-run`, and the next run passed it with no change to what it reads. Read from the failed run's recording: each swipe scrolls the console's result list to the Stdout card, and the list then returns to the top by itself, so the unit passes only when the harness looks in between. Decision: not rerun and not patched in the test; recorded as a gap with the recording (`docs/gaps/js-local-run-result-list-springs-back.md`), since a reader of the browser app loses the scroll the same way.
+- Decision: keep all of it.

@@ -155,6 +155,7 @@ export function Textarea(props: TextareaProps) {
       value={props.value}
       onChangeText={props.onChangeText}
       placeholder={props.placeholder}
+      placeholderTextColor="color10"
       aria-label={props.accessibilityLabel ?? props.placeholder}
       {...(props.rows ? { numberOfLines: props.rows } : {})}
       editable={!props.disabled}

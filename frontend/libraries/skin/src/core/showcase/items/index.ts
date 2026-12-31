@@ -58,6 +58,7 @@ import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
 import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, SPARKLINE_STATES } from './chartStates';
 import { CODE_BLOCK_STATES, DIFF_VIEW_STATES, MARKDOWN_STATES } from './codeStates';
+import { CollapsingHeaderItem, GlassFillItem, MenuScreenHeaderItem, ScreenHeaderItem, ScreenScrollItem } from './chromeStates';
 import { AdmonitionItem, CardContentItem, CardHeaderItem, NoticeItem, PlacedInputItem, ProgressBarItem, TextareaItem, ToggleGroupItem } from './formStates';
 import { CARD_STATES, InsetGroupItem, ListItemItem, STAT_TILE_STATES } from './surfaceStates';
 
@@ -110,6 +111,11 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   MenuPanelItem,
   TabDockItem,
   CollectionHeroItem,
+  ScreenHeaderItem,
+  MenuScreenHeaderItem,
+  ScreenScrollItem,
+  CollapsingHeaderItem,
+  GlassFillItem,
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
   { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem, states: TABS_STATES },
   { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem, states: LINE_CHART_STATES },
