@@ -3,6 +3,7 @@ platform: ios
 timeout: 480
 features: reader
 ---]]
+local recovery=(env.inputs or "docs/plans/device-inputs/inputs").."/recovery/"
 local function see(id)
  return device:extended_wait_until{visible={id=id},timeout=12000}
 end
@@ -37,12 +38,12 @@ fault("microphone","ReaderDictate",{error="denied"},"Permission denied","no-acce
 fault("camera","ReaderCamera",{error="unavailable"},"Device unavailable","no-camera")
 fault("photos","ReaderPick",{error="cancelled"},"Capture cancelled","no-pick")
 fault("clipboard","ReaderPaste",{text=""},"input was empty","no-text")
-fault("camera","ReaderCamera",{path=env.invalid},"Could not read the media","no-image")
+fault("camera","ReaderCamera",{path=env.invalid or recovery.."invalid-ios.png"},"Could not read the media","no-image")
 fault("microphone","ReaderDictate",{error="empty"},"input was empty","no-speech")
 see("ReaderCode-.+")
 -- Given two distinct recordings, when the first is cancelled, then only the second can be transcribed.
-local clip=fixtures:speech("This question should never be submitted. Do we need an extra queue to hold all the intermediate results? Can you trace one example for me? I am still thinking and do not want you to send this question. Let me start again.")
-local nextClip=fixtures:speech("Why do we need two pointers?")
+local clip=recovery.."cancel.m4a"
+local nextClip=recovery.."two-pointers.m4a"
 local ids=fixtures:queue("microphone",{{path=clip,speed=0.35},{path=nextClip,delayMs=1500}})
 tap("ReaderDictate")
 fixtures:wait(ids[1],"consumed")
