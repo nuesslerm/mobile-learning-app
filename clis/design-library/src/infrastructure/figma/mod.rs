@@ -1,6 +1,6 @@
 //! The Figma adapter of the canvas. Nothing here talks to Figma: a plan becomes a Plugin API script an agent runs through
 //! the Figma connector's use_figma, and what the script answers comes back as a file the agent saved.
-use crate::application::ports::{Canvas, Plan, Record};
+use crate::application::ports::{Canvas, Package, Plan, Record};
 use crate::application::{failed, Failure};
 use crate::infrastructure::files;
 use harness_core::golden::Image;
@@ -13,12 +13,17 @@ const BUILD: &str = include_str!("build.mts");
 const SHEET: &str = include_str!("sheet.mts");
 const SCREEN: &str = include_str!("screen.mts");
 const TOKENS: &str = include_str!("tokens.mts");
+const STRUCTURE: &str = include_str!("structure.mts");
+const CARRY: &str = include_str!("carry.mts");
 
 /// Where the fingerprints of what Figma was last drawn from are kept, with the fidelity threshold beside them.
 const FINGERPRINTS: &str = "frontend/libraries/skin/figma/fingerprints.json";
 
 /// The Figma connector takes 50,000 characters of code a call; the rest is headroom.
 const MAX_CHARS: usize = 45_000;
+
+/// The page an uploaded package lands on, and is read from.
+const PACKAGE_PAGE: &str = ".transport";
 
 pub struct FigmaCanvas {
     record: PathBuf,
@@ -32,6 +37,33 @@ impl FigmaCanvas {
         let record = record.map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(FINGERPRINTS));
         FigmaCanvas { record, scripts: RefCell::default() }
     }
+
+    /// The script that calls `entry` of `source` with `data`.
+    fn calling(&self, source: &str, entry: &'static str, data: &Value) -> Result<String, Failure> {
+        let mut scripts = self.scripts.borrow_mut();
+        if !scripts.contains_key(entry) {
+            scripts.insert(entry, runnable(source)?);
+        }
+        Ok(format!("{}\nreturn await {entry}({data});\n", scripts[entry]))
+    }
+}
+
+/// A program as the text of an SVG text element: Figma imports it as a text layer, collapsing white space, so all but
+/// plain printable characters are percent-encoded, which `decodeURIComponent` undoes on the canvas.
+fn packed(program: &str) -> String {
+    let mut out = String::with_capacity(program.len() * 2);
+    for byte in program.bytes() {
+        match byte {
+            0x21..=0x7e if !b"%<>&".contains(&byte) => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+/// FNV-1a over the packed text, as the carry program computes it over what the canvas holds.
+fn hashed(text: &str) -> String {
+    format!("{:08x}", text.bytes().fold(0x811c_9dc5_u32, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)))
 }
 
 /// A script as the JavaScript Figma runs: types blanked out, then the blank lines and comments that leaves dropped.
@@ -47,12 +79,9 @@ impl Canvas for FigmaCanvas {
             Plan::Sheet(data) => (SHEET, "buildSheet", data),
             Plan::Screens(data) => (SCREEN, "readScreens", data),
             Plan::Tokens(data) => (TOKENS, "syncTokens", data),
+            Plan::Structure(data) => (STRUCTURE, "structureLibrary", data),
         };
-        let mut scripts = self.scripts.borrow_mut();
-        if !scripts.contains_key(entry) {
-            scripts.insert(entry, runnable(source)?);
-        }
-        Ok(format!("{}\nreturn await {entry}({data});\n", scripts[entry]))
+        self.calling(source, entry, data)
     }
 
     fn longest(&self) -> usize {
@@ -61,6 +90,30 @@ impl Canvas for FigmaCanvas {
 
     fn hand_over(&self, program: &str, to: &Path, next: &'static str) -> Result<(), Failure> {
         files::write(to, program.as_bytes()).map_err(|e| failed(format!("cannot write {}: {e}", to.display()), next))
+    }
+
+    fn handed(&self, from: &Path, next: &'static str) -> Result<String, Failure> {
+        std::fs::read_to_string(from).map_err(|e| failed(format!("cannot read {}: {e}", from.display()), next))
+    }
+
+    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure> {
+        let step = |data: Value| self.calling(CARRY, "carryPrograms", &data);
+        let mut texts = String::new();
+        let mut runs = Vec::new();
+        for (name, program) in programs {
+            let name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '-' }).collect();
+            let text = packed(program);
+            runs.push(step(json!({ "step": "run", "page": PACKAGE_PAGE, "name": name, "hash": hashed(&text) }))?);
+            texts.push_str(&format!("<text id=\"{name}\" x=\"0\" y=\"5\" font-family=\"Inter\" font-size=\"1\">{text}</text>\n"));
+        }
+        Ok(Package {
+            upload: format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\">\n{texts}</svg>\n"),
+            file: "package.svg",
+            kind: "image/svg+xml",
+            open: step(json!({ "step": "open", "page": PACKAGE_PAGE }))?,
+            runs,
+            close: step(json!({ "step": "close", "page": PACKAGE_PAGE }))?,
+        })
     }
 
     fn answer(&self, from: &Path, unread: &'static str, unlike: &'static str) -> Result<Value, Failure> {

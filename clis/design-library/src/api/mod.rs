@@ -3,6 +3,7 @@ mod capture;
 mod fidelity;
 pub mod help_table;
 mod library;
+mod pack;
 mod screen;
 mod tokens;
 
@@ -21,7 +22,9 @@ pub trait Wiring {
 pub fn run(args: &[String], wired: &dyn Wiring) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     let (command, outcome, next) = match verb.as_str() {
-        "script" => ("design script", library::script(&parse_spec(rest, &library::SPEC)?, wired), "run each script in order through the Figma connector's use_figma"),
+        "script" => ("design script", library::script(&parse_spec(rest, &library::SPEC)?, wired), "wf design pack the scripts and run them from the upload, or run each in order through the Figma connector's use_figma"),
+        "structure" => ("design structure", library::structure(&parse_spec(rest, &library::STRUCTURE_SPEC)?, wired), "run the script through use_figma and read `findings` in its answer; run it again after every wf design script run, which lays a redrawn set out as a strip"),
+        "pack" => ("design pack", pack::pack(&parse_spec(rest, &pack::SPEC)?, wired), "run open.js through use_figma, ask the connector's upload_assets for one address on the page it answers, POST the package there with its type, run each run script in order, then close.js"),
         "coverage" => ("design coverage", library::coverage(&parse_spec(rest, &library::COVERAGE_SPEC)?, wired), "give a missing member a showcase item with declared states before a screen that uses it is drawn"),
         "stale" => ("design stale", library::stale(&parse_spec(rest, &library::STALE_SPEC)?, wired), "redraw the stale and new states in Figma (wf design script), then record them with --write"),
         "sheet" => ("design sheet", fidelity::sheet(&parse_spec(rest, &fidelity::SHEET_SPEC)?, wired), "run the script through use_figma and save its answer, screenshot the node it names as `sheet` at its full size, then wf design fidelity"),

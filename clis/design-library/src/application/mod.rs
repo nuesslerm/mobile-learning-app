@@ -4,6 +4,7 @@ pub mod check_screen;
 pub mod coverage;
 pub mod draw;
 pub mod fidelity;
+pub mod pack;
 pub mod ports;
 pub mod stale;
 
