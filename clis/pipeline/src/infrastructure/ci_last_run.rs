@@ -6,7 +6,7 @@ use crate::ci_insights::{CacheFacts, JobTime};
 use crate::infrastructure::ci_telemetry::Telemetry;
 use crate::infrastructure::ci_trend::{key_of, last_of, Past, History};
 use serde_json::Value;
-use wf_bucket::ci_db::{self, JobResources, RunProfile, StepResources, StepRow};
+use ci_database::ci_db::{self, JobResources, RunProfile, StepResources, StepRow};
 
 /// A run's sections as the builders make them (each with its heading, empty when the database holds nothing for it), and the label that names the run.
 pub(crate) struct LastRun {
@@ -129,7 +129,7 @@ fn step_resources_of(history: &History, run: &str) -> Vec<StepResources> {
 /// (job, tasks that ran, tasks a cache replayed) from the run's targets.
 fn replay_of(history: &History, run: &str) -> Vec<(String, usize, usize)> {
     let mut by_job: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
-    for t in wf_bucket::ci_db::tasks_in(history.path(), Some(run), None).unwrap_or_default() {
+    for t in ci_database::ci_db::tasks_in(history.path(), Some(run), None).unwrap_or_default() {
         let entry = by_job.entry(t.job).or_default();
         if t.outcome == "hit" {
             entry.1 += 1;
@@ -186,7 +186,7 @@ pub(crate) fn read(history: &History, workflow: &str, current: &str, base: &str)
     let cache_rows: Vec<CacheFacts> = t.replay.iter().map(|(job, ran, hit)| CacheFacts { name: job.clone(), targets: Some((*hit as u64, (ran + hit) as u64)), ..CacheFacts::default() }).collect();
     let cache = crate::ci_insights::cache_section(&cache_rows, &[]);
 
-    let events = wf_bucket::ci_db::cache_events_of(history.path(), Some(&run)).unwrap_or_default();
+    let events = ci_database::ci_db::cache_events_of(history.path(), Some(&run)).unwrap_or_default();
     let replay: Vec<(String, u64, u64)> = t.replay.iter().map(|(job, ran, hit)| (job.clone(), *ran as u64, *hit as u64)).collect();
     let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess_events(&events, &replay));
     let mut problems_text = crate::infrastructure::ci_cache_problems::problems_section(&crate::infrastructure::ci_cache_problems::problems_in_events(&events));

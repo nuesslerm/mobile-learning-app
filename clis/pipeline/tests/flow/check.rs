@@ -373,7 +373,7 @@ fn bucket_requests(bucket: &Bucket, method: &str) -> usize {
 
 /// The one shared task cache session of a run.
 fn cache_stats(stderr: &str) -> Value {
-    let mut lines: Vec<Value> = stderr.lines().filter_map(wf_bucket::cache_runs::stats_from_line).collect();
+    let mut lines: Vec<Value> = stderr.lines().filter_map(build_cache::cache_runs::stats_from_line).collect();
     assert_eq!(lines.len(), 1, "one stats line expected: {stderr}");
     lines.pop().unwrap()
 }
@@ -625,7 +625,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     let r = budget(&[]);
     assert_eq!((r.exit_code, r.stderr.as_str()), (0, ""));
     let out: Vec<&str> = r.stdout.trim().split('\n').collect();
-    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("tool-name-violations", 0, 0, true), ("complexity-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("area-rules-bytes", 0, 4_096, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("tool-name-violations", 0, 0, true), ("complexity-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
     assert_eq!(out.len(), expected.len());
     for (line, (name, value, limit, gated)) in out.iter().zip(expected) {
         assert!(measured("info", name, value, limit, gated).is_match(line), "{line}");
@@ -664,6 +664,16 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     assert!(r.exit_code == 0 && on(&r, r#"msg="root-claude-md-bytes" value=9216 "#), "{}", r.stdout);
     put(root, "CLAUDE.md", &"x".repeat(9_217));
     assert_eq!(budget(&[]).exit_code, 1);
+
+    // Given the rules of two folders, Then the longer one is measured and may have 4,096 bytes, not one more
+    put(root, "CLAUDE.md", "x");
+    put(root, ".agents/instructions/infra.md", "x");
+    put(root, ".agents/instructions/clis/secrets.md", &"x".repeat(4_096));
+    assert_eq!(budget(&[]).exit_code, 0);
+    put(root, ".agents/instructions/clis/secrets.md", &"x".repeat(4_097));
+    let r = budget(&[]);
+    assert!(r.exit_code == 1 && r.stderr.contains("area-rules-bytes 4097>4096"), "{}", r.stderr);
+    std::fs::remove_dir_all(root.join(".agents/instructions")).unwrap();
 
     // Given too many pre-commit jobs and a long known-gaps file, Then both are listed
     reset();

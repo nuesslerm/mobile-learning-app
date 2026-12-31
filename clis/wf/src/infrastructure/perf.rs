@@ -34,7 +34,7 @@ fn stream(args: &[String]) -> Option<i32> {
 }
 
 fn history(args: &[String]) -> Option<i32> {
-    use wf_bucket::frame_history;
+    use ci_database::frame_history;
     let parsed = parse_spec(args, &Spec {
         values: &["import", "ci-run", "profile"],
         flags: &["sync", "share"],
@@ -70,7 +70,7 @@ const REPORT_OPTIONS: Spec = Spec {
 };
 
 fn report(args: &[String]) -> Option<i32> {
-    use wf_bucket::frame_history::{self, BaselineChoice, ReportRequest};
+    use ci_database::frame_history::{self, BaselineChoice, ReportRequest};
     let parsed = parse_spec(args, &REPORT_OPTIONS)?;
     let number = |name: &str, default: f64| -> Result<f64, String> {
         match parsed.val(name) {
@@ -139,7 +139,7 @@ fn write_atomically(path: &std::path::Path, text: &str) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| io(path, e))
 }
 
-fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocument) -> String {
+fn report_text(document: &ci_database::frame_history::report_model::PerfReportDocument) -> String {
     use std::fmt::Write;
     let mut out = String::new();
     if document.reports.is_empty() {
@@ -147,9 +147,9 @@ fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocu
     }
     for report in &document.reports {
         let run = &report.run;
-        let _ = writeln!(out, "{} {} run {} (sha {}, {}, ci run {})", report.platform, report.journey, run.id, run.app_sha, wf_bucket::frame_history::iso(run.recorded_at), run.ci_run_id);
+        let _ = writeln!(out, "{} {} run {} (sha {}, {}, ci run {})", report.platform, report.journey, run.id, run.app_sha, ci_database::frame_history::iso(run.recorded_at), run.ci_run_id);
         match &report.baseline {
-            Some(base) => { let _ = writeln!(out, "  baseline {} (sha {}, {})", base.id, base.app_sha, wf_bucket::frame_history::iso(base.recorded_at)); }
+            Some(base) => { let _ = writeln!(out, "  baseline {} (sha {}, {})", base.id, base.app_sha, ci_database::frame_history::iso(base.recorded_at)); }
             None => { let _ = writeln!(out, "  baseline none: no earlier run measured the same way"); }
         }
         for r in &report.regressions {
@@ -164,7 +164,7 @@ fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocu
 
 fn seal(args: &[String]) -> Option<i32> {
     use std::io::{Read, Write};
-    use wf_bucket::{ci_db, frame_history, seal_filter};
+    use ci_database::{ci_db, frame_history, seal_filter};
     let (step, options) = args.split_first()?;
     let spec = Spec { values: &["wf", "path"], positional: Positional::None, ..Spec::NONE };
     let filter = |smudge: bool| -> Result<(), String> {
@@ -223,7 +223,7 @@ fn seal(args: &[String]) -> Option<i32> {
 }
 
 fn share_history(path: &std::path::Path) -> Result<usize, String> {
-    use wf_bucket::{ci_store, frame_history};
+    use ci_database::{ci_store, frame_history};
     let work = ci_store::pull()?;
     let shared = frame_history::copy(&work.path, path, true)?;
     if shared > 0 {
@@ -233,7 +233,7 @@ fn share_history(path: &std::path::Path) -> Result<usize, String> {
 }
 
 fn sync_history(path: &std::path::Path) -> Result<Value, String> {
-    let ids = wf_bucket::frame_history::ci_run_ids(path, "android")?;
+    let ids = ci_database::frame_history::ci_run_ids(path, "android")?;
     let known: std::collections::BTreeSet<_> = ids.iter().map(String::as_str).collect();
     // Runs before the rename (10-day retention) still hold their artifact under the old name.
     let mut kept = Vec::new();
@@ -252,7 +252,7 @@ fn sync_history(path: &std::path::Path) -> Result<Value, String> {
         match result.filter(|report| report["ok"] == true) {
             Some(report) => {
                 let profile = report["env"]["profile"].as_str().unwrap_or("sdk-emulator-480x1040-60hz");
-                added += wf_bucket::frame_history::import(path, &report, Some(&id), Some(profile))?;
+                added += ci_database::frame_history::import(path, &report, Some(&id), Some(profile))?;
             }
             None => unavailable.push(id),
         }

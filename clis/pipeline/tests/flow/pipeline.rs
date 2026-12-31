@@ -236,7 +236,7 @@ fn given_a_run_that_is_still_testing_when_newer_pushes_arrive_then_they_wait_for
 #[test]
 fn given_the_steps_the_dashboard_counts_as_build_and_tests_when_the_workflows_are_read_then_each_is_a_step_of_one() {
     // Given the step names the run pages tell build and test time apart from setup by
-    let named = wf_bucket::run_pages::BUILDS.iter().chain(&wf_bucket::run_pages::TESTS);
+    let named = ci_database::run_pages::BUILDS.iter().chain(&ci_database::run_pages::TESTS);
     // When the workflows' steps are read
     let read = |file: &str| std::fs::read_to_string(crate::support::repo_root().join(".github/workflows").join(file)).unwrap();
     let steps = read("ci-compiled-graph.yml") + &read("e2e-tests.yml");

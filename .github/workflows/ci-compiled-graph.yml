@@ -1,5 +1,5 @@
 # One run per push to dev: `setup` builds wf and asks which targets have no earlier pass with the same inputs (`wf ci plan jobs`), the
-# matrices it writes start one job per group of them, and each job runs its targets (`wf ci run`). See docs/solutions/ci/ci-pipeline-on-the-vm.md.
+# matrices it writes start one job per group of them, and each job runs its targets (`wf ci run`). See docs/solutions/ci/ci-pipeline.md.
 name: ci-compiled-graph
 on:
   push:

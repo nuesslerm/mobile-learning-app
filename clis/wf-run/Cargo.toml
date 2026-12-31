@@ -21,7 +21,7 @@ test = false
 [dependencies]
 toolchain = { path = "../toolchain" }
 wf-kit = { path = "../wf-kit" }
-wf-bucket = { path = "../wf-bucket" }
+build-cache = { path = "../build-cache" }
 waits = { version = "0.3.3", registry = "mla" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

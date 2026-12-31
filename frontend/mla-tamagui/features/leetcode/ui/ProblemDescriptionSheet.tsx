@@ -12,7 +12,7 @@ type Props = {
   /**
    * Called when the sheet dismisses itself (pan-down, backdrop tap, explicit
    * close). The route mounting this wires it to `router.back()` -- see
-   * `docs/overlays-as-routes.md`.
+   * `docs/solutions/mobile-app/overlays-as-routes.md`.
    */
   onClose: () => void;
 };

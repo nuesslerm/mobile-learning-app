@@ -516,11 +516,6 @@ fn claude(
             cmd.body.clone(),
         )
     }));
-    outputs.extend(
-        c.rules
-            .iter()
-            .map(|r| out(format!(".claude/rules/{}.md", r.name), r.body.clone())),
-    );
     for s in &c.skills {
         for (rel, content) in &s.files {
             outputs.push(out(
@@ -597,17 +592,6 @@ fn opencode(c: &Contract) -> Vec<Output> {
     config.insert("mcp".into(), Value::Object(collect_slices(c, "opencode")));
     config.insert("permission".into(), opencode_permission(&c.permissions));
     config.insert("plugin".into(), Value::Array(c.plugins_opencode.clone()));
-    if !c.rules.is_empty() {
-        config.insert(
-            "instructions".into(),
-            Value::Array(
-                c.rules
-                    .iter()
-                    .map(|r| Value::String(r.source.clone()))
-                    .collect(),
-            ),
-        );
-    }
     let mut hooks = Map::new();
     hooks.insert("hooks".into(), Value::Object(c.hooks_opencode.clone()));
     let mut outputs = vec![

@@ -13,7 +13,7 @@ local function snap(s) device:take_screenshot(env.out.."/"..s..".png") end
 
 -- Given one microphone occurrence, when upload and the capture receipt are interrupted, then a single solution can be restored.
 local before=#fixtures:report().history
-local clip=fixtures:speech("Given a list of integers, return the largest number. You may assume the list is not empty.")
+local clip=(env.inputs or "docs/plans/device-inputs/inputs").."/recovery/largest.m4a"
 local id=fixtures:upload("microphone",{path=clip,speed=1.5})
 tap("ReaderToggle")
 tap("ReaderAdd")

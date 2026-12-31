@@ -50,7 +50,7 @@ pub fn group_of(link: &str) -> Option<String> {
 }
 
 fn fetch_map(group: &str, platform: &str) -> Result<(SourceMap, String), String> {
-    let artifact = wf_bucket::eas_maps::read(group, platform)?;
+    let artifact = ci_database::eas_maps::read(group, platform)?;
     let map = crate::infrastructure::browser_debug::parse_map(&artifact.bytes).ok_or("invalid EAS source map")?;
     Ok((map, artifact.update_id))
 }
@@ -99,7 +99,7 @@ pub fn stack(group: &str, platform: &str, file: Option<&str>, update_id: Option<
             text
         }
     };
-    if !wf_bucket::eas_maps::valid_id(group) || !matches!(platform, "ios" | "android") {
+    if !ci_database::eas_maps::valid_id(group) || !matches!(platform, "ios" | "android") {
         return Err("give an EAS group id and either the ios or android platform".into());
     }
     let (map, source, resolved_update_id) = if let Some(path) = map_file {

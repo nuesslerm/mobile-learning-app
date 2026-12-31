@@ -54,6 +54,18 @@ fn given_the_fixture_when_it_is_synced_checked_edited_and_tampered_with_then_eve
     assert!(!c.path(".claude/commands/old.md").exists());
     assert!(!c.path(".gemini").exists());
 
+    // When the rules of a folder lose their source
+    assert!(c.git(&["init", "-q"]) && c.git(&["add", "-A"]));
+    let kept = c.read(".agents/instructions/area/sub.md");
+    fs::remove_file(c.path(".agents/instructions/area/sub.md")).unwrap();
+    let orphan = c.run(&["--check"]);
+    c.run(&["sync"]);
+    // Then the check names the two files made from it and sync removes them
+    assert!(orphan.code == 1 && orphan.stderr.contains("drift: area/sub/AGENTS.md") && orphan.stderr.contains("drift: area/sub/CLAUDE.md"), "{}", orphan.stderr);
+    assert!(!c.path("area/sub/AGENTS.md").exists() && !c.path("area/sub/CLAUDE.md").exists());
+    c.write(".agents/instructions/area/sub.md", &kept);
+    c.run(&["sync"]);
+
     // When a generated file is replaced by a symlink to its source
     let target = c.path(".claude/commands/hello.md");
     fs::remove_file(&target).unwrap();

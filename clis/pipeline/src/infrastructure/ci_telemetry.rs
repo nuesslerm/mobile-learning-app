@@ -5,7 +5,7 @@ use crate::infrastructure::ci_comment::{cell, text, var, Env};
 use crate::ci_insights::span;
 use serde_json::Value;
 use std::path::PathBuf;
-use wf_bucket::ci_db::{JobResources, RunProfile, StepResources, StepRow, TaskResources};
+use ci_database::ci_db::{JobResources, RunProfile, StepResources, StepRow, TaskResources};
 
 /// The composite steps every job spends before its own work.
 const FIXED_STEPS: [&str; 2] = ["Run ./.github/actions/setup-job", "Run ./.github/actions/install-test-deps"];
@@ -83,7 +83,7 @@ pub(crate) fn ledger_files() -> Vec<(String, PathBuf)> {
 }
 
 fn base(job: &Value) -> String {
-    wf_bucket::job_name::job_name(&text(job, "name")).to_string()
+    ci_database::job_name::job_name(&text(job, "name")).to_string()
 }
 
 /// Reads what the report needs; `finished` is whether the run is over (the profile and the end reading of the pool are about a finished run).
@@ -122,10 +122,10 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
         t.waits.push(format!("{} waited {} for a runner", cell(&name), span(queued)));
     }
     let mut start = None;
-    let mut spans: Vec<wf_bucket::ci_db::UnitSpan> = Vec::new();
+    let mut spans: Vec<ci_database::ci_db::UnitSpan> = Vec::new();
     for (job, file) in ledger_files() {
-        spans.extend(wf_bucket::ci_db::units_of(&file, Some(&env.run)).unwrap_or_default().into_iter().filter(|u| u.outcome != "running"));
-        if let Ok(tasks) = wf_bucket::ci_db::tasks_of(&file) {
+        spans.extend(ci_database::ci_db::units_of(&file, Some(&env.run)).unwrap_or_default().into_iter().filter(|u| u.outcome != "running"));
+        if let Ok(tasks) = ci_database::ci_db::tasks_of(&file) {
             let (mine, other): (Vec<_>, Vec<_>) = tasks.into_iter().partition(|x| x.run == env.run);
             for x in &mine {
                 let at = match t.replay.iter().position(|r| r.0 == x.job) {
@@ -144,7 +144,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
                 t.tasks.push((job.clone(), rows, machine(sampled).0.map_or(0, i64::from)));
             }
         }
-        if let Ok(rows) = wf_bucket::ci_db::concurrency_of(&file) {
+        if let Ok(rows) = ci_database::ci_db::concurrency_of(&file) {
             start = start.or_else(|| rows.into_iter().find(|r| r.run == env.run && r.phase == "start" && r.workflow == crate::infrastructure::ci_concurrency::TOTAL));
         }
     }

@@ -1,7 +1,7 @@
 //! The "Cache problems" block of the CI comment: each cache restore or save of the run that failed, from the jobs' logs or the CI database.
 use crate::infrastructure::ci_cache_health::{fields, get};
 use crate::infrastructure::ci_comment::{cell, log_lines};
-use wf_bucket::ci_db::CacheEvent;
+use ci_database::ci_db::CacheEvent;
 
 /// A cache restore or save that did not work, as a job reported it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

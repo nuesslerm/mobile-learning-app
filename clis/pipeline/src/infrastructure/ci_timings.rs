@@ -11,7 +11,7 @@ use ci_host::{job, Host};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
-use wf_bucket::ci_metrics::{Gauges, ALL};
+use ci_database::ci_metrics::{Gauges, ALL};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["send"], values: &["run"], positional: Positional::None, ..Spec::NONE };
@@ -25,12 +25,12 @@ pub(crate) fn stamp(job: &Value, key: &str) -> Option<i64> {
 
 /// The stage of a job: `flow-tests` for `run / flow-tests (3/6)` and `tests` for `tests 16/29`; a job with no matrix parameters is its own stage.
 pub(crate) fn stage_name(name: &str) -> String {
-    wf_bucket::job_name::split(name).0.to_string()
+    ci_database::job_name::split(name).0.to_string()
 }
 
 /// The shard (`3/6`) or other matrix parameters of a job, `all` when it has none.
 pub(crate) fn shard_of(name: &str) -> String {
-    wf_bucket::job_name::split(name).1.unwrap_or(ALL).to_string()
+    ci_database::job_name::split(name).1.unwrap_or(ALL).to_string()
 }
 
 pub(crate) fn api_env(run: Option<String>) -> Result<Env, String> {
@@ -116,7 +116,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
             logs.insert(name.to_string(), log);
         }
     }
-    let rows: Vec<wf_bucket::ci_db::JobRow> = jobs
+    let rows: Vec<ci_database::ci_db::JobRow> = jobs
         .iter()
         .filter_map(|j| {
             let conclusion = j["conclusion"].as_str()?.to_string();
@@ -138,7 +138,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
             } else {
                 (String::new(), String::new())
             };
-            Some(wf_bucket::ci_db::JobRow {
+            Some(ci_database::ci_db::JobRow {
                 run: run_id.to_string(),
                 sha: sha.clone(),
                 ts,
@@ -156,26 +156,26 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
             })
         })
         .collect();
-    if let Err(why) = wf_bucket::ci_db::record_jobs_local(&rows) {
+    if let Err(why) = ci_database::ci_db::record_jobs_local(&rows) {
         wf_kit::wf_err!("wf: ci jobs not recorded: {why}");
     }
-    if let Err(why) = wf_bucket::ci_db::record_steps_local(&step_rows(run_id, jobs)) {
+    if let Err(why) = ci_database::ci_db::record_steps_local(&step_rows(run_id, jobs)) {
         wf_kit::wf_err!("wf: ci steps not recorded: {why}");
     }
     let cmds = command_rows(run_id, jobs, &logs);
-    if let Err(why) = wf_bucket::ci_db::record_commands_local(&cmds) {
+    if let Err(why) = ci_database::ci_db::record_commands_local(&cmds) {
         wf_kit::wf_err!("wf: ci commands not recorded: {why}");
     }
 }
 
 /// Every step of every finished job (`CI_STEP`), so the fixed per-runner overhead (checkout, toolchain, cache restore) is a query.
-pub(crate) fn step_rows(run_id: &str, jobs: &[Value]) -> Vec<wf_bucket::ci_db::StepRow> {
+pub(crate) fn step_rows(run_id: &str, jobs: &[Value]) -> Vec<ci_database::ci_db::StepRow> {
     let mut out = Vec::new();
     for j in jobs.iter().filter(|j| j["conclusion"].is_string()) {
         let Some(job) = j["name"].as_str() else { continue };
         for (index, s) in j["steps"].as_array().map(Vec::as_slice).unwrap_or_default().iter().enumerate() {
             let (started, completed) = (stamp(s, "started_at"), stamp(s, "completed_at"));
-            out.push(wf_bucket::ci_db::StepRow {
+            out.push(ci_database::ci_db::StepRow {
                 run: run_id.to_string(),
                 job: job.to_string(),
                 step_no: s["number"].as_i64().unwrap_or(index as i64 + 1),
@@ -207,7 +207,7 @@ pub(crate) fn epoch_ms_of(stamp: &str) -> Option<i64> {
 }
 
 /// Extracts granular categorized `CI_COMMAND` rows per job using log `##[group]` millisecond timestamps when logs exist, falling back to `CI_STEP`.
-pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String, String>) -> Vec<wf_bucket::ci_db::CommandRow> {
+pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String, String>) -> Vec<ci_database::ci_db::CommandRow> {
     let mut out = Vec::new();
     for j in jobs.iter().filter(|j| j["conclusion"].is_string() && j["conclusion"] != "skipped") {
         let Some(job) = j["name"].as_str() else { continue };
@@ -248,7 +248,7 @@ pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String,
 
             if children.is_empty() {
                 let (cat, sub) = classify_command(parent_step, parent_step);
-                out.push(wf_bucket::ci_db::CommandRow {
+                out.push(ci_database::ci_db::CommandRow {
                     run: run_id.to_string(),
                     job: job.to_string(),
                     step_no,
@@ -271,7 +271,7 @@ pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String,
                 let end = children.get(seq + 1).map_or(step_end, |(next_t, _)| *next_t).max(win.0);
                 let dur = (end - win.0).max(0);
                 let (cat, sub) = classify_command(parent_step, win.1);
-                out.push(wf_bucket::ci_db::CommandRow {
+                out.push(ci_database::ci_db::CommandRow {
                     run: run_id.to_string(),
                     job: job.to_string(),
                     step_no,
@@ -308,7 +308,7 @@ fn awaited<'s, 'a>(job: &Span<'a>, spans: &'s [Span<'a>], needs: Option<&JobNeed
     let Some(waits) = needs.and_then(|n| n.of(job.name)) else {
         return spans.iter().filter(|s| s.from < job.from && s.to <= job.from + HANDOVER_S).max_by_key(|s| s.to);
     };
-    let is = |span: &Span, name: &str| span.name == name || wf_bucket::job_name::stage(span.name) == name;
+    let is = |span: &Span, name: &str| span.name == name || ci_database::job_name::stage(span.name) == name;
     let steps: Vec<&Value> = job.job["steps"].as_array().into_iter().flatten().collect();
     // a job's nth step of a name is the nth its definition gives that name; one that did not apply is skipped
     let stood_waiting = |at: usize, step: &str, builder: &Span| {
@@ -323,12 +323,12 @@ fn awaited<'s, 'a>(job: &Span<'a>, spans: &'s [Span<'a>], needs: Option<&JobNeed
 
 /// The run's parallelism from its jobs' intervals: runner seconds, the most jobs at once, the average, the waits for a runner and the critical path (the chain
 /// of jobs from the last to finish back through the one each waited for).
-pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> wf_bucket::ci_db::RunProfile {
+pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> ci_database::ci_db::RunProfile {
     let spans: Vec<Span> = jobs
         .iter()
         .filter_map(|j| {
             let (from, to) = (stamp(j, "started_at")?, stamp(j, "completed_at")?);
-            (to > from && j["conclusion"] != "skipped").then(|| Span { job: j, name: wf_bucket::job_name::job_name(j["name"].as_str().unwrap_or_default()), from, to })
+            (to > from && j["conclusion"] != "skipped").then(|| Span { job: j, name: ci_database::job_name::job_name(j["name"].as_str().unwrap_or_default()), from, to })
         })
         .collect();
     let queues: Vec<i64> = spans.iter().map(|s| stamp(s.job, "created_at").map_or(0, |c| (s.from - c).max(0))).collect();
@@ -349,7 +349,7 @@ pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> wf_bucket::c
     }
     chain.reverse();
     let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
-    wf_bucket::ci_db::RunProfile {
+    ci_database::ci_db::RunProfile {
         run: run_id.to_string(),
         workflow: run["name"].as_str().unwrap_or_default().to_string(),
         wall_s: wall as f64,
@@ -365,7 +365,7 @@ pub(crate) fn profile(run: &Value, run_id: &str, jobs: &[Value]) -> wf_bucket::c
     }
 }
 
-fn profile_json(p: &wf_bucket::ci_db::RunProfile) -> Value {
+fn profile_json(p: &ci_database::ci_db::RunProfile) -> Value {
     json!({
         "workflow": p.workflow, "wall_s": p.wall_s, "runner_s": p.runner_s, "peak_jobs": p.peak_jobs, "avg_jobs": p.avg_jobs, "queue_s_total": p.queue_s_total, "queue_s_max": p.queue_s_max,
         "jobs": p.jobs, "critical_path_job": p.critical_path_job, "critical_path_s": p.critical_path_s, "parallel_efficiency": p.parallel_efficiency,
@@ -373,7 +373,7 @@ fn profile_json(p: &wf_bucket::ci_db::RunProfile) -> Value {
 }
 
 /// `ci.run.*{run=<id>, workflow}`: the run's parallelism as gauges.
-fn profile_gauges(g: &mut Gauges, p: &wf_bucket::ci_db::RunProfile) {
+fn profile_gauges(g: &mut Gauges, p: &ci_database::ci_db::RunProfile) {
     for (metric, value) in [
         ("ci.run.runner_s", p.runner_s),
         ("ci.run.peak_jobs", p.peak_jobs as f64),
@@ -401,7 +401,7 @@ fn timings(rest: &[String]) -> Option<i32> {
     let table = rows(&run, &jobs);
     keep_jobs(&env, &run, &env.run, &jobs);
     let shape = profile(&run, &env.run, &jobs);
-    if let Err(why) = wf_bucket::ci_db::record_run_profile_local(&shape) {
+    if let Err(why) = ci_database::ci_db::record_run_profile_local(&shape) {
         wf_kit::wf_err!("wf: ci run profile not recorded: {why}");
     }
     let mut sent = false;
@@ -458,12 +458,12 @@ pub(crate) fn live(jobs: &[Value], expected: &BTreeMap<String, i64>, at: i64) ->
 }
 
 /// The units the job-local database says are running: the rows exist only on the runner of the job that wrote them, so this is the answer on that runner and empty elsewhere.
-fn running_units() -> Vec<wf_bucket::ci_db::UnitSpan> {
-    wf_bucket::ci_db::local_path().filter(|p| p.exists()).and_then(|p| wf_bucket::ci_db::running_units_of(&p).ok()).unwrap_or_default()
+fn running_units() -> Vec<ci_database::ci_db::UnitSpan> {
+    ci_database::ci_db::local_path().filter(|p| p.exists()).and_then(|p| ci_database::ci_db::running_units_of(&p).ok()).unwrap_or_default()
 }
 
 /// `running_units` as a field of the view, and as `unit` on the open job of that stage, with how long the unit has run.
-fn attach_units(view: &mut Value, units: &[wf_bucket::ci_db::UnitSpan], at: i64) {
+fn attach_units(view: &mut Value, units: &[ci_database::ci_db::UnitSpan], at: i64) {
     view["running_units"] = json!(units.iter().map(|u| json!({"stage": u.stage, "unit": u.unit, "running_s": (at - u.started_ms / 1000).max(0)})).collect::<Vec<_>>());
     for open in view["open"].as_array_mut().into_iter().flatten() {
         let stage = stage_name(open["job"].as_str().unwrap_or_default());
@@ -495,8 +495,8 @@ const FAILED: Spec = Spec { flags: &["notify"], values: &["run", "runner"], posi
 
 /// The first target of this job that failed, from the job-local database the stage's ledger wrote (empty outside a hosted job or before any task finished red).
 fn failing_task() -> String {
-    let Some(path) = wf_bucket::ci_db::local_path().filter(|p| p.exists()) else { return String::new() };
-    wf_bucket::ci_db::tasks_of(&path).unwrap_or_default().into_iter().find(|t| !t.passed).map(|t| t.task).unwrap_or_default()
+    let Some(path) = ci_database::ci_db::local_path().filter(|p| p.exists()) else { return String::new() };
+    ci_database::ci_db::tasks_of(&path).unwrap_or_default().into_iter().find(|t| !t.passed).map(|t| t.task).unwrap_or_default()
 }
 
 /// The URL the failure hook posts to: `CI_FAILURE_HOOK_URL` from the environment, else the vault; none is a no-op.
@@ -562,11 +562,11 @@ fn failed(rest: &[String]) -> Option<i32> {
         out["logged"] = if var("WF_CI_LOGS").as_deref() == Some("off") {
             json!({"skipped": "WF_CI_LOGS=off"})
         } else {
-            wf_bucket::ci_metrics::log("error", "ci.job.failed", &fields).map_or_else(|why| json!({"error": redact(&why, env.host.token())}), |()| json!({"sent": true}))
+            ci_database::ci_metrics::log("error", "ci.job.failed", &fields).map_or_else(|why| json!({"error": redact(&why, env.host.token())}), |()| json!({"sent": true}))
         };
         out["live"] = crate::infrastructure::ci_live::refresh();
         if parsed.flag("notify") {
-            let body = json!({"event": "ci.job.failed", "run": env.run, "job": job_name, "step": step, "task": task, "sha": sha, "url": job["html_url"], "annotations": annotations, "excerpt": wf_bucket::ci_metrics::scrub(&redact(&excerpt, env.host.token()))});
+            let body = json!({"event": "ci.job.failed", "run": env.run, "job": job_name, "step": step, "task": task, "sha": sha, "url": job["html_url"], "annotations": annotations, "excerpt": ci_database::ci_metrics::scrub(&redact(&excerpt, env.host.token()))});
             out["notified"] = notify(&body, env.host.token());
         }
     }

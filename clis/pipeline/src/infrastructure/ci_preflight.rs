@@ -76,7 +76,7 @@ fn build_cache() -> Check {
     if let Some(why) = secrets::write_urls_refused() {
         return read_only_build_cache(&why);
     }
-    let stores = match wf_bucket::cache::open_stores(true) {
+    let stores = match build_cache::cache::open_stores(true) {
         Ok(Some(stores)) => stores,
         Ok(None) => return pass("build-cache", "no store declared (every entry of the store list is disabled): the run has no shared cache"),
         Err(error) => return unresolved(error),
@@ -113,7 +113,7 @@ fn unresolved(error: ConfigError) -> Check {
 
 /// An event that may not resolve the write side reads only, so the probe is a read of an object that need not exist.
 fn read_only_build_cache(why: &str) -> Check {
-    let stores: Stores = match wf_bucket::cache::open_stores(false) {
+    let stores: Stores = match build_cache::cache::open_stores(false) {
         Ok(Some(stores)) => stores,
         Ok(None) => return pass("build-cache", "no store declared (every entry of the store list is disabled): the run has no shared cache"),
         Err(error) => return unresolved(error),
@@ -138,7 +138,7 @@ fn read_only_build_cache(why: &str) -> Check {
 }
 
 fn ledger() -> Check {
-    match wf_bucket::state::read_bytes(wf_bucket::ci_store::FILE) {
+    match ci_database::state::read_bytes(ci_database::ci_store::FILE) {
         Ok(Some(sealed)) => pass("ledger", format!("the shared CI database answers ({} MB sealed)", sealed.len() >> 20)),
         Ok(None) => warn(fail("ledger", "the state ref holds no CI database yet", "the first `ci-report` run writes it: budget checks of tasks are skipped meanwhile")),
         Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the state ref (`refs/wf/state`) is not reachable: budget checks of tasks are skipped meanwhile")),

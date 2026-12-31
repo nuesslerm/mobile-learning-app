@@ -1,4 +1,4 @@
-//! The flow tests of `rca-exec` (`docs/plans/rca-client/protocol.md`): the local adapter on a real temp directory with real processes, and
+//! The flow tests of `rca-exec` (`docs/solutions/architecture/rca-executor-channel.md`): the local adapter on a real temp directory with real processes, and
 //! the channel client against an in-test WebSocket server that plays rca. Nothing here doubles the executor.
 exec_testkit::fake_entry!();
 

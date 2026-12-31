@@ -119,6 +119,12 @@ def _debt_counts(baseline: dict[str, Any]) -> Counter[tuple[str, str, str]]:
     return Counter({tuple(entry[:3]): entry[3] for entry in baseline["diagnostics"]})
 
 
+def _moved_files(root: Path, base: str) -> dict[str, str]:
+    """The old and new path of every file that moved without a change since the base."""
+    report = _output(root, ["git", "diff", "--cached", "--name-status", "--find-renames=100%", "--diff-filter=R", base])
+    return dict(line.split("\t")[1:3] for line in report.splitlines())
+
+
 def _baseline_growth(root: Path, file: str, current: dict[str, Any]) -> list[dict[str, str | int]]:
     base = _output(root, ["git", "merge-base", "HEAD", "origin/dev"], statuses=(0, 1, 128)).strip()
     if not base:
@@ -126,9 +132,11 @@ def _baseline_growth(root: Path, file: str, current: dict[str, Any]) -> list[dic
     previous = _output(root, ["git", "show", f"{base}:{file}"], statuses=(0, 128))
     if not previous:
         return []
+    moved = _moved_files(root, base)
     old = json.loads(previous)
-    new_files = set(current["legacyPackageFiles"]) - set(old["legacyPackageFiles"])
-    new_diagnostics = _debt_counts(current) - _debt_counts(old)
+    new_files = set(current["legacyPackageFiles"]) - {moved.get(source, source) for source in old["legacyPackageFiles"]}
+    known = Counter({(moved.get(source, source), *rest): count for (source, *rest), count in _debt_counts(old).items()})
+    new_diagnostics = _debt_counts(current) - known
     return [
         {"file": file, "line": 1, "error": f"Python debt baseline grew for {source}"}
         for source in sorted(new_files | {key[0] for key in new_diagnostics})

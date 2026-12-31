@@ -6645,6 +6645,14 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Benchmark (n=3, debug build on the Mac, no model): one thread took 7.9–10.4 s; sharing the files out over the processors takes 1.5–2.0 s, most of it listing the files.
 - Decision: keep. Next step down is 20, after splitting 62 functions.
 
+### 2026-12-31 — one source of agent rules, applied by path (#131, item 4.2)
+
+- `.agents/instructions/` is the only source. A file's path is the folder it applies to. The delegation table was a second source, loaded beside the root rules by Claude and opencode, never by Codex, and outside the size limit. Its short form is now in the root rules and the rest in `docs/solutions/workflow/delegation.md`.
+- Always loaded by Claude: 13,145 bytes before, 9,211 after. Rules loaded under `.agents/`: 10,688 bytes before, 2,059 after. A new budget holds each folder's rules under 4,096 bytes.
+- Benchmark (n=1 each, Haiku 5.5, no tools, six requests to route): before, the bulk rename in 14 files was "delegate" and the change to an unread file "self"; after, "decompose" and "delegate", as the table says. The other four answers are the same. 0.76 cents before, 0.55 after, with a partly warm cache in the second run.
+- `wf agent-config sync` now removes a generated rule file whose source is gone. The rules of the retired Oracle folder would otherwise have stayed in force.
+- Decision: keep.
+
 ### 2026-12-30 — reuse generated media across device input sessions (#142)
 
 - One macOS CLI run per case with a fresh cache, a debug build and no model. Generating “Why do we need a queue?” took 1,194 ms. Repeating it took 53 ms with the same 12,861 bytes. Changing the sentence took 1,072 ms and produced a different digest. A PNG took 689 ms and a two-second video using that frame took 166 ms.
@@ -6655,6 +6663,7 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - In one [live simulator journey](../plans/device-inputs/sim-journey.md), the five content-based routing decisions took 1,210, 2,874, 1,118, 1,205 and 1,424 ms, measured from capture start to the winning provider completion. Keep the decision inside the shared 30-second budget for contextual Follow-up only. Explicit branches, fresh problems, desktop revisions and acknowledged replays skip it.
 - In one [Chromium replay](../plans/device-inputs/web-journey.md), attaching the speech phase to an existing landscape device took 121 ms for setup. Navigating to a fresh document took 347 ms. The full phase took 7.9 s including playback, screenshots and recording. Keep reuse opt-in for split recordings where the tab must retain authentication. Ordinary tests continue to start in isolation. An unnamed reuse request and an invalid orientation each returned a usage error.
 - One live Two Sum turn per build with the same WAV took 16.9 s before removing the browser microphone override and 12.6 s after. The [event receipts](../plans/device-inputs/consumers.json) show 2,434 ms and 2,618 ms of audio respectively. Both edits applied. Keep the fixture completion signal and remove the override. Model latency varies too much to attribute a speedup to this change.
+- One local debug CLI replay uploaded the [29 recorded inputs](../plans/device-inputs/inputs/) in 28 operations and checked each pending digest in 178 ms. The two photos shared one operation. Use the recorded bytes by default so the replay does not depend on the generation cache, system voice or JPEG encoder.
 
 ### 2026-12-31 — the Python fuzzer keeps calling `wf` once per action (#141)
 

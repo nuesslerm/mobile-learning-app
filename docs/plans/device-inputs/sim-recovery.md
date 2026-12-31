@@ -6,7 +6,7 @@ The landscape iPhone 14 Pro simulator used the [same lab and real RCA setup](sim
 
 ## User-visible outcomes
 
-[Failure scenario](sim-faults.lua) starts from a saved palindrome solution. It uses ordinary capture controls and waits for specific fixture events. Pass a directory for screenshots as `out` and a separate invalid PNG file as `invalid`. For this run that file contained the nine ASCII bytes `not-a-png`. An earlier exploratory run wrote a screenshot over its own invalid input. The changed digest identified the mistake. The recorded test uses distinct locations.
+[Failure scenario](sim-faults.lua) starts from a saved palindrome solution. It uses ordinary capture controls and waits for specific fixture events. Pass a separate directory for screenshots as `out`. Both scenarios read the [recorded inputs](inputs/) from the repository root or the directory specified by `inputs`. The default iOS sample contains the nine ASCII bytes `not-a-png`. Use `--env invalid="$PWD/docs/plans/device-inputs/inputs/recovery/invalid-web.png"` to replay the browser sample. An earlier exploratory run wrote a screenshot over its own invalid input. The changed digest identified the mistake. The recorded test uses distinct locations.
 
 | Action | Result |
 |---|---|

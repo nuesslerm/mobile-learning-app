@@ -40,7 +40,8 @@ pipeline-architecture = { path = "../pipeline-architecture" }
 pipeline-reporting = { path = "../pipeline-reporting" }
 wf-kit = { path = "../wf-kit" }
 device-api = { path = "../device-api" }
-wf-bucket = { path = "../wf-bucket" }
+build-cache = { path = "../build-cache" }
+ci-database = { path = "../ci-database" }
 wf-run = { path = "../wf-run" }
 mimic-plan-core = { path = "../mimic/plan" }
 blob-cache = { path = "../blob-cache" }

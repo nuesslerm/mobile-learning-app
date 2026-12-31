@@ -6,8 +6,6 @@ last_updated: 2026-11-13
 ---
 # Deploying to the VM, CI secrets and the secrets policy
 
-Moved verbatim from `.agents/instructions/infra/oracle-cloud.md` so the area context stays small.
-
 ## Deploying code to the Oracle Cloud VM (no SSH)
 
 A sandboxed agent session has HTTPS-only egress — no SSH to the VM. There is

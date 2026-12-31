@@ -1,4 +1,4 @@
-//! The executor channel's wire (`docs/plans/rca-client/protocol.md`), shared by the service that asks and the executor that acts: a request
+//! The executor channel's wire (`docs/solutions/architecture/rca-executor-channel.md`), shared by the service that asks and the executor that acts: a request
 //! frame `{id, tool, args}` is answered by output frames `{id, stream, data}` and one result frame `{id, ok, result}` or
 //! `{id, ok: false, error: {code, message}}`. Pure: no I/O, so both sides parse and encode the same bytes.
 mod domain;

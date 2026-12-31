@@ -5,7 +5,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::Duration;
-use wf_bucket::cache;
+use build_cache::cache;
 
 const GRAPH: &str = "tooling/build-engine/graph.ts";
 const RUN: &str = "tooling/build-engine/run.ts";

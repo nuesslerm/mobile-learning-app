@@ -245,7 +245,7 @@ fn given_a_sealed_and_a_plain_database_when_opened_then_the_sealed_one_becomes_p
     let tmp = tempfile::tempdir().unwrap();
     let plain = b"SQLite format 3\0 rows rows".repeat(20);
     let sealed = tmp.path().join("sealed.sqlite");
-    std::fs::write(&sealed, wf_bucket::seal_filter::clean(&[7; 32], &plain).unwrap()).unwrap();
+    std::fs::write(&sealed, ci_database::seal_filter::clean(&[7; 32], &plain).unwrap()).unwrap();
     let untouched = tmp.path().join("plain.sqlite");
     std::fs::write(&untouched, &plain).unwrap();
     let opts = RunOpts::default().env("CI_DB_KEY", &"07".repeat(32));

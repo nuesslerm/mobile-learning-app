@@ -35,8 +35,8 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("content", content),
     ("agent-config", agent_config_sync::verb::run),
     ("rca", rca::rca),
-    ("cache", wf_bucket::cache::run),
-    ("bucket", wf_bucket::bucket_run),
+    ("cache", build_cache::cache::run),
+    ("bucket", bucket),
     ("lib", wf_lib::run),
     ("conductor-serve", external::conductor),
     ("orca-serve", external::orca),
@@ -50,6 +50,10 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("mcp-guard", mcp_guard),
     ("build-sha", build_sha),
 ];
+
+fn bucket(args: &[String]) -> Option<i32> {
+    build_cache::serve::run(args).or_else(|| ci_database::state_verb::run(args))
+}
 
 fn fuzzer(args: &[String]) -> Option<i32> {
     if args.first().is_some_and(|verb| verb == "_dataset-store") {

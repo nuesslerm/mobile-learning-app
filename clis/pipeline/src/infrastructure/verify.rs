@@ -26,6 +26,22 @@ fn byte_count(path: &Path) -> Option<usize> {
     }
 }
 
+/// The bytes of the longest rule file but the root's (`.agents/instructions/<folder>.md`).
+fn longest_area_rules(root: &Path) -> usize {
+    let mut folders = vec![root.join(".agents/instructions")];
+    let mut longest = 0;
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()) {
+            if path.is_dir() {
+                folders.push(path);
+            } else if !path.ends_with("instructions/root.md") {
+                longest = longest.max(byte_count(&path).unwrap_or(usize::MAX));
+            }
+        }
+    }
+    longest
+}
+
 fn line_count(path: &Path) -> Option<usize> {
     match std::fs::read(path) {
         Ok(bytes) => Some(bytes.iter().filter(|b| **b == b'\n').count() + 1),
@@ -204,6 +220,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     Some(vec![
         Budget { name: "pre-commit-jobs", value: hook_launcher::pre_commit_jobs(root)?, limit: 5, gated: true },
         Budget { name: "root-claude-md-bytes", value: byte_count(&root.join("CLAUDE.md"))?, limit: 9216, gated: true },
+        // Each folder's rules load whenever an agent works there, so the longest one is held short too.
+        Budget { name: "area-rules-bytes", value: longest_area_rules(root), limit: 4096, gated: true },
         Budget { name: "known-gaps-lines", value: line_count(&root.join("docs/known-gaps.md"))?, limit: 200, gated: true },
         Budget { name: "concepts-dangling-links", value: dangling_links(root, "CONCEPTS.md")?, limit: 0, gated: true },
         // A core does no I/O: no I/O crate, and no tokio I/O feature, in its manifest or in the workspace tokio it inherits.
@@ -646,7 +664,7 @@ pub fn budget(args: &[String]) -> Option<i32> {
     if p.flag("db-drift") {
         let bindings = p.flag("bindings");
         let shim = if bindings {
-            match wf_bucket::cache::Shim::start_with(&root, wf_bucket::cache::Scope::Tree, wf_bucket::cache::Layers { targets: false, compiler: true }) {
+            match build_cache::cache::Shim::start_with(&root, build_cache::cache::Scope::Tree, build_cache::cache::Layers { targets: false, compiler: true }) {
                 Ok(shim) => shim,
                 Err(error) => {
                     wf_kit::wf_err!("wf: {error}");
@@ -656,13 +674,13 @@ pub fn budget(args: &[String]) -> Option<i32> {
         } else {
             None
         };
-        let env = wf_bucket::cache::env_of(&shim);
+        let env = build_cache::cache::env_of(&shim);
         let report = crate::db_drift::check(&root, p.flag("write"), bindings.then_some(env.as_slice()));
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: database package drift ({found})");
         }
-        return Some(wf_bucket::cache::finish(shim, i32::from(!report.findings.is_empty())));
+        return Some(build_cache::cache::finish(shim, i32::from(!report.findings.is_empty())));
     }
     if p.flag("library-versions") {
         if p.flag("write-known") {

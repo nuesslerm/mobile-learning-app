@@ -254,8 +254,8 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     assert_eq!(report["metrics"]["android.frames"]["values"], json!([200]));
     assert_eq!(report["memorySamplesBytes"][0].as_array().unwrap().len(), 6);
     assert_eq!(report["history"]["rowsAdded"], 7);
-    let query = wf_bucket::frame_history::FrameQuery { metrics: vec!["android.frames".into()], ..Default::default() };
-    let points = wf_bucket::frame_history::trend(&[&history], &query).unwrap();
+    let query = ci_database::frame_history::FrameQuery { metrics: vec!["android.frames".into()], ..Default::default() };
+    let points = ci_database::frame_history::trend(&[&history], &query).unwrap();
     assert_eq!(points.iter().map(|p| (p.run.source.as_str(), p.metric.median)).collect::<Vec<_>>(), [("local", 200.0)]);
     assert_eq!(std::fs::read_to_string(&phases).unwrap().matches("phase=scroll").count(), 2);
 

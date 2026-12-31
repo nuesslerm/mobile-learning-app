@@ -1,7 +1,7 @@
 //! `wf ci db report --out`: the static document the Pages job publishes for the app's CI dashboard, read through the built binary from a sealed ledger.
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::{json, Value};
-use wf_bucket::ci_db::{self, CommandRow, JobRow, StepResources, StepRow};
+use ci_database::ci_db::{self, CommandRow, JobRow, StepResources, StepRow};
 
 const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 

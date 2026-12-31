@@ -43,8 +43,6 @@ mod proxy_check;
 mod proxy_device;
 #[path = "flow/proxy_record.rs"]
 mod proxy_record;
-#[path = "flow/proxy_shape.rs"]
-mod proxy_shape;
 #[path = "flow/proxy_tls.rs"]
 mod proxy_tls;
 #[path = "flow/proxy_vocabulary.rs"]

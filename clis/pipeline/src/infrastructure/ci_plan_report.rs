@@ -4,7 +4,7 @@ use super::ci_jobs::Plan;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use wf_bucket::ci_db::{self, LedgerTask, UnitSpan, Working};
+use ci_database::ci_db::{self, LedgerTask, UnitSpan, Working};
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["plan", "run", "db-file"], flags: &["send"], positional: Positional::None, ..Spec::NONE };
@@ -54,7 +54,7 @@ fn hashed_differently(plan: &Plan, ran: &[LedgerTask]) -> Vec<String> {
 }
 
 fn send(jobs: &[JobTime]) {
-    let mut gauges = wf_bucket::ci_metrics::Gauges::new();
+    let mut gauges = ci_database::ci_metrics::Gauges::new();
     for job in jobs {
         let (group, shard) = job.job.split_once(' ').unwrap_or((&job.job, "1/1"));
         gauges.set("ci.shard.predicted_s", group, shard, job.expected_s as f64);

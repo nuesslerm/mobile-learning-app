@@ -251,7 +251,7 @@ Capabilities: the descriptor lists all 56 recorded keys; only `connectionProbe`,
 
 ## 14. rca `/exec/v1` (what `wf t3` called to execute; retired in M3)
 
-**Retired.** These routes were removed in M3 and answer 404: `wf t3 serve` reaches rca through its agent API (`agent.threads`, `file.list`, `file.read`) with a device bearer, and the service holds no workspace (`docs/plans/rca-parity/plan.md` section 2, `docs/plans/rca-client/architecture.md`). The table below is what existed.
+**Retired.** These routes were removed in M3 and answer 404: `wf t3 serve` reaches rca through its agent API (`agent.threads`, `file.list`, `file.read`) with a device bearer, and the service holds no workspace (`docs/plans/rca-parity/plan.md` section 2, `docs/solutions/architecture/rca-client-parts.md`). The table below is what existed.
 
 Additive to rca; the mobile contract (`/ws`, `/api/chat`, `/runs`) is untouched. Auth: `X-Bot-Secret: <CHAT_AGENT_API_SECRET>` on every route, the `/runs` gate (refused when rca has no secret); the front's `--rca-url http://host:port` plus that secret from the environment selects it (`wf t3 serve --help`).
 

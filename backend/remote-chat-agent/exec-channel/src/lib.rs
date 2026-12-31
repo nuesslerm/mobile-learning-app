@@ -1,4 +1,4 @@
-//! The service's side of the executor channel (`docs/plans/rca-client/protocol.md`), without its transport: `remote` (a channel that asks the
+//! The service's side of the executor channel (`docs/solutions/architecture/rca-executor-channel.md`), without its transport: `remote` (a channel that asks the
 //! workspace's executor to perform an action), `mcp` (the tool server a model's CLI is given, which forwards each call over that channel),
 //! `registry` (the open channels by executor, the workspaces each owns, and the `Executors` port the agent API's groups reach them through). The transport (a
 //! WebSocket) is the service's adapter of `FrameSink`.

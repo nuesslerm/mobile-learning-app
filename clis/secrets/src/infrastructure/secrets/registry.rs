@@ -1,7 +1,9 @@
 //! The secrets registry, embedded from the single source of truth in clis/secrets.
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 const RAW: &str = include_str!("../../data/registry.json");
+const RETIRED: &str = include_str!("../../data/retired.json");
 
 /// Which vault project may hold a key: `ci-open` and `ci-deploy` are the two CI tokens' projects, `vm` is for keys no CI job may
 /// read, `public` is a repo variable and never a vault key (docs/plans/ci-scoped-vault-access/plan.md).
@@ -63,6 +65,11 @@ fn non_empty(
 
 pub fn load() -> Result<Vec<Entry>, String> {
     parse(RAW)
+}
+
+/// The secrets the vault still holds and nothing reads, each with why: a vault secret is never deleted.
+pub fn retired() -> Result<BTreeMap<String, String>, String> {
+    serde_json::from_str(RETIRED).map_err(|e| format!("retired.json: {e}"))
 }
 
 fn parse(raw: &str) -> Result<Vec<Entry>, String> {

@@ -4,7 +4,6 @@
 .agents/skills/vend-skill/SKILL.md
 .claude/commands/hello.md
 .claude/commands/vend.md
-.claude/rules/rule.md
 .claude/settings.json
 .claude/setup.sh
 .claude/skills/own-skill/SKILL.md

@@ -54,7 +54,7 @@ pub fn latest_pointer(branch: &str) -> Result<serde_json::Value, String> {
         return serde_json::from_slice(&body).map_err(|e| format!("{} is not JSON: {e}", path.display()));
     }
     let key = format!("eas/{}", latest_file(branch));
-    let body = wf_bucket::state::read(&key)?.ok_or_else(|| format!("{key} {NO_POINTER}"))?;
+    let body = ci_database::state::read(&key)?.ok_or_else(|| format!("{key} {NO_POINTER}"))?;
     serde_json::from_str(&body).map_err(|e| format!("{key} is not JSON: {e}"))
 }
 

@@ -403,15 +403,19 @@ fn the_doctor_reports_drift_between_the_registry_and_the_vault_and_registry_sync
     let stray = v.read(&["doctor"], &[]);
     v.holds(READ, json!([{ "id": "8", "key": "GROQ_SOURCE_TOKEN", "value": "x" }]));
     let similar = v.read(&["doctor"], &[]);
+    v.holds(READ, json!([groq(), { "id": "7", "key": "OPENCODE_SERVER_PASSWORD", "value": "x" }]));
+    let retired = v.read(&["doctor"], &[]);
     let rejected = v.read(&["doctor", "--if-available"], &[("BWS_ADMIN_ACCESS_TOKEN", "bad")]);
-    // Then it skips without a credential, lists the unregistered and the scopes it could not list, flags the likely rename, and fails
-    // when no credential can list anything
+    // Then it skips without a credential, lists the unregistered and the scopes it could not list, flags the likely rename, passes on a
+    // secret that is kept but retired, and fails when no credential can list anything
     assert_eq!((skipped.exit_code, skipped.stdout.as_str()), (0, "secrets doctor SKIPPED: no Bitwarden scope credential in this environment, so registry/vault drift was not checked.\n"));
     assert_eq!(stray.exit_code, 1);
     assert_eq!(stray.stdout.lines().next().unwrap(), format!("registry: {entries} entr(ies)   vault: 2 secret(s)"));
     assert!(stray.stdout.contains("UNREGISTERED — in the vault, reachable by nothing (1):\n  STRAY_SECRET_NAME\n") && stray.stdout.contains("PARTIAL INVENTORY — no credential could list 1 scope(s): gh-ci"), "{}", stray.stdout);
     assert_eq!(similar.exit_code, 1);
     assert!(similar.stdout.contains("NAME MISMATCH (likely)") && similar.stdout.contains("GROQ_API_KEY: wants \"GROQ_API_KEY\", vault has \"GROQ_SOURCE_TOKEN\""), "{}", similar.stdout);
+    assert_eq!(retired.exit_code, 0, "{}", retired.stdout);
+    assert!(retired.stdout.contains("RETIRED (does not fail) — kept in the vault, read by nothing (1):\n  OPENCODE_SERVER_PASSWORD: "), "{}", retired.stdout);
     assert_eq!(rejected.exit_code, 1);
     assert!(rejected.stderr.contains("No Bitwarden credential could list any scope"), "{}", rejected.stderr);
 

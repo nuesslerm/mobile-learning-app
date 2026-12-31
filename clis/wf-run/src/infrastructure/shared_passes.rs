@@ -1,5 +1,5 @@
 use crate::domain::{Saved, Target};
-use wf_bucket::cache::{saved_results, SavedResults};
+use build_cache::cache::{saved_results, SavedResults};
 
 /// The targets that passed on this machine or, by the shared store, on any other.
 pub fn of(targets: &[&Target]) -> Result<Saved, String> {

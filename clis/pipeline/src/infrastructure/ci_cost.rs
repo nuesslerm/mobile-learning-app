@@ -230,8 +230,8 @@ pub fn run_verb(args: &[String]) -> Option<i32> {
         let verdicts: Vec<(String, bool)> = snapshot["providers"].as_array().into_iter().flatten()
             .filter(|p| p["source"] == "billed" && p["spend"].is_number())
             .filter_map(|p| p["provider"].as_str()).map(|p| (p.to_string(), over.iter().any(|o| o == p))).collect();
-        match wf_bucket::ci_store::publish_budget(&now, &verdicts) {
-            Ok(()) => snapshot["budget"] = json!({"published": wf_bucket::state::REF, "over": over}),
+        match ci_database::ci_store::publish_budget(&now, &verdicts) {
+            Ok(()) => snapshot["budget"] = json!({"published": ci_database::state::REF, "over": over}),
             Err(why) => snapshot["budget"] = json!({"published": null, "error": why}),
         }
     }

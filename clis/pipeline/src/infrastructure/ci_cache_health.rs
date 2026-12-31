@@ -6,7 +6,7 @@ use ci_host::job;
 use crate::infrastructure::ci_comment::{cell, list_jobs, log_lines, cached_log, is_meta, text, Env};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use wf_bucket::cache_runs;
+use build_cache::cache_runs;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["json"], positional: Positional::None, ..Spec::NONE };
@@ -159,7 +159,7 @@ fn event_finding(layer: &str, phase: &str, outcome: &str, why: &str) -> Option<(
 
 /// The health a finished run's stored cache events and target outcomes say (a stored run has no logs): the findings the `cache.event` lines of a log give, and the
 /// replay as `(job, ran, replayed)`.
-pub(crate) fn assess_events(events: &[wf_bucket::ci_db::CacheEvent], replay: &[(String, u64, u64)]) -> Health {
+pub(crate) fn assess_events(events: &[ci_database::ci_db::CacheEvent], replay: &[(String, u64, u64)]) -> Health {
     let mut found: BTreeMap<(&'static str, String), String> = BTreeMap::new();
     for e in events {
         let job = if e.shard.is_empty() { e.job.clone() } else { format!("{} ({})", e.job, e.shard) };
@@ -182,7 +182,7 @@ fn ledger_metrics(file: &std::path::Path, run: &str, job: &str, health: &mut Hea
             || (metric == "ci.cache.requests" && name == "dropped-put")
     };
     let mut grouped: BTreeMap<(String, String, String), f64> = BTreeMap::new();
-    for reading in wf_bucket::ci_db::metrics_of_run(file, run)?.into_iter().filter(|r| wanted(&r.metric, &r.name)) {
+    for reading in ci_database::ci_db::metrics_of_run(file, run)?.into_iter().filter(|r| wanted(&r.metric, &r.name)) {
         *grouped.entry((reading.metric, reading.scope, reading.name)).or_default() += reading.value;
     }
     let rows = grouped.into_iter().map(|((metric, scope, name), value)| (metric, scope, name, value));
@@ -217,7 +217,7 @@ fn from_ledgers(reason: &str) -> Option<Health> {
     health.notes.push(format!("GitHub job logs were unavailable ({reason}). This partial verdict uses published job ledgers."));
     for (job, file) in crate::infrastructure::ci_telemetry::ledger_files() {
         let read = || {
-            let mut events = wf_bucket::ci_db::cache_events_of(&file, Some(&run))?;
+            let mut events = ci_database::ci_db::cache_events_of(&file, Some(&run))?;
             events.retain(|event| event.attempt == attempt || (attempt == "1" && event.attempt.is_empty()));
             let mut job_health = assess_events(&events, &[]);
             // Older metric rows identify the run but cannot distinguish rerun attempts.

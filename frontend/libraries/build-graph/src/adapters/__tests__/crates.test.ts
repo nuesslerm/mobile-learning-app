@@ -5,7 +5,7 @@ import { readersInRepository } from '../../testing/repository.ts';
 const graph = inject('repository');
 
 const SERVICES = ['leetcode-auth-cookie-capture-rs', 'leetcode-backend-rs', 'rca-service', 'reporting-service-rs'];
-const CRATES = ['agent-config-sync', 'cdp', 'cli-http', 'harness-flow', 'knowledge', 'rca-core', 'rca-ladder', 'wf', 'rca', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'pipeline', 'secrets', 'deploy', 'wf-tailnet'];
+const CRATES = ['agent-config-sync', 'cdp', 'cli-http', 'harness-flow', 'knowledge', 'rca-core', 'rca-ladder', 'wf', 'rca', 'wf-bench', 'build-cache', 'ci-database', 'wf-harness', 'wf-login', 'pipeline', 'secrets', 'deploy', 'wf-tailnet'];
 const WATCHED = [...SERVICES, ...CRATES];
 
 /** The watched crates whose flow tests read the file. */
@@ -15,13 +15,14 @@ function flowTestsReading(file: string): string[] {
 }
 
 const WF = ['deploy', 'wf'];
-const BUILDS_SECRETS = ['agent-config-sync', 'harness-flow', 'rca', 'secrets', 'wf-bench', 'wf-bucket', 'wf-harness', 'wf-login', 'wf-tailnet', 'pipeline', ...WF];
+const BUILDS_SECRETS = ['agent-config-sync', 'harness-flow', 'rca', 'secrets', 'wf-bench', 'build-cache', 'ci-database', 'wf-harness', 'wf-login', 'wf-tailnet', 'pipeline', ...WF];
 const BUILDS_KIT = ['knowledge', ...BUILDS_SECRETS];
 const BUILDS_HARNESS = ['harness-flow', 'wf-harness', 'wf-bench', 'pipeline', ...WF];
 
 describe('which flow tests read a file', () => {
   it.each<[string, string, string[]]>([
-    ['the bucket crate the publisher and the planner build on', 'clis/wf-bucket/src/infrastructure/cache_runs.rs', ['wf-bucket', ...BUILDS_HARNESS]],
+    ['the cache crate the planner builds on', 'clis/build-cache/src/infrastructure/cache_runs.rs', ['build-cache', ...BUILDS_HARNESS]],
+    ['the CI database crate the publisher and the planner build on', 'clis/ci-database/src/infrastructure/ci_db.rs', ['build-cache', 'ci-database', ...BUILDS_HARNESS]],
     ['a crate the CLIs build, and the agent service through its own dependencies', 'clis/http/src/lib.rs', ['rca-service', 'cli-http', 'cdp', ...BUILDS_KIT]],
     ['the kit every wf crate builds, and the executor the agent service runs', 'clis/wf-kit/src/infrastructure/args.rs', ['rca-service', ...BUILDS_KIT]],
     ['the crate that publishes updates', 'clis/deploy/src/infrastructure/ship_eas.rs', WF],

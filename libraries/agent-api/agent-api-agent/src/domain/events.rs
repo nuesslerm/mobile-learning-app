@@ -1,4 +1,4 @@
-//! The thirteen neutral thread events (`docs/plans/rca-client/architecture.md`), whatever agent CLI produced them. On the wire each is an
+//! The thirteen neutral thread events (`docs/solutions/architecture/rca-client-parts.md`), whatever agent CLI produced them. On the wire each is an
 //! `agent_api_proto::Event`: the envelope names the thread, the turn and the thread's `seq`, `type` is the event's kind and the fields below
 //! sit beside it. A client that meets a field it does not know ignores it; a kind it does not know is an error to report, not to guess at.
 use agent_api_proto::{Event, ParseError};

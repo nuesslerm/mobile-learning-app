@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 fn rows(db: &str, sql: &str) -> Vec<Value> {
-    wf_bucket::ci_db::Connection::open(std::path::Path::new(db)).unwrap().query(sql).unwrap()
+    ci_database::ci_db::Connection::open(std::path::Path::new(db)).unwrap().query(sql).unwrap()
 }
 
 fn plan_jobs(w: &Workspace, store: &MockServer) -> (RunResult, Value, String) {
@@ -61,8 +61,8 @@ fn given_a_target_that_ran_before_when_a_run_is_planned_and_merged_then_the_data
     w.write("repo/src/app.ts", "export const changed = true;\n");
     w.commit("second");
     let (history, local) = (w.path("history.sqlite"), w.path("rows.sqlite"));
-    let task = wf_bucket::ci_db::LedgerTask { run: "1".into(), sha: first.clone(), ts: 1, job: "tests 1/1".into(), task: "app:test:flow".into(), hash: "21".into(), outcome: "ran".into(), ms: 90_000, passed: true, ..Default::default() };
-    wf_bucket::ci_db::record_tasks_at(std::path::Path::new(&history), &[task]).unwrap();
+    let task = ci_database::ci_db::LedgerTask { run: "1".into(), sha: first.clone(), ts: 1, job: "tests 1/1".into(), task: "app:test:flow".into(), hash: "21".into(), outcome: "ran".into(), ms: 90_000, passed: true, ..Default::default() };
+    ci_database::ci_db::record_tasks_at(std::path::Path::new(&history), &[task]).unwrap();
     let store = MockServer::start(None);
     store.routes(&[("HEAD /nx/g0/11", MockReply::text(200, ""))]);
     // When a hosted job plans the run and the report job merges what it kept

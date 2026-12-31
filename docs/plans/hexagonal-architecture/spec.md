@@ -583,7 +583,7 @@ One row per package. A Rust service's core and rs crates share a row. Effort: no
 
 ## Migration
 
-Each unit is one commit. Each commit goes through lefthook, lands on `dev` (`git fetch origin dev && git merge origin/dev`) and leaves every gate green. A unit that moves code does not change behaviour in the same commit. A unit that fixes debt deletes its own baseline or `ignores` entries in that commit. Mechanical units (moves, renames, import rewrites) go to `wf rca ask --batch` per `.claude/rules/delegation.md`; rule design and review stay with Claude.
+Each unit is one commit. Each commit goes through lefthook, lands on `dev` (`git fetch origin dev && git merge origin/dev`) and leaves every gate green. A unit that moves code does not change behaviour in the same commit. A unit that fixes debt deletes its own baseline or `ignores` entries in that commit. Mechanical units (moves, renames, import rewrites) go to `wf rca ask --batch` per `docs/solutions/workflow/delegation.md`; rule design and review stay with Claude.
 
 The order: docs first, so every later unit cites the doc; gates and rules next, because they are cheap and make every later unit measurable; then the packages, highest value first.
 - The reference feature leetcode does not meet its own rule, and the two gap docs record that.
@@ -634,7 +634,7 @@ The archived "Clean architecture standard" is replaced, not revived. It is `docs
   - The `.dependency-cruiser.cjs:7` comment cites the new doc.
   - `frontend/feature-kit/depcruise.feature.cjs:1-2`: the header says the preset is today's chain, not the target, and links the doc (type 8).
   - `standard-crates.md`: the status names all five services and links the doc; `:101` points at Phases 4 and 6.
-  - `greenfield/requirements.md:269`, `ts-removal/plan.md:39` and `docs/overlays-as-routes.md:268-269`.
+  - `greenfield/requirements.md:269`, `ts-removal/plan.md:39` and `docs/solutions/mobile-app/overlays-as-routes.md:268-269`.
   - `greenfield/clean-code-audit.md`, `contract.md` and `p6-workflow-cli.md`: one status line each, because they describe the layering of the deleted `clis/workflow-cli` as current.
   - `.github/workflows/architecture.yml:3`: the header says the workflow runs by hand.
   - `docs/gemini-context/system-prompt.txt`: the architecture rules match the doc.

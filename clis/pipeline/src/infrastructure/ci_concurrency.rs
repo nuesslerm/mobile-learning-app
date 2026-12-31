@@ -6,8 +6,8 @@ use ci_host::job;
 use crate::infrastructure::ci_timings::{api_env, now};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use wf_bucket::ci_db::ConcurrencyRow;
-use wf_bucket::ci_metrics::Gauges;
+use ci_database::ci_db::ConcurrencyRow;
+use ci_database::ci_metrics::Gauges;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["phase", "run"], positional: Positional::None, ..Spec::NONE };
@@ -78,7 +78,7 @@ fn concurrency(rest: &[String]) -> Option<i32> {
     };
     let counts = count(&active);
     let table = rows(&counts, &run, &phase, now(), cap);
-    if let Err(why) = wf_bucket::ci_db::record_concurrency_local(&table) {
+    if let Err(why) = ci_database::ci_db::record_concurrency_local(&table) {
         wf_kit::wf_err!("wf: ci concurrency not recorded: {why}");
     }
     let mut g = Gauges::new();

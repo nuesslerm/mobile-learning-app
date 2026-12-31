@@ -167,7 +167,7 @@ fn given_the_double_when_the_set_is_recorded_again_then_the_interactions_are_the
     std::fs::remove_dir_all(&scratch).ok();
 }
 
-/// A client of the phone sidecar (`mimic-orca-phone/1`, docs/plans/mimic/orca-phone-protocol.md): one connection to `pairing`, each case's
+/// A client of the phone sidecar (`mimic-orca-phone/1`, docs/solutions/testing/mimic-orca-phone-protocol.md): one connection to `pairing`, each case's
 /// first request sent over it, and per case the reply as a recorder would see it (an outcome and the request and answer steps).
 fn drive(pairing: &str, cases: &[Value]) -> Vec<Value> {
     let mut child = Command::new("node")

@@ -40,7 +40,7 @@ Conductor Desktop ──▶ conductor-serve ──┘                    (worksp
 4. Its output streams back; the service turns it into neutral events (`message.delta`, `tool.*`, `file.changed`, `turn.finished`) with a per-thread `seq` and pushes them to the subscribed mapper, which renders them as the app's events.
 5. Approvals and questions (`approval_prompt`, `ask_user`) reach the service through its tool server `/mcp/<thread>`, which a remote host reaches with `AGENT_PUBLIC_URL` and the turn's bearer.
 
-Why the CLI runs at the host (owner decision, 18 Nov; `docs/plans/rca-client/architecture.md`): intercepting a CLI's own tools does not work across the three CLIs (an ACP route was probed and does not intercept; Claude Code has no remote tool backend), so the CLI runs where the files are and the service only orchestrates.
+Why the CLI runs at the host (owner decision, 18 Nov; `docs/solutions/architecture/rca-client-parts.md`): intercepting a CLI's own tools does not work across the three CLIs (an ACP route was probed and does not intercept; Claude Code has no remote tool backend), so the CLI runs where the files are and the service only orchestrates.
 
 ## Words
 

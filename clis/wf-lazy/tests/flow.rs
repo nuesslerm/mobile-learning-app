@@ -8,7 +8,7 @@ if [ "$1" = cache ] && [ "$2" = compiler ] && [ "$3" = -- ]; then
     export RUSTC_WRAPPER=sccache SCCACHE_WEBDAV_ENDPOINT=http://127.0.0.1:40321
     exec "$@"
 fi
-echo ran:wf-bucket "$*"
+echo ran:build-cache "$*"
 "#;
 
 struct Bench {
@@ -24,7 +24,7 @@ impl Bench {
         std::fs::write(p.join("target/.wf-compile-bootstrap"), CACHE_BOOTSTRAP).unwrap();
         Command::new("chmod").arg("+x").arg(p.join("target/.wf-compile-bootstrap")).status().unwrap();
         let script = format!(
-            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_INCREMENTAL-}}\" > \"{log}.incremental\"\nprintf '%s' \"$PWD\" > \"{log}.cwd\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\necho cargo-progress >&2\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nwhile [ $# -gt 0 ]; do\n    if [ \"$1\" = --bin ]; then\n        bin=$2\n        if [ \"$bin\" = wf-bucket ]; then\n            cp \"{fixture}/cache-bootstrap\" \"{target}/debug/$bin\"\n        else\n            printf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\n        fi\n        chmod +x \"{target}/debug/$bin\"\n    fi\n    shift\ndone\n",
+            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_INCREMENTAL-}}\" > \"{log}.incremental\"\nprintf '%s' \"$PWD\" > \"{log}.cwd\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\necho cargo-progress >&2\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nwhile [ $# -gt 0 ]; do\n    if [ \"$1\" = --bin ]; then\n        bin=$2\n        if [ \"$bin\" = build-cache ]; then\n            cp \"{fixture}/cache-bootstrap\" \"{target}/debug/$bin\"\n        else\n            printf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\n        fi\n        chmod +x \"{target}/debug/$bin\"\n    fi\n    shift\ndone\n",
             fixture = p.display(),
             log = p.join("cargo.log").display(),
             exit = cargo_exit,
@@ -72,7 +72,7 @@ fn a_fresh_checkout_builds_the_cache_bridge_before_the_requested_binary() {
     assert!(bootstrap.is_file());
     let builds = b.builds();
     assert_eq!(builds.len(), 2, "{builds:?}");
-    assert!(builds[0].starts_with("build --locked -p wf-bucket --bin wf-bucket "), "{builds:?}");
+    assert!(builds[0].starts_with("build --locked -p build-cache --bin build-cache "), "{builds:?}");
     assert!(builds[1].starts_with("build --locked -p knowledge --bin knowledge "), "{builds:?}");
     assert_eq!(std::fs::read_to_string(b.dir.path().join("cargo.log.wrapper")).unwrap(), "sccache");
 }
@@ -172,7 +172,7 @@ fn a_verb_with_a_thin_binary_builds_only_its_package_and_runs_it_with_the_same_a
     let builds = b.builds();
     assert_eq!(builds.len(), 1);
     assert!(builds[0].starts_with("build --locked -p rca --bin rca --manifest-path "), "{builds:?}");
-    assert!(!builds[0].contains("wf-bucket"), "{builds:?}");
+    assert!(!builds[0].contains("build-cache"), "{builds:?}");
 }
 
 #[test]
@@ -401,7 +401,7 @@ fn the_launcher_runs_a_copy_of_the_built_binary_that_a_later_build_cannot_replac
     assert!(first.status.success(), "{first:?}");
 
     // When a later build removes and re-creates the binary under debug/, as cargo does on every run
-    std::fs::remove_file(home.join("target/debug/wf-bucket")).unwrap();
+    std::fs::remove_file(home.join("target/debug/build-cache")).unwrap();
     let second = bench.run(&["cache", "--help"]);
 
     // Then the launcher still ran a copy kept under lazy/, and only one copy of the binary is kept

@@ -1,4 +1,4 @@
-//! `rca-exec` (`wf exec`): the executor of `docs/plans/rca-client/architecture.md`. It runs at a workspace, connects out to the rca service
+//! `rca-exec` (`wf exec`): the executor of `docs/solutions/architecture/rca-client-parts.md`. It runs at a workspace, connects out to the rca service
 //! (`GET /exec/v2/executors?workspace=<id>`) and performs every action a model takes there. `domain` holds the executor port and the mapping
 //! of a wire request onto it, `adapters` implement it on the local disk and carry it over the channel, `verbs` is the command line and the
 //! one place that wires them.

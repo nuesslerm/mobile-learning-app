@@ -1,4 +1,4 @@
-//! The executor channel client (`docs/plans/rca-client/protocol.md`): connects to rca `GET /exec/v2/executors?workspace=<id>` as a
+//! The executor channel client (`docs/solutions/architecture/rca-executor-channel.md`): connects to rca `GET /exec/v2/executors?workspace=<id>` as a
 //! WebSocket client (plain ws:// over loopback or the tailnet, Bearer header), runs each request frame on a thread pool against a
 //! `ToolExecutor` and writes the stream and result frames back. One I/O thread owns the socket; workers hand it frames.
 use serde_json::Value;

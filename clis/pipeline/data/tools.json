@@ -60,7 +60,7 @@
         "SCCACHE"
       ],
       "adapters": [
-        "clis/wf-bucket/src/infrastructure/cache/compiler_cache.rs",
+        "clis/build-cache/src/infrastructure/cache/compiler_cache.rs",
         "clis/blob-cache/src/infrastructure/compile_server.rs",
         "clis/deploy/docker/",
         "clis/pipeline-architecture/src/infrastructure/build_cache.rs"
@@ -82,7 +82,8 @@
         "clis/pipeline/",
         "clis/blob-cache/",
         "clis/secrets/",
-        "clis/wf-bucket/",
+        "clis/build-cache/",
+        "clis/ci-database/",
         "dbs/",
         "frontend/mla-tamagui/features/dashboards/"
       ],
@@ -106,13 +107,14 @@
         "clis/pipeline/",
         "clis/pipeline-architecture/",
         "clis/pipeline-reporting/",
-        "clis/wf-bucket/",
+        "clis/build-cache/",
+        "clis/ci-database/",
         "clis/wf-run/",
         "clis/wf/"
       ],
       "adapters": [
         "dbs/ci-store/",
-        "clis/wf-bucket/src/infrastructure/raw_db.rs"
+        "clis/ci-database/src/infrastructure/raw_db.rs"
       ]
     },
     "linter": {

@@ -13,7 +13,7 @@ applies_when:
 tags: [ci, queueing, proven-work, head-only, cache, runners]
 ---
 
-> Historical design. CI now leaves out every target with an earlier pass on the same inputs when it plans (`ci-pipeline-on-the-vm.md`). The owner dropped predicted-hit shards in [issue #131](https://github.com/nuesslerm/mobile-learning-app/issues/131).
+> Historical design. CI now leaves out every target with an earlier pass on the same inputs when it plans (`ci-pipeline.md`). The owner dropped predicted-hit shards in [issue #131](https://github.com/nuesslerm/mobile-learning-app/issues/131).
 
 ## Decisions
 
