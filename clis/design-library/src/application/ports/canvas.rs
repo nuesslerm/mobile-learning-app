@@ -1,0 +1,38 @@
+use crate::application::Failure;
+use harness_core::golden::Image;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+/// What a canvas is asked for, each with the data its program reads.
+pub enum Plan<'a> {
+    /// Component sets drawn from one batch of captured states.
+    Library(&'a Value),
+    /// One skin's drawn states laid out for a single picture.
+    Sheet(&'a Value),
+    /// The screens of a page, read back.
+    Screens(&'a Value),
+    /// The app's spacing, radii and font sizes as variables, a page's equal values bound to them.
+    Tokens(&'a Value),
+}
+
+/// What the canvas was last drawn from, and the file that says so.
+pub struct Record {
+    pub file: PathBuf,
+    pub stored: Value,
+}
+
+/// Where the library is drawn. Only an agent reaches the canvas, so a plan leaves as a program for the agent to run and an
+/// answer comes back as a file the agent saved.
+pub trait Canvas {
+    /// The program that carries `plan` out when the canvas runs it.
+    fn program(&self, plan: &Plan) -> Result<String, Failure>;
+    /// The longest program the canvas takes in one run.
+    fn longest(&self) -> usize;
+    fn hand_over(&self, program: &str, to: &Path, next: &'static str) -> Result<(), Failure>;
+    /// What a program answered: `unread` is what to do when the file is missing, `unlike` when it is not an answer.
+    fn answer(&self, from: &Path, unread: &'static str, unlike: &'static str) -> Result<Value, Failure>;
+    fn picture(&self, from: &Path, next: &'static str) -> Result<Image, Failure>;
+    /// The record, or an empty one at the default threshold when the canvas was never drawn.
+    fn record(&self, next: &'static str) -> Result<Record, Failure>;
+    fn keep(&self, record: &Record, next: &'static str) -> Result<(), Failure>;
+}

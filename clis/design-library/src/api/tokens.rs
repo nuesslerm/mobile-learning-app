@@ -1,42 +1,31 @@
-//! `wf design tokens`: the code's numeric tokens as Figma variables. It writes the script that fills the collections
-//! and binds one page's values to them; nothing here talks to Figma.
-use crate::infrastructure::figma::{failed, runnable, Failure};
-use crate::domain::tokens::Tokens;
-use serde_json::{json, Value};
+//! `wf design tokens`: the code's numeric tokens as variables of the canvas. It writes the program that fills the
+//! collections and binds one page's values to them.
+use super::Wiring;
+use crate::application::ports::Sources;
+use crate::application::{draw, failed, Failure};
+use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
 
-const SCRIPT: &str = include_str!("tokens.mts");
-/// The one file the app's spacing, radii and font sizes are declared in.
-const SOURCE: &str = "frontend/libraries/tamagui-design-system/src/core/theme/tokens.ts";
-pub(crate) const SPEC: Spec = Spec { values: &["tokens", "page", "out"], positional: Positional::None, ..Spec::NONE };
+pub(super) const SPEC: Spec = Spec { values: &["tokens", "page", "out"], positional: Positional::None, ..Spec::NONE };
 
-/// The tokens of `--tokens <file>`, or of the app's token source.
-pub(crate) fn source(p: &Parsed) -> Result<Tokens, Failure> {
-    let file = p.val("tokens").map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(SOURCE));
-    let next = "give --tokens the file that declares space, size and radius as `<key>: <number>` literals";
-    let text = std::fs::read_to_string(&file).map_err(|e| failed(format!("cannot read {}: {e}", file.display()), next))?;
-    Tokens::read(&text).map_err(|e| failed(format!("{}: {e}", file.display()), next))
-}
-
-pub(crate) fn tokens(p: &Parsed) -> Result<Value, Failure> {
+pub(super) fn tokens(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design tokens --out <file> [--page <name>] [--tokens <file>]";
     let Some(out) = p.val("out") else {
         return Err(failed("want --out <file>", usage));
     };
-    let page = p.val("page").unwrap_or("Library (generated)");
-    let tokens = source(p)?;
-    let groups = tokens.data();
-    let text = format!("{}\nreturn await syncTokens({});\n", runnable(SCRIPT)?, json!({ "page": page, "groups": groups }));
-    let write = Path::new(out).parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(out, &text));
-    write.map_err(|e| failed(format!("cannot write {out}: {e}"), "give --out a file that can be written"))?;
-    let collections: Vec<Value> = groups.as_array().into_iter().flatten().map(|group| json!({ "collection": group["collection"], "variables": group["tokens"].as_array().map_or(0, Vec::len) })).collect();
-    Ok(json!({ "script": out, "chars": text.chars().count(), "page": page, "tokens": tokens.count(), "collections": collections }))
+    let at = Sources { tokens: p.val("tokens").map(str::to_string), ..Sources::default() };
+    draw::tokens(&*wired.canvas(None), &*wired.showcase(at), p.val("page").unwrap_or(super::library::PAGE), Path::new(out))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn tokens(p: &Parsed) -> Result<Value, Failure> {
+        super::tokens(p, &crate::di::Wired)
+    }
     use wf_kit::args::parse_spec;
 
 

@@ -37,4 +37,4 @@ tempfile = "3"
 
 [package.metadata.arch]
 type = "rust-cli"
-dirs = ["application", "api", "di"]
+dirs = ["api", "di"]

@@ -1,14 +1,14 @@
-//! `wf design capture`: every showcase state the catalog declares, captured in one skin from the showcase in an open
-//! browser session: the layer tree and the screen shot the other design verbs read. The showcase is an address someone
-//! serves (`--url`), or the route of a web export on disk the run serves itself (`--export`).
+//! Capturing the showcase in a browser session: every state the catalog declares, in one skin, as the layer tree and the
+//! screen shot the other design verbs read. The showcase is an address someone serves, or the route of a web export on
+//! disk the run serves itself.
+use crate::application::ports::{Shown, Sources};
+use crate::application::{failed, Failure};
 use harness_browser::driver::{browser_session, BrowserDevice};
-use crate::infrastructure::figma::{failed, Failure};
 use harness_core::device::{sel::Pattern, Device, Sel};
 use harness_core::export_site;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::time::{Duration, Instant};
-use wf_kit::args::{Parsed, Positional, Spec};
 
 const CATALOG: &str = "frontend/libraries/skin/src/core/showcase/catalog.ts";
 pub(crate) const SPECIMEN: &str = "ShowcaseSpecimen";
@@ -19,7 +19,6 @@ const STILL_MS: u64 = 10_000;
 /// Two reads with this long and no change of the page between them agree: the specimen has settled.
 const QUIET_MS: u64 = 250;
 const USAGE: &str = "wf design capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark] [--device <name>]";
-pub(crate) const SPEC: Spec = Spec { values: &["url", "export", "skin", "out", "scheme", "device", "catalog", "timeout"], positional: Positional::None, ..Spec::NONE };
 
 /// `<item>.<state>` for every state the catalog's source declares, in its order.
 fn declared(catalog: &str) -> Vec<(String, String)> {
@@ -55,24 +54,15 @@ pub(crate) struct Plan {
     scheme: String,
 }
 
-pub(crate) fn plan(p: &Parsed) -> Result<Plan, Failure> {
-    let shown_ms = match p.val("timeout").map(str::parse::<u64>) {
-        Some(Ok(ms)) => ms,
-        Some(Err(_)) => return Err(failed("--timeout wants milliseconds", USAGE)),
-        None => SHOWN_MS,
-    };
-    let scheme = match p.val("scheme") {
-        Some(one @ ("light" | "dark")) => format!("&scheme={one}"),
-        Some(_) => return Err(failed("--scheme wants light or dark", USAGE)),
-        None => String::new(),
-    };
-    let catalog = p.val("catalog").map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(CATALOG));
+pub(crate) fn plan(at: &Sources) -> Result<Plan, Failure> {
+    let catalog = at.catalog.as_ref().map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join(CATALOG));
     let source = std::fs::read_to_string(&catalog).map_err(|e| failed(format!("cannot read {}: {e}", catalog.display()), "give --catalog the file that declares SHOWCASE_CATALOG"))?;
     let states = declared(&source);
     if states.is_empty() {
         return Err(failed(format!("{} declares no showcase state", catalog.display()), "declare states on a showcase item first"));
     }
-    Ok(Plan { states, shown_ms, scheme })
+    let scheme = at.scheme.as_ref().map(|one| format!("&scheme={one}")).unwrap_or_default();
+    Ok(Plan { states, shown_ms: at.shown_ms.unwrap_or(SHOWN_MS), scheme })
 }
 
 /// The export's showcase route, served on a free loopback port until the server is stopped.
@@ -111,30 +101,25 @@ fn capture_skin(device: &BrowserDevice, plan: &Plan, url: &str, skin: &str, out:
     Ok((captured, layers))
 }
 
-pub(crate) fn capture(p: &Parsed) -> Result<Value, Failure> {
-    let (Some(skin), Some(out)) = (p.val("skin"), p.val("out")) else {
-        return Err(failed("want --skin <id> and --out <dir>", USAGE));
+pub(crate) fn capture(at: &Sources, shown: &Shown, skin: &str, out: &Path) -> Result<(Vec<String>, u64), Failure> {
+    let (site, url) = match shown {
+        Shown::Url(url) => (None, url.to_string()),
+        Shown::Export(dir) => served(dir).map(|(site, url)| (Some(site), url))?,
     };
-    let (site, url) = match (p.val("url"), p.val("export")) {
-        (Some(url), None) => (None, url.to_string()),
-        (None, Some(dir)) => served(dir).map(|(site, url)| (Some(site), url))?,
-        _ => return Err(failed("want one of --export <dir> and --url <showcase url>", USAGE)),
-    };
-    let result = plan(p).and_then(|plan| {
-        let session = browser_session(p.val("device")).map_err(|(_, e)| failed(e, "wf browser start-device --device <name>, then pass --device <name>"))?;
-        capture_skin(&BrowserDevice::attach(session), &plan, &url, skin, Path::new(out))
+    let result = plan(at).and_then(|plan| {
+        let session = browser_session(at.device.as_deref()).map_err(|(_, e)| failed(e, "wf browser start-device --device <name>, then pass --device <name>"))?;
+        capture_skin(&BrowserDevice::attach(session), &plan, &url, skin, out)
     });
     if let Some(site) = site {
         site.stop();
     }
-    let (captured, layers) = result?;
-    Ok(json!({ "skin": skin, "out": out, "states": captured.len(), "captured": captured, "layers": layers }))
+    result
 }
 
 /// Each skin's states captured into `<out>/<skin>` from the export in `dir`, in a headless dark session of the page alone
 /// that this opens and closes, so a caller needs no browser of its own.
-pub(crate) fn capture_skins(p: &Parsed, dir: &str, skins: &[String], out: &Path) -> Result<(), Failure> {
-    let plan = plan(p)?;
+pub(crate) fn capture_skins(at: &Sources, dir: &str, skins: &[String], out: &Path) -> Result<(), Failure> {
+    let plan = plan(at)?;
     let (site, url) = served(dir)?;
     let session = format!("design-{}", std::process::id());
     let result = harness_browser::browser::open_plain_session(&session, "dark").map_err(|e| failed(e, "wf browser start")).and_then(|_| {

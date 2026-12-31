@@ -1,19 +1,14 @@
-//! `wf design undeclared`: the fuzzer crawls every declared showcase state from its own page, and this names each screen
-//! it reaches that no declared state of the same item starts on: a state the component has and the showcase does not show.
-use crate::infrastructure::figma::{failed, Failure};
-use crate::infrastructure::showcase::capture::{plan, served, SPECIMEN};
-use crate::domain::screen::reach::{undeclared, Crawl, Reached};
+//! Crawling the showcase: the fuzzer walks every declared state from its own page, and each walk comes back as the
+//! steps it took.
+use crate::application::{failed, Failure};
+use crate::domain::screen::reach::Crawl;
+use crate::infrastructure::showcase::capture::{served, SPECIMEN};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
-use wf_kit::args::{Parsed, Positional, Spec};
 
 const USAGE: &str = "wf design undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>]";
-pub(crate) const SPEC: Spec = Spec { values: &["export", "skin", "item", "max-actions", "out", "catalog"], positional: Positional::None, ..Spec::NONE };
-/// How many controls one state's crawl may try, unless --max-actions says otherwise.
-const MAX_ACTIONS: &str = "12";
 /// A crawl of one state's page that has not answered by now is stuck.
 const CRAWL: Duration = Duration::from_secs(180);
 const NEXT: &str = "open the state's page yourself (wf browser open-link) and look at it: wf browser hierarchy";
@@ -82,25 +77,14 @@ fn crawl_states(states: &[(String, String)], url: &str, skin: &str, out: &Path, 
     crawls
 }
 
-pub(crate) fn reach(p: &Parsed) -> Result<Value, Failure> {
-    let (Some(export), Some(skin)) = (p.val("export"), p.val("skin")) else {
-        return Err(failed("want --export <dir> and --skin <id>", USAGE));
-    };
-    let states: Vec<(String, String)> = plan(p)?.states.into_iter().filter(|(item, _)| p.val("item").is_none_or(|only| only == item)).collect();
-    if states.is_empty() {
-        return Err(failed(format!("no declared state of the item {}", p.val("item").unwrap_or_default()), "wf design coverage lists what the showcase shows"));
-    }
-    let kept = p.val("out").map(std::path::PathBuf::from);
-    let out = kept.clone().unwrap_or_else(|| std::env::temp_dir().join(format!("wf-design-undeclared-{}", std::process::id())));
-    let (site, url) = served(export)?;
-    let crawls = crawl_states(&states, &url, skin, &out, p.val("max-actions").unwrap_or(MAX_ACTIONS));
+/// The states crawled from the export in `dir`, the crawl's files kept under `keep` when given.
+pub(crate) fn crawl(dir: &str, skin: &str, states: &[(String, String)], budget: &str, keep: Option<&Path>) -> Result<Vec<(Crawl, u64)>, Failure> {
+    let out = keep.map(Path::to_path_buf).unwrap_or_else(|| std::env::temp_dir().join(format!("wf-design-undeclared-{}", std::process::id())));
+    let (site, url) = served(dir)?;
+    let crawls = crawl_states(states, &url, skin, &out, budget);
     site.stop();
-    if kept.is_none() {
+    if keep.is_none() {
         let _ = std::fs::remove_dir_all(&out);
     }
-    let (crawls, untried): (Vec<Crawl>, Vec<u64>) = crawls?.into_iter().unzip();
-    let screens: BTreeSet<&String> = crawls.iter().flat_map(|crawl| crawl.steps.iter().map(|(_, _, to)| to)).collect();
-    let (left, found): (Vec<Reached>, Vec<Reached>) = undeclared(&crawls).into_iter().partition(|one| one.away);
-    let told = |all: Vec<Reached>| -> Vec<Value> { all.into_iter().map(|one| json!({ "item": one.item, "from": one.from, "via": one.via, "screen": one.screen })).collect() };
-    Ok(json!({ "skin": skin, "states": crawls.len(), "screens": screens.len(), "undeclared": told(found), "left": told(left), "untried": untried.iter().sum::<u64>(), "out": kept }))
+    crawls
 }

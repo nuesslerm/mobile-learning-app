@@ -1,6 +1,7 @@
 //! The design library: `wf design` draws the skin showcase on a canvas (Figma today) and checks what was drawn against
 //! the app. The canvas and the showcase are ports (`application::ports`); `di` holds the command table `wf` mounts.
 mod api;
+mod application;
 mod di;
 mod domain;
 mod infrastructure;
