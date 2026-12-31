@@ -18,10 +18,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 time = { version = "0.3", features = ["formatting", "parsing"] }
+use-case = { version = "0.2", registry = "mla" }
 
 [dev-dependencies]
+use-case = { version = "0.2", registry = "mla", features = ["testing"] }
 mimic-proxy-core = { path = ".", features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+useCases = true

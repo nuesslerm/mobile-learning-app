@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Que
 use super::entities::{ci_plan, ci_plan_job, ci_plan_target};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_plan::{PlanReader, PlanWriter};
+use crate::application::ports::plan::{PlanReader, PlanWriter};
 use crate::domain::plan::{CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget};
 
 fn backend(e: DbErr) -> StoreError {

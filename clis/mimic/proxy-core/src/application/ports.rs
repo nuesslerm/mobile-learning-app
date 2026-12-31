@@ -1,7 +1,7 @@
 //! What the core needs from outside, in its own words.
-use super::device_session::RestorePoint;
 use crate::domain::ordering::Payload;
 use core::net::SocketAddr;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HttpAnswer {
@@ -19,6 +19,14 @@ pub trait Candidate {
     /// The next message of the open socket, or `None` when none comes within `wait_ms`.
     fn receive(&mut self, wait_ms: u64) -> Result<Option<Payload>, String>;
     fn close(&mut self);
+}
+
+/// What a device had before a session changed it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestorePoint<Proxy> {
+    pub proxy: Proxy,
+    pub certificate: String,
+    pub was_trusted: bool,
 }
 
 pub trait DeviceNetwork {

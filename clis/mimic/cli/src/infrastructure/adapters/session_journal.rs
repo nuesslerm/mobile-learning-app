@@ -1,4 +1,4 @@
-use mimic_proxy_core::application::{device_session::RestorePoint, ports::SessionJournal};
+use mimic_proxy_core::application::ports::{RestorePoint, SessionJournal};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};

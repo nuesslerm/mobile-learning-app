@@ -16,6 +16,7 @@ test = false
 
 [package.metadata.arch]
 type = "rust-cli"
+useCases = true
 [package.metadata.integration]
 uses = ["rca-service", "rca-exec"]
 sources = ["src/**", "tests/integration.rs"]
@@ -34,11 +35,13 @@ sha2 = "0.10"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time", "signal"] }
 tokio-tungstenite = "0.29"
 tracing = "0.1"
+use-case = { version = "0.2", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle", features = ["async-traffic"] }
 
 [dev-dependencies]
 exec-testkit = { workspace = true }
 tempfile = "3"
+use-case = { version = "0.2", registry = "mla", features = ["testing"] }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 waits = { version = "0.3.3", registry = "mla" }

@@ -1,3 +1,4 @@
+use crate::domain::history::HistoryIdentity;
 use agent_api_proto::Method;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -24,12 +25,6 @@ pub enum Claim {
     Pending,
     Completed(Value),
     Conflict,
-}
-
-pub struct HistoryIdentity {
-    pub turn: String,
-    pub user_message: String,
-    pub provider_config: Option<Value>,
 }
 
 pub struct RequestTarget {

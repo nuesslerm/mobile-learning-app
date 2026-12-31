@@ -14,8 +14,11 @@ serde = { version = "1", features = ["derive"] }
 ts-rs = "10"
 thiserror = "2"
 serde_json = "1"
+use-case = { version = "0.2", registry = "mla" }
 
 [dev-dependencies]
+tempfile = "3"
+use-case = { version = "0.2", registry = "mla", features = ["testing"] }
 tokio = { version = "1", features = ["rt", "macros"] }
 
 [features]
@@ -23,3 +26,4 @@ testing = []
 
 [package.metadata.arch]
 type = "db-package"
+useCases = true

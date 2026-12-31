@@ -3,7 +3,8 @@ use sea_orm_migration::MigratorTrait;
 
 use super::entities::{perf_frames, perf_profile, perf_regression, perf_resources, perf_run, perf_span};
 use super::migrations::Migrator;
-use crate::application::ports::{FrameQuery, JourneyKey, MetricPoint, PerfReader, PerfReport, PerfWriter, ProfilePoint, SeriesCount, StoreError};
+use crate::application::ports::{FrameQuery, JourneyKey, PerfReader, PerfStore, PerfWriter, ProfilePoint, SeriesCount, StoreError};
+use crate::domain::measured::{MetricPoint, PerfReport};
 use crate::domain::records::{PerfRun, Regression};
 
 fn backend(e: DbErr) -> StoreError {
@@ -35,8 +36,8 @@ impl SqlitePerfStore {
     }
 
     /// Closes the connections, so the file is a plain SQLite file whenever another tool (a raw SQL connection, the sealing) touches it.
-    pub async fn close(self) -> Result<(), StoreError> {
-        self.db.close().await.map_err(backend)
+    pub async fn close(&self) -> Result<(), StoreError> {
+        self.db.close_by_ref().await.map_err(backend)
     }
 
     async fn report_of(&self, run: perf_run::Model) -> Result<PerfReport, StoreError> {
@@ -106,9 +107,9 @@ impl PerfWriter for SqlitePerfStore {
 }
 
 #[async_trait::async_trait]
-impl crate::application::store::PerfStore for SqlitePerfStore {
-    async fn close(self: Box<Self>) -> Result<(), StoreError> {
-        SqlitePerfStore::close(*self).await
+impl PerfStore for SqlitePerfStore {
+    async fn close(&self) -> Result<(), StoreError> {
+        SqlitePerfStore::close(self).await
     }
 }
 
@@ -262,7 +263,7 @@ impl PerfReader for SqlitePerfStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::regression::find_regressions;
+    use crate::domain::regression::find_regressions;
     use crate::domain::records::{FrameSeries, MetricSeries};
 
     fn report(id: &str, recorded_at: i64, p95: f64) -> PerfReport {

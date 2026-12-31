@@ -8,7 +8,7 @@ use super::entities as e;
 use super::repo::SqliteCiStore;
 use super::repo_plan;
 use crate::application::ports::StoreError;
-use crate::application::ports_file::StoreFile;
+use crate::application::ports::file::StoreFile;
 
 fn backend(e: DbErr) -> StoreError {
     StoreError::Backend(e.to_string())
@@ -113,8 +113,8 @@ mod tests {
 
     use super::*;
     use crate::application::ports::{CiReport, CiWriter};
-    use crate::application::ports_plan::{PlanReader, PlanWriter};
-    use crate::application::ports_units::UnitsWriter;
+    use crate::application::ports::plan::{PlanReader, PlanWriter};
+    use crate::application::ports::units::UnitsWriter;
     use crate::domain::records::{CiRun, CiTask};
     use crate::domain::rows::WfUsage;
     use crate::infrastructure::repo_plan::tests::plan;

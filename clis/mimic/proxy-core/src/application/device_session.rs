@@ -1,48 +1,86 @@
-use super::ports::{DeviceNetwork, SessionJournal};
+use super::ports::{DeviceNetwork, RestorePoint, SessionJournal};
 use core::net::SocketAddr;
-use serde::{Deserialize, Serialize};
+use use_case::blocking::{Handler, Message};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RestorePoint<Proxy> {
-    pub proxy: Proxy,
-    pub certificate: String,
-    pub was_trusted: bool,
+/// Sends a device's traffic to the proxy and makes the device trust its certificate; what was there before is in the journal first.
+pub struct BeginDeviceSession<'a> {
+    pub proxy: SocketAddr,
+    pub certificate: &'a [u8],
+    pub fingerprint: &'a str,
 }
 
-pub fn begin<Network: DeviceNetwork>(
-    network: &mut Network,
-    journal: &mut impl SessionJournal<Network::Proxy>,
-    proxy: SocketAddr,
-    certificate: &[u8],
-    fingerprint: &str,
-) -> Result<(), String> {
-    if journal.load()?.is_some() {
-        return Err("An unfinished proxy session must be restored before starting another".into());
+impl Message for BeginDeviceSession<'_> {
+    type Output = ();
+    type Error = String;
+}
+
+/// Gives a device back what the journal holds and answers whether there was anything to give back.
+pub struct RestoreDeviceSession;
+
+impl Message for RestoreDeviceSession {
+    type Output = bool;
+    type Error = String;
+}
+
+pub struct BeginDeviceSessionHandler<'a, Network, Journal> {
+    network: &'a mut Network,
+    journal: &'a mut Journal,
+}
+
+impl<'a, Network, Journal> BeginDeviceSessionHandler<'a, Network, Journal> {
+    pub fn new(network: &'a mut Network, journal: &'a mut Journal) -> Self {
+        Self { network, journal }
     }
+}
 
-    let point = RestorePoint {
-        proxy: network.get_proxy()?,
-        certificate: fingerprint.into(),
-        was_trusted: network.is_trusted(fingerprint)?,
-    };
-    journal.save(&point)?;
-
-    let applied = (|| {
-        if !point.was_trusted {
-            network.add_trust(certificate)?;
+impl<Network: DeviceNetwork, Journal: SessionJournal<Network::Proxy>> Handler<BeginDeviceSession<'_>> for BeginDeviceSessionHandler<'_, Network, Journal> {
+    fn handle(&mut self, BeginDeviceSession { proxy, certificate, fingerprint }: BeginDeviceSession<'_>) -> Result<(), String> {
+        let (network, journal) = (&mut *self.network, &mut *self.journal);
+        if journal.load()?.is_some() {
+            return Err("An unfinished proxy session must be restored before starting another".into());
         }
-        network.set_proxy(proxy)
-    })();
-    if let Err(error) = applied {
-        return match restore(network, journal) {
-            Ok(_) => Err(error),
-            Err(restore_error) => Err(format!("{error}. Restore failed: {restore_error}")),
+
+        let point = RestorePoint {
+            proxy: network.get_proxy()?,
+            certificate: fingerprint.into(),
+            was_trusted: network.is_trusted(fingerprint)?,
         };
+        journal.save(&point)?;
+
+        let applied = (|| {
+            if !point.was_trusted {
+                network.add_trust(certificate)?;
+            }
+            network.set_proxy(proxy)
+        })();
+        if let Err(error) = applied {
+            return match restored(network, journal) {
+                Ok(_) => Err(error),
+                Err(restore_error) => Err(format!("{error}. Restore failed: {restore_error}")),
+            };
+        }
+        Ok(())
     }
-    Ok(())
 }
 
-pub fn restore<Network: DeviceNetwork>(
+pub struct RestoreDeviceSessionHandler<'a, Network, Journal> {
+    network: &'a mut Network,
+    journal: &'a mut Journal,
+}
+
+impl<'a, Network, Journal> RestoreDeviceSessionHandler<'a, Network, Journal> {
+    pub fn new(network: &'a mut Network, journal: &'a mut Journal) -> Self {
+        Self { network, journal }
+    }
+}
+
+impl<Network: DeviceNetwork, Journal: SessionJournal<Network::Proxy>> Handler<RestoreDeviceSession> for RestoreDeviceSessionHandler<'_, Network, Journal> {
+    fn handle(&mut self, _: RestoreDeviceSession) -> Result<bool, String> {
+        restored(self.network, self.journal)
+    }
+}
+
+fn restored<Network: DeviceNetwork>(
     network: &mut Network,
     journal: &mut impl SessionJournal<Network::Proxy>,
 ) -> Result<bool, String> {
@@ -68,6 +106,7 @@ pub fn restore<Network: DeviceNetwork>(
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+    use use_case::blocking::UseCase;
 
     #[derive(Default)]
     struct Device {
@@ -128,6 +167,14 @@ mod tests {
             self.0 = None;
             Ok(())
         }
+    }
+
+    fn begin(device: &mut Device, journal: &mut Journal, proxy: SocketAddr, certificate: &[u8], fingerprint: &str) -> Result<(), String> {
+        UseCase::bind(BeginDeviceSessionHandler::new(device, journal)).run(BeginDeviceSession { proxy, certificate, fingerprint })
+    }
+
+    fn restore(device: &mut Device, journal: &mut Journal) -> Result<bool, String> {
+        UseCase::bind(RestoreDeviceSessionHandler::new(device, journal)).run(RestoreDeviceSession)
     }
 
     #[test]

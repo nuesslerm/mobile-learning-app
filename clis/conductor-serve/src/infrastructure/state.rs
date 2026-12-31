@@ -1,4 +1,5 @@
-use crate::application::ports::{RequestTarget, Claim, HistoryIdentity, State, Write};
+use crate::application::ports::{RequestTarget, Claim, State, Write};
+use crate::domain::history::HistoryIdentity;
 use crate::domain::wire::{plan_state, sidecar_request};
 use agent_api_agent::requests::{ApprovalAnswerParams, Decision};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};

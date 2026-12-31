@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, DbErr, EntityTrait,
 use super::entities::{ci_concurrency, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_units::{UnitsReader, UnitsWriter};
+use crate::application::ports::units::{UnitsReader, UnitsWriter};
 use crate::domain::records::{CiConcurrency, CiTest, CiTestStep, CiTestTotal, CiUnit};
 use crate::domain::rows::{HealthReport, TestResult, WfUsage};
 

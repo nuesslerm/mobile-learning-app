@@ -295,7 +295,7 @@ impl Replayer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::record::{default_rules, record, Meta};
+    use crate::domain::record::{default_rules, record, Meta};
     use crate::domain::sanitize::{Policy, SECRET_KEYS};
     use crate::domain::traffic::Event;
     use mimic_core::cassette::{Kind, ToolInfo};

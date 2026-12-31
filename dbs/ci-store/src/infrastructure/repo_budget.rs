@@ -5,7 +5,7 @@ use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySel
 use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_plan, ci_plan_job, ci_plan_target, ci_run, ci_sample, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_budget::{CacheBudget, Retention, SAMPLE_RUNS};
+use crate::application::ports::budget::{CacheBudget, Retention, SAMPLE_RUNS};
 use crate::domain::budget::CacheVerdict;
 
 fn backend(e: DbErr) -> StoreError {
@@ -118,7 +118,7 @@ mod tests {
 
     #[tokio::test]
     async fn given_more_sampled_runs_than_the_cap_when_pruned_then_only_the_newest_runs_by_job_and_a_run_of_tasks_alone_keep_their_samples() {
-        use crate::application::ports_samples::SamplesWriter;
+        use crate::application::ports::samples::SamplesWriter;
         use crate::domain::records::CiSample;
         let store = store().await;
         let (now, runs) = (1_800_000_000_i64, SAMPLE_RUNS as i64 + 2);
@@ -143,7 +143,7 @@ mod tests {
 
     #[tokio::test]
     async fn given_more_planned_runs_than_the_cap_when_pruned_then_an_older_plan_keeps_what_ran_and_drops_what_did_not() {
-        use crate::application::ports_plan::{PlanReader, PlanWriter};
+        use crate::application::ports::plan::{PlanReader, PlanWriter};
         use crate::infrastructure::repo_plan::tests::plan;
         // Given one run more than the cap, each planned with a target that ran and one that had passed before, and a run outside the window
         let store = store().await;

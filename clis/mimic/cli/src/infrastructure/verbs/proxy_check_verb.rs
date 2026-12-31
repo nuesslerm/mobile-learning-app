@@ -5,10 +5,11 @@ use super::{allowlist, fail, labelled, load_config, set_ref, write_suite, Done, 
 use crate::infrastructure::adapters::conn;
 use crate::infrastructure::adapters::tcp_candidate::TcpCandidate;
 use mimic_core::differ::DiffOptions;
-use mimic_proxy_core::application::check::check;
-use mimic_proxy_core::application::record::policy_for;
+use mimic_proxy_core::application::check::{CheckCandidate, CheckCandidateHandler};
+use mimic_proxy_core::domain::record::policy_for;
 use mimic_proxy_core::domain::sanitize::Policy;
 use serde_json::json;
+use use_case::blocking::UseCase;
 use wf_kit::args::Parsed;
 
 const NEXT: &str = "wf mimic proxy check <set> --addr 127.0.0.1:<port>";
@@ -43,7 +44,9 @@ pub fn check_verb(p: &Parsed) -> Done {
     let policy = policy_for(&content.rules, Policy::default());
     let started = wf_kit::time::now_ms();
     let mut candidate = TcpCandidate::new(addr);
-    let checked = check(&content, &mut candidate, &policy.secret_keys, &opts, &allow, known(p)?, settle).map_err(|e| fail(e, format!("fix {}", set.dir.join("rules.json").display())))?;
+    let checked = UseCase::bind(CheckCandidateHandler::new(&mut candidate))
+        .run(CheckCandidate { set: &content, secret_keys: &policy.secret_keys, opts: &opts, allow: &allow, known: known(p)?, settle_ms: settle })
+        .map_err(|e| fail(e, format!("fix {}", set.dir.join("rules.json").display())))?;
     let verdict = &checked.verdict;
     warnings.extend(verdict.unused_allowlist.iter().map(|u| format!("allowlist entry {u} matched nothing: stale or over-broad")));
     let mut evidence = json!({"report": null, "trace": null});

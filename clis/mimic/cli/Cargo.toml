@@ -38,6 +38,7 @@ testing = ["mimic-core/testing"]
 
 [dependencies]
 toolchain = { path = "../../toolchain" }
+use-case = { version = "0.2", registry = "mla" }
 wf-kit = { path = "../../wf-kit" }
 ci-database = { path = "../../ci-database" }
 secrets = { path = "../../secrets" }

@@ -6,8 +6,8 @@ use serde_json::{Map, Value};
 
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_insight::CiInsightReader;
-use crate::application::store::CiStore;
+use crate::application::ports::insight::CiInsightReader;
+use crate::application::ports::CiStore;
 
 fn backend(e: DbErr) -> StoreError {
     StoreError::Backend(e.to_string())
@@ -58,8 +58,8 @@ const SUCCESSFUL_RUNS: &str = "SELECT p.RUN_ID AS run, p.WORKFLOW AS workflow, p
 
 #[async_trait::async_trait]
 impl CiStore for SqliteCiStore {
-    async fn close(self: Box<Self>) -> Result<(), StoreError> {
-        SqliteCiStore::close(*self).await
+    async fn close(&self) -> Result<(), StoreError> {
+        SqliteCiStore::close(self).await
     }
 }
 

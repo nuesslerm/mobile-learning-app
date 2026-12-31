@@ -1,4 +1,5 @@
-use crate::domain::records::{FrameSeries, MetricSeries, PerfRun, ProfileSample, Regression, ResourceSummary, Span};
+use crate::domain::measured::{MetricPoint, PerfReport};
+use crate::domain::records::{PerfRun, ProfileSample, Regression};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -6,16 +7,6 @@ pub enum StoreError {
     Backend(String),
     #[error("{0}")]
     NotFound(String),
-}
-
-/// Everything one journey run measured.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PerfReport {
-    pub run: PerfRun,
-    pub frames: Option<FrameSeries>,
-    pub profile: Vec<ProfileSample>,
-    pub resources: Option<ResourceSummary>,
-    pub spans: Vec<Span>,
 }
 
 /// Which frame measurements to read. An unset field matches everything; an empty `metrics` matches every metric.
@@ -27,13 +18,6 @@ pub struct FrameQuery {
     pub metrics: Vec<String>,
     /// How many runs to keep of each series (source, platform, profile, journey, version, metric); 0 keeps all.
     pub per_series: u64,
-}
-
-/// One metric of one run, as a point of its trend.
-#[derive(Clone, Debug, PartialEq)]
-pub struct MetricPoint {
-    pub run: PerfRun,
-    pub metric: MetricSeries,
 }
 
 /// A profile summary row (the `component` is empty) with the run that measured it.
@@ -88,4 +72,11 @@ pub trait PerfReader: Send + Sync {
     async fn series_counts(&self) -> Result<Vec<SeriesCount>, StoreError>;
     /// The CI run ids that already have a run on `platform`, so an importer skips them.
     async fn ci_run_ids(&self, platform: &str) -> Result<Vec<String>, StoreError>;
+}
+
+/// Every port of the store over one open database file.
+#[async_trait::async_trait]
+pub trait PerfStore: PerfWriter + PerfReader {
+    /// Closes the file, leaving it a plain SQLite file other tools may copy or seal.
+    async fn close(&self) -> Result<(), StoreError>;
 }

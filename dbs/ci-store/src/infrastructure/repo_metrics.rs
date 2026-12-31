@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, Transact
 use super::entities::ci_metric;
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_metrics::{MetricsReader, MetricsWriter};
+use crate::application::ports::metrics::{MetricsReader, MetricsWriter};
 use crate::domain::metrics::CiMetric;
 
 fn backend(e: DbErr) -> StoreError {

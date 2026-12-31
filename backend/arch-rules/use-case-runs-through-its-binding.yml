@@ -5,6 +5,11 @@ message: "A use case is run with `UseCase::run`, which opens its span; calling i
 note: "Covers the packages with `useCases = true` in their arch table (libraries/use-case/SPEC.md)."
 files:
   # BEGIN generated:rule-files
+  - "**/clis/conductor-serve/src/**/*.rs"
+  - "**/clis/mimic/proxy-core/src/**/*.rs"
+  - "**/dbs/ci-store/src/**/*.rs"
+  - "**/dbs/fuzzer-store/src/**/*.rs"
+  - "**/dbs/perf-store/src/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/**/*.rs"
   - "**/leetcode-auth-cookie-capture/service/src/**/*.rs"
   - "**/leetcode-backend/core/src/**/*.rs"

@@ -1,7 +1,7 @@
 //! The perf-store on a report printed over real runs: hosted android runs and one local React render run.
 //! `spans` and `resources` are empty in every real run, so those two records are covered by the unit tests only.
-use perf_store::application::ports::PerfReport;
-use perf_store::application::report::PerfReportDocument;
+use perf_store::domain::measured::PerfReport;
+use perf_store::domain::report::PerfReportDocument;
 use serde_json::Value;
 
 const REAL: &str = include_str!("../ts/src/testing/real/perfReportDocument.json");

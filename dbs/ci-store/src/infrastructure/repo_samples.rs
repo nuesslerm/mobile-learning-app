@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, Transact
 use super::entities::ci_sample;
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_samples::{SamplesReader, SamplesWriter};
+use crate::application::ports::samples::{SamplesReader, SamplesWriter};
 use crate::domain::records::CiSample;
 
 fn backend(e: DbErr) -> StoreError {
