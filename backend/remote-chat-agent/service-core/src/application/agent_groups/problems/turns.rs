@@ -300,9 +300,18 @@ impl Problems {
         self: &Arc<Self>,
         library: &Library,
         entry: Answer,
-        schedule: Schedule,
+        mut schedule: Schedule,
         start: Instant,
     ) {
+        schedule.share_question = self.models.share_task
+            && entry.base.as_ref().is_some_and(|id| {
+                entry.parent.is_none()
+                    || (entry.sources.last().is_some_and(|s| s.desktop.is_some())
+                        && library
+                            .answers
+                            .iter()
+                            .any(|a| a.id == *id && a.previous.is_some()))
+            });
         let prior = entry
             .parent
             .as_ref()
@@ -340,12 +349,7 @@ impl Problems {
                     ax.append_to(&mut prompt);
                 }
             }
-            if source.kind == "image"
-                && !(self.models.share_task
-                    && entry.base.is_some()
-                    && entry.previous.is_none()
-                    && prior.is_none())
-            {
+            if source.kind == "image" && !schedule.share_question {
                 source.image = self
                     .store
                     .get(&entry.problem, &source.id)

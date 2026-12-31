@@ -115,7 +115,7 @@ impl Problems {
             return;
         };
         let mut events = self.events.subscribe();
-        if self.models.share_task && entry.previous.is_none() && entry.parent.is_none() {
+        if schedule.share_question {
             let remaining = Duration::from_secs(30)
                 .saturating_sub((self.models.now)().saturating_duration_since(start));
             let inferred = self.watch(&mut events, |answers| {

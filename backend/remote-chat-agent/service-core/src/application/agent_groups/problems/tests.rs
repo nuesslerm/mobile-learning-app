@@ -1282,3 +1282,43 @@ async fn given_a_direct_question_with_a_new_constraint_when_an_older_answer_is_s
         assert!(reply["previous"].is_null());
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn given_a_second_window_when_revising_then_only_the_selected_solver_uploads_the_images() {
+    let provider = Arc::new(Script::default());
+    let mut config = models(&provider, "early", None);
+    config.share_task = true;
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        config,
+        "/work".into(),
+    )
+    .unwrap();
+    let first = desktop("first", "screenshot", true, false);
+    owner
+        .capture(serde_json::from_value(first).unwrap())
+        .unwrap();
+    settle(&owner).await;
+    let mut next = desktop("scroll", "screenshot", true, false);
+    next["parent"] = serde_json::json!("first");
+    next["mode"] = serde_json::json!("revise");
+    next["sources"][0]["desktop"]["sequence"] = serde_json::json!(4);
+    next["sources"][0]["image"] = serde_json::json!("data:image/png;base64,BAUG");
+    owner
+        .capture(serde_json::from_value(next).unwrap())
+        .unwrap();
+    settle(&owner).await;
+
+    let tasks = provider.tasks.lock().unwrap();
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(tasks.len(), 6);
+    let revised = &tasks[3..];
+    assert_eq!(revised[0].sources.len(), 2);
+    assert!(revised[0].sources.iter().all(|s| s.image.is_some()));
+    assert!(revised[1..].iter().all(
+        |task| task.sources.iter().all(|s| s.image.is_none()) && task.prompt.ends_with("early")
+    ));
+    assert_eq!(calls[4].1 - calls[3].1, Duration::from_secs(4));
+    assert_eq!(calls[4].1, calls[5].1);
+}
