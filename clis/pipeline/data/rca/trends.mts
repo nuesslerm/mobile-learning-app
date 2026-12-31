@@ -96,21 +96,32 @@ function link(r) {
 }
 function runDetails(rows) {
   const q = $('search').value.toLowerCase();
+  const filtered = rows
+    .filter((r) => !$('cause').value || failureCause(r.sample) === $('cause').value)
+    .filter((r) => [r.sample?.task, r.title, r.id, groupName(r)].join(' ').toLowerCase().includes(q));
+  $('detailCount').textContent = filtered.length + (filtered.length === 1 ? ' run' : ' runs');
   table(
     'details',
-    ['Task · source · target · device', 'Berlin', 'Input', 'Press', 'Answer', 'Settled', 'Experiment · revision', 'Result details'],
-    rows
-      .filter((r) => [r.sample?.task, r.title, r.id, groupName(r)].join(' ').toLowerCase().includes(q))
-      .map((r) => [
-        link(r),
-        when(r),
-        mode(r.sample),
-        step(r.sample),
-        score(r),
-        fmt(r.metrics.get(settle)),
-        groupName(r),
-        why(r),
-      ])
+    [
+      'Task · source · target · device',
+      'Berlin',
+      'Input',
+      'Press',
+      'Answer',
+      'Settled',
+      'Experiment · revision',
+      'Result details',
+    ],
+    filtered.map((r) => [
+      link(r),
+      when(r),
+      mode(r.sample),
+      step(r.sample),
+      score(r),
+      fmt(r.metrics.get(settle)),
+      groupName(r),
+      why(r),
+    ])
   );
 }
 const filters = ['mode', 'target', 'press', 'device', 'browser'];
@@ -145,6 +156,37 @@ function compareInputs(rows) {
     'No complete groups in this selection.'
   );
 }
+function outcomes(rows, acc) {
+  const { inputs, reasons } = outcomeCounts(rows);
+  const failed = acc.count - acc.passed;
+  $('scoreCount').textContent = acc.count + ' scored presses · ' + (rows.length - acc.count) + ' unscored';
+  $('failureCount').textContent = failed
+    ? failed + ' failures · select a cause to inspect runs'
+    : acc.count
+      ? 'All scored answers passed.'
+      : 'No scored answers in this selection.';
+  function bar(row, label, rate, count) {
+    el('span', row, label);
+    const track = el('span', row, '', 'track');
+    el('span', track).style.width = (rate ?? 0) + '%';
+    el('strong', row, pct(rate));
+    el('span', row, count, 'quantity');
+  }
+  $('inputBars').replaceChildren();
+  for (const { mode, rate, passed, count } of inputs) {
+    bar(el('div', $('inputBars'), '', 'outcome'), labels[modes.indexOf(mode)], rate, passed + '/' + count);
+  }
+  $('reasonBars').replaceChildren();
+  for (const [reason, n] of reasons) {
+    const row = el('a', $('reasonBars'), '', 'outcome');
+    const url = new URL(location.href);
+    url.searchParams.set('cause', reason);
+    url.searchParams.delete('search');
+    url.hash = 'results';
+    row.href = url.href;
+    bar(row, reason, (100 * n) / failed, n);
+  }
+}
 function render() {
   const rows = archive.filter(included);
   const group = (id) => (groups.get($(id).value) ?? []).filter(included);
@@ -164,6 +206,7 @@ function render() {
   const totals = $('totals');
   totals.replaceChildren();
   const acc = accuracy(rows);
+  outcomes(rows, acc);
   tile(totals, 'Answer accuracy', pct(acc.rate), acc.passed + ' of ' + acc.count + ' scored runs passed');
   for (const name of [settle, 'First RCA delta', 'Code visible']) {
     const n = rows.filter((r) => r.metrics.has(name)).length;
@@ -302,7 +345,8 @@ const defaults = {
   before: [...groups.keys()].find((k) => k.startsWith('B4 · Python')) ?? [...groups.keys()].at(-1),
   after: [...groups.keys()].find((k) => k.startsWith('Python · verification')) ?? [...groups.keys()][0],
 };
-const fields = [...filters, 'before', 'after', 'search'];
+for (const [reason] of outcomeCounts(archive).reasons) $('cause').add(new Option(reason, reason));
+const fields = [...filters, 'before', 'after', 'cause', 'search'];
 function restore() {
   const url = new URL(location.href);
   for (const k of fields) {
