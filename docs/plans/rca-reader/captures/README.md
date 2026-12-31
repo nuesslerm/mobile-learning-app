@@ -29,7 +29,17 @@ The installed CMLA 0.1.0 build 1 executable matches the workspace build (SHA-256
 
 On December 31 the desktop browser harness rendered **five of six** follow-up views in headless Chromium. LeetCode showed a verification page. The ordinary browser loaded the statement during setup. The recordings above show the three authored tasks. Their 1464 × 964 harness frames and gesture overlays are excluded from native evidence. No capture mode or Reader was involved. The [report](preflight/report.json) records all 11 published harness runs, including rejected views. Times measure the browser test only.
 
-Run `node --test docs/plans/rca-reader/captures/pilot.test.mts` to validate the manifest, source hashes and nine small algorithm examples. Set `B1_WINDOWS` to the input directory to also check all 24 native PNG headers and reject identical pairs.
+Run `node --test docs/plans/rca-reader/captures/pilot.test.mts` with Node 22.22 to validate the manifest, source hashes, nine small algorithm examples and the IDE checks. Set `B1_WINDOWS` to the input directory to also check all 24 native PNG headers and reject identical pairs.
+
+The [IDE controls](checks/controls.json) apply ordered edits to local copies of the original exercises. Each run appends the matching checks to the edited source in a fresh Node process. For the test-writing case the checks are an example suite. Evaluate a submitted suite separately against the original generator and each of the three mutations. Keep the entire checks directory out of capture inputs.
+
+| Exercise | Local reference | Expected failures observed |
+| --- | --- | --- |
+| [Breaker](checks/breaker.ts.txt) | Correct cooldown and probe pass | Unimplemented call and reopening one second early |
+| [Expiry](checks/expiry.ts.txt) | Expiry with eviction passes | Original comparison and boundary-only fix |
+| [Batches](checks/batches.ts.txt) | Supplied generator passes | Eager iteration, shared array, fractional size |
+
+All ten controls produced their expected outcomes. A negative case must reach the named assertion. A compilation error or timeout fails the check. These results validate the tests themselves. RCA responses are scored during replay.
 
 To reproduce an editor preflight from the repository root, use a fresh device name for each exercise. The [flow](editor.lua) checks the source pane separately from the generated JavaScript. Review the final frame as well.
 

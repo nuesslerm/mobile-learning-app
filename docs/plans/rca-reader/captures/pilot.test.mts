@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import controls from "./checks/controls.json" with { type: "json" };
 import pilot from "./pilot.json" with { type: "json" };
 
 const { cases, browsers, window } = pilot;
@@ -86,4 +88,31 @@ if (process.env.B1_WINDOWS) {
       });
     }
   }
+}
+
+for (const { id, task, base, changes, expectedFailure } of controls) {
+  const outcome = expectedFailure ? "fail at " + expectedFailure : "pass";
+  test(`Given ${task}, when running ${id}, then the answer checks ${outcome}`, () => {
+    let source = read(`problems/${task}.ts.txt`).toString();
+    const parent = controls.find((candidate) => candidate.id === base);
+    if (base) assert.equal(parent?.task, task);
+    for (const [before, after] of [...(parent?.changes ?? []), ...changes]) {
+      assert.equal(source.split(before).length, 2, "Each edit must match exactly once");
+      source = source.replace(before, after);
+    }
+    const result = spawnSync(process.execPath, [
+      "--permission", "--experimental-transform-types", "--input-type=module-typescript", "-"
+    ], {
+      input: source + "\n" + read(`checks/${task}.ts.txt`).toString(),
+      encoding: "utf8",
+      env: {},
+      timeout: 5000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, expectedFailure ? 1 : 0, result.stderr);
+    if (expectedFailure) {
+      const error = result.stderr.split("\n").find((line) => /^(?:AssertionError \[ERR_ASSERTION\]|Error): /.test(line));
+      assert.equal(error?.split(": ")[1], expectedFailure, result.stderr);
+    }
+  });
 }
