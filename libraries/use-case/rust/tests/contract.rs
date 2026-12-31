@@ -7,7 +7,7 @@ use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::Layer;
 use use_case::testing::Traced;
-use use_case::{Handler, Message, UseCase};
+use use_case::{blocking, Handler, Message, UseCase};
 
 type Fields = BTreeMap<String, String>;
 
@@ -152,4 +152,41 @@ async fn given_a_watched_thread_when_use_cases_answer_refuse_and_are_given_up_th
 
     // Then only the first is listed, with both outcomes in order
     assert_eq!(traced.answered(), BTreeMap::from([("Halve".to_string(), vec!["ok".to_string(), "error".to_string()])]));
+}
+
+struct Third(u32);
+
+impl blocking::Message for Third {
+    type Output = u32;
+    type Error = &'static str;
+}
+
+struct ThirdHandler;
+
+impl blocking::Handler<Third> for ThirdHandler {
+    fn handle(&mut self, Third(number): Third) -> Result<u32, &'static str> {
+        tracing::info_span!("db").in_scope(|| ());
+        if number % 3 == 0 {
+            Ok(number / 3)
+        } else {
+            Err("a rest")
+        }
+    }
+}
+
+#[test]
+fn given_a_blocking_use_case_when_it_answers_and_when_it_refuses_then_its_spans_are_those_of_an_async_one() {
+    // Given a handler of a synchronous program
+    let spans = Spans::default();
+    let _watching = spans.watch();
+    let mut third = blocking::UseCase::bind(ThirdHandler);
+
+    // When one run succeeds and one fails
+    let answers = (third.run(Third(9)), third.run(Third(4)));
+
+    // Then the answers are its own, and each run is a span with its outcome and its I/O below it
+    assert_eq!(answers, (Ok(3), Err("a rest")));
+    let seen = spans.seen();
+    let told: Vec<_> = seen.iter().map(|span| (field(span, "otel.name").or(field(span, "span")), field(span, "app.outcome"), field(span, "otel.status_code"), field(span, "parent"))).collect();
+    assert_eq!(told, [(Some("app.Third"), Some("ok"), None, None), (Some("db"), None, None, Some("app")), (Some("app.Third"), Some("error"), Some("ERROR"), None), (Some("db"), None, None, Some("app"))]);
 }

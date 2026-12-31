@@ -1,7 +1,9 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use tracing::{field, Instrument};
+use tracing::{field, Instrument, Span};
+
+pub mod blocking;
 
 /// A request to one use case. Its type name is the use case's name in the trace.
 pub trait Message: Send + 'static {
@@ -42,21 +44,31 @@ impl<M: Message> UseCase<M> {
 
     /// Runs the use case in its span. A caller that goes away before the answer leaves the outcome at `cancelled`.
     pub async fn run(&self, message: M) -> Result<M::Output, M::Error> {
-        let name = name::<M>();
-        let span = tracing::info_span!("app", otel.name = %format_args!("app.{name}"), app.use_case = name, app.outcome = "cancelled", otel.status_code = field::Empty);
+        let span = opened::<M>();
         let answer = self.0.answer(message).instrument(span.clone()).await;
-        if answer.is_ok() {
-            span.record("app.outcome", "ok");
-        } else {
-            span.record("app.outcome", "error");
-            span.record("otel.status_code", "ERROR");
-        }
-        answer
+        told(&span, answer)
     }
 }
 
-fn name<M>() -> &'static str {
+fn opened<M>() -> Span {
+    let name = name::<M>();
+    tracing::info_span!("app", otel.name = %format_args!("app.{name}"), app.use_case = name, app.outcome = "cancelled", otel.status_code = field::Empty)
+}
+
+fn told<T, E>(span: &Span, answer: Result<T, E>) -> Result<T, E> {
+    if answer.is_ok() {
+        span.record("app.outcome", "ok");
+    } else {
+        span.record("app.outcome", "error");
+        span.record("otel.status_code", "ERROR");
+    }
+    answer
+}
+
+/// The type without its module and without its lifetimes or type arguments.
+fn name<M: ?Sized>() -> &'static str {
     let path = std::any::type_name::<M>();
+    let path = path.split('<').next().unwrap_or(path);
     path.rsplit("::").next().unwrap_or(path)
 }
 
@@ -82,6 +94,12 @@ mod tests {
     #[test]
     fn given_a_message_when_its_use_case_is_named_then_the_name_is_the_type_without_its_module() {
         assert_eq!(name::<Echo>(), "Echo");
+    }
+
+    #[test]
+    fn given_a_message_that_borrows_or_is_generic_when_its_use_case_is_named_then_the_name_has_no_arguments() {
+        struct Ask<'a, T>(#[allow(dead_code)] &'a T);
+        assert_eq!(name::<Ask<'_, std::path::PathBuf>>(), "Ask");
     }
 
     #[tokio::test]

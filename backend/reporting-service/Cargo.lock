@@ -1691,9 +1691,9 @@ dependencies = [
 
 [[package]]
 name = "service-kit"
-version = "0.1.6"
+version = "0.1.8"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "af89397fb6196d8437fff0b3a8bbb600f383635e305cadcd1a48d0d57ff38798"
+checksum = "c629e7d1368ec4ca85a9ccd7aa0761d3b5b1fee34d06a7862e76cd13bbf0f063"
 dependencies = [
  "axum",
  "governor",
@@ -1707,6 +1707,7 @@ dependencies = [
  "tower_governor",
  "tracing",
  "uuid",
+ "waits",
 ]
 
 [[package]]
