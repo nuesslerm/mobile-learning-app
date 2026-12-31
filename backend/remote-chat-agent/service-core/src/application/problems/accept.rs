@@ -12,7 +12,16 @@ impl Problems {
         self.capture_at(capture, (self.models.now)())
     }
 
-    pub(super) fn capture_at(self: &Arc<Self>, mut capture: Capture, start: Instant) -> Result<Value, String> {
+    pub(super) fn capture_at(self: &Arc<Self>, capture: Capture, start: Instant) -> Result<Value, String> {
+        self.accept_capture(capture, start, None)
+    }
+
+    pub(super) fn accept_capture(
+        self: &Arc<Self>,
+        mut capture: Capture,
+        start: Instant,
+        mut draft: Option<super::schedule::RevisionDraft>,
+    ) -> Result<Value, String> {
         capture.validate()?;
         let mut library = self.lock();
         if let Some(answer) = library.accepted(&capture.id) {
@@ -167,7 +176,7 @@ impl Problems {
         let schedule = Schedule::new(capture.pseudo, capture.steer, capture.trial);
         for item in work {
             self.notify(&mut library, "problem.answer", json!({"answer":item}));
-            self.schedule(&library, item, schedule.clone(), start);
+            self.schedule(&library, item, schedule.clone(), start, draft.take());
         }
         Ok(receipt(&entry))
     }

@@ -119,6 +119,7 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
                 sources: inputs,
                 steering: None,
             };
+            let draft = owner.draft_revision(&prior, &capture, start);
             let mut result = String::new();
             owner.models
                 .race(task, start, |text| {
@@ -127,7 +128,10 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
                 })
                 .await?;
             match heading(&result, "Answer").as_deref() {
-                Some("EVIDENCE") => capture.mode = Mode::Revise,
+                Some("EVIDENCE") => {
+                    capture.mode = Mode::Revise;
+                    return owner.accept_capture(capture, start, draft);
+                }
                 Some("REPEAT") if previous.is_some() && needs_retry(&prior) => {
                     capture.mode = Mode::Revise;
                 }

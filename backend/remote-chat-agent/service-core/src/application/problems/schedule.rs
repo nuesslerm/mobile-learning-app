@@ -1,15 +1,15 @@
 //! Starts the writing of an answer: the prompt its captures make, and the use case that writes it, on a task of its own.
 use crate::application::ports::generation::measurement::Attempt;
 use crate::application::ports::generation::Task;
-use crate::domain::library::{needs_retry, Library};
-use crate::domain::problem::{instructions, parts, Answer, Trial};
+use crate::domain::library::{needs_retry, presses, Library};
+use crate::domain::problem::{instructions, parts, Answer, Capture, Source, Trial};
 use std::future::Future;
 use std::sync::Arc;
 use super::generate_answer::{GenerateAnswer, GenerateAnswerHandler};
 use super::interpret_screenshot::{InterpretScreenshot, InterpretScreenshotHandler};
 use super::optimize_answer::{OptimizeAnswer, OptimizeAnswerHandler};
 use super::Problems;
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 use tokio::time::Instant;
 use use_case::UseCase;
 
@@ -70,6 +70,7 @@ impl Problems {
         entry: Answer,
         mut schedule: Schedule,
         start: Instant,
+        draft: Option<RevisionDraft>,
     ) {
         schedule.share_question = self.models.share_task
             && entry.base.as_ref().is_some_and(|id| {
@@ -84,6 +85,49 @@ impl Problems {
             .parent
             .as_ref()
             .and_then(|id| library.answers.iter().find(|a| a.id == *id));
+        let draft = draft.filter(|d| entry.previous.as_ref() == Some(&d.parent));
+        let (prompt, question, sources) = self.material(&entry, prior, &schedule);
+        let steering = schedule.steer.then(|| {
+            let previous = entry.previous.as_deref().filter(|id| {
+                library
+                    .answers
+                    .iter()
+                    .any(|a| a.id == *id && a.status == "working" && a.thread == entry.thread)
+            });
+            self.steering.bind(
+                &entry.id,
+                previous,
+                format!(
+                    "msg_{:016x}{}",
+                    library.seq,
+                    self.engine.new_id().replace('-', "")
+                ),
+            )
+        });
+        let owner = self.clone();
+        tokio::spawn(async move {
+            let mut task = Task {
+                attempt: Attempt::new(&entry, false, start, owner.models.now),
+                prompt,
+                question,
+                sources,
+                steering,
+            };
+            if entry.base.is_some() {
+                let _ = UseCase::bind(OptimizeAnswerHandler::new(owner)).run(OptimizeAnswer { entry, task, schedule, start }).await;
+            } else {
+                schedule.prepare(&owner, &entry, &mut task, start);
+                let _ = UseCase::bind(GenerateAnswerHandler::new(owner)).run(GenerateAnswer { entry, task, schedule, draft, start }).await;
+            }
+        });
+    }
+
+    fn material(
+        &self,
+        entry: &Answer,
+        prior: Option<&Answer>,
+        schedule: &Schedule,
+    ) -> (String, Option<String>, Vec<Source>) {
         let desktop = entry.sources.iter().any(|s| s.desktop.is_some());
         let revision = desktop && entry.previous.is_some();
         let design_revision = revision && prior.is_some_and(|a| parts::design(&a.text));
@@ -132,7 +176,7 @@ impl Problems {
                     ax.append_to(&mut prompt);
                 }
             }
-            if source.kind == "image" && !schedule.share_question {
+            if source.kind == "image" && source.image.is_none() && !schedule.share_question {
                 source.image = self
                     .store
                     .get(&entry.problem, &source.id)
@@ -143,38 +187,93 @@ impl Problems {
             prompt.push_str("\nThe previous turns above are context. The reader already displays the latest question. Start with ## Answer and directly address only this new question, without repeating the old one:\n");
             prompt.push_str(request);
         }
-        let steering = schedule.steer.then(|| {
-            let previous = entry.previous.as_deref().filter(|id| {
-                library
-                    .answers
-                    .iter()
-                    .any(|a| a.id == *id && a.status == "working" && a.thread == entry.thread)
-            });
-            self.steering.bind(
-                &entry.id,
-                previous,
-                format!(
-                    "msg_{:016x}{}",
-                    library.seq,
-                    self.engine.new_id().replace('-', "")
-                ),
-            )
-        });
+        (prompt, question, sources)
+    }
+
+    pub(super) fn draft_revision(
+        self: &Arc<Self>,
+        prior: &Answer,
+        capture: &Capture,
+        start: Instant,
+    ) -> Option<RevisionDraft> {
+        let [source] = capture.sources.as_slice() else {
+            return None;
+        };
+        if source.desktop.is_none()
+            || source.image.is_none()
+            || prior.status != "complete"
+            || capture.steer
+            || capture.trial != Trial::Combined
+            || prior.sources.iter().any(|s| s.id == source.id)
+        {
+            return None;
+        }
+        let mut sources = prior.sources.clone();
+        presses::insert(&mut sources, source.clone());
+        let entry = Answer {
+            id: capture.id.clone(),
+            problem: prior.problem.clone(),
+            parent: Some(prior.id.clone()),
+            previous: Some(prior.id.clone()),
+            level: prior.level,
+            generation: 1,
+            sources,
+            ..Default::default()
+        };
+        let schedule = Schedule::new(capture.pseudo, false, capture.trial);
+        let (prompt, question, sources) = self.material(&entry, Some(prior), &schedule);
+        let mut task = Task {
+            attempt: Attempt::new(&entry, false, start, self.models.now),
+            prompt,
+            question,
+            sources,
+            steering: None,
+        };
+        schedule.prepare(self, &entry, &mut task, start);
+        let (confirm, ready) = oneshot::channel();
+        let (tx, updates) = watch::channel(String::new());
         let owner = self.clone();
-        tokio::spawn(async move {
-            let mut task = Task {
-                attempt: Attempt::new(&entry, false, start, owner.models.now),
-                prompt,
-                question,
-                sources,
-                steering,
-            };
-            if entry.base.is_some() {
-                let _ = UseCase::bind(OptimizeAnswerHandler::new(owner)).run(OptimizeAnswer { entry, task, schedule, start }).await;
-            } else {
-                schedule.prepare(&owner, &entry, &mut task, start);
-                let _ = UseCase::bind(GenerateAnswerHandler::new(owner)).run(GenerateAnswer { entry, task, schedule, start }).await;
-            }
+        let mut worker = tokio::task::JoinSet::new();
+        worker.spawn(async move {
+            owner
+                .models
+                .race_when_ready(task, start, Some(ready), |text| {
+                    tx.send_replace(text.to_owned());
+                    Ok(())
+                })
+                .await
         });
+        Some(RevisionDraft {
+            parent: prior.id.clone(),
+            confirm,
+            updates,
+            worker,
+        })
+    }
+}
+
+// Until classification confirms the parent, retain only the latest cumulative frame.
+// Dropping the draft cancels its workers without writing to Reader or chat.
+pub(super) struct RevisionDraft {
+    parent: String,
+    confirm: oneshot::Sender<()>,
+    updates: watch::Receiver<String>,
+    worker: tokio::task::JoinSet<Result<(), String>>,
+}
+
+impl RevisionDraft {
+    pub(super) async fn publish(
+        mut self,
+        mut emit: impl FnMut(&str) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let _ = self.confirm.send(());
+        while self.updates.changed().await.is_ok() {
+            emit(&self.updates.borrow_and_update())?;
+        }
+        self.worker
+            .join_next()
+            .await
+            .ok_or("missing revision worker")?
+            .map_err(|e| e.to_string())?
     }
 }

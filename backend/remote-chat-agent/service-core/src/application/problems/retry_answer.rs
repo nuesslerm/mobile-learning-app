@@ -39,7 +39,7 @@ impl Handler<RetryAnswer> for RetryAnswerHandler<'_> {
         let entry = answer.clone();
         self.problems.save(&library)?;
         self.problems.notify(&mut library, "problem.answer", json!({"answer": entry}));
-        self.problems.schedule(&library, entry, Default::default(), (self.problems.models.now)());
+        self.problems.schedule(&library, entry, Default::default(), (self.problems.models.now)(), None);
         Ok(())
     }
 }
