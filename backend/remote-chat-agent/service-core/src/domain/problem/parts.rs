@@ -175,6 +175,85 @@ fn empty_example_field(example: &str) -> bool {
     false
 }
 
+pub fn design(text: &str) -> bool {
+    body(text, "Cost").is_some_and(|cost| cost.trim_start().starts_with("Design trade-off:"))
+}
+
+fn relationships(text: &str) -> Vec<String> {
+    let Some(module) = python(text).and_then(|code| ruff_python_parser::parse_module(code).ok())
+    else {
+        return Vec::new();
+    };
+    let classes: Vec<_> = module
+        .syntax()
+        .body
+        .iter()
+        .filter_map(|s| s.as_class_def_stmt())
+        .collect();
+    let mut links = Vec::new();
+    for owner in &classes {
+        for field in owner.body.iter().filter_map(|s| s.as_ann_assign_stmt()) {
+            let ty = &field.annotation;
+            let target = ty
+                .as_subscript_expr()
+                .map_or(ty.as_ref(), |list| list.slice.as_ref());
+            let Some(name) = target.as_name_expr().map(|n| n.id.as_str()) else {
+                continue;
+            };
+            if name != owner.name.as_str() && classes.iter().any(|c| c.name.as_str() == name) {
+                let edge = format!("{} --> {name}", owner.name);
+                if !links.contains(&edge) {
+                    links.push(edge);
+                }
+            }
+        }
+    }
+    links
+}
+
+pub fn design_example(text: &str) -> Option<String> {
+    let links = relationships(text);
+    (!links.is_empty()).then(|| {
+        format!(
+            "## Example\n~~~mermaid\nflowchart LR\n{}\n~~~",
+            links.join("\n")
+        )
+    })
+}
+
+fn design_problems(text: &str, invalid: &mut Vec<&'static str>) {
+    let answer = body(text, "Answer").unwrap_or_default().trim();
+    if !(2..=3).contains(&answer.lines().count())
+        || !answer.lines().all(|l| l.trim().starts_with("- "))
+    {
+        invalid.push("Answer");
+    }
+    let fields = relationships(text);
+    if fields.is_empty() {
+        invalid.push("Code");
+        return;
+    }
+    let diagram = body(text, "Example")
+        .and_then(|e| fence(e, "mermaid"))
+        .unwrap_or_default();
+    let mut links = diagram
+        .split(['\n', ';'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .skip(1)
+        .peekable();
+    if links.peek().is_none()
+        || !links.all(|link| {
+            let Some((a, b)) = link.split_once("-->") else {
+                return false;
+            };
+            fields.contains(&format!("{} --> {}", a.trim(), b.trim()))
+        })
+    {
+        invalid.push("Example");
+    }
+}
+
 pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
     let mut invalid = Vec::new();
     for name in SECTIONS {
@@ -224,6 +303,11 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
             invalid.push("Walkthrough");
         }
     }
+    if design(text) {
+        design_problems(text, &mut invalid);
+        invalid.sort_unstable();
+        invalid.dedup();
+    }
     invalid
 }
 
@@ -246,6 +330,36 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_design_notes_when_reviewed_then_models_diagram_and_bullets_agree() {
+        let design = "## Question\nSchedule shifts\n## Answer\n- A roster assigns shifts\n- Each shift has one owner\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Example\n~~~mermaid\nflowchart LR\nRoster --> Shift\n~~~\n## Takeaway\nKeep ownership explicit\n## Walkthrough\nAssign one owner\n## Cost\nDesign trade-off: simple scheduling, no swaps.";
+        assert!(problems(design, true).is_empty());
+        for broken in [
+            "Shift --> Roster",
+            "Roster --> Employee",
+            "Roster --> Roster",
+            "Roster --> Shift[Employee]",
+            "Roster owns shifts",
+        ] {
+            assert_eq!(
+                problems(&design.replace("Roster --> Shift", broken), true),
+                ["Example"]
+            );
+        }
+        let backwards = design.replace("Roster --> Shift", "Shift --> Roster");
+        let patch = super::design_example(&backwards).unwrap();
+        assert!(problems(&replace(&backwards, &patch, &["Example"]), true).is_empty());
+        let algorithm = replace(design, "## Code\n~~~python\nprint(0)\n~~~", &["Code"]);
+        assert!(problems(&algorithm, true).contains(&"Code"));
+        assert_eq!(
+            problems(
+                &replace(design, "## Answer\nAssign shifts", &["Answer"]),
+                true
+            ),
+            ["Answer"]
+        );
+    }
 
     #[test]
     fn given_a_wrong_worked_total_when_the_program_is_valid_then_repair_only_the_example() {
@@ -288,8 +402,8 @@ mod tests {
     }
 
     #[test]
-    fn given_a_shorter_replacement_when_step_or_line_references_are_stale_then_recheck_the_walkthrough()
-     {
+    fn given_a_shorter_replacement_when_step_or_line_references_are_stale_then_recheck_the_walkthrough(
+    ) {
         let previous = "## Question\nSum\n## Answer\nAdd\n## Code\n~~~python\na=1\n# Add\na+=1\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nstep-2 Add\nLine 3 increases a\n## Cost\nO(1)";
         assert!(problems(previous, true).is_empty());
         assert_eq!(
