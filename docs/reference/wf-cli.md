@@ -1041,6 +1041,9 @@ Commands:
   script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets, their
                          paints bound to Light and Dark colours when both appearances were captured
+  structure --layers <dir> --out <file> [--check]
+                         writes the script that lays the library file out as pages of strict grids, a named section
+                         a component, and reads it back
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
@@ -1058,6 +1061,9 @@ Commands:
   tokens --out <file> [--page <name>]
                          writes the script that makes the app's spacing, radii and font sizes Figma variables and
                          binds a page's equal values to them
+  pack <script>... --out <dir>
+                         packs written scripts into one file to upload and a short script a script that runs it
+                         from the canvas, so an agent uploads a file where it would write every script out
 ```
 
 </details>
@@ -1093,9 +1099,13 @@ The first state that never shows, or never settles within 10 seconds, ends the r
   --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
              <item>.<state>.png, the screen shot of the same page; for a state taller than the screen the screen is
              grown to the state's last row for the shot, since an app page cuts off what its screen does not show
-  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>). Without it a state
-             shows in the appearance the app prefers, which is dark; the browser's own colour scheme does not decide it.
-  --device   the browser session (default: the only open one)
+  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>, and the run's own
+             session shows it). Without it a state shows in the appearance the app prefers, which is dark.
+  --device   a browser session someone else opened, used as it is. Without it the run opens a headless session of the
+             page alone, in the asked appearance, and closes it: the safe way. A session of your own must show the
+             page alone (wf browser start-device --plain), or the run ends at the first state: in a phone frame the
+             screen shot is of the frame. Open it in the asked appearance too (--color-scheme), since a browser
+             follows its own colour scheme wherever a page asks the system for it.
   --catalog  the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in the
              repository); an item's states are read from its `states: [...]`
   --timeout  how long a state may take to show its specimen, in ms (default 20000)
@@ -1252,6 +1262,45 @@ boxes holds {component, figma, app, off} for each instance: the box of its compo
 component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`
 is the largest `off`. `unmatched` counts, by component, what the real screen has beyond the frame (rows further down a
 list). pass: no defect row, one skin in the frame, and worst within `limits.box` points.
+```
+
+</details>
+
+### `wf design pack`
+
+Packs scripts already written into one file an agent uploads, with a short script per script that runs it from the canvas: the agent writes about 1,500 characters a script into a call where it would otherwise write the script itself, up to 45,000.
+
+Usage: `wf design pack <script>... --out <dir>`
+
+Examples:
+
+```sh
+wf design pack .context/tmp/figma/scripts/tamagui-01.js .context/tmp/figma/scripts/tamagui-02.js .context/tmp/figma/structure.js --out .context/tmp/figma/packed
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design pack <script>... --out <dir>
+
+Packs scripts already written (wf design script, structure, sheet, tokens) into one file that is uploaded, so an agent
+uploads a file where it would otherwise have to write every script out in a call of its own. Figma imports the upload
+as text layers on a page of its own, `.transport`, and a short script a script runs each from there.
+
+  <script>  the scripts, in the order they are to run
+  --out     the directory the package and its scripts go to
+
+In the directory:
+
+  open.js        makes the page `.transport`, or empties it, and answers {page}: its id
+  package.svg    the upload: ask the connector's upload_assets for one address with that page as currentPageId, and POST
+                 the file there as image/svg+xml
+  NN-<name>.js   runs the script of that name from the page and answers what the script answers; it fails when the
+                 page holds no such script, or another one than was packed
+  close.js       removes the page
+
+Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
+each with the script it runs.
 ```
 
 </details>
@@ -1471,6 +1520,54 @@ Result with --export: {behind, skins: [{skin, states, stale, new, gone}], source
 counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
 fingerprints, written}. stale, new and gone list <item>.<state>. `sources` is {changed, hash, recorded, files}, there
 when the record names roots, and all that --sources returns besides fingerprints and written.
+```
+
+</details>
+
+### `wf design structure`
+
+Writes the script that lays the library file out and reads it back: a named section per component holding a strict grid, its showcase states the rows, the page deciding the columns (skins on the sets page and the two Compare pages, Dark beside Light on a skin's page).
+
+Usage: `wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]`
+
+Examples:
+
+```sh
+wf design structure --layers .context/tmp/layers/tamagui-dark --out .context/tmp/figma/structure.js
+wf design structure --layers .context/tmp/layers/tamagui-dark --out .context/tmp/figma/check.js --check
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]
+
+Writes the script that lays the library file out and reads it back. Every component becomes a named section holding a
+strict grid: its showcase states are the rows, and the page decides the columns.
+
+  the sets page       the component set itself, a column a skin (App, Orca, RN, shadcn), each column on its skin's
+                      backdrop; the variants keep their names, `Skin=<id>, State=<state>`
+  a page a skin       instances of that skin's variants, Dark beside Light
+  Compare · Dark,     instances of every skin's variants in that appearance, a column a skin
+  Compare · Light
+
+A section's heading links to the same component on every other page. An instance stands in a frame set to its skin's
+mode of the collection `Skin` and its appearance's mode of `Scheme`, so the page needs the sets drawn from both
+appearances first (wf design script --light). Run it after every `wf design script` run: a redrawn set is laid out as a
+strip again, and a new one stands outside a section.
+
+  --layers  one skin's captured states (wf design capture): they name the components and their states, in order
+  --out     where the script goes
+  --skins   the skins, in the order of their columns (default: tamagui,orca,rn,shadcn)
+  --page    the page that holds the component sets (default: Components)
+  --check   the script lays nothing out and only reads the file back
+
+Result: {script, chars, pages, components, cells, check}: the pages in their order, and how many components and grid
+cells the plan holds. The script answers {drawn, pages: [{name, sections, cells}], findings: [{page, section, what}]}:
+what it found on each page, and everything that is not as planned, such as a missing page, section, cell, label or
+link, a cell that shows another variant or stands in another mode, a column or row that is not one line or runs into
+the next, a set outside a section, and a section that is no component of the plan. It reports and never fails on a
+finding.
 ```
 
 </details>

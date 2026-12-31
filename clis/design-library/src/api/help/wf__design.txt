@@ -8,6 +8,9 @@ Commands:
   script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets, their
                          paints bound to Light and Dark colours when both appearances were captured
+  structure --layers <dir> --out <file> [--check]
+                         writes the script that lays the library file out as pages of strict grids, a named section
+                         a component, and reads it back
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
   coverage               which members of the skin contract no showcase item shows
@@ -25,3 +28,6 @@ Commands:
   tokens --out <file> [--page <name>]
                          writes the script that makes the app's spacing, radii and font sizes Figma variables and
                          binds a page's equal values to them
+  pack <script>... --out <dir>
+                         packs written scripts into one file to upload and a short script a script that runs it
+                         from the canvas, so an agent uploads a file where it would write every script out

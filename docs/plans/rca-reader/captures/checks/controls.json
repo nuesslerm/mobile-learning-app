@@ -1,0 +1,102 @@
+[
+  {
+    "id": "unimplemented",
+    "task": "breaker",
+    "changes": [],
+    "expectedFailure": "timeout streak"
+  },
+  {
+    "id": "breaker-reference",
+    "task": "breaker",
+    "changes": [
+      [
+        "constructor(private now: Clock) {}",
+        "constructor(private now: Clock) {}\n  private streak = 0;\n  private until = -Infinity;"
+      ],
+      [
+        "throw new Error(\"not implemented\");",
+        "if (this.now() < this.until) throw new Unavailable();\n    try {\n      const result = quote();\n      this.streak = 0;\n      this.until = -Infinity;\n      return result;\n    } catch (error) {\n      if (error instanceof ProviderTimeout && ++this.streak >= 3) this.until = this.now() + 30;\n      throw error;\n    }"
+      ]
+    ],
+    "expectedFailure": null
+  },
+  {
+    "id": "early-retry",
+    "task": "breaker",
+    "changes": [
+      [
+        "this.now() + 30",
+        "this.now() + 29"
+      ]
+    ],
+    "expectedFailure": "probe deadline",
+    "base": "breaker-reference"
+  },
+  {
+    "id": "expired-key",
+    "task": "expiry",
+    "changes": [],
+    "expectedFailure": "boundary value"
+  },
+  {
+    "id": "boundary-only",
+    "task": "expiry",
+    "changes": [
+      [
+        "this.now() >",
+        "this.now() >="
+      ]
+    ],
+    "expectedFailure": "eviction count"
+  },
+  {
+    "id": "expiry-reference",
+    "task": "expiry",
+    "changes": [
+      [
+        "if (this.now() > row.deadline) return undefined;",
+        "if (this.now() >= row.deadline) { this.entries.delete(key); return undefined; }"
+      ]
+    ],
+    "expectedFailure": null
+  },
+  {
+    "id": "correct-generator",
+    "task": "batches",
+    "changes": [],
+    "expectedFailure": null
+  },
+  {
+    "id": "eager-input",
+    "task": "batches",
+    "changes": [
+      [
+        "for (const value of items)",
+        "for (const value of Array.from(items))"
+      ]
+    ],
+    "expectedFailure": "read past first group"
+  },
+  {
+    "id": "reused-array",
+    "task": "batches",
+    "changes": [
+      [
+        "group = [];",
+        "group.length = 0;"
+      ]
+    ],
+    "expectedFailure": "shared output array"
+  },
+  {
+    "id": "fractional-size",
+    "task": "batches",
+    "changes": [
+      [
+        "!Number.isInteger(size) || size < 1",
+        "size < 1"
+      ]
+    ],
+    "expectedFailure": "accepted size 1.5"
+  }
+]

@@ -2,5 +2,5 @@
 mod canvas;
 mod showcase;
 
-pub use canvas::{Canvas, Plan, Record};
+pub use canvas::{Canvas, Package, Plan, Record};
 pub use showcase::{Showcase, Shown, Sources};

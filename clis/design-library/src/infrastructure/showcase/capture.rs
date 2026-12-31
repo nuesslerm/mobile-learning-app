@@ -3,7 +3,7 @@
 //! disk the run serves itself.
 use crate::application::ports::{Shown, Sources};
 use crate::application::{failed, Failure};
-use harness_browser::driver::{browser_session, BrowserDevice};
+use harness_browser::driver::BrowserDevice;
 use harness_core::device::{sel::Pattern, Device, Sel};
 use harness_core::export_site;
 use serde_json::{json, Value};
@@ -75,8 +75,20 @@ pub(crate) fn served(dir: &str) -> Result<(export_site::ExportServer, String), F
     Ok((site, url))
 }
 
+/// `work` on a headless session of the page alone that shows `scheme`, opened for it and closed after.
+fn in_own_session<T>(scheme: &str, work: impl FnOnce(&BrowserDevice) -> Result<T, Failure>) -> Result<T, Failure> {
+    let session = format!("design-{}", std::process::id());
+    harness_browser::browser::open_plain_session(&session, scheme).map_err(|e| failed(e, "wf browser start"))?;
+    let done = work(&BrowserDevice::attach(session.clone()));
+    let _ = harness_browser::browser::close_session(&session);
+    done
+}
+
 /// Every planned state of the showcase at `url` in one skin, written to `out`: the names captured and their layers added up.
 fn capture_skin(device: &BrowserDevice, plan: &Plan, url: &str, skin: &str, out: &Path) -> Result<(Vec<String>, u64), Failure> {
+    if device.framed().map_err(|e| failed(e, "wf browser start-device --plain --device <name>, or give no --device"))? {
+        return Err(failed("the session shows the page inside a phone frame, so a screen shot of it is not the page", "give no --device, or open the session with wf browser start-device --plain"));
+    }
     let specimen = Sel { id: Some(Pattern::parse(&format!("^{SPECIMEN}$")).map_err(|e| failed(e, USAGE))?), ..Sel::default() };
     std::fs::create_dir_all(out).map_err(|e| failed(format!("cannot create {}: {e}", out.display()), "give --out a directory that can be written"))?;
     let (mut captured, mut layers) = (Vec::new(), 0);
@@ -106,9 +118,10 @@ pub(crate) fn capture(at: &Sources, shown: &Shown, skin: &str, out: &Path) -> Re
         Shown::Url(url) => (None, url.to_string()),
         Shown::Export(dir) => served(dir).map(|(site, url)| (Some(site), url))?,
     };
-    let result = plan(at).and_then(|plan| {
-        let session = browser_session(at.device.as_deref()).map_err(|(_, e)| failed(e, "wf browser start-device --device <name>, then pass --device <name>"))?;
-        capture_skin(&BrowserDevice::attach(session), &plan, &url, skin, out)
+    let result = plan(at).and_then(|plan| match &at.device {
+        Some(named) => capture_skin(&BrowserDevice::attach(named.clone()), &plan, &url, skin, out),
+        // A browser follows its own colour scheme where a page asks the system, so the session shows the asked one too.
+        None => in_own_session(at.scheme.as_deref().unwrap_or("dark"), |device| capture_skin(device, &plan, &url, skin, out)),
     });
     if let Some(site) = site {
         site.stop();
@@ -116,20 +129,16 @@ pub(crate) fn capture(at: &Sources, shown: &Shown, skin: &str, out: &Path) -> Re
     result
 }
 
-/// Each skin's states captured into `<out>/<skin>` from the export in `dir`, in a headless dark session of the page alone
-/// that this opens and closes, so a caller needs no browser of its own.
+/// Each skin's states captured into `<out>/<skin>` from the export in `dir`, in a session this opens and closes, so a
+/// caller needs no browser of its own.
 pub(crate) fn capture_skins(at: &Sources, dir: &str, skins: &[String], out: &Path) -> Result<(), Failure> {
     let plan = plan(at)?;
     let (site, url) = served(dir)?;
-    let session = format!("design-{}", std::process::id());
-    let result = harness_browser::browser::open_plain_session(&session, "dark").map_err(|e| failed(e, "wf browser start")).and_then(|_| {
-        let device = BrowserDevice::attach(session.clone());
-        let captured = skins.iter().try_for_each(|skin| match capture_skin(&device, &plan, &url, skin, &out.join(skin)) {
+    let result = in_own_session(at.scheme.as_deref().unwrap_or("dark"), |device| {
+        skins.iter().try_for_each(|skin| match capture_skin(device, &plan, &url, skin, &out.join(skin)) {
             Ok(_) => Ok(()),
             Err(failure) => Err(Failure { error: format!("{skin}: {}", failure.error), ..failure }),
-        });
-        let _ = harness_browser::browser::close_session(&session);
-        captured
+        })
     });
     site.stop();
     result

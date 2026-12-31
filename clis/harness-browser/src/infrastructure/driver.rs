@@ -225,6 +225,13 @@ impl BrowserDevice {
         BrowserDevice { client: DaemonClient::new(session, false), owned: false, opened: Cell::new(true), video: RefCell::default(), points: RefCell::default(), stubs: RefCell::default(), screen: RefCell::default() }
     }
 
+    /// Whether the session shows the page inside a phone frame, so that a screen shot is of the frame too.
+    pub fn framed(&self) -> Result<bool, String> {
+        let list = self.client.call("list", json!({}))?;
+        let mine = list.as_array().into_iter().flatten().find(|s| s["name"].as_str() == Some(self.client.session.as_str()));
+        mine.map(|s| s["renderMode"] == "device-frame").ok_or_else(|| format!("no browser session '{}' is open", self.client.session))
+    }
+
     /// The screen as a PNG at `path`; with `height`, a screen grown to that many CSS pixels for the shot.
     pub fn picture(&self, path: &str, height: Option<f64>) -> Result<(u32, u32), String> {
         let r = self.client.call("screenshot", height.map_or(json!({}), |height| json!({ "height": height })))?;

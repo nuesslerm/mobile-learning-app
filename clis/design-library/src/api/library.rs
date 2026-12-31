@@ -12,6 +12,12 @@ pub(crate) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page"
 pub(super) const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase"], positional: Positional::None, ..Spec::NONE };
 pub(super) const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
+pub(super) const STRUCTURE_SPEC: Spec = Spec { values: &["layers", "skins", "page", "out"], flags: &["check"], positional: Positional::None, ..Spec::NONE };
+
+/// The page of the library file that holds the component sets, and the skins in the order of their columns.
+const SETS_PAGE: &str = "Components";
+const SKINS: &str = "tamagui,orca,rn,shadcn";
+
 /// The page the library is drawn on when `--page` names none.
 pub(super) const PAGE: &str = "Library (generated)";
 
@@ -38,6 +44,18 @@ pub(crate) fn script(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         usage,
     };
     draw::library(&*wired.canvas(p.val("fingerprints")), &*wired.showcase(Sources::default()), &ask)
+}
+
+pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
+    let usage = "wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]";
+    let (Some(layers), Some(out)) = (p.val("layers"), p.val("out")) else {
+        return Err(failed("want --layers <dir> and --out <file>", usage));
+    };
+    let skins: Vec<&str> = p.val("skins").unwrap_or(SKINS).split(',').map(str::trim).filter(|skin| !skin.is_empty()).collect();
+    if skins.is_empty() {
+        return Err(failed("--skins names no skin", usage));
+    }
+    draw::structure(&*wired.canvas(None), &*wired.showcase(Sources::default()), Path::new(layers), &skins, p.val("page").unwrap_or(SETS_PAGE), p.flag("check"), Path::new(out))
 }
 
 pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -649,5 +667,94 @@ mod tests {
 
         // Then only the member no item draws is missing
         assert_eq!(answer, json!({ "members": 3, "shown": 2, "missing": ["Spinner"] }));
+    }
+
+    fn structure(p: &Parsed) -> Result<Value, Failure> {
+        super::structure(p, &crate::di::Wired)
+    }
+
+    /// A file as `wf design script` leaves it for a card with two states and an icon with one, in two skins: the sets
+    /// loose on the page `Components`, each variant of its own size, and the collections `Skin` and `Scheme`.
+    const DRAWN_LIBRARY: &str = r#"
+        const page = figma.createPage(); page.name = 'Components';
+        const variant = (skin, state, width, height) => { const one = figma.createComponent(); one.name = `Skin=${skin}, State=${state}`; one.resize(width, height); return one; };
+        const drawnSet = (name, variants) => { const set = figma.combineAsVariants(variants, page); set.name = name; return set; };
+        drawnSet('Card', [variant('orca', 'default', 120, 40), variant('orca', 'pressed', 140, 40), variant('rn', 'default', 100, 60), variant('rn', 'pressed', 100, 50)]);
+        drawnSet('Icon', [variant('orca', 'default', 24, 24), variant('rn', 'default', 24, 24)]);
+        const skins = figma.variables.createVariableCollection('Skin'); skins.renameMode(skins.modes[0].modeId, 'orca'); skins.addMode('rn');
+        figma.variables.createVariable('backdrop', skins, 'COLOR');
+        const schemes = figma.variables.createVariableCollection('Scheme'); schemes.renameMode(schemes.modes[0].modeId, 'Dark'); schemes.addMode('Light');
+    "#;
+
+    #[test]
+    fn given_two_drawn_components_when_the_structure_script_runs_then_every_page_holds_them_as_strict_grids_that_link_to_each_other_and_a_check_names_what_was_changed_after() {
+        // Given captures that name a card with two states and an icon with one, and a file that holds both drawn in two skins
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-structure-{}", std::process::id()));
+        let layers = dir.join("layers");
+        std::fs::create_dir_all(&layers).unwrap();
+        for state in ["card.default", "card.pressed", "icon.default"] {
+            std::fs::write(layers.join(format!("{state}.json")), json!({ "root": {} }).to_string()).unwrap();
+        }
+        let asked = |out: &str, check: bool| {
+            let mut args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skins", "orca,rn", "--out", dir.join(out).to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+            args.extend(check.then(|| "--check".to_string()));
+            let wrote = structure(&parse_spec(&args, &STRUCTURE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
+            (wrote, std::fs::read_to_string(dir.join(out)).unwrap())
+        };
+
+        // When the structure script is written and run twice, a few things are then changed by hand, and the check script runs
+        let ((wrote, draw), (_, check)) = (asked("structure.js", false), asked("check.js", true));
+        let changed = r#"
+            const on = (page, section) => canvas.figma.root.children.find((one) => one.name === page).children.find((one) => one.name === section);
+            on('Components', 'Card').children.find((one) => one.type === 'COMPONENT_SET').children.find((one) => one.name === 'Skin=rn, State=pressed').x += 10;
+            on('Orca', 'Card').children.find((one) => one.name === 'Light/default').remove();
+            on('Orca', 'Icon').children.find((one) => one.name === 'link:RN').remove();
+            const loose = canvas.figma.combineAsVariants([canvas.figma.createComponent()], canvas.figma.root.children[0]); loose.name = 'Chip';
+            const old = canvas.figma.createSection(); old.name = 'Old'; canvas.figma.root.children.find((one) => one.name === 'RN').appendChild(old);
+        "#;
+        let double = harness_browser::driver::page_script(crate::testing::CANVAS).unwrap();
+        let program = dir.join("run.mjs");
+        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\n{DRAWN_LIBRARY}\nconst first = await (async () => {{ {draw} }})();\nconst once = canvas.pages();\nconst second = await (async () => {{ {draw} }})();\nconst twice = canvas.pages();\n{changed}\nconst checked = await (async () => {{ {check} }})();\nconsole.log(JSON.stringify([first, once, second, twice, checked]));")).unwrap();
+        let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
+        let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
+        let ran: Value = serde_json::from_str(&out.stdout).unwrap();
+
+        // Then the verb says what the script plans: five pages, two components, three rows in 2 + 2 x 2 + 2 x 2 columns
+        assert_eq!((&wrote["pages"], &wrote["components"], &wrote["cells"], &wrote["check"]), (&json!(["Components", "Orca", "RN", "Compare · Dark", "Compare · Light"]), &json!(2), &json!(30), &json!(false)));
+        // And the first run finds every page as planned
+        let counted = |name: &str| json!({ "name": name, "sections": 2, "cells": 6 });
+        assert_eq!((&ran[0]["drawn"], &ran[0]["findings"]), (&json!(true), &json!([])), "{}", ran[0]);
+        assert_eq!(ran[0]["pages"], json!([counted("Components"), counted("Orca"), counted("RN"), counted("Compare · Dark"), counted("Compare · Light")]));
+        // And the card's set stands in its section as a grid: a column a skin as wide as its widest variant, a row a state
+        let page = |pages: &Value, name: &str| pages.as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap();
+        let child = |of: &Value, name: &str| of["children"].as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap_or_default();
+        let card = child(&page(&ran[1], "Components"), "Card");
+        let set = child(&card, "Card");
+        let stands = |variant: &str| json!([child(&set, variant)["x"], child(&set, variant)["y"]]);
+        assert_eq!((&card["type"], &set["type"], &set["width"], &set["height"]), (&json!("SECTION"), &json!("COMPONENT_SET"), &json!(312), &json!(182)), "{card}");
+        assert_eq!([stands("Skin=orca, State=default"), stands("Skin=rn, State=default"), stands("Skin=orca, State=pressed"), stands("Skin=rn, State=pressed")], [json!([24, 24]), json!([188, 24]), json!([24, 108]), json!([188, 108])]);
+        // And its columns are labelled for a reader, its rows by the state, and its heading links to the card on the skin's page
+        let orca_card = child(&page(&ran[1], "Orca"), "Card");
+        assert_eq!((&child(&card, "column:Orca")["characters"], &child(&card, "column:RN")["characters"], &child(&card, "row:pressed")["characters"], &child(&card, "heading")["characters"]), (&json!("Orca"), &json!("RN"), &json!("pressed"), &json!("Card")));
+        assert_eq!(child(&card, "link:Orca")["hyperlink"], json!({ "type": "NODE", "value": orca_card["id"] }));
+        // And on the skin's page a cell is an instance of that skin's variant, standing in the skin's and the appearance's mode
+        let cell = child(&orca_card, "Light/pressed");
+        assert_eq!((&cell["children"][0]["type"], &cell["children"][0]["name"], &cell["explicitVariableModes"]), (&json!("INSTANCE"), &json!("Skin=orca, State=pressed"), &json!({ "VariableCollectionId:1": "1:0", "VariableCollectionId:2": "2:1" })), "{cell}");
+        // And a second run finds the same and leaves no second label behind
+        let kids = |pages: &Value| child(&page(pages, "Components"), "Card")["children"].as_array().map(Vec::len);
+        assert_eq!((&ran[2]["findings"], kids(&ran[3])), (&json!([]), kids(&ran[1])));
+        // And the check lays nothing out and names each change, by page and component
+        let found = |page: &str, section: &str, what: &str| json!({ "page": page, "section": section, "what": what });
+        assert_eq!(ran[4]["drawn"], json!(false));
+        assert_eq!(ran[4]["findings"], json!([
+            found("Components", "Chip", "the set stands outside a section"),
+            found("Components", "Card", "the column RN is not one line"),
+            found("Orca", "Card", "no cell Light/default"),
+            found("Orca", "Icon", "no link to RN"),
+            found("RN", "Old", "the section is no component of the plan"),
+        ]));
     }
 }
