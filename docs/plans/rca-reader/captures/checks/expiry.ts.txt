@@ -1,0 +1,24 @@
+
+import assert from "node:assert/strict";
+
+// Given the supplied timeline, when the deadline is reached, then exactly the expired entry leaves.
+assert.equal(atBoundary, undefined, "boundary value");
+assert.equal(live, 0, "valid zero");
+assert.equal(remaining, 1, "eviction count");
+assert.equal(immediate, undefined, "zero TTL");
+assert.equal(replacement, 9, "updated deadline");
+
+// Given a cache with two keys, when a read expires one, then repeated misses leave the other intact.
+let time = 0;
+const cache = new TimedCache<boolean>(() => time);
+cache.put("short", true, 1);
+cache.put("long", false, 2);
+assert.equal(cache.get("short"), true);
+time = 1;
+assert.equal(cache.get("short"), undefined);
+assert.equal(cache.get("short"), undefined);
+assert.equal(cache.size, 1);
+assert.equal(cache.get("long"), false);
+time = 3;
+assert.equal(cache.get("long"), undefined);
+assert.equal(cache.size, 0);
