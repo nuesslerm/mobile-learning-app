@@ -5,6 +5,8 @@ message: "An application layer exports use cases, their messages and answers, an
 note: "A handler is built with `new`. Covers the packages with `useCases = true` in their arch table (docs/solutions/architecture/clean-architecture.md, section 4)."
 files:
   # BEGIN generated:rule-files
+  - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
+  - "**/leetcode-backend/core/src/application/**/*.rs"
   - "**/reporting-service/core/src/application/**/*.rs"
   # END generated:rule-files
 ignores:

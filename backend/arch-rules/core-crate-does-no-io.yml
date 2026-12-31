@@ -27,6 +27,7 @@ files:
   - "**/leetcode-auth-cookie-capture/core/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/lib.rs"
   - "**/leetcode-backend/core/src/application/**/*.rs"
+  - "**/leetcode-backend/core/src/domain/**/*.rs"
   - "**/leetcode-backend/core/src/lib.rs"
   - "**/libraries/agent-api/agent-api-accounts/src/domain/**/*.rs"
   - "**/libraries/agent-api/agent-api-accounts/src/lib.rs"

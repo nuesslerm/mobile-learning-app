@@ -5,6 +5,10 @@ message: "A use case is run with `UseCase::run`, which opens its span; calling i
 note: "Covers the packages with `useCases = true` in their arch table (libraries/use-case/SPEC.md)."
 files:
   # BEGIN generated:rule-files
+  - "**/leetcode-auth-cookie-capture/core/src/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/service/src/**/*.rs"
+  - "**/leetcode-backend/core/src/**/*.rs"
+  - "**/leetcode-backend/service/src/**/*.rs"
   - "**/reporting-service/core/src/**/*.rs"
   - "**/reporting-service/service/src/**/*.rs"
   # END generated:rule-files

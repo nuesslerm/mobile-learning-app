@@ -1,5 +1,5 @@
 use axum::serve::ListenerExt;
-use capture_core::application::Capture;
+use capture_core::application::capture::{CaptureCookie, CaptureCookieHandler};
 use capture_core::domain::config::{CaptureConfig, Mode};
 use capture_core::domain::outcome::Outcome;
 use capture_service::api;
@@ -9,8 +9,8 @@ use clap::Parser;
 use service_kit::{heartbeat, secrets, shutdown};
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::time::Duration;
+use use_case::UseCase;
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> ExitCode {
@@ -39,7 +39,7 @@ async fn main() -> ExitCode {
         poll_interval: Duration::from_millis(config.poll_interval_ms),
         login_url: config.login_url,
     };
-    let capture = Arc::new(Capture::new(capture_config, ports(backend_base_url, admin, notify_base_url, notify_secret, config.wf_bin.as_deref())));
+    let capture = UseCase::bind(CaptureCookieHandler::new(capture_config, ports(backend_base_url, admin, notify_base_url, notify_secret, config.wf_bin.as_deref())));
 
     let code = if config.once { once(&capture).await } else { listen(capture, config.trigger_secret, config.port).await };
     let _ = tokio::task::spawn_blocking(move || telemetry.shutdown()).await;
@@ -47,8 +47,8 @@ async fn main() -> ExitCode {
 }
 
 /// One attempt and out: the exit code says whether the cookie was pushed.
-async fn once(capture: &Capture) -> ExitCode {
-    match capture.run().await {
+async fn once(capture: &UseCase<CaptureCookie>) -> ExitCode {
+    match capture.run(CaptureCookie).await {
         Ok(Outcome::Succeeded) => ExitCode::SUCCESS,
         Ok(Outcome::AlreadyActive { expires_at }) => {
             tracing::error!(expires_at, "capture.already_active");
@@ -65,7 +65,7 @@ async fn once(capture: &Capture) -> ExitCode {
     }
 }
 
-async fn listen(capture: Arc<Capture>, trigger_secret: Option<secrecy::SecretString>, port: u16) -> ExitCode {
+async fn listen(capture: UseCase<CaptureCookie>, trigger_secret: Option<secrecy::SecretString>, port: u16) -> ExitCode {
     let Some(trigger_secret) = trigger_secret else { return ExitCode::FAILURE };
     let app = api::app(capture, trigger_secret);
 

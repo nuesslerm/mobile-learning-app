@@ -2,5 +2,3 @@
 
 pub mod capture;
 pub mod ports;
-
-pub use capture::Capture;

@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use capture_core::application::Capture;
+use capture_core::application::capture::CaptureCookie;
 use capture_core::domain::outcome::Outcome;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
@@ -14,19 +14,20 @@ use service_kit::{rate_limit, trace};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
+use use_case::UseCase;
 
 /// How many triggers one caller may send a minute, before the secret is even looked at.
 const TRIGGERS_PER_MINUTE: u32 = 30;
 
 #[derive(Clone)]
 struct AppState {
-    capture: Arc<Capture>,
+    capture: UseCase<CaptureCookie>,
     trigger_secret: SecretString,
     running: Arc<AtomicBool>,
 }
 
 /// The listener over `capture`, whose ports `main` fills with the real adapters and a flow test with doubles.
-pub fn app(capture: Arc<Capture>, trigger_secret: SecretString) -> Router {
+pub fn app(capture: UseCase<CaptureCookie>, trigger_secret: SecretString) -> Router {
     let state = AppState { capture, trigger_secret, running: Arc::new(AtomicBool::new(false)) };
     Router::new()
         .route("/trigger", post(trigger).layer(rate_limit::per_minute_json(TRIGGERS_PER_MINUTE)))
@@ -56,7 +57,7 @@ async fn trigger(State(state): State<AppState>, headers: HeaderMap) -> Response 
     let running = state.running.clone();
     let capture = state.capture.clone();
     tokio::spawn(async move {
-        match capture.run().await {
+        match capture.run(CaptureCookie).await {
             Ok(Outcome::Failed { message }) => tracing::warn!(message = %message, "capture.attempt.failed"),
             Ok(outcome) => tracing::info!(outcome = ?outcome, "capture.attempt.finished"),
             Err(error) => tracing::error!(error = %error, "capture.attempt.not_started"),

@@ -10,7 +10,7 @@ pub enum AppError {
     /// The route needs a LeetCode session and there is none.
     #[error("no session")]
     NoSession,
-    /// The cookie string handed to `set_session` has no session value.
+    /// The cookie string handed to `SaveSession` has no session value.
     #[error("{0}")]
     InvalidCookie(String),
 }

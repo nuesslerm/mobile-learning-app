@@ -1394,7 +1394,6 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
- "tracing-subscriber",
  "use-case",
  "waits",
 ]
@@ -2270,11 +2269,12 @@ dependencies = [
 
 [[package]]
 name = "use-case"
-version = "0.1.0"
+version = "0.1.1"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "9062c8c1f7e674ef406f06ba595d8c2eb920a29b36cf4e9ee4a876007934f864"
+checksum = "72ecd4a0788f5c8a5b21ce73824e33ebfd94957ee35027cf1a410cf47b7e74b0"
 dependencies = [
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

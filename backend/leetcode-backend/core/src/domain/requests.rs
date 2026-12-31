@@ -1,4 +1,4 @@
-//! What the use cases are asked to do. They derive `Deserialize` so the api layer can read them straight from a request body;
+//! What callers ask this service to test, submit, run and format. They derive `Deserialize` so the api layer can read them straight from a request body;
 //! a field that must not be empty is a `NonEmpty`, so that rule fails at parse time like any other shape error.
 
 use serde::{Deserialize, Serialize};
@@ -76,11 +76,6 @@ pub struct RunRequest {
 pub struct FormatRequest {
     pub lang: NonEmpty,
     pub code: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SessionRequest {
-    pub cookie: NonEmpty,
 }
 
 #[cfg(test)]

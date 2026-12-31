@@ -1,8 +1,8 @@
 //! What the use cases need from the outside world. Each is implemented by the service crate (and by the fakes in `testing`).
 //! Errors are the message the caller should see.
 
-use super::requests::{FormatRequest, RunRequest, SubmitRequest, TestRequest};
-use super::session::Session;
+use crate::domain::requests::{FormatRequest, RunRequest, SubmitRequest, TestRequest};
+use crate::domain::session::Session;
 use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::Arc;
@@ -44,6 +44,7 @@ pub trait Clock: Send + Sync {
 }
 
 /// Everything the use cases reach the world through: `main` fills it with the real adapters, a flow test with doubles.
+#[derive(Clone)]
 pub struct Ports {
     pub store: Arc<dyn SessionStore>,
     pub leetcode: Arc<dyn Leetcode>,

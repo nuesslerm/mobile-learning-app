@@ -9,6 +9,7 @@ files:
   - "**/clis/t3-serve/core/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/service/src/api/**/*.rs"
+  - "**/leetcode-backend/core/src/domain/**/*.rs"
   - "**/leetcode-backend/service/src/api/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/domain/**/*.rs"
   - "**/remote-chat-agent/core/src/domain/**/*.rs"

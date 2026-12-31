@@ -1,11 +1,20 @@
-use super::ports::{BrowserSession, LaunchOptions, PortError, Ports};
+use crate::application::ports::{BrowserSession, LaunchOptions, PortError, Ports};
 use crate::domain::config::{CaptureConfig, Mode};
 use crate::domain::cookies::session_cookie_header;
 use crate::domain::outcome::Outcome;
+use use_case::{Handler, Message};
 
 /// One capture attempt: register with the backend, stand up the display (remote only), open the browser, tell the person where to
 /// sign in, wait for the sign-in, take the cookies, push them and tell the person, then tear everything down.
-pub struct Capture {
+pub struct CaptureCookie;
+
+/// The error is only for an attempt that could not begin (the backend or the display refused); every later branch is an `Outcome`.
+impl Message for CaptureCookie {
+    type Output = Outcome;
+    type Error = PortError;
+}
+
+pub struct CaptureCookieHandler {
     config: CaptureConfig,
     ports: Ports,
 }
@@ -15,13 +24,8 @@ enum Waited {
     TimedOut,
 }
 
-impl Capture {
-    pub fn new(config: CaptureConfig, ports: Ports) -> Self {
-        Self { config, ports }
-    }
-
-    /// `Err` only when the attempt could not begin (the backend or the display refused); every later branch is an `Outcome`.
-    pub async fn run(&self) -> Result<Outcome, PortError> {
+impl Handler<CaptureCookie> for CaptureCookieHandler {
+    async fn handle(&self, _: CaptureCookie) -> Result<Outcome, PortError> {
         let registration = self.ports.backend.register().await?;
         if !registration.started {
             return Ok(Outcome::AlreadyActive { expires_at: registration.expires_at });
@@ -49,6 +53,12 @@ impl Capture {
             display.teardown().await;
         }
         Ok(outcome)
+    }
+}
+
+impl CaptureCookieHandler {
+    pub fn new(config: CaptureConfig, ports: Ports) -> Self {
+        Self { config, ports }
     }
 
     async fn attempt(&self, display: Option<String>, session_slot: &mut Option<Box<dyn BrowserSession>>) -> Result<Outcome, PortError> {
@@ -107,6 +117,7 @@ mod tests {
     use crate::testing::{Events, FakeBackend, FakeBrowser, FakeClock, FakeDisplays, FakeNotifier};
     use std::sync::Arc;
     use std::time::Duration;
+    use use_case::UseCase;
 
     fn config(mode: Mode) -> CaptureConfig {
         CaptureConfig {
@@ -132,6 +143,10 @@ mod tests {
         }
     }
 
+    async fn attempt(mode: Mode, ports: Ports) -> Outcome {
+        UseCase::bind(CaptureCookieHandler::new(config(mode), ports)).run(CaptureCookie).await.unwrap()
+    }
+
     fn position(events: &[String], prefix: &str) -> usize {
         events.iter().position(|e| e.starts_with(prefix)).unwrap_or_else(|| panic!("no {prefix} in {events:?}"))
     }
@@ -141,7 +156,7 @@ mod tests {
         let events = Events::default();
         let browser = FakeBrowser::new(&events, vec![true], signed_in_cookies());
 
-        let outcome = Capture::new(config(Mode::Local), ports(&events, false, browser)).run().await.unwrap();
+        let outcome = attempt(Mode::Local, ports(&events, false, browser)).await;
 
         assert_eq!(outcome, Outcome::AlreadyActive { expires_at: 777 });
         assert_eq!(events.all(), ["backend.register"]);
@@ -152,7 +167,7 @@ mod tests {
         let events = Events::default();
         let browser = FakeBrowser::new(&events, vec![false, true], signed_in_cookies());
 
-        let outcome = Capture::new(config(Mode::Remote), ports(&events, true, browser)).run().await.unwrap();
+        let outcome = attempt(Mode::Remote, ports(&events, true, browser)).await;
 
         let log = events.all();
         assert_eq!(outcome, Outcome::Succeeded);
@@ -166,7 +181,7 @@ mod tests {
         let events = Events::default();
         let browser = FakeBrowser::new(&events, vec![false], signed_in_cookies());
 
-        let outcome = Capture::new(config(Mode::Local), ports(&events, true, browser)).run().await.unwrap();
+        let outcome = attempt(Mode::Local, ports(&events, true, browser)).await;
 
         assert_eq!(outcome, Outcome::TimedOut);
         assert!(!events.all().iter().any(|e| e.starts_with("backend.submit")));
@@ -178,7 +193,7 @@ mod tests {
         let events = Events::default();
         let browser = FakeBrowser::new(&events, vec![true], vec![]);
 
-        let outcome = Capture::new(config(Mode::Local), ports(&events, true, browser)).run().await.unwrap();
+        let outcome = attempt(Mode::Local, ports(&events, true, browser)).await;
 
         assert_eq!(outcome, Outcome::NoCookiesFound);
         assert!(!events.all().iter().any(|e| e.starts_with("backend.submit")));
@@ -189,7 +204,7 @@ mod tests {
         let events = Events::default();
         let browser = FakeBrowser::failing_to_launch(&events, "no chromium");
 
-        let outcome = Capture::new(config(Mode::Remote), ports(&events, true, browser)).run().await.unwrap();
+        let outcome = attempt(Mode::Remote, ports(&events, true, browser)).await;
 
         assert_eq!(outcome, Outcome::Failed { message: "no chromium".into() });
         assert!(events.all().contains(&"display.teardown".to_string()));

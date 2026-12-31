@@ -119,6 +119,7 @@ files:
   - "**/leetcode-auth-cookie-capture/service/src/api/**/*.rs"
   - "**/leetcode-auth-cookie-capture/service/src/infrastructure/**/*.rs"
   - "**/leetcode-backend/core/src/application/**/*.rs"
+  - "**/leetcode-backend/core/src/domain/**/*.rs"
   - "**/leetcode-backend/service/src/api/**/*.rs"
   - "**/leetcode-backend/service/src/infrastructure/**/*.rs"
   - "**/libraries/agent-api/agent-api-accounts/src/domain/**/*.rs"

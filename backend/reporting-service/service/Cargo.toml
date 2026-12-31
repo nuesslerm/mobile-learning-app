@@ -35,7 +35,7 @@ service-kit = { version = "0.1", registry = "mla", features = ["e2e", "blackbox"
 http-body-util.workspace = true
 tempfile.workspace = true
 tower = { workspace = true, features = ["util"] }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+use-case = { workspace = true, features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-service"

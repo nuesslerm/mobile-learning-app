@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use leetcode_backend_core::application::ports::{PortResult, SessionStore};
-use leetcode_backend_core::application::session::Session;
+use leetcode_backend_core::domain::session::Session;
 use serde_json::Value;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};

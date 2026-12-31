@@ -889,6 +889,8 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
+ "use-case",
 ]
 
 [[package]]
@@ -912,6 +914,7 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+ "use-case",
  "waits",
 ]
 
@@ -2219,6 +2222,16 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+]
+
+[[package]]
+name = "use-case"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "72ecd4a0788f5c8a5b21ce73824e33ebfd94957ee35027cf1a410cf47b7e74b0"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
