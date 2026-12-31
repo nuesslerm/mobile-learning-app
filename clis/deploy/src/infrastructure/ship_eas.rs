@@ -61,7 +61,7 @@ fn summarize(dist: &Path, branch: &str, route: &str, platform: Option<&str>, sto
     let mut summary = serde_json::json!({ "published": true, "branch": branch, "initialRoute": route, "commit": commit, "group": group, "platform": platform, "platforms": platforms,
         "env": export["env"], "hosts": export["hosts"], "memory": memory,
         "timing": { "exportS": export["exportS"], "uploadS": export["uploadS"], "servedS": null } });
-    let Some(group) = group.filter(|id| wf_bucket::eas_maps::valid_id(id)) else {
+    let Some(group) = group.filter(|id| ci_database::eas_maps::valid_id(id)) else {
         summary["maps"] = serde_json::json!({ "error": "eas update printed no group id (dist/eas-update.json)" });
         return summary;
     };
@@ -116,7 +116,7 @@ fn map_archive_dir() -> Option<std::path::PathBuf> {
 }
 
 fn seal_maps(dist: &Path, dir: &Path, group: &str, updates: &serde_json::Value, maps: &[String]) -> Result<usize, String> {
-    let key = wf_bucket::eas_maps::key()?;
+    let key = ci_database::eas_maps::key()?;
     let updates = updates.as_array().ok_or("EAS publish returned no update records")?;
     let mut seen = std::collections::HashSet::new();
     for update in updates {
@@ -135,7 +135,7 @@ fn seal_maps(dist: &Path, dir: &Path, group: &str, updates: &serde_json::Value, 
             return Err(format!("multiple source maps for the {platform} update"));
         }
         let body = std::fs::read(dist.join(rel)).map_err(|e| format!("{rel}: {e}"))?;
-        wf_bucket::eas_maps::write(dir, &key, group, platform, id, &body)?;
+        ci_database::eas_maps::write(dir, &key, group, platform, id, &body)?;
     }
     Ok(updates.len())
 }

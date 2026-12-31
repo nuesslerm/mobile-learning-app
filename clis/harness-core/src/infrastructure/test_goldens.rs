@@ -13,7 +13,7 @@ fn get(url: &str) -> Result<Vec<u8>, String> {
 }
 
 fn accept(target: &str, dir: Option<&str>) -> Result<Value, String> {
-    let url = if target.starts_with("http") { target.to_string() } else { format!("{}/verification/test-runs/{target}/bundle.json", wf_bucket::artifacts::public_base()) };
+    let url = if target.starts_with("http") { target.to_string() } else { format!("{}/verification/test-runs/{target}/bundle.json", ci_database::artifacts::public_base()) };
     let bundle: Value = serde_json::from_slice(&get(&url)?).map_err(|e| format!("{url} is not a bundle: {e}"))?;
     let platform = bundle["harness"].as_str().ok_or_else(|| format!("{url} names no harness"))?;
     let dir = dir.map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join("docs/runbooks/goldens").join(platform));

@@ -646,7 +646,7 @@ pub fn budget(args: &[String]) -> Option<i32> {
     if p.flag("db-drift") {
         let bindings = p.flag("bindings");
         let shim = if bindings {
-            match wf_bucket::cache::Shim::start_with(&root, wf_bucket::cache::Scope::Tree, wf_bucket::cache::Layers { targets: false, compiler: true }) {
+            match build_cache::cache::Shim::start_with(&root, build_cache::cache::Scope::Tree, build_cache::cache::Layers { targets: false, compiler: true }) {
                 Ok(shim) => shim,
                 Err(error) => {
                     wf_kit::wf_err!("wf: {error}");
@@ -656,13 +656,13 @@ pub fn budget(args: &[String]) -> Option<i32> {
         } else {
             None
         };
-        let env = wf_bucket::cache::env_of(&shim);
+        let env = build_cache::cache::env_of(&shim);
         let report = crate::db_drift::check(&root, p.flag("write"), bindings.then_some(env.as_slice()));
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: database package drift ({found})");
         }
-        return Some(wf_bucket::cache::finish(shim, i32::from(!report.findings.is_empty())));
+        return Some(build_cache::cache::finish(shim, i32::from(!report.findings.is_empty())));
     }
     if p.flag("library-versions") {
         if p.flag("write-known") {

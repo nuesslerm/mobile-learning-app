@@ -1,7 +1,7 @@
 use crate::infrastructure::{ci_comment::{cell, frame_line_chart, text}, ci_trend::History};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use wf_bucket::frame_history::{self, FrameQuery};
+use ci_database::frame_history::{self, FrameQuery};
 
 const METRICS: [&str; 5] = ["android.frameP95Ms", "android.jankyPct", "android.loopGrowthBytes", "ios.captureGapP95Ms", "ios.loopGrowthBytes"];
 

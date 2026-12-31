@@ -7,8 +7,8 @@ use ci_host::job;
 use crate::infrastructure::ci_comment::var;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use wf_bucket::ci_db::{CiSample, JobResources, LedgerTask, StepResources, StepRow, TaskResources};
-use wf_bucket::ci_metrics::Gauges;
+use ci_database::ci_db::{CiSample, JobResources, LedgerTask, StepResources, StepRow, TaskResources};
+use ci_database::ci_metrics::Gauges;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["send"], values: &["run", "stats", "ledgers"], positional: Positional::None, ..Spec::NONE };
@@ -156,8 +156,8 @@ pub(crate) fn task_resources(run: &str, job: &str, tasks: &[LedgerTask], samples
 pub(crate) fn job_of(samples: &[Value], file: &str, jobs: &[(&str, Option<&str>)]) -> (String, &'static str) {
     let first = |key: &str| samples.iter().filter_map(|s| s[key].as_str()).find(|v| !v.is_empty());
     if let Some(named) = first("job") {
-        let own = wf_bucket::job_name::job_name(named);
-        let api = jobs.iter().find(|(job, _)| *job == named).or_else(|| jobs.iter().find(|(job, _)| wf_bucket::job_name::job_name(job) == own));
+        let own = ci_database::job_name::job_name(named);
+        let api = jobs.iter().find(|(job, _)| *job == named).or_else(|| jobs.iter().find(|(job, _)| ci_database::job_name::job_name(job) == own));
         return (api.map_or(named, |(job, _)| job).to_string(), "name");
     }
     match first("runner").and_then(|runner| jobs.iter().find(|(_, on)| *on == Some(runner))) {
@@ -290,7 +290,7 @@ fn resources(rest: &[String]) -> Option<i32> {
     let workflow = job::workflow().unwrap_or_default();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&stats).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
     files.sort();
-    let api_jobs = wf_bucket::ci_db::jobs_local(&run).unwrap_or_else(|why| {
+    let api_jobs = ci_database::ci_db::jobs_local(&run).unwrap_or_else(|why| {
         wf_kit::wf_err!("wf: ci jobs not read: {why}");
         Vec::new()
     });
@@ -304,11 +304,11 @@ fn resources(rest: &[String]) -> Option<i32> {
         // the job's own ledger gets the columns: it is the file the merge later brings its task rows from, named like the sampler's file
         let ledger = ledgers.as_ref().map(|d| d.join(format!("ci-db-{file}")).join("rows.sqlite")).filter(|p| p.is_file());
         if let Some(path) = ledger {
-            match wf_bucket::ci_db::tasks_of(&path) {
+            match ci_database::ci_db::tasks_of(&path) {
                 Ok(ledger_tasks) => {
                     let rows = task_resources(&run, &job, &ledger_tasks, &samples);
                     task_count += rows.len();
-                    if let Err(why) = wf_bucket::ci_db::record_task_resources_at(&path, &rows) {
+                    if let Err(why) = ci_database::ci_db::record_task_resources_at(&path, &rows) {
                         wf_kit::wf_err!("wf: ci task resources of {job} not recorded: {why}");
                     }
                 }
@@ -320,20 +320,20 @@ fn resources(rest: &[String]) -> Option<i32> {
         jobs.push(row);
         sampled.push((job, samples));
     }
-    let steps = match wf_bucket::ci_db::steps_local(&run) {
+    let steps = match ci_database::ci_db::steps_local(&run) {
         Ok(rows) => step_resources(&rows, &sampled),
         Err(why) => {
             wf_kit::wf_err!("wf: ci steps not read: {why}");
             Vec::new()
         }
     };
-    if let Err(why) = wf_bucket::ci_db::record_step_resources_local(&steps) {
+    if let Err(why) = ci_database::ci_db::record_step_resources_local(&steps) {
         wf_kit::wf_err!("wf: ci step resources not recorded: {why}");
     }
-    if let Err(why) = wf_bucket::ci_db::record_job_resources_local(&jobs) {
+    if let Err(why) = ci_database::ci_db::record_job_resources_local(&jobs) {
         wf_kit::wf_err!("wf: ci job resources not recorded: {why}");
     }
-    if let Err(why) = wf_bucket::ci_db::record_samples_local(&readings) {
+    if let Err(why) = ci_database::ci_db::record_samples_local(&readings) {
         wf_kit::wf_err!("wf: ci runner samples not recorded: {why}");
     }
     let sent = parsed.flag("send") && !jobs.is_empty();

@@ -5,7 +5,7 @@ use crate::infrastructure::ci_units::{self, JobRows};
 use crate::infrastructure::{ci_ledger, ci_tests};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use wf_bucket::ci_db::{TestRow, UnitSpan};
+use ci_database::ci_db::{TestRow, UnitSpan};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TaskRun {
@@ -60,7 +60,7 @@ fn by_suite<'a>(rows: &'a JobRows, tasks: &[TaskRun]) -> BTreeMap<&'a str, (usiz
 
 /// An event and gauges per suite: `ci.targets.count{stage,outcome}`, `ci.targets.replay_ratio{stage}` and `ci.targets.seconds{stage,task}` for each task that ran for 2 s or more.
 fn report(rows: &JobRows, tasks: &[TaskRun], units: &[UnitSpan], tests: &[TestRow]) {
-    use wf_bucket::ci_metrics::{event, Gauges, ALL};
+    use ci_database::ci_metrics::{event, Gauges, ALL};
     let mut gauges = Gauges::new();
     for (suite, (ran, hit)) in by_suite(rows, tasks) {
         let ratio = hit as f64 / (ran + hit) as f64;
@@ -102,9 +102,9 @@ fn record(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64) {
     let ts = wf_kit::time::now_ms() as i64;
     let (workflow, gh_job, attempt) = (job::workflow(), job::key(), job::attempt());
     // A CI job writes to its own local database and the report job merges it and sends it to the shared database: a job holds no database credential.
-    let local: Vec<wf_bucket::ci_db::LedgerTask> = tasks
+    let local: Vec<ci_database::ci_db::LedgerTask> = tasks
         .iter()
-        .map(|t| wf_bucket::ci_db::LedgerTask {
+        .map(|t| ci_database::ci_db::LedgerTask {
             run: rows.run.clone(),
             sha: sha.clone(),
             ts,
@@ -123,7 +123,7 @@ fn record(rows: &JobRows, tasks: &[TaskRun], cpu_seconds: f64) {
             shard: Some(rows.job.clone()),
         })
         .collect();
-    match wf_bucket::ci_db::record_tasks_local(&local) {
+    match ci_database::ci_db::record_tasks_local(&local) {
         Ok(true) => return,
         Ok(false) => {}
         Err(reason) => {

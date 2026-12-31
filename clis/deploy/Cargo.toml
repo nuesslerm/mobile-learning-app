@@ -35,7 +35,7 @@ waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
-wf-bucket = { path = "../wf-bucket" }
+ci-database = { path = "../ci-database" }
 hex = "0.4"
 pipeline = { path = "../pipeline" }
 rca-core = { version = "0.1", registry = "mla" }

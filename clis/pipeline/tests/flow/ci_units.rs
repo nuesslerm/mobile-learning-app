@@ -5,7 +5,7 @@ use crate::support::{last_json, MockReply, MockServer};
 use serde_json::{json, Value};
 
 fn rows(db: &std::path::Path, sql: &str) -> Vec<Value> {
-    wf_bucket::ci_db::Connection::open(db).unwrap().query(sql).unwrap()
+    ci_database::ci_db::Connection::open(db).unwrap().query(sql).unwrap()
 }
 
 #[test]
@@ -22,7 +22,7 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
     ]);
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("rows.sqlite");
-    let conn = wf_bucket::ci_db::open_ledger(&db).unwrap();
+    let conn = ci_database::ci_db::open_ledger(&db).unwrap();
     let at = 1_795_082_400_000i64;
     let started = at + 8 * 60_000 - 90_000;
     conn.execute_batch(&format!(

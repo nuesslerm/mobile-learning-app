@@ -116,8 +116,8 @@
       "ecosystem": "rust",
       "pure": false,
       "ringRoots": ["src"],
-      "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
-      "ringTests": { "domain": "unit", "infrastructure": "contract", "bin": "flow" },
+      "rings": { "domain": [], "application": ["domain"], "infrastructure": ["domain", "application"], "testing": ["domain", "application", "infrastructure"] },
+      "ringTests": { "domain": "unit", "application": "unit", "infrastructure": "contract", "bin": "flow" },
       "requiredFiles": ["lib.rs|main.rs"],
       "allowedRoot": ["*"],
       "ringContent": {

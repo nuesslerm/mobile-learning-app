@@ -1,0 +1,40 @@
+[package]
+name = "build-cache"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The shared build cache: its operator verbs, the servers that give a run its stores, and a directory served as a store"
+
+# The test kit hides every secret the registry names from the binary it runs.
+[package.metadata.flow]
+inputs = ["../secrets/src/data/registry.json"]
+
+# The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
+[lib]
+test = false
+doctest = false
+
+# Serves `wf cache` and `wf bucket serve`, which is all this crate's flow tests spawn.
+[[bin]]
+name = "build-cache"
+path = "src/bin/build-cache.rs"
+test = false
+
+[dependencies]
+toolchain = { path = "../toolchain" }
+waits = { version = "0.3.3", registry = "mla" }
+wf-kit = { path = "../wf-kit" }
+secrets = { path = "../secrets" }
+blob-cache = { path = "../blob-cache" }
+ci-database = { path = "../ci-database" }
+cli-http = { path = "../http" }
+ci-host = { path = "../ci-host" }
+serde_json = { version = "1", features = ["preserve_order"] }
+tiny_http = "0.12"
+
+[dev-dependencies]
+wf-testkit = { path = "../wf-testkit" }
+tempfile = "3"
+
+[package.metadata.arch]
+type = "rust-cli"

@@ -385,133 +385,20 @@ fn a_key_is_generated_only_for_a_directory_the_package_has() {
     assert!(!text.contains("libraries/kit-b/src/bin"), "{text}");
 }
 
-fn git(root: &Path, args: &[&str]) {
-    let out = crate::support::git_command().args(["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false"]).args(args).current_dir(root).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-}
-
-fn known_entries(root: &Path) -> Vec<Value> {
-    let doc: Value = serde_json::from_str(&std::fs::read_to_string(root.join("clis/pipeline/data/layout-known.json")).unwrap()).unwrap();
-    doc["known"].as_array().unwrap().clone()
-}
-
 #[test]
-fn a_known_finding_passes_strictly_and_a_new_one_fails() {
-    // Given an untyped crate recorded in the known file
+fn a_single_finding_fails_the_strict_check_and_a_package_that_sits_right_passes() {
+    // Given a typed crate that sits the way its type says
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    assert_eq!(run(root, &["--write-known"]).exit_code, 0);
-    // When the check runs strictly, then plants a second untyped crate and runs again
+    crate_at(root, "libraries/old", "old", Some("rust-lib+pure+kernel"), "", &["lib.rs", "domain/mod.rs"]);
+    // When the check runs strictly, then a crate without a type is added and it runs again
     let before = run(root, &["--strict"]);
     crate_at(root, "libraries/fresh", "fresh", None, "", &["lib.rs"]);
     let after = run(root, &["--strict"]);
-    // Then the known one is counted and passes, and the planted one fails the gate by name
+    // Then the first run passes and the second fails and names the crate
     assert_eq!(before.exit_code, 0, "{}", before.stderr);
-    assert_eq!((report(&before)["known"].as_u64(), report(&before)["new"].as_u64()), (Some(1), Some(0)));
     assert_eq!(after.exit_code, 1);
     assert!(messages(&report(&after), "membership").iter().any(|m| m.starts_with("libraries/fresh:")), "{}", after.stdout);
-}
-
-#[test]
-fn a_known_entry_that_no_longer_occurs_must_be_removed() {
-    // Given a known untyped crate that then opts into a type
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    crate_at(root, "libraries/old", "old", Some("rust-lib+pure+kernel"), "", &["lib.rs", "domain/mod.rs"]);
-    // When the check runs strictly
-    let r = run(root, &["--strict"]);
-    // Then the stale entry is a finding, and rewriting the known file empties it
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.contains("no longer occurs")), "{}", r.stdout);
-    run(root, &["--write-known"]);
-    assert_eq!(known_entries(root).len(), 0);
-    assert_eq!(run(root, &["--strict"]).exit_code, 0);
-}
-
-#[test]
-fn a_new_kind_of_finding_is_recorded_once_and_then_only_shrinks() {
-    // Given a committed known file that has only a membership entry, so the tests pass is new at HEAD
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    git(root, &["init", "-q"]);
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "base"]);
-    // When a typed library with no test is added and the known file is regenerated, Then the commit that introduces the kind may record it
-    put(root, "frontend/libraries/bare/package.json", "{\"name\":\"@lib/bare\",\"arch\":{\"type\":\"ts-lib\"}}");
-    put(root, "frontend/libraries/bare/src/index.ts", "");
-    put(root, "frontend/libraries/bare/src/core/rule.ts", "");
-    let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["generated"] = serde_json::json!([]);
-    put(root, "clis/pipeline/data/package-types.json", &manifest.to_string());
-    run(root, &["--write-known"]);
-    assert_eq!(run(root, &["--strict"]).exit_code, 0);
-    // When that is committed and another ring without a test appears, Then the second addition is refused
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "baseline"]);
-    put(root, "frontend/libraries/bare/src/adapters/store.ts", "");
-    run(root, &["--write-known"]);
-    let r = run(root, &["--strict"]);
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.starts_with("frontend/libraries/bare:") && m.contains("only shrinks")), "{}", r.stdout);
-}
-
-#[test]
-fn an_entry_added_to_the_known_file_since_the_last_commit_fails() {
-    // Given a committed known file with one entry, and a second untyped crate added afterwards
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    git(root, &["init", "-q"]);
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "base"]);
-    crate_at(root, "libraries/fresh", "fresh", None, "", &["lib.rs"]);
-    // When the known file is regenerated to swallow it
-    run(root, &["--write-known"]);
-    let r = run(root, &["--strict"]);
-    // Then the check refuses the growth
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.starts_with("libraries/fresh:") && m.contains("only shrinks")), "{}", r.stdout);
-}
-
-#[test]
-fn a_known_entry_without_a_reason_fails() {
-    // Given a known file whose entry has an empty reason
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    let path = root.join("clis/pipeline/data/layout-known.json");
-    std::fs::write(&path, std::fs::read_to_string(&path).unwrap().replace("not yet typed: opts in with its section H item", "")).unwrap();
-    // When the check runs strictly
-    let r = run(root, &["--strict"]);
-    // Then the entry is reported as lacking a reason
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.contains("has no reason")), "{}", r.stdout);
-}
-
-#[test]
-fn a_known_missing_required_file_is_recorded_and_a_planted_one_fails() {
-    // Given a rs crate missing main.rs that is recorded as known, then a core missing lib.rs planted
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "backend/svc/rs", "svc-rs", Some("rust-service"), "", &["lib.rs", "api/mod.rs", "infrastructure/mod.rs"]);
-    run(root, &["--write-known"]);
-    let known = run(root, &["--strict"]);
-    crate_at(root, "backend/svc/core", "svc-core", Some("rust-service+pure"), "", &["domain/mod.rs"]);
-    // When the check runs strictly again
-    let planted = run(root, &["--strict"]);
-    // Then only the planted missing lib.rs fails
-    assert_eq!(known.exit_code, 0, "{}", known.stderr);
-    assert_eq!(planted.exit_code, 1);
-    let found = report(&planted);
-    assert!(messages(&found, "placement").iter().any(|m| m.starts_with("backend/svc/core:") && m.contains("requires src/lib.rs")), "{found}");
-    assert!(!messages(&found, "placement").iter().any(|m| m.starts_with("backend/svc/rs:")), "{found}");
 }
 
 const MAP_FILE: &str = "frontend/app/features/feature-map.cts";

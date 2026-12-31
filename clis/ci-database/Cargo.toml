@@ -1,0 +1,49 @@
+[package]
+name = "ci-database"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What CI remembers: the CI database, its metrics, the measurement history and the state ref that keeps them"
+
+# The test kit hides every secret the registry names from the binary it runs.
+[package.metadata.flow]
+inputs = ["../secrets/src/data/registry.json"]
+
+# The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
+[lib]
+test = false
+doctest = false
+
+# Serves `wf bucket state`, which is all this crate's flow tests spawn.
+[[bin]]
+name = "ci-database"
+path = "src/bin/ci-database.rs"
+test = false
+
+[dependencies]
+waits = { version = "0.3.3", registry = "mla" }
+wf-kit = { path = "../wf-kit" }
+secrets = { path = "../secrets" }
+blob-cache = { path = "../blob-cache" }
+cli-http = { path = "../http" }
+ci-host = { path = "../ci-host" }
+telemetry = { version = "0.1", registry = "mla", features = ["metrics", "oneshot"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+hex = "0.4"
+flate2 = "1"
+sqlx = { workspace = true }
+tracing = "0.1"
+ci-store = { version = "0.11", registry = "mla" }
+perf-store = { version = "0.2", registry = "mla" }
+tokio = { version = "1", features = ["rt"] }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+getrandom = "0.4"
+tempfile = "3"
+
+[dev-dependencies]
+wf-testkit = { path = "../wf-testkit" }
+
+[package.metadata.arch]
+type = "rust-cli"

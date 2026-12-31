@@ -1,4 +1,4 @@
-//! `wf ci db runs --out <dir> [--runs N]`: the dashboard's run pages (`wf_bucket::run_pages`), with the levels `wf ci resources` stored idle and saturated seconds
+//! `wf ci db runs --out <dir> [--runs N]`: the dashboard's run pages (`ci_database::run_pages`), with the levels `wf ci resources` stored idle and saturated seconds
 //! with, and each run's commit subject from this checkout, else from the CI host, else empty.
 use crate::infrastructure::ci_resources;
 use ci_host::Host;
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use wf_bucket::run_pages::CiRunLevels;
+use ci_database::run_pages::CiRunLevels;
 
 pub const DEFAULT_RUNS: usize = 50;
 const GIT_DEADLINE: Duration = Duration::from_secs(10);
@@ -59,5 +59,5 @@ const LEVELS: CiRunLevels = CiRunLevels { idle_cpu_pct: ci_resources::IDLE_CPU, 
 pub(crate) fn export(db: &Path, out: &Path, runs: usize) -> Result<Value, String> {
     let titles = Titles::new();
     let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    wf_bucket::run_pages::export(db, out, runs, LEVELS, generated_at, &|sha| titles.of(sha))
+    ci_database::run_pages::export(db, out, runs, LEVELS, generated_at, &|sha| titles.of(sha))
 }

@@ -757,6 +757,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-cache"
+version = "0.1.0"
+dependencies = [
+ "blob-cache",
+ "ci-database",
+ "ci-host",
+ "cli-http",
+ "secrets",
+ "serde_json",
+ "tempfile",
+ "tiny_http",
+ "toolchain",
+ "waits",
+ "wf-kit",
+ "wf-testkit",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -863,6 +881,33 @@ name = "chunked_transfer"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
+
+[[package]]
+name = "ci-database"
+version = "0.1.0"
+dependencies = [
+ "blob-cache",
+ "chacha20poly1305",
+ "ci-host",
+ "ci-store",
+ "cli-http",
+ "flate2",
+ "getrandom 0.4.3",
+ "hex",
+ "perf-store",
+ "secrets",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "telemetry",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "waits",
+ "wf-kit",
+ "wf-testkit",
+]
 
 [[package]]
 name = "ci-host"
@@ -1217,6 +1262,7 @@ name = "deploy"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-database",
  "cli-http",
  "hex",
  "pipeline",
@@ -1227,7 +1273,6 @@ dependencies = [
  "tempfile",
  "toolchain",
  "waits",
- "wf-bucket",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -1809,6 +1854,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cdp",
+ "ci-database",
  "cli-http",
  "device-api",
  "mime_guess",
@@ -1823,7 +1869,6 @@ dependencies = [
  "sourcemap",
  "tempfile",
  "waits",
- "wf-bucket",
  "wf-fixtures",
  "wf-kit",
  "wf-tailnet",
@@ -3177,6 +3222,8 @@ name = "pipeline"
 version = "0.1.0"
 dependencies = [
  "blob-cache",
+ "build-cache",
+ "ci-database",
  "ci-host",
  "cli-http",
  "device-api",
@@ -3200,7 +3247,6 @@ dependencies = [
  "toml",
  "toolchain",
  "waits",
- "wf-bucket",
  "wf-harness",
  "wf-kit",
  "wf-run",
@@ -5355,6 +5401,8 @@ version = "0.1.0"
 dependencies = [
  "agent-config-sync",
  "base64 0.22.1",
+ "build-cache",
+ "ci-database",
  "ci-host",
  "cli-http",
  "deploy",
@@ -5372,7 +5420,6 @@ dependencies = [
  "toolchain",
  "waits",
  "wf-bench",
- "wf-bucket",
  "wf-fixtures",
  "wf-harness",
  "wf-kit",
@@ -5387,6 +5434,7 @@ dependencies = [
 name = "wf-bench"
 version = "0.1.0"
 dependencies = [
+ "ci-database",
  "ci-host",
  "cli-http",
  "flate2",
@@ -5400,37 +5448,7 @@ dependencies = [
  "tempfile",
  "toolchain",
  "waits",
- "wf-bucket",
  "wf-harness",
- "wf-kit",
- "wf-testkit",
-]
-
-[[package]]
-name = "wf-bucket"
-version = "0.1.0"
-dependencies = [
- "blob-cache",
- "chacha20poly1305",
- "ci-host",
- "ci-store",
- "cli-http",
- "flate2",
- "getrandom 0.4.3",
- "hex",
- "perf-store",
- "secrets",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sqlx",
- "telemetry",
- "tempfile",
- "tiny_http",
- "tokio",
- "toolchain",
- "tracing",
- "waits",
  "wf-kit",
  "wf-testkit",
 ]
@@ -5457,6 +5475,7 @@ name = "wf-harness"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-database",
  "harness-android",
  "harness-browser",
  "harness-core",
@@ -5467,7 +5486,6 @@ dependencies = [
  "tiny_http",
  "ureq",
  "waits",
- "wf-bucket",
  "wf-harness",
  "wf-kit",
  "wf-testkit",
@@ -5546,6 +5564,7 @@ name = "wf-mimic"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-database",
  "ci-host",
  "cli-http",
  "mimic-core",
@@ -5571,7 +5590,6 @@ dependencies = [
  "toolchain",
  "waits",
  "webpki-roots",
- "wf-bucket",
  "wf-kit",
  "wf-mimic",
  "wf-testkit",
@@ -5581,12 +5599,12 @@ dependencies = [
 name = "wf-run"
 version = "0.1.0"
 dependencies = [
+ "build-cache",
  "serde",
  "serde_json",
  "tempfile",
  "toolchain",
  "waits",
- "wf-bucket",
  "wf-kit",
  "wf-testkit",
 ]

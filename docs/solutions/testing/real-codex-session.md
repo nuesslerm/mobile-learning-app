@@ -28,7 +28,7 @@ Without `CODEX_HOME` pointing at a directory named `codex` that holds an `auth.j
 
 ## The wiring: `wf mimic exec --clis real:codex-ci`
 
-The test never touches the vault. The launcher does (`clis/mimic/cli/src/exec_verb.rs`, `real_clis.rs`):
+The test never touches the vault. The launcher does (`clis/mimic/cli/src/infrastructure/verbs/exec_verb.rs`, `real_clis.rs`):
 
 - Reads `CODEX_CI_OAUTH_JSON_B64` in memory (`secrets::load_values`), decodes it to `<private home>/providers/codex/auth.json`: directory 0700, file 0600, and `CODEX_HOME` names that directory. The command gets the default-deny child environment (never `BWS_*`, never the login as a variable) and `MIMIC_REAL_CLI_DIR` (the pinned binary).
 - `--skip-when-empty`: a missing or blank secret skips the run: exit 0, `{"ran": false, "skipped": "<KEY> holds no value ... wf secret login codex-ci"}`, the message also on stderr, the command never starts. Without the flag it fails with exit 2.

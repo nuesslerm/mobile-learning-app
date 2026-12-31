@@ -6,7 +6,9 @@ files:
   # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/**/*.rs"
   - "**/clis/blob-cache/src/**/*.rs"
+  - "**/clis/build-cache/src/**/*.rs"
   - "**/clis/cdp/src/**/*.rs"
+  - "**/clis/ci-database/src/**/*.rs"
   - "**/clis/ci-host/src/**/*.rs"
   - "**/clis/conductor-serve/src/**/*.rs"
   - "**/clis/deploy/src/**/*.rs"
@@ -59,7 +61,6 @@ files:
   - "**/clis/toolchain/src/**/*.rs"
   - "**/clis/vnc-auth-capture/listener/src/**/*.rs"
   - "**/clis/wf-bench/src/**/*.rs"
-  - "**/clis/wf-bucket/src/**/*.rs"
   - "**/clis/wf-harness/src/**/*.rs"
   - "**/clis/wf-kit/src/**/*.rs"
   - "**/clis/wf-lazy/src/**/*.rs"

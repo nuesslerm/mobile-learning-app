@@ -2207,12 +2207,12 @@ Options:
                      --write-known rewrites it)
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
-                     generated-region drift, as JSON; --strict exits 1 on a
-                     finding not in layout-known.json; --write regenerates the
-                     generated regions. A pass proves shape and edges only:
-                     that each package is listed, sits the way its type says
-                     and imports only what its type allows. It says nothing
-                     about behaviour, naming inside a ring or test coverage.
+                     generated-region drift, as JSON; --strict exits 1 on
+                     any finding; --write regenerates the generated regions.
+                     A pass proves shape and edges only: that each package is
+                     listed, sits the way its type says and imports only what
+                     its type allows. It says nothing about behaviour, naming
+                     inside a ring or test coverage.
   --visual           visual gate over changed routes: screenshots vs baselines,
                      console errors, vision judges
   --drift            fail when the generated agent config or the editor bundle
@@ -7592,7 +7592,8 @@ Usage: wf secret doctor [options]
 
 Compare the registry against the vault in BOTH directions and exit non-zero on
 drift — a registered key the backend cannot resolve, or a vault secret nothing
-maps to
+maps to. A secret that is kept although nothing reads it any more stands in
+clis/secrets/src/data/retired.json with the reason, and does not fail.
 
 Options:
   --backend <name>  override the active backend (only: bitwarden)

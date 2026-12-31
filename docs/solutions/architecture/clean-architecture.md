@@ -551,7 +551,7 @@ What the rename needs in the checks. This doc changes no code and no manifest; e
 6. **`lsLint`**: the `.dir` regexes list the six names (`rust-service`: `(src|domain|application|api|infrastructure|di|testing)`, its `.rs` root `(lib|main)`; `rust-lib`: no `bin`); `wf check --layout --write` re-renders `.ls-lint.yml`.
 7. **`crateSurfaces`**: today only `ci-store` and `perf-store` keep consumers out of `infrastructure`. Generalise it to the between-packages rule: no crate names another crate's `api`, `infrastructure` or `di`.
 8. **`generated`**: add the role rules of section E, rename the entries whose rule files are renamed in section C, and widen `no-trait-in-layer` from `rust-service` to every Rust type, over `domain`, `api` and `di`.
-9. **`layout-known.json`** (`clis/pipeline/data/layout-known.json`): its `tests` and `content` entries name today's rings. A rename changes those messages, and the file only shrinks, so a type's manifest change and its packages' moves land in one commit, each removing its own entries.
+9. The check has no exception list, so a type's manifest change and its packages' moves land in one commit.
 
 ### B. dependency-cruiser presets (`frontend/feature-kit/depcruise.presets.cts`)
 
@@ -576,7 +576,7 @@ What the rename needs in the checks. This doc changes no code and no manifest; e
 1. `clis/pipeline-architecture/src/infrastructure/layout.rs` reads ring names from the manifest. Two places name a ring: the `flowPlacement` message and its doc comment (`belongs in ui/` becomes `belongs in api/`).
 2. Each in-app feature's `project.json`: `test:flow:ui` and `test:flow:routes` → `test:flow:api`, with their `ring:<name>` tags (lint and unit tests have no target per ring since 2026-12-30). The `layers` and `triggers` passes check this.
 3. Feature packages: `package.json` `exports` map `./routes/*` to `./src/api/*Route.tsx` (a pattern's `*` may hold a `/`, so `./routes/threads/Thread` resolves to `api/threads/ThreadRoute.tsx`), and the container export becomes the layout's.
-4. New passes, one per static rule of section E: `roles`, `ports`, `bindings`, `entry`. Each starts report-only, records today's findings once in `layout-known.json`, then only shrinks.
+4. New passes, one per static rule of section E: `roles`, `ports`, `bindings`, `entry`. Each lands with the moves that make the whole repo pass it.
 
 ### E. Static rules that enforce the roles at the root
 

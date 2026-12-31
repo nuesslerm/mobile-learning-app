@@ -1,9 +1,9 @@
-//! `wf ci db merge|record|query|report|runs`: the CI database of `wf_bucket::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
+//! `wf ci db merge|record|query|report|runs`: the CI database of `ci_database::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
 //! jobs' local files into a working copy of the shared sealed file on the state ref and puts it back (the report job), `record` adds one JSON row to the
 //! job's local file, `query` runs one SQL statement on a working copy and `runs` writes the dashboard's run pages from one. `--db-file <path>` uses a
 //! plain SQLite file instead of the shared one (tests).
 use serde_json::{json, Map, Value};
-use wf_bucket::ci_db::{self, Working};
+use ci_database::ci_db::{self, Working};
 
 fn fail(error: impl Into<String>, next: &str) -> i32 {
     println!("{}", json!({ "ok": false, "error": error.into(), "next": next }));
@@ -45,10 +45,10 @@ fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTre
 /// Puts the merged working copy on the state ref; with `--db-file` it is written to that file instead (the test seam, never a CI path).
 fn save(work: &Working, db_file: &Option<String>, message: &str) -> Result<Value, String> {
     if let Some(path) = db_file {
-        wf_bucket::ci_store::compact(&work.path)?;
+        ci_database::ci_store::compact(&work.path)?;
         return std::fs::copy(&work.path, path).map(|_| Value::Null).map_err(|e| format!("{path}: {e}"));
     }
-    wf_bucket::ci_store::push(work, message)
+    ci_database::ci_store::push(work, message)
 }
 
 /// The long steps known to have no breakdown: a JSON array of `job / step` keys.

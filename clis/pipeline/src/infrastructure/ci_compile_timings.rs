@@ -2,7 +2,7 @@
 //! build step shows which crates it spent its time on. Every target of a crate (lib, build script, its run) is one span, first start to last end.
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use wf_bucket::ci_db::UnitSpan;
+use ci_database::ci_db::UnitSpan;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["started-ms", "stage", "min-s"], positional: Positional::Exactly(1), ..Spec::NONE };
@@ -65,7 +65,7 @@ pub fn run(rest: &[String]) -> Option<i32> {
             outcome: "ran".to_string(),
         })
         .collect();
-    let recorded = !run.is_empty() && wf_bucket::ci_db::record_units_local(&spans).unwrap_or_else(|why| {
+    let recorded = !run.is_empty() && ci_database::ci_db::record_units_local(&spans).unwrap_or_else(|why| {
         wf_kit::wf_err!("wf: ci units not recorded: {why}");
         false
     });

@@ -9,8 +9,8 @@
 use crate::infrastructure::test_metrics;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
-use wf_bucket::artifacts::content_type_for;
-use wf_bucket::cache_runs;
+use ci_database::artifacts::content_type_for;
+use build_cache::cache_runs;
 
 const SCHEMA: u64 = 1;
 const INDEX_KEEP: usize = 500;

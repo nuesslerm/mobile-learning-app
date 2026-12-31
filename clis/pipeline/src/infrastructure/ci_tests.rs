@@ -5,8 +5,8 @@ use crate::infrastructure::ci_units::{JobRows, E2E};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::sync::Mutex;
-use wf_bucket::ci_db::{self, CiTestTotal, TestRow};
-use wf_bucket::ci_metrics::Gauges;
+use ci_database::ci_db::{self, CiTestTotal, TestRow};
+use ci_database::ci_metrics::Gauges;
 
 /// The longest line kept whole: a line with no newline must not grow the buffer without limit.
 const MAX_LINE: usize = 64 * 1024;

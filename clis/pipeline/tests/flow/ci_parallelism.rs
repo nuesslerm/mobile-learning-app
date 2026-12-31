@@ -30,7 +30,7 @@ fn query(local: &Path, sql: &str) -> Value {
 }
 
 fn seed_tasks(path: &Path, tasks: &[(&str, &str, i64, i64, f64)]) {
-    let conn = wf_bucket::ci_db::open_ledger(path).unwrap();
+    let conn = ci_database::ci_db::open_ledger(path).unwrap();
     for (task, outcome, from, to, cpu) in tasks {
         conn.execute(
             "INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('9','abc',1,'core-tests',?1,?1,?2,?3,1,?4,?5,?6)",

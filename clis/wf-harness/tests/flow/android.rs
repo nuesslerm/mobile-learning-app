@@ -902,7 +902,7 @@ fn stack_uses_the_sealed_map_for_the_requested_update() {
     let map = json!({ "version": 3, "sources": ["features/a.ts"], "names": ["boom"], "mappings": "AAAAA" });
     let key = [42u8; 32];
     let key_hex = "2a".repeat(32);
-    wf_bucket::eas_maps::write(&s.repo, &key, "g-1", "android", "update-1", map.to_string().as_bytes()).unwrap();
+    ci_database::eas_maps::write(&s.repo, &key, "g-1", "android", "update-1", map.to_string().as_bytes()).unwrap();
     let sealed = s.repo.join("g-1/android.map.sealed");
     s.stub("gh", r#"case "$1" in
   api) case "$2" in *name=eas-maps-g-1\&*) echo '{"artifacts":[{"expired":true,"workflow_run":{"id":9}},{"expired":false,"workflow_run":{"id":123}}]}';; *) echo '{"artifacts":[]}';; esac;;

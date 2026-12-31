@@ -47,6 +47,6 @@ impl JobNeeds {
     }
 
     pub fn of(&self, job: &str) -> Option<&Waits> {
-        self.0.get(job).or_else(|| self.0.get(wf_bucket::job_name::stage(job)))
+        self.0.get(job).or_else(|| self.0.get(ci_database::job_name::stage(job)))
     }
 }

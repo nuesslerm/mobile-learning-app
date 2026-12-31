@@ -11,8 +11,8 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     ("fixtures", "wf-fixtures", "wf-fixtures"),
     ("lib", "wf-lib", "wf-lib"),
     ("bench", "wf-bench", "wf-bench"),
-    ("cache", "wf-bucket", "wf-bucket"),
-    ("bucket", "wf-bucket", "wf-bucket"),
+    ("cache", "build-cache", "build-cache"),
+    ("bucket", "build-cache", "build-cache"),
     ("ship", "deploy", "deploy"),
     ("vm", "deploy", "deploy"),
     ("secret", "secrets", "secrets"),
@@ -25,10 +25,11 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     ("mimic", "wf-mimic", "wf-mimic"),
 ];
 
-/// Shapes of a tabled verb that only the router serves: `secret login` (the login capture) and `flow --publish` (the bucket client).
+/// Shapes of a tabled verb that only the router serves: `secret login` (the login capture), `bucket state` (the CI database) and `flow --publish` (the bucket client).
 fn router_only(verb: &str, rest: &[String]) -> bool {
     match verb {
         "secret" => rest.first().is_some_and(|a| a == "login"),
+        "bucket" => rest.first().is_some_and(|a| a == "state"),
         "flow" => rest.iter().any(|a| a == "--publish"),
         _ => false,
     }
@@ -38,7 +39,7 @@ fn router_only(verb: &str, rest: &[String]) -> bool {
 /// `--dead-refs` is served alone or with `--staged` only, exactly as the router reads it.
 fn check_is_thin(rest: &[String]) -> bool {
     const ROUTER_ONLY: &[&str] = &["--health", "--visual", "--drift", "--deployed", "--arch", "--dry-run"];
-    const GATES: &[&str] = &["--staged", "--budget", "--unused-workspace-deps", "--unused-deps", "--workspace-crossings", "--ts-packages", "--library-versions", "--db-drift", "--hook-launcher", "--build-cache", "--waits", "--layout"];
+    const GATES: &[&str] = &["--staged", "--budget", "--unused-workspace-deps", "--unused-deps", "--workspace-crossings", "--ts-packages", "--library-versions", "--db-drift", "--hook-launcher", "--build-cache", "--waits", "--tool-names", "--complexity", "--layout"];
     if rest.iter().any(|a| ROUTER_ONLY.contains(&a.as_str())) {
         return false;
     }
@@ -132,7 +133,7 @@ fn build(command: &mut Command, root: &Path, target: &Path, log_path: &Path) {
 }
 
 fn install_cache_bootstrap(target: &Path, bootstrap: &Path) -> std::io::Result<()> {
-    let binary = target.join("debug/wf-bucket");
+    let binary = target.join("debug/build-cache");
     let metadata = binary.metadata()?;
     let modified = metadata.modified()?;
     if bootstrap.metadata().is_ok_and(|installed| installed.len() == metadata.len() && installed.modified().ok() == Some(modified)) {
@@ -170,13 +171,13 @@ fn build_current(root: &Path, target: &Path, package: &str, bin: &str) -> std::f
     let bootstrap = target.join(".wf-compile-bootstrap");
     if !bootstrap.try_exists().unwrap_or_else(|error| bootstrap_error(error)) {
         // The native cache bridge is the one build needed before a new checkout can reach the shared compiler cache.
-        build(Command::new(&cargo).args(cargo_args("wf-bucket", "wf-bucket")), root, target, &log_path);
+        build(Command::new(&cargo).args(cargo_args("build-cache", "build-cache")), root, target, &log_path);
         install_cache_bootstrap(target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
     let mut command = Command::new(&bootstrap);
     command.args(["cache", "compiler", "--", &cargo]).args(cargo_args(package, bin));
     build(&mut command, root, target, &log_path);
-    if package == "wf-bucket" {
+    if package == "build-cache" {
         install_cache_bootstrap(target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
     lock

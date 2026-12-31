@@ -373,7 +373,7 @@ fn bucket_requests(bucket: &Bucket, method: &str) -> usize {
 
 /// The one shared task cache session of a run.
 fn cache_stats(stderr: &str) -> Value {
-    let mut lines: Vec<Value> = stderr.lines().filter_map(wf_bucket::cache_runs::stats_from_line).collect();
+    let mut lines: Vec<Value> = stderr.lines().filter_map(build_cache::cache_runs::stats_from_line).collect();
     assert_eq!(lines.len(), 1, "one stats line expected: {stderr}");
     lines.pop().unwrap()
 }

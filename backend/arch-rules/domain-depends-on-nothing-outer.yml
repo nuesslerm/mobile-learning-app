@@ -7,6 +7,7 @@ files:
   # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/domain/**/*.rs"
   - "**/clis/blob-cache/src/domain/**/*.rs"
+  - "**/clis/ci-database/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
   - "**/clis/deploy/src/domain/**/*.rs"
   - "**/clis/device-api/src/domain/**/*.rs"
@@ -14,6 +15,7 @@ files:
   - "**/clis/harness-core/src/domain/**/*.rs"
   - "**/clis/knowledge/src/domain/**/*.rs"
   - "**/clis/lib/src/domain/**/*.rs"
+  - "**/clis/mimic/cli/src/domain/**/*.rs"
   - "**/clis/mimic/core/src/domain/**/*.rs"
   - "**/clis/mimic/coverage/src/domain/**/*.rs"
   - "**/clis/mimic/plan/src/domain/**/*.rs"
@@ -40,7 +42,6 @@ files:
   - "**/clis/t3-serve/contracts/src/domain/**/*.rs"
   - "**/clis/t3-serve/core/src/domain/**/*.rs"
   - "**/clis/toolchain/src/domain/**/*.rs"
-  - "**/clis/wf-bucket/src/domain/**/*.rs"
   - "**/clis/wf-kit/src/domain/**/*.rs"
   - "**/clis/wf-run/src/domain/**/*.rs"
   - "**/dbs/ci-store/src/domain/**/*.rs"

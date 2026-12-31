@@ -29,7 +29,7 @@ test = false
 toolchain = { path = "../toolchain" }
 waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
-wf-bucket = { path = "../wf-bucket" }
+ci-database = { path = "../ci-database" }
 wf-harness = { path = "../wf-harness" }
 rca = { path = "../rca" }
 rca-core = { version = "0.1", registry = "mla" }

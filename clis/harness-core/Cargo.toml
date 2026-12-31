@@ -13,7 +13,7 @@ wf-fixtures = { path = "../fixtures" }
 wf-kit = { path = "../wf-kit" }
 device-api = { path = "../device-api" }
 wf-tailnet = { path = "../wf-tailnet" }
-wf-bucket = { path = "../wf-bucket" }
+ci-database = { path = "../ci-database" }
 cdp = { path = "../cdp" }
 rca-core = { version = "0.1", registry = "mla" }
 waits = { version = "0.3.3", registry = "mla" }

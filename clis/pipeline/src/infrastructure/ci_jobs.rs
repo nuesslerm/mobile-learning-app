@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
-use wf_bucket::ci_db::{self, CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget, LedgerTask, Working};
+use ci_database::ci_db::{self, CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget, LedgerTask, Working};
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use wf_run::{Engine, Graph, Saved, Target};
 

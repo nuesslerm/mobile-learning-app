@@ -81,14 +81,14 @@ fn given_two_runs_when_each_merges_into_the_shared_database_then_the_next_reader
 }
 
 fn sampled_run(db: &std::path::Path, run: &str, sha: &str, start: i64) {
-    use wf_bucket::ci_db::{CiSample, JobRow, StepRow};
+    use ci_database::ci_db::{CiSample, JobRow, StepRow};
     let job = "tests 1/1";
     let row = JobRow { run: run.into(), sha: sha.into(), ts: start, kind: "push".into(), job: job.into(), secs: 60, queued: 0, conclusion: Some("success".into()), started: Some(start), group_key: None, step: None, excerpt: None, queued_s: Some(4), runner: None };
-    wf_bucket::ci_db::record_jobs_at(db, &[row]).unwrap();
+    ci_database::ci_db::record_jobs_at(db, &[row]).unwrap();
     let step = |no: i64, name: &str, from: i64, to: i64| StepRow { run: run.into(), job: job.into(), step_no: no, step: name.into(), started: Some(start + from), completed: Some(start + to), duration_s: Some(to - from), conclusion: Some("success".into()) };
-    wf_bucket::ci_db::record_steps_at(db, &[step(1, "Set up job", 0, 5), step(2, "tests", 5, 55), step(3, "Complete job", 55, 60)]).unwrap();
+    ci_database::ci_db::record_steps_at(db, &[step(1, "Set up job", 0, 5), step(2, "tests", 5, 55), step(3, "Complete job", 55, 60)]).unwrap();
     let sample = |t: i64, cpu: f64| CiSample { run_id: run.into(), job: job.into(), t: start + t, cpu, mem_used_mb: 2000.0, mem_total_mb: Some(16000.0), iowait_pct: Some(1.0), load1: None, swap_used_mb: None, psi_cpu: Some(2.0), psi_mem: None, psi_io: None, procs_running: Some(3), read_kb: None, write_kb: None };
-    wf_bucket::ci_db::record_samples_at(db, &(0..12).map(|i| sample(i * 5, if i == 0 { 10.0 } else { 80.0 })).collect::<Vec<_>>()).unwrap();
+    ci_database::ci_db::record_samples_at(db, &(0..12).map(|i| sample(i * 5, if i == 0 { 10.0 } else { 80.0 })).collect::<Vec<_>>()).unwrap();
 }
 
 #[test]

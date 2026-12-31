@@ -7,7 +7,7 @@ use crate::infrastructure::ci_resources::{Pressure, PRESSURE_PSI};
 use crate::ci_insights::span;
 use crate::infrastructure::ci_telemetry::Telemetry;
 use crate::infrastructure::ci_trend::{arrow, key_of, last_of, median, Past, History};
-use wf_bucket::ci_db::{self, JobResources, RunProfile, StepResources};
+use ci_database::ci_db::{self, JobResources, RunProfile, StepResources};
 
 /// The steps the block lists.
 const TOP_STEPS: usize = 5;
@@ -234,7 +234,7 @@ fn replay_ceilings(history: &History, runs: &[&str]) -> Vec<(String, f64)> {
     let mut by_job: Vec<(String, Vec<f64>)> = Vec::new();
     for run in runs {
         let mut jobs: std::collections::BTreeMap<String, (i64, i64)> = std::collections::BTreeMap::new();
-        for t in wf_bucket::ci_db::tasks_in(history.path(), Some(run), None).unwrap_or_default() {
+        for t in ci_database::ci_db::tasks_in(history.path(), Some(run), None).unwrap_or_default() {
             let (hit, n) = jobs.entry(t.job).or_default();
             *hit += i64::from(t.outcome == "hit");
             *n += 1;
@@ -270,7 +270,7 @@ fn biggest(mut by_category: Vec<(Category, f64)>) -> Option<Category> {
 
 fn readings(profile: &RunProfile, resources: &[JobResources], steps: &[StepResources], overhead: Option<f64>, wall_median: Option<f64>, replay: &[(String, f64)], t: &Telemetry) -> Vec<Reading> {
     let mut out = Vec::new();
-    let named = |job: &str| cell(wf_bucket::job_name::job_name(job));
+    let named = |job: &str| cell(ci_database::job_name::job_name(job));
     if let Some(m) = wall_median.filter(|m| *m > 0.0) {
         let slower = (profile.wall_s / m - 1.0) * 100.0;
         out.push(Reading { signal: Signal::Wall, value: slower, shown: format!("{slower:+.0}%"), hint: String::new() });
@@ -356,7 +356,7 @@ fn idle_block(steps: &[StepResources], overhead: Option<f64>, overhead_median: O
     if !top.is_empty() {
         out.push_str("The five steps of the run with the most idle seconds (CPU under 25% of the samples over the step).\n\n| Step | Job | Idle | Share of the run's idle | Category |\n|---|---|---|---|---|\n");
         for s in top.iter().take(TOP_STEPS) {
-            out.push_str(&format!("| {} | {} | {} | {:.0}% | {} |\n", cell(&s.step), cell(wf_bucket::job_name::job_name(&s.job)), span(s.idle_s.round() as i64), share(s.idle_s, total), classify(&s.step).name()));
+            out.push_str(&format!("| {} | {} | {} | {:.0}% | {} |\n", cell(&s.step), cell(ci_database::job_name::job_name(&s.job)), span(s.idle_s.round() as i64), share(s.idle_s, total), classify(&s.step).name()));
         }
         out.push('\n');
     }

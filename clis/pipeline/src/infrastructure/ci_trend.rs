@@ -3,7 +3,7 @@
 use crate::infrastructure::ci_comment::{cell, multi_line_chart, slowest_of, span_secs, text, var};
 use crate::ci_insights::span;
 use serde_json::Value;
-use wf_bucket::ci_db::{self, RunProfile, Working};
+use ci_database::ci_db::{self, RunProfile, Working};
 
 const RUNS: usize = 20;
 /// Fewer past runs than this make a line, not a trend.
@@ -134,10 +134,10 @@ fn instances(history: &History, runs: &[&Past]) -> Vec<JobLine> {
     for r in &rows {
         let Some(at) = ids.iter().position(|id| *id == text(r, "run")) else { continue };
         let raw = text(r, "job");
-        if matches!(wf_bucket::job_name::stage(&raw), "report" | "budget") {
+        if matches!(ci_database::job_name::stage(&raw), "report" | "budget") {
             continue;
         }
-        let name = wf_bucket::job_name::job_name(&raw);
+        let name = ci_database::job_name::job_name(&raw);
         let minutes = r["secs"].as_f64().unwrap_or(0.0) / 60.0;
         let line = match lines.iter().position(|l| l.name == name) {
             Some(i) => &mut lines[i],

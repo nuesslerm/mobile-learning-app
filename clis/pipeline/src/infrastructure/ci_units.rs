@@ -3,8 +3,8 @@
 //! database credential.
 use crate::infrastructure::target_ledger::TaskRun;
 use std::collections::{BTreeMap, BTreeSet};
-use wf_bucket::ci_db::{self, UnitSpan};
-use wf_bucket::ci_metrics::Gauges;
+use ci_database::ci_db::{self, UnitSpan};
+use ci_database::ci_metrics::Gauges;
 
 /// The suite of a target that is no test: a build another target needs.
 pub(crate) const BUILD: &str = "build";

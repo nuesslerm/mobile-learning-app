@@ -3,7 +3,7 @@
 //! an invalid case, so a rule that checks nothing or a baseline that grows fails the commit.
 use regex::Regex;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -65,8 +65,10 @@ fn repository_javascript(root: &Path, out: &mut Vec<Finding>) {
     if let Some(base) = git(root, &["merge-base", "HEAD", "origin/dev"]) {
         if let Some(previous) = git(root, &["show", &format!("{}:{registry}", base.trim())]) {
             let previous = paths(&previous);
+            // a file that moved unchanged is the same debt under a new path
+            let moved: BTreeSet<&String> = previous.iter().filter(|(file, _)| !known.contains_key(*file)).map(|(_, digest)| digest).collect();
             for (file, digest) in &known {
-                if previous.get(file) != Some(digest) {
+                if previous.get(file) != Some(digest) && !moved.contains(digest) {
                     out.push(Finding { file: registry.into(), kind: "grew", detail: file.clone() });
                 }
             }
@@ -204,5 +206,38 @@ mod tests {
             findings.iter().map(|finding| (finding.file.as_str(), finding.kind)).collect::<Vec<_>>(),
             [("legacy.cjs", "plain-javascript"), ("new.js", "plain-javascript")],
         );
+    }
+
+    #[test]
+    fn a_legacy_script_that_moves_unchanged_is_no_new_debt_and_a_copy_of_it_is() {
+        // Given a legacy script and its entry, both on the shared branch
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let registry = root.join("clis/pipeline/data/package-javascript-known.json");
+        std::fs::create_dir_all(registry.parent().unwrap()).unwrap();
+        std::fs::write(root.join("legacy.cjs"), "exports.run = () => true;\n").unwrap();
+        for args in [&["init", "--quiet"][..], &["add", "legacy.cjs"]] {
+            assert!(git(root, args).is_some());
+        }
+        let hash = git(root, &["rev-parse", ":legacy.cjs"]).unwrap();
+        let known = |files: &[&str]| std::fs::write(&registry, json!(files.iter().map(|file| (file.to_string(), hash.trim())).collect::<BTreeMap<_, _>>()).to_string()).unwrap();
+        known(&["legacy.cjs"]);
+        for args in [&["add", "."][..], &["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base"], &["update-ref", "refs/remotes/origin/dev", "HEAD"]] {
+            assert!(git(root, args).is_some());
+        }
+
+        // When the script moves with its entry, and then a second copy gets an entry too
+        std::fs::create_dir(root.join("inner")).unwrap();
+        std::fs::rename(root.join("legacy.cjs"), root.join("inner/legacy.cjs")).unwrap();
+        known(&["inner/legacy.cjs"]);
+        assert!(git(root, &["add", "-A"]).is_some());
+        let moved = scan(root).len();
+        std::fs::copy(root.join("inner/legacy.cjs"), root.join("legacy.cjs")).unwrap();
+        known(&["inner/legacy.cjs", "legacy.cjs"]);
+        assert!(git(root, &["add", "-A"]).is_some());
+
+        // Then the move passes and the copy is refused
+        assert_eq!(moved, 0);
+        assert_eq!(scan(root).iter().map(|finding| finding.kind).collect::<Vec<_>>(), ["grew"]);
     }
 }

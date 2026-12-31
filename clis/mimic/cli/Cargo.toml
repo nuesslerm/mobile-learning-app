@@ -39,7 +39,7 @@ testing = ["mimic-core/testing"]
 [dependencies]
 toolchain = { path = "../../toolchain" }
 wf-kit = { path = "../../wf-kit" }
-wf-bucket = { path = "../../wf-bucket" }
+ci-database = { path = "../../ci-database" }
 secrets = { path = "../../secrets" }
 cli-http = { path = "../../http" }
 ci-host = { path = "../../ci-host" }

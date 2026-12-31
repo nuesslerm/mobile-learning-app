@@ -1052,7 +1052,7 @@ fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable(
     let ledger = tempfile::tempdir().unwrap();
     let job = ledger.path().join("ci-db-core-tests-4");
     std::fs::create_dir(&job).unwrap();
-    let db = wf_bucket::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
+    let db = ci_database::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
     db.execute_batch(
         "INSERT INTO CI_METRIC (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
            ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
@@ -1807,8 +1807,8 @@ const LAST_SHA: &str = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
 const DB_KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 /// The run profile the fixtures store: `jobs` jobs, the critical path through `path`.
-fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, path: &str) -> wf_bucket::ci_db::RunProfile {
-    wf_bucket::ci_db::RunProfile {
+fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, path: &str) -> ci_database::ci_db::RunProfile {
+    ci_database::ci_db::RunProfile {
         run: run.into(),
         workflow: workflow.into(),
         wall_s: wall,
@@ -1824,16 +1824,16 @@ fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, p
     }
 }
 
-fn stored_job(run: &str, sha: &str, ts: i64, job: &str, secs: i64, conclusion: &str) -> wf_bucket::ci_db::JobRow {
-    wf_bucket::ci_db::JobRow { run: run.into(), sha: sha.into(), ts, kind: "push".into(), job: job.into(), secs, queued: 0, conclusion: Some(conclusion.into()), started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None }
+fn stored_job(run: &str, sha: &str, ts: i64, job: &str, secs: i64, conclusion: &str) -> ci_database::ci_db::JobRow {
+    ci_database::ci_db::JobRow { run: run.into(), sha: sha.into(), ts, kind: "push".into(), job: job.into(), secs, queued: 0, conclusion: Some(conclusion.into()), started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None }
 }
 
-fn stored_step(run: &str, job: &str, no: i64, step: &str, secs: i64) -> wf_bucket::ci_db::StepRow {
-    wf_bucket::ci_db::StepRow { run: run.into(), job: job.into(), step_no: no, step: step.into(), started: Some(0), completed: Some(0), duration_s: Some(secs), conclusion: Some("success".into()) }
+fn stored_step(run: &str, job: &str, no: i64, step: &str, secs: i64) -> ci_database::ci_db::StepRow {
+    ci_database::ci_db::StepRow { run: run.into(), job: job.into(), step_no: no, step: step.into(), started: Some(0), completed: Some(0), duration_s: Some(secs), conclusion: Some("success".into()) }
 }
 
-fn stored_sampler(run: &str, job: &str) -> wf_bucket::ci_db::JobResources {
-    wf_bucket::ci_db::JobResources {
+fn stored_sampler(run: &str, job: &str) -> ci_database::ci_db::JobResources {
+    ci_database::ci_db::JobResources {
         run: run.into(), job: job.into(), cores: 4, samples: 20, cpu_avg: 40.0, cpu_p95: 80.0, cpu_max: 95.0, iowait_avg: 3.0, mem_avg_mb: 2000.0, mem_peak_mb: 3000.0, mem_total_mb: 16000.0, load1_max: 2.5, psi_cpu_max: 5.0, psi_mem_max: 6.0,
         psi_io_max: 7.0, read_mb: 10.0, write_mb: 20.0, duration_s: 100.0, idle_s: 30.0, saturated_s: 10.0, ..Default::default()
     }
@@ -1843,8 +1843,8 @@ fn stored_sampler(run: &str, job: &str) -> wf_bucket::ci_db::JobResources {
 fn sealed_history(dir: &std::path::Path, runs: &[(String, &str, f64, f64, i64, &str)]) -> String {
     let local = dir.join("rows.sqlite");
     for (run, workflow, wall, queue, ts, conclusion) in runs {
-        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, *queue, 2, "plan")).unwrap();
-        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
+        ci_database::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, *queue, 2, "plan")).unwrap();
+        ci_database::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
     }
     let sealed = dir.join("ci.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
@@ -1859,9 +1859,9 @@ type JobRun = (String, &'static str, f64, i64, Vec<(&'static str, i64)>);
 fn sealed_jobs(dir: &std::path::Path, runs: &[JobRun]) -> String {
     let local = dir.join("job-rows.sqlite");
     for (run, workflow, wall, ts, jobs) in runs {
-        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, 0.0, 2, "plan")).unwrap();
+        ci_database::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, 0.0, 2, "plan")).unwrap();
         let rows: Vec<_> = jobs.iter().map(|(name, secs)| stored_job(run, "abc", *ts, name, *secs, if *secs == 0 { "skipped" } else { "success" })).collect();
-        wf_bucket::ci_db::record_jobs_at(&local, &rows).unwrap();
+        ci_database::ci_db::record_jobs_at(&local, &rows).unwrap();
     }
     let sealed = dir.join("jobs.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
@@ -1906,12 +1906,12 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
             "android.loopGrowthBytes": { "unit": "bytes", "median": memory, "min": memory, "max": memory, "values": [memory] }
         }
     });
-    let work = wf_bucket::ci_db::Working::detached().unwrap();
-    wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
+    let work = ci_database::ci_db::Working::detached().unwrap();
+    ci_database::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let sealed = dir.path().join("history.sealed");
     std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     let path = dir.path().join("ci-db-android-performance/rows.sqlite");
-    wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
+    ci_database::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let github = Github::start();
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({"id":77,"name":"mobile_build+publish"}))));
     let jobs = json!([job(501, "mobile_build / android-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
@@ -2159,20 +2159,20 @@ fn sealed_actions(dir: &std::path::Path) -> String {
 }
 
 /// `sealed_actions` with `more` run on the job-local database before it is merged (extra rows for the previous run, 14).
-fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &wf_bucket::ci_db::Connection)) -> String {
+fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &ci_database::ci_db::Connection)) -> String {
     let local = dir.join("actions-rows.sqlite");
-    let conn = wf_bucket::ci_db::Connection::open(&local).unwrap();
-    wf_bucket::ci_db::ensure_store(&local).unwrap();
+    let conn = ci_database::ci_db::Connection::open(&local).unwrap();
+    ci_database::ci_db::ensure_store(&local).unwrap();
     for i in 0..5 {
         let run = format!("{}", 10 + i);
-        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(&run, "backend_core+publish", 400.0, 0.0, 1, "core-tests")).unwrap();
-        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(&run, LAST_SHA, BASE - 7300 + i, "plan", 5, "success")]).unwrap();
+        ci_database::ci_db::record_run_profile_at(&local, &stored_profile(&run, "backend_core+publish", 400.0, 0.0, 1, "core-tests")).unwrap();
+        ci_database::ci_db::record_jobs_at(&local, &[stored_job(&run, LAST_SHA, BASE - 7300 + i, "plan", 5, "success")]).unwrap();
         let steps = [(1, "Set up job", 10, 1.0), (2, "Run ./.github/actions/install-test-deps", 10, 6.0), (3, "Flow tests", 80, 40.0)];
-        wf_bucket::ci_db::record_steps_at(&local, &steps.map(|(no, step, secs, _)| stored_step(&run, "core-tests (1/3)", no, step, secs))).unwrap();
-        let sampler = wf_bucket::ci_db::JobResources { workflow: "backend_core+publish".into(), runner: "GitHub Actions 3".into(), ..stored_sampler(&run, "core-tests-1") };
-        wf_bucket::ci_db::record_job_resources_at(&local, &[sampler]).unwrap();
-        let step_resources = steps.map(|(no, step, secs, idle)| wf_bucket::ci_db::StepResources { run: run.clone(), job: "core-tests (1/3)".into(), step_no: no, step: step.into(), duration_s: secs as f64, idle_s: idle, saturated_s: 0.0, iowait_avg: 2.0 });
-        wf_bucket::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
+        ci_database::ci_db::record_steps_at(&local, &steps.map(|(no, step, secs, _)| stored_step(&run, "core-tests (1/3)", no, step, secs))).unwrap();
+        let sampler = ci_database::ci_db::JobResources { workflow: "backend_core+publish".into(), runner: "GitHub Actions 3".into(), ..stored_sampler(&run, "core-tests-1") };
+        ci_database::ci_db::record_job_resources_at(&local, &[sampler]).unwrap();
+        let step_resources = steps.map(|(no, step, secs, idle)| ci_database::ci_db::StepResources { run: run.clone(), job: "core-tests (1/3)".into(), step_no: no, step: step.into(), duration_s: secs as f64, idle_s: idle, saturated_s: 0.0, iowait_avg: 2.0 });
+        ci_database::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
         conn.execute(
             "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
             &[json!(run), json!(BASE - 7300 + i), json!(if i == 4 { "error" } else { "ok" })],
@@ -2220,7 +2220,7 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
         })
         .collect();
     std::fs::write(stats.join("stats-core-tests-1.jsonl"), samples.join("\n")).unwrap();
-    let conn = wf_bucket::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
+    let conn = ci_database::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
     for (task, outcome) in [("t0", "hit"), ("t1", "hit"), ("t2", "hit"), ("t3", "ran")] {
         conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", &[json!(task), json!(outcome)]).unwrap();
     }
@@ -2618,11 +2618,11 @@ fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_oth
 #[test]
 fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_before_this_runs_do() {
     // Given a previous run with long halves (200 jobs of steps, 80 runners, tasks, failed restores), and runs of many jobs of their own
-    let more = |path: &std::path::Path, conn: &wf_bucket::ci_db::Connection| {
+    let more = |path: &std::path::Path, conn: &ci_database::ci_db::Connection| {
         let steps: Vec<_> = (0..200).map(|i| stored_step("14", &format!("core-tests ({i}/200)"), 1, "Flow tests", 90)).collect();
-        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
+        ci_database::ci_db::record_steps_at(path, &steps).unwrap();
         let samplers: Vec<_> = (0..80).map(|i| stored_sampler("14", &format!("shard-{i}"))).collect();
-        wf_bucket::ci_db::record_job_resources_at(path, &samplers).unwrap();
+        ci_database::ci_db::record_job_resources_at(path, &samplers).unwrap();
         for i in 0..80 {
             let job = format!("shard-{i}");
             conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", &[json!(BASE - 7000 + i), json!(job), json!(format!("{i}of80"))]).unwrap();
@@ -2669,9 +2669,9 @@ fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_bef
 #[test]
 fn a_long_last_run_slowest_steps_half_is_cut_with_its_details_block_closed_so_this_run_stays_outside_it() {
     // Given a previous run with 80 jobs of slow steps, so its collapsed Slowest steps table is over the half's cap
-    let more = |path: &std::path::Path, _: &wf_bucket::ci_db::Connection| {
+    let more = |path: &std::path::Path, _: &ci_database::ci_db::Connection| {
         let steps: Vec<_> = (0..80).map(|i| stored_step("14", &format!("core-tests ({i}/80)"), 1, "Flow tests", 90)).collect();
-        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
+        ci_database::ci_db::record_steps_at(path, &steps).unwrap();
     };
     let (db, github) = (tempfile::tempdir().unwrap(), Github::start());
     let sealed = sealed_actions_with(db.path(), &more);

@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 use std::time::Duration;
-use wf_bucket::cache_runs;
+use build_cache::cache_runs;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["dry-run"], positional: Positional::None, ..Spec::NONE };
@@ -159,14 +159,14 @@ pub(crate) fn list_jobs_of(env: &Env, run: &str) -> Result<Vec<Value>, String> {
 /// template is its stem, or the word a whole-name expression falls back to.
 fn named(mut job: Value) -> Value {
     if let Some(name) = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services")) {
-        let fallback = wf_bucket::job_name::unexpanded(&name).map(str::to_string);
+        let fallback = ci_database::job_name::unexpanded(&name).map(str::to_string);
         let unexpanded = fallback.is_some() || name.contains("${{");
         let name = match (fallback, name.split_once("${{")) {
             (Some(fallback), _) => fallback,
             (None, Some((stem, _))) => stem.trim().to_string(),
             (None, None) => name,
         };
-        job["name"] = Value::String(wf_bucket::job_name::job_name(&name).to_string());
+        job["name"] = Value::String(ci_database::job_name::job_name(&name).to_string());
         job["unexpanded"] = Value::Bool(unexpanded);
     }
     job
@@ -232,7 +232,7 @@ fn untagged(line: &str) -> &str {
 /// script's stderr, the tasks the build engine lists).
 fn causes(lines: &[String]) -> Vec<usize> {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
-    let markers = MARKERS.get_or_init(|| Regex::new(&format!("{CAUSE}|{}|{}", wf_run::output::FAILED, wf_bucket::cache::COMPILER_FAILED)).expect("a valid pattern"));
+    let markers = MARKERS.get_or_init(|| Regex::new(&format!("{CAUSE}|{}|{}", wf_run::output::FAILED, build_cache::cache::COMPILER_FAILED)).expect("a valid pattern"));
     let (mut hits, mut follow, mut listing) = (Vec::new(), 0usize, false);
     for (at, line) in lines.iter().enumerate() {
         let item = listing && line.starts_with("- ");
@@ -688,7 +688,7 @@ pub(crate) struct RunnerRow {
 }
 
 /// The runners as stored for a finished run (the sampler columns of `CI_JOB`), laid out like the live ones.
-pub(crate) fn runner_rows_of(resources: &[wf_bucket::ci_db::JobResources]) -> Vec<RunnerRow> {
+pub(crate) fn runner_rows_of(resources: &[ci_database::ci_db::JobResources]) -> Vec<RunnerRow> {
     resources
         .iter()
         .map(|r| RunnerRow {
@@ -1077,7 +1077,7 @@ fn applies(job: &Value) -> bool {
 
 /// The jobs that are not part of what the report is about: the report itself and the budget that runs after it.
 pub(crate) fn is_meta(job: &Value) -> bool {
-    matches!(wf_bucket::job_name::job_name(&text(job, "name")), "report" | "budget")
+    matches!(ci_database::job_name::job_name(&text(job, "name")), "report" | "budget")
 }
 
 /// A finished job's log, kept on the runner for the run so each update of the comment does not download every earlier log again.

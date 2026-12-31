@@ -107,7 +107,7 @@ fn given_a_report_when_run_twice_then_the_regressions_are_stored_and_read_back_b
     let second = run_wf(&["perf", "report", "--json"], &opts(&db));
     assert_eq!((first.exit_code, second.exit_code), (0, 0));
 
-    let stored = wf_bucket::frame_history::regressions(&db, "ci/12/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-02T10:00:00Z/bbb").unwrap();
+    let stored = ci_database::frame_history::regressions(&db, "ci/12/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-02T10:00:00Z/bbb").unwrap();
 
     let mut seen: Vec<(&str, &str)> = stored.iter().map(|r| (r.metric.as_str(), r.verdict.as_str())).collect();
     seen.sort_unstable();

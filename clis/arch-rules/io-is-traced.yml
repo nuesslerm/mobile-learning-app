@@ -25,7 +25,9 @@ files:
   # BEGIN generated:rule-files
   - "**/agent-config-sync/src/**/*.rs"
   - "**/blob-cache/src/**/*.rs"
+  - "**/build-cache/src/**/*.rs"
   - "**/cdp/src/**/*.rs"
+  - "**/ci-database/src/**/*.rs"
   - "**/ci-host/src/**/*.rs"
   - "**/conductor-serve/src/**/*.rs"
   - "**/deploy/src/**/*.rs"
@@ -78,7 +80,6 @@ files:
   - "**/toolchain/src/**/*.rs"
   - "**/vnc-auth-capture/listener/src/**/*.rs"
   - "**/wf-bench/src/**/*.rs"
-  - "**/wf-bucket/src/**/*.rs"
   - "**/wf-harness/src/**/*.rs"
   - "**/wf-kit/src/**/*.rs"
   - "**/wf-lazy/src/**/*.rs"
