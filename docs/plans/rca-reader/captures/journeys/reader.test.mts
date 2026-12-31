@@ -6,7 +6,7 @@ import test from "node:test";
 const read = (file: string) => readFileSync(new URL(file, import.meta.url));
 const json = (file: string) => JSON.parse(read(file).toString());
 const source = json("../comparison/acquisition.json").set;
-const names = ["simulator"];
+const names = ["simulator", "web"];
 const captures = new Set<string>();
 
 for (const name of names) {
@@ -53,7 +53,9 @@ for (const name of names) {
       }
     }
     assert.deepEqual(modes, new Set(["ax", "screenshot", "hybrid"]));
-    assert.deepEqual([...byCase.keys()].sort(), source.map(key).sort());
+    const expected = name === "simulator" ? source :
+      source.filter((item: {case: string}) => ["flight", "oranges"].includes(item.case));
+    assert.deepEqual([...byCase.keys()].sort(), expected.map(key).sort());
   });
 
   test(`Given both views on ${name}, when chat reopens, then each selected revision matches the saved answer`, () => {
@@ -94,6 +96,25 @@ for (const name of names) {
     }
   });
 }
+
+test("Given the Python journeys, when Reader changes devices, then the channels and routing agree", () => {
+  const simulator = json("simulator/results.json").runs;
+  for (const web of json("web/results.json").runs) {
+    const paired = simulator.findLast((item: typeof web) =>
+      item.case === web.case && item.browser === web.browser && item.mode === web.mode);
+    assert.ok(paired);
+    assert.notEqual(paired.thread, web.thread);
+    assert.equal(web.harness.metricsPosted, true);
+    for (const [index, step] of web.steps.entries()) {
+      assert.deepEqual(step.sha256, paired.steps[index].sha256);
+      assert.equal(step.receipt === step.capture,
+        paired.steps[index].receipt === paired.steps[index].capture);
+      assert.equal(step.previous == null, paired.steps[index].previous == null);
+      assert.equal(web.checks[index].programSha256, web.originalChecks[index].programSha256);
+      assert.equal(web.checks[index].passes, web.checks[index].vectors);
+    }
+  }
+});
 
 test("Given the compact flight answer, when replayed, then the recordings follow the original clock and the answer survives chat", () => {
   const result = json("cues/results.json");

@@ -1,0 +1,622 @@
+{
+  "readerRevision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+  "debugSenderRevision": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+  "executor": "31d491b8cb06f118b98c9c35449935bdde4a49fb",
+  "runs": [
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "mode": "ax",
+      "thread": "6040f4d3-30e7-4a30-ae8a-f04b139045d5",
+      "problem": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+      "original": {
+        "sha256": "f22c227365950c58c35f7f030e8a3791e3488d6d3f625fa5493d53ea5da82809"
+      },
+      "steps": [
+        {
+          "acquisition": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "sequence": 1798734961997,
+          "receipt": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "sourceIds": [
+            "90F61917-1637-433E-8FAF-8F0D4D12F392"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "startMs": 1798734961696,
+          "commandMs": 1661,
+          "firstDeltaMs": 8041,
+          "settledMs": 15808,
+          "observedMs": 16972,
+          "readerFrameSha256": "5affff15d675f1e6c337b17e3c8f0bbc60a658691491bb68ae0f03cc6e8ce7ab",
+          "characters": 4717,
+          "readerSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95"
+        },
+        {
+          "acquisition": "44b063f0-3dd9-4776-81ec-d60a12d97bc5",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "AD9161B5-23B5-46A5-AB37-5999A8EACE0E",
+          "sequence": 1798734979111,
+          "receipt": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "sourceIds": [
+            "90F61917-1637-433E-8FAF-8F0D4D12F392"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "startMs": 1798734978684,
+          "commandMs": 1007,
+          "firstDeltaMs": null,
+          "settledMs": 1091,
+          "observedMs": 1718,
+          "readerFrameSha256": "5affff15d675f1e6c337b17e3c8f0bbc60a658691491bb68ae0f03cc6e8ce7ab",
+          "characters": 4717,
+          "readerSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95",
+        "projectionSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95",
+        "questionSha256": "38b770263a904ddd99cc3de24338f018d7638e21a1a78a33e1f9ce3bf5ed413a",
+        "frameSha256": "a391a65687dfe2f39f865159f22883e8007c1047aa4e66d910cfb7819034b343",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "2bc7c2653c28907ebb1d47f1049973cad9eac227f7e8f823fbda28e3283c3e3f",
+      "harness": {
+        "runId": "run-b05cbc7217f51a95",
+        "verdict": "pass",
+        "device": "iphone-15-pro",
+        "screen": "2628x1374",
+        "sha": "75e221c7f4f188a65ab836d98ed12832decaf6c2",
+        "reportSha256": "ae36da49cc16585794460b44590f9894a72142fb556f0935c52af5742677d5b2",
+        "rawRecordingSha256": "da1d7efab5861ee5f3d2b0a5c4ffff7e5252777cb4fbfb7de4384d117cf8d154",
+        "durationS": 33.6,
+        "metricsPosted": true
+      },
+      "clip": {
+        "file": "py-chrome-oranges.mp4",
+        "sha256": "d712ed890771c638210a3ff8f8b2f340df0b78eb6e505c961632a40a60f91472"
+      },
+      "passed": true,
+      "rca": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "series": "python",
+      "readerRevision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "checks": [
+        {
+          "press": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "status": "complete",
+          "answerSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95",
+          "programSha256": "9263f507fb0527d34a25475e576411dcd3b699140056905c433019972e9f25ca",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "AD9161B5-23B5-46A5-AB37-5999A8EACE0E",
+          "status": "complete",
+          "answerSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95",
+          "programSha256": "9263f507fb0527d34a25475e576411dcd3b699140056905c433019972e9f25ca",
+          "vectors": 5,
+          "passes": 5
+        }
+      ],
+      "originalChecks": [
+        {
+          "press": "90F61917-1637-433E-8FAF-8F0D4D12F392",
+          "status": "complete",
+          "answerSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95",
+          "programSha256": "9263f507fb0527d34a25475e576411dcd3b699140056905c433019972e9f25ca",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "AD9161B5-23B5-46A5-AB37-5999A8EACE0E",
+          "status": "complete",
+          "answerSha256": "d4d2352e5f564017652b062fe93b100c7ff3636812b148bd0d2ab797ad9b3f95",
+          "programSha256": "9263f507fb0527d34a25475e576411dcd3b699140056905c433019972e9f25ca",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "mode": "hybrid",
+      "thread": "e2ea903c-4931-4be7-8997-02efa48ed098",
+      "problem": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+      "original": {
+        "sha256": "2a10cf0c146ef465a26dc6939fe646d2edf9d2cdcef5fb77511cb20bd53e41a7"
+      },
+      "steps": [
+        {
+          "acquisition": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "sha256": {
+            "ax": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+            "image": "c7de522cdf7d38cf28b11208820428df473be2e695ed45e2d5408a85f53f7fca"
+          },
+          "capture": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "sequence": 1798735063414,
+          "receipt": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "sourceIds": [
+            "E65E4CCC-79E9-4E14-A360-E255282BF555"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "startMs": 1798735063246,
+          "commandMs": 789,
+          "firstDeltaMs": 7778,
+          "settledMs": 30583,
+          "observedMs": 31405,
+          "readerFrameSha256": "8237eaa9f3c782354418fa9eec8dd1a6ac56ea0fecca01e52cd981db3cb47e62",
+          "characters": 4306,
+          "readerSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13"
+        },
+        {
+          "acquisition": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+          "sha256": {
+            "ax": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+            "image": "4cdb9a42d6a760ca1022e39a7f6812b787bf0641d9665e0ef276e521ff338baf"
+          },
+          "capture": "3653AEC9-EEA9-4B99-BE30-7E2906801434",
+          "sequence": 1798735094759,
+          "receipt": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "sourceIds": [
+            "E65E4CCC-79E9-4E14-A360-E255282BF555"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "startMs": 1798735094668,
+          "commandMs": 5928,
+          "firstDeltaMs": null,
+          "settledMs": 6046,
+          "observedMs": 6967,
+          "readerFrameSha256": "8237eaa9f3c782354418fa9eec8dd1a6ac56ea0fecca01e52cd981db3cb47e62",
+          "characters": 4306,
+          "readerSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13",
+        "projectionSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13",
+        "questionSha256": "8ed42b68b042925f18447b8ece7d0fb145da7f4e3004084f6c087086e272330a",
+        "frameSha256": "ca17e52d7a0b4f0e8740529ad3d6b3c2199ae25a76d798484efe7fbb4d570a2b",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "7bb57ec3fabb5c051ad620468eebb6f960ce7c7a4380b1af2b0fce15d2c6a7a5",
+      "harness": {
+        "runId": "run-f48200c12663543c",
+        "verdict": "pass",
+        "device": "iphone-15-pro",
+        "screen": "2628x1374",
+        "sha": "75e221c7f4f188a65ab836d98ed12832decaf6c2",
+        "reportSha256": "42ecf6077fb2648f52b2969a0f22f7352c3b49289b43e127750d34828fbfaa11",
+        "rawRecordingSha256": "4f869cea8517eb49092312dfb548570af5126b3cd73cdeb94a54d1a2ec6c00de",
+        "durationS": 55.2,
+        "metricsPosted": true
+      },
+      "clip": {
+        "file": "py-chrome-flight.mp4",
+        "sha256": "ab169fa562632b08b0a2c88fb84867f29efbf40d14f9edf0adeb135ebf94e60f"
+      },
+      "passed": true,
+      "rca": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "series": "python",
+      "readerRevision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "checks": [
+        {
+          "press": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "status": "complete",
+          "answerSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13",
+          "programSha256": "31c2c31fb0af07f1e3cfeb53e73d7a5a1c5ca7aaec97553526aea2f47949191f",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "3653AEC9-EEA9-4B99-BE30-7E2906801434",
+          "status": "complete",
+          "answerSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13",
+          "programSha256": "31c2c31fb0af07f1e3cfeb53e73d7a5a1c5ca7aaec97553526aea2f47949191f",
+          "vectors": 4,
+          "passes": 4
+        }
+      ],
+      "originalChecks": [
+        {
+          "press": "E65E4CCC-79E9-4E14-A360-E255282BF555",
+          "status": "complete",
+          "answerSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13",
+          "programSha256": "31c2c31fb0af07f1e3cfeb53e73d7a5a1c5ca7aaec97553526aea2f47949191f",
+          "vectors": 4,
+          "passes": 0
+        },
+        {
+          "press": "3653AEC9-EEA9-4B99-BE30-7E2906801434",
+          "status": "complete",
+          "answerSha256": "bf2968bf8ed0ab351c9aed8b9b9f63a76984042225e27e1ff425dd6568d1dd13",
+          "programSha256": "31c2c31fb0af07f1e3cfeb53e73d7a5a1c5ca7aaec97553526aea2f47949191f",
+          "vectors": 4,
+          "passes": 0
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "mode": "hybrid",
+      "thread": "96ae2e56-6750-4901-9944-c2ee4d4af94d",
+      "problem": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+      "original": {
+        "sha256": "de6177f30bfcfaa9c3b5ce7eefe229158d283376da2a762f14a7bfdfb694ced4"
+      },
+      "steps": [
+        {
+          "acquisition": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "sha256": {
+            "ax": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+            "image": "dae73e82c4c5c0055d8dad83737193274c0b92b5187185efb897b25de28198c3"
+          },
+          "capture": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "sequence": 1798735003288,
+          "receipt": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "sourceIds": [
+            "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "startMs": 1798735003034,
+          "commandMs": 1030,
+          "firstDeltaMs": 6331,
+          "settledMs": 30476,
+          "observedMs": 32071,
+          "readerFrameSha256": "f993e6cd7dc8fefb921e4a53044f113e8e7b85637bf25a843856094be3059e69",
+          "characters": 4124,
+          "readerSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7"
+        },
+        {
+          "acquisition": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+          "sha256": {
+            "ax": "9b07198df2e432a3970395749733737c9146834b08e1a7281d1cfa1adc2c332d",
+            "image": "fe25c8e43748d8032eab474a206344b213264e0420fe90dc4c7e05ab3617d63e"
+          },
+          "capture": "2504E808-996C-4DC5-80D2-E9FC747ED46E",
+          "sequence": 1798735035475,
+          "receipt": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "sourceIds": [
+            "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "startMs": 1798735035131,
+          "commandMs": 7269,
+          "firstDeltaMs": null,
+          "settledMs": 7360,
+          "observedMs": 8401,
+          "readerFrameSha256": "f993e6cd7dc8fefb921e4a53044f113e8e7b85637bf25a843856094be3059e69",
+          "characters": 4124,
+          "readerSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7",
+        "projectionSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7",
+        "questionSha256": "4054c802137efe6c576b48ecb20919d6c01bca64798dbf0fa6754c086b0c9045",
+        "frameSha256": "98aa103e66f440f87c01a09d13d656dc1c086bc11c3c2c36e16b332a51da58dd",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "5c7c0a88d3812bb6132406451b9c7e4ac520462ffc8189b6f3066740cc0f5502",
+      "harness": {
+        "runId": "run-21662e405c37a8d2",
+        "verdict": "pass",
+        "device": "iphone-15-pro",
+        "screen": "2628x1374",
+        "sha": "75e221c7f4f188a65ab836d98ed12832decaf6c2",
+        "reportSha256": "7bc0382b9f409cdef12591054d379b88b0e1db1c1bb84cf7a375c435ee03af8c",
+        "rawRecordingSha256": "b0706da852ec52fcf9dd53cb72057b72cba84612fafa3a0167cb1842e9aed50b",
+        "durationS": 56.4,
+        "metricsPosted": true
+      },
+      "clip": {
+        "file": "py-firefox-oranges.mp4",
+        "sha256": "ab298832a627523ca38c634045ddd14504ecc038299f5590f8bcc9610e604695"
+      },
+      "passed": true,
+      "rca": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "series": "python",
+      "readerRevision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "checks": [
+        {
+          "press": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "status": "complete",
+          "answerSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7",
+          "programSha256": "3ecbe70532ef4ec9453e56e80f9b9bec2b2f759d0863a10c3539f36ca213ec8c",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "2504E808-996C-4DC5-80D2-E9FC747ED46E",
+          "status": "complete",
+          "answerSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7",
+          "programSha256": "3ecbe70532ef4ec9453e56e80f9b9bec2b2f759d0863a10c3539f36ca213ec8c",
+          "vectors": 5,
+          "passes": 5
+        }
+      ],
+      "originalChecks": [
+        {
+          "press": "BE4E0546-13C9-4C9E-BFFB-9F7A39A82E6D",
+          "status": "complete",
+          "answerSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7",
+          "programSha256": "3ecbe70532ef4ec9453e56e80f9b9bec2b2f759d0863a10c3539f36ca213ec8c",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "2504E808-996C-4DC5-80D2-E9FC747ED46E",
+          "status": "complete",
+          "answerSha256": "21186052a9b5dfed635cafd37443946240c28236d7b642d88d9ade50f3d20af7",
+          "programSha256": "3ecbe70532ef4ec9453e56e80f9b9bec2b2f759d0863a10c3539f36ca213ec8c",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "mode": "ax",
+      "thread": "f6631efd-e7b5-4fe3-8263-cf2c5e53a859",
+      "problem": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+      "original": {
+        "sha256": "45583da3e254e93d1e08ea8dc192914c743d2202ebcfdd0d0850e8172b8422ec"
+      },
+      "steps": [
+        {
+          "acquisition": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "sha256": {
+            "ax": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe"
+          },
+          "capture": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "sequence": 1798735124779,
+          "receipt": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "sourceIds": [
+            "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "startMs": 1798735124353,
+          "commandMs": 1355,
+          "firstDeltaMs": 5759,
+          "settledMs": 10190,
+          "observedMs": 11935,
+          "readerFrameSha256": "d6852e0524825275676a10b3b8fbb0c4a122b9b2d8720a52855b011fb2a735d8",
+          "characters": 3499,
+          "readerSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e"
+        },
+        {
+          "acquisition": "22369a7a-df56-4557-84bf-55b2f19f9031",
+          "sha256": {
+            "ax": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe"
+          },
+          "capture": "0F11DA51-447B-4043-9266-B5F14CBA8A8D",
+          "sequence": 1798735136564,
+          "receipt": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "sourceIds": [
+            "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "startMs": 1798735136340,
+          "commandMs": 1271,
+          "firstDeltaMs": null,
+          "settledMs": 1374,
+          "observedMs": 1889,
+          "readerFrameSha256": "d6852e0524825275676a10b3b8fbb0c4a122b9b2d8720a52855b011fb2a735d8",
+          "characters": 3499,
+          "readerSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e",
+        "projectionSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e",
+        "questionSha256": "8e2bf33501ff1f92a39e75078239e5ddd5e34e5aab52fe3a1ef6697d4aa89ea3",
+        "frameSha256": "4f0997bccb73b229f86032ff7a63d0dd806e6677662f288252b496ce7fb415ce",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "fc6e9f3ea9afb9ad9f64fc0ce9aa043c931c0000fcefa385cdebbe9ef7e56164",
+      "harness": {
+        "runId": "run-06a4deebdb4d5b9f",
+        "verdict": "pass",
+        "device": "iphone-15-pro",
+        "screen": "2628x1374",
+        "sha": "75e221c7f4f188a65ab836d98ed12832decaf6c2",
+        "reportSha256": "e8d43d1af9deafdd19e39c29019b5332c40ce74fd70821ed19470dc8fc1a3c79",
+        "rawRecordingSha256": "80c48d85832b9dbe6b10fc8933c2ee39ca85cf7cdc614d931b0cdeb7f1cfd6e1",
+        "durationS": 39.4,
+        "metricsPosted": true
+      },
+      "clip": {
+        "file": "py-firefox-flight.mp4",
+        "sha256": "10a77f622a9c1a0ec8c252451c650d843a5320e1495643a0ad993eaa62d756a2"
+      },
+      "passed": true,
+      "rca": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "series": "python",
+      "readerRevision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "checks": [
+        {
+          "press": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "status": "complete",
+          "answerSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e",
+          "programSha256": "dd4021ca733712152a7683c3d4ee8830fcbc5a1b586a7f09066835a856fac7f2",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "0F11DA51-447B-4043-9266-B5F14CBA8A8D",
+          "status": "complete",
+          "answerSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e",
+          "programSha256": "dd4021ca733712152a7683c3d4ee8830fcbc5a1b586a7f09066835a856fac7f2",
+          "vectors": 4,
+          "passes": 4
+        }
+      ],
+      "originalChecks": [
+        {
+          "press": "08E28660-A2F5-4CA3-8F4F-B3B0A5B80D82",
+          "status": "complete",
+          "answerSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e",
+          "programSha256": "dd4021ca733712152a7683c3d4ee8830fcbc5a1b586a7f09066835a856fac7f2",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "0F11DA51-447B-4043-9266-B5F14CBA8A8D",
+          "status": "complete",
+          "answerSha256": "37b57460a6074342722220ff9a74c2c3290d96564f32e7bc9dc58f297bb1a34e",
+          "programSha256": "dd4021ca733712152a7683c3d4ee8830fcbc5a1b586a7f09066835a856fac7f2",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "mode": "screenshot",
+      "thread": "25c17884-2b9e-454e-8d7a-9ae6b4f2d50d",
+      "problem": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+      "original": {
+        "sha256": "2a10cf0c146ef465a26dc6939fe646d2edf9d2cdcef5fb77511cb20bd53e41a7"
+      },
+      "steps": [
+        {
+          "acquisition": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "sha256": {
+            "image": "c7de522cdf7d38cf28b11208820428df473be2e695ed45e2d5408a85f53f7fca"
+          },
+          "capture": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "sequence": 1798735168053,
+          "receipt": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "sourceIds": [
+            "321B26B1-464F-4FFC-BB3F-644C89E0F189"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "startMs": 1798735167565,
+          "commandMs": 1195,
+          "firstDeltaMs": 13646,
+          "settledMs": 30679,
+          "observedMs": 31369,
+          "readerFrameSha256": "f4bfd3b175bf3f479e300ed13c62dbe38f0c3b9e60bfe5be48aefd07f9d1991b",
+          "characters": 3951,
+          "readerSha256": "9b062d7c63a55def66e7bc690de9213b682e2c6242b3472c1f3cc075dd852daa"
+        },
+        {
+          "acquisition": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+          "sha256": {
+            "image": "4cdb9a42d6a760ca1022e39a7f6812b787bf0641d9665e0ef276e521ff338baf"
+          },
+          "capture": "CD9DDCAF-3642-4971-A89A-6770899BEADB",
+          "sequence": 1798735199193,
+          "receipt": "CD9DDCAF-3642-4971-A89A-6770899BEADB",
+          "sourceIds": [
+            "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+            "CD9DDCAF-3642-4971-A89A-6770899BEADB"
+          ],
+          "previous": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "status": "complete",
+          "question": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "startMs": 1798735198944,
+          "commandMs": 4981,
+          "firstDeltaMs": 11789,
+          "settledMs": 23793,
+          "observedMs": 25474,
+          "readerFrameSha256": "5b537f40e4a992faf9f5aca5655fece9930c3b351fde9ee504da1a4b26e55b80",
+          "characters": 4092,
+          "readerSha256": "c639283c959361201d86072e655aa65b58f7e408ffda298448ba270d248bfcf8"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "c639283c959361201d86072e655aa65b58f7e408ffda298448ba270d248bfcf8",
+        "projectionSha256": "c639283c959361201d86072e655aa65b58f7e408ffda298448ba270d248bfcf8",
+        "questionSha256": "cd79f08a764ba2e8509658612c21de06e4da5b1791f0811ae15b831aeddd21f3",
+        "frameSha256": "b811cd27e291874a778f9a475e59bff634d8417a50326db933f4926c7341f33e",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "2894d081f6b8f366144d1401db59da1029f1b059d511ebf73446530225a9b6cc",
+      "harness": {
+        "runId": "run-c094c91eaa3034cd",
+        "verdict": "pass",
+        "device": "iphone-15-pro",
+        "screen": "2628x1374",
+        "sha": "75e221c7f4f188a65ab836d98ed12832decaf6c2",
+        "reportSha256": "3949851e79852a3b77695fee2b762c4270a36b588b5acb22e8467c20ac96e220",
+        "rawRecordingSha256": "e97c483b3559389fc68d7e85718baab7ac901b3d22bdc4700654477e503aa241",
+        "durationS": 72.0,
+        "metricsPosted": true
+      },
+      "clip": {
+        "file": "check-chrome-flight.mp4",
+        "sha256": "2d8c57991c45e87d3a46828b21b4dcc156a7c50533b3614aeb75bdd66d8a44e2"
+      },
+      "passed": true,
+      "rca": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "series": "fold",
+      "readerRevision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+      "checks": [
+        {
+          "press": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "status": "complete",
+          "answerSha256": "9b062d7c63a55def66e7bc690de9213b682e2c6242b3472c1f3cc075dd852daa",
+          "programSha256": "946f8df87db5d51fc1114432786d8e51529e2497a5768e35aa1c682b1a5f6471",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "CD9DDCAF-3642-4971-A89A-6770899BEADB",
+          "status": "complete",
+          "answerSha256": "c639283c959361201d86072e655aa65b58f7e408ffda298448ba270d248bfcf8",
+          "programSha256": "d1c4343c82fac599d99c591d820591d921f291b5efa51871f6000541c4d5a16a",
+          "vectors": 4,
+          "passes": 4
+        }
+      ],
+      "originalChecks": [
+        {
+          "press": "321B26B1-464F-4FFC-BB3F-644C89E0F189",
+          "status": "complete",
+          "answerSha256": "9b062d7c63a55def66e7bc690de9213b682e2c6242b3472c1f3cc075dd852daa",
+          "programSha256": "946f8df87db5d51fc1114432786d8e51529e2497a5768e35aa1c682b1a5f6471",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "CD9DDCAF-3642-4971-A89A-6770899BEADB",
+          "status": "complete",
+          "answerSha256": "c639283c959361201d86072e655aa65b58f7e408ffda298448ba270d248bfcf8",
+          "programSha256": "d1c4343c82fac599d99c591d820591d921f291b5efa51871f6000541c4d5a16a",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    }
+  ]
+}
