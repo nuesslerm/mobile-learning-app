@@ -53,7 +53,10 @@ impl SqliteCiStore {
         let options = SqliteConnectOptions::new().filename(path).create_if_missing(true).journal_mode(SqliteJournalMode::Delete).busy_timeout(Duration::from_secs(10));
         let pool = SqlitePoolOptions::new().max_connections(1).connect_with(options).await.map_err(|e| StoreError::Backend(e.to_string()))?;
         let db = SqlxSqliteConnector::from_sqlx_sqlite_pool(pool);
+        // held over the check and the change: another process may be creating the same file
+        db.execute_unprepared("BEGIN IMMEDIATE").await.map_err(backend)?;
         Migrator::up(&db, None).await.map_err(backend)?;
+        db.execute_unprepared("COMMIT").await.map_err(backend)?;
         Ok(Self { db })
     }
 
@@ -350,6 +353,25 @@ mod tests {
         let (report, sidecars) = (reopened.report("100").await.unwrap(), std::fs::read_dir(&dir).unwrap().count());
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!((report, sidecars), (full_report("100"), 1));
+    }
+
+    #[tokio::test]
+    async fn given_no_file_yet_when_several_stores_open_it_at_once_then_each_opens_with_every_table() {
+        // Given a path where no database is yet
+        let dir = std::env::temp_dir().join(format!("ci-store-race-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for round in 0..10 {
+            let file = dir.join(format!("{round}.sqlite"));
+            // When four stores open it at once
+            let opening: Vec<_> = (0..4).map(|_| tokio::spawn({ let file = file.clone(); async move { SqliteCiStore::open(&file).await } })).collect();
+            // Then none fails, and what each writes is stored
+            for (i, store) in opening.into_iter().enumerate() {
+                let store = store.await.unwrap().unwrap();
+                store.write(&full_report(&i.to_string())).await.unwrap();
+                assert_eq!(store.report(&i.to_string()).await.unwrap(), full_report(&i.to_string()));
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test]
