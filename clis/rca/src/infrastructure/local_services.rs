@@ -98,7 +98,7 @@ fn traffic(args: &[String]) -> Option<i32> {
     }
     let socket = Path::new(parsed.val("traffic-dir")?).join("traffic.sock");
     let follow = || -> io::Result<()> {
-        let mut reader = io::BufReader::new(UnixStream::connect(&socket)?);
+        let mut reader = io::BufReader::new(tracing::info_span!("socket.connect", network.peer.address = %socket.display()).in_scope(|| UnixStream::connect(&socket))?);
         let mut output = io::stdout().lock();
         let mut line = Vec::new();
         reader.read_until(b'\n', &mut line)?;

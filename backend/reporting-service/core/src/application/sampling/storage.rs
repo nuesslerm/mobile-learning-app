@@ -21,15 +21,9 @@ pub struct SampleStorageHandler {
 }
 
 impl SampleStorageHandler {
-    async fn samples(&self, now: i64) -> Vec<Sample> {
-        let containers = match self.docker.system_df().await {
-            Ok(containers) => containers,
-            Err(error) => {
-                tracing::error!(error = %error, "sample.storage.df_failed");
-                return Vec::new();
-            }
-        };
-        containers
+    async fn samples(&self, now: i64) -> Result<Vec<Sample>, PortError> {
+        let containers = self.docker.system_df().await?;
+        let samples = containers
             .iter()
             .filter_map(|container| {
                 let name = container.display_name();
@@ -41,13 +35,14 @@ impl SampleStorageHandler {
                 })
             })
             .flatten()
-            .collect()
+            .collect();
+        Ok(samples)
     }
 }
 
 impl Handler<SampleStorage> for SampleStorageHandler {
     async fn handle(&self, _: SampleStorage) -> Result<(), PortError> {
-        let samples = self.samples(self.clock.now_ms()).await;
+        let samples = self.samples(self.clock.now_ms()).await?;
         record(self.store.as_ref(), self.publisher.as_ref(), samples).await
     }
 }

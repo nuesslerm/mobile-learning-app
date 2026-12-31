@@ -1,0 +1,14 @@
+id: io-is-traced
+valid:
+  - "async fn f() { waits::output_async(Command::new(\"git\").arg(\"status\"), LIMIT).await; }"
+  - "fn f() { let mut command = Command::new(\"xvfb\"); waits::spawn_async(&mut command); }"
+  - "async fn f() { response.status().as_u16(); }"
+  - "async fn f() { tokio::spawn(async move {}); }"
+  - "async fn f() { UnixStream::connect(path).instrument(span).await; }"
+  - "fn f() { span.in_scope(|| UnixStream::connect(path)); }"
+  - "mod tests { fn f() { Command::new(\"git\").output(); } }"
+invalid:
+  - "async fn f() { Command::new(\"git\").arg(\"status\").output().await; }"
+  - "fn f() { let mut command = Command::new(\"git\"); command.kill_on_drop(true).spawn(); }"
+  - "async fn f() { let mut command = tool(); command.status().await; }"
+  - "async fn f() { UnixStream::connect(path).await; }"

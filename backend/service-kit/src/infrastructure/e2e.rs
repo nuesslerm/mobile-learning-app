@@ -11,7 +11,7 @@ pub fn setting(key: &str) -> String {
         .ok()
         .filter(|v| !v.is_empty())
         .or_else(|| {
-            let out = std::process::Command::new("wf").args(["secret", "get", key]).output().ok()?;
+            let out = waits::output(std::process::Command::new("wf").args(["secret", "get", key]), waits::TOOL_DEADLINE).ok()?;
             out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|v| !v.is_empty())
         })
         .unwrap_or_else(|| panic!("{key} is unset and `wf secret get {key}` gave nothing; the deployed test needs it"))

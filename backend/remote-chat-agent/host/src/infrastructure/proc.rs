@@ -5,10 +5,11 @@ pub use remote_chat_agent_core::application::ports::{ExecError, Output};
 use remote_chat_agent_core::application::ports::Commands;
 use async_trait::async_trait;
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
+use tokio::task::JoinHandle;
 
 const MAX_BUFFER: usize = 4 * 1024 * 1024;
 
@@ -39,31 +40,40 @@ async fn run(file: &str, args: &[&str], cwd: Option<&Path>, timeout: Option<Dura
     if let Some(dir) = cwd {
         command.current_dir(dir);
     }
-    let mut child = command
-        .spawn()
-        .map_err(|e| ExecError::not_started(file, &e.kind().to_string()))?;
+    let ended = waits::run_async(&mut command, |child| follow(child, timeout)).await.map_err(|e| ExecError::not_started(file, &e.kind().to_string()))?;
+    let (out, err) = (String::from_utf8_lossy(&ended.stdout.0).into_owned(), String::from_utf8_lossy(&ended.stderr.0).into_owned());
+    match ended.status {
+        None => Err(ExecError::timed_out(file, args, out, err)),
+        Some(_) if ended.stdout.1 || ended.stderr.1 => Err(ExecError { message: "stdout maxBuffer length exceeded".into(), stdout: out, stderr: err }),
+        Some(Ok(status)) if status.success() => Ok(Output { stdout: out }),
+        Some(_) => Err(ExecError::failed(file, args, out, err)),
+    }
+}
+
+/// How a child ended (`None` when it was killed at its deadline) and what `capped` kept of its output.
+struct Ended {
+    status: Option<std::io::Result<ExitStatus>>,
+    stdout: (Vec<u8>, bool),
+    stderr: (Vec<u8>, bool),
+}
+
+async fn follow(mut child: Child, timeout: Option<Duration>) -> (Ended, Option<ExitStatus>) {
     let stdout = child.stdout.take().map(|pipe| tokio::spawn(capped(pipe)));
     let stderr = child.stderr.take().map(|pipe| tokio::spawn(capped(pipe)));
-    let text = |joined: Option<Result<(Vec<u8>, bool), tokio::task::JoinError>>| joined.and_then(Result::ok).unwrap_or_default();
-
-    let waited = match timeout {
+    let status = match timeout {
         Some(limit) => tokio::time::timeout(limit, child.wait()).await.ok(),
         None => Some(child.wait().await),
     };
-    let Some(status) = waited else {
+    if status.is_none() {
         let _ = child.kill().await;
-        let (out, _) = text(match stdout { Some(task) => Some(task.await), None => None });
-        let (err, _) = text(match stderr { Some(task) => Some(task.await), None => None });
-        return Err(ExecError::timed_out(file, args, String::from_utf8_lossy(&out).into_owned(), String::from_utf8_lossy(&err).into_owned()));
-    };
-    let (out, out_over) = text(match stdout { Some(task) => Some(task.await), None => None });
-    let (err, err_over) = text(match stderr { Some(task) => Some(task.await), None => None });
-    let (out, err) = (String::from_utf8_lossy(&out).into_owned(), String::from_utf8_lossy(&err).into_owned());
-    if out_over || err_over {
-        return Err(ExecError { message: "stdout maxBuffer length exceeded".into(), stdout: out, stderr: err });
     }
-    match status {
-        Ok(status) if status.success() => Ok(Output { stdout: out }),
-        _ => Err(ExecError::failed(file, args, out, err)),
+    let exit = status.as_ref().and_then(|status| status.as_ref().ok()).copied();
+    (Ended { status, stdout: kept(stdout).await, stderr: kept(stderr).await }, exit)
+}
+
+async fn kept(reading: Option<JoinHandle<(Vec<u8>, bool)>>) -> (Vec<u8>, bool) {
+    match reading {
+        Some(task) => task.await.unwrap_or_default(),
+        None => Default::default(),
     }
 }

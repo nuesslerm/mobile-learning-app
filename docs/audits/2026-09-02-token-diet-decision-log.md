@@ -6835,3 +6835,12 @@ One local invocation each of `wf test publish --no-record` on the same iPhone fl
 - Pilot, `reporting-service`: 18 public functions became 12 use cases; its API and its sweeps answer as before (the 9 earlier flow and 5 integration tests pass with only their imports changed), and a new flow test finds all 12 in the trace.
 - Two rules (`application-exports-only-use-cases`, `use-case-runs-through-its-binding`) cover a package from the day it sets `useCases = true`. The whole backend rule scan takes 1 s with them.
 - Kept out: a wrapper per function by hand (forgotten sooner or later) and a span on every public function (hundreds of helpers would hide the use cases).
+
+### 2026-12-31 — a backend service's programs and connections are spans (#121, U5)
+
+- The rule `io-is-traced` now covers `backend/` as well as `clis/`. What starts a program and what opens a connection is described once, in `backend/arch-utils`, and both rule sets read it. A connection passes inside `.instrument(..)` or `.in_scope(..)`.
+- It found eight places in four packages, all converted, plus one socket in `clis/rca` that the older rule had missed. Three scans of the backend each, on a busy Mac: 3.5, 3.7 and 5.2 s with the rule, 3.1, 3.6 and 4.3 s without, so its cost is within the noise.
+- Decision: a file read gets no span, `/proc` included. The rule has never covered them in `clis/`, and they are local and fast.
+- Corrected: the Docker socket of `reporting-service` did have spans already; #121 said it had none.
+- Decision: a container or storage sweep whose Docker list fails now ends as `error`. It ended as `ok` with nothing stored, so a stopped Docker engine looked like a healthy sweep in the trace.
+- The hosted review of this work (H1) has posted three findings, two of them false. It stays advisory.

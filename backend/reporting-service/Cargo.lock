@@ -2320,11 +2320,12 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "waits"
-version = "0.2.2"
+version = "0.3.4"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "7571826200fb5f00eb240669c8e6d4e83c72d525ef28cdc1ba1492102a57f061"
+checksum = "e8ab6936c4c0127aa5c0df2807dae9ab33f6692490bab306b540872c1741ae56"
 dependencies = [
  "tokio",
+ "tracing",
 ]
 
 [[package]]

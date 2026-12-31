@@ -45,9 +45,9 @@ pub async fn load() {
     }
     let tool = std::env::var("WF_BIN").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "wf".into());
     let keys = missing.join(",");
-    let run = tokio::process::Command::new(&tool).args(["secret", "env", "--keys", &keys]).stdin(std::process::Stdio::null()).kill_on_drop(true).output();
-    let why = match tokio::time::timeout(Duration::from_secs(60), run).await {
-        Ok(Ok(out)) if out.status.success() => {
+    let run = waits::output_async(tokio::process::Command::new(&tool).args(["secret", "env", "--keys", &keys]), Duration::from_secs(60)).await;
+    let why = match run {
+        Ok(out) if out.status.success() => {
             for (name, value) in parse_env(&String::from_utf8_lossy(&out.stdout)) {
                 if is_unset(&name) {
                     std::env::set_var(name, value);
@@ -55,12 +55,11 @@ pub async fn load() {
             }
             return;
         }
-        Ok(Ok(out)) => {
+        Ok(out) => {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
             if stderr.is_empty() { format!("exit {}", out.status) } else { stderr }
         }
-        Ok(Err(error)) => error.to_string(),
-        Err(_) => "timed out after 60 s".to_string(),
+        Err(error) => error.to_string(),
     };
     eprintln!("[secrets] the vault is unavailable through \"{tool}\", continuing with the existing environment — {why}");
 }

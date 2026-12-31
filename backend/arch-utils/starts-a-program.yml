@@ -1,0 +1,16 @@
+id: starts-a-program
+language: rust
+# A child process started without `waits`, which would open its span.
+rule:
+  any:
+    - pattern: $RUN.output()
+    - pattern: $RUN.spawn()
+    # Many types have a status. A program's is asked of what was built as a command, or of a variable that holds one.
+    - all:
+        - pattern: $RUN.status()
+        - any:
+            - has: { field: function, has: { field: value, any: [{ regex: 'Command::new' }, { kind: call_expression, has: { field: function, has: { field: field, regex: '^(args?|envs?|env_clear|env_remove|current_dir|stdin|stdout|stderr|process_group)$' } } }] } }
+            - inside: { kind: function_item, stopBy: end, has: { pattern: let mut $RUN = $VALUE, regex: '(?i)cmd|command', stopBy: end } }
+        - not: { inside: { kind: field_expression, has: { field: field, regex: '^(as_u16|is_success)$' } } }
+  # `self.spawn()` is a method of its own type.
+  not: { has: { field: function, has: { field: value, kind: self } } }
