@@ -1,3 +1,19 @@
+//! What the reports read and what the store of one database file does.
+pub mod budget;
+pub mod file;
+pub mod insight;
+pub mod jobs;
+pub mod metrics;
+pub mod plan;
+pub mod runners;
+pub mod samples;
+pub mod units;
+mod store;
+mod titles;
+
+pub use store::CiStore;
+pub use titles::CommitTitles;
+
 use crate::domain::records::{CiCacheEvent, CiCommand, CiConcurrency, CiJob, CiJobHitRate, CiRun, CiStep, CiTask, CiTaskResources, CiTest, CiUnit};
 
 #[derive(Debug, thiserror::Error)]

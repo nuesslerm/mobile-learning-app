@@ -1,6 +1,6 @@
 //! Doubles of the core's ports.
 use crate::application::ports::{Candidate, HttpAnswer};
-use crate::application::replay::{Answer, Replayer, Upgrade};
+use crate::domain::replay::{Answer, Replayer, Upgrade};
 use crate::domain::ordering::{Out, Payload};
 use std::collections::VecDeque;
 

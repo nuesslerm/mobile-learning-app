@@ -11,12 +11,9 @@ use agent_api_proto::thread_topic;
 use exec_testkit::{RcaExec, RcaService, Run, Script, ScriptedCli, TempRepo};
 use serde_json::Value;
 use std::time::Duration;
-use conductor_serve::infrastructure::{rca::Rca, state::Store};
-use conductor_serve::application::{
-    mapper::{Mapped, Mapper},
-    ports::{State, Write},
-};
-use conductor_serve::domain::{operation::Operation, wire::TurnIdentity};
+use conductor_serve::infrastructure::{mapper::Mapper, rca::Rca, state::Store};
+use conductor_serve::application::ports::{State, Write};
+use conductor_serve::domain::{operation::{Mapped, Operation}, wire::TurnIdentity};
 
 #[test]
 fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
@@ -74,7 +71,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
         };
         assert_eq!(
             mapper
-                .handle(Operation::Workspace {
+                .run(Operation::Workspace {
                     id: "c-workspace",
                     project: "c-project",
                     name: "fixture-checkout",
@@ -87,7 +84,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
         );
         assert_eq!(
             mapper
-                .handle(Operation::Chat {
+                .run(Operation::Chat {
                     id: "c-chat",
                     workspace: "c-workspace",
                     driver: "codex",
@@ -99,7 +96,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
         // Given a sibling chat in the same workspace.
         assert_eq!(
             mapper
-                .handle(Operation::Chat {
+                .run(Operation::Chat {
                     id: "c-sibling",
                     workspace: "c-workspace",
                     driver: "codex",
@@ -109,7 +106,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
             Mapped::Forward
         );
         // When the user sends a prompt in the original chat.
-        mapper.handle(turn()).unwrap()
+        mapper.run(turn()).unwrap()
     };
     let Mapped::Turn { thread, .. } = &first else {
         panic!("expected a mapped turn")
@@ -134,7 +131,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
             project: "c-project",
             repository: "fixture-repo"
         }
-        .handle(turn())
+        .run(turn())
         .unwrap(),
         first
     );
@@ -214,7 +211,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
         repository: "fixture-repo",
     };
     let Mapped::Reply(Value::Array(rows)) = mapper
-        .handle(Operation::History {
+        .run(Operation::History {
             chat: "c-chat",
             limit: 10,
             offset: 0,
@@ -226,7 +223,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
     // Then reopening the original chat retains its history and the sibling stays empty.
     assert_eq!(
         mapper
-            .handle(Operation::History {
+            .run(Operation::History {
                 chat: "c-sibling",
                 limit: 10,
                 offset: 0,

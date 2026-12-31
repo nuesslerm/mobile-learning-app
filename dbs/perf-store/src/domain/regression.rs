@@ -1,5 +1,5 @@
-use super::ports::PerfReport;
-use crate::domain::records::Regression;
+use super::measured::PerfReport;
+use super::records::Regression;
 
 /// The metrics a report is judged on, each as `(name, value)`; a missing measurement is left out.
 fn metrics(report: &PerfReport) -> Vec<(&'static str, f64)> {

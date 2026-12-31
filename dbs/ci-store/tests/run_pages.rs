@@ -1,10 +1,11 @@
 //! The dashboard's run pages, read from a store holding the rows a hosted run keeps.
-use ci_store::application::ports::CiReport;
-use ci_store::application::run_pages::{run_pages, CiPhase, CiRunCache, CiRunIndex, CiRunLevels, CiRunPage};
-use ci_store::application::store::CiStore;
+use ci_store::application::ports::{CiReport, CiStore, CommitTitles};
+use ci_store::application::run_pages::{BuildRunPages, BuildRunPagesHandler, CiPhase, CiRunCache, CiRunIndex, CiRunLevels, CiRunPage};
 use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::plan::{CiPlan, CiPlanRows, CiPlanTarget};
 use ci_store::domain::records::{CiJob, CiRun, CiSample, CiStep, CiTask};
+use std::sync::Arc;
+use use_case::UseCase;
 use serde_json::{json, Value};
 
 const LEVELS: CiRunLevels = CiRunLevels { idle_cpu_pct: 25.0, saturated_cpu_pct: 90.0, saturated_psi_pct: 20.0, sample_s: 5 };
@@ -138,11 +139,19 @@ async fn planned_run(store: &dyn CiStore, run: &str) {
     store.record_plan(&CiPlanRows { plan, jobs: vec![], targets }).await.unwrap();
 }
 
-async fn pages(store: &dyn CiStore, want: usize) -> (CiRunIndex, Vec<CiRunPage>) {
-    run_pages(store, want, LEVELS, 9, &|sha| format!("commit {sha}")).await.unwrap()
+struct Titled;
+
+impl CommitTitles for Titled {
+    fn title_of(&self, sha: &str) -> String {
+        format!("commit {sha}")
+    }
 }
 
-async fn empty_store() -> (tempfile::TempDir, Box<dyn CiStore>) {
+async fn pages(store: &Arc<dyn CiStore>, want: usize) -> (CiRunIndex, Vec<CiRunPage>) {
+    UseCase::bind(BuildRunPagesHandler::new(store.clone(), Arc::new(Titled))).run(BuildRunPages { want, levels: LEVELS, generated_at: 9 }).await.unwrap()
+}
+
+async fn empty_store() -> (tempfile::TempDir, Arc<dyn CiStore>) {
     let dir = tempfile::tempdir().unwrap();
     let store = ci_store::open(&dir.path().join("ci.sqlite")).await.unwrap();
     (dir, store)
@@ -155,7 +164,7 @@ async fn given_a_job_that_waited_for_a_build_when_its_page_is_read_then_its_time
     planned_run(&*store, "7").await;
 
     // When its page is read
-    let (_, read) = pages(&*store, 5).await;
+    let (_, read) = pages(&store, 5).await;
 
     // Then the job's time is told apart from the moment the run started, without a gap
     let browser = read[0].jobs.iter().find(|j| j.job == "browser 1/1").unwrap();
@@ -176,7 +185,7 @@ async fn given_a_planned_run_when_its_page_is_read_then_each_target_has_its_reas
     planned_run(&*store, "7").await;
 
     // When its page is read
-    let (_, read) = pages(&*store, 5).await;
+    let (_, read) = pages(&store, 5).await;
 
     // Then the targets are in the order they ran, each with its outcome, and only the planned ones say why
     let targets = &read[0].jobs.iter().find(|j| j.job == "browser 1/1").unwrap().targets;
@@ -201,8 +210,8 @@ async fn given_a_run_from_before_plans_and_readings_were_kept_when_its_page_is_r
     planned_run(&*store, "7").await;
 
     // When both are read, and when only one is asked for
-    let (index, read) = pages(&*store, 5).await;
-    let (newest, _) = pages(&*store, 1).await;
+    let (index, read) = pages(&store, 5).await;
+    let (newest, _) = pages(&store, 1).await;
 
     // Then the newer run comes first and is compared with the older, which has no plan, no saved count and no readings
     assert_eq!(index.runs.iter().map(|r| r.run_id.as_str()).collect::<Vec<_>>(), ["7", "6"]);
@@ -219,7 +228,7 @@ async fn given_a_job_cancelled_before_a_machine_took_it_when_its_page_is_read_th
     store.write(&CiReport { jobs, steps: vec![step("8", "setup", 1, "Set up job", 2, 100)], ..CiReport::default() }).await.unwrap();
 
     // When its page is read
-    let (_, read) = pages(&*store, 1).await;
+    let (_, read) = pages(&store, 1).await;
 
     // Then only the job that had a machine counts as machine time
     assert_eq!((read[0].run.jobs, read[0].run.runner_s), (2, 98.0));
@@ -234,7 +243,7 @@ async fn given_a_failed_job_when_its_page_is_read_then_it_has_the_failed_step_an
     store.write(&CiReport { jobs: vec![red, job("8", "tests 2/2", 0, 2, 50, "success")], ..CiReport::default() }).await.unwrap();
 
     // When its page is read
-    let (_, read) = pages(&*store, 1).await;
+    let (_, read) = pages(&store, 1).await;
 
     // Then only the failed job says why
     let said: Vec<_> = read[0].jobs.iter().map(|j| (j.job.as_str(), j.failure.as_ref().map(|f| (f.step.as_str(), f.excerpt.as_str())))).collect();

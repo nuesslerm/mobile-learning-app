@@ -5,7 +5,7 @@ use super::http1::{accept_key, body, read_head, start_line, write_answer, Head};
 use super::tls::{Authority, ServerSide};
 use mimic_proxy_core::domain::host_policy::{HostPolicy, Route, Seen};
 use mimic_core::wire::{encode_frame, FrameParser, OP_BINARY, OP_CLOSE, OP_TEXT};
-use mimic_proxy_core::application::replay::{Answer, Replayer, Upgrade};
+use mimic_proxy_core::domain::replay::{Answer, Replayer, Upgrade};
 use mimic_proxy_core::domain::mismatch::Mismatch;
 use mimic_proxy_core::domain::ordering::{Out, Payload};
 use serde_json::json;

@@ -3,9 +3,9 @@ use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder};
 use super::entities::{ci_job, ci_task, ci_unit};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_jobs::CiJobReader;
-use crate::application::ports_runners::{RunnerReport, RunnerRows};
-use crate::application::ports_samples::SamplesReader;
+use crate::application::ports::jobs::CiJobReader;
+use crate::application::ports::runners::{RunnerReport, RunnerRows};
+use crate::application::ports::samples::SamplesReader;
 
 fn backend(e: DbErr) -> StoreError {
     StoreError::Backend(e.to_string())
@@ -48,7 +48,7 @@ impl RunnerReport for SqliteCiStore {
 mod tests {
     use super::*;
     use crate::application::ports::{CiReport, CiWriter};
-    use crate::application::ports_samples::SamplesWriter;
+    use crate::application::ports::samples::SamplesWriter;
     use crate::domain::records::{CiJob, CiSample, CiStep, CiTask, CiUnit};
 
     fn job(run: &str, name: &str) -> CiJob {

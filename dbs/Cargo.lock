@@ -425,6 +425,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "ts-rs",
+ "use-case",
 ]
 
 [[package]]
@@ -1459,9 +1460,11 @@ dependencies = [
  "sea-orm-migration",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror",
  "tokio",
  "ts-rs",
+ "use-case",
 ]
 
 [[package]]
@@ -2574,6 +2577,16 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+]
+
+[[package]]
+name = "use-case"
+version = "0.2.0"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "3b02acab47397a80adfa8147241e99ca94251d61c3a2d2bf05dbf39639148a5c"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

@@ -1,7 +1,9 @@
 //! The document of `wf ci db report`, built from a store holding the real ledger's runs, jobs and steps.
-use ci_store::application::ports::CiReport;
-use ci_store::application::report::{document, COMMAND_RUNS, NEWEST_RUNS};
+use ci_store::application::ports::{CiReport, CiStore};
+use ci_store::application::report::{BuildCiReport, BuildCiReportHandler, CiReportDocument, COMMAND_RUNS, NEWEST_RUNS};
 use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
+use std::sync::Arc;
+use use_case::UseCase;
 use serde_json::Value;
 
 const REAL: &str = include_str!("../ts/src/testing/real/ciRows.json");
@@ -11,7 +13,11 @@ fn rows<T: serde::de::DeserializeOwned>(model: &str) -> Vec<T> {
     serde_json::from_value(all[model].clone()).unwrap()
 }
 
-async fn real_store(name: &str) -> Box<dyn ci_store::application::store::CiStore> {
+async fn document(store: &Arc<dyn CiStore>, generated_at: i64) -> CiReportDocument {
+    UseCase::bind(BuildCiReportHandler::new(store.clone())).run(BuildCiReport { generated_at, source: "ledger".into() }).await.unwrap()
+}
+
+async fn real_store(name: &str) -> Arc<dyn CiStore> {
     let dir = std::env::temp_dir().join(format!("ci-store-report-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let store = ci_store::open(&dir.join("report.sqlite")).await.unwrap();
@@ -29,7 +35,7 @@ async fn real_store(name: &str) -> Box<dyn ci_store::application::store::CiStore
 async fn given_real_runs_jobs_and_steps_when_the_report_is_built_then_runs_are_newest_first_and_every_step_sits_under_its_job_by_number() {
     let store = real_store("order").await;
 
-    let doc = document(&*store, 1_796_800_000, "ledger").await.unwrap();
+    let doc = document(&store, 1_796_800_000).await;
 
     assert_eq!((doc.schema, doc.source.as_str()), (2, "ledger"));
     assert!(!doc.runs.is_empty() && doc.runs.len() <= NEWEST_RUNS);
@@ -45,12 +51,12 @@ async fn given_real_runs_jobs_and_steps_when_the_report_is_built_then_runs_are_n
 #[tokio::test]
 async fn given_commands_for_a_step_when_the_report_is_built_then_the_step_carries_them_in_sequence_order() {
     let store = real_store("commands").await;
-    let doc = document(&*store, 0, "ledger").await.unwrap();
+    let doc = document(&store, 0).await;
     let (run, job, step) = doc.runs.iter().find_map(|r| r.jobs.iter().find_map(|j| j.steps.first().map(|s| (r.run.run_id.clone(), j.job.clone(), s.step_no)))).unwrap();
     let command = |seq: i64, text: &str| CiCommand { run_id: run.clone(), job: job.clone(), step_no: step, seq, parent_step: "p".into(), command: text.into(), category: "build".into(), subcategory: "s".into(), source: "log".into(), started_ms: None, ended_ms: None, duration_ms: 7, outcome: Some("success".into()) };
     store.write(&CiReport { commands: vec![command(1, "cargo test"), command(0, "cargo build")], ..CiReport::default() }).await.unwrap();
 
-    let doc = document(&*store, 0, "ledger").await.unwrap();
+    let doc = document(&store, 0).await;
 
     let listed = doc.runs.iter().find(|r| r.run.run_id == run).unwrap().jobs.iter().find(|j| j.job == job).unwrap().steps.iter().find(|s| s.step_no == step).unwrap();
     assert_eq!(listed.commands.iter().map(|c| c.command.as_str()).collect::<Vec<_>>(), ["cargo build", "cargo test"]);
@@ -63,7 +69,7 @@ async fn given_a_run_without_job_rows_when_the_report_is_built_then_it_is_kept_w
     let bare = CiRun { run_id: "1".into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
     store.write(&CiReport { run: Some(bare), ..CiReport::default() }).await.unwrap();
 
-    let doc = document(&*store, 0, "ledger").await.unwrap();
+    let doc = document(&store, 0).await;
 
     let run = doc.runs.iter().find(|r| r.run.run_id == "1").expect("kept");
     assert_eq!((run.ts, run.jobs.len(), run.sha.as_str()), (0, 0, ""));
@@ -88,7 +94,7 @@ async fn given_more_runs_than_keep_commands_when_the_report_is_built_then_the_ol
         store.write(&CiReport { jobs: vec![job.clone()], steps: vec![step.clone()], commands: vec![command], ..CiReport::default() }).await.unwrap();
     }
 
-    let doc = document(&*store, 0, "ledger").await.unwrap();
+    let doc = document(&store, 0).await;
 
     let kept: Vec<(bool, usize)> = doc.runs.iter().map(|r| (r.commands_kept, r.jobs[0].steps[0].commands.len())).collect();
     assert_eq!(kept.len(), runs);
@@ -101,14 +107,14 @@ async fn given_more_runs_than_keep_commands_when_the_report_is_built_then_the_ol
 async fn given_compiler_readings_of_the_newest_run_when_the_report_is_built_then_the_document_carries_them_as_one_point() {
     use ci_store::domain::metrics::CiMetric;
     let store = real_store("compiler").await;
-    let newest = document(&*store, 1_796_800_000, "ledger").await.unwrap().runs[0].run.run_id.clone();
+    let newest = document(&store, 1_796_800_000).await.runs[0].run.run_id.clone();
     let reading = |name: &str, value: f64| CiMetric { run_id: newest.clone(), ts: 5, metric: "ci.compiler.output".into(), scope: "tamagui".into(), name: name.into(), value };
     store
         .record_metrics(&[reading("runtime_xstack", 52.0), reading("runtime_ystack", 48.0), reading("hoisted_styles", 619.0), reading("stable_style_views", 208.0), reading("bundle_bytes", 14_090_535.0)])
         .await
         .unwrap();
 
-    let doc = document(&*store, 1_796_800_000, "ledger").await.unwrap();
+    let doc = document(&store, 1_796_800_000).await;
 
     let points = doc.compiler.expect("the run has compiler readings");
     assert_eq!(points.iter().map(|p| (p.run_id.as_str(), p.skin.as_str(), p.hoisted_styles, p.theme_bound_views, p.runtime_stacks)).collect::<Vec<_>>(), vec![(newest.as_str(), "tamagui", 619.0, 208.0, 100.0)]);

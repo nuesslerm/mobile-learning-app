@@ -17,6 +17,7 @@ use mimic_core::rules::{Rule, RuleSet};
 use mimic_core::wire::rid;
 use serde::Serialize;
 use serde_json::{json, Value};
+use use_case::blocking::{Handler, Message};
 
 /// How long the candidate may take to send the replies the recording has after a client message.
 const REPLY_WAIT_MS: u64 = 5000;
@@ -180,37 +181,64 @@ fn first(set: &CassetteSet, verdict: &Verdict) -> Option<First> {
     })
 }
 
-/// Plays every interaction of the set to the candidate, in recorded order. `known` binds fixture values the candidate cannot
-/// hand out by itself (a pairing grant minted for this run).
-pub fn check(set: &CassetteSet, candidate: &mut dyn Candidate, secret_keys: &[String], opts: &DiffOptions, allow: &Allowlist, known: Vec<(String, String)>, settle_ms: u64) -> Result<Checked, String> {
-    let secret = Rule::SecretKey { keys: secret_keys.iter().map(|k| (k.clone(), "<secret>".to_string())).collect() };
-    let rules = RuleSet::new(set.rules.rules.iter().cloned().chain([secret]).collect()).compile().map_err(|e| e.to_string())?;
-    let mut bound = Bindings::new(known);
-    let mut results = Vec::new();
-    for expected in &set.cassette.interactions {
-        let played = if expected.op.as_deref() == Some(OP_WS) { socket(expected, candidate, &bound, settle_ms) } else { exchange(expected, candidate, &mut bound) };
-        results.push(match played {
-            Ok(steps) => {
-                let masked = |steps: &[Step]| rules.interaction(&Interaction { steps: steps.iter().map(sorted).collect(), effects: Vec::new(), outcome: Outcome::default(), ..expected.clone() });
-                InteractionResult::of(&expected.id, expected.row.clone(), diff_interaction(&masked(&expected.steps), &masked(&steps), allow, opts))
-            }
-            Err(error) => InteractionResult::failed(&expected.id, expected.row.clone(), error),
-        });
+/// Plays every interaction of a set to a candidate, in recorded order.
+pub struct CheckCandidate<'a> {
+    pub set: &'a CassetteSet,
+    pub secret_keys: &'a [String],
+    pub opts: &'a DiffOptions,
+    pub allow: &'a Allowlist,
+    /// Fixture values the candidate cannot hand out by itself (a pairing grant minted for this run).
+    pub known: Vec<(String, String)>,
+    pub settle_ms: u64,
+}
+
+impl Message for CheckCandidate<'_> {
+    type Output = Checked;
+    type Error = String;
+}
+
+pub struct CheckCandidateHandler<'a> {
+    candidate: &'a mut dyn Candidate,
+}
+
+impl<'a> CheckCandidateHandler<'a> {
+    pub fn new(candidate: &'a mut dyn Candidate) -> Self {
+        Self { candidate }
     }
-    let verdict = Verdict::of(results, allow);
-    Ok(Checked { first: first(set, &verdict), verdict })
+}
+
+impl Handler<CheckCandidate<'_>> for CheckCandidateHandler<'_> {
+    fn handle(&mut self, CheckCandidate { set, secret_keys, opts, allow, known, settle_ms }: CheckCandidate<'_>) -> Result<Checked, String> {
+        let secret = Rule::SecretKey { keys: secret_keys.iter().map(|k| (k.clone(), "<secret>".to_string())).collect() };
+        let rules = RuleSet::new(set.rules.rules.iter().cloned().chain([secret]).collect()).compile().map_err(|e| e.to_string())?;
+        let mut bound = Bindings::new(known);
+        let mut results = Vec::new();
+        for expected in &set.cassette.interactions {
+            let played = if expected.op.as_deref() == Some(OP_WS) { socket(expected, self.candidate, &bound, settle_ms) } else { exchange(expected, self.candidate, &mut bound) };
+            results.push(match played {
+                Ok(steps) => {
+                    let masked = |steps: &[Step]| rules.interaction(&Interaction { steps: steps.iter().map(sorted).collect(), effects: Vec::new(), outcome: Outcome::default(), ..expected.clone() });
+                    InteractionResult::of(&expected.id, expected.row.clone(), diff_interaction(&masked(&expected.steps), &masked(&steps), allow, opts))
+                }
+                Err(error) => InteractionResult::failed(&expected.id, expected.row.clone(), error),
+            });
+        }
+        let verdict = Verdict::of(results, allow);
+        Ok(Checked { first: first(set, &verdict), verdict })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::record::{default_rules, record, Meta};
-    use crate::application::replay::Replayer;
+    use crate::domain::record::{default_rules, record, Meta};
+    use crate::domain::replay::Replayer;
     use crate::domain::matching::Tolerance;
     use crate::domain::sanitize::{Policy, SECRET_KEYS};
     use crate::domain::traffic::Event;
     use crate::testing::ReplayCandidate;
     use mimic_core::cassette::ToolInfo;
+    use use_case::blocking::UseCase;
 
     fn socket_frame(direction: Dir, value: Value) -> Event {
         Event::WsFrame { connection: 1, direction, opcode: 1, data: value.to_string().into_bytes() }
@@ -233,7 +261,9 @@ mod tests {
     fn checked(recording: &CassetteSet, served: &CassetteSet) -> Checked {
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         let mut candidate = ReplayCandidate::new(Replayer::new(served, &secret, Tolerance::default(), 0).expect("a replayer"));
-        check(recording, &mut candidate, &secret, &DiffOptions::default(), &Allowlist::default(), Vec::new(), 1).expect("checked")
+        UseCase::bind(CheckCandidateHandler::new(&mut candidate))
+            .run(CheckCandidate { set: recording, secret_keys: &secret, opts: &DiffOptions::default(), allow: &Allowlist::default(), known: Vec::new(), settle_ms: 1 })
+            .expect("checked")
     }
 
     #[test]

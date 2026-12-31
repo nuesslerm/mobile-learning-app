@@ -60,8 +60,8 @@ impl SqliteCiStore {
         Ok(Self { db })
     }
 
-    pub async fn close(self) -> Result<(), StoreError> {
-        self.db.close().await.map_err(backend)
+    pub async fn close(&self) -> Result<(), StoreError> {
+        self.db.close_by_ref().await.map_err(backend)
     }
 }
 
@@ -412,11 +412,11 @@ mod tests {
 
         let reopened = SqliteCiStore::open(&file).await.unwrap();
         let failed = CiTest { run_id: "1".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: "new".into(), ms: 9, outcome: "failed".into(), basis: "reported".into(), failure: Some("boom".into()), location: Some("a.rs:3".into()), stack: None };
-        crate::application::ports_units::UnitsWriter::replace_tests(&reopened, std::slice::from_ref(&failed)).await.unwrap();
+        crate::application::ports::units::UnitsWriter::replace_tests(&reopened, std::slice::from_ref(&failed)).await.unwrap();
 
-        let tests = crate::application::ports_units::UnitsReader::tests_of(&reopened, &["1".into()]).await.unwrap();
+        let tests = crate::application::ports::units::UnitsReader::tests_of(&reopened, &["1".into()]).await.unwrap();
         assert_eq!(tests.iter().map(|t| (t.test.as_str(), t.failure.as_deref())).collect::<Vec<_>>(), [("new", Some("boom")), ("old", None)]);
-        assert!(crate::application::ports_units::UnitsReader::test_steps_of(&reopened, &["1".into()]).await.unwrap().is_empty());
+        assert!(crate::application::ports::units::UnitsReader::test_steps_of(&reopened, &["1".into()]).await.unwrap().is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

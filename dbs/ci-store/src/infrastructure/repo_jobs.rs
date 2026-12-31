@@ -3,7 +3,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, DbErr, EntityTrait,
 use super::entities::{ci_command, ci_job, ci_run, ci_step};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_jobs::{CiJobReader, CiJobWriter};
+use crate::application::ports::jobs::{CiJobReader, CiJobWriter};
 use crate::domain::jobs::{CiJobResources, CiStepResources};
 use crate::domain::records::{CiCommand, CiJob, CiRun, CiStep};
 

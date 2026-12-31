@@ -1,9 +1,15 @@
-use super::ports::HistoryIdentity;
-use crate::domain::wire::{claude_payload, codex_completion, steered_message};
+use super::wire::{claude_payload, codex_completion, steered_message};
 use agent_api_agent::{lifecycle::{live_events, LifecycleEvent}, Role, ThreadEvent, TranscriptItem, TranscriptResult};
 use agent_api_proto::Event;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+
+/// Which turn and message of the desktop a turn of the agent service is.
+pub struct HistoryIdentity {
+    pub turn: String,
+    pub user_message: String,
+    pub provider_config: Option<Value>,
+}
 
 type Identities = HashMap<String, HistoryIdentity>;
 

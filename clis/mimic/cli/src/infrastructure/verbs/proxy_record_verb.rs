@@ -10,7 +10,7 @@ use crate::infrastructure::adapters::{conn, FsStore};
 use mimic_core::cassette::Kind;
 use mimic_core::ports::Store;
 use mimic_core::rules::RuleSet;
-use mimic_proxy_core::application::record::{default_rules, policy_for, record_with_timing, Meta, RULES_FILE};
+use mimic_proxy_core::domain::record::{default_rules, policy_for, record_with_timing, Meta, RULES_FILE};
 use mimic_proxy_core::domain::host_policy::{gaps, HostPolicy};
 use mimic_proxy_core::domain::sanitize::Policy;
 use mimic_proxy_core::domain::traffic::Event;
