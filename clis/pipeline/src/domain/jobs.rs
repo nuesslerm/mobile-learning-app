@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The work one job carries. Its machine takes about 90 s to set up, so a job ends in about five minutes.
+/// What a `tests` job spends before its first target.
+const SETUP_S: u64 = 90;
+/// The work one `tests` job carries, so that it ends in about five minutes. A job that takes longer to set up carries that much less.
 pub const WORK_S: u64 = 210;
 /// More jobs than this at once wait for a runner.
 pub const AT_ONCE: usize = 40;
@@ -19,12 +21,17 @@ const INSTALL_S: [(&str, u64); 7] = [("references", 56), ("browser", 20), ("rust
 pub struct Group {
     pub name: &'static str,
     pub after: Option<&'static str>,
+    /// What its job spends before its first target: a browser or Android job also starts the backends.
+    setup_s: u64,
     /// There is one device, so all its targets are one job's.
     single: bool,
 }
 
-pub const GROUPS: [Group; 3] =
-    [Group { name: "tests", after: None, single: false }, Group { name: "browser", after: Some("web-export"), single: false }, Group { name: "android", after: Some("eas-update"), single: true }];
+pub const GROUPS: [Group; 3] = [
+    Group { name: "tests", after: None, setup_s: SETUP_S, single: false },
+    Group { name: "browser", after: Some("web-export"), setup_s: 175, single: false },
+    Group { name: "android", after: Some("eas-update"), setup_s: 190, single: true },
+];
 
 /// A target that has to run.
 #[derive(Clone, Debug)]
@@ -117,6 +124,7 @@ fn group_jobs<'a>(group: &Group, work: &[&'a Work], budget_s: u64) -> Vec<Bin<'a
     for target in work {
         packages.entry(&target.package).or_default().push(Bin::of(target));
     }
+    let budget_s = (budget_s + SETUP_S).saturating_sub(group.setup_s);
     pack(packages.into_values().flat_map(|targets| pack(targets, budget_s)).collect(), budget_s)
 }
 
@@ -141,7 +149,7 @@ pub fn group(work: &[Work]) -> Result<Vec<Job>, String> {
         if packed.iter().map(|(_, jobs)| jobs.len()).sum::<usize>() <= at_most {
             return Ok(packed.into_iter().flat_map(|(group, jobs)| named(group, &jobs)).collect());
         }
-        budget_s += budget_s / 4;
+        budget_s += budget_s / 16;
     }
 }
 
@@ -235,6 +243,17 @@ mod tests {
         // When they are grouped, then the browser tests split and the device takes both of its tests
         let jobs = group(&all).unwrap();
         assert_eq!(jobs.iter().map(|job| job.name.as_str()).collect::<Vec<_>>(), ["tests 1/1", "browser 1/2", "browser 2/2", "android 1/1"]);
+    }
+
+    #[test]
+    fn given_browser_tests_beside_other_tests_when_grouped_then_their_jobs_carry_less_so_that_all_end_together() {
+        // Given 420 s of browser tests and as much of other tests, none beside another
+        let all: Vec<Work> = (0..14).flat_map(|n| [after(&format!("e2e-{n}:e2e-browser"), 30, "web-export"), Work { alone: true, ..work(&format!("p{n}:flow"), 30) }]).collect();
+        // When they are grouped
+        let jobs = group(&all).unwrap();
+        // Then a browser job, which takes 85 s longer to set up, carries that much less
+        let longest = |group: &str| jobs.iter().filter(|job| job.group == group).map(|job| job.seconds).max().unwrap();
+        assert_eq!((longest("tests"), longest("browser")), (210, 120), "{jobs:?}");
     }
 
     #[test]
