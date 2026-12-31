@@ -82,3 +82,35 @@ fn a_connection_is_a_span_and_ends_at_its_deadline() {
     let told: Vec<_> = spans.iter().map(|span| (span["span"].as_str(), span["network.peer.address"].clone(), span["api.outcome"].as_str())).collect();
     assert_eq!(told, [("socket.connect", answering.to_string(), "ok"), ("socket.connect", closed.to_string(), "error"), ("socket.connect", closed.to_string(), "error")]);
 }
+
+#[test]
+fn a_tokio_child_is_a_span_like_any_other_and_one_past_its_deadline_is_killed() {
+    // Given children that work, fail, cannot start, hang, are followed by their caller and are only started
+    let program = |line: &str| {
+        let mut command = tokio::process::Command::new("sh");
+        command.args(["-c", line]);
+        command
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+
+    // When each is started
+    let spans = traced(|| {
+        runtime.block_on(async {
+            assert_eq!(waits::output_async(&mut program("echo a-secret"), SOON).await.unwrap().stdout, b"a-secret\n");
+            waits::output_async(&mut program("exit 3"), SOON).await.unwrap();
+            waits::output_async(&mut tokio::process::Command::new("no-such-program"), SOON).await.unwrap_err();
+            let hung = waits::output_async(&mut program("exec sleep 60"), Duration::from_millis(50)).await.unwrap_err();
+            assert_eq!((hung.kind(), hung.to_string()), (std::io::ErrorKind::TimedOut, "the child to exit did not happen within 50 ms".to_string()));
+            let followed = waits::run_async(&mut program("exit 4"), async |mut child: tokio::process::Child| ("followed", child.wait().await.ok())).await;
+            assert_eq!(followed.unwrap(), "followed");
+            waits::spawn_async(&mut program("true")).unwrap().wait().await.unwrap();
+        })
+    });
+
+    // Then each is one span with its outcome and the place that started it, and no argument
+    let told: Vec<_> = spans.iter().map(|span| (span["otel.name"].as_str(), span["api.outcome"].as_str(), span.get("process.exit_code").map(String::as_str))).collect();
+    let run = "process.run.sh";
+    assert_eq!(told, [(run, "ok", Some("0")), (run, "error", Some("3")), ("process.run.no-such-program", "error", None), (run, "error", None), (run, "error", Some("4")), ("process.start.sh", "ok", None)]);
+    assert!(spans.iter().all(|span| span["caller.file"].ends_with("spans.rs")));
+    assert!(!format!("{spans:?}").contains("a-secret"));
+}
