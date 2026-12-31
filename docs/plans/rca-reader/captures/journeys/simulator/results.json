@@ -1,0 +1,2240 @@
+{
+  "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+  "debugSenderRevision": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+  "executor": "31d491b8cb06f118b98c9c35449935bdde4a49fb",
+  "runs": [
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "mode": "ax",
+      "thread": "48d122a2-301f-4d93-8aa4-d92d366d4bb3",
+      "problem": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+      "original": {
+        "sha256": "f22c227365950c58c35f7f030e8a3791e3488d6d3f625fa5493d53ea5da82809"
+      },
+      "steps": [
+        {
+          "acquisition": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+          "sequence": 1798730313790,
+          "receipt": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+          "sourceIds": [
+            "4BF11F88-B49D-4D4A-BA27-D499FCE52553"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+          "startMs": 1798730313608,
+          "commandMs": 824,
+          "firstDeltaMs": 9842,
+          "settledMs": 16398,
+          "observedMs": 16572,
+          "readerFrameSha256": "db5a648f03a43280e09ef48a4f5ae3972c527a4aeb08afb0e9d5e2ab9f1818c8",
+          "characters": 4059,
+          "readerSha256": "5ad6d20b51b97cb539182c3f0e251e3e8378fc9c9c1b4ae39af02ab5efd4e28c"
+        },
+        {
+          "acquisition": "44b063f0-3dd9-4776-81ec-d60a12d97bc5",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "B84A04D5-5865-4779-A830-DE92945537E9",
+          "sequence": 1798730330251,
+          "receipt": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+          "sourceIds": [
+            "4BF11F88-B49D-4D4A-BA27-D499FCE52553"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+          "startMs": 1798730330192,
+          "commandMs": 287,
+          "firstDeltaMs": null,
+          "settledMs": 351,
+          "observedMs": 540,
+          "readerFrameSha256": "553cf185cd213f7c7d35563da12717a5feda435c6ec3f3e02a156ab4779861a5",
+          "characters": 4059,
+          "readerSha256": "5ad6d20b51b97cb539182c3f0e251e3e8378fc9c9c1b4ae39af02ab5efd4e28c"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "5ad6d20b51b97cb539182c3f0e251e3e8378fc9c9c1b4ae39af02ab5efd4e28c",
+        "projectionSha256": "5ad6d20b51b97cb539182c3f0e251e3e8378fc9c9c1b4ae39af02ab5efd4e28c",
+        "questionSha256": "38b770263a904ddd99cc3de24338f018d7638e21a1a78a33e1f9ce3bf5ed413a",
+        "frameSha256": "c1221d0c9074d5b1b20f88875d088ec8f01b782ba9a7540e8a439a2e04f1fdf6",
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "f5f8c5145e7380ba102f4f90ac3761de3aaf879ca0f4d80e362cce19ad14add9",
+      "harness": {
+        "runId": "run-d69b72d783e537b3",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "d194700d78a1049a1ef4e725718d4b162c8b0545",
+        "reportSha256": "e219319b327584e296965d134f2a940c4ee5a2d752d0ee0eb27331e3a3342bb8",
+        "rawRecordingSha256": "ec67dd4273cc32b4f3c24711d06ab38ccf8a757a48157a973ac76780226810fe",
+        "durationS": 62.9,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "chrome-oranges.mp4",
+        "sha256": "07866e22fb7dad90231405ac8a3f24409cf8dff2a991650f294cdbd260d23d47"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": [
+        {
+          "press": "4BF11F88-B49D-4D4A-BA27-D499FCE52553",
+          "status": "complete",
+          "answerSha256": "5ad6d20b51b97cb539182c3f0e251e3e8378fc9c9c1b4ae39af02ab5efd4e28c",
+          "programSha256": "268c9fcfe65dfc1371a795a39f03b45310a22ed099e4bd56482de7bf17348c37",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "B84A04D5-5865-4779-A830-DE92945537E9",
+          "status": "complete",
+          "answerSha256": "5ad6d20b51b97cb539182c3f0e251e3e8378fc9c9c1b4ae39af02ab5efd4e28c",
+          "programSha256": "268c9fcfe65dfc1371a795a39f03b45310a22ed099e4bd56482de7bf17348c37",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "mode": "hybrid",
+      "thread": "5e9dbfbf-8ffc-4853-8ed8-394d1ff8169c",
+      "problem": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+      "original": {
+        "sha256": "2a10cf0c146ef465a26dc6939fe646d2edf9d2cdcef5fb77511cb20bd53e41a7"
+      },
+      "steps": [
+        {
+          "acquisition": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "sha256": {
+            "ax": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+            "image": "c7de522cdf7d38cf28b11208820428df473be2e695ed45e2d5408a85f53f7fca"
+          },
+          "capture": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+          "sequence": 1798730414808,
+          "receipt": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+          "sourceIds": [
+            "EC053459-CDFF-4480-AEA3-2F25CA3F0606"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+          "startMs": 1798730414678,
+          "commandMs": 569,
+          "firstDeltaMs": 11980,
+          "settledMs": 30282,
+          "observedMs": 30495,
+          "readerFrameSha256": "e596c2a7a2785be1381ae0273f9180ed84c70e98d3856e4cdd8913cb3d91eb21",
+          "characters": 5193,
+          "readerSha256": "c137134d0ba15eff74c57fd6be9dbcd5a65f4687138899c398803697876bbea6"
+        },
+        {
+          "acquisition": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+          "sha256": {
+            "ax": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+            "image": "4cdb9a42d6a760ca1022e39a7f6812b787bf0641d9665e0ef276e521ff338baf"
+          },
+          "capture": "1277C7BF-6140-4139-996E-46F356DAAA4A",
+          "sequence": 1798730445268,
+          "receipt": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+          "sourceIds": [
+            "EC053459-CDFF-4480-AEA3-2F25CA3F0606"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+          "startMs": 1798730445185,
+          "commandMs": 5223,
+          "firstDeltaMs": null,
+          "settledMs": 5274,
+          "observedMs": 5435,
+          "readerFrameSha256": "e596c2a7a2785be1381ae0273f9180ed84c70e98d3856e4cdd8913cb3d91eb21",
+          "characters": 5193,
+          "readerSha256": "c137134d0ba15eff74c57fd6be9dbcd5a65f4687138899c398803697876bbea6"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "c137134d0ba15eff74c57fd6be9dbcd5a65f4687138899c398803697876bbea6",
+        "projectionSha256": "c137134d0ba15eff74c57fd6be9dbcd5a65f4687138899c398803697876bbea6",
+        "questionSha256": "8ed42b68b042925f18447b8ece7d0fb145da7f4e3004084f6c087086e272330a",
+        "frameSha256": "a66868fadac3ac6893eaa036b41cd4b12d49e326fcab3a64f9b7c2738c05b4ad",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "0fff4dab5d95b215e4c9fca4d50bc7fe280af94329487bfcde73be2d8797081f",
+      "harness": {
+        "runId": "run-a4cf8d22c2d22d6b",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "6f30ab6c4c5fe6851fb1872527595b240aae7695b614a8745f261d0ddb20620f",
+        "rawRecordingSha256": "931337317a06071a951f3a48f884e78998a3e7ba289eeaaacdb94b310587edfc",
+        "durationS": 103.6,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "chrome-flight.mp4",
+        "sha256": "e287a70fe1f8943a0691bc0d66740d29188e0dfddf162e5d677affd69f073998"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": [
+        {
+          "press": "EC053459-CDFF-4480-AEA3-2F25CA3F0606",
+          "status": "complete",
+          "answerSha256": "c137134d0ba15eff74c57fd6be9dbcd5a65f4687138899c398803697876bbea6",
+          "programSha256": "6bb6f7befa088d011d3e3a10212c219257cf2fbcf167aba93e069e3c9995fd9d",
+          "vectors": 4,
+          "passes": 1
+        },
+        {
+          "press": "1277C7BF-6140-4139-996E-46F356DAAA4A",
+          "status": "complete",
+          "answerSha256": "c137134d0ba15eff74c57fd6be9dbcd5a65f4687138899c398803697876bbea6",
+          "programSha256": "6bb6f7befa088d011d3e3a10212c219257cf2fbcf167aba93e069e3c9995fd9d",
+          "vectors": 4,
+          "passes": 1
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "breaker",
+      "mode": "ax",
+      "thread": "b13b8cf4-ba2f-4768-9377-f18229c783a7",
+      "problem": "0D8902D3-5D9B-440E-8B06-CB8D841D17A7",
+      "original": {
+        "file": "recordings/set-chrome-breaker.mp4",
+        "sha256": "c1e4a0800233673f28579ddee2fdd94f37da2be13d569a7a48c5afe069d8ecde"
+      },
+      "steps": [
+        {
+          "acquisition": "c48ee426-098a-4c8f-88ed-6f9d276f2308",
+          "sha256": {
+            "ax": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4"
+          },
+          "capture": "0D8902D3-5D9B-440E-8B06-CB8D841D17A7",
+          "sequence": 1798730514573,
+          "receipt": "0D8902D3-5D9B-440E-8B06-CB8D841D17A7",
+          "sourceIds": [
+            "0D8902D3-5D9B-440E-8B06-CB8D841D17A7"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "0D8902D3-5D9B-440E-8B06-CB8D841D17A7",
+          "startMs": 1798730514479,
+          "commandMs": 479,
+          "firstDeltaMs": 14579,
+          "settledMs": 20039,
+          "observedMs": 20257,
+          "readerFrameSha256": "a24901cc00a984c0e32479e22d17ad938ed8b730e86ef0791b6731149ea72526",
+          "characters": 4962,
+          "readerSha256": "629f5bb39412b1f0400832b8b98606f47d5fad658a4f1c5a15e82fc5b5edea09"
+        },
+        {
+          "acquisition": "1913bfc3-c6a3-4ce9-918e-bc48e943fe37",
+          "sha256": {
+            "ax": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4"
+          },
+          "capture": "9AE69F4E-A8B2-4128-B88F-3AA081978319",
+          "sequence": 1798730534848,
+          "receipt": "0D8902D3-5D9B-440E-8B06-CB8D841D17A7",
+          "sourceIds": [
+            "0D8902D3-5D9B-440E-8B06-CB8D841D17A7"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "0D8902D3-5D9B-440E-8B06-CB8D841D17A7",
+          "startMs": 1798730534748,
+          "commandMs": 423,
+          "firstDeltaMs": null,
+          "settledMs": 491,
+          "observedMs": 747,
+          "readerFrameSha256": "79d4d6148ead8b3060682d8e34c52dc820e9fdc7aa3c7060831debee68d0bed6",
+          "characters": 4962,
+          "readerSha256": "629f5bb39412b1f0400832b8b98606f47d5fad658a4f1c5a15e82fc5b5edea09"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "629f5bb39412b1f0400832b8b98606f47d5fad658a4f1c5a15e82fc5b5edea09",
+        "projectionSha256": "629f5bb39412b1f0400832b8b98606f47d5fad658a4f1c5a15e82fc5b5edea09",
+        "questionSha256": "9c4ad81c6f180c8707c3b329f9f648fb9400689fa5ceb788b12cabaff1c4fccd",
+        "frameSha256": "e6cb1270e334a4653028eb2f840b323cc925bf92f943077b1b1f57b61f7b6f37",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "f22195c0798abb2792df67c5aba6c8725857b8841de5c13a3456915c713b5b9e",
+      "harness": {
+        "runId": "run-0a5b9b4ab178e165",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "b23a37936eb494d4e1c3db6a1e20193fe99f825725276a469d7b4b595611f883",
+        "rawRecordingSha256": "9ead1c713f1bea4119d49caaa1088db8602d9d8180d058469f6c6429cd79ddb4",
+        "durationS": 85.0,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "chrome-breaker.mp4",
+        "sha256": "f327b94b5ea6cf74842604db6af950b461e7d70924808c08b0505824910fe5fe"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "chrome",
+      "case": "expiry",
+      "mode": "hybrid",
+      "thread": "6af44399-6968-4d9e-bf4d-9e51be981999",
+      "problem": "22589A5F-FC4A-44CD-9028-B81187767CEC",
+      "original": {
+        "file": "recordings/set-chrome-expiry.mp4",
+        "sha256": "dc7bcfa7daf7febee4f03fe17aef1e16f191e33e8664b628c153587f43dd5265"
+      },
+      "steps": [
+        {
+          "acquisition": "1805cd13-5d58-4e2d-a677-611de13d17c5",
+          "sha256": {
+            "ax": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+            "image": "f1851b4f0b0e268920e83e2cb2f16baa7b5b59bbbad0d5fac99621e81339b37b"
+          },
+          "capture": "22589A5F-FC4A-44CD-9028-B81187767CEC",
+          "sequence": 1798730597413,
+          "receipt": "22589A5F-FC4A-44CD-9028-B81187767CEC",
+          "sourceIds": [
+            "22589A5F-FC4A-44CD-9028-B81187767CEC"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "22589A5F-FC4A-44CD-9028-B81187767CEC",
+          "startMs": 1798730597230,
+          "commandMs": 877,
+          "firstDeltaMs": 16549,
+          "settledMs": 30371,
+          "observedMs": 30724,
+          "readerFrameSha256": "84bf29af71a64a0062ce0f8e69fe948f7be6991862bc6b8628ed65de17301cad",
+          "characters": 3888,
+          "readerSha256": "d2cdabfa710c3c751563afbae21363f1a54986e11b3f8ad5957a4079fe980811"
+        },
+        {
+          "acquisition": "9ed1de12-aa28-49ac-98f8-e051920f075e",
+          "sha256": {
+            "ax": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+            "image": "8bfe1ec659a6cb3c8dbef7729bd35dbaee59918175cf0905d79f76d9ba448f43"
+          },
+          "capture": "9668B439-A603-4C32-B452-F7762E580435",
+          "sequence": 1798730628148,
+          "receipt": "22589A5F-FC4A-44CD-9028-B81187767CEC",
+          "sourceIds": [
+            "22589A5F-FC4A-44CD-9028-B81187767CEC"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "22589A5F-FC4A-44CD-9028-B81187767CEC",
+          "startMs": 1798730627974,
+          "commandMs": 7694,
+          "firstDeltaMs": null,
+          "settledMs": 7755,
+          "observedMs": 8165,
+          "readerFrameSha256": "84bf29af71a64a0062ce0f8e69fe948f7be6991862bc6b8628ed65de17301cad",
+          "characters": 3888,
+          "readerSha256": "d2cdabfa710c3c751563afbae21363f1a54986e11b3f8ad5957a4079fe980811"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "d2cdabfa710c3c751563afbae21363f1a54986e11b3f8ad5957a4079fe980811",
+        "projectionSha256": "d2cdabfa710c3c751563afbae21363f1a54986e11b3f8ad5957a4079fe980811",
+        "questionSha256": "faf8cd519cd54ed6c19bd158ee201e9f71af995e38ddfe241e4b2c7048212285",
+        "frameSha256": "6ad1b95e2a5f3150a46f2f15b84270b508972a44b572ba5a80f505b2c7ea1b82",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "c85ed54d432ee8352197911ce966b9dc32d947d8ca40a4a7d9e32ab53501b09b",
+      "harness": {
+        "runId": "run-b0e938503923ed5b",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "331377d95f0848b19a2067d430e1daced19ee918a65f009b186f7649d153ea69",
+        "rawRecordingSha256": "c821ede40b0f5aa0130ca051e9f6aaf241f9c1b1edde4a4448a4a7d12dde350e",
+        "durationS": 93.5,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "chrome-expiry.mp4",
+        "sha256": "ee90f91963e9a86c494ee382417ee1e50d208d85766e5a6f761b305ff03c12a4"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "chrome",
+      "case": "batches",
+      "mode": "ax",
+      "thread": "e901b540-9dd6-4cee-ba63-494fcbdaf128",
+      "problem": "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+      "original": {
+        "file": "recordings/set-chrome-batches.mp4",
+        "sha256": "1f5aa6221f1e45be08d4f074e7b1e5eee5ec8929975b965a593520781c592970"
+      },
+      "steps": [
+        {
+          "acquisition": "0d4998ea-7aa8-4325-b319-ee3036ab0846",
+          "sha256": {
+            "ax": "08f7f974a184a9429bdf2dc032c41aef0193d481954d142b3668678e652fd113"
+          },
+          "capture": "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+          "sequence": 1798730690926,
+          "receipt": "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+          "sourceIds": [
+            "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+          "startMs": 1798730690824,
+          "commandMs": 490,
+          "firstDeltaMs": 9610,
+          "settledMs": 14859,
+          "observedMs": 15171,
+          "readerFrameSha256": "9f2f2a2181dd3ba3ab7e974de8d820d07e1a4483ae72beabb10c91f020aed563",
+          "characters": 3786,
+          "readerSha256": "7ccc97bb6f96d4de35cfe1cb78b1c8508119ab17ce035cd5a499fb7021967216"
+        },
+        {
+          "acquisition": "5a6282d4-e5c7-44f9-a735-daaa2a15c91c",
+          "sha256": {
+            "ax": "4692d486bca0a6ad0244b1d9aae0bcb1a3af51980059fc82efd525c479a08de7"
+          },
+          "capture": "42D757F2-0D41-4C63-962D-589B5D1AE806",
+          "sequence": 1798730706110,
+          "receipt": "42D757F2-0D41-4C63-962D-589B5D1AE806",
+          "sourceIds": [
+            "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+            "42D757F2-0D41-4C63-962D-589B5D1AE806"
+          ],
+          "previous": "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+          "status": "complete",
+          "question": "5C0B9C19-2B6F-452E-B8AD-91C4E19D9A44",
+          "startMs": 1798730706006,
+          "commandMs": 2539,
+          "firstDeltaMs": 14979,
+          "settledMs": 26314,
+          "observedMs": 26606,
+          "readerFrameSha256": "11bef60332601011359efa6ccf5ca7c311268b78cdf77a1fdb42237031bc1e6e",
+          "characters": 6867,
+          "readerSha256": "f7b0ae5dfc255c8c8e6d0be44111099e8e5e4f8f41993cdb90380f8b013df662"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "f7b0ae5dfc255c8c8e6d0be44111099e8e5e4f8f41993cdb90380f8b013df662",
+        "projectionSha256": "f7b0ae5dfc255c8c8e6d0be44111099e8e5e4f8f41993cdb90380f8b013df662",
+        "questionSha256": "9a403fb36271abed862a430629a5702435f150745ddbcabd53d813be7507ccd3",
+        "frameSha256": "9121e452a438b5f41408d180082470bcbc86af8c7efe02a9725c9e87b2154549",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "0f38dd62dceabd41362c9b7de8507517ef9d7da4eb7baa6e6d1f7fbda678feb4",
+      "harness": {
+        "runId": "run-4e0516302ad5ff4f",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "f25f4f79c2754c89457678c2df013c93ae0a4d50f679b6346bd603c506d90944",
+        "rawRecordingSha256": "ccf2dda9ea692acfe00df45551af7d0c5f88f6bcbf5e020d46ffd1d160e18fd5",
+        "durationS": 103.7,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "chrome-batches.mp4",
+        "sha256": "444617c86ace4fde02d3fb43e5510e8a682926ab4c9f179e8d322bf84f07dc65"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "mode": "screenshot",
+      "thread": "11505c3e-dc2e-4b68-ab66-37243ad9fe62",
+      "problem": "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+      "original": {
+        "sha256": "8aede02ef9cc49c291562d704344cbc6fe4b180674d584156f61777acdbaeb56"
+      },
+      "steps": [
+        {
+          "acquisition": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "sha256": {
+            "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b"
+          },
+          "capture": "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+          "sequence": 1798730799291,
+          "receipt": "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+          "sourceIds": [
+            "779ED3C0-20C9-41DC-8300-D0ACE707FB2C"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+          "startMs": 1798730799198,
+          "commandMs": 440,
+          "firstDeltaMs": 9320,
+          "settledMs": 30210,
+          "observedMs": 30491,
+          "readerFrameSha256": "bde65f958067f0298dec485f6d9c82f7a54723fbb7e3d2483c54ed8df705264f",
+          "characters": 1786,
+          "readerSha256": "db0d86f3f80f90bfd1f1dc3a082108b3f473fc599deb35e6460295ef7a68015b"
+        },
+        {
+          "acquisition": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+          "sha256": {
+            "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694"
+          },
+          "capture": "9BAF315C-E31A-46AB-B4A8-F97CB73C5D6A",
+          "sequence": 1798730829816,
+          "receipt": "9BAF315C-E31A-46AB-B4A8-F97CB73C5D6A",
+          "sourceIds": [
+            "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+            "9BAF315C-E31A-46AB-B4A8-F97CB73C5D6A"
+          ],
+          "previous": "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+          "status": "failed",
+          "question": "779ED3C0-20C9-41DC-8300-D0ACE707FB2C",
+          "startMs": 1798730829707,
+          "commandMs": 6679,
+          "firstDeltaMs": null,
+          "settledMs": 30262,
+          "observedMs": 30489,
+          "readerFrameSha256": "40d7e5e68371337ef787a6ac224c7b71afa5e01240ac7a7b5b675ae173b7f93e",
+          "characters": 0,
+          "readerSha256": null
+        }
+      ],
+      "chat": {
+        "opened": false,
+        "historySha256": "db0d86f3f80f90bfd1f1dc3a082108b3f473fc599deb35e6460295ef7a68015b",
+        "projectionSha256": "db0d86f3f80f90bfd1f1dc3a082108b3f473fc599deb35e6460295ef7a68015b",
+        "questionSha256": "235d5bdc14e1900c0bc409d7352b4ca56e06ccd8d2f10399c804c667e939693e",
+        "frameSha256": null,
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "6dfe29cf7a8bf9345312f627551722506a1becf24c667484697eb6e299bc5a40",
+      "harness": {
+        "runId": "run-818bd5aa79ad01be",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "344ee0871fcac18074b245c1eb48d1145a17e73e9bd6142d8d058eb07e793790",
+        "rawRecordingSha256": "461709558b0367c3f159307368fe1b04311323bca31c91f3e58b24962bc3a951",
+        "durationS": 86.2,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "chrome-workers.mp4",
+        "sha256": "efcf01742cd52ce3166874b9da846a984e29698ea5d65ce191ee6b1156c64730"
+      },
+      "passed": false,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "mode": "hybrid",
+      "thread": "67328e9c-580d-43ee-93f8-73aeb74a03bd",
+      "problem": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+      "original": {
+        "sha256": "de6177f30bfcfaa9c3b5ce7eefe229158d283376da2a762f14a7bfdfb694ced4"
+      },
+      "steps": [
+        {
+          "acquisition": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "sha256": {
+            "ax": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+            "image": "dae73e82c4c5c0055d8dad83737193274c0b92b5187185efb897b25de28198c3"
+          },
+          "capture": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+          "sequence": 1798730870148,
+          "receipt": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+          "sourceIds": [
+            "EAD549DC-2A44-4051-B556-C3EB7A9FE472"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+          "startMs": 1798730870086,
+          "commandMs": 331,
+          "firstDeltaMs": 4920,
+          "settledMs": 20098,
+          "observedMs": 20391,
+          "readerFrameSha256": "d17109bf9b8e94fbefd8999f4b03e562c37826f6430d9223c081d23c60d54866",
+          "characters": 3510,
+          "readerSha256": "2274e8cd732eb42911a1dce5b61169094f0845d060996c67e60d493b6621a998"
+        },
+        {
+          "acquisition": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+          "sha256": {
+            "ax": "9b07198df2e432a3970395749733737c9146834b08e1a7281d1cfa1adc2c332d",
+            "image": "fe25c8e43748d8032eab474a206344b213264e0420fe90dc4c7e05ab3617d63e"
+          },
+          "capture": "B4A31B04-C93F-4657-B8B0-D8D5D95C8F93",
+          "sequence": 1798730890599,
+          "receipt": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+          "sourceIds": [
+            "EAD549DC-2A44-4051-B556-C3EB7A9FE472"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+          "startMs": 1798730890491,
+          "commandMs": 7435,
+          "firstDeltaMs": null,
+          "settledMs": 7489,
+          "observedMs": 7701,
+          "readerFrameSha256": "d17109bf9b8e94fbefd8999f4b03e562c37826f6430d9223c081d23c60d54866",
+          "characters": 3510,
+          "readerSha256": "2274e8cd732eb42911a1dce5b61169094f0845d060996c67e60d493b6621a998"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "2274e8cd732eb42911a1dce5b61169094f0845d060996c67e60d493b6621a998",
+        "projectionSha256": "2274e8cd732eb42911a1dce5b61169094f0845d060996c67e60d493b6621a998",
+        "questionSha256": "4054c802137efe6c576b48ecb20919d6c01bca64798dbf0fa6754c086b0c9045",
+        "frameSha256": "22bbb7947de7898eaac8f4ef93a8ed0c17f956266a0f048c360857764ad6372c",
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "e1d17b9fed8605c712887c8ffee858f29da172743a95ccf39afeec630b925e32",
+      "harness": {
+        "runId": "run-aa170da31037764c",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "ed750ab41d35fb6542630d949553c5a16a5c342692773b6f17b864577f0329cf",
+        "rawRecordingSha256": "c5262fd5cc862e00f683387efe407d297fcbf47cd9e7fe551ed9293c1d410b44",
+        "durationS": 68.2,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "firefox-oranges.mp4",
+        "sha256": "6ceaf64685d9ff77f3297252853bc79f6042a63c9921f7c32fd83f99cb40bda7"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": [
+        {
+          "press": "EAD549DC-2A44-4051-B556-C3EB7A9FE472",
+          "status": "complete",
+          "answerSha256": "2274e8cd732eb42911a1dce5b61169094f0845d060996c67e60d493b6621a998",
+          "programSha256": "9e2a9ea56060b6009d46a682c34bbfe675dc2c7ba342f1b764455b9938154d07",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "B4A31B04-C93F-4657-B8B0-D8D5D95C8F93",
+          "status": "complete",
+          "answerSha256": "2274e8cd732eb42911a1dce5b61169094f0845d060996c67e60d493b6621a998",
+          "programSha256": "9e2a9ea56060b6009d46a682c34bbfe675dc2c7ba342f1b764455b9938154d07",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "mode": "ax",
+      "thread": "b8a29014-f676-4692-88bb-ae597d42a112",
+      "problem": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+      "original": {
+        "sha256": "45583da3e254e93d1e08ea8dc192914c743d2202ebcfdd0d0850e8172b8422ec"
+      },
+      "steps": [
+        {
+          "acquisition": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "sha256": {
+            "ax": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe"
+          },
+          "capture": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+          "sequence": 1798730956712,
+          "receipt": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+          "sourceIds": [
+            "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+          "startMs": 1798730956649,
+          "commandMs": 330,
+          "firstDeltaMs": 6024,
+          "settledMs": 12530,
+          "observedMs": 12848,
+          "readerFrameSha256": "d729996f850863ec29682b7308540db4d4c297923a3b2dfa3fa015f1f1a0a2a6",
+          "characters": 4476,
+          "readerSha256": "04c95b95e5a431767f43d160bff475853f4d2b9144a22cc816e52293b003e952"
+        },
+        {
+          "acquisition": "22369a7a-df56-4557-84bf-55b2f19f9031",
+          "sha256": {
+            "ax": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe"
+          },
+          "capture": "7BA73326-03F5-496E-9347-30E84F54AE9B",
+          "sequence": 1798730969575,
+          "receipt": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+          "sourceIds": [
+            "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+          "startMs": 1798730969510,
+          "commandMs": 311,
+          "firstDeltaMs": null,
+          "settledMs": 369,
+          "observedMs": 534,
+          "readerFrameSha256": "d729996f850863ec29682b7308540db4d4c297923a3b2dfa3fa015f1f1a0a2a6",
+          "characters": 4476,
+          "readerSha256": "04c95b95e5a431767f43d160bff475853f4d2b9144a22cc816e52293b003e952"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "04c95b95e5a431767f43d160bff475853f4d2b9144a22cc816e52293b003e952",
+        "projectionSha256": "04c95b95e5a431767f43d160bff475853f4d2b9144a22cc816e52293b003e952",
+        "questionSha256": "8e2bf33501ff1f92a39e75078239e5ddd5e34e5aab52fe3a1ef6697d4aa89ea3",
+        "frameSha256": "9b58945d89630ccdc5d0532ecf3090e66db6afbd34e58950d5ac0ad66dede095",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "47b88c28ca931e40c655389d73db12e8f73a67ab68040180b10d580b41f1e25e",
+      "harness": {
+        "runId": "run-f17b7e8e78729f00",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "e1b5c89ca98d3ce062d004bf4b04c274df1fd19c02e086e7f11401c1c4d45243",
+        "rawRecordingSha256": "947dbc50800352ad7091cfaf9ef2adec7c860908ec566b421985de591c91d02e",
+        "durationS": 75.7,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "firefox-flight.mp4",
+        "sha256": "1f615b9157f4f68c41a04829a3cb17a94b8983afbbc28f4a045ec58b0e6e3fbe"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": [
+        {
+          "press": "A21CCB75-6B8F-4CBD-95A1-545EB0DCC613",
+          "status": "complete",
+          "answerSha256": "04c95b95e5a431767f43d160bff475853f4d2b9144a22cc816e52293b003e952",
+          "programSha256": "6f2c3ad95ca8c167c645bd7652272e8e5fbd7241cb72121fe12558f6154cff64",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "7BA73326-03F5-496E-9347-30E84F54AE9B",
+          "status": "complete",
+          "answerSha256": "04c95b95e5a431767f43d160bff475853f4d2b9144a22cc816e52293b003e952",
+          "programSha256": "6f2c3ad95ca8c167c645bd7652272e8e5fbd7241cb72121fe12558f6154cff64",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "breaker",
+      "mode": "ax",
+      "thread": "dec994c3-08f8-4809-8daf-b0a10a35a482",
+      "problem": "E66278B2-32F9-4CD8-A090-6F1E3AC4B674",
+      "original": {
+        "file": "recordings/set-firefox-breaker.mp4",
+        "sha256": "14cd6745abaeaaebd087ff25f8b547bf7e7313b32db0fd6dffc1313cf2c059d9"
+      },
+      "steps": [
+        {
+          "acquisition": "a29ea942-ff07-463f-aecc-47c47916d5a1",
+          "sha256": {
+            "ax": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326"
+          },
+          "capture": "E66278B2-32F9-4CD8-A090-6F1E3AC4B674",
+          "sequence": 1798731030836,
+          "receipt": "E66278B2-32F9-4CD8-A090-6F1E3AC4B674",
+          "sourceIds": [
+            "E66278B2-32F9-4CD8-A090-6F1E3AC4B674"
+          ],
+          "previous": null,
+          "status": "failed",
+          "question": "E66278B2-32F9-4CD8-A090-6F1E3AC4B674",
+          "startMs": 1798731030766,
+          "commandMs": 394,
+          "firstDeltaMs": null,
+          "settledMs": 30193,
+          "observedMs": 30456,
+          "readerFrameSha256": "e8bb84106a25f3705222516513130fe2425924ef04bd24f7009a9366cf3e5105",
+          "characters": 0,
+          "readerSha256": null
+        },
+        {
+          "acquisition": "b3a6ea15-c8c6-42bb-8507-bb9e65ba2977",
+          "sha256": {
+            "ax": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326"
+          },
+          "capture": "46A591BD-291E-495C-BF80-0F49564E2635",
+          "sequence": 1798731061290,
+          "receipt": "E66278B2-32F9-4CD8-A090-6F1E3AC4B674",
+          "sourceIds": [
+            "E66278B2-32F9-4CD8-A090-6F1E3AC4B674"
+          ],
+          "previous": null,
+          "status": "failed",
+          "question": "E66278B2-32F9-4CD8-A090-6F1E3AC4B674",
+          "startMs": 1798731061224,
+          "commandMs": 437,
+          "firstDeltaMs": null,
+          "settledMs": 515,
+          "observedMs": 731,
+          "readerFrameSha256": "e8bb84106a25f3705222516513130fe2425924ef04bd24f7009a9366cf3e5105",
+          "characters": 0,
+          "readerSha256": null
+        }
+      ],
+      "chat": {
+        "opened": false,
+        "historySha256": null,
+        "projectionSha256": null,
+        "questionSha256": null,
+        "frameSha256": null,
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "9edd31ad16b1008d006fc3d2f0f5dc351ba3beda820d4f946b3bd3099cf5953a",
+      "harness": {
+        "runId": "run-8cc1904ef8f623a0",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "d3f6173ba7683943f9fc431759a0aca3fda62ae6ded92e2832b1884fe435459d",
+        "rawRecordingSha256": "50723fbf25a04a212e544138b6791bd2be90e495f68d241a4f349951996d6c2c",
+        "durationS": 50.7,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "firefox-breaker.mp4",
+        "sha256": "7abf8d2b11d466f1b5cce692e79db0ce11977d4ba6381ef92253afe852ec3d7c"
+      },
+      "passed": false,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "firefox",
+      "case": "expiry",
+      "mode": "ax",
+      "thread": "9e84d0c5-6ecc-4a93-9c5d-96f60b0203eb",
+      "problem": "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+      "original": {
+        "file": "recordings/set-firefox-expiry.mp4",
+        "sha256": "41fbb6b1f2afa4ee33de6353e1a616220322c1466e61aa81bff63aa89d83ae63"
+      },
+      "steps": [
+        {
+          "acquisition": "dd41f32f-7793-4868-9c95-6065cc56e609",
+          "sha256": {
+            "ax": "9d3b8bb1baf6de6494be6237b218b00bc6bc37ae28dc91c51029a7021b290981"
+          },
+          "capture": "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+          "sequence": 1798731068751,
+          "receipt": "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+          "sourceIds": [
+            "7CE8B500-81EB-487D-B9D0-90BFF5A26902"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+          "startMs": 1798731068546,
+          "commandMs": 626,
+          "firstDeltaMs": 6963,
+          "settledMs": 15153,
+          "observedMs": 15333,
+          "readerFrameSha256": "496d4d9e8e7d1e74f7e19081918fce32952f4aa6a62d92ca9fd6fb238cd85d59",
+          "characters": 6340,
+          "readerSha256": "90d22d08d31245f4abff2ab54d72a7401687963702bbbb5fc56d2dd3fe4fdf5c"
+        },
+        {
+          "acquisition": "c06795d5-451c-4d72-9b57-e177b546bef1",
+          "sha256": {
+            "ax": "b20efb421a89a1dbcf3892eee47690f531e179ad5a3a95e5b4c8ca774a16cf8e"
+          },
+          "capture": "9772AAF0-F814-4380-A6CF-CC8983E8FF44",
+          "sequence": 1798731083967,
+          "receipt": "9772AAF0-F814-4380-A6CF-CC8983E8FF44",
+          "sourceIds": [
+            "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+            "9772AAF0-F814-4380-A6CF-CC8983E8FF44"
+          ],
+          "previous": "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+          "status": "complete",
+          "question": "7CE8B500-81EB-487D-B9D0-90BFF5A26902",
+          "startMs": 1798731083891,
+          "commandMs": 2921,
+          "firstDeltaMs": 8321,
+          "settledMs": 15054,
+          "observedMs": 15333,
+          "readerFrameSha256": "556cdb3f43b65aaf9030fcc2c3f349eb2b7b4a2d05ff3843a8c55720d54468a5",
+          "characters": 6279,
+          "readerSha256": "b29cf7327a931b71b7de59243308e7c0752f6e08b213f0d11f4f3a1da9dc412a"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "b29cf7327a931b71b7de59243308e7c0752f6e08b213f0d11f4f3a1da9dc412a",
+        "projectionSha256": "b29cf7327a931b71b7de59243308e7c0752f6e08b213f0d11f4f3a1da9dc412a",
+        "questionSha256": "ccf798575b49c0dd644e31ac28bdd59c2b2378be903348ccb52e58b04b6c5072",
+        "frameSha256": "1d1fec5116178ddd5a6c2501046b3ed876f253e489e48cb8320d066f45ed6373",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "afdeefebf31e0ba48ca6156e84a569f414f789b39357292d0dbd791db3e55455",
+      "harness": {
+        "runId": "run-350092a422b7a894",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "a3255cd87c8753f537e0f1a65f007cd53636d9de83d96659a9aec1bc4c181b80",
+        "rawRecordingSha256": "035611a9723a256550a01030b1c11cd052c6eea8df2dd865ead5e2e941d4cf72",
+        "durationS": 67.5,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "firefox-expiry.mp4",
+        "sha256": "cc20336f4d90e4fb06e2e96278a4f6ceed0e44b0e6d15ae17f1a8aa196f52cd4"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "firefox",
+      "case": "batches",
+      "mode": "hybrid",
+      "thread": "9106663f-eb29-4dce-a235-0efbfef244a2",
+      "problem": "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D",
+      "original": {
+        "file": "recordings/set-firefox-batches.mp4",
+        "sha256": "64322102014681aa683662cb59af59a16468dd448279d8ca440f795b42a76ba0"
+      },
+      "steps": [
+        {
+          "acquisition": "42c649e1-341e-41f4-8381-93224981aadb",
+          "sha256": {
+            "ax": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+            "image": "b63d4095d74520138c3e36209b7e86d95e7ea40432163094f3096d38ae2de492"
+          },
+          "capture": "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D",
+          "sequence": 1798731150131,
+          "receipt": "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D",
+          "sourceIds": [
+            "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D",
+          "startMs": 1798731150038,
+          "commandMs": 420,
+          "firstDeltaMs": 23208,
+          "settledMs": 30233,
+          "observedMs": 30492,
+          "readerFrameSha256": "c42d5ba90569148f5ba2bd3a097bd0332b0821754b9d52e206c7c2062c052a7f",
+          "characters": 3866,
+          "readerSha256": "6de2877d639a7399b38a3b6b78b08a83c6c708584377ffe71047e9e076db5dd1"
+        },
+        {
+          "acquisition": "c635de32-c0ed-449f-9375-3d531c4b7abc",
+          "sha256": {
+            "ax": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+            "image": "0f9eb6c88d39e45790677fb8819d632e467964f1d7772e2dc94375ee6d67c37f"
+          },
+          "capture": "24D3DF91-2FFB-46E4-BEA9-F3AF59BCB60A",
+          "sequence": 1798731180650,
+          "receipt": "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D",
+          "sourceIds": [
+            "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "E9B4A460-3F56-47CB-97D5-A2A8354F2C2D",
+          "startMs": 1798731180544,
+          "commandMs": 8938,
+          "firstDeltaMs": null,
+          "settledMs": 9015,
+          "observedMs": 9184,
+          "readerFrameSha256": "aa96423c89ae0d32d5f68aff6879a0385459ca6b74ccb779809771e6a11b1e6d",
+          "characters": 3866,
+          "readerSha256": "6de2877d639a7399b38a3b6b78b08a83c6c708584377ffe71047e9e076db5dd1"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "6de2877d639a7399b38a3b6b78b08a83c6c708584377ffe71047e9e076db5dd1",
+        "projectionSha256": "6de2877d639a7399b38a3b6b78b08a83c6c708584377ffe71047e9e076db5dd1",
+        "questionSha256": "4ebad6ad57aa7d72207b519bdb011eb4791193f9a5bc93eb5121e9d5846026d4",
+        "frameSha256": "2f4fdd7535e95716dbe63be4327ca01bb78fe39bcfe1b8b69b8b7b61462122a5",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "c2d974cdd5097b1396bf91f5d8682bd093c6d128c6d4856086437cf89b021f23",
+      "harness": {
+        "runId": "run-b1cf6d2e82d2340a",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "0940c8c8f2177154ac03405531607e0a899376eb09939171d844a6a9a1d60fee",
+        "rawRecordingSha256": "c7983503019c7c770c129b15e40d2893978c94537606ead9146bced1c3eb0281",
+        "durationS": 89.1,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "firefox-batches.mp4",
+        "sha256": "7d95c7cae50a005812b0af634690023a18f5daee544f618100fc4218930abb83"
+      },
+      "passed": true,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "mode": "screenshot",
+      "thread": "f498b036-7c6e-4439-a2d5-97233e53eddc",
+      "problem": "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+      "original": {
+        "sha256": "0bf670a51ee6fd1985c090dbcfe139301967f534f728db3727f2c318d604dac1"
+      },
+      "steps": [
+        {
+          "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "sha256": {
+            "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc"
+          },
+          "capture": "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+          "sequence": 1798731243893,
+          "receipt": "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+          "sourceIds": [
+            "58F810C7-13BF-42D2-8638-85BB11AD97F8"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+          "startMs": 1798731243822,
+          "commandMs": 588,
+          "firstDeltaMs": 10262,
+          "settledMs": 22772,
+          "observedMs": 23022,
+          "readerFrameSha256": "d086040684f8c94f9d17be9d2c4571f5b8dc121c4898110d4496e094a8b3a10b",
+          "characters": 1516,
+          "readerSha256": "64d93c38af273dcea2fad918e6079cdbf83a7d70e2d5164f28de029f95789816"
+        },
+        {
+          "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+          "sha256": {
+            "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348"
+          },
+          "capture": "649EC101-D733-4E30-A866-5112D5C654A0",
+          "sequence": 1798731267740,
+          "receipt": "649EC101-D733-4E30-A866-5112D5C654A0",
+          "sourceIds": [
+            "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+            "649EC101-D733-4E30-A866-5112D5C654A0"
+          ],
+          "previous": "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+          "status": "failed",
+          "question": "58F810C7-13BF-42D2-8638-85BB11AD97F8",
+          "startMs": 1798731266858,
+          "commandMs": 8951,
+          "firstDeltaMs": null,
+          "settledMs": 31056,
+          "observedMs": 31382,
+          "readerFrameSha256": "c5aa8054d100010c2c6f86ccccb93176f608ed61bf494953aba5b300c156ebc1",
+          "characters": 0,
+          "readerSha256": null
+        }
+      ],
+      "chat": {
+        "opened": false,
+        "historySha256": "64d93c38af273dcea2fad918e6079cdbf83a7d70e2d5164f28de029f95789816",
+        "projectionSha256": "64d93c38af273dcea2fad918e6079cdbf83a7d70e2d5164f28de029f95789816",
+        "questionSha256": "235d5bdc14e1900c0bc409d7352b4ca56e06ccd8d2f10399c804c667e939693e",
+        "frameSha256": null,
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "94342deed2fb08bc769612ecb06e5ce1213444db6b4c9284bc9db19269e5297e",
+      "harness": {
+        "runId": "run-22fcbb86085ae7ee",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "aadc2a0daf51467246693a56b89d36f1a27ae137",
+        "reportSha256": "dbbcd77bd6f3133112b1830dd30d02de686108a88cb669b68103230edc8d3c97",
+        "rawRecordingSha256": "469cfb9c7bb3561ce2bb01b4b8d8d1b29271e8e0ca4c8dc497f73bfe74d64e04",
+        "durationS": 77.0,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "firefox-workers.mp4",
+        "sha256": "21213154997c04260272222d41884ff7fda0cd7653b16659455327b4a5b7d11e"
+      },
+      "passed": false,
+      "rca": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+      "series": "baseline",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "mode": "screenshot",
+      "thread": "f8a56d79-1b37-476f-8b5b-68c61d3b3280",
+      "problem": "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+      "original": {
+        "sha256": "8aede02ef9cc49c291562d704344cbc6fe4b180674d584156f61777acdbaeb56"
+      },
+      "steps": [
+        {
+          "acquisition": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "sha256": {
+            "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b"
+          },
+          "capture": "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+          "sequence": 1798731368675,
+          "receipt": "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+          "sourceIds": [
+            "0DF1207D-8424-41ED-A67A-31FEED18D2F0"
+          ],
+          "previous": null,
+          "status": "failed",
+          "question": "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+          "startMs": 1798731368576,
+          "commandMs": 398,
+          "firstDeltaMs": 29162,
+          "settledMs": 30278,
+          "observedMs": 30565,
+          "readerFrameSha256": "30224351c4f9aabfe12e6cb6d4893088211c94483762b4796bf080599e6eed4a",
+          "characters": 517,
+          "readerSha256": "1aa32733f69df2d65acbd5eaf5ee5979f9c2418f042ca22d4a24dabe9d32779c"
+        },
+        {
+          "acquisition": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+          "sha256": {
+            "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694"
+          },
+          "capture": "AACD5C9B-6731-4822-B50D-17F92960DE2D",
+          "sequence": 1798731399226,
+          "receipt": "AACD5C9B-6731-4822-B50D-17F92960DE2D",
+          "sourceIds": [
+            "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+            "AACD5C9B-6731-4822-B50D-17F92960DE2D"
+          ],
+          "previous": "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+          "status": "complete",
+          "question": "0DF1207D-8424-41ED-A67A-31FEED18D2F0",
+          "startMs": 1798731399154,
+          "commandMs": 7047,
+          "firstDeltaMs": 21468,
+          "settledMs": 30192,
+          "observedMs": 30422,
+          "readerFrameSha256": "91139c818a99ec1534c35833b891fb33661929fc3bb6376fd3933e7ca2fcbf6c",
+          "characters": 1774,
+          "readerSha256": "3a204b6526c51d0e3fb6e2cfec91d7009cc38fa430f58c7aac05f229d87992a1"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "3a204b6526c51d0e3fb6e2cfec91d7009cc38fa430f58c7aac05f229d87992a1",
+        "projectionSha256": "3a204b6526c51d0e3fb6e2cfec91d7009cc38fa430f58c7aac05f229d87992a1",
+        "questionSha256": "cd79f08a764ba2e8509658612c21de06e4da5b1791f0811ae15b831aeddd21f3",
+        "frameSha256": "85d374d138e0a6c139a2cfbc940532c80cb3b1047dd920d1e7b6a7f2f199ae5d",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "75d941923ef09b53d45b18a6af99bc36cd44c3ecdac1951bfee414a39cc8be23",
+      "harness": {
+        "runId": "run-8621d721c4e1cd76",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "5e585c0e6adc7ddcada79fe620251b0684594d1f",
+        "reportSha256": "38e286a889cbecb37cedd3104fe940e7b35fea0e05d97d23cabc0e6713ffa37c",
+        "rawRecordingSha256": "dee2063548ae7994bb69ebf17cd7b5c0ded1a4166a4c38d46aca72751eb569e8",
+        "durationS": 134.0,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "replay-chrome-workers.mp4",
+        "sha256": "00087b7aa45c710a8b2e59e82d5cda02a39e6a5f0942243b5b85dd7e4f908068"
+      },
+      "passed": false,
+      "rca": "5e585c0e6adc7ddcada79fe620251b0684594d1f",
+      "series": "shared",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "firefox",
+      "case": "breaker",
+      "mode": "ax",
+      "thread": "47aa20be-221d-4577-952b-5af5c1d5766d",
+      "problem": "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2",
+      "original": {
+        "file": "recordings/set-firefox-breaker.mp4",
+        "sha256": "14cd6745abaeaaebd087ff25f8b547bf7e7313b32db0fd6dffc1313cf2c059d9"
+      },
+      "steps": [
+        {
+          "acquisition": "a29ea942-ff07-463f-aecc-47c47916d5a1",
+          "sha256": {
+            "ax": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326"
+          },
+          "capture": "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2",
+          "sequence": 1798731494009,
+          "receipt": "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2",
+          "sourceIds": [
+            "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2",
+          "startMs": 1798731493913,
+          "commandMs": 434,
+          "firstDeltaMs": 21861,
+          "settledMs": 28542,
+          "observedMs": 28779,
+          "readerFrameSha256": "f8099a35c25a251b7a9e7598225007020bcd786500c028db140d6928c679a449",
+          "characters": 5179,
+          "readerSha256": "d40b123d1ddc60f53763d036ace9d7f7cd61e55bf65e639fb870f40ba5cfaa26"
+        },
+        {
+          "acquisition": "b3a6ea15-c8c6-42bb-8507-bb9e65ba2977",
+          "sha256": {
+            "ax": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326"
+          },
+          "capture": "3E10E340-203A-40D9-93D0-ACD111B6252D",
+          "sequence": 1798731522822,
+          "receipt": "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2",
+          "sourceIds": [
+            "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "6A00426A-0DFA-4BF2-9E3D-4CF2A9A43AE2",
+          "startMs": 1798731522705,
+          "commandMs": 567,
+          "firstDeltaMs": null,
+          "settledMs": 654,
+          "observedMs": 946,
+          "readerFrameSha256": "f8099a35c25a251b7a9e7598225007020bcd786500c028db140d6928c679a449",
+          "characters": 5179,
+          "readerSha256": "d40b123d1ddc60f53763d036ace9d7f7cd61e55bf65e639fb870f40ba5cfaa26"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "d40b123d1ddc60f53763d036ace9d7f7cd61e55bf65e639fb870f40ba5cfaa26",
+        "projectionSha256": "d40b123d1ddc60f53763d036ace9d7f7cd61e55bf65e639fb870f40ba5cfaa26",
+        "questionSha256": "0207f4e0809f7e63406ffe8c37deaa7f797cc71bbf77d0ffb192134bb681d831",
+        "frameSha256": "e46ce9af7bb095b3479cce7a226fdedb19d1f69d9641e84711b18f592ce80b49",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "b229d637dd86dc1517b6748e5e8eae85750fbfc8506e673121dffe4dcd311c51",
+      "harness": {
+        "runId": "run-ef79a2f60cc312a3",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "5e585c0e6adc7ddcada79fe620251b0684594d1f",
+        "reportSha256": "d58818cdf01b360f293676141a64ddc59d0f943cdb57ed2bdce1fe66dcf7efae",
+        "rawRecordingSha256": "0e7e7e0a59c71ed012001d4dcdb736f979282ab737f3a3c98e0c62d015c58202",
+        "durationS": 84.0,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "replay-firefox-breaker.mp4",
+        "sha256": "bece9179129491434bd79f0a41ed39ece8f6c7b41f0449e6023a8a58196a8bf3"
+      },
+      "passed": true,
+      "rca": "5e585c0e6adc7ddcada79fe620251b0684594d1f",
+      "series": "shared",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "mode": "screenshot",
+      "thread": "d3b21caf-2187-47f2-979d-b0e467ffb524",
+      "problem": "4B185226-118D-4EDD-9382-974900E62654",
+      "original": {
+        "sha256": "0bf670a51ee6fd1985c090dbcfe139301967f534f728db3727f2c318d604dac1"
+      },
+      "steps": [
+        {
+          "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "sha256": {
+            "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc"
+          },
+          "capture": "4B185226-118D-4EDD-9382-974900E62654",
+          "sequence": 1798731585258,
+          "receipt": "4B185226-118D-4EDD-9382-974900E62654",
+          "sourceIds": [
+            "4B185226-118D-4EDD-9382-974900E62654"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "4B185226-118D-4EDD-9382-974900E62654",
+          "startMs": 1798731585187,
+          "commandMs": 410,
+          "firstDeltaMs": 6986,
+          "settledMs": 28246,
+          "observedMs": 28570,
+          "readerFrameSha256": "e6f73ee10469c4e15c307b961e163f69cb7d6f27b2984964fea4945667d61872",
+          "characters": 3326,
+          "readerSha256": "1f5672dccd7d7d886873d89e4db003e5720f5eedbcc310f90591df0da9cc9eec"
+        },
+        {
+          "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+          "sha256": {
+            "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348"
+          },
+          "capture": "F5D5E0F6-AFEC-4768-A3EF-C81EA7028F4F",
+          "sequence": 1798731613872,
+          "receipt": "F5D5E0F6-AFEC-4768-A3EF-C81EA7028F4F",
+          "sourceIds": [
+            "4B185226-118D-4EDD-9382-974900E62654",
+            "F5D5E0F6-AFEC-4768-A3EF-C81EA7028F4F"
+          ],
+          "previous": "4B185226-118D-4EDD-9382-974900E62654",
+          "status": "failed",
+          "question": "4B185226-118D-4EDD-9382-974900E62654",
+          "startMs": 1798731613773,
+          "commandMs": 8458,
+          "firstDeltaMs": null,
+          "settledMs": 30333,
+          "observedMs": 30680,
+          "readerFrameSha256": "be6fc11e0eb48da678a7fddbd236a19d02f6e034991816ae7102a3ca4b75b712",
+          "characters": 0,
+          "readerSha256": null
+        }
+      ],
+      "chat": {
+        "opened": false,
+        "historySha256": "1f5672dccd7d7d886873d89e4db003e5720f5eedbcc310f90591df0da9cc9eec",
+        "projectionSha256": "1f5672dccd7d7d886873d89e4db003e5720f5eedbcc310f90591df0da9cc9eec",
+        "questionSha256": "235d5bdc14e1900c0bc409d7352b4ca56e06ccd8d2f10399c804c667e939693e",
+        "frameSha256": null,
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "d4cd70fd76d7e3eab2ee89e807cb0385282efb6ef8590aa41bb3c78369749338",
+      "harness": {
+        "runId": "run-8f772783c6271838",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "5e585c0e6adc7ddcada79fe620251b0684594d1f",
+        "reportSha256": "cd62db2ca6849af3efde9978f332c78ec4607a56cf5b7f69d0e4ebdf7a3bea9d",
+        "rawRecordingSha256": "ca761524fb33ff4d65eb3efe2ea15011ed1b30242a53daa2e7df0c682581f28e",
+        "durationS": 93.9,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "replay-firefox-workers.mp4",
+        "sha256": "6a6380adfd45ce135fc4b4197f2f303012087640b74c2de901370364aa7dc33d"
+      },
+      "passed": false,
+      "rca": "5e585c0e6adc7ddcada79fe620251b0684594d1f",
+      "series": "shared",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": null
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "mode": "ax",
+      "thread": "bdb90430-6926-4fe9-9188-3b3d3ae1898c",
+      "problem": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+      "original": {
+        "sha256": "f22c227365950c58c35f7f030e8a3791e3488d6d3f625fa5493d53ea5da82809"
+      },
+      "steps": [
+        {
+          "acquisition": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+          "sequence": 1798732461305,
+          "receipt": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+          "sourceIds": [
+            "AB9E2BCE-37E2-4529-8160-7E6D2A328407"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+          "startMs": 1798732461160,
+          "commandMs": 511,
+          "firstDeltaMs": 9012,
+          "settledMs": 14711,
+          "observedMs": 14979,
+          "readerFrameSha256": "4ef45b6a41626be9b792a92cccc8446fdd7859167702253597595411e457f97e",
+          "characters": 4080,
+          "readerSha256": "ad714e278b9b066c59137866ef71ea9bbdd506f420f5a1525a4819fa6be13fa3"
+        },
+        {
+          "acquisition": "44b063f0-3dd9-4776-81ec-d60a12d97bc5",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "F6A70509-4F55-4140-9C77-D52AA46A3BF4",
+          "sequence": 1798732476208,
+          "receipt": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+          "sourceIds": [
+            "AB9E2BCE-37E2-4529-8160-7E6D2A328407"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+          "startMs": 1798732476151,
+          "commandMs": 316,
+          "firstDeltaMs": null,
+          "settledMs": 380,
+          "observedMs": 527,
+          "readerFrameSha256": "4ef45b6a41626be9b792a92cccc8446fdd7859167702253597595411e457f97e",
+          "characters": 4080,
+          "readerSha256": "ad714e278b9b066c59137866ef71ea9bbdd506f420f5a1525a4819fa6be13fa3"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "ad714e278b9b066c59137866ef71ea9bbdd506f420f5a1525a4819fa6be13fa3",
+        "projectionSha256": "ad714e278b9b066c59137866ef71ea9bbdd506f420f5a1525a4819fa6be13fa3",
+        "questionSha256": "38b770263a904ddd99cc3de24338f018d7638e21a1a78a33e1f9ce3bf5ed413a",
+        "frameSha256": "e68d9a63ba05bf2d63f1a070bb7ba38c2f67cd6a7bcf6cf2a2e1175d0789baae",
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "d78ba7a4257f7858079482d5e0f6d0e52962cf5bc0f35bbbd51362b4f0b14673",
+      "harness": {
+        "runId": "run-44cdf63a7434cb49",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "efee668343a9e9412d9869da1217654226f9915326f319cedbb1f1d7c116a97c",
+        "rawRecordingSha256": "9aed52360d9949e44aa1a6b50f5030fd2eca500d7883cc528fc534f9b9fac50c",
+        "durationS": 70.5,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "py-chrome-oranges.mp4",
+        "sha256": "36343b8fda8e1bd286caf98b0f01f9140421ff41bcfc28889228b9e24e89c3c9"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "python",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": [
+        {
+          "press": "AB9E2BCE-37E2-4529-8160-7E6D2A328407",
+          "status": "complete",
+          "answerSha256": "ad714e278b9b066c59137866ef71ea9bbdd506f420f5a1525a4819fa6be13fa3",
+          "programSha256": "a3b4b89254c6175f19242f4674a9596623756084f426bd55083bc67719c73f0f",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "F6A70509-4F55-4140-9C77-D52AA46A3BF4",
+          "status": "complete",
+          "answerSha256": "ad714e278b9b066c59137866ef71ea9bbdd506f420f5a1525a4819fa6be13fa3",
+          "programSha256": "a3b4b89254c6175f19242f4674a9596623756084f426bd55083bc67719c73f0f",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "mode": "hybrid",
+      "thread": "5b6e4c34-fe06-4bff-ba1f-df7a84a786c9",
+      "problem": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+      "original": {
+        "sha256": "2a10cf0c146ef465a26dc6939fe646d2edf9d2cdcef5fb77511cb20bd53e41a7"
+      },
+      "steps": [
+        {
+          "acquisition": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "sha256": {
+            "ax": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+            "image": "c7de522cdf7d38cf28b11208820428df473be2e695ed45e2d5408a85f53f7fca"
+          },
+          "capture": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+          "sequence": 1798732623657,
+          "receipt": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+          "sourceIds": [
+            "77CEECC0-C9A0-43B9-9522-719DF6BDE898"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+          "startMs": 1798732623536,
+          "commandMs": 565,
+          "firstDeltaMs": 7890,
+          "settledMs": 25708,
+          "observedMs": 25941,
+          "readerFrameSha256": "a120929283f9839209e19ebdd3866fffb4356ca501d561925fe5da62309ca336",
+          "characters": 4549,
+          "readerSha256": "d1af6f182cafec31c286cccb92851f3e4dcea3a36dd753cba62846012ac39d52"
+        },
+        {
+          "acquisition": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+          "sha256": {
+            "ax": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+            "image": "4cdb9a42d6a760ca1022e39a7f6812b787bf0641d9665e0ef276e521ff338baf"
+          },
+          "capture": "38586BEA-98D4-4407-968B-36AF9F26E39E",
+          "sequence": 1798732649597,
+          "receipt": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+          "sourceIds": [
+            "77CEECC0-C9A0-43B9-9522-719DF6BDE898"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+          "startMs": 1798732649490,
+          "commandMs": 6163,
+          "firstDeltaMs": null,
+          "settledMs": 6228,
+          "observedMs": 6438,
+          "readerFrameSha256": "a120929283f9839209e19ebdd3866fffb4356ca501d561925fe5da62309ca336",
+          "characters": 4549,
+          "readerSha256": "d1af6f182cafec31c286cccb92851f3e4dcea3a36dd753cba62846012ac39d52"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "d1af6f182cafec31c286cccb92851f3e4dcea3a36dd753cba62846012ac39d52",
+        "projectionSha256": "d1af6f182cafec31c286cccb92851f3e4dcea3a36dd753cba62846012ac39d52",
+        "questionSha256": "8ed42b68b042925f18447b8ece7d0fb145da7f4e3004084f6c087086e272330a",
+        "frameSha256": "1c82a505c97a99cc91939b40c221f8f52d2f0539a2cdbffda4300f84d1821b2b",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "e613e39dc0c5a4fa59114f3d177ac8434d287171a288e6d4d1fa43d6d1fed342",
+      "harness": {
+        "runId": "run-fdfeeb1ce9e38ff3",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "96a3cbfeb1ab30afda50cef9fb855464e18e88b5f98d97bd7078edfdd41964b2",
+        "rawRecordingSha256": "f521bb95ff33853661dba854015a2d02a8d5e081f03ca96e824c2d105f0f01ad",
+        "durationS": 103.2,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "py-chrome-flight.mp4",
+        "sha256": "11bf8c0f30c6a495770fc2f3b793a1fbd810e5d6448e70af966f17d36c03871d"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "python",
+      "readerRevision": "f9ff16fbb69db93de226f47f2d1ef29506dae183",
+      "checks": [
+        {
+          "press": "77CEECC0-C9A0-43B9-9522-719DF6BDE898",
+          "status": "complete",
+          "answerSha256": "d1af6f182cafec31c286cccb92851f3e4dcea3a36dd753cba62846012ac39d52",
+          "programSha256": "e2a60fadad18f5283686153e0ca4a09aacccb45cdafafdec576b829a32ed54b4",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "38586BEA-98D4-4407-968B-36AF9F26E39E",
+          "status": "complete",
+          "answerSha256": "d1af6f182cafec31c286cccb92851f3e4dcea3a36dd753cba62846012ac39d52",
+          "programSha256": "e2a60fadad18f5283686153e0ca4a09aacccb45cdafafdec576b829a32ed54b4",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "mode": "hybrid",
+      "thread": "81825613-186a-4d2a-9e56-98e3f5af1d46",
+      "problem": "756756F7-954C-4650-84AF-864A0DD882BF",
+      "original": {
+        "sha256": "de6177f30bfcfaa9c3b5ce7eefe229158d283376da2a762f14a7bfdfb694ced4"
+      },
+      "steps": [
+        {
+          "acquisition": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "sha256": {
+            "ax": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+            "image": "dae73e82c4c5c0055d8dad83737193274c0b92b5187185efb897b25de28198c3"
+          },
+          "capture": "756756F7-954C-4650-84AF-864A0DD882BF",
+          "sequence": 1798732527316,
+          "receipt": "756756F7-954C-4650-84AF-864A0DD882BF",
+          "sourceIds": [
+            "756756F7-954C-4650-84AF-864A0DD882BF"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "756756F7-954C-4650-84AF-864A0DD882BF",
+          "startMs": 1798732527209,
+          "commandMs": 615,
+          "firstDeltaMs": 7848,
+          "settledMs": 19887,
+          "observedMs": 20081,
+          "readerFrameSha256": "1892ed206624fbbbb0f041029cbf0a7492f2d41dedbfddb98f468e88a9aacaf0",
+          "characters": 4729,
+          "readerSha256": "6c50dd8dc4196dbb308911d170badb7645dd21ff76937b796337aa803fe45164"
+        },
+        {
+          "acquisition": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+          "sha256": {
+            "ax": "9b07198df2e432a3970395749733737c9146834b08e1a7281d1cfa1adc2c332d",
+            "image": "fe25c8e43748d8032eab474a206344b213264e0420fe90dc4c7e05ab3617d63e"
+          },
+          "capture": "BC721333-22F3-47B2-BB34-2323C2CCE393",
+          "sequence": 1798732547415,
+          "receipt": "756756F7-954C-4650-84AF-864A0DD882BF",
+          "sourceIds": [
+            "756756F7-954C-4650-84AF-864A0DD882BF"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "756756F7-954C-4650-84AF-864A0DD882BF",
+          "startMs": 1798732547304,
+          "commandMs": 10201,
+          "firstDeltaMs": null,
+          "settledMs": 10285,
+          "observedMs": 10532,
+          "readerFrameSha256": "1892ed206624fbbbb0f041029cbf0a7492f2d41dedbfddb98f468e88a9aacaf0",
+          "characters": 4729,
+          "readerSha256": "6c50dd8dc4196dbb308911d170badb7645dd21ff76937b796337aa803fe45164"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "6c50dd8dc4196dbb308911d170badb7645dd21ff76937b796337aa803fe45164",
+        "projectionSha256": "6c50dd8dc4196dbb308911d170badb7645dd21ff76937b796337aa803fe45164",
+        "questionSha256": "4054c802137efe6c576b48ecb20919d6c01bca64798dbf0fa6754c086b0c9045",
+        "frameSha256": "1b205ff7e95a7d209c900a1de5f934cf97199df242661bc0b69fc654b76529c5",
+        "answerVisible": false
+      },
+      "sourcesFrameSha256": "efb03cdecfaa97f1507ae0116f41ba0ea15d273ec753f35ed5fc68c5fad84f8a",
+      "harness": {
+        "runId": "run-2d2787c65f81f374",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "97f58c2049095be060ef37155c4e34d1a3dc96aa9b193fb7e610bc1262d2787f",
+        "rawRecordingSha256": "a8c2da5bf6ffa23462805f596b5fb20bfef01e00bbdef6eec03a8f5d3a9f6f18",
+        "durationS": 90.0,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "py-firefox-oranges.mp4",
+        "sha256": "5f6d5ac2a3d4dd025128ef086b7696373feb0965fb936dc710c0e02a41d43f1f"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "python",
+      "readerRevision": "2df2f5dcce3d4cfaa17295ab143b5426e8732016",
+      "checks": [
+        {
+          "press": "756756F7-954C-4650-84AF-864A0DD882BF",
+          "status": "complete",
+          "answerSha256": "6c50dd8dc4196dbb308911d170badb7645dd21ff76937b796337aa803fe45164",
+          "programSha256": "a9fd126f5ce14a468345f831599e09ec8e1cb22bac90e7ca9273678a749c34b0",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "BC721333-22F3-47B2-BB34-2323C2CCE393",
+          "status": "complete",
+          "answerSha256": "6c50dd8dc4196dbb308911d170badb7645dd21ff76937b796337aa803fe45164",
+          "programSha256": "a9fd126f5ce14a468345f831599e09ec8e1cb22bac90e7ca9273678a749c34b0",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "mode": "ax",
+      "thread": "9866b9a1-8be8-49f9-aee5-abfe9c46da3f",
+      "problem": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+      "original": {
+        "sha256": "45583da3e254e93d1e08ea8dc192914c743d2202ebcfdd0d0850e8172b8422ec"
+      },
+      "steps": [
+        {
+          "acquisition": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "sha256": {
+            "ax": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe"
+          },
+          "capture": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+          "sequence": 1798732729973,
+          "receipt": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+          "sourceIds": [
+            "F2FC8942-9ACA-499A-AEA8-08C32E40B140"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+          "startMs": 1798732729873,
+          "commandMs": 573,
+          "firstDeltaMs": 6586,
+          "settledMs": 12593,
+          "observedMs": 12745,
+          "readerFrameSha256": "3ab68cabc8fb62d36b43768f3cd082d86f2e01b74860d1e9b3f0f694ec9b4166",
+          "characters": 3986,
+          "readerSha256": "4ce2770227837478615fc8f36e069c3da0ee6d8e6571fa9b6b6e381b9179cbdd"
+        },
+        {
+          "acquisition": "22369a7a-df56-4557-84bf-55b2f19f9031",
+          "sha256": {
+            "ax": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe"
+          },
+          "capture": "07A134FD-DFCF-437B-B1C7-8A44A0F48CF3",
+          "sequence": 1798732742728,
+          "receipt": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+          "sourceIds": [
+            "F2FC8942-9ACA-499A-AEA8-08C32E40B140"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+          "startMs": 1798732742629,
+          "commandMs": 475,
+          "firstDeltaMs": null,
+          "settledMs": 523,
+          "observedMs": 751,
+          "readerFrameSha256": "db758e92f56ecece62c717e414beb9bc558bd3af57b1574659bf87e55252b64b",
+          "characters": 3986,
+          "readerSha256": "4ce2770227837478615fc8f36e069c3da0ee6d8e6571fa9b6b6e381b9179cbdd"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "4ce2770227837478615fc8f36e069c3da0ee6d8e6571fa9b6b6e381b9179cbdd",
+        "projectionSha256": "4ce2770227837478615fc8f36e069c3da0ee6d8e6571fa9b6b6e381b9179cbdd",
+        "questionSha256": "8e2bf33501ff1f92a39e75078239e5ddd5e34e5aab52fe3a1ef6697d4aa89ea3",
+        "frameSha256": "e7f2ab259c4dfb2f42bd9a7a302f4a46cb3c5aac3c204554a24d3497e07ea33d",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "08f024091aea30e309d7175fae8bf8bb84d101a5358ae0b86d5d38bb307cb1f7",
+      "harness": {
+        "runId": "run-faee236c2bbbe4dd",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "143abcb74e76c3fe6ad31ad7de5bb27f0519a6da22bc2f215d15cc88cb92fe47",
+        "rawRecordingSha256": "99101ed8bb91df422d4fee5d43b34503ac84c0a5ffa5d9091cc3c9a5a1cfccda",
+        "durationS": 77.7,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "py-firefox-flight.mp4",
+        "sha256": "1e1f4f2244b63ed22a10d7145cb44bf271b5e4fd53e4e3d0207c51c36e9c6fd9"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "python",
+      "readerRevision": "f9ff16fbb69db93de226f47f2d1ef29506dae183",
+      "checks": [
+        {
+          "press": "F2FC8942-9ACA-499A-AEA8-08C32E40B140",
+          "status": "complete",
+          "answerSha256": "4ce2770227837478615fc8f36e069c3da0ee6d8e6571fa9b6b6e381b9179cbdd",
+          "programSha256": "caba4bf8a1af4d5fa8bfe7abcc7fad7d19b36376b2d31238a7c66da46eb37cb8",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "07A134FD-DFCF-437B-B1C7-8A44A0F48CF3",
+          "status": "complete",
+          "answerSha256": "4ce2770227837478615fc8f36e069c3da0ee6d8e6571fa9b6b6e381b9179cbdd",
+          "programSha256": "caba4bf8a1af4d5fa8bfe7abcc7fad7d19b36376b2d31238a7c66da46eb37cb8",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "mode": "ax",
+      "thread": "501dab71-fde1-43a2-9a9c-018307c1d9a7",
+      "problem": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+      "original": {
+        "sha256": "f22c227365950c58c35f7f030e8a3791e3488d6d3f625fa5493d53ea5da82809"
+      },
+      "steps": [
+        {
+          "acquisition": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+          "sequence": 1798732800227,
+          "receipt": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+          "sourceIds": [
+            "A74C73BC-2082-4416-B4F7-868CD7A613BD"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+          "startMs": 1798732800122,
+          "commandMs": 503,
+          "firstDeltaMs": 6232,
+          "settledMs": 13873,
+          "observedMs": 14158,
+          "readerFrameSha256": "eb10d2ee3a40b237ebbca936c288250f5085bba110424ff994cae2ce1eca0cb5",
+          "characters": 4536,
+          "readerSha256": "688f1d005f442979ee4545d92b43177b0164d0f766e552de4aab57b5d418b886"
+        },
+        {
+          "acquisition": "44b063f0-3dd9-4776-81ec-d60a12d97bc5",
+          "sha256": {
+            "ax": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7"
+          },
+          "capture": "692AE1F5-6683-420F-8079-AA297341CE98",
+          "sequence": 1798732814346,
+          "receipt": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+          "sourceIds": [
+            "A74C73BC-2082-4416-B4F7-868CD7A613BD"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+          "startMs": 1798732814292,
+          "commandMs": 280,
+          "firstDeltaMs": null,
+          "settledMs": 353,
+          "observedMs": 531,
+          "readerFrameSha256": "eb10d2ee3a40b237ebbca936c288250f5085bba110424ff994cae2ce1eca0cb5",
+          "characters": 4536,
+          "readerSha256": "688f1d005f442979ee4545d92b43177b0164d0f766e552de4aab57b5d418b886"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "688f1d005f442979ee4545d92b43177b0164d0f766e552de4aab57b5d418b886",
+        "projectionSha256": "688f1d005f442979ee4545d92b43177b0164d0f766e552de4aab57b5d418b886",
+        "questionSha256": "38b770263a904ddd99cc3de24338f018d7638e21a1a78a33e1f9ce3bf5ed413a",
+        "frameSha256": "feecf75cfb58fde5a346e4999086141491cf3770d855e2eb5bc6f8e47f139607",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "d98547fc9ec2073fe0d43281ed0dfba688e8442bf847977e295d4d83d4991c51",
+      "harness": {
+        "runId": "run-c67898850b07b971",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "d8de33c547103745edd3418a595c4d0e6518a545d4603c0dbbc5696de626ae45",
+        "rawRecordingSha256": "c835ead93d416a49e395919d4f7949fcf5bead02cb66c48aab23a4dce2f1aba1",
+        "durationS": 63.3,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "check-chrome-oranges.mp4",
+        "sha256": "62b33b1b3b45ed04edf9128ee71bf42af210c2768a4b135b328c7f426fef2fb0"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "fold",
+      "readerRevision": "f9ff16fbb69db93de226f47f2d1ef29506dae183",
+      "checks": [
+        {
+          "press": "A74C73BC-2082-4416-B4F7-868CD7A613BD",
+          "status": "complete",
+          "answerSha256": "688f1d005f442979ee4545d92b43177b0164d0f766e552de4aab57b5d418b886",
+          "programSha256": "96bbcf411753f5b7957bd749ce4fa67729f10ab184f58d3c6c71d8e5f6c81fb4",
+          "vectors": 5,
+          "passes": 5
+        },
+        {
+          "press": "692AE1F5-6683-420F-8079-AA297341CE98",
+          "status": "complete",
+          "answerSha256": "688f1d005f442979ee4545d92b43177b0164d0f766e552de4aab57b5d418b886",
+          "programSha256": "96bbcf411753f5b7957bd749ce4fa67729f10ab184f58d3c6c71d8e5f6c81fb4",
+          "vectors": 5,
+          "passes": 5
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "mode": "screenshot",
+      "thread": "3af53707-20e1-4377-988d-c209c31bb4c5",
+      "problem": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+      "original": {
+        "sha256": "2a10cf0c146ef465a26dc6939fe646d2edf9d2cdcef5fb77511cb20bd53e41a7"
+      },
+      "steps": [
+        {
+          "acquisition": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "sha256": {
+            "image": "c7de522cdf7d38cf28b11208820428df473be2e695ed45e2d5408a85f53f7fca"
+          },
+          "capture": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+          "sequence": 1798732947726,
+          "receipt": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+          "sourceIds": [
+            "287C3A63-A665-47A4-B3EF-B383D5E70C15"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+          "startMs": 1798732947620,
+          "commandMs": 478,
+          "firstDeltaMs": 8050,
+          "settledMs": 29474,
+          "observedMs": 29654,
+          "readerFrameSha256": "b7c50211fdf5b175fd418bbc75c0cd6505a1c8e9811eab45a8e3c4b2946085b0",
+          "characters": 4213,
+          "readerSha256": "3a76c355c1878cfacc5398c0e2066b075f06202cdd52a1beb78c68c93dc39774"
+        },
+        {
+          "acquisition": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+          "sha256": {
+            "image": "4cdb9a42d6a760ca1022e39a7f6812b787bf0641d9665e0ef276e521ff338baf"
+          },
+          "capture": "3A59712D-3F2F-41EB-B494-BDD0C50041CE",
+          "sequence": 1798732977385,
+          "receipt": "3A59712D-3F2F-41EB-B494-BDD0C50041CE",
+          "sourceIds": [
+            "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+            "3A59712D-3F2F-41EB-B494-BDD0C50041CE"
+          ],
+          "previous": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+          "status": "complete",
+          "question": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+          "startMs": 1798732977281,
+          "commandMs": 4578,
+          "firstDeltaMs": 21554,
+          "settledMs": 30256,
+          "observedMs": 30547,
+          "readerFrameSha256": "24fab2aa0345078d9d6c5596385f30c0d8305127d328107be89b29442b07c24e",
+          "characters": 4387,
+          "readerSha256": "8f360e71ca7e8d109e8fb058648236effeda4bc86ebdc2273b2943b21e478543"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "8f360e71ca7e8d109e8fb058648236effeda4bc86ebdc2273b2943b21e478543",
+        "projectionSha256": "8f360e71ca7e8d109e8fb058648236effeda4bc86ebdc2273b2943b21e478543",
+        "questionSha256": "cd79f08a764ba2e8509658612c21de06e4da5b1791f0811ae15b831aeddd21f3",
+        "frameSha256": "1dd6f4180ce89e1c95d44ea5b95331ce813912f08854471aae87cc6787d86902",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "bbdacb476e6421f2c3a1f9998b5570493d48d450b50f388efda88c137407bb4b",
+      "harness": {
+        "runId": "run-1ece11525fe7f7e9",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "4669692bbba2a51063164b8a9bd37c2989ae48797127f2883871eac0e29dc77b",
+        "rawRecordingSha256": "cdd00fd0aa73e0acc5167a79097da451e5cbbdcc0abf2d7040073e350cb431ec",
+        "durationS": 122.2,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "check-chrome-flight.mp4",
+        "sha256": "8c505cb5ca4891520d3ba801f1bc3a8aa050a6a57904fad5972e79b83d406b0e"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "fold",
+      "readerRevision": "f9ff16fbb69db93de226f47f2d1ef29506dae183",
+      "checks": [
+        {
+          "press": "287C3A63-A665-47A4-B3EF-B383D5E70C15",
+          "status": "complete",
+          "answerSha256": "3a76c355c1878cfacc5398c0e2066b075f06202cdd52a1beb78c68c93dc39774",
+          "programSha256": "e18f2425ff1251a2d92d668a585c3507983fcc123d93dfa309b99237275a2c14",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "3A59712D-3F2F-41EB-B494-BDD0C50041CE",
+          "status": "complete",
+          "answerSha256": "8f360e71ca7e8d109e8fb058648236effeda4bc86ebdc2273b2943b21e478543",
+          "programSha256": "8b621dd96d0c2ecd27aa9b54fb2759e298e84ce26a21a5789d32c2f0b9778cff",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "mode": "hybrid",
+      "thread": "7c148bb0-77ad-4746-ab41-ba60211fe648",
+      "problem": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+      "original": {
+        "sha256": "de6177f30bfcfaa9c3b5ce7eefe229158d283376da2a762f14a7bfdfb694ced4"
+      },
+      "steps": [
+        {
+          "acquisition": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "sha256": {
+            "ax": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+            "image": "dae73e82c4c5c0055d8dad83737193274c0b92b5187185efb897b25de28198c3"
+          },
+          "capture": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+          "sequence": 1798732868825,
+          "receipt": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+          "sourceIds": [
+            "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+          "startMs": 1798732868763,
+          "commandMs": 391,
+          "firstDeltaMs": 6759,
+          "settledMs": 18919,
+          "observedMs": 19258,
+          "readerFrameSha256": "f8b4ee5e0b9f9d2191a07676612204a35d96b21a83ce093d68577fdc06e13740",
+          "characters": 4358,
+          "readerSha256": "d84dcc2fd533f02a00b20a47de40b6efb5d0644f3521f404a4efbaf446d06fde"
+        },
+        {
+          "acquisition": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+          "sha256": {
+            "ax": "9b07198df2e432a3970395749733737c9146834b08e1a7281d1cfa1adc2c332d",
+            "image": "fe25c8e43748d8032eab474a206344b213264e0420fe90dc4c7e05ab3617d63e"
+          },
+          "capture": "5418BDBF-EFA2-4FCB-9477-2E9007C96C36",
+          "sequence": 1798732888142,
+          "receipt": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+          "sourceIds": [
+            "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3"
+          ],
+          "previous": null,
+          "status": "complete",
+          "question": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+          "startMs": 1798732888034,
+          "commandMs": 5484,
+          "firstDeltaMs": null,
+          "settledMs": 5546,
+          "observedMs": 5850,
+          "readerFrameSha256": "f8b4ee5e0b9f9d2191a07676612204a35d96b21a83ce093d68577fdc06e13740",
+          "characters": 4358,
+          "readerSha256": "d84dcc2fd533f02a00b20a47de40b6efb5d0644f3521f404a4efbaf446d06fde"
+        }
+      ],
+      "chat": {
+        "opened": true,
+        "historySha256": "d84dcc2fd533f02a00b20a47de40b6efb5d0644f3521f404a4efbaf446d06fde",
+        "projectionSha256": "d84dcc2fd533f02a00b20a47de40b6efb5d0644f3521f404a4efbaf446d06fde",
+        "questionSha256": "4054c802137efe6c576b48ecb20919d6c01bca64798dbf0fa6754c086b0c9045",
+        "frameSha256": "72bfdaa9102b60029c0bb14d2b4ed09c9945ed9fb59fcc16fb8fa2a7957b50dc",
+        "answerVisible": true
+      },
+      "sourcesFrameSha256": "d7885462924239b88560f3d6a12906695348215c2d51c7ee74a0e14fcce3d457",
+      "harness": {
+        "runId": "run-5f37f94547d65fa1",
+        "verdict": "pass",
+        "device": "89C1A3D2-A1C7-4B2D-A078-C6F3A2202021",
+        "screen": "2622x1206",
+        "sha": "e63614d69d540c92581ae863b3fc95bdd26438bf",
+        "reportSha256": "841e77c9e10191e99febd0ea35144f052f147cf350868e70ac3645b784931708",
+        "rawRecordingSha256": "a6c27a41c07d95711bdf00e33fa93d78729e28ac1b2e5d5459f59756806bca52",
+        "durationS": 81.9,
+        "metricsPosted": false
+      },
+      "clip": {
+        "file": "check-firefox-oranges.mp4",
+        "sha256": "ae721f3a664700b3e0917a8b4e07edc0f8ec93e2caebf0da6ebe8c0332c9da24"
+      },
+      "passed": true,
+      "rca": "6b2e4629fe63a144f8b1d0d2803391763b54f332",
+      "series": "fold",
+      "readerRevision": "f9ff16fbb69db93de226f47f2d1ef29506dae183",
+      "checks": [
+        {
+          "press": "DEAC7CD2-FF99-4813-9AD6-E0959F44A9E3",
+          "status": "complete",
+          "answerSha256": "d84dcc2fd533f02a00b20a47de40b6efb5d0644f3521f404a4efbaf446d06fde",
+          "programSha256": "4740bcc56dc968ed1fcb89c8c4409999c8eb6f833df70151c69ba3751354986e",
+          "vectors": 5,
+          "passes": 3
+        },
+        {
+          "press": "5418BDBF-EFA2-4FCB-9477-2E9007C96C36",
+          "status": "complete",
+          "answerSha256": "d84dcc2fd533f02a00b20a47de40b6efb5d0644f3521f404a4efbaf446d06fde",
+          "programSha256": "4740bcc56dc968ed1fcb89c8c4409999c8eb6f833df70151c69ba3751354986e",
+          "vectors": 5,
+          "passes": 3
+        }
+      ]
+    }
+  ],
+  "localCheck": [
+    {
+      "name": "logical1-firefox-workers-image-1",
+      "runId": "run-27b5639ef01ff7b6",
+      "verdict": "pass",
+      "reportSha256": "532c784f2a2a1615df2e6039a682a0e71e7d34c71b9ab56a9db65e90dbe07d70"
+    },
+    {
+      "name": "logical1-firefox-workers-image-2",
+      "runId": "run-0eb5f49b2c0c1ad5",
+      "verdict": "pass",
+      "reportSha256": "6c09377d6c50d82d06c6e85d16d0195b78e2283cb9a7e4fb0dafb9067c35f8e4"
+    },
+    {
+      "name": "logical2-firefox-workers-image-1",
+      "runId": "run-f21a5f4a3885d16f",
+      "verdict": "pass",
+      "reportSha256": "16f14f7efd3b7b2bc5794ed801f0117030074487f2d8c633309089357aebfb7a"
+    },
+    {
+      "name": "logical2-firefox-workers-image-2",
+      "runId": "run-8458c6d3a062c002",
+      "verdict": "pass",
+      "reportSha256": "bf14b71356dba0ce3c42900e01e6dfdeee8dbc52f7487bd9b6bfd30e675af156"
+    },
+    {
+      "name": "share-reconnect",
+      "runId": "run-402dbe35e9cd3d9c",
+      "verdict": "pass",
+      "reportSha256": "f8091845a7c688d1896eb212394962cdf13d3f1de95fe9b16096df4ce21a622a"
+    },
+    {
+      "name": "share1-chrome-workers-image-1",
+      "runId": "run-e1c2092c6c3c3a60",
+      "verdict": "error",
+      "reportSha256": "9b7a6891549853f0aeb762073ce3fa8d1f2b053722ca5b9b9b7669406211e068"
+    },
+    {
+      "name": "share2-chrome-workers-image-1",
+      "runId": "run-599fcdf9c52de2dd",
+      "verdict": "pass",
+      "reportSha256": "1ddf9f57177b92c6165c881241c7e9356f59f42e2888d9324988f0b3ee5a1efb"
+    },
+    {
+      "name": "share2-chrome-workers-image-2",
+      "runId": "run-4d04c1f075e8d925",
+      "verdict": "pass",
+      "reportSha256": "7070226d8547e77141cb9b79e866f21b7d0fdeb0212e94c31fb528a88b1e5e45"
+    },
+    {
+      "name": "share3-firefox-breaker-ax-1",
+      "runId": "run-03c5ccdab844b775",
+      "verdict": "pass",
+      "reportSha256": "503a15f433c4c91171dd4d4f3ad2172d63ce9c6930561cb8451f7797f0d0b1aa"
+    },
+    {
+      "name": "share3-firefox-breaker-ax-2",
+      "runId": "run-eb5a62ab75dc1691",
+      "verdict": "pass",
+      "reportSha256": "7f99ccf8d6e44104173ade04324978f95029c4e7f2e462fb6909203d606a031d"
+    }
+  ],
+  "recovery": [
+    {
+      "method": "recovery",
+      "browser": "chrome",
+      "requested": "48d122a2-301f-4d93-8aa4-d92d366d4bb3",
+      "runId": "run-118f42a9fdeba15c",
+      "verdict": "pass",
+      "reportSha256": "452b90478e4cb8d0354de408161a831400ce07ad6bcf17d178683b5db7982b77",
+      "rawRecordingSha256": "b9b0a7e38af40077ba87b381693b70b5cfee568da69c8f753c1e9b4966d044a3",
+      "frameSha256": "675ca12c0a0a45a890fe2ec2bb1ab17992788ae96ce44647a82f2d4180666a88"
+    },
+    {
+      "method": "recovery",
+      "browser": "firefox",
+      "requested": "67328e9c-580d-43ee-93f8-73aeb74a03bd",
+      "runId": "run-6260a9942573b114",
+      "verdict": "pass",
+      "reportSha256": "e74e3ff4daa1ee9564a4d7b4e5f0116d94c49e9cecbb6b807978b86704ec9876",
+      "rawRecordingSha256": "428ad47bd83a9bdf9e95a5743d7386de0942c1af3452194461202c6bf61e71ae",
+      "frameSha256": "675ca12c0a0a45a890fe2ec2bb1ab17992788ae96ce44647a82f2d4180666a88"
+    },
+    {
+      "method": "history",
+      "browser": "chrome",
+      "requested": "48d122a2-301f-4d93-8aa4-d92d366d4bb3",
+      "runId": "run-7ad496e7d2805562",
+      "verdict": "pass",
+      "reportSha256": "029373fdaaccbf3f9357fe1686b6f7b07b23c29fedad0e743cd2076aebbbff6f",
+      "rawRecordingSha256": "568eafa8ab1f842ecd19e852c3dfe5ccee8526316a3473eaf2bb97972babb00c",
+      "frameSha256": "84b883ee28b806536ae455ae561244ac4d128c2ab175faf162779bd12282e24b"
+    },
+    {
+      "method": "history",
+      "browser": "firefox",
+      "requested": "67328e9c-580d-43ee-93f8-73aeb74a03bd",
+      "runId": "run-bf0dca82c5f7da21",
+      "verdict": "pass",
+      "reportSha256": "5e545a9b7c60e1b1f56a29995163e248bd03568d9cdf1a7bb30cb6af5a083de6",
+      "rawRecordingSha256": "b07c75d3aeafc422f1eceeb2891b6edcb7cdd1c0dba4269c0a9ea8b4d74e63c1",
+      "frameSha256": "02a6773fe465bba0bee75a541dc42a8e37809dffcebc7954896fa09c7c532266"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+--[[---
+timeout: 360
+features: reader
+---]]
+local function mark(name)
+ local f=assert(io.open(env.out.."/"..name, "w"))
+ f:write(tostring(now_ms()))
+ f:close()
+end
+local function take(s) device:take_screenshot(env.out.."/"..s..".png") end
+local function tap(id) device:tap_on({id=id}) end
+local function see(id,ms) device:extended_wait_until{visible={id=id},timeout=ms or 12000} end
+local function waitfile(s,ms)
+ return device:extended_wait_until{timeout=ms,condition=function()
+  local f=io.open(env.out.."/"..s, "r")
+  if not f then return false end
+  local result=f:read("*a")
+  f:close()
+  return result
+ end}
+end
+-- Given a paired Reader and a separate native CMLA test sender.
+if env.entry=="return" then
+ device:open_link(fixtures:launch(env.APP_URL),{relaunch=true})
+ assert(fixtures:wait_until_paired(45000))
+elseif env.entry=="close" then
+ tap("ReaderCloseHistory")
+end
+see("LandscapeReader",45000)
+if env.entry=="return" then see("ReaderSources",30000) end
+take("before")
+-- When two original views of this browser task arrive through the sender.
+for i=1,2 do
+ mark("ready"..i)
+ local settled=waitfile("settled"..i,93000)
+ take("after"..i)
+ mark("seen"..i)
+end
+-- Then inspect the selected source group and reopen its saved discussion in ordinary chat.
+tap("ReaderSources")
+see("ReaderSourceList")
+take("sources")
+if waitfile("outcome",5000)=="chat" then
+ tap("ReaderContinue")
+ tap("ReaderChat")
+ see("MobileT3Header",35000)
+ take("chat-open")
+ local p=waitfile("phrase",5000)
+ if p and p~="skip" then
+  device:extended_wait_until{visible={text=".*"..p..".*"},timeout=12000,optional=true}
+ end
+ take("chat")
+ device:swipe("57%,32%","57%,70%",{duration=450})
+ take("chat-detail")
+ mark("opened")
+end
