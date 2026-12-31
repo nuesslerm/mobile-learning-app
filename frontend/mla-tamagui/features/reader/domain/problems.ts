@@ -192,7 +192,7 @@ function readStream(text: string) {
       blocks.set(block, []);
       continue;
     }
-    const name = /^##\s+(Question|Answer|Code|Example|Takeaway|Walkthrough|Cost)\s*$/i.exec(line);
+    const name = /^##\s+(Question|Sources|Answer|Code|Example|Takeaway|Walkthrough|Cost)\s*$/i.exec(line);
     if (name) section = name[1].toLowerCase();
     else if (section && !partialHeading.test(line)) appendLine(line);
   }
@@ -277,7 +277,7 @@ export function parseStream(text: string) {
       }
     : undefined;
   return {
-    question: value('question'),
+    question: [value('question'), value('sources')].filter(Boolean).join('\n\n'),
     questionFormula: displayFormula(fields.get('question')),
     code: streamedCode(blocks),
     explanation,

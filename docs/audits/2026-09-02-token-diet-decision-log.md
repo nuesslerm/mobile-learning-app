@@ -6955,3 +6955,5 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 
 - 17 use cases. The saved lists stay one store per storage, shared by every route's container; it lives in `domain/` and gets two functions, to load and to save, which are use cases.
 - `use-case-runs-through-its-binding` reported a test's local list of `handlers` and a `createPageHandlers()` factory. A handler map now counts only when it is imported from the package's own files or exported at the top of the file.
+
+- Design library, charts and keyboard toolbar (#141 C8, C9): 75 of 116 members drawn. 1,752 of 1,752 states (219 a skin, Dark and Light) are within 0.2% of the browser, the worst 0.06%; a fresh capture of all of them took 20 minutes and matches what was drawn.

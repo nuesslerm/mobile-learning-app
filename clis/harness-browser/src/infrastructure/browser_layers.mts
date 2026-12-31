@@ -428,6 +428,37 @@ export function readLayers(spec: LayersSpec): LayersRead {
     });
     return { lifted, words };
   };
+  const vector = (address: string): SVGSVGElement | null => {
+    const [, coding, data] = /^data:image\/svg\+xml([^,]*),(.*)$/s.exec(address) ?? [];
+    if (data === undefined) return null;
+    const markup = coding.endsWith(';base64') ? atob(data) : decodeURIComponent(data.replace(/%(?![\da-f]{2})/gi, '%25'));
+    const drawing = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+    return drawing instanceof SVGSVGElement ? drawing : null;
+  };
+  const sizeOf = ({ viewBox, width, height }: SVGSVGElement) => (viewBox.baseVal?.width ? viewBox.baseVal : { width: width.baseVal.value, height: height.baseVal.value });
+  /** The drawing in the middle of a frame, as large as fits; null where the page crops or stretches it. */
+  const fitted = (drawing: SVGSVGElement, frame: Edges, fit: string): Layer | null => {
+    const { width, height } = sizeOf(drawing);
+    const scale = Math.min(frame.width / width, frame.height / height);
+    const place = { left: frame.left + (frame.width - width * scale) / 2, top: frame.top + (frame.height - height * scale) / 2, width: width * scale, height: height * scale };
+    const sameShape = Math.abs(place.width - frame.width) < 1 && Math.abs(place.height - frame.height) < 1;
+    if (!(scale > 0) || !(fit === 'contain' || (fit === 'fill' && sameShape))) return null;
+    if (!drawing.hasAttribute('viewBox')) drawing.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    drawing.setAttribute('width', String(round(place.width)));
+    drawing.setAttribute('height', String(round(place.height)));
+    return { type: 'svg', name: 'picture', ...box(place), svg: svgMarkup(drawing, place, []) };
+  };
+  // A vector picture shown whole is written as the drawing it holds; any other picture stays an image or a background.
+  const pictureOf = (el: Element, cs: CSSStyleDeclaration): Layer | null => {
+    const image = el instanceof HTMLImageElement ? el : null;
+    const drawing = vector(image ? image.currentSrc || image.src : cs.backgroundImage.replace(/^url\("(.*)"\)$/s, '$1').replace(/\\(.)/g, '$1'));
+    if (!drawing) return null;
+    // Only what is in the page has computed paints and a size.
+    document.body.append(drawing);
+    const picture = fitted(drawing, el.getBoundingClientRect(), image ? cs.objectFit : cs.backgroundSize);
+    drawing.remove();
+    return picture;
+  };
   // A `display: contents` element has no box: its children count as the parent's, and a root marker on it names them.
   const collect = (el: Element, cs: CSSStyleDeclaration, names: string[], into: Layer[]) => {
     for (const node of Array.from(el.childNodes)) {
@@ -453,7 +484,13 @@ export function readLayers(spec: LayersSpec): LayersRead {
     return out;
   };
   // What is one layer whatever it holds; undefined for a box whose children are layers of their own.
-  const leaf = (el: Element, tag: string, out: Layer): Layer | undefined => {
+  const leaf = (el: Element, cs: CSSStyleDeclaration, tag: string, out: Layer): Layer | undefined => {
+    const picture = pictureOf(el, cs);
+    if (picture) {
+      count += 1;
+      const { backgroundImage: _drawn, ...frame } = out;
+      return { ...frame, children: [picture, ...childrenOf(el, cs)] };
+    }
     if (el instanceof HTMLImageElement) return { ...out, type: 'image', src: el.currentSrc || el.src };
     return tag === 'canvas' || tag === 'video' || tag === 'iframe' ? { ...out, type: tag } : undefined;
   };
@@ -485,7 +522,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     }
     paint(cs, out);
     layout(el, cs, out);
-    const whole = leaf(el, tag, out);
+    const whole = leaf(el, cs, tag, out);
     if (whole) {
       count += 1;
       return whole;

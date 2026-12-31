@@ -284,3 +284,15 @@ $$x \in S$$`;
     expression: String.raw`a \lor b \land c`,
   });
 });
+
+it('Given a separate Sources section, when streaming a proposal, then the details stay with the full problem', () => {
+  const cue = 'Model shared workers';
+  const bullets = '- The browser loads scripts\n- The caller selects a type';
+  const draft = '## Question\n' + cue + '\n## Answer\n' + bullets + '\n## Sources\nClassic is the default.';
+  const first = parseStream(draft);
+  expect(first.explanation?.answer).toBe('• The browser loads scripts\n• The caller selects a type');
+  expect(first.question).toBe(cue + '\n\nClassic is the default.');
+  const completed = parseStream(draft + '\n## Code\n~~~python\nmode = "classic"\n~~~\n## Takeaway\nOpt in explicitly');
+  expect(completed.question).toBe(first.question);
+  expect(completed.explanation?.takeaway).toBe('Opt in explicitly');
+});

@@ -145,11 +145,8 @@ impl Problems {
         if entry.base.is_some() {
             prompt.push_str("\nIf this optimization would repeat a simpler solution or does not help, reply only NO_DISTINCT_APPROACH. Never invent work. For a third approach require a further improvement beyond the standard one.");
         }
-        if let Some(previous) = prior.filter(|a| !needs_retry(a)) {
-            if design_revision {
-                prompt.push_str("\nEarlier understanding, subject to correction by the attached requirements:\n");
-                prompt.push_str(&crate::domain::problem::heading(&previous.text, "Question").unwrap_or_default());
-            } else if revision {
+        if let Some(previous) = prior.filter(|a| !design_revision && !needs_retry(a)) {
+            if revision {
                 prompt.push_str("\nRecheck the task against all captures. Keep the prior solution only if it still meets the requirements. Return the complete updated answer.\nPrior solution:\n");
                 prompt.push_str(parts::python(&previous.text).unwrap_or(&previous.text));
             } else {
