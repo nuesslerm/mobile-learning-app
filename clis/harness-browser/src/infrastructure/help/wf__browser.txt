@@ -7,7 +7,7 @@ failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error
 and ignored. `wf browser <command> --help` prints one in full.
 
 Devices:
-  start-device --device N [--screen-size P] [--frame F] [--color-scheme S] [--tailnet] [--plain] [--headless]
+  start-device --device N [--screen-size P] [--orientation portrait|landscape] [--frame F] [--color-scheme S] [--tailnet] [--plain] [--headless]
                          opens session N (starts the daemon when none runs)
   stop-device [--device N | --all]
                          closes the session, or every session

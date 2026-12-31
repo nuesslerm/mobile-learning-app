@@ -69,7 +69,12 @@ pub fn test_for(platform: &dyn Platform, args: &[String]) -> Option<i32> {
 }
 
 fn harness(platform: &dyn Platform, args: &[String]) -> Option<i32> {
-    let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed", "cdp-endpoint"], flags: &["no-record", "update-goldens", "publish", "cold-start"], positional: Positional::Any, ..Spec::NONE }) else {
+    let flags: &[&str] = if platform.name() == "browser" {
+        &["no-record", "update-goldens", "publish", "cold-start", "reuse-device"]
+    } else {
+        &["no-record", "update-goldens", "publish", "cold-start"]
+    };
+    let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed", "cdp-endpoint"], flags, positional: Positional::Any, ..Spec::NONE }) else {
         let e = wf_kit::args::take_error().unwrap_or_default();
         let said = e.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().trim_start_matches("error: ").to_string();
         println!("{}", json!({ "ok": false, "error": said, "usage": usage(platform) }));

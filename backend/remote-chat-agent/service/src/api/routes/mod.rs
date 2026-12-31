@@ -249,7 +249,7 @@ fn cors_layer(allowed: Vec<String>) -> CorsLayer {
     CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(move |origin, _| origin.to_str().is_ok_and(|o| cors::is_origin_allowed(Some(o), &allowed))))
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE, Method::OPTIONS])
-        .allow_headers([CONTENT_TYPE, HeaderName::from_static("authorization"), HeaderName::from_static("x-bot-secret"), HeaderName::from_static("accept")])
+        .allow_headers([CONTENT_TYPE, HeaderName::from_static("authorization"), HeaderName::from_static("x-bot-secret"), HeaderName::from_static("accept"), HeaderName::from_static("traceparent")])
         .max_age(Duration::from_secs(86_400))
 }
 

@@ -1,4 +1,4 @@
-Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--mute-audio]
+Usage: wf browser start-device --device N [--screen-size P] [--orientation portrait|landscape] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--mute-audio]
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro;
 `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START).

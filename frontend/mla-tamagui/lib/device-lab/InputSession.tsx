@@ -5,8 +5,8 @@ import { Logger } from '@lib/logging';
 import { PlacedText } from '@lib/skin/ui';
 import { getLinkingURL } from 'expo-linking';
 import { useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
-import { connectInputs } from './inputs.native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { connectInputs } from './inputs';
 
 async function unavailable(): Promise<never> {
   throw new InputError('Device input session is unavailable.');
@@ -16,6 +16,15 @@ type Session = { inputs?: DeviceInputs; failure?: boolean };
 
 async function join(): Promise<Session> {
   try {
+    if (Platform.OS === 'web') {
+      const current = new URL(window.location.href);
+      const launch = current.href;
+      if (current.searchParams.has('wfInput')) {
+        current.searchParams.delete('wfInput');
+        window.history.replaceState(window.history.state, '', current.href);
+      }
+      return { inputs: await connectInputs(launch) };
+    }
     const url = getLinkingURL() || '';
     const launch = url.includes('wfInput') ? url : (await Linking.getInitialURL()) ?? url;
     return { inputs: await connectInputs(launch) };

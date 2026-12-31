@@ -444,7 +444,11 @@ fn start_device(p: &Args) -> Result<Value, Out> {
         return Err(Out::Usage(format!("--color-scheme is light, dark or system, got '{scheme}'")));
     }
     let url = device_daemon(true).map_err(|e| failed(e, "wf browser start, then start-device"))?;
-    let mut m = json!({ "name": name, "devicePreset": size, "orientation": "portrait", "colorScheme": scheme, "frame": frame });
+    let orientation = p.val("orientation").unwrap_or("portrait");
+    if !matches!(orientation, "portrait" | "landscape") {
+        return Err(Out::Usage("--orientation is portrait or landscape".into()));
+    }
+    let mut m = json!({ "name": name, "devicePreset": size, "orientation": orientation, "colorScheme": scheme, "frame": frame });
     if p.flag("tailnet") || std::env::var_os("WF_BROWSER_TAILNET").is_some() {
         m["tailnetProxy"] = json!(true);
     }
@@ -587,7 +591,7 @@ fn tailnet_forward(p: &Args) -> Result<Value, Out> {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless", "mute-audio"], Positional::None),
+        "start-device" => (&["device", "screen-size", "frame", "color-scheme", "orientation"], &["tailnet", "plain", "headless", "mute-audio"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),

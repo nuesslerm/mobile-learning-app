@@ -1,0 +1,1472 @@
+{
+  "scenario": "085d01f90287c2375c2938e4674b976a0e56efeafefe8cb0715e368861e72bf6",
+  "manifest": "0d516215541f050da67302dc7ed09ad764d5fa4236acc5df9c8fd36401143bc9",
+  "history": [
+    {
+      "id": "f6c178b5b34a46479dc68012d1d71474",
+      "source": "camera",
+      "hashes": [
+        "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+      ],
+      "queuedAt": 1798677141989,
+      "consumedAt": 1798677142243,
+      "outcome": "finished",
+      "endedAt": 1798677142253,
+      "error": null
+    },
+    {
+      "id": "0f14e441c43c41b187abf4c74e3b04b2",
+      "source": "microphone",
+      "hashes": [
+        "1bd0d7151e0e2b43cd6a1a0ad40f1d5af9a19f95071ca43f9ddcd8b5fb6bcb53"
+      ],
+      "queuedAt": 1798677160118,
+      "consumedAt": 1798677160486,
+      "outcome": "finished",
+      "endedAt": 1798677162131,
+      "error": null
+    },
+    {
+      "id": "696543eeaaa44d8280a739035353e018",
+      "source": "camera",
+      "hashes": [
+        "e0f7bbf6c3322d9255f01aa601b51424659905d946f745272a867ee7ae9e7405"
+      ],
+      "queuedAt": 1798677179436,
+      "consumedAt": 1798677179732,
+      "outcome": "finished",
+      "endedAt": 1798677179742,
+      "error": null
+    },
+    {
+      "id": "eb029755916b46ec87fdec353dc07722",
+      "source": "microphone",
+      "hashes": [
+        "321a35d9a3d539c2efe7c8fe4853340f941a1d620d92315b384ff374e16f7092"
+      ],
+      "queuedAt": 1798677197946,
+      "consumedAt": 1798677198230,
+      "outcome": "finished",
+      "endedAt": 1798677203031,
+      "error": null
+    },
+    {
+      "id": "7baeebb38a30482195f8d9766dc3362c",
+      "source": "clipboard",
+      "hashes": [
+        "09e41aa810c018f61a2a59469e2b1bc3fde2887ec4cdaf8f0682f91a4616f815"
+      ],
+      "queuedAt": 1798677231703,
+      "consumedAt": 1798677231990,
+      "outcome": "finished",
+      "endedAt": 1798677231999,
+      "error": null
+    },
+    {
+      "id": "ed7daef82bc54b13b5a06149cb3c6483",
+      "source": "photos",
+      "hashes": [
+        "e111fe7429b0db52e87e710d8815adf73be02391b006e546ef32566ade05a444",
+        "17e7750616d4fbe1cb9c17470f4e56739126a86adb08d5adce85d4da514e1edf"
+      ],
+      "queuedAt": 1798677414657,
+      "consumedAt": 1798677415517,
+      "outcome": "finished",
+      "endedAt": 1798677415526,
+      "error": null
+    },
+    {
+      "id": "60b87af7373f4857937e0283f91fc372",
+      "source": "clipboard",
+      "hashes": [
+        "3b007ae85f930a817b9953dbe6a4c61157e76e482e1d405fe12995ef827f343e"
+      ],
+      "queuedAt": 1798677468219,
+      "consumedAt": 1798677468763,
+      "outcome": "finished",
+      "endedAt": 1798677468769,
+      "error": null
+    },
+    {
+      "id": "1a14c662a125450396a13307b059746f",
+      "source": "clipboard",
+      "hashes": [
+        "f9dc8c9397ecc2967aede72707f124acf17958bf2c63cab94d9bfac594da79d2"
+      ],
+      "queuedAt": 1798677468219,
+      "consumedAt": 1798677475966,
+      "outcome": "finished",
+      "endedAt": 1798677475974,
+      "error": null
+    }
+  ],
+  "pending": 0,
+  "chatMatches": [
+    {
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "matches": [
+        12,
+        1
+      ]
+    },
+    {
+      "thread": "42ba79ae-c269-476d-ad89-6f0582b39cc8",
+      "matches": [
+        0,
+        9
+      ]
+    },
+    {
+      "thread": "6b5c486b-4acf-4bc2-9b9d-53784500bcb7",
+      "matches": [
+        3,
+        4
+      ]
+    },
+    {
+      "thread": "2b74b523-7654-41da-804b-c7fecf6e9bb0",
+      "matches": [
+        14
+      ]
+    }
+  ],
+  "desktop": [
+    {
+      "stage": "base0",
+      "selected": 0,
+      "receipt": 5,
+      "after": 0
+    },
+    {
+      "stage": "desknew",
+      "selected": 5,
+      "receipt": 6,
+      "after": 6
+    },
+    {
+      "stage": "deskfork",
+      "selected": 6,
+      "receipt": 7,
+      "after": 7
+    },
+    {
+      "stage": "deskcontinue",
+      "selected": 7,
+      "receipt": 8,
+      "after": 8
+    },
+    {
+      "stage": "override0",
+      "selected": 8,
+      "receipt": 9,
+      "after": 8
+    }
+  ],
+  "offline": {
+    "before": 8,
+    "depths": [
+      1,
+      2,
+      0
+    ],
+    "selectedAfterFlush": 10,
+    "ordered": [
+      11,
+      12
+    ]
+  },
+  "answers": [
+    {
+      "id": "turn-1798677142257",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": null,
+      "previous": null,
+      "inputs": [
+        "problem"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        }
+      ],
+      "answerDigest": "93bb1e2533ec2cc8892cc582734f483a82557808c56fb19940333ee886dbc52e",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "turn-1798677162794",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 1,
+      "parent": 0,
+      "previous": null,
+      "inputs": [
+        "spoken"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "Why do we need a queue?",
+          "kind": "speech",
+          "id": "voice-1798677162793",
+          "digest": null
+        }
+      ],
+      "answerDigest": "361dda0c32477cdd3bf3fdfe9fbbccef60e9faf47d2720fcac4e849f2ad9c680",
+      "excerpt": "## Question\nWhy do we need a queue?\n## Answer\nA queue enables BFS to explore vertices level by level: vertices at distance `d` are processed before those at distance `d + 1`. This ensures the first time a vertex is discovered, its path has the minimu"
+    },
+    {
+      "id": "turn-1798677179743",
+      "thread": "42ba79ae-c269-476d-ad89-6f0582b39cc8",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 2,
+      "parent": 0,
+      "previous": null,
+      "inputs": [
+        "photographed"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3147a9b4c98b2374c8dfc4752337579de07be82706cb9925a3808622d1d02b3d",
+          "digest": "e0f7bbf6c3322d9255f01aa601b51424659905d946f745272a867ee7ae9e7405"
+        }
+      ],
+      "answerDigest": "05386e38fa8ff87213b1aa6322582ab979bab6e15b1a008b4fc48223b56aa4a1",
+      "excerpt": "## Question\nFollow-up question  \nWhy should we mark a vertex visited when we enqueue it?\n\n## Answer\nMarking a vertex visited at enqueue time prevents duplicate queue entries and ensures its first recorded distance is minimal, because BFS processes ve"
+    },
+    {
+      "id": "turn-1798677203731",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 0,
+      "previous": 0,
+      "inputs": [
+        "constraint"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        }
+      ],
+      "answerDigest": "e48a4eea08a167213ea4d5e1ed96ce77840226dce38a4fb3eb1518eea5919661",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "turn-1798677231999",
+      "thread": "6b5c486b-4acf-4bc2-9b9d-53784500bcb7",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 4,
+      "parent": 3,
+      "previous": null,
+      "inputs": [
+        "explicit"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "How much memory does breadth first search need?",
+          "kind": "chat",
+          "id": "text-1798677231999",
+          "digest": "09e41aa810c018f61a2a59469e2b1bc3fde2887ec4cdaf8f0682f91a4616f815"
+        }
+      ],
+      "answerDigest": "451204721c10389e954968c1537b4524ef60fee98f177735216746c6d8c42253",
+      "excerpt": "## Question\nHow much memory does breadth first search need?\n## Answer\nBFS needs **O(n + |edges|)** memory with an adjacency list. The queue and distance array use `O(n)` additional space, while the adjacency list uses `O(n + |edges|)` space.\n\n## Exam"
+    },
+    {
+      "id": "desktop-1798677240847126000-1",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 3,
+      "previous": 3,
+      "inputs": [
+        "desktop"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677240847126000-1",
+          "digest": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+        }
+      ],
+      "answerDigest": "360e9dc79af4f2b060444c821d5c970a0622a8f3a37c3290191dc0bb438beca0",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "desktop-1798677321059187000-4",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 5,
+      "previous": 5,
+      "inputs": [
+        "new"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677240847126000-1",
+          "digest": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+        },
+        {
+          "text": "Screenshot 4",
+          "kind": "image",
+          "id": "desktop-1798677321059187000-4",
+          "digest": "059793e9af37561139119b1464f9c13d28b2e2e4f897105b3ab581feb24f4d6e"
+        }
+      ],
+      "answerDigest": "4cb386b8aebbb55f7826d9305428bef54822d4ebd0a139733d5ca35cc235b240",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "desktop-1798677353668260000-6",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 6,
+      "previous": 6,
+      "inputs": [
+        "fork"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677240847126000-1",
+          "digest": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+        },
+        {
+          "text": "Screenshot 4",
+          "kind": "image",
+          "id": "desktop-1798677321059187000-4",
+          "digest": "059793e9af37561139119b1464f9c13d28b2e2e4f897105b3ab581feb24f4d6e"
+        },
+        {
+          "text": "Screenshot 6",
+          "kind": "image",
+          "id": "desktop-1798677353668260000-6",
+          "digest": "6e3d2c16a02908452cb876b7e30f7547aef7bad3ad135a0f1320e40633b34728"
+        }
+      ],
+      "answerDigest": "05f91e1dca7a3d7f5bce1f8e95493df1aee053063e50ebd40a794be94794e0d7",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "desktop-1798677386127313000-8",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 7,
+      "previous": 7,
+      "inputs": [
+        "continue"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677240847126000-1",
+          "digest": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+        },
+        {
+          "text": "Screenshot 4",
+          "kind": "image",
+          "id": "desktop-1798677321059187000-4",
+          "digest": "059793e9af37561139119b1464f9c13d28b2e2e4f897105b3ab581feb24f4d6e"
+        },
+        {
+          "text": "Screenshot 6",
+          "kind": "image",
+          "id": "desktop-1798677353668260000-6",
+          "digest": "6e3d2c16a02908452cb876b7e30f7547aef7bad3ad135a0f1320e40633b34728"
+        },
+        {
+          "text": "Screenshot 8",
+          "kind": "image",
+          "id": "desktop-1798677386127313000-8",
+          "digest": "b7601392ca1df1248ca68140c97c2db20d28a4ed0ff6f788e2546880c9956319"
+        }
+      ],
+      "answerDigest": "4331264a300b23eba690d12008abbce0c55c9ea6605208819d89084059f5e9e1",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "desktop-1798677399742962000-9",
+      "thread": "42ba79ae-c269-476d-ad89-6f0582b39cc8",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 2,
+      "parent": 2,
+      "previous": 2,
+      "inputs": [
+        "override"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3147a9b4c98b2374c8dfc4752337579de07be82706cb9925a3808622d1d02b3d",
+          "digest": "e0f7bbf6c3322d9255f01aa601b51424659905d946f745272a867ee7ae9e7405"
+        },
+        {
+          "text": "Screenshot 9",
+          "kind": "image",
+          "id": "desktop-1798677399742962000-9",
+          "digest": "35a09cdb2aea418e18637c3246e97f8e7b8933e16be95948e822f9ee3d1fa7e0"
+        }
+      ],
+      "answerDigest": "6c3118c5ddca4a7be1bdb0272d1066a46faf9bc349293bac0b49a27d9b78a47d",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).\n\nFollo"
+    },
+    {
+      "id": "turn-1798677415528",
+      "thread": "2b74b523-7654-41da-804b-c7fecf6e9bb0",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 10,
+      "question": 10,
+      "parent": null,
+      "previous": null,
+      "inputs": [
+        "page1",
+        "page2"
+      ],
+      "evidence": [
+        {
+          "text": "Photo 1",
+          "kind": "image",
+          "id": "3584a6a4ae96a8a966efd263a54d5f270a68562ba6665c2e2941073feb3efc64",
+          "digest": "e111fe7429b0db52e87e710d8815adf73be02391b006e546ef32566ade05a444"
+        },
+        {
+          "text": "Photo 2",
+          "kind": "image",
+          "id": "626ada48f435c88965d3a3ddafbed59894790600702f52195bb35f2539c4805d",
+          "digest": "17e7750616d4fbe1cb9c17470f4e56739126a86adb08d5adce85d4da514e1edf"
+        }
+      ],
+      "answerDigest": "e3b5569ee5d66343b911fe927780e88af7c88411bd9d73f4e8e8db56a651cacb",
+      "excerpt": "## Question\nTwo Sum. Given an array of integers find two distinct indices.\n\nThe two values must add up to target. Exactly one solution exists.\n\n## Answer\nReturn a list containing the two distinct indices whose values sum to `target`.\n\n## Code\n```pyth"
+    },
+    {
+      "id": "desktop-1798677414361904000-1",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 8,
+      "previous": 8,
+      "inputs": [
+        "offline"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677240847126000-1",
+          "digest": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+        },
+        {
+          "text": "Screenshot 4",
+          "kind": "image",
+          "id": "desktop-1798677321059187000-4",
+          "digest": "059793e9af37561139119b1464f9c13d28b2e2e4f897105b3ab581feb24f4d6e"
+        },
+        {
+          "text": "Screenshot 6",
+          "kind": "image",
+          "id": "desktop-1798677353668260000-6",
+          "digest": "6e3d2c16a02908452cb876b7e30f7547aef7bad3ad135a0f1320e40633b34728"
+        },
+        {
+          "text": "Screenshot 8",
+          "kind": "image",
+          "id": "desktop-1798677386127313000-8",
+          "digest": "b7601392ca1df1248ca68140c97c2db20d28a4ed0ff6f788e2546880c9956319"
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677414361904000-1",
+          "digest": "510fd0e1ca511112d65d86504ae679737387c0b813c954c6bc1d200768e77277"
+        }
+      ],
+      "answerDigest": "6dad3f8523693333f0e62a237a1045502520f3b4fd3cc5fe51a2c3d82eabfa80",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "desktop-1798677414407388000-2",
+      "thread": "d66ffa38-989d-4511-bc4e-4e7c65de561f",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 0,
+      "question": 0,
+      "parent": 11,
+      "previous": 11,
+      "inputs": [
+        "later"
+      ],
+      "evidence": [
+        {
+          "text": "Camera",
+          "kind": "image",
+          "id": "3fb4e4bd6f656d36cc7d1f7965b015791e4537ef3b8975400d2a3edfa4cbfd91",
+          "digest": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        },
+        {
+          "text": "One more constraint. The graph may contain up to 100,000 vertices.",
+          "kind": "speech",
+          "id": "voice-1798677203730",
+          "digest": null
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677240847126000-1",
+          "digest": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+        },
+        {
+          "text": "Screenshot 4",
+          "kind": "image",
+          "id": "desktop-1798677321059187000-4",
+          "digest": "059793e9af37561139119b1464f9c13d28b2e2e4f897105b3ab581feb24f4d6e"
+        },
+        {
+          "text": "Screenshot 6",
+          "kind": "image",
+          "id": "desktop-1798677353668260000-6",
+          "digest": "6e3d2c16a02908452cb876b7e30f7547aef7bad3ad135a0f1320e40633b34728"
+        },
+        {
+          "text": "Screenshot 8",
+          "kind": "image",
+          "id": "desktop-1798677386127313000-8",
+          "digest": "b7601392ca1df1248ca68140c97c2db20d28a4ed0ff6f788e2546880c9956319"
+        },
+        {
+          "text": "Screenshot 1",
+          "kind": "image",
+          "id": "desktop-1798677414361904000-1",
+          "digest": "510fd0e1ca511112d65d86504ae679737387c0b813c954c6bc1d200768e77277"
+        },
+        {
+          "text": "Screenshot 2",
+          "kind": "image",
+          "id": "desktop-1798677414407388000-2",
+          "digest": "b29d7e56e40b3f0411b2dab0dd09ea5736273011b8397fcedef158634268a983"
+        }
+      ],
+      "answerDigest": "5b17a66b7ca030f5dfc6360b4fd0e4ba4789ae530be096baba25078f2e7202f9",
+      "excerpt": "## Question\nShortest path in an unweighted graph  \nThere are n vertices numbered 0 to n-1.  \nGiven undirected edges, source s and target t, return the minimum number of edges from s to t, or -1 if unreachable.  \nUse breadth first search (BFS).  \nExam"
+    },
+    {
+      "id": "turn-1798677468770",
+      "thread": "2b74b523-7654-41da-804b-c7fecf6e9bb0",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 10,
+      "question": 10,
+      "parent": 10,
+      "previous": 10,
+      "inputs": [
+        "pasted"
+      ],
+      "evidence": [
+        {
+          "text": "Photo 1",
+          "kind": "image",
+          "id": "3584a6a4ae96a8a966efd263a54d5f270a68562ba6665c2e2941073feb3efc64",
+          "digest": "e111fe7429b0db52e87e710d8815adf73be02391b006e546ef32566ade05a444"
+        },
+        {
+          "text": "Photo 2",
+          "kind": "image",
+          "id": "626ada48f435c88965d3a3ddafbed59894790600702f52195bb35f2539c4805d",
+          "digest": "17e7750616d4fbe1cb9c17470f4e56739126a86adb08d5adce85d4da514e1edf"
+        },
+        {
+          "text": "Additional constraint: the array may contain duplicate numbers.",
+          "kind": "chat",
+          "id": "text-1798677468770",
+          "digest": "3b007ae85f930a817b9953dbe6a4c61157e76e482e1d405fe12995ef827f343e"
+        }
+      ],
+      "answerDigest": "e6e5764ce7f8b990e1cccc711b0d49beac75f2f76f8bd1974371500e131e319c",
+      "excerpt": "## Question\nTwo Sum. Given an array of integers find two distinct indices.\n\nThe two values must add up to target. Exactly one solution exists.\n\nAdditional constraint: the array may contain duplicate numbers.\n\n## Answer\nReturn a list of exactly two di"
+    },
+    {
+      "id": "turn-1798677475975",
+      "thread": "2b74b523-7654-41da-804b-c7fecf6e9bb0",
+      "generation": 1,
+      "status": "complete",
+      "missing": [],
+      "problem": 10,
+      "question": 10,
+      "parent": 13,
+      "previous": 13,
+      "inputs": [
+        "clipboard"
+      ],
+      "evidence": [
+        {
+          "text": "Photo 1",
+          "kind": "image",
+          "id": "3584a6a4ae96a8a966efd263a54d5f270a68562ba6665c2e2941073feb3efc64",
+          "digest": "e111fe7429b0db52e87e710d8815adf73be02391b006e546ef32566ade05a444"
+        },
+        {
+          "text": "Photo 2",
+          "kind": "image",
+          "id": "626ada48f435c88965d3a3ddafbed59894790600702f52195bb35f2539c4805d",
+          "digest": "17e7750616d4fbe1cb9c17470f4e56739126a86adb08d5adce85d4da514e1edf"
+        },
+        {
+          "text": "Additional constraint: the array may contain duplicate numbers.",
+          "kind": "chat",
+          "id": "text-1798677468770",
+          "digest": "3b007ae85f930a817b9953dbe6a4c61157e76e482e1d405fe12995ef827f343e"
+        },
+        {
+          "text": "Clipboard image",
+          "kind": "image",
+          "id": "f6143aacd9c49292629d449ee4b3362688695559fcafcf16fe77a52441952ac1",
+          "digest": "f9dc8c9397ecc2967aede72707f124acf17958bf2c63cab94d9bfac594da79d2"
+        }
+      ],
+      "answerDigest": "fdb212bbe0e91f87736ece26bc7a5585f01638da916920c129266361bb84a583",
+      "excerpt": "## Question\nTwo Sum. Given an array of integers find two distinct indices.\n\nThe two values must add up to target. Exactly one solution exists.\n\nAdditional constraint: the array may contain duplicate numbers.\n\nAdditional constraint: Input integers can"
+    }
+  ],
+  "harness": [
+    {
+      "run": "run-c115a0f73d46cc75",
+      "verdict": "pass",
+      "started": "2026-12-31T00:32:19.822Z",
+      "duration": 11.2,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwGraph"
+    },
+    {
+      "run": "run-2dae7b03bc1658a9",
+      "verdict": "pass",
+      "started": "2026-12-31T00:32:39.756Z",
+      "duration": 7.9,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwSpeech"
+    },
+    {
+      "run": "run-a29c179a813d97f3",
+      "verdict": "pass",
+      "started": "2026-12-31T00:32:48.075Z",
+      "duration": 8.4,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwChat"
+    },
+    {
+      "run": "run-38bff5b2ec12a228",
+      "verdict": "pass",
+      "started": "2026-12-31T00:32:57.899Z",
+      "duration": 5.7,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwCamera"
+    },
+    {
+      "run": "run-abdf89796e52bc38",
+      "verdict": "pass",
+      "started": "2026-12-31T00:33:17.105Z",
+      "duration": 11.3,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwConstraint"
+    },
+    {
+      "run": "run-e24159e9989745c2",
+      "verdict": "pass",
+      "started": "2026-12-31T00:33:50.401Z",
+      "duration": 2.5,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwBranch"
+    },
+    {
+      "run": "run-1600ca192c146f83",
+      "verdict": "pass",
+      "started": "2026-12-31T00:34:24.825Z",
+      "duration": 2.3,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwnew"
+    },
+    {
+      "run": "run-a2c69865417c0bc6",
+      "verdict": "pass",
+      "started": "2026-12-31T00:35:04.970Z",
+      "duration": 1.2,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwView"
+    },
+    {
+      "run": "run-c5fd7432316deb8d",
+      "verdict": "pass",
+      "started": "2026-12-31T00:35:18.586Z",
+      "duration": 2.1,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwxnew"
+    },
+    {
+      "run": "run-d13adcb7b5c969a6",
+      "verdict": "pass",
+      "started": "2026-12-31T00:35:51.272Z",
+      "duration": 2.1,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwxfork"
+    },
+    {
+      "run": "run-e17ac46c8acca92e",
+      "verdict": "pass",
+      "started": "2026-12-31T00:36:23.791Z",
+      "duration": 2.1,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwxcontinue"
+    },
+    {
+      "run": "run-d84348c859a5929f",
+      "verdict": "pass",
+      "started": "2026-12-31T00:36:54.578Z",
+      "duration": 10.5,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwPages"
+    },
+    {
+      "run": "run-2f85be7e12da073f",
+      "verdict": "pass",
+      "started": "2026-12-31T00:37:48.118Z",
+      "duration": 19.2,
+      "files": 5,
+      "dashboard": true,
+      "stage": "cwPaste"
+    }
+  ],
+  "heldVersion": {
+    "selected": 0,
+    "latestRevision": 3,
+    "firstDesktopReceipt": 5,
+    "afterHint": 0,
+    "duplicateReceipt": 5,
+    "afterViewUpdate": 5
+  },
+  "video": "e3d2928dbdfaf2260c5b604e869dffbb4084edf893c6a1a01361ec7d4b7adc0a",
+  "builds": {
+    "production": {
+      "bytes": 13144310,
+      "__device_inputs_v1__": 0,
+      "device_lab.inputs_paired": 0,
+      "Device input pairing failed": 0,
+      "wfInput": 0,
+      "Missing device input for ": 0
+    },
+    "lab": {
+      "bytes": 15045765,
+      "__device_inputs_v1__": 1,
+      "device_lab.inputs_paired": 1,
+      "Device input pairing failed": 1,
+      "wfInput": 4,
+      "Missing device input for ": 1
+    }
+  },
+  "recovery": {
+    "harness": [
+      {
+        "run": "run-820698a0c824d389",
+        "verdict": "pass",
+        "started": "2026-12-31T00:26:44.364Z",
+        "duration": 1.7,
+        "files": 5,
+        "dashboard": true,
+        "stage": "wprod2"
+      },
+      {
+        "run": "run-174f6b404c0330f1",
+        "verdict": "pass",
+        "started": "2026-12-31T00:24:43.499Z",
+        "duration": 2.1,
+        "files": 5,
+        "dashboard": true,
+        "stage": "woutside2"
+      },
+      {
+        "run": "run-b84e322c817af12f",
+        "verdict": "pass",
+        "started": "2026-12-31T00:26:53.739Z",
+        "duration": 12.2,
+        "files": 5,
+        "dashboard": true,
+        "stage": "wGraph2"
+      },
+      {
+        "run": "run-27ee488b37cb9e9d",
+        "verdict": "pass",
+        "started": "2026-12-31T00:27:12.196Z",
+        "duration": 14.6,
+        "files": 5,
+        "dashboard": true,
+        "stage": "wFaults"
+      },
+      {
+        "run": "run-bc0d3b395b425305",
+        "verdict": "pass",
+        "started": "2026-12-31T00:27:36.420Z",
+        "duration": 22.7,
+        "files": 5,
+        "dashboard": true,
+        "stage": "wreauth"
+      },
+      {
+        "run": "run-fbf5d0944b57342c",
+        "verdict": "pass",
+        "started": "2026-12-31T00:28:05.342Z",
+        "duration": 11.7,
+        "files": 5,
+        "dashboard": true,
+        "stage": "wLoss"
+      }
+    ],
+    "history": [
+      {
+        "id": "006a1be0914a406797ee47b3d7d959e4",
+        "source": "camera",
+        "hashes": [
+          "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+        ],
+        "queuedAt": 1798676815983,
+        "consumedAt": 1798676816272,
+        "outcome": "finished",
+        "endedAt": 1798676816282,
+        "error": null
+      },
+      {
+        "id": "451cc017c4574f098325ae36cff05040",
+        "source": "microphone",
+        "hashes": [],
+        "queuedAt": 1798676833874,
+        "consumedAt": 1798676834107,
+        "outcome": "failed",
+        "endedAt": 1798676834113,
+        "error": "denied"
+      },
+      {
+        "id": "30fd59aee5dd446582c89e691157fc4b",
+        "source": "camera",
+        "hashes": [],
+        "queuedAt": 1798676834442,
+        "consumedAt": 1798676834723,
+        "outcome": "failed",
+        "endedAt": 1798676834731,
+        "error": "unavailable"
+      },
+      {
+        "id": "29ab71663e7643e081df2e98c02c5448",
+        "source": "photos",
+        "hashes": [],
+        "queuedAt": 1798676835062,
+        "consumedAt": 1798676835314,
+        "outcome": "cancelled",
+        "endedAt": 1798676835322,
+        "error": "cancelled"
+      },
+      {
+        "id": "c4d11a675365495085805b123c467fd3",
+        "source": "clipboard",
+        "hashes": [
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "queuedAt": 1798676835670,
+        "consumedAt": 1798676835914,
+        "outcome": "failed",
+        "endedAt": 1798676835922,
+        "error": null
+      },
+      {
+        "id": "6c5a46397c4b4fdbac7bb51938caf835",
+        "source": "camera",
+        "hashes": [
+          "5464533c9647b67eb320c40ccc5959537c09102ae75388f6a7675b433e745c9d"
+        ],
+        "queuedAt": 1798676836263,
+        "consumedAt": 1798676836560,
+        "outcome": "failed",
+        "endedAt": 1798676836565,
+        "error": null
+      },
+      {
+        "id": "17a1a00c17a8483baee37f60389ded15",
+        "source": "microphone",
+        "hashes": [],
+        "queuedAt": 1798676836893,
+        "consumedAt": 1798676837130,
+        "outcome": "failed",
+        "endedAt": 1798676837138,
+        "error": "empty"
+      },
+      {
+        "id": "5d5028a1874f46ee9236557e96e06e70",
+        "source": "microphone",
+        "hashes": [
+          "6e1fe058d7ee6c9d03affa9a41d9b68540e2efc74d9c38f1df5fc29b8ac963c3"
+        ],
+        "queuedAt": 1798676840209,
+        "consumedAt": 1798676840681,
+        "outcome": "cancelled",
+        "endedAt": 1798676841365,
+        "error": null
+      },
+      {
+        "id": "e61cd24343cd4a36b4fab141d7115c3e",
+        "source": "microphone",
+        "hashes": [
+          "53892ffa0889220f17283350dea40adfb9690b44f0239b73919f6f74d954e8be"
+        ],
+        "queuedAt": 1798676840209,
+        "consumedAt": 1798676841989,
+        "outcome": "finished",
+        "endedAt": 1798676845405,
+        "error": null
+      },
+      {
+        "id": "a5b9cf32b08f4698a11e59781226e666",
+        "source": "microphone",
+        "hashes": [
+          "e6b8d9457d2c6e4fb3e17528fe20cd74c4e0faa84461eb59388891507caf2319"
+        ],
+        "queuedAt": 1798676886792,
+        "consumedAt": 1798676887962,
+        "outcome": "finished",
+        "endedAt": 1798676891558,
+        "error": null
+      }
+    ],
+    "pending": 0,
+    "relay": [
+      {
+        "time": "2026-12-31T00:24:32.025Z",
+        "kind": "ready"
+      },
+      {
+        "time": "2026-12-31T00:28:12.370Z",
+        "connection": 1,
+        "kind": "speech.transcribe",
+        "hash": "e6b8d9457d2c6e4fb3e17528fe20cd74c4e0faa84461eb59388891507caf2319",
+        "disposition": "interrupt"
+      },
+      {
+        "time": "2026-12-31T00:28:12.884Z",
+        "connection": 2,
+        "kind": "speech.transcribe",
+        "hash": "e6b8d9457d2c6e4fb3e17528fe20cd74c4e0faa84461eb59388891507caf2319",
+        "disposition": "forward"
+      },
+      {
+        "time": "2026-12-31T00:28:13.251Z",
+        "connection": 2,
+        "kind": "transcript",
+        "text": "Given a list of integers, return the largest number. You may assume the list is not empty."
+      },
+      {
+        "time": "2026-12-31T00:28:13.251Z",
+        "connection": 2,
+        "kind": "problem.capture",
+        "id": "turn-1798676892355",
+        "body": "dd18f6c29b154cdfed3ab9ec92f9e12dc9c60cfa3ba2fa0f5b48442b3cc4ecf7",
+        "mode": "new",
+        "source": "speech"
+      },
+      {
+        "time": "2026-12-31T00:28:13.253Z",
+        "connection": 2,
+        "kind": "ack",
+        "id": "turn-1798676892355",
+        "disposition": "drop"
+      },
+      {
+        "time": "2026-12-31T00:28:13.761Z",
+        "connection": 3,
+        "kind": "problem.capture",
+        "id": "turn-1798676892355",
+        "body": "dd18f6c29b154cdfed3ab9ec92f9e12dc9c60cfa3ba2fa0f5b48442b3cc4ecf7",
+        "mode": "new",
+        "source": "speech"
+      },
+      {
+        "time": "2026-12-31T00:28:13.761Z",
+        "connection": 3,
+        "kind": "ack",
+        "id": "turn-1798676892355",
+        "disposition": "forward"
+      }
+    ],
+    "results": [
+      {
+        "id": "turn-1798676816286",
+        "status": "complete",
+        "generation": 1,
+        "source": "Camera",
+        "answerDigest": "b1017d5c4a75095063cd77b8fab200ddf0d2b36060a9ffba9098423bc446fcea"
+      },
+      {
+        "id": "turn-1798676846008",
+        "status": "complete",
+        "generation": 1,
+        "source": "Why do we need two pointers?",
+        "answerDigest": "c99da67fb225aa0972e42262f24d4af5ab749177d5fa06939110a7e04dd01b27"
+      },
+      {
+        "id": "turn-1798676892355",
+        "status": "complete",
+        "generation": 1,
+        "source": "Given a list of integers, return the largest number. You may assume the list is not empty.",
+        "answerDigest": "2e4dfc5d95ebbc9b2d4f41d59ff5d4f5be830bf31273a7467dd571c0c25c0780"
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "run": "run-6214d12e7f23a192",
+      "verdict": "fail",
+      "started": "2026-12-31T00:26:33.427Z",
+      "duration": 0.7,
+      "files": 5,
+      "dashboard": true,
+      "stage": "wprod"
+    },
+    {
+      "run": "run-9dfc77ef892aa4df",
+      "verdict": "fail",
+      "started": "2026-12-31T00:23:26.292Z",
+      "duration": 1.8,
+      "files": 5,
+      "dashboard": true,
+      "stage": "woutside"
+    },
+    {
+      "run": "run-59f425b963f425d9",
+      "verdict": "fail",
+      "started": "2026-12-31T00:24:54.592Z",
+      "duration": 55.7,
+      "files": 5,
+      "dashboard": true,
+      "stage": "wstartGraph"
+    },
+    {
+      "run": "run-cdaca5bfd7880b6d",
+      "verdict": "pass",
+      "started": "2026-12-31T00:28:56.078Z",
+      "duration": 10.2,
+      "files": 5,
+      "dashboard": true,
+      "stage": "bwGraph"
+    },
+    {
+      "run": "run-1e1dc3ee75438ca9",
+      "verdict": "pass",
+      "started": "2026-12-31T00:29:06.480Z",
+      "duration": 8.1,
+      "files": 5,
+      "dashboard": true,
+      "stage": "bwSpeech"
+    },
+    {
+      "run": "run-cc7428480d6159da",
+      "verdict": "pass",
+      "started": "2026-12-31T00:29:14.976Z",
+      "duration": 9.5,
+      "files": 5,
+      "dashboard": true,
+      "stage": "bwChat"
+    },
+    {
+      "run": "run-aaedeb3cef741fb9",
+      "verdict": "pass",
+      "started": "2026-12-31T00:29:24.696Z",
+      "duration": 6.6,
+      "files": 5,
+      "dashboard": true,
+      "stage": "bwCamera"
+    },
+    {
+      "run": "run-d5e6e62402e3e517",
+      "verdict": "pass",
+      "started": "2026-12-31T00:29:31.447Z",
+      "duration": 11.5,
+      "files": 5,
+      "dashboard": true,
+      "stage": "bwConstraint"
+    },
+    {
+      "run": "run-ad3446a523849503",
+      "verdict": "pass",
+      "started": "2026-12-31T00:29:43.065Z",
+      "duration": 2.9,
+      "files": 5,
+      "dashboard": true,
+      "stage": "bwBranch"
+    }
+  ],
+  "approaches": [
+    {
+      "id": "e3d68802-442f-4676-ab5b-17ed5614095a",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "92054306-d3b5-4e73-8cbe-0546e88c0975",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "97ed88a1-833b-4b41-916f-c290f0469887",
+      "level": 1,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "dd62cee5-012f-4dfd-a00b-ba7d7542bec9",
+      "level": 2,
+      "status": "failed",
+      "missing": []
+    },
+    {
+      "id": "123fbda8-b56a-4a44-9bf1-4ad65c5648ba",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "9a16c6ce-1d0f-497d-9aaf-9f4ad8e6ceb8",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "5c6c9c99-83f3-47eb-af75-b65b78588ca0",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "6143f990-6392-4a5b-92d2-4f224e60e42d",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "62894f9f-8150-4314-9551-42353c833c49",
+      "level": 1,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "1dc9f0ad-5431-4951-8ff5-56344565a66b",
+      "level": 2,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "c174440d-4077-43c4-b053-7eaf285ae93b",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "a60693e7-8b05-4cd0-ba63-e115a19b0009",
+      "level": 2,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "0eafa242-02f2-4974-8d09-ec9191b34ef3",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "56dd1495-eef8-4b4f-93d3-2a6e5874dea1",
+      "level": 2,
+      "status": "failed",
+      "missing": []
+    },
+    {
+      "id": "496f61df-0b00-4fa2-a17d-1c2626731f25",
+      "level": 1,
+      "status": "failed",
+      "missing": []
+    },
+    {
+      "id": "86c17d3b-6c0c-47f6-8d8b-3ccf669c4b86",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "9724d07f-2feb-4f68-8963-16148317d90a",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "38251448-da30-4662-b2c6-c7a8e19d076e",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "0c6ad7fe-8ee3-4955-9883-c281d42fc987",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "a53dcbfa-efb6-42dc-b547-ad53462742d0",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "9f8152ba-fd12-4cc3-97a0-eec7a262c7a4",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "3a4980d6-13e0-4b8c-ac46-3e2fc4e5aaec",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "12b4163b-0e6f-4779-98a4-a7ff25583f07",
+      "level": 1,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "c7286c04-40b0-4560-a3c3-3592bfaf4e5d",
+      "level": 2,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "b17ba37a-acac-4de4-9caa-80eb262ff449",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "5dd33d48-ee04-4741-9b64-f1d67a9cd31b",
+      "level": 2,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "895a0727-5008-4013-98e9-e9bb394a50e7",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "ed9c7094-ab8c-4161-aeb9-825248c3b02f",
+      "level": 2,
+      "status": "unavailable",
+      "missing": []
+    },
+    {
+      "id": "22b3a041-add0-45e8-a802-c8dc2f5ef6f3",
+      "level": 1,
+      "status": "complete",
+      "missing": []
+    },
+    {
+      "id": "6a2d063a-2198-457d-af2c-c4c0d3e7cdb8",
+      "level": 2,
+      "status": "working",
+      "missing": []
+    }
+  ],
+  "comparison": {
+    "simulator": "sim-journey.json",
+    "same": [
+      "scenario",
+      "manifest",
+      "desktop receipts and selections after viewing latest revision",
+      "offline",
+      "fixture order and hashes",
+      "evidence kinds and digests",
+      "parent",
+      "previous",
+      "question",
+      "problem",
+      "chat matches"
+    ],
+    "speech": [
+      [
+        "Why do we need a queue?",
+        "Why do we need a queue?"
+      ],
+      [
+        "One more constraint. The graph may contain up to 100,000 vertices.",
+        "One more constraint. The graph may contain up to 100,000 vertices."
+      ]
+    ]
+  }
+}

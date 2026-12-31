@@ -290,6 +290,26 @@ fn secret() -> Vec<(&'static str, String)> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_a_paired_browser_when_it_offers_a_device_token_then_the_socket_checks_the_token_and_origin() {
+    // Given a paired device and the normal agent socket
+    let env = Env::new(&[]);
+    let svc = service(&env, Options::default());
+    let port = svc.listen().await;
+    let (_, minted) = http(port, "POST", "/agent/v1/bearers", &secret(), Some(json!({"label":"browser"}))).await;
+    let token = minted["token"].as_str().unwrap();
+    let headers = |origin: &str, credential: &str| [
+        ("origin", origin.to_string()), ("sec-websocket-protocol", format!("rca.v1, bearer.{credential}")),
+    ];
+    // When the browser offers both subprotocols, then a valid local connection opens
+    let route = "/agent/v1/socket";
+    let local = "http://127.0.0.1:8800";
+    assert!(handshake(port, route, &headers(local, token)).await.is_ok());
+    // Then the same credential from an unlisted origin and a non-device credential are refused
+    assert_eq!(handshake(port, route, &headers("https://outside.invalid", token)).await.err(), Some(401));
+    assert_eq!(handshake(port, route, &headers(local, SECRET)).await.err(), Some(401));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_an_operator_with_the_service_secret_when_a_bearer_is_minted_listed_and_revoked_then_it_opens_the_socket_until_it_is_revoked_and_only_its_digest_is_kept() {
     // Given the service
     let env = Env::new(&[]);

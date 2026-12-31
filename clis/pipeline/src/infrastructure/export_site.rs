@@ -88,7 +88,7 @@ fn head(repo: &Path) -> String {
 
 /// A baked value shown as it is: a flag, or a URL that carries no credential.
 fn plain(name: &str, value: &str) -> bool {
-    matches!(name, "EXPO_PUBLIC_DEVICE_LAB" | "EXPO_PUBLIC_TAMIL_CANVAS") || (name.ends_with("_BASE_URL") && !value.contains(['@', '?', '#']))
+    matches!(name, "EXPO_PUBLIC_DEVICE_LAB" | "EXPO_PUBLIC_DEVICE_INPUTS" | "EXPO_PUBLIC_TAMIL_CANVAS") || (name.ends_with("_BASE_URL") && !value.contains(['@', '?', '#']))
 }
 
 /// The `EXPO_PUBLIC_*` values the build inlines, as the stamp records them: anything not known to be plain only as "set:" and

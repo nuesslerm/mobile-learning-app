@@ -193,6 +193,20 @@ fn cleanup(dir: &Path, live: &HashMap<String, Session>) -> std::io::Result<()> {
     Ok(())
 }
 
+fn local_origin(origin: &str) -> bool {
+    let Some(host) = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let valid = |host: &str| matches!(host, "localhost" | "127.0.0.1");
+    match host.split_once(':') {
+        None => valid(host),
+        Some((host, port)) => valid(host) && port.parse::<u16>().is_ok(),
+    }
+}
+
 pub fn serve(dir: &Path) -> Result<Value, String> {
     let lock = std::fs::File::create(dir.join("service.lock")).map_err(|e| e.to_string())?;
     lock.try_lock()
@@ -218,7 +232,18 @@ pub fn serve(dir: &Path) -> Result<Value, String> {
             cleanup(dir, &state.live).map_err(|e| e.to_string())?;
         }
         let Some(mut req) = request else { continue };
-        let (status, result) = match state.request(&mut req) {
+        let origin = req
+            .headers()
+            .iter()
+            .find(|h| h.field.equiv("Origin"))
+            .map(|h| h.value.to_string());
+        let app = matches!(req.url(), "/v1/pair" | "/v1/take" | "/v1/finish");
+        let reply = match origin.as_deref() {
+            Some(value) if !app || !local_origin(value) => Err((403, "invalid origin".into())),
+            Some(_) if *req.method() == Method::Options => Ok(json!({})),
+            _ => state.request(&mut req),
+        };
+        let (status, result) = match reply {
             Ok(mut value) => {
                 value["ok"] = true.into();
                 (200, value)
@@ -228,10 +253,23 @@ pub fn serve(dir: &Path) -> Result<Value, String> {
         if req.url() == "/v1/end" && status == 200 {
             cleanup(dir, &state.live).map_err(|e| e.to_string())?;
         }
-        let response = Response::from_string(result.to_string())
+        let mut response = Response::from_string(result.to_string())
             .with_status_code(status)
             .with_header(Header::from_bytes("Content-Type", "application/json").unwrap())
             .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap());
+        if let Some(origin) = origin.filter(|value| app && local_origin(value)) {
+            for (name, value) in [
+                ("Access-Control-Allow-Origin", origin.as_str()),
+                ("Access-Control-Allow-Methods", "POST"),
+                (
+                    "Access-Control-Allow-Headers",
+                    "Authorization, Content-Type, Traceparent",
+                ),
+                ("Vary", "Origin"),
+            ] {
+                response.add_header(Header::from_bytes(name, value).unwrap());
+            }
+        }
         if let Err(e) = req.respond(response) {
             eprintln!("fixtures: client disconnected: {e}")
         }
