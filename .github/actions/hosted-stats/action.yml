@@ -39,7 +39,7 @@ runs:
         printf '#!/usr/bin/env bash\n[ "$2" = rate_limit ] || printf "gh %%s %%s\\t-\\t-\\n" "$1" "$2" >> "%s"\nexec "%s" "$@"\n' "$log" "$real" > "$shim/gh"
         chmod +x "$shim/gh"
         echo "$shim" >> "$GITHUB_PATH"
-    # a job that went red says so at once (`wf ci failed --notify`): the failed step as a Better Stack log line (ci.job.failed), a refreshed run comment and the
+    # a job that went red says so at once (`wf ci failed --notify`): the failed step as a Better Stack log line (ci.job.failed) and the
     # failure hook, while the rest of the run still goes; best effort, never a second failure (the Actions API shows a step's result at once, a job's log only when it ends)
     - name: Report the failure now
       if: ${{ always() && inputs.mode == 'upload' && job.status != 'success' }}
@@ -52,7 +52,7 @@ runs:
         GITHUB_SHA: ${{ github.sha }}
       run: |
         command -v wf > /dev/null || exit 0
-        # `wf ci failed` sends the ci.job.failed log line, refreshes the run comment and posts to CI_FAILURE_HOOK_URL itself
+        # `wf ci failed` sends the ci.job.failed log line and posts to CI_FAILURE_HOOK_URL itself
         out=$(timeout 120 wf ci failed --notify 2>/dev/null) || true
         [ "$(jq -r '(.failed_steps // []) | length' <<<"$out" 2>/dev/null || echo 0)" -gt 0 ] || exit 0
         echo "$out"

@@ -516,7 +516,7 @@ fn notify(body: &Value, token: &str) -> Value {
 
 /// `wf ci failed [--notify]`: the step of this job that went red, read live from the Actions API (a job's log text is not published until it ends, but its steps
 /// are). The job is the one running on this runner. When a step is red it also sends the `ci.job.failed` line (run, job, step, task, excerpt, sha, scrubbed) to the
-/// OTLP logs ingest, refreshes the run's comment (`wf ci live`) so it shows the job as failing now, and with `--notify` posts the same fields to `CI_FAILURE_HOOK_URL`.
+/// OTLP logs ingest, and with `--notify` posts the same fields to `CI_FAILURE_HOOK_URL`.
 /// Always exits 0: it is a report from inside a failing job, never a second failure.
 fn failed(rest: &[String]) -> Option<i32> {
     let parsed = parse_spec(rest, &FAILED)?;
@@ -564,7 +564,6 @@ fn failed(rest: &[String]) -> Option<i32> {
         } else {
             ci_database::ci_metrics::log("error", "ci.job.failed", &fields).map_or_else(|why| json!({"error": redact(&why, env.host.token())}), |()| json!({"sent": true}))
         };
-        out["live"] = crate::infrastructure::ci_live::refresh();
         if parsed.flag("notify") {
             let body = json!({"event": "ci.job.failed", "run": env.run, "job": job_name, "step": step, "task": task, "sha": sha, "url": job["html_url"], "annotations": annotations, "excerpt": ci_database::ci_metrics::scrub(&redact(&excerpt, env.host.token()))});
             out["notified"] = notify(&body, env.host.token());
