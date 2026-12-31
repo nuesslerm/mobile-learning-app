@@ -198,12 +198,18 @@ jobs:
           jq -n --arg bearer e2e-loopback-bearer
           '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: "http://127.0.0.1:8789", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}},
           {env: {EXPO_PUBLIC_AGENT_BASE_URL: "http://127.0.0.1:8787"}}]}' > "$RUNNER_TEMP/backends.json"
+      - uses: ./.github/actions/transform-cache
+        with:
+          mode: restore
       - name: Export the web app
         timeout-minutes: 15
         uses: ./.github/actions/web-export
         with:
           betterstack-token: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
           betterstack-host: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
+      - uses: ./.github/actions/transform-cache
+        with:
+          mode: save
       - name: Upload the web export
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

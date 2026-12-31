@@ -13,7 +13,7 @@ type Names = (&'static [(&'static [&'static str], &'static str)], &'static str);
 const TEARDOWN: Names = (&[(&["checkout"], "post-checkout"), (&["cache", "pnpm"], "post-cache-save"), (&["stats", "upload"], "stats-upload")], "complete-job");
 const CHECKOUT: Names = (&[(&["fetching"], "git-fetch"), (&["checking out"], "git-checkout"), (&["auth"], "git-auth"), (&["submodule"], "git-submodules")], "git-checkout");
 const CACHE: Names = (
-    &[(&["package-cache", "pnpm", "cargo"], "packages-cache"), (&["compiler-cache"], "compiler-cache"), (&["configure-cache", "azure"], "targets-cache"), (&["playwright"], "browsers-cache"), (&["references"], "references-cache")],
+    &[(&["package-cache", "pnpm", "cargo"], "packages-cache"), (&["compiler-cache"], "compiler-cache"), (&["configure-cache", "azure"], "targets-cache"), (&["playwright"], "browsers-cache"), (&["references"], "references-cache"), (&["transform-cache"], "bundler-cache")],
     "cache-misc",
 );
 const SETUP: Names = (

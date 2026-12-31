@@ -40,6 +40,10 @@ jobs:
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
           identity: ${{ vars.CACHE_IDENTITY }}
+      - uses: ./.github/actions/transform-cache
+        with:
+          mode: restore
+          store: metro-dashboards
       - name: Build the dashboards and the interaction map
         env:
           EXPO_PUBLIC_SITE_URL: ${{ vars.CI_DASHBOARD_URL }}
@@ -51,6 +55,10 @@ jobs:
           wf run @tooling/interaction-map:build mla-tamagui:export:dashboards
           cp -R frontend/mla-tamagui/dist-dashboards "$SITE"
           cp -R frontend/interaction-map/dist "$SITE/interaction-map"
+      - uses: ./.github/actions/transform-cache
+        with:
+          mode: save
+          store: metro-dashboards
       - name: Export the app interaction map
         run: |
           wf fuzzer interaction-map --out "$RUNNER_TEMP/interaction-map.json"

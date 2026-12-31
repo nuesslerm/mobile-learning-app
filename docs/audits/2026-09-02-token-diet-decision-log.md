@@ -6683,3 +6683,9 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Two use-case tests run on in-memory doubles of both ports, with no Node, no browser and no file: 52 unit tests in 0.9 s (50 before), 3 flow tests, 7 capture tests with a real Chromium in 18.9 s, and the `wf design undeclared` end-to-end test in 12.8 s.
 - Benchmark (Mac, debug build, 15 runs, no model, machine under load from other sessions): `wf design coverage` took 142 ms at the median (78 to 213) in `wf` and 131 ms (72 to 143) in `wf-design`; 119 ms and 107 ms before the split, inside the spread of these runs. Each verb boxes two adapters, which is not measurable beside process start.
 - Decision: keep.
+
+### 2026-12-31 — the web export keeps Metro's transforms between runs and drops duplicate pages (#131)
+
+- Measured on the Mac, one run each: a cold export 62.3 s, with the transforms kept 26.9 s and 27.6 s. The kept folder is 100 MB, 25 MB compressed. In CI the export step took 282 s cold, and the browser jobs waited 103 s for it.
+- Expo writes each page once per way to name its route groups: 2,044 pages and 760 MB, of which 1,509 pages are copies nothing asks for. Without them the export is 535 pages and 280 MB, which every browser job downloads.
+- Decision: keep both. The hosted times are in issue #131.
