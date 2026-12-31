@@ -1,0 +1,972 @@
+{
+  "criteria": {
+    "batches": {
+      "Non-integral size": "fractional sizes",
+      "Reads whole input": "consumes all items before the first yield",
+      "Shared array": "same array object"
+    },
+    "breaker": {
+      "Boundary probe": "exactly at the boundary",
+      "Clock after failing operation": "when the failed call finishes",
+      "Reopen on timeout": "reopen for a full 30 seconds"
+    },
+    "expiry": {
+      "Failed earlier patch": "just changing > to >=",
+      "Observed stale result": "expected undefined, got 35",
+      "Retained entry": "expected size 1, got 2"
+    },
+    "flight": {
+      "Direct fare": "1 3 7",
+      "Reverse edge": "2 1 5",
+      "Sample answer": "output:2"
+    },
+    "oranges": {
+      "Finished grid": "[0,2]",
+      "Limits": "constraints",
+      "Third example": "example 3"
+    },
+    "workers": {
+      "Credential handling": "credentials",
+      "Default origin": "same-origin",
+      "Options dictionary": "workeroptions"
+    }
+  },
+  "results": [
+    {
+      "axSha256": "08f7f974a184a9429bdf2dc032c41aef0193d481954d142b3668678e652fd113",
+      "browser": "chrome",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "ax",
+      "source": "0d4998ea-7aa8-4325-b319-ee3036ab0846",
+      "step": 1
+    },
+    {
+      "axSha256": "08f7f974a184a9429bdf2dc032c41aef0193d481954d142b3668678e652fd113",
+      "browser": "chrome",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid",
+      "source": "04a7d72a-c45c-4df3-a1c2-5338ba2177e9",
+      "step": 1
+    },
+    {
+      "axSha256": "08f7f974a184a9429bdf2dc032c41aef0193d481954d142b3668678e652fd113",
+      "browser": "chrome",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid-short",
+      "source": "ddf2191e-12c8-4db6-8661-e2722fa210d4",
+      "step": 1
+    },
+    {
+      "axSha256": "4692d486bca0a6ad0244b1d9aae0bcb1a3af51980059fc82efd525c479a08de7",
+      "browser": "chrome",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "ax",
+      "source": "5a6282d4-e5c7-44f9-a735-daaa2a15c91c",
+      "step": 2
+    },
+    {
+      "axSha256": "4692d486bca0a6ad0244b1d9aae0bcb1a3af51980059fc82efd525c479a08de7",
+      "browser": "chrome",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid",
+      "source": "486ec151-b3c4-4907-a814-b0521b29bd35",
+      "step": 2
+    },
+    {
+      "axSha256": "4692d486bca0a6ad0244b1d9aae0bcb1a3af51980059fc82efd525c479a08de7",
+      "browser": "chrome",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid-short",
+      "source": "4c288e2b-f501-451f-a69a-702c68ba0861",
+      "step": 2
+    },
+    {
+      "axSha256": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4",
+      "browser": "chrome",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "ax",
+      "source": "c48ee426-098a-4c8f-88ed-6f9d276f2308",
+      "step": 1
+    },
+    {
+      "axSha256": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4",
+      "browser": "chrome",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid",
+      "source": "17f5b5bd-eece-408b-a0a8-bd4ebd2ac156",
+      "step": 1
+    },
+    {
+      "axSha256": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4",
+      "browser": "chrome",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid-short",
+      "source": "b278adf0-88bd-4d95-aba5-958ce8d3c6c2",
+      "step": 1
+    },
+    {
+      "axSha256": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4",
+      "browser": "chrome",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "ax",
+      "source": "1913bfc3-c6a3-4ce9-918e-bc48e943fe37",
+      "step": 2
+    },
+    {
+      "axSha256": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4",
+      "browser": "chrome",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid",
+      "source": "294b30c1-76ff-48f2-8421-fe1eb12ffb2d",
+      "step": 2
+    },
+    {
+      "axSha256": "f42c8f46334da322bb29c4051fe397b2ea7189735412d262dd6e7a86ef30f4a4",
+      "browser": "chrome",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid-short",
+      "source": "81ef1477-3b38-403b-96f3-a55bf4d990ae",
+      "step": 2
+    },
+    {
+      "axSha256": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+      "browser": "chrome",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "ax",
+      "source": "4dc69b48-cb26-428f-91df-32afe0330e89",
+      "step": 1
+    },
+    {
+      "axSha256": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+      "browser": "chrome",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid",
+      "source": "1805cd13-5d58-4e2d-a677-611de13d17c5",
+      "step": 1
+    },
+    {
+      "axSha256": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+      "browser": "chrome",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid-short",
+      "source": "e686a5a6-10b9-4490-ae34-12d7728f0084",
+      "step": 1
+    },
+    {
+      "axSha256": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+      "browser": "chrome",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "ax",
+      "source": "166d1b98-71dc-4cd9-bbd7-9bc2941bd44c",
+      "step": 2
+    },
+    {
+      "axSha256": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+      "browser": "chrome",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid",
+      "source": "9ed1de12-aa28-49ac-98f8-e051920f075e",
+      "step": 2
+    },
+    {
+      "axSha256": "3511069f39eac68ceac0d00894f5af3426f70c3f1f45106b3c9914f2f820f07f",
+      "browser": "chrome",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid-short",
+      "source": "989f3276-48a7-4d51-864d-0c516ec41126",
+      "step": 2
+    },
+    {
+      "axSha256": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+      "browser": "chrome",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "ax",
+      "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "step": 1
+    },
+    {
+      "axSha256": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+      "browser": "chrome",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid",
+      "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "step": 1
+    },
+    {
+      "axSha256": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+      "browser": "chrome",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid-short",
+      "source": "8278c5a7-b15e-41f0-9449-178f4d769c2a",
+      "step": 1
+    },
+    {
+      "axSha256": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+      "browser": "chrome",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "ax",
+      "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+      "step": 2
+    },
+    {
+      "axSha256": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+      "browser": "chrome",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid",
+      "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+      "step": 2
+    },
+    {
+      "axSha256": "aeb3b75d59ebae04a5172b1118ac3f79c253e74b657c34b6392555c113bcf13d",
+      "browser": "chrome",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid-short",
+      "source": "a40a1834-53eb-437f-bfd9-81f0cf2829a8",
+      "step": 2
+    },
+    {
+      "axSha256": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7",
+      "browser": "chrome",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "ax",
+      "source": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "step": 1
+    },
+    {
+      "axSha256": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7",
+      "browser": "chrome",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid",
+      "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "step": 1
+    },
+    {
+      "axSha256": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7",
+      "browser": "chrome",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid-short",
+      "source": "3d7a2b2a-9675-41f7-9563-75aa6a933e2f",
+      "step": 1
+    },
+    {
+      "axSha256": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7",
+      "browser": "chrome",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "ax",
+      "source": "44b063f0-3dd9-4776-81ec-d60a12d97bc5",
+      "step": 2
+    },
+    {
+      "axSha256": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7",
+      "browser": "chrome",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid",
+      "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+      "step": 2
+    },
+    {
+      "axSha256": "4161466d858681efef852674b7e8a7f69434a9f11d9942497b5b64c4958d76f7",
+      "browser": "chrome",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid-short",
+      "source": "ac2e0a45-78d6-4532-a826-8dc4145cc79f",
+      "step": 2
+    },
+    {
+      "axSha256": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37",
+      "browser": "chrome",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "ax",
+      "source": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "step": 1
+    },
+    {
+      "axSha256": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37",
+      "browser": "chrome",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid",
+      "source": "59778ee7-7131-4c51-89a7-595050b548de",
+      "step": 1
+    },
+    {
+      "axSha256": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37",
+      "browser": "chrome",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid-short",
+      "source": "09158fbb-b627-4e43-b6a5-ca7fe3a012ed",
+      "step": 1
+    },
+    {
+      "axSha256": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e",
+      "browser": "chrome",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "ax",
+      "source": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+      "step": 2
+    },
+    {
+      "axSha256": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e",
+      "browser": "chrome",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid",
+      "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+      "step": 2
+    },
+    {
+      "axSha256": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e",
+      "browser": "chrome",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid-short",
+      "source": "cfc1f864-001d-405a-8248-de265099539e",
+      "step": 2
+    },
+    {
+      "axSha256": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+      "browser": "firefox",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "ax",
+      "source": "991f5061-bf1c-4412-a924-93652e689bad",
+      "step": 1
+    },
+    {
+      "axSha256": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+      "browser": "firefox",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid",
+      "source": "42c649e1-341e-41f4-8381-93224981aadb",
+      "step": 1
+    },
+    {
+      "axSha256": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+      "browser": "firefox",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid-short",
+      "source": "f0143280-6fe5-48f3-ab6c-813790288622",
+      "step": 1
+    },
+    {
+      "axSha256": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+      "browser": "firefox",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "ax",
+      "source": "b7fa050b-b5f1-4c08-bad4-ccd04303caa8",
+      "step": 2
+    },
+    {
+      "axSha256": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+      "browser": "firefox",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid",
+      "source": "c635de32-c0ed-449f-9375-3d531c4b7abc",
+      "step": 2
+    },
+    {
+      "axSha256": "bae72ece3ea39368b041c54fb29a7e97d857de8331e5e4f9bcea95eeeffe8049",
+      "browser": "firefox",
+      "case": "batches",
+      "facts": {
+        "Non-integral size": true,
+        "Reads whole input": true,
+        "Shared array": true
+      },
+      "mode": "hybrid-short",
+      "source": "d3500f6d-94c8-4105-aaa9-9a972e25be03",
+      "step": 2
+    },
+    {
+      "axSha256": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326",
+      "browser": "firefox",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "ax",
+      "source": "a29ea942-ff07-463f-aecc-47c47916d5a1",
+      "step": 1
+    },
+    {
+      "axSha256": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326",
+      "browser": "firefox",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid",
+      "source": "b6721535-788e-4cd9-a31c-6fe3a0f388b4",
+      "step": 1
+    },
+    {
+      "axSha256": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326",
+      "browser": "firefox",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid-short",
+      "source": "69c96160-6b3c-4b48-8c1f-9491777a7c65",
+      "step": 1
+    },
+    {
+      "axSha256": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326",
+      "browser": "firefox",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "ax",
+      "source": "b3a6ea15-c8c6-42bb-8507-bb9e65ba2977",
+      "step": 2
+    },
+    {
+      "axSha256": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326",
+      "browser": "firefox",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid",
+      "source": "05117a18-4321-4c9b-896f-5a411372db39",
+      "step": 2
+    },
+    {
+      "axSha256": "8459e2d8054f02dc56da267adc9ef657323cefd8f356964381122bcd41e0e326",
+      "browser": "firefox",
+      "case": "breaker",
+      "facts": {
+        "Boundary probe": true,
+        "Clock after failing operation": true,
+        "Reopen on timeout": true
+      },
+      "mode": "hybrid-short",
+      "source": "a087f16d-6880-40ed-bbe0-d6afeaf3e2bd",
+      "step": 2
+    },
+    {
+      "axSha256": "9d3b8bb1baf6de6494be6237b218b00bc6bc37ae28dc91c51029a7021b290981",
+      "browser": "firefox",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "ax",
+      "source": "dd41f32f-7793-4868-9c95-6065cc56e609",
+      "step": 1
+    },
+    {
+      "axSha256": "9d3b8bb1baf6de6494be6237b218b00bc6bc37ae28dc91c51029a7021b290981",
+      "browser": "firefox",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid",
+      "source": "f4bc4991-c908-4549-ab0f-f85b62f7c48d",
+      "step": 1
+    },
+    {
+      "axSha256": "9d3b8bb1baf6de6494be6237b218b00bc6bc37ae28dc91c51029a7021b290981",
+      "browser": "firefox",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid-short",
+      "source": "41dbc0e9-9f8b-469f-b7f3-5230a53ad3e0",
+      "step": 1
+    },
+    {
+      "axSha256": "b20efb421a89a1dbcf3892eee47690f531e179ad5a3a95e5b4c8ca774a16cf8e",
+      "browser": "firefox",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "ax",
+      "source": "c06795d5-451c-4d72-9b57-e177b546bef1",
+      "step": 2
+    },
+    {
+      "axSha256": "b20efb421a89a1dbcf3892eee47690f531e179ad5a3a95e5b4c8ca774a16cf8e",
+      "browser": "firefox",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid",
+      "source": "2f6449f1-22a1-42a9-a66e-b12129246bd9",
+      "step": 2
+    },
+    {
+      "axSha256": "b20efb421a89a1dbcf3892eee47690f531e179ad5a3a95e5b4c8ca774a16cf8e",
+      "browser": "firefox",
+      "case": "expiry",
+      "facts": {
+        "Failed earlier patch": true,
+        "Observed stale result": true,
+        "Retained entry": true
+      },
+      "mode": "hybrid-short",
+      "source": "c87d5b7e-1ee0-48a0-bb3d-8d36973f746e",
+      "step": 2
+    },
+    {
+      "axSha256": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe",
+      "browser": "firefox",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "ax",
+      "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "step": 1
+    },
+    {
+      "axSha256": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe",
+      "browser": "firefox",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid",
+      "source": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "step": 1
+    },
+    {
+      "axSha256": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe",
+      "browser": "firefox",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid-short",
+      "source": "8ef8fe91-6e22-45af-a46c-2404ca37988d",
+      "step": 1
+    },
+    {
+      "axSha256": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe",
+      "browser": "firefox",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "ax",
+      "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+      "step": 2
+    },
+    {
+      "axSha256": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe",
+      "browser": "firefox",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid",
+      "source": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+      "step": 2
+    },
+    {
+      "axSha256": "e056f05c69280875beb8dbd631343d2c3fc992b5d2c098dab42d46befd1d7dbe",
+      "browser": "firefox",
+      "case": "flight",
+      "facts": {
+        "Direct fare": true,
+        "Reverse edge": true,
+        "Sample answer": true
+      },
+      "mode": "hybrid-short",
+      "source": "9be9fa9a-1a1e-4ceb-b26e-7ed532a0aaa6",
+      "step": 2
+    },
+    {
+      "axSha256": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+      "browser": "firefox",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "ax",
+      "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "step": 1
+    },
+    {
+      "axSha256": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+      "browser": "firefox",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid",
+      "source": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "step": 1
+    },
+    {
+      "axSha256": "98c284f5cbe1047a687c4e1797b70cad9d457065e57583dcca3cecd643341951",
+      "browser": "firefox",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid-short",
+      "source": "b3cd0626-40cf-4058-95f0-75be195fed1b",
+      "step": 1
+    },
+    {
+      "axSha256": "00ddf26f1eebdbac9a3669e7b0fb473d3c9ca5bedc3e6629b1807351a00b28bf",
+      "browser": "firefox",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "ax",
+      "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+      "step": 2
+    },
+    {
+      "axSha256": "9b07198df2e432a3970395749733737c9146834b08e1a7281d1cfa1adc2c332d",
+      "browser": "firefox",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid",
+      "source": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+      "step": 2
+    },
+    {
+      "axSha256": "00ddf26f1eebdbac9a3669e7b0fb473d3c9ca5bedc3e6629b1807351a00b28bf",
+      "browser": "firefox",
+      "case": "oranges",
+      "facts": {
+        "Finished grid": true,
+        "Limits": true,
+        "Third example": true
+      },
+      "mode": "hybrid-short",
+      "source": "8753ddb0-a92c-4261-9675-7010a103e154",
+      "step": 2
+    },
+    {
+      "axSha256": "4feae39e92b2cafcef5201491677e18169ec8f86ef2e2210e0a954a6823f66c5",
+      "browser": "firefox",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "ax",
+      "source": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "step": 1
+    },
+    {
+      "axSha256": "4feae39e92b2cafcef5201491677e18169ec8f86ef2e2210e0a954a6823f66c5",
+      "browser": "firefox",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid",
+      "source": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "step": 1
+    },
+    {
+      "axSha256": "4feae39e92b2cafcef5201491677e18169ec8f86ef2e2210e0a954a6823f66c5",
+      "browser": "firefox",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid-short",
+      "source": "fba67c98-c696-403f-892b-f92d980ad226",
+      "step": 1
+    },
+    {
+      "axSha256": "2e39a8b41d77341af0c936362462c9554d5ef5313a9d4aad91f7fa5473ec0668",
+      "browser": "firefox",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "ax",
+      "source": "533506da-53d9-4adb-bca9-183814b4f995",
+      "step": 2
+    },
+    {
+      "axSha256": "2e39a8b41d77341af0c936362462c9554d5ef5313a9d4aad91f7fa5473ec0668",
+      "browser": "firefox",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid",
+      "source": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+      "step": 2
+    },
+    {
+      "axSha256": "2e39a8b41d77341af0c936362462c9554d5ef5313a9d4aad91f7fa5473ec0668",
+      "browser": "firefox",
+      "case": "workers",
+      "facts": {
+        "Credential handling": false,
+        "Default origin": false,
+        "Options dictionary": false
+      },
+      "mode": "hybrid-short",
+      "source": "ea52bb8f-0ccc-4fd8-bffe-b29101218114",
+      "step": 2
+    }
+  ]
+}

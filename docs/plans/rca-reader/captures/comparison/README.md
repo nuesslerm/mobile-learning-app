@@ -1,5 +1,7 @@
 # B3 · Comparing browser capture modes
 
+[Matched Reader results](local.md) · [Per-step measurements](local.json) · [Code checks](local-checks.json) · [Source readback](local-readback.json)
+
 [Hosted Reader results](hosted.md) · [Per-step measurements](hosted.json) · [Code checks](hosted-checks.json)
 
 [Acquisition traces and paired inputs](acquisition.json) · [Executable checks](acquisition.test.mts) · [Live-site instructions](../README.md) · [Matched controls](controls/index.html)
@@ -37,6 +39,10 @@ The manifest's `set` lists each original view, `compare` holds the viewport regr
 A visible-only read can still miss a fact. The first pass on Chrome returned no text for Flight Discount. Chrome reported a zero-length character range on static labels. Using a whole static label only when its bounds sit strictly inside the viewport recovered 109 blocks on the first view and 104 on the second. A two-pixel strip at the bottom had exposed the entire multiline example in an intermediate build. With the strict check the sample is absent before scrolling and present afterward. Editable fields still require a usable text range. The full-document path is unchanged.
 
 A scrolled Monaco editor can expose the same initial input buffer both times. It may also expose text from the compiled JavaScript pane. The Google Docs outline and comments do not cover the canvas contents. Superscripts in the flight limits flatten to separate digits. Keep these live cases in the real-use denominator. Scoring them as equivalent would confuse capture loss with reasoning quality.
+
+The [later-detail checks](facts.json) look up three specific facts per exercise in each full AX document. They concatenate the blocks in order, normalize Unicode with NFKC, fold case and ignore whitespace. In **both browsers**, AX alone and both hybrid budgets returned all three details in the first view for five exercises. These included the later flight example, cache failure messages, breaker timing requirements and surviving test mutations. All three details remained available after scrolling. The Docs notes returned none of the options dictionary, credentials and default origin markers, even on the second view. A positive match verifies those strings only. It cannot certify the meaning of a formula or diagram.
+
+The [hosted readback](hosted-readback.json) compares accepted sources with their inputs. For each distinct answer, compare `desktop` in the public snapshot and retrieve images through `problem.source` using the answer ID and original source ID. For an AX-only repeat use the same operation to retrieve the alias. All 48 returned PNGs matched byte for byte. All 62 exposed metadata records matched exactly. Ten repeats that included an image returned the PNG only. Their separate metadata is marked unavailable. A duplicate receipt therefore does not imply a failed upload.
 
 For a separate interpretation check, open [the controls](controls/index.html) with the same window size and advance once per view. Each pair isolates the corresponding task using original text. Run AX-only with the viewport filter, screenshot and viewport hybrid. In all 24 views the AX strings matched the displayed exercise, including line breaks. Firefox also exposed the title as a heading. The check allows this duplicate. The exercise region in each pair of screenshot and hybrid PNGs matched pixel for pixel. Controls add zero to the count of live sites.
 

@@ -100,3 +100,27 @@ test("Given a CSES example clipped by the viewport, when scrolling, then Chrome 
   }
   assert.notEqual(first["ax-visible"].ax.sha256, second["ax-visible"].ax.sha256);
 });
+
+test("Given live AX captures, when checking for later details, then each finding identifies the original document", () => {
+  const { criteria, results } = JSON.parse(read("facts.json").toString());
+  const sources = new Set<string>();
+  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+  for (const result of results) {
+    const pair = report.set.find((p: { browser: string, case: string }) =>
+      p.browser === result.browser && p.case === result.case);
+    const capture = pair.steps[result.step - 1][result.mode];
+    assert.equal(capture.id, result.source);
+    assert.equal(capture.ax.sha256, result.axSha256);
+    sources.add(result.source);
+    const terms: Record<string, string> = criteria[result.case];
+    assert.deepEqual(Object.keys(result.facts), Object.keys(terms));
+    if (capture.ax.file) {
+      const { blocks } = JSON.parse(read(capture.ax.file).toString());
+      const text = normalize(blocks.map((b: { text: string }) => b.text).join(""));
+      for (const [name, term] of Object.entries(terms)) {
+        assert.equal(text.includes(normalize(term)), result.facts[name]);
+      }
+    }
+  }
+  assert.equal(sources.size, 72);
+});

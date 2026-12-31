@@ -8,10 +8,12 @@ const json = (file: string) => JSON.parse(read(file).toString());
 const hash = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 const inputs = json("acquisition.json");
 
-for (const name of ["hosted"]) {
+for (const name of ["hosted", "local"]) {
   const report = json(name + ".json");
   const checks = json(name + "-checks.json");
-  const captures = new Map<string, { id: string, delivered: string[], us: {ready: number} }>();
+  const captures = new Map<string, {
+    id: string, delivered: string[], us: {ready: number}, ax?: {sha256: string}, image?: {sha256: string}
+  }>();
   for (const pair of inputs[report.source]) {
     for (const [index, trial] of pair.steps.entries()) {
       for (const mode of ["ax", "screenshot", "hybrid"]) {
@@ -20,6 +22,31 @@ for (const name of ["hosted"]) {
       }
     }
   }
+
+  test(`Given accepted inputs on ${name}, when reading them back, then the original bytes and exposed AX data match`, () => {
+    const records = json(name + "-readback.json");
+    assert.equal(records.length, report.samples.length);
+    for (const sample of report.samples) {
+      const { browser, case: id, mode, step } = sample;
+      const expected = captures.get([browser, id, mode, step].join("/"));
+      assert.ok(expected);
+      const record = records.find((r: {source: string}) => r.source === expected.id);
+      assert.equal(record.tag, sample.tag);
+      assert.equal(record.answer, sample.receipt.id);
+      assert.equal(record.repeated, sample.route === "repeat");
+      assert.equal(record.unavailable, undefined);
+      if (expected.image) {
+        assert.equal(record.expected, expected.image.sha256);
+        assert.equal(record.actual, expected.image.sha256);
+      }
+      if (expected.image && record.repeated) {
+        assert.equal(record.metadata, null);
+      } else {
+        assert.equal(record.metadata, true);
+        assert.equal(record.axSha256, expected.ax?.sha256);
+      }
+    }
+  });
 
   test(`Given paired inputs on ${name}, when the public sender replays each step, then every receipt and observation has evidence`, () => {
     const seen = new Set<string>();
