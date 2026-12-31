@@ -58,10 +58,8 @@ impl Sessions {
             Some(Slot::Http(bridge)) => Err(Arc::clone(bridge)),
             _ => return Err(ExecError::new(Code::NotFound, format!("no session {session} is open here"))),
         };
-        if line.len() > SESSION_LINE_MAX {
-            return Err(ExecError::invalid_args("the line is too long"));
-        }
         let input = match opened {
+            Ok(_) if line.len() > SESSION_LINE_MAX => return Err(ExecError::invalid_args("the line is too long")),
             Ok(input) => input,
             Err(bridge) => return bridge.request(line).map(|()| line.len() + 1),
         };

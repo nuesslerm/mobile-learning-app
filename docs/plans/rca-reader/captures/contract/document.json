@@ -1,0 +1,10 @@
+{
+  "scope": "document",
+  "blocks": [
+    { "role": "AXHeading", "text": "Find the cheapest route from A to D." },
+    { "role": "AXStaticText", "text": "These lines run both ways. Give the stops and total fare in euros." },
+    { "role": "AXImage", "text": "Route map" },
+    { "role": "AXHeading", "text": "Service changes" },
+    { "role": "AXStaticText", "text": "Station B is closed today. No route may pass through it." }
+  ]
+}

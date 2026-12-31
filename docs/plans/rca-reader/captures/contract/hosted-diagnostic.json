@@ -1,0 +1,93 @@
+{
+  "target": "hosted-diagnostic",
+  "model": "minimax/MiniMax-M3.1-Flash",
+  "backup": "minimax/MiniMax-M3",
+  "inputs": {
+    "route.png": "3b523e0fa443f9df56840c087399cfa92092c36939e3147d06a2e38312617bd0",
+    "document.json": "4daa21d912d760e16b36b03cf656c1a39fa3c00b3e880eae854eb629b646db05"
+  },
+  "steps": [
+    {
+      "mode": "ax",
+      "runId": "run-34f00908d60cb56e",
+      "videoSha256": "640f9d88a60942722a5dc04ef4b7f5a19fe42a9165c06a71a76c888726ac326f",
+      "receipt": {
+        "thread": "8acba8c2-7e6e-4040-948c-83e5524a93b0",
+        "turn": "private-ax-1798694839873071000-1",
+        "id": "private-ax-1798694839873071000",
+        "problem": "private-ax-1798694839873071000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax"
+      ],
+      "generation": 1,
+      "events": 2,
+      "status": "failed",
+      "receiptMs": 27,
+      "settledMs": 15033
+    },
+    {
+      "mode": "screenshot",
+      "runId": "run-40da02375d28ec72",
+      "videoSha256": "93385b71bc630fd5425f21d4eb9a9f55352bbe69902a4f1efe4cdb571d2ab93f",
+      "receipt": {
+        "thread": "482d9122-b249-4087-8e59-4c0a1d30691c",
+        "turn": "private-screenshot-1798694839873765000-1",
+        "id": "private-screenshot-1798694839873765000",
+        "problem": "private-screenshot-1798694839873765000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "image"
+      ],
+      "generation": 1,
+      "events": 6,
+      "status": "failed",
+      "receiptMs": 48,
+      "settledMs": 30043
+    },
+    {
+      "mode": "hybrid",
+      "runId": "run-fd99fc8cb964432e",
+      "videoSha256": "9626e9c99cacd78b857f407284e09d82ee8f1150fb302fe1c88540384b891911",
+      "receipt": {
+        "thread": "14864f45-7449-4f5a-be1e-09120fc1be06",
+        "turn": "private-hybrid-1798694839874478000-1",
+        "id": "private-hybrid-1798694839874478000",
+        "problem": "private-hybrid-1798694839874478000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 6,
+      "status": "failed",
+      "receiptMs": 29,
+      "settledMs": 15036
+    },
+    {
+      "mode": "repeat",
+      "runId": "run-3c5acae1a4ea78b1",
+      "videoSha256": "6d78314b36bbc8ddf57b50d1b9f9c74f244513a8dab6887c02aa5df8eca7db8b",
+      "receipt": {
+        "thread": "14864f45-7449-4f5a-be1e-09120fc1be06",
+        "turn": "private-hybrid-1798694839874478000-1",
+        "id": "private-hybrid-1798694839874478000",
+        "problem": "private-hybrid-1798694839874478000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 0,
+      "status": "failed",
+      "receiptMs": 35,
+      "settledMs": 40
+    }
+  ]
+}

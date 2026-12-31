@@ -31,10 +31,12 @@ pub struct Sources {
 pub trait Showcase {
     /// Every declared state as `(item, state)`, in the catalog's order.
     fn declared(&self) -> Result<Vec<(String, String)>, Failure>;
+    /// `(item, title)` of every item that declares states: a title that is a member's name stands for that member.
+    fn titles(&self) -> Result<Vec<(String, String)>, Failure>;
     /// One skin's declared states captured into `out`: their names, and their layers added up.
     fn capture(&self, shown: &Shown, skin: &str, out: &Path) -> Result<(Vec<String>, u64), Failure>;
     /// Each skin's states captured from an export in a session of its own, in the order of `skins`; kept under `keep`.
-    fn capture_skins(&self, export: &str, skins: &[String], keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure>;
+    fn capture_skins(&self, export: &str, skins: &[String], scheme: &str, keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure>;
     /// The states a capture left in `dir`.
     fn captured(&self, dir: &Path) -> Result<Vec<State>, Failure>;
     /// The screen shot a capture took of one state, when it took one.
@@ -46,6 +48,8 @@ pub trait Showcase {
     /// One hash over the sources under the repository's `roots`, and how many files that is.
     fn source_hash(&self, roots: &[String]) -> Result<(String, usize), Failure>;
     fn tokens(&self) -> Result<Tokens, Failure>;
+    /// The commit the sources are at.
+    fn revision(&self) -> Result<String, Failure>;
     /// The capture of a real screen of the app.
     fn screen(&self, file: &Path) -> Result<Value, Failure>;
     fn picture(&self, file: &Path, next: &'static str) -> Result<Image, Failure>;

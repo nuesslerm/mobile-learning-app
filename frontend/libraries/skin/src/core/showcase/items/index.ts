@@ -9,6 +9,7 @@ import {
   SpinnerItem,
   TextItem,
 } from './basics';
+import { BADGE_STATES, BUTTON_STATES, ICON_BUTTON_STATES, RowItem, SEPARATOR_STATES, SPINNER_STATES, StackItem, TEXT_STATES } from './basicStates';
 import { ColorsItem } from './colors';
 import {
   CodeBlockItem,
@@ -56,14 +57,16 @@ import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
 
 export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   ColorsItem,
-  { id: 'text', group: 'basics', title: 'Text', Component: TextItem },
-  { id: 'badge', group: 'basics', title: 'Badge', Component: BadgeItem },
-  { id: 'button', group: 'basics', title: 'Button', Component: ButtonItem },
-  { id: 'icon-button', group: 'basics', title: 'IconButton', Component: IconButtonItem },
+  { id: 'text', group: 'basics', title: 'Text', Component: TextItem, states: TEXT_STATES },
+  { id: 'badge', group: 'basics', title: 'Badge', Component: BadgeItem, states: BADGE_STATES },
+  { id: 'button', group: 'basics', title: 'Button', Component: ButtonItem, states: BUTTON_STATES },
+  { id: 'icon-button', group: 'basics', title: 'IconButton', Component: IconButtonItem, states: ICON_BUTTON_STATES },
   { id: 'icon', group: 'basics', title: 'Icon', Component: IconItem, states: ICON_STATES },
   PlacedTextItem,
-  { id: 'separator', group: 'basics', title: 'Separator', Component: SeparatorItem },
-  { id: 'spinner', group: 'basics', title: 'Spinner', Component: SpinnerItem },
+  { id: 'separator', group: 'basics', title: 'Separator', Component: SeparatorItem, states: SEPARATOR_STATES },
+  { id: 'spinner', group: 'basics', title: 'Spinner', Component: SpinnerItem, states: SPINNER_STATES },
+  RowItem,
+  StackItem,
   { id: 'text-field', group: 'inputs', title: 'TextField', Component: TextFieldItem },
   { id: 'switch', group: 'inputs', title: 'Switch', Component: SwitchItem },
   { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', Component: SegmentedControlItem },

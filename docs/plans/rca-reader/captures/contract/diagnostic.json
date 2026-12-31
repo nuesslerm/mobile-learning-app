@@ -1,0 +1,93 @@
+{
+  "target": "diagnostic",
+  "model": "minimax/MiniMax-M3.1-Flash",
+  "backup": "minimax/MiniMax-M3",
+  "inputs": {
+    "route.png": "3b523e0fa443f9df56840c087399cfa92092c36939e3147d06a2e38312617bd0",
+    "document.json": "4daa21d912d760e16b36b03cf656c1a39fa3c00b3e880eae854eb629b646db05"
+  },
+  "steps": [
+    {
+      "mode": "ax",
+      "runId": "run-56403c3aa7421d52",
+      "videoSha256": "f72dd85c140b0e40081f3f0b41ad33d21d36e1fe116b1ef82ee822c9eeb61f25",
+      "receipt": {
+        "thread": "e9823015-9dfa-4165-963f-3cc13ace71e8",
+        "turn": "local-ax-1798694217656725000-1",
+        "id": "local-ax-1798694217656725000",
+        "problem": "local-ax-1798694217656725000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax"
+      ],
+      "generation": 1,
+      "events": 2,
+      "status": "failed",
+      "receiptMs": 24,
+      "settledMs": 30021
+    },
+    {
+      "mode": "screenshot",
+      "runId": "run-f552679de3a5fdd8",
+      "videoSha256": "e8f8ff8324fb660a866413fd0b6ff726c515475032cfaea54fcce0274361ab3f",
+      "receipt": {
+        "thread": "b142b882-9f4a-4ce3-bcfa-585a3ff06476",
+        "turn": "local-screenshot-1798694217662155000-1",
+        "id": "local-screenshot-1798694217662155000",
+        "problem": "local-screenshot-1798694217662155000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "image"
+      ],
+      "generation": 1,
+      "events": 6,
+      "status": "failed",
+      "receiptMs": 11,
+      "settledMs": 15012
+    },
+    {
+      "mode": "hybrid",
+      "runId": "run-6bdef7a5891b8457",
+      "videoSha256": "49d0c6cb9b0446af08547f271afc397470e2f32cdd16cdeba4c87e5a6eb4b0aa",
+      "receipt": {
+        "thread": "20c53d51-f020-40f2-a2a3-1973dfbaa370",
+        "turn": "local-hybrid-1798694217664681000-1",
+        "id": "local-hybrid-1798694217664681000",
+        "problem": "local-hybrid-1798694217664681000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 6,
+      "status": "failed",
+      "receiptMs": 27,
+      "settledMs": 15013
+    },
+    {
+      "mode": "repeat",
+      "runId": "run-73d41f1ca364f49e",
+      "videoSha256": "33219cc7c5213fc8390b4c9370afc01aead176f72222a7e1a0cd4e0fc02faa50",
+      "receipt": {
+        "thread": "20c53d51-f020-40f2-a2a3-1973dfbaa370",
+        "turn": "local-hybrid-1798694217664681000-1",
+        "id": "local-hybrid-1798694217664681000",
+        "problem": "local-hybrid-1798694217664681000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 0,
+      "status": "failed",
+      "receiptMs": 4,
+      "settledMs": 9
+    }
+  ]
+}

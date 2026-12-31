@@ -3,7 +3,15 @@ import type { ReaderAnswer } from './answer';
 export type Evidence = {
   id: string;
   at: number;
-  kind: 'image' | 'chat' | 'speech' | 'example';
+  kind: 'image' | 'ax' | 'chat' | 'speech' | 'example';
+  desktop?: {
+    requested: 'ax' | 'screenshot' | 'hybrid';
+    sequence: number;
+    ax?: {
+      scope: 'document' | 'visible';
+      blocks: { role: string; text: string }[];
+    };
+  };
   text: string;
   uri?: string;
 };

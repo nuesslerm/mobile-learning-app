@@ -76,6 +76,15 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(specimen.querySelector('[aria-label="Add to message"]')).toBeTruthy();
   });
 
+  it('Given a state that spins without end, When it opens in isolated mode, Then its animation is over at once so every read of it is the same picture', async () => {
+    await app.render('/showcase', { search: { item: 'spinner', state: 'large' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const moving = Array.from(specimen.querySelectorAll('*')).filter((node) => getComputedStyle(node).animationName && getComputedStyle(node).animationName !== 'none');
+    expect(moving.length).toBeGreaterThan(0);
+    for (const node of moving) expect([getComputedStyle(node).animationDuration, getComputedStyle(node).animationIterationCount]).toEqual(['0s', '1']);
+  });
+
   it('Given a state no item declares, When the showcase opens with it, Then the page says so instead of showing the list', async () => {
     await app.render('/showcase', { search: { item: 'compact-icon-button', state: 'hovering' } });
 

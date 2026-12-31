@@ -308,6 +308,28 @@ fn lines_until(heard: &mpsc::Receiver<Heard>, text: &mut String, done: impl Fn(&
     }
 }
 
+fn two_windows(ex: &LocalExecutor, session: &str, path: &str) -> Result<Value, ExecError> {
+    use serde_json::json;
+    let image = json!({"type":"file","mime":"image/png","url":format!("data:image/png;base64,{}", "AQID".repeat(200_000))});
+    let line = json!({"id":2,"method":"POST","path":path,"body":{"parts":[{"type":"text","text":"go"},image,image]}});
+    let args = json!({"session":session,"line":line.to_string()});
+    rca_exec::domain::execute(ex, "submit", exec_proc::SESSION_SEND, &args, &mut |_, _| {}, &mut |_| {})
+}
+
+#[test]
+fn given_a_stdin_session_when_sent_large_window_images_then_the_input_limit_still_applies() {
+    let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
+    codex(&bin, "while IFS= read -r line; do printf 'ok\\n'; done");
+    let ex = executor(&root, &home, &bin);
+    let heard = start(&ex, "a1", "s-1");
+    assert!(matches!(next(&heard), Heard::Started));
+    let refused = two_windows(&ex, "s-1", "/session/one/prompt_async").unwrap_err();
+    assert_eq!(refused.code, Code::InvalidArgs);
+    assert_eq!(send(&ex, "s-1", "still").unwrap(), 6);
+    assert!(matches!(next(&heard), Heard::Out(text) if text == "ok\n"));
+    assert!(ex.cancel("a1"));
+}
+
 fn request(ex: &LocalExecutor, id: u64, method: &str, path: &str, body: Value) {
     send(ex, "o-1", &serde_json::json!({"id": id, "method": method, "path": path, "body": body}).to_string()).unwrap();
 }
@@ -331,7 +353,7 @@ fn given_an_opencode_session_when_requests_are_sent_then_the_executor_makes_them
     let lines = lines_until(&heard, &mut text, |l| answer(l, 1).is_some());
     let created: Value = serde_json::from_str(answer(&lines, 1).unwrap()["body"].as_str().unwrap()).unwrap();
     let session = created["id"].as_str().unwrap().to_string();
-    request(&ex, 2, "POST", &format!("/session/{session}/prompt_async?directory={}", root.display()), serde_json::json!({"parts": [{"type": "text", "text": "go"}]}));
+    two_windows(&ex, "o-1", &format!("/session/{session}/prompt_async?directory={}", root.display())).unwrap();
     let lines = lines_until(&heard, &mut text, |lines| {
         answer(lines, 2).is_some() && lines.iter().any(|line| line["event"]["payload"]["type"] == "session.idle")
     });

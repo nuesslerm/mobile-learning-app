@@ -1,6 +1,7 @@
 Usage: wf design <command>
 
-The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and
+`unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
 
 Commands:
   capture --export <dir> --skin <id> --out <dir>
@@ -8,9 +9,12 @@ Commands:
   script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets, their
                          paints bound to Light and Dark colours when both appearances were captured
+  structure --layers <dir> --out <file> [--check]
+                         writes the script that lays the library file out as pages of strict grids, a named section
+                         a component, and reads it back
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
-  coverage               which members of the skin contract no showcase item shows
+  coverage               which members of the skin contract are not shown in the showcase or not drawn in Figma
   undeclared --export <dir> --skin <id>
                          which states the fuzzer brings a showcase item into that its catalog entry does not declare
   sheet --layers <dir> --skin <id> --out <file>
@@ -25,3 +29,9 @@ Commands:
   tokens --out <file> [--page <name>]
                          writes the script that makes the app's spacing, radii and font sizes Figma variables and
                          binds a page's equal values to them
+  pack <script>... --out <dir>
+                         packs written scripts into one file to upload and a short script a script that runs it
+                         from the canvas, so an agent uploads a file where it would write every script out
+  publish                publishes the library file from a container's browser, the commit and the changed names in
+                         the description
+  unpublished            what the library file holds that its published library does not

@@ -190,6 +190,7 @@ fn input(id: &str, parent: Option<&str>, mode: Mode) -> Capture {
             text: "Add one".into(),
             at: 1,
             image: None,
+            desktop: None,
         }],
     }
 }
@@ -1034,4 +1035,78 @@ async fn given_corrected_screenshots_when_reopening_chat_then_each_source_is_nam
     assert_eq!(messages[2].text, "Add one");
     assert_eq!(turns[0][0], messages[0].text);
     assert_eq!(turns[1][0], messages[2].text);
+}
+
+fn desktop(id: &str, requested: &str, image: bool, ax: bool) -> serde_json::Value {
+    use serde_json::json;
+    let mut source = json!({
+        "id": id, "kind": if image { "image" } else { "ax" }, "text": "Map", "at": 123,
+        "desktop": {"sequence": 3, "requested": requested}
+    });
+    if image {
+        source["image"] = json!("data:image/png;base64,AQID");
+    }
+    if ax {
+        source["desktop"]["ax"] = json!({"scope":"document","blocks":[
+            {"role":"AXHeading","text":"Shortest route"},
+            {"role":"AXStaticText","text":"  B is closed.\n  B is closed."}
+        ]});
+    }
+    json!({"id":id, "mode":"new", "sources":[source]})
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_desktop_evidence_when_delivered_twice_then_one_receipt_preserves_each_original() {
+    use serde_json::json;
+    for (mode, image, ax) in [
+        ("ax", false, true),
+        ("screenshot", true, false),
+        ("hybrid", true, true),
+        ("hybrid", true, false),
+        ("hybrid", false, true),
+    ] {
+        let provider = Arc::new(Script::default());
+        let (owner, _) = chat_engine(&provider);
+        let wire = desktop("press", mode, image, ax);
+        let request: Capture = serde_json::from_value(wire.clone()).unwrap();
+        let receipt = owner.submit(request.clone()).await.unwrap();
+        settle(&owner).await;
+        let before = owner.snapshot();
+        let calls = provider.calls.lock().unwrap().len();
+        assert_eq!(owner.submit(request).await.unwrap(), receipt);
+        settle(&owner).await;
+        assert_eq!(provider.calls.lock().unwrap().len(), calls);
+        assert_eq!(owner.snapshot(), before);
+        let root = &before["answers"][0];
+        assert_eq!(root["id"], receipt["id"]);
+        assert_eq!(root["sources"].as_array().unwrap().len(), 1);
+        assert_eq!(root["sources"][0]["desktop"], wire["sources"][0]["desktop"]);
+        let params = json!({"id":"press","source":"press"});
+        if image {
+            assert_eq!(
+                owner.act("problem.source", &params).unwrap(),
+                wire["sources"][0]["image"]
+            );
+        }
+        let tasks = provider.tasks.lock().unwrap();
+        let first = &tasks[0];
+        assert_eq!(first.sources[0].image.is_some(), image);
+        assert_eq!(first.prompt.contains("  B is closed.\n  B is closed."), ax);
+    }
+}
+
+#[test]
+fn given_desktop_inputs_when_inconsistent_or_empty_then_the_press_is_rejected() {
+    let bad = |value| {
+        serde_json::from_value::<Capture>(value).map_or(true, |input| input.validate().is_err())
+    };
+    assert!(bad(desktop("one", "ax", true, true)));
+    assert!(bad(desktop("two", "screenshot", true, true)));
+    assert!(bad(desktop("three", "hybrid", false, false)));
+    let mut empty = desktop("four", "ax", false, true);
+    empty["sources"][0]["desktop"]["ax"]["blocks"] = serde_json::json!([]);
+    assert!(bad(empty));
+    let mut split = desktop("five", "hybrid", true, true);
+    split["sources"][0]["id"] = serde_json::json!("unrelated");
+    assert!(bad(split));
 }

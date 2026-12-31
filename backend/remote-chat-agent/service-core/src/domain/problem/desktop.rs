@@ -1,0 +1,86 @@
+use serde::{Deserialize, Serialize};
+use std::fmt::Write;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Desktop {
+    pub sequence: u64,
+    pub requested: Input,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ax: Option<Document>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Input {
+    Ax,
+    Screenshot,
+    Hybrid,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Document {
+    scope: Scope,
+    blocks: Vec<Block>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Scope {
+    Document,
+    Visible,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Block {
+    role: String,
+    text: String,
+}
+
+impl Desktop {
+    pub fn valid(&self, image: bool) -> bool {
+        if self.sequence == 0 || self.sequence > 9_007_199_254_740_991 {
+            return false;
+        }
+        let ax = self.ax.is_some();
+        let delivered = match self.requested {
+            Input::Ax => ax && !image,
+            Input::Screenshot => !ax && image,
+            Input::Hybrid => ax || image,
+        };
+        delivered && self.ax.as_ref().is_none_or(Document::valid)
+    }
+}
+
+impl Document {
+    fn valid(&self) -> bool {
+        self.blocks.len() <= 2048
+            && self.blocks.iter().any(|b| !b.text.trim().is_empty())
+            && self.blocks.iter().all(|b| {
+                !b.role.is_empty()
+                    && b.role.len() <= 64
+                    && b.role
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+            })
+            && self
+                .blocks
+                .iter()
+                .map(|b| b.text.len() + b.role.len())
+                .sum::<usize>()
+                <= 128 * 1024
+    }
+
+    pub fn append_to(&self, prompt: &mut String) {
+        let scope = match self.scope {
+            Scope::Visible => "visible content only",
+            Scope::Document => "document including offscreen content",
+        };
+        let _ = write!(prompt, "\nAccessibility text ({scope}):");
+        for block in &self.blocks {
+            let _ = write!(prompt, "\n[{}] {}", block.role, block.text);
+        }
+    }
+}

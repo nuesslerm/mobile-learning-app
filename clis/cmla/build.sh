@@ -9,8 +9,8 @@ ARCH="$(uname -m)"
 SIGN_ID="${CMLA_SIGN_ID:-}"
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-xcrun --sdk macosx swiftc -swift-version 5 -O -target "${ARCH}-apple-macosx14.0" \
-  -framework AppKit -framework Carbon -framework ScreenCaptureKit -framework Vision \
+xcrun --sdk macosx swiftc ${CMLA_DEBUG:+-DDEBUG} -swift-version 5 -O -target "${ARCH}-apple-macosx14.0" \
+  -framework AppKit -framework Carbon -framework ScreenCaptureKit \
   -framework ApplicationServices -framework Security -framework ServiceManagement \
   "$ROOT"/Sources/CMLA/*.swift -o "$APP/Contents/MacOS/CMLA"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
