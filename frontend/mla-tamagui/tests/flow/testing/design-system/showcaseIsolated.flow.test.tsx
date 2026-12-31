@@ -376,4 +376,43 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     await screen.findByTestId('ShowcaseSpecimen');
     expect(screen.getByTestId('ShowcaseGlassFill').querySelector('svg')).toBeTruthy();
   });
+
+  it.each([
+    { item: 'bottom-sheet', state: 'open', shows: ['Discard changes?', 'Replace the phone draft with the latest desktop file?', 'Discard', 'Keep editing'], hides: [] },
+    { item: 'page-sheet', state: 'open', shows: ['Symbol bar', 'Choose the symbols the keyboard bar offers while you write code.'], hides: [] },
+    { item: 'content-dialog', state: 'default', shows: ['Solved this week', 'Two Sum', 'Merge Intervals', 'Close'], hides: ['3 problems', 'Copy', 'Share'] },
+    { item: 'content-dialog', state: 'with-subtitle-and-actions', shows: ['Solved this week', '3 problems', 'Copy', 'Share', 'Close'], hides: [] },
+    { item: 'content-dialog', state: 'scrolling', shows: ['8 problems', 'Two Sum', 'Valid Sudoku', 'Close'], hides: ['Copy'] },
+    { item: 'option-sheet', state: 'one-selected', shows: ['Chat font', 'System', 'The font of this phone', 'Serif', 'For long answers', 'Monospace'], hides: [] },
+  ])('Given $item draws over the page, When its state $state opens in isolated mode, Then it is up with its words and no others of the item', async ({ item, state, shows, hides }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    await waitFor(() => {
+      for (const text of shows) expect(document.body.textContent).toContain(text);
+    });
+    for (const text of hides) expect(document.body.textContent).not.toContain(text);
+    expect(screen.queryByTestId('ShowcaseScroll')).toBeNull();
+  });
+
+  it.each([
+    { state: 'one-selected', standsOut: true },
+    { state: 'none-selected', standsOut: false },
+  ])('Given an option sheet of fonts, When its state $state opens in isolated mode, Then the chosen font stands out from another only where one is chosen', async ({ state, standsOut }) => {
+    await app.render('/showcase', { search: { item: 'option-sheet', state } });
+
+    await waitFor(() => expect(document.body.textContent).toContain('Serif'));
+    const [system, serif] = ['System', 'Serif'].map((label) => {
+      const text = Array.from(document.body.querySelectorAll('*')).find((node) => node.children.length === 0 && node.textContent === label) as Element;
+      return look(text.closest('[role="button"], [role="radio"], [role="menuitem"], button') ?? (text.parentElement as Element));
+    });
+    expect(JSON.stringify(system) !== JSON.stringify(serif)).toBe(standsOut);
+  });
+
+  it('Given a dialog whose content is taller than it may grow, When its scrolling state opens in isolated mode, Then the content sits in a part that scrolls and is no taller than asked', async () => {
+    await app.render('/showcase', { search: { item: 'content-dialog', state: 'scrolling' } });
+
+    const scroll = await screen.findByTestId('ShowcaseOverlay-Scroll');
+    expect(scroll.textContent).toContain('Valid Sudoku');
+    expect(getComputedStyle(scroll).maxHeight).toBe('120px');
+  });
 });

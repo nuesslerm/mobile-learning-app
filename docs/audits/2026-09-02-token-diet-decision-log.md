@@ -6839,3 +6839,11 @@ One local invocation each of `wf test publish --no-record` on the same iPhone fl
 ## December 31 · RCA model and wait inspection
 
 One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 373,306 bytes including the catalog. The previous replay sample took 548.9 ms. These single observations do not establish a speed change. Keep the labels and load private request bodies only on explicit inspection. The local browser verified the request in 1.7 s and the redacted replay in 6.0 s.
+
+### 2026-12-31 — four sheets and dialogs, drawn open (#141, C7)
+
+- `BottomSheet`, `PageSheet`, `ContentDialog` and `OptionSheet` got showcase items: 7 states a skin, all open, each with the whole screen as its specimen.
+- `OptionSheet` takes an optional `testID` now, as its siblings do: the capture waits for the open sheet by that id. No caller changes.
+- Measured on the Mac: 1,576 captures (197 states, 4 skins, 2 appearances) take 25 min beside other sessions' builds (C6: 14.5 min for 1,520). All 1,576 pass at 0.2% or under, the worst 0.06% (`separator.default`, App skin); the 7 new states read 0.00% in every skin and appearance.
+- The record was written from a fresh capture equal to the drawn one in all 1,576 fingerprints, and `wf design coverage` counts 68 of 116 members drawn, every shown one.
+- Decision: keep all of it.

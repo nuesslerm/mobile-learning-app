@@ -54,6 +54,7 @@ import {
 } from './pilotStates';
 import { AlertDialogItem, PromptDialogItem } from './overlays';
 import { ALERT_DIALOG_STATES, CompactTabsItem, PROMPT_DIALOG_STATES, SHEET_STATES, SheetHeaderItem, SheetPagerItem, SheetScrollItem } from './overlayStates';
+import { BottomSheetItem, ContentDialogItem, OptionSheetItem, PageSheetItem } from './sheetStates';
 import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
 import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, SPARKLINE_STATES } from './chartStates';
@@ -98,6 +99,10 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   SheetHeaderItem,
   SheetScrollItem,
   SheetPagerItem,
+  BottomSheetItem,
+  PageSheetItem,
+  ContentDialogItem,
+  OptionSheetItem,
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker', Component: GlassPickerItem },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation', frame: 'screen', Component: CompactNavigationItem },
   CompactTabsItem,
