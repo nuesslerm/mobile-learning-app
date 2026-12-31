@@ -11,6 +11,7 @@
     "clis/harness-browser/plugins/device-frame-ui",
     "libraries/logging/ts",
     "libraries/logging/ts-tracing",
+    "libraries/use-case/ts",
     "libraries/waits/ts",
     "tooling/mimic-drivers"
   ]

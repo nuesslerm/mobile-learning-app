@@ -6934,3 +6934,11 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 ## 2026-12-31 · Reader follow-up review (#143)
 
 Scrolling the first answer can pin it. In the first hosted Workers pair the second screenshot still showed the old code beside View update. The harness now opens that action when present and waits for it to disappear before reviewing the revision. The headless Chrome hybrid and Firefox screenshot pairs passed in 106.0 and 96.1 seconds. The waits took 21 and 12 ms respectively. The saved revisions matched all 1,967 and 2,748 characters in chat. Keep the interaction and score content separately. Both answers still missed proposal details.
+
+### 2026-12-31: use cases in TypeScript (#121, U1 and U2)
+
+- `@lib/use-case` has the same three parts as the Rust crate. The tracer keeps the active span only until the first `await`, and Hermes has no `AsyncLocalStorage`, so `bindUseCases` hands a handler its ports with the span attached. Two runs at once keep their calls apart.
+- A handler is a function `(message, ports)`, not the `createXHandler(ports)` the architecture document had: the ports differ per run, since each carries that run's span.
+- A hook gets the bound use cases and no longer the ports. That is what makes "every port call belongs to a use case" checkable without following values through a file.
+- Two lint rules, the same names as the Rust ones, on per converted feature. Benchmark (Mac, `mla-tamagui:lint`, 3 fresh runs, no model): 6.2 s with them (5.7 to 6.7), 6.0 s without (5.9 to 6.1), inside the noise.
+- First user: `perf-recorder`. Its one use case, `RecordSample`, runs once a second only while a performance stream is open, and the stream leaves it out.

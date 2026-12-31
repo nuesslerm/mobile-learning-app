@@ -62,26 +62,29 @@ export function createTracer(deps: TracerDeps): Tracer {
     };
   };
 
+  const within: Tracer['within'] = (span, fn) => {
+    stack.push(span);
+    try {
+      return fn();
+    } finally {
+      stack.splice(stack.lastIndexOf(span), 1);
+    }
+  };
+
   return {
     startSpan,
     active: () => stack[stack.length - 1],
+    within,
     trace(name, options, fn) {
       const span = startSpan(name, options);
-      stack.push(span);
-      const leave = () => {
-        const at = stack.lastIndexOf(span);
-        if (at >= 0) stack.splice(at, 1);
-      };
       let result: ReturnType<typeof fn>;
       try {
-        result = fn(span);
+        result = within(span, () => fn(span));
       } catch (error) {
-        leave();
         span.end({ error: true });
         throw error;
       }
       if (isPromiseLike(result)) {
-        leave();
         return Promise.resolve(result).then(
           (value) => {
             span.end();
@@ -93,7 +96,6 @@ export function createTracer(deps: TracerDeps): Tracer {
           }
         ) as ReturnType<typeof fn>;
       }
-      leave();
       span.end();
       return result;
     },

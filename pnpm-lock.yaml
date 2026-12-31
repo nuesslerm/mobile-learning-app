@@ -1324,6 +1324,9 @@ importers:
       '@lib/tracing':
         specifier: workspace:*
         version: link:../../libraries/logging/ts-tracing
+      '@lib/use-case':
+        specifier: workspace:*
+        version: link:../../libraries/use-case/ts
       '@lib/webview-rpc':
         specifier: workspace:*
         version: link:../libraries/webview-rpc
@@ -1622,6 +1625,9 @@ importers:
       '@lib/tracing':
         specifier: workspace:*
         version: link:../../../../libraries/logging/ts-tracing
+      '@lib/use-case':
+        specifier: workspace:*
+        version: link:../../../../libraries/use-case/ts
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))
@@ -1974,6 +1980,34 @@ importers:
       prettier-plugin-tailwindcss:
         specifier: 'catalog:'
         version: 0.5.14(prettier@3.8.3)
+      typescript:
+        specifier: 'catalog:'
+        version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.6(@types/debug@4.1.13)(@types/node@22.19.19)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.32.0)(terser@5.48.0)(tsx@4.22.4)(yaml@2.9.0)
+    devDependencies:
+      '@lib/lint-rules':
+        specifier: workspace:*
+        version: link:../../../frontend/libraries/lint-rules
+      '@types/node':
+        specifier: ^22.13.1
+        version: 22.19.19
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+      dependency-cruiser:
+        specifier: ^17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.87.0(oxlint-tsgolint@7.0.2003)
+
+  libraries/use-case/ts:
+    dependencies:
+      '@lib/tracing':
+        specifier: workspace:*
+        version: link:../../logging/ts-tracing
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'

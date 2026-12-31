@@ -33,6 +33,7 @@ packages:
   - libraries/hook-runtime
   - libraries/logging/ts
   - libraries/logging/ts-tracing
+  - libraries/use-case/ts
   - frontend/libraries/remote-chat-agent-contracts
   - frontend/libraries/tamagui-design-system
   - frontend/libraries/webview-rpc

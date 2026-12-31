@@ -86,7 +86,7 @@ The application owns both kinds of port. The **driving (primary) port** is a mes
 
 What this buys: a unit test runs `PlanShardsHandler` over `MemoryCostStore` in milliseconds; a switch from Nx to another task runner changes only `NxTaskGraph`; an HTTP route that serves the same plan adds one controller and one presenter in `api/` and nothing else.
 
-The same shape in the app, when a user taps Run in the leetcode feature: the screen (`api/run/`) turns the tap into a `RunSolution` command; the `useRunSolution()` hook calls the handler built by `createRunSolutionHandler(ports)` (`application/run/`); the handler asks the `CodeRunner` port; the Pyodide adapter (`infrastructure/pyodide/`) runs the code; the answer comes back as a read model that `RunResult` (`api/console/`) shows. (`RunResult` and the port, as `CodeRunnerPort`, exist today; the other names show the target.)
+The same shape in the app, when a user taps Run in the leetcode feature: the screen (`api/run/`) turns the tap into a `RunSolution` command; the `useRunSolution()` hook runs `runSolutionHandler` (`application/run/`) through the use cases `di/` bound to the ports; the handler asks the `CodeRunner` port; the Pyodide adapter (`infrastructure/pyodide/`) runs the code; the answer comes back as a read model that `RunResult` (`api/console/`) shows. (`RunResult` and the port, as `CodeRunnerPort`, exist today; the other names show the target.)
 
 ## 3. Allowed dependencies
 
@@ -139,14 +139,15 @@ Python is the fuzzer under `clis/fuzzer` today (`wf fuzzer check-code` checks it
 | command | a request to change state; it names its answer | struct, `impl Message { type Output }` and `impl Command` | `Command<Output> & { kind: 'RecordCosts' }` | frozen dataclass | imperative verb + noun: `RecordCosts` |
 | query | a question that changes nothing; it names its answer | struct, `impl Message` and `impl Query` (its output is a read model) | `Query<ShardPlan> & { kind: 'PlanShards' }` | frozen dataclass | asking verb + noun: `PlanShards`, `CountShards` |
 | read model | what a query answers: a flat view, not a domain object | `impl ReadModel` | `ReadModel`: a `readonly` type of primitives | frozen dataclass | a noun of the answer: `ShardPlan` |
-| handler (use case) | the one use case of one message; the primary port; it can return only the message's answer | `impl Handler<M> for PlanShardsHandler` from the `use-case` crate; it owns its ports (an `Arc<dyn Port>` or a generic parameter, never a borrowed field) and is run only through the `UseCase` that `di/` binds it into, which traces it | `Handler<M>` built by `createPlanShardsHandler(ports)`; in the app a hook `usePlanShards()` calls it | a class with the ports in `__init__` and `__call__(message) -> Output` | message + `Handler`: `PlanShardsHandler`; hook `use` + message |
+| handler (use case) | the one use case of one message; the primary port; it can return only the message's answer | `impl Handler<M> for PlanShardsHandler` from the `use-case` crate; it owns its ports (an `Arc<dyn Port>` or a generic parameter, never a borrowed field) and is run only through the `UseCase` that `di/` binds it into, which traces it | `planShardsHandler: Handler<PlanShards, Ports>` from `@lib/use-case`, a function of the message and its ports; `di/` binds it with `bindUseCases`, and in the app a hook `usePlanShards()` runs it | a class with the ports in `__init__` and `__call__(message) -> Output` | message + `Handler`: `PlanShardsHandler`; hook `use` + message |
 | event handler (policy) | reacts to a domain event; the other way a use case starts | `impl EventHandler<E>` | `EventHandler<E>` | a callable class | event + `Policy`: `ShardsPlannedPolicy` |
 | store (TypeScript app only) | client state one or more screens share | none | a zustand store; when it persists, through a storage port that `di/` passes in | none | `use` + noun + `Store`: `useEditorSettingsStore` |
 | repository (driven port) | loads and saves one aggregate, in domain words | `trait JobRepository: Repository<Job>` | `type JobRepository = Repository<Job>` | `Protocol` | aggregate + `Repository` |
 | gateway (driven port) | a request to a system we do not own | a trait in `application/ports/` (`Gateway { Request, Response }` when it is one call) | `Gateway<Request, Response>` or a named port type | `Protocol` | what it provides, no technology: `TaskGraph`, `LeetCodeGateway` |
 | publisher, clock, id generator (driven ports) | hand events on; give the time and new ids so the core never reads them | `EventPublisher<E>`, `Clock`, `IdGenerator<I>` | `EventPublisher<E>`, `Clock`, `IdGenerator<I>` | `Protocol` | `Clock`, `IdGenerator`, noun + `Publisher` |
 | other driven port | anything else the use cases need from outside | a trait in `application/ports/` | a type in `application/ports/` | `Protocol` in `application/ports/` | what it provides, no `Port` suffix: `CostStore`, `CodeRunner` (today `CodeRunnerPort`) |
-| ports object and its context (TypeScript app only) | every port of one feature, built once by `di/`, read by hooks | none (Rust handlers take ports as generic parameters) | `type LeetCodePorts`, its React context and `useLeetCodePorts()`, which throws outside the provider | none | feature + `Ports`; `use` + feature + `Ports` |
+| ports object (TypeScript app only) | every port of one feature, built once by `di/` and handed to `bindUseCases`; a hook never sees it | none | `type LeetCodePorts` | none | feature + `Ports` |
+| use cases and their context (TypeScript app only) | what `bindUseCases` returned, read by hooks | none (a route holds its `UseCase`) | `type LeetCodeUseCases = UseCases<typeof handlers>`, its React context and `useLeetCode()`, which throws outside the provider | none | feature + `UseCases` |
 
 A trait or type in `application/ports/` is a driven port by where it is; it needs no marker.
 
@@ -280,7 +281,7 @@ export type OutputOf<M> = M extends Message<infer Output> ? Output : never;
 export type Command<Output = void> = Message<Output> & { readonly [intent]?: 'command' };
 export type ReadModel = { readonly [field: string]: Primitive | readonly Primitive[] };
 export type Query<Output extends ReadModel> = Message<Output> & { readonly [intent]?: 'query' };
-export type Handler<M extends Message<unknown>> = (message: M) => Promise<Result<OutputOf<M>, AppError>>;
+export type Handler<M extends Message, Ports> = (message: M, ports: Ports) => AnswerOf<M>;   // in `@lib/use-case`; the answer names its promise, an error is thrown
 export type EventHandler<E extends DomainEvent<string>> = (event: E) => Promise<Result<void, AppError>>;
 export type Repository<A extends AggregateRoot<Identifier<string>>> = { find(id: A['id']): Promise<Result<A | undefined, PortError>>; save(aggregate: A): Promise<Result<void, PortError>> };
 export type Gateway<Request, Response> = { send(request: Request): Promise<Result<Response, PortError>> };
@@ -338,7 +339,7 @@ Each type is defined by what the package **is**; the third column decides member
 | Zod schema of a domain value or a database record | `domain/` (in a `db-ts`, generated) | value object parser | the schema of a crawl run |
 | Zod schema of a wire payload (an HTTP or WebSocket body) | `infrastructure/<capability>/`, beside its adapter | mapper | the schema of a thread event on the wire |
 | command, query, read model | `application/<capability>/` | message, read model | `PlanShards`, `ShardPlan` |
-| use case | `application/<capability>/` | handler | `PlanShardsHandler`, `createRunSolutionHandler` |
+| use case | `application/<capability>/` | handler | `PlanShardsHandler`, `runSolutionHandler` |
 | React hook that runs a use case or reads ports | `application/<capability>/` | handler (the app's form of it) | `useRunSolution` |
 | zustand store | `application/<capability>/`; persisted through a storage port from `di/` | store | `useEditorSettingsStore` |
 | port, the feature's ports object, its React context and `use<Feature>Ports()` | `application/ports/` | driven port | `CodeRunner`, `LeetCodePorts`, `useLeetCodePorts` |
@@ -429,7 +430,7 @@ dbs/<name>/
 ```text
 frontend/mla-tamagui/features/<name>/
 ├─ domain/<capability>/            value objects, entities, Zod schemas of domain values, specifications, pure functions, bundled catalogues; featureFlags.ts
-├─ application/<capability>/       messages, handlers (createXHandler), hooks (useX), stores (useXStore)
+├─ application/<capability>/       messages, handlers (xHandler), hooks (useX), stores (useXStore)
 ├─ application/ports/              the port types, <Feature>Ports, its context and use<Feature>Ports()
 ├─ api/<capability>/               screens, components, presenters, and the route modules the app re-exports (<Name>Route.tsx, one per URL)
 ├─ infrastructure/<capability>/    adapters createXY(config), mappers, wire Zod schemas, native view hosts

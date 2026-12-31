@@ -60,6 +60,7 @@
     "@lib/code-editor-api": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/tracing": "workspace:*",
+    "@lib/use-case": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/orca-skin": "workspace:*",
     "@lib/rn-skin": "workspace:*",

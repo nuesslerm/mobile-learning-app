@@ -22,6 +22,10 @@ export interface Clock {
   now(): number;
 }
 
-export interface Scheduler {
-  every(ms: number, run: () => void): () => void;
-}
+export type RecorderPorts = {
+  metrics: MetricSource;
+  renders: RenderTally;
+  events: EventTally;
+  sink: SampleSink;
+  clock: Clock;
+};
