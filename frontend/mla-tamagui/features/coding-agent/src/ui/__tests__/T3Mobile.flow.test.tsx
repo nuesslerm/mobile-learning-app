@@ -107,6 +107,29 @@ function backend(openTab: (id: string) => Promise<void> = async () => {}) {
 }
 
 describe('Orca chat with the T3 transport', () => {
+  it('Given a Reader capture, when chat opens, then the answer is visible and the original source expands on demand', async () => {
+    const port = backend();
+    const open = port.open;
+    const source = 'Capture 1 · Image and accessibility text\nAccessibility text (document including offscreen content):\n[AXHeading] Grid exercise';
+    port.open = async (...args) => {
+      const session = await open(...args);
+      args[2]({ thread, messages: [
+        { id: 'one', runId: 'rca-run:example', role: 'user', text: source },
+        { id: 'two', role: 'assistant', text: 'Start from all affected cells.' },
+        { id: 'three', role: 'user', text: 'Do adjacent cells count?' },
+      ] });
+      return session;
+    };
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+    await screen.findByText('Start from all affected cells.');
+    expect(screen.getByText('Do adjacent cells count?')).toBeDefined();
+    expect(screen.queryByText(/Grid exercise/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show capture text' }));
+    expect(await screen.findByText(/Grid exercise/)).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide capture text' }));
+    expect(screen.queryByText(/Grid exercise/)).toBeNull();
+  });
+
   it('Given two held turns, when moving the second earlier and resuming, then the thread shows the new queue order before it starts', async () => {
     const port = backend();
     const open = port.open;
