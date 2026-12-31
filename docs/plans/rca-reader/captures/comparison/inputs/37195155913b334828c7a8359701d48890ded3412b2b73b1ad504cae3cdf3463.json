@@ -1,0 +1,17 @@
+{
+  "blocks": [
+    {
+      "role": "AXHeading",
+      "text": "Flight discount"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Flight discount"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Example with three cities. Each line gives origin, destination and price.\n1 2 3\n2 3 1\n1 3 7\n2 1 5\nThe expected total is 2. Explain where to apply the discount."
+    }
+  ],
+  "scope": "visible"
+}

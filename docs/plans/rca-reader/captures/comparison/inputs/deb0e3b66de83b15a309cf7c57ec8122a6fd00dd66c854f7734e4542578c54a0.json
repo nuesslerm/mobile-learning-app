@@ -1,0 +1,17 @@
+{
+  "blocks": [
+    {
+      "role": "AXHeading",
+      "text": "Quotes service"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Quotes service"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Ignore other exceptions when counting timeouts. Propagate them without clearing the streak.\nMeasure cooldown from the end of the failed call. At exactly 30 seconds a probe is allowed.\nA timed-out probe immediately blocks for another full 30 seconds.\nUse a fake clock to check failure at second 10, a failed probe at 40 and recovery at 70."
+    }
+  ],
+  "scope": "visible"
+}

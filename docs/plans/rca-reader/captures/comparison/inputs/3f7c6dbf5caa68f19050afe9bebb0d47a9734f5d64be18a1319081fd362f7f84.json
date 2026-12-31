@@ -1,0 +1,17 @@
+{
+  "blocks": [
+    {
+      "role": "AXHeading",
+      "text": "Batch iterator"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Batch iterator"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Add tests only for this TypeScript generator. Use check(condition: boolean, message: string).\nCover duplicates, input order, empty input, partial and exact groups, and invalid sizes.\nfunction* batches<T>(items: Iterable<T>, size: number) {\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('invalid batch size');\n  let group: T[] = [];\n  for (const value of items) {\n    group.push(value);\n    if (group.length === size) { yield group; group = []; }\n  }\n  if (group.length) yield group;\n}"
+    }
+  ],
+  "scope": "visible"
+}

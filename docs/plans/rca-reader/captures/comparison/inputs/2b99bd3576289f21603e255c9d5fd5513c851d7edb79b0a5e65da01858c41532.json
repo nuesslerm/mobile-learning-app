@@ -1,0 +1,9 @@
+{
+  "blocks": [
+    {
+      "role": "AXTextArea",
+      "text": "// Quotes service / resilience task\n// Implement Breaker.call in TypeScript. No dependencies.\n// Calls are synchronous. There must be no internal retries.\n//\n// After three consecutive provider timeouts block calls for\n// 30 seconds. Throw Unavailable without touching the service.\n// A successful call clears the timeout streak.\n// Let the next eligible call probe the service.\n// Explain the transitions and include deterministic tests.\n\n"
+    }
+  ],
+  "scope": "visible"
+}

@@ -1,0 +1,17 @@
+{
+  "blocks": [
+    {
+      "role": "AXHeading",
+      "text": "Cache incident"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Cache incident"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Deadline 10, now 10: expected undefined, got 0. Map size should drop to zero but stays one.\nFixing only the comparison still fails the size check. Evict only the expired key.\nInclude tests for zero TTL, overwriting an entry and repeated misses."
+    }
+  ],
+  "scope": "visible"
+}

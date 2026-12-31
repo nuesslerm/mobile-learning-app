@@ -1,0 +1,1437 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "We use optional cookies to improve your experience on our websites, such as through social media connections, and to display personalized advertising based on your online activity. If you reject optional cookies, only cookies necessary to provide you the services will be used. You may change your selection by clicking “Manage Cookies” at the bottom of the page. "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy Statement"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Third-Party Cookies"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Skip to main content"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Docs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Handbook"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Tools"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TS Playground - An online editor for exploring TypeScript and JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript 7 and multi-file projects are now available."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Try the new Playground!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "⇥"
+    },
+    {
+      "role": "AXTextArea",
+      "text": "// Review request / test coverage\n// Add TypeScript tests for batches without changing the function.\n// Use only the small assertion helper below. No library imports.\n// The only existing test covers two exact pairs.\n// Cover order, duplicates, empty input, a final short group,\n// exact multiples and invalid sizes. Explain failure timing.\n\nfunction* batches<T>(items: Iterable<T>, size: number) {\n  if (!Number.isInteger(size) || size < 1) {\n    throw new RangeError(\"invalid batch size\");\n"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "33"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " rows"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Row"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"use strict\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Review request / test coverage"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Add TypeScript tests for batches without changi"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ng the function."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Use only the small assertion helper below. No l"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ibrary imports."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// The only existing test covers two exact pairs."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Cover order, duplicates, empty input, a final s"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "hort group,"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// exact multiples and invalid sizes. Explain fail"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ure timing."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "*"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " batches"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "items"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " size"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Number"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "isInteger"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "size"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "||"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " size "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "<"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "new"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "RangeError"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"invalid batch size\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "let"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " group "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[];"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "for"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " value "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "of"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " items"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        group"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "push"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "value"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "group"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "length "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "==="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " size"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "            "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "yield"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " group"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "            group "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[];"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "group"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "length"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "yield"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " group"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " check"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "condition"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " message"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "if"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "condition"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "new"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "message"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " actual "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Array"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "from"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "batches"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "3"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "4"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "],"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "));"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "check"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "actual"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "length "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "==="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"two full groups\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " rows "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"q7\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " quantity"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "0"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"q7\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " quantity"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "0"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"z1\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " quantity"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "1"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"m3\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " quantity"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"r9\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " quantity"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "9"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "];"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Each group is sent to a different worker. Keep "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "the two"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// identical rows. Group membership must follow in"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "put order."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// The review should include an explanation of how"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " you know"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// that no record was dropped or processed twice. "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "The code"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// should run when pasted below the existing test."
+    },
+    {
+      "role": "AXStaticText",
+      "text": " No setup."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Latest mutation report"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//   SURVIVED: consumes all items before the first"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " yield"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//   SURVIVED: returns the same array object for m"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ultiple groups"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//   SURVIVED: throws only for zero but accepts fr"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "actional sizes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// The input can be infinite. Test the first yield"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " with a finite"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// guarded iterator that fails immediately if it i"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "s read too far."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Check how many items were consumed before and a"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "fter next()."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Detect aliasing by retaining two yielded groups"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " and mutating"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// the second. The first must keep its original co"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ntents."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Run the tests without timers or sleeps. Show wh"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ich assertion"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// rejects each mutant. A generator body only runs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " on iteration."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Customize"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Site Colours"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Code Font"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Popular Documentation Pages"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Everyday Types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "All of the common types in TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Creating Types from Types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Techniques to make more elegant types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "More on Functions"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide types to functions in JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "More on Objects"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide a type shape to JavaScript objects"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Narrowing"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How TypeScript infers types based on runtime behavior"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Variable Declarations"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to create and type JavaScript variables"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript in 5 minutes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "An overview of building a TypeScript web app"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TSConfig Options"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "All the configuration options for a project"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Classes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide types to JavaScript ES6 classes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Made with ♥ in Redmond, Boston, SF & Dublin"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "© 2012-"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2026"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " Microsoft"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Terms of Use"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Using TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Get Started"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TSConfig Ref"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Code Samples"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Why TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Design"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Get Help"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Blog"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "GitHub Repo"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community Chat"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "@TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Mastodon"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Stack Overflow"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Web Repo"
+    }
+  ],
+  "scope": "document"
+}

@@ -55,14 +55,25 @@ enum AXTextExtractor {
     private static let roles: Set<String> = ["AXStaticText", "AXTextArea", "AXTextField", "AXHeading",
         "AXLink", "AXRow", "AXCell", "AXParagraph", "AXCode", "AXImage", "AXColumnHeader", "AXListItem"]
 
+    private static func inside(_ bounds: CGRect?, viewport: CGRect) -> Bool {
+        // Chrome clips the reported frame at the viewport edge, even for a multiline label.
+        guard let bounds, !bounds.isEmpty else { return false }
+        return bounds.minX > viewport.minX && bounds.maxX < viewport.maxX &&
+            bounds.minY > viewport.minY && bounds.maxY < viewport.maxY
+    }
+
     static func blocks(role: String, value: String?, selection: String?,
-                       visible: Bool, range: CFRange?) -> [Document.Block] {
+                       visible: Bool, range: CFRange?, bounds: CGRect? = nil,
+                       viewport: CGRect = .null) -> [Document.Block] {
         let acceptsValue = roles.contains(role)
         guard acceptsValue || role == "AXWebArea" else { return [] }
         var result = [Document.Block]()
         var text = acceptsValue ? value : nil
         if visible, let original = text {
-            if let range {
+            // Chrome can report (0, 0) for a whole static label, even when it fits in the viewport.
+            let wholeLabel = role == "AXStaticText" && range?.location == 0 && range?.length == 0 &&
+                inside(bounds, viewport: viewport)
+            if let range, !wholeLabel {
                 let units = original.utf16
                 guard range.location >= 0, range.location <= units.count,
                       range.length >= 0, range.length <= units.count - range.location else { return [] }
@@ -103,7 +114,10 @@ enum AXTextExtractor {
                   let role = row[0] as? String, row[1] as? String != "AXSecureTextField",
                   row[7] as? Bool != true else { continue }
             let children = row[6] as? [AXUIElement] ?? []
-            if (roles.contains(role) || role == "AXWebArea"), !visible || frame(element)?.intersects(viewport) == true {
+            stack.append(contentsOf: children.reversed())
+            if roles.contains(role) || role == "AXWebArea" {
+                let bounds = visible ? frame(element) : nil
+                if visible, bounds?.intersects(viewport) != true { continue }
                 var value = row[2] as? String ?? (row[2] as? NSAttributedString)?.string
                 if children.isEmpty || role == "AXHeading" {
                     value = value ?? row[3] as? String ?? row[4] as? String
@@ -114,13 +128,12 @@ enum AXTextExtractor {
                     if AXValueGetValue(row[8] as! AXValue, .cfRange, &r) { range = r }
                 }
                 for block in blocks(role: role, value: value, selection: row[5] as? String,
-                                    visible: visible, range: range) {
+                                    visible: visible, range: range, bounds: bounds, viewport: viewport) {
                     bytes += block.role.utf8.count + block.text.utf8.count
                     guard bytes <= 128 * 1024, evidence.count < 2048 else { break }
                     evidence.append(block)
                 }
             }
-            stack.append(contentsOf: children.reversed())
         }
         guard !Task.isCancelled, evidence.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               let latest = window(app, target: target), CFEqual(focused, latest),

@@ -1,0 +1,13 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "Batch iterator"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Surviving mutations consume the whole input, share a buffer or accept a fractional size.\nUse a bounded guarded iterator. Check consumption before and after the first next().\nKeep two output arrays and check that the first has not changed. Force iteration on invalid input."
+    }
+  ],
+  "scope": "visible"
+}

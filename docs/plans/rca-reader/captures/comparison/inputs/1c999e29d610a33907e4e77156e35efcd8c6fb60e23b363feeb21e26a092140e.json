@@ -1,0 +1,13 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "Rotting oranges"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "If a fresh orange is unreachable, return -1. If none are fresh at the start, return 0.\nRows and columns are each between 1 and 10.\nCheck [[2,1,1],[0,1,1],[1,0,1]] and [[0,2]]."
+    }
+  ],
+  "scope": "visible"
+}

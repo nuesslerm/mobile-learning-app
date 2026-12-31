@@ -1,0 +1,13 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "Quotes service"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Implement this synchronous TypeScript method. No automatic retries.\nAfter three consecutive ProviderTimeout exceptions, block calls for 30 seconds.\nThrow Unavailable while blocked. Success clears the streak. Allow a probe after cooldown.\nclass Breaker {\n  constructor(private now: () => number) {}  // seconds\n  call<T>(operation: () => T): T { throw new Error('todo') }\n}"
+    }
+  ],
+  "scope": "visible"
+}

@@ -40,7 +40,18 @@ struct CaptureTests {
             AXTextExtractor.blocks(role: "AXTextArea", value: raw, selection: "not visible",
                                    visible: true, range: CFRange(location: offset, length: count))
         }
+        // Given a zero-length range, when measuring the viewport, then only a fully visible label survives.
+        func zeroRange(_ role: String, y: CGFloat) -> [Document.Block] {
+            let frame = CGRect(x: 278, y: y, width: 43, height: 2)
+            let viewport = CGRect(x: 0, y: 120, width: 1512, height: 863)
+            return AXTextExtractor.blocks(role: role, value: "Sample output", selection: nil, visible: true,
+                                          range: CFRange(location: 0, length: 0), bounds: frame, viewport: viewport)
+        }
         let cases = [
+            ("static label in viewport", zeroRange("AXStaticText", y: 350) ==
+                [.init(role: "AXStaticText", text: "Sample output")]),
+            ("clipped label", zeroRange("AXStaticText", y: 981).isEmpty),
+            ("editor with no visible text", zeroRange("AXTextArea", y: 350).isEmpty),
             ("document selection", selected == [.init(role: "AXSelectedText", text: selection)]),
             ("full lines and indentation", full == [.init(role: "AXTextArea", text: selection)]),
             ("UTF-16 clipping", clipped(2, 4) == [.init(role: "AXTextArea", text: "  ab")]),
