@@ -72,6 +72,7 @@ Options:
                      reason; the list only shrinks; --write-known rewrites it).
                      Docs, references/ and tests/ are not read
   --tool-names       JSON report of the build, test and CI tools that code names
+  --complexity       JSON report of the Rust functions with more than 30 ways through them
                      outside their adapters. clis/pipeline/data/tools.json lists
                      each role, its tools' names and the files that may use
                      them; everything else says the role. Fails on any: there is

@@ -625,7 +625,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     let r = budget(&[]);
     assert_eq!((r.exit_code, r.stderr.as_str()), (0, ""));
     let out: Vec<&str> = r.stdout.trim().split('\n').collect();
-    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("tool-name-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("tool-name-violations", 0, 0, true), ("complexity-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("workflow-lint-violations", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
     assert_eq!(out.len(), expected.len());
     for (line, (name, value, limit, gated)) in out.iter().zip(expected) {
         assert!(measured("info", name, value, limit, gated).is_match(line), "{line}");
@@ -637,6 +637,20 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     std::fs::remove_file(root.join("scripts/build.sh")).unwrap();
     assert!(whole.exit_code == 1 && whole.stderr.contains("tool-name-violations 1>0"), "{}", whole.stderr);
     assert!(alone.exit_code == 1 && alone.stdout.contains("scripts/build.sh:1: names `wrench`"), "{}", alone.stdout);
+
+    // Given a Rust function with 30 ways through it, Then the rule passes; one more and it names the function and its place
+    let branching = |ways: usize| format!("pub fn sort(n: u32) {{\n{}}}\n", "    if n > 1 {}\n".repeat(ways - 1));
+    let complexity = |ways: usize| {
+        put(root, "clis/sorter/src/lib.rs", &branching(ways));
+        let alone = run_wf(&["check", "--complexity"], &RunOpts::default().cwd(root).clean_env());
+        (alone, budget(&[]))
+    };
+    let (alone, _) = complexity(30);
+    assert!(alone.exit_code == 0 && alone.stdout.contains(r#""findingsTotal":0"#), "{}", alone.stdout);
+    let (alone, whole) = complexity(31);
+    std::fs::remove_dir_all(root.join("clis/sorter")).unwrap();
+    assert!(alone.exit_code == 1 && alone.stdout.contains("clis/sorter/src/lib.rs:1: sort has 31 ways through it"), "{}", alone.stdout);
+    assert!(whole.exit_code == 1 && whole.stderr.contains("complexity-violations 1>0"), "{}", whole.stderr);
 
     // Given CLAUDE.md over its limit, Then a warn line and the failure name the budget; exactly the limit in bytes still fits
     put(root, "CLAUDE.md", &"x".repeat(9_217));
@@ -661,7 +675,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
 
     // Given the kit over its line cap, Then the failure names it
     reset();
-    put(root, "clis/wf-kit/src/lib.rs", &"x\n".repeat(1201));
+    put(root, "clis/wf-kit/src/lib.rs", &"// x\n".repeat(1201));
     let r = budget(&[]);
     assert!(r.exit_code == 1 && r.stderr.contains("wf: simplicity budget exceeded: wf-kit-lines 1201>1200"), "{}", r.stderr);
     std::fs::remove_dir_all(root.join("clis")).unwrap();

@@ -21,7 +21,7 @@ pub fn git_files(root: &std::path::Path, pathspecs: &[&str]) -> Option<Vec<std::
     Some(files)
 }
 
-pub use infrastructure::{arch_rules, build_cache, core_purity, db_drift, hook_launcher, layout, library_paths, library_versions, tool_names, ts_packages, unbounded, waits, workspace_crossings, workspace_deps};
+pub use infrastructure::{arch_rules, build_cache, complexity, core_purity, db_drift, hook_launcher, layout, library_paths, library_versions, tool_names, ts_packages, unbounded, waits, workspace_crossings, workspace_deps};
 
 pub use domain::ast_globs;
 

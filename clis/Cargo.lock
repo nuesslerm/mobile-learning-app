@@ -3213,8 +3213,10 @@ dependencies = [
 name = "pipeline-architecture"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "regex",
  "serde_json",
+ "syn 2.0.119",
  "tempfile",
  "toml",
  "toolchain",

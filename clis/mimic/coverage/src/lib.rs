@@ -150,6 +150,78 @@ fn carry_over(checked_in: Option<&str>, served: &mut BTreeMap<String, evidence::
     (kept, unserved)
 }
 
+/// A refusal as an error, boxed because it carries a report.
+fn refused<T>(app: App, error: String, next: String) -> Result<T, Box<Outcome>> {
+    Err(Box::new(refusal(app, error, next)))
+}
+
+/// The methods the reference offers: read from its sources when they are at the pin, else from the checked-in list.
+fn methods(app: App, tree: &dyn Tree, at_pin: bool, commit: &str, pin_summary: Value) -> Result<(MethodsList, &'static str), Box<Outcome>> {
+    let reference = app.reference();
+    let methods_path = app.path("-methods.json");
+    if at_pin {
+        let scanned = match app {
+            App::T3 => t3::scan(tree, pin_summary),
+            App::Orca => orca::scan(tree, pin_summary),
+        };
+        match scanned {
+            Ok(list) => Ok((list, "reference-scan")),
+            Err(e) => refused(app, e, format!("the pinned {reference} moved its sources; update the scan in clis/mimic/coverage/src/{}.rs", app.name())),
+        }
+    } else {
+        match tree.read(&methods_path).map(|t| MethodsList::parse(&t)) {
+            Some(Ok(list)) => Ok((list, "methods-list")),
+            Some(Err(e)) => refused(app, format!("{methods_path}: {e}"), format!("git -C {reference} checkout {commit} (pnpm run submodule:init), then wf mimic coverage --app {}", app.name())),
+            None => refused(app, format!("{methods_path} is missing and {reference} is not checked out at the pin {commit}"), format!("pnpm run submodule:init, then wf mimic coverage --app {}", app.name())),
+        }
+    }
+}
+
+/// What the traces of a run prove.
+struct Refreshed {
+    served: BTreeMap<String, evidence::Entry>,
+    text: String,
+    preserved: Vec<String>,
+    unserved: Vec<String>,
+    carried: Vec<String>,
+    unknown: Option<Problem>,
+}
+
+fn refresh(req: &Request, source: &str, list: &MethodsList, decisions: &Decisions, checked_in: Option<&str>, traces: &dyn Traces, oracle: &dyn Evidence) -> Result<Refreshed, Box<Outcome>> {
+    let app = req.app;
+    let loaded = match traces.load(source) {
+        Ok(texts) if texts.is_empty() => return refused(app, format!("{source}: no trace.json there"), "run the integration chain with WF_TEST_OUTPUT_DIR set (wf run <package> test), or give the dir of a published bundle".into()),
+        Ok(texts) => texts,
+        Err(e) => return refused(app, e, "give --traces a test output dir, a trace.json, or a bundle.json (a path or its URL)".into()),
+    };
+    let (calls, runs) = match evidence::calls(app.name(), &loaded) {
+        Ok(read) => read,
+        Err(e) => return refused(app, e, "the traces are written by exec_testkit::trace (method-trace/1): rerun the chain".into()),
+    };
+    let targets = &decisions.targets;
+    let named = |id: &str| decisions.rows.contains_key(id) || decisions.targets.contains_key(id);
+    let rows: Vec<evidence::RowSpec> = list
+        .tracked_rows(&named)
+        .filter(|r| !matches!(r.class.as_deref(), Some("flagged" | "offAllowlist")))
+        .map(|r| evidence::RowSpec { id: r.id.as_str(), target: targets.get(&r.id).map(String::as_str), held: decisions.reverify.contains_key(&r.id), mimic: decisions.mimic(&r.id), unrecordable: decisions.rows.get(&r.id).is_some_and(|d| d.get("unrecordable").and_then(Value::as_str).is_some_and(|w| !w.trim().is_empty())) })
+        .collect();
+    let known: std::collections::BTreeSet<&str> = list.tracked_rows(&named).map(|r| r.id.as_str()).collect();
+    let unknown = evidence::unknown_problem(evidence::unknown_rows(&calls, &known).into_iter().filter(|r| !decisions.is_trace_noise(r)).collect());
+    let mut served = evidence::resolve(&calls, &rows, oracle);
+    // a row decided not offered is not served, whatever a call of it did
+    let not_offered = |id: &str| decisions.rows.get(id).is_some_and(|d| matches!(d.get("state").and_then(Value::as_str), Some("not-offered" | "excluded")));
+    served.retain(|id, _| !not_offered(id));
+    let (preserved, unserved) = carry_over(checked_in, &mut served, &rows, &not_offered, &evidence::passed(app.name(), &loaded), &req.rows);
+    let served = if req.rows.is_empty() { served } else { slice_of(&req.rows, checked_in, served) };
+    let mut carried = preserved.clone();
+    if !req.rows.is_empty() {
+        carried.extend(checked_in.map(evidence::carried_of).unwrap_or_default().into_iter().filter(|id| !in_slice(&req.rows, id) && served.contains_key(id)));
+        carried.sort();
+    }
+    let text = evidence::document(app.name(), evidence::source_json(source, evidence::merge_runs(checked_in, runs)), &served, &carried);
+    Ok(Refreshed { served, text, preserved, unserved, carried, unknown })
+}
+
 pub fn run(req: &Request, tree: &dyn Tree, history: &dyn History, traces: &dyn Traces, oracle: &dyn Evidence) -> Outcome {
     let app = req.app;
     let (reference, pin_file) = (app.reference(), app.pin_file());
@@ -169,22 +241,9 @@ pub fn run(req: &Request, tree: &dyn Tree, history: &dyn History, traces: &dyn T
             format!("git -C {reference} checkout {commit}, or bump the pin in a commit marked '{PIN_BUMP}'; `--check` compares without writing"),
         );
     }
-    let methods_path = app.path("-methods.json");
-    let (list, source) = if at_pin {
-        let scanned = match app {
-            App::T3 => t3::scan(tree, pin_summary.clone()),
-            App::Orca => orca::scan(tree, pin_summary.clone()),
-        };
-        match scanned {
-            Ok(list) => (list, "reference-scan"),
-            Err(e) => return refusal(app, e, format!("the pinned {reference} moved its sources; update the scan in clis/mimic/coverage/src/{}.rs", app.name())),
-        }
-    } else {
-        match tree.read(&methods_path).map(|t| MethodsList::parse(&t)) {
-            Some(Ok(list)) => (list, "methods-list"),
-            Some(Err(e)) => return refusal(app, format!("{methods_path}: {e}"), format!("git -C {reference} checkout {commit} (pnpm run submodule:init), then wf mimic coverage --app {}", app.name())),
-            None => return refusal(app, format!("{methods_path} is missing and {reference} is not checked out at the pin {commit}"), format!("pnpm run submodule:init, then wf mimic coverage --app {}", app.name())),
-        }
+    let (list, source) = match methods(app, tree, at_pin, &commit, pin_summary) {
+        Ok(read) => read,
+        Err(refused) => return *refused,
     };
     let decisions_path = app.path("-decisions.json");
     let decisions = match tree.read(&decisions_path).map(|t| Decisions::parse(&t)) {
@@ -209,37 +268,13 @@ pub fn run(req: &Request, tree: &dyn Tree, history: &dyn History, traces: &dyn T
             None => (BTreeMap::new(), None),
         },
         Some(source) => {
-            let loaded = match traces.load(source) {
-                Ok(texts) if texts.is_empty() => return refusal(app, format!("{source}: no trace.json there"), "run the integration chain with WF_TEST_OUTPUT_DIR set (wf run <package> test), or give the dir of a published bundle".into()),
-                Ok(texts) => texts,
-                Err(e) => return refusal(app, e, "give --traces a test output dir, a trace.json, or a bundle.json (a path or its URL)".into()),
+            let fresh = match refresh(req, source, &list, &decisions, checked_in.as_deref(), traces, oracle) {
+                Ok(fresh) => fresh,
+                Err(refused) => return *refused,
             };
-            let (calls, runs) = match evidence::calls(app.name(), &loaded) {
-                Ok(read) => read,
-                Err(e) => return refusal(app, e, "the traces are written by exec_testkit::trace (method-trace/1): rerun the chain".into()),
-            };
-            let targets = &decisions.targets;
-            let named = |id: &str| decisions.rows.contains_key(id) || decisions.targets.contains_key(id);
-            let rows: Vec<evidence::RowSpec> = list
-                .tracked_rows(&named)
-                .filter(|r| !matches!(r.class.as_deref(), Some("flagged" | "offAllowlist")))
-                .map(|r| evidence::RowSpec { id: r.id.as_str(), target: targets.get(&r.id).map(String::as_str), held: decisions.reverify.contains_key(&r.id), mimic: decisions.mimic(&r.id), unrecordable: decisions.rows.get(&r.id).is_some_and(|d| d.get("unrecordable").and_then(Value::as_str).is_some_and(|w| !w.trim().is_empty())) })
-                .collect();
-            let known: std::collections::BTreeSet<&str> = list.tracked_rows(&named).map(|r| r.id.as_str()).collect();
-            problems.extend(evidence::unknown_problem(evidence::unknown_rows(&calls, &known).into_iter().filter(|r| !decisions.is_trace_noise(r)).collect()));
-            let mut served = evidence::resolve(&calls, &rows, oracle);
-            // a row decided not offered is not served, whatever a call of it did
-            let not_offered = |id: &str| decisions.rows.get(id).is_some_and(|d| matches!(d.get("state").and_then(Value::as_str), Some("not-offered" | "excluded")));
-            served.retain(|id, _| !not_offered(id));
-            (preserved, unserved) = carry_over(checked_in.as_deref(), &mut served, &rows, &not_offered, &evidence::passed(app.name(), &loaded), &req.rows);
-            let served = if req.rows.is_empty() { served } else { slice_of(&req.rows, checked_in.as_deref(), served) };
-            carried = preserved.clone();
-            if !req.rows.is_empty() {
-                carried.extend(checked_in.as_deref().map(evidence::carried_of).unwrap_or_default().into_iter().filter(|id| !in_slice(&req.rows, id) && served.contains_key(id)));
-                carried.sort();
-            }
-            let text = evidence::document(app.name(), evidence::source_json(source, evidence::merge_runs(checked_in.as_deref(), runs)), &served, &carried);
-            (served, Some(text))
+            problems.extend(fresh.unknown);
+            (preserved, unserved, carried) = (fresh.preserved, fresh.unserved, fresh.carried);
+            (fresh.served, Some(fresh.text))
         }
     };
     let cov = coverage::build(&list, &decisions, &answered, &evidence, oracle);
@@ -256,7 +291,7 @@ pub fn run(req: &Request, tree: &dyn Tree, history: &dyn History, traces: &dyn T
     problems.extend(pending_rose(history, &json_path, dirty, req.base.as_deref(), cov.pending));
     let mut files = vec![(json_path, json_text), (md_path, cov.markdown.clone())];
     if source == "reference-scan" {
-        files.insert(0, (methods_path, list.to_text()));
+        files.insert(0, (app.path("-methods.json"), list.to_text()));
     }
     if let Some(text) = evidence_text {
         files.insert(0, (evidence_path.clone(), text));

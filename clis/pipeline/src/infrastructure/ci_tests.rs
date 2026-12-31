@@ -235,6 +235,27 @@ fn libtest_counts(text: &str) -> Option<(i64, i64, i64, Option<i64>)> {
     Some((counts.0, counts.1, counts.2, ms))
 }
 
+/// The name in a `FAIL` header without the file it starts with.
+fn without_file(header: &str) -> String {
+    let is_file = |part: &str| part.contains('/') || part.contains(".test.") || part.ends_with(".ts") || part.ends_with(".tsx");
+    match header.split_once(" > ") {
+        Some((file, name)) if is_file(file) => name.to_string(),
+        _ => header.to_string(),
+    }
+}
+
+/// A test vitest reports with its time.
+fn vitest_result(project: String, task: String, rest: &str) -> Option<Seen> {
+    let (passed, body) = vitest_mark(rest)?;
+    let (name, tail) = body.rsplit_once(' ')?;
+    let ms = tail.strip_suffix("ms").and_then(|n| n.parse::<f64>().ok())?;
+    let (suite, test) = match name.split_once(" > ") {
+        Some((file, test)) => (file.trim().to_string(), test.trim().to_string()),
+        None => (name.split(" (").next().unwrap_or(name).trim().to_string(), "(file)".to_string()),
+    };
+    Some(Seen { project, task, suite, test, ms: ms.round() as i64, passed, reported: true, failure: None })
+}
+
 impl Capture {
     /// Gives the failure read for `test` to its result, the newest failed one of the project.
     fn attach(&mut self, project: &str, name: &str, failure: Failure) {
@@ -265,48 +286,62 @@ impl Capture {
         };
         let rest = rest.trim();
         let task = self.tasks.get(&project).cloned().unwrap_or_default();
+        if self.failure_line(&project, rest) || self.total_line(&project, &task, rest) {
+            return None;
+        }
+        self.result_line(now_ms, project, task, rest)
+    }
+
+    /// Whether the line is part of the report of a failed test, which it is kept for.
+    fn failure_line(&mut self, project: &str, rest: &str) -> bool {
         // vitest: ` FAIL  file > describe > test`, its error lines, then `⎯⎯⎯` closes the block
-        let vitest_open = self.streams.get(&project).is_some_and(|l| !l.in_failure && l.failing.is_some());
+        let vitest_open = self.streams.get(project).is_some_and(|l| !l.in_failure && l.failing.is_some());
         if let Some(header) = rest.strip_prefix("FAIL ").filter(|h| h.contains(" > ")) {
             if vitest_open {
-                self.end_failure(&project, true);
+                self.end_failure(project, true);
             }
             let header = header.trim().trim_start_matches('|').split_once("| ").map_or(header.trim(), |(_, h)| h);
-            let mut parts: Vec<&str> = header.split(" > ").collect();
-            if parts.len() > 1 && (parts[0].contains('/') || parts[0].contains(".test.") || parts[0].ends_with(".ts") || parts[0].ends_with(".tsx")) {
-                parts.remove(0);
-            }
-            self.streams.entry(project.clone()).or_default().failing = Some((parts.join(" > "), Vec::new()));
-            return None;
+            self.streams.entry(project.to_string()).or_default().failing = Some((without_file(header), Vec::new()));
+            return true;
         }
         if vitest_open {
             if rest.starts_with('⎯') || rest.starts_with("Test Files ") || rest.starts_with("FAIL ") {
-                self.end_failure(&project, true);
+                self.end_failure(project, true);
             } else {
-                if let Some((_, lines)) = self.streams.get_mut(&project).and_then(|l| l.failing.as_mut()) {
+                if let Some((_, lines)) = self.streams.get_mut(project).and_then(|l| l.failing.as_mut()) {
                     lines.push(rest.to_string());
                 }
-                return None;
+                return true;
             }
         }
+        if rest.starts_with("---- ") && rest.ends_with(" stdout ----") {
+            self.end_failure(project, false);
+            let name = rest.trim_start_matches("---- ").trim_end_matches(" stdout ----").to_string();
+            let stream = self.streams.entry(project.to_string()).or_default();
+            stream.in_failure = true;
+            stream.failing = Some((name, Vec::new()));
+            return true;
+        }
+        false
+    }
+
+    /// Whether the line is one of vitest's totals.
+    fn total_line(&mut self, project: &str, task: &str, rest: &str) -> bool {
         if let Some(counts) = rest.strip_prefix("Tests ").and_then(vitest_counts) {
-            self.totals.push(SeenTotal { project: project.clone(), task: task.clone(), suite: "vitest".into(), passed: counts.0, failed: counts.1, skipped: counts.2, ms: None });
-            return None;
+            self.totals.push(SeenTotal { project: project.to_string(), task: task.to_string(), suite: "vitest".into(), passed: counts.0, failed: counts.1, skipped: counts.2, ms: None });
+            return true;
         }
         if let Some(ms) = rest.strip_prefix("Duration ").and_then(|d| duration_ms(d.trim())) {
             if let Some(t) = self.totals.iter_mut().rev().find(|t| t.project == project && t.suite == "vitest" && t.ms.is_none()) {
                 t.ms = Some(ms);
             }
-            return None;
+            return true;
         }
-        if rest.starts_with("---- ") && rest.ends_with(" stdout ----") {
-            self.end_failure(&project, false);
-            let name = rest.trim_start_matches("---- ").trim_end_matches(" stdout ----").to_string();
-            let stream = self.streams.entry(project.clone()).or_default();
-            stream.in_failure = true;
-            stream.failing = Some((name, Vec::new()));
-            return None;
-        }
+        false
+    }
+
+    /// Reads a line of libtest, or a passed or failed test of vitest.
+    fn result_line(&mut self, now_ms: i64, project: String, task: String, rest: &str) -> Option<String> {
         if rest == "failures:" || rest.starts_with("test result:") {
             self.end_failure(&project, false);
         }
@@ -351,15 +386,7 @@ impl Capture {
             self.seen.push(Seen { project, task, suite: stream.suite.clone(), test: name.trim().to_string(), ms, passed, reported: exact.is_some(), failure: None });
             return None;
         }
-        if let Some((passed, body)) = vitest_mark(rest) {
-            let (name, tail) = body.rsplit_once(' ')?;
-            let ms = tail.strip_suffix("ms").and_then(|n| n.parse::<f64>().ok())?;
-            let (suite, test) = match name.split_once(" > ") {
-                Some((file, test)) => (file.trim().to_string(), test.trim().to_string()),
-                None => (name.split(" (").next().unwrap_or(name).trim().to_string(), "(file)".to_string()),
-            };
-            self.seen.push(Seen { project, task, suite, test, ms: ms.round() as i64, passed, reported: true, failure: None });
-        }
+        self.seen.extend(vitest_result(project, task, rest));
         None
     }
 }

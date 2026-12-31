@@ -244,6 +244,58 @@ pub(crate) fn login(tool: &Descriptor, spec: &LinkSpec, copy: bool) -> Result<()
     stored
 }
 
+/// The codes typed into the terminal, a line each.
+fn typed_codes() -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        while std::io::stdin().read_line(&mut line).is_ok_and(|n| n > 0) {
+            if tx.send(line.trim().to_string()).is_err() {
+                break;
+            }
+            line.clear();
+        }
+    });
+    rx
+}
+
+/// What the person was told so far.
+#[derive(Default)]
+struct Shown {
+    link: bool,
+    code: bool,
+    instructed: bool,
+}
+
+impl Shown {
+    fn follow(&mut self, tool: &Descriptor, spec: &LinkSpec, text: &str, can_paste: bool) {
+        if !self.link {
+            if let Some(link) = first_group(&spec.link_pattern, text) {
+                say(&format!("{}: open this link on any device and sign in:\n{link}\n", tool.id));
+                self.link = true;
+            }
+        }
+        if self.link && !self.code {
+            if let Some(code) = spec.code_pattern.as_deref().and_then(|p| first_group(p, text)) {
+                say(&format!("one-time code:\n{code}\n"));
+                self.code = true;
+            }
+        }
+        if self.link && !self.instructed && (spec.code_pattern.is_none() || self.code) {
+            self.instructed = true;
+            if spec.needs_code {
+                say(&format!(
+                    "then send the code the page shows:\n  wf secret login {} --code <code>\n{}",
+                    tool.id,
+                    if can_paste { "or paste it here.\n" } else { "" }
+                ));
+            } else {
+                say("Waiting for the login to finish...\n");
+            }
+        }
+    }
+}
+
 impl Run<'_> {
     /// Streams the command's link and code to stdout, hands it the code when it needs one, and returns once it finished or failed.
     fn drive(&mut self, rx: &mpsc::Receiver<Vec<u8>>) -> Result<Ended, i32> {
@@ -252,21 +304,9 @@ impl Run<'_> {
         let started = Instant::now();
         let secret = tool.output_secret.as_ref();
         let (mut raw, mut text) = (Vec::new(), String::new());
-        let (mut link_shown, mut code_shown, mut instructed) = (false, false, false);
+        let mut shown = Shown::default();
         let mut pasted = String::new();
-        let typed = (spec.needs_code && std::io::stdin().is_terminal()).then(|| {
-            let (tx, rx) = mpsc::channel();
-            std::thread::spawn(move || {
-                let mut line = String::new();
-                while std::io::stdin().read_line(&mut line).is_ok_and(|n| n > 0) {
-                    if tx.send(line.trim().to_string()).is_err() {
-                        break;
-                    }
-                    line.clear();
-                }
-            });
-            rx
-        });
+        let typed = (spec.needs_code && std::io::stdin().is_terminal()).then(typed_codes);
         let mut exited: Option<Instant> = None;
         loop {
             let mut fresh = false;
@@ -287,31 +327,8 @@ impl Run<'_> {
             if fresh {
                 text = strip_terminal_codes(&String::from_utf8_lossy(&raw));
             }
-            if !link_shown {
-                if let Some(link) = first_group(&spec.link_pattern, &text) {
-                    say(&format!("{}: open this link on any device and sign in:\n{link}\n", tool.id));
-                    link_shown = true;
-                }
-            }
-            if link_shown && !code_shown {
-                if let Some(code) = spec.code_pattern.as_deref().and_then(|p| first_group(p, &text)) {
-                    say(&format!("one-time code:\n{code}\n"));
-                    code_shown = true;
-                }
-            }
-            if link_shown && !instructed && (spec.code_pattern.is_none() || code_shown) {
-                instructed = true;
-                if spec.needs_code {
-                    say(&format!(
-                        "then send the code the page shows:\n  wf secret login {} --code <code>\n{}",
-                        tool.id,
-                        if typed.is_some() { "or paste it here.\n" } else { "" }
-                    ));
-                } else {
-                    say("Waiting for the login to finish...\n");
-                }
-            }
-            if spec.needs_code && link_shown && pasted.is_empty() {
+            shown.follow(tool, spec, &text, typed.is_some());
+            if spec.needs_code && shown.link && pasted.is_empty() {
                 let arrived = typed.as_ref().and_then(|t| t.try_recv().ok()).or_else(|| take_code_file(&self.control.code));
                 if let Some(code) = arrived {
                     if !valid_code(&code) {
@@ -349,17 +366,20 @@ impl Run<'_> {
             }
             if Instant::now() >= deadline {
                 kill_group(&mut self.child);
-                let waited = duration_text(started.elapsed());
-                if spec.needs_code && link_shown && pasted.is_empty() {
-                    eprintln!("{}: no code arrived within {waited} -- run the same command again for a fresh link, then send the code with `wf secret login {} --code <code>`", tool.id, tool.id);
-                } else {
-                    eprintln!("{}: login did not complete within the timeout ({waited}) -- run the same command again for a fresh link", tool.id);
-                    let said = tail(&text, &[&pasted]);
-                    if !said.is_empty() {
-                        eprintln!("the command's last output:\n  {said}");
-                    }
-                }
+                self.timed_out(&duration_text(started.elapsed()), shown.link, &text, &pasted);
                 return Err(1);
+            }
+        }
+    }
+
+    fn timed_out(&self, waited: &str, link_shown: bool, text: &str, pasted: &str) {
+        if self.spec.needs_code && link_shown && pasted.is_empty() {
+            eprintln!("{}: no code arrived within {waited} -- run the same command again for a fresh link, then send the code with `wf secret login {} --code <code>`", self.tool.id, self.tool.id);
+        } else {
+            eprintln!("{}: login did not complete within the timeout ({waited}) -- run the same command again for a fresh link", self.tool.id);
+            let said = tail(text, &[pasted]);
+            if !said.is_empty() {
+                eprintln!("the command's last output:\n  {said}");
             }
         }
     }

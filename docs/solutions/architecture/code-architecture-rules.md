@@ -35,6 +35,8 @@ What worked when the first 112 functions were split: a component's sections beco
 
 TypeScript has no second limit for cognitive complexity: of the 13 functions above 25, 12 also have more than 15 ways through them, so lowering this limit to 15 finds them.
 
+A Rust function has at most 30 ways through it, counted the same way by `wf check --complexity`: each `if`, loop, `&&`, `||`, match guard and `let … else`; a `match` is one, `?` and what a macro expands to are none. Tests are left out. Clippy's own rule is not used, because it counts the branches inside logging and assertion macros. The limit is to come down later; the report's `over20` says how many functions stand in the way.
+
 ## Typed Python and clean architecture
 
 Annotate Python function parameters and return types. `wf fuzzer check-code` runs Ruff and ty on new Python files and on the Python fuzzer. It also type-checks the TypeScript analyzer. The Python migration baseline records existing fuzzer diagnostics by source, rule, and count and names older standalone Python files awaiting adoption. Remove entries as each file is typed.

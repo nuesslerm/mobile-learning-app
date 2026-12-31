@@ -562,37 +562,80 @@ fn turn(a: (f64, f64), b: (f64, f64)) -> f64 {
     ((a.0 * b.0 + a.1 * b.1) / (na * nb)).clamp(-1.0, 1.0).acos()
 }
 
-/// The single trail along a guide's thinned line that covers every segment of it, from the node at `dot` to the free end
-/// nearest `arrow`, turning as little as possible where lines meet (a stroke that crosses itself goes straight through the
-/// crossing, and loops hanging off the start are drawn first). `None` when the line has no such trail.
-fn guide_trail(skeleton: &[u8], width: usize, height: usize, dot: Pt, arrow: Pt) -> Option<Vec<Pt>> {
-    let at = |p: usize| ((p % width) as f64, (p / width) as f64);
-    let on = |x: i64, y: i64| x >= 0 && y >= 0 && (x as usize) < width && (y as usize) < height && skeleton[y as usize * width + x as usize] == 1;
-    let ring: [(i64, i64); 8] = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
-    let neighbours = |p: usize| -> Vec<usize> {
-        let (x, y) = ((p % width) as i64, (p / width) as i64);
-        ring.iter().filter(|(dx, dy)| on(x + dx, y + dy)).map(|(dx, dy)| (y + dy) as usize * width + (x + dx) as usize).collect()
-    };
-    // A crossing is where the 8-neighbourhood of a line pixel has three or more separate runs of line.
-    let crossing = |p: usize| -> bool {
-        let (x, y) = ((p % width) as i64, (p / width) as i64);
-        let around: Vec<bool> = ring.iter().map(|(dx, dy)| on(x + dx, y + dy)).collect();
-        (0..8).filter(|i| !around[*i] && around[(i + 1) % 8]).count() >= 3 || around.iter().filter(|b| **b).count() >= 4 && (0..8).filter(|i| !around[*i] && around[(i + 1) % 8]).count() >= 3
-    };
-    let line: Vec<usize> = (0..width * height).filter(|p| skeleton[*p] == 1).collect();
-    let mut junction = vec![false; width * height];
-    for p in &line {
-        if crossing(*p) {
-            for dy in -2i64..=2 {
-                for dx in -2i64..=2 {
-                    let (x, y) = ((p % width) as i64 + dx, (p / width) as i64 + dy);
-                    if on(x, y) {
-                        junction[y as usize * width + x as usize] = true;
+/// A guide's thinned line.
+struct Skeleton<'a> {
+    pixels: &'a [u8],
+    width: usize,
+    height: usize,
+}
+
+const RING: [(i64, i64); 8] = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
+
+impl Skeleton<'_> {
+    fn at(&self, p: usize) -> Pt {
+        ((p % self.width) as f64, (p / self.width) as f64)
+    }
+
+    fn on(&self, x: i64, y: i64) -> bool {
+        x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height && self.pixels[y as usize * self.width + x as usize] == 1
+    }
+
+    fn neighbours(&self, p: usize) -> Vec<usize> {
+        let (x, y) = ((p % self.width) as i64, (p / self.width) as i64);
+        RING.iter().filter(|(dx, dy)| self.on(x + dx, y + dy)).map(|(dx, dy)| (y + dy) as usize * self.width + (x + dx) as usize).collect()
+    }
+
+    /// A crossing is where the 8-neighbourhood of a line pixel has three or more separate runs of line.
+    fn crossing(&self, p: usize) -> bool {
+        let (x, y) = ((p % self.width) as i64, (p / self.width) as i64);
+        let around: Vec<bool> = RING.iter().map(|(dx, dy)| self.on(x + dx, y + dy)).collect();
+        (0..8).filter(|i| !around[*i] && around[(i + 1) % 8]).count() >= 3
+    }
+
+    /// The pixels of the line within two of a crossing.
+    fn junctions(&self, line: &[usize]) -> Vec<bool> {
+        let mut junction = vec![false; self.width * self.height];
+        for p in line.iter().filter(|p| self.crossing(**p)) {
+            for (dx, dy) in (-2i64..=2).flat_map(|dy| (-2i64..=2).map(move |dx| (dx, dy))) {
+                let (x, y) = ((p % self.width) as i64 + dx, (p / self.width) as i64 + dy);
+                if self.on(x, y) {
+                    junction[y as usize * self.width + x as usize] = true;
+                }
+            }
+        }
+        junction
+    }
+
+    /// The node each node is part of: crossings a few pixels apart are one crossing drawn thick.
+    fn merged(&self, nodes: &[Vec<usize>]) -> Vec<usize> {
+        let mut merged: Vec<usize> = (0..nodes.len()).collect();
+        for i in 0..nodes.len() {
+            for j in 0..i {
+                let (a, b) = (centroid(&nodes[i], self.width), centroid(&nodes[j], self.width));
+                if (a.0 - b.0).hypot(a.1 - b.1) < 25.0 {
+                    let keep = merged[j];
+                    let drop = merged[i];
+                    for m in merged.iter_mut() {
+                        if *m == drop {
+                            *m = keep;
+                        }
                     }
                 }
             }
         }
+        merged
     }
+}
+
+/// The single trail along a guide's thinned line that covers every segment of it, from the node at `dot` to the free end
+/// nearest `arrow`, turning as little as possible where lines meet (a stroke that crosses itself goes straight through the
+/// crossing, and loops hanging off the start are drawn first). `None` when the line has no such trail.
+fn guide_trail(skeleton: &[u8], width: usize, height: usize, dot: Pt, arrow: Pt) -> Option<Vec<Pt>> {
+    let drawn = Skeleton { pixels: skeleton, width, height };
+    let at = |p: usize| drawn.at(p);
+    let neighbours = |p: usize| drawn.neighbours(p);
+    let line: Vec<usize> = (0..width * height).filter(|p| skeleton[*p] == 1).collect();
+    let junction = drawn.junctions(&line);
     let mut nodes: Vec<Vec<usize>> = Vec::new();
     let mut node_of: HashMap<usize, usize> = HashMap::new();
     for p in line.iter().filter(|p| junction[**p]) {
@@ -614,26 +657,7 @@ fn guide_trail(skeleton: &[u8], width: usize, height: usize, dot: Pt, arrow: Pt)
         }
         nodes.push(members);
     }
-    // Crossings a few pixels apart are one crossing drawn thick.
-    let centre = |ids: &[usize]| -> Pt {
-        let n = ids.len() as f64;
-        (ids.iter().map(|p| at(*p).0).sum::<f64>() / n, ids.iter().map(|p| at(*p).1).sum::<f64>() / n)
-    };
-    let mut merged: Vec<usize> = (0..nodes.len()).collect();
-    for i in 0..nodes.len() {
-        for j in 0..i {
-            let (a, b) = (centre(&nodes[i]), centre(&nodes[j]));
-            if (a.0 - b.0).hypot(a.1 - b.1) < 25.0 {
-                let keep = merged[j];
-                let drop = merged[i];
-                for m in merged.iter_mut() {
-                    if *m == drop {
-                        *m = keep;
-                    }
-                }
-            }
-        }
-    }
+    let merged = drawn.merged(&nodes);
     for p in line.iter().filter(|p| junction[**p]) {
         let id = merged[node_of[p]];
         node_of.insert(*p, id);
@@ -702,7 +726,7 @@ fn guide_trail(skeleton: &[u8], width: usize, height: usize, dot: Pt, arrow: Pt)
         return None;
     }
     let node_centre = |id: usize| -> Pt {
-        members_of.get(&id).map_or_else(|| terminals.iter().find(|(n, _)| *n == id).map_or((0.0, 0.0), |(_, p)| at(*p)), |m| centre(m))
+        members_of.get(&id).map_or_else(|| terminals.iter().find(|(n, _)| *n == id).map_or((0.0, 0.0), |(_, p)| at(*p)), |m| centroid(m, width))
     };
     let nearest = |target: Pt, ids: &[usize]| -> Option<usize> {
         ids.iter().copied().min_by(|a, b| {

@@ -850,6 +850,207 @@ pub struct HostedOp {
     pub call: HostedCall,
 }
 
+fn need_repo(repo: &Option<String>) -> ExecResult<()> {
+    repo.is_some().then_some(()).ok_or_else(|| bad("`repo` is required"))
+}
+
+fn title_of(a: &Value, key: &str) -> ExecResult<Option<String>> {
+    text_arg(a, key, |t| one_line("title", t, TITLE_MAX))
+}
+
+fn body_of(a: &Value, key: &str) -> ExecResult<Option<String>> {
+    text_arg(a, key, |t| body(key, t))
+}
+
+fn branch_of(a: &Value, key: &str) -> ExecResult<Option<String>> {
+    text_arg(a, key, |t| ref_name(key, t))
+}
+
+fn required_body(a: &Value) -> ExecResult<String> {
+    let text = string(a, "body")?;
+    body("body", &text)?;
+    if text.trim().is_empty() {
+        return Err(bad("`body` must not be empty"));
+    }
+    Ok(text)
+}
+
+fn token_of(a: &Value, key: &str) -> ExecResult<String> {
+    let t = string(a, key)?;
+    token(key, &t)?;
+    Ok(t)
+}
+
+fn repo_publish(a: &Value) -> ExecResult<HostedCall> {
+    let dir = opt_string(a, "dir")?.unwrap_or_else(|| ".".into());
+    path("dir", &dir)?;
+    let description = text_arg(a, "description", |d| one_line("description", d, 1024))?;
+    Ok(HostedCall::RepoPublish { dir, visibility: choice(a, "visibility", Visibility::Private, &[("private", Visibility::Private), ("public", Visibility::Public)])?, description })
+}
+
+fn issue_search(tool: &str, a: &Value) -> ExecResult<HostedCall> {
+    let kind = choice(a, "kind", WorkKind::All, &[("all", WorkKind::All), ("issue", WorkKind::Issue), ("pr", WorkKind::Pr)])?;
+    let state = choice(a, "state", PrState::Open, &[("open", PrState::Open), ("closed", PrState::Closed), ("merged", PrState::Merged), ("all", PrState::All)])?;
+    if state == PrState::Merged && kind != WorkKind::Pr {
+        return Err(bad("`state` `merged` applies to `kind` `pr` only"));
+    }
+    let (author, label, search) = (text_arg(a, "author", login)?, text_arg(a, "label", work_label)?, text_arg(a, "search", search_text)?);
+    Ok(if tool == ISSUE_COUNT {
+        HostedCall::IssueCount { kind, state, author, label, search }
+    } else {
+        let page = match opt_uint(a, "page")? {
+            None => 1,
+            Some(n) if (1..=100).contains(&n) => n,
+            Some(_) => return Err(bad("`page` must be 1-100")),
+        };
+        HostedCall::IssueSearch { kind, state, author, label, search, limit: limit(a)?, page }
+    })
+}
+
+fn pr_reply(provider: Provider, a: &Value) -> ExecResult<HostedCall> {
+    let comment_id = opt_uint(a, "comment_id")?.map(|c| if (1..=i64::MAX as u64).contains(&c) { Ok(c) } else { Err(bad("`comment_id` must be a positive integer")) }).transpose()?;
+    let thread = if a.get("thread").is_some_and(|t| !t.is_null()) { Some(token_of(a, "thread")?) } else { None };
+    match (provider, &thread, comment_id) {
+        (_, Some(_), Some(_)) | (_, None, None) => return Err(bad("give one of `thread` and `comment_id`")),
+        (Provider::Gitlab, None, Some(_)) => return Err(bad("`comment_id` names a GitHub review comment; GitLab replies by `thread`")),
+        _ => {}
+    }
+    Ok(HostedCall::PrReply { number: number(a)?, thread, comment_id, body: required_body(a)? })
+}
+
+fn pr_review(a: &Value) -> ExecResult<HostedCall> {
+    let verdict = choice(a, "verdict", None, &[("approve", Some(Verdict::Approve)), ("request_changes", Some(Verdict::RequestChanges)), ("comment", Some(Verdict::Comment))])?.ok_or_else(|| bad("`verdict` is required: approve, request_changes or comment"))?;
+    let text = body_of(a, "body")?.filter(|b| !b.trim().is_empty());
+    if verdict != Verdict::Approve && text.is_none() {
+        return Err(bad("`body` is required with this verdict"));
+    }
+    Ok(HostedCall::PrReview { number: number(a)?, verdict, body: text })
+}
+
+fn pr_names(tool: &str, a: &Value) -> ExecResult<HostedCall> {
+    let check: fn(&str) -> ExecResult<()> = if tool == PR_LABELS { label } else { login };
+    let (add, remove) = (names(a, "add", check)?, names(a, "remove", check)?);
+    if add.is_empty() && remove.is_empty() {
+        return Err(bad("give at least one name in `add` or `remove`"));
+    }
+    let number = number(a)?;
+    Ok(if tool == PR_LABELS {
+        HostedCall::PrLabels { number, add, remove }
+    } else {
+        HostedCall::PrRequestReviewers { number, add, remove }
+    })
+}
+
+fn pr_react(a: &Value) -> ExecResult<HostedCall> {
+    let target = choice(a, "target", ReactTarget::Pr, &[("pr", ReactTarget::Pr), ("comment", ReactTarget::Comment), ("review_comment", ReactTarget::ReviewComment)])?;
+    let comment_id = opt_uint(a, "comment_id")?;
+    if (target == ReactTarget::Pr) == comment_id.is_some() {
+        return Err(bad("`comment_id` is given with a `target` of `comment` or `review_comment`, and only then"));
+    }
+    let content = string(a, "content")?;
+    if !REACTIONS.contains(&content.as_str()) {
+        return Err(bad(format!("`content` must be one of {}", REACTIONS.join(", "))));
+    }
+    Ok(HostedCall::PrReact { number: number(a)?, target, comment_id, content, undo: flag(a, "undo") })
+}
+
+fn pr_review_comment(provider: Provider, a: &Value) -> ExecResult<HostedCall> {
+    let commit_id = string(a, "commit_id")?;
+    sha("commit_id", &commit_id)?;
+    let path = string(a, "path")?;
+    file_path("path", &path)?;
+    let line = positive(a, "line")?.ok_or_else(|| bad("`line` must be a positive integer"))?;
+    let start_line = positive(a, "start_line")?;
+    let (base_sha, start_sha) = (text_arg(a, "base_sha", |s| sha("base_sha", s))?, text_arg(a, "start_sha", |s| sha("start_sha", s))?);
+    let old_path = text_arg(a, "old_path", |p| file_path("old_path", p))?;
+    if provider == Provider::Gitlab {
+        if start_line.is_some() {
+            return Err(bad("`start_line` is GitHub's; GitLab comments on one line"));
+        }
+        if base_sha.is_none() || start_sha.is_none() {
+            return Err(bad("`base_sha` and `start_sha` are required on GitLab"));
+        }
+    }
+    Ok(HostedCall::PrReviewComment { number: number(a)?, body: required_body(a)?, commit_id, path, line, start_line, base_sha, start_sha, old_path })
+}
+
+fn project_views(tool: &str, a: &Value) -> ExecResult<HostedCall> {
+    let owner = string(a, "owner")?;
+    owner_name(&owner)?;
+    let owner_type = choice(a, "owner_type", None, &[("organization", Some(OwnerType::Organization)), ("user", Some(OwnerType::User))])?.ok_or_else(|| bad("`owner_type` must be `organization` or `user`"))?;
+    let number = positive(a, "project_number")?;
+    Ok(match (tool, number) {
+        (PROJECT_VIEWS, Some(number)) => HostedCall::ProjectViews { owner, owner_type, number },
+        (PROJECT_VIEWS, None) => return Err(bad("`project_number` must be a positive integer")),
+        (_, number) => HostedCall::ProjectResolve { owner, owner_type, number },
+    })
+}
+
+fn project_field(tool: &str, a: &Value) -> ExecResult<HostedCall> {
+    let (project, item, field) = (string(a, "project")?, string(a, "item")?, string(a, "field")?);
+    token("project", &project)?;
+    token("item", &item)?;
+    token("field", &field)?;
+    Ok(if tool == PROJECT_FIELD_CLEAR {
+        HostedCall::ProjectFieldClear { project, item, field }
+    } else {
+        HostedCall::ProjectFieldSet { project, item, field, value: field_value(a)? }
+    })
+}
+
+fn field_value(a: &Value) -> ExecResult<FieldValue> {
+    if !a["number_value"].is_null() && !a["number_value"].as_f64().is_some_and(f64::is_finite) {
+        return Err(bad("`number_value` must be a number"));
+    }
+    let kind = choice(a, "kind", None, &[("text", Some(0)), ("number", Some(1)), ("date", Some(2)), ("single_select", Some(3)), ("iteration", Some(4))])?.ok_or_else(|| bad("`kind` must be one of `text`, `number`, `date`, `single_select`, `iteration`"))?;
+    if kind == 1 {
+        return a["number_value"].as_f64().filter(|n| n.is_finite()).map(FieldValue::Number).ok_or_else(|| bad("`number_value` must be a number"));
+    }
+    let v = string(a, "value")?;
+    match kind {
+        0 => body("value", &v)?,
+        2 => iso_date(&v)?,
+        _ => token("value", &v)?,
+    }
+    Ok(match kind {
+        0 => FieldValue::Text(v),
+        2 => FieldValue::Date(v),
+        3 => FieldValue::SingleSelect(v),
+        _ => FieldValue::Iteration(v),
+    })
+}
+
+fn issue_update(a: &Value) -> ExecResult<HostedCall> {
+    let closed = choice(a, "state", None, &[("closed", Some(true)), ("open", Some(false))])?;
+    let reason = choice(a, "state_reason", None, &[("completed", Some(StateReason::Completed)), ("not_planned", Some(StateReason::NotPlanned)), ("duplicate", Some(StateReason::Duplicate))])?;
+    let duplicate_of = positive(a, "duplicate_of")?;
+    if reason.is_some() && closed != Some(true) {
+        return Err(bad("`state_reason` applies with `state` `closed` only"));
+    }
+    match (reason, duplicate_of) {
+        (Some(StateReason::Duplicate), None) => return Err(bad("`duplicate_of` is required with `state_reason` `duplicate`")),
+        (Some(StateReason::Duplicate), Some(_)) | (_, None) => {}
+        (_, Some(_)) => return Err(bad("`duplicate_of` is valid only with `state_reason` `duplicate`")),
+    }
+    let update = IssueUpdate {
+        number: number(a)?,
+        closed,
+        reason,
+        duplicate_of,
+        title: title_of(a, "title")?,
+        body: body_of(a, "body")?,
+        add_labels: names(a, "add_labels", label)?,
+        remove_labels: names(a, "remove_labels", label)?,
+        add_assignees: names(a, "add_assignees", login)?,
+        remove_assignees: names(a, "remove_assignees", login)?,
+    };
+    let nothing = update.closed.is_none() && update.title.is_none() && update.body.is_none() && [&update.add_labels, &update.remove_labels, &update.add_assignees, &update.remove_assignees].iter().all(|l| l.is_empty());
+    if nothing {
+        return Err(bad("give at least one of `state`, `title`, `body`, `add_labels`, `remove_labels`, `add_assignees`, `remove_assignees`"));
+    }
+    Ok(HostedCall::IssueUpdate(Box::new(update)))
+}
+
 const REACTIONS: [&str; 8] = ["+1", "-1", "laugh", "confused", "heart", "hooray", "rocket", "eyes"];
 
 impl HostedOp {
@@ -873,33 +1074,11 @@ impl HostedOp {
         }
         let host_arg = text_arg(a, "host", host)?;
         let repo = text_arg(a, "repo", |r| slug(provider, r))?;
-        let need_repo = |repo: &Option<String>| repo.is_some().then_some(()).ok_or_else(|| bad("`repo` is required"));
         let timeout_default = if tool == REPO_CLONE { CLONE_TIMEOUT_DEFAULT_MS } else { TIMEOUT_DEFAULT_MS };
         let timeout_ms = match opt_uint(a, "timeout_ms")? {
             None => timeout_default,
             Some(t) if (1..=TIMEOUT_MAX_MS).contains(&t) => t,
             Some(_) => return Err(bad(format!("`timeout_ms` must be 1-{TIMEOUT_MAX_MS}"))),
-        };
-        let title_of = |key: &str| text_arg(a, key, |t| one_line("title", t, TITLE_MAX));
-        let body_of = |key: &str| text_arg(a, key, |t| body(key, t));
-        let branch_of = |key: &str| text_arg(a, key, |t| ref_name(key, t));
-        let required_body = || -> ExecResult<String> {
-            let text = string(a, "body")?;
-            body("body", &text)?;
-            if text.trim().is_empty() {
-                return Err(bad("`body` must not be empty"));
-            }
-            Ok(text)
-        };
-        let thread_of = || -> ExecResult<String> {
-            let t = string(a, "thread")?;
-            token("thread", &t)?;
-            Ok(t)
-        };
-        let flow_of = || -> ExecResult<String> {
-            let t = string(a, "flow")?;
-            token("flow", &t)?;
-            Ok(t)
         };
         let call = match tool {
             REPO_VIEW => HostedCall::RepoView,
@@ -918,17 +1097,14 @@ impl HostedOp {
             }
             REPO_PUBLISH => {
                 need_repo(&repo)?;
-                let dir = opt_string(a, "dir")?.unwrap_or_else(|| ".".into());
-                path("dir", &dir)?;
-                let description = text_arg(a, "description", |d| one_line("description", d, 1024))?;
-                HostedCall::RepoPublish { dir, visibility: choice(a, "visibility", Visibility::Private, &[("private", Visibility::Private), ("public", Visibility::Public)])?, description }
+                repo_publish(a)?
             }
             PR_LIST => HostedCall::PrList {
                 state: choice(a, "state", PrState::Open, &[("open", PrState::Open), ("closed", PrState::Closed), ("merged", PrState::Merged), ("all", PrState::All)])?,
                 author: text_arg(a, "author", login)?,
                 label: text_arg(a, "label", label)?,
-                base: branch_of("base")?,
-                head: branch_of("head")?,
+                base: branch_of(a, "base")?,
+                head: branch_of(a, "head")?,
                 search: text_arg(a, "search", search_text)?,
                 limit: limit(a)?,
             },
@@ -941,9 +1117,9 @@ impl HostedOp {
             },
             ISSUE_VIEW => HostedCall::IssueView { number: number(a)? },
             ISSUE_COMMENTS => HostedCall::IssueComments { number: number(a)? },
-            ISSUE_COMMENT => HostedCall::IssueComment { number: number(a)?, body: required_body()? },
+            ISSUE_COMMENT => HostedCall::IssueComment { number: number(a)?, body: required_body(a)? },
             ISSUE_EDIT => {
-                let (title, body) = (title_of("title")?, body_of("body")?);
+                let (title, body) = (title_of(a, "title")?, body_of(a, "body")?);
                 if title.is_none() && body.is_none() {
                     return Err(bad("give at least one of `title`, `body`"));
                 }
@@ -956,26 +1132,9 @@ impl HostedOp {
             ISSUE_CREATE => {
                 let title = string(a, "title")?;
                 one_line("title", &title, TITLE_MAX)?;
-                HostedCall::IssueCreate { title, body: body_of("body")?, labels: names(a, "labels", label)? }
+                HostedCall::IssueCreate { title, body: body_of(a, "body")?, labels: names(a, "labels", label)? }
             }
-            ISSUE_SEARCH | ISSUE_COUNT => {
-                let kind = choice(a, "kind", WorkKind::All, &[("all", WorkKind::All), ("issue", WorkKind::Issue), ("pr", WorkKind::Pr)])?;
-                let state = choice(a, "state", PrState::Open, &[("open", PrState::Open), ("closed", PrState::Closed), ("merged", PrState::Merged), ("all", PrState::All)])?;
-                if state == PrState::Merged && kind != WorkKind::Pr {
-                    return Err(bad("`state` `merged` applies to `kind` `pr` only"));
-                }
-                let (author, label, search) = (text_arg(a, "author", login)?, text_arg(a, "label", work_label)?, text_arg(a, "search", search_text)?);
-                if tool == ISSUE_COUNT {
-                    HostedCall::IssueCount { kind, state, author, label, search }
-                } else {
-                    let page = match opt_uint(a, "page")? {
-                        None => 1,
-                        Some(n) if (1..=100).contains(&n) => n,
-                        Some(_) => return Err(bad("`page` must be 1-100")),
-                    };
-                    HostedCall::IssueSearch { kind, state, author, label, search, limit: limit(a)?, page }
-                }
-            }
+            ISSUE_SEARCH | ISSUE_COUNT => issue_search(tool, a)?,
             ISSUE_TODOS => HostedCall::IssueTodos { limit: limit(a)? },
             PR_VIEW => HostedCall::PrView { number: number(a)? },
             PR_DIFF => HostedCall::PrDiff { number: number(a)? },
@@ -989,60 +1148,21 @@ impl HostedOp {
                 one_line("title", &title, TITLE_MAX)?;
                 let head = string(a, "head")?;
                 ref_name("head", &head)?;
-                HostedCall::PrCreate { title, body: body_of("body")?, head, base: branch_of("base")?, draft: flag(a, "draft"), labels: names(a, "labels", label)?, reviewers: names(a, "reviewers", login)? }
+                HostedCall::PrCreate { title, body: body_of(a, "body")?, head, base: branch_of(a, "base")?, draft: flag(a, "draft"), labels: names(a, "labels", label)?, reviewers: names(a, "reviewers", login)? }
             }
             PR_EDIT => {
-                let (title, body, base) = (title_of("title")?, body_of("body")?, branch_of("base")?);
+                let (title, body, base) = (title_of(a, "title")?, body_of(a, "body")?, branch_of(a, "base")?);
                 if title.is_none() && body.is_none() && base.is_none() {
                     return Err(bad("give at least one of `title`, `body`, `base`"));
                 }
                 HostedCall::PrEdit { number: number(a)?, title, body, base }
             }
             PR_READY => HostedCall::PrReady { number: number(a)?, undo: flag(a, "undo") },
-            PR_COMMENT => HostedCall::PrComment { number: number(a)?, body: required_body()? },
-            PR_REPLY => {
-                let comment_id = opt_uint(a, "comment_id")?.map(|c| if (1..=i64::MAX as u64).contains(&c) { Ok(c) } else { Err(bad("`comment_id` must be a positive integer")) }).transpose()?;
-                let thread = if a.get("thread").is_some_and(|t| !t.is_null()) { Some(thread_of()?) } else { None };
-                match (provider, &thread, comment_id) {
-                    (_, Some(_), Some(_)) | (_, None, None) => return Err(bad("give one of `thread` and `comment_id`")),
-                    (Provider::Gitlab, None, Some(_)) => return Err(bad("`comment_id` names a GitHub review comment; GitLab replies by `thread`")),
-                    _ => {}
-                }
-                HostedCall::PrReply { number: number(a)?, thread, comment_id, body: required_body()? }
-            }
-            PR_REVIEW => {
-                let verdict = choice(a, "verdict", None, &[("approve", Some(Verdict::Approve)), ("request_changes", Some(Verdict::RequestChanges)), ("comment", Some(Verdict::Comment))])?.ok_or_else(|| bad("`verdict` is required: approve, request_changes or comment"))?;
-                let text = body_of("body")?.filter(|b| !b.trim().is_empty());
-                if verdict != Verdict::Approve && text.is_none() {
-                    return Err(bad("`body` is required with this verdict"));
-                }
-                HostedCall::PrReview { number: number(a)?, verdict, body: text }
-            }
-            PR_REQUEST_REVIEWERS | PR_LABELS => {
-                let check: fn(&str) -> ExecResult<()> = if tool == PR_LABELS { label } else { login };
-                let (add, remove) = (names(a, "add", check)?, names(a, "remove", check)?);
-                if add.is_empty() && remove.is_empty() {
-                    return Err(bad("give at least one name in `add` or `remove`"));
-                }
-                let number = number(a)?;
-                if tool == PR_LABELS {
-                    HostedCall::PrLabels { number, add, remove }
-                } else {
-                    HostedCall::PrRequestReviewers { number, add, remove }
-                }
-            }
-            PR_REACT => {
-                let target = choice(a, "target", ReactTarget::Pr, &[("pr", ReactTarget::Pr), ("comment", ReactTarget::Comment), ("review_comment", ReactTarget::ReviewComment)])?;
-                let comment_id = opt_uint(a, "comment_id")?;
-                if (target == ReactTarget::Pr) == comment_id.is_some() {
-                    return Err(bad("`comment_id` is given with a `target` of `comment` or `review_comment`, and only then"));
-                }
-                let content = string(a, "content")?;
-                if !REACTIONS.contains(&content.as_str()) {
-                    return Err(bad(format!("`content` must be one of {}", REACTIONS.join(", "))));
-                }
-                HostedCall::PrReact { number: number(a)?, target, comment_id, content, undo: flag(a, "undo") }
-            }
+            PR_COMMENT => HostedCall::PrComment { number: number(a)?, body: required_body(a)? },
+            PR_REPLY => pr_reply(provider, a)?,
+            PR_REVIEW => pr_review(a)?,
+            PR_REQUEST_REVIEWERS | PR_LABELS => pr_names(tool, a)?,
+            PR_REACT => pr_react(a)?,
             PR_STATE => {
                 let closed = choice(a, "state", None, &[("closed", Some(true)), ("open", Some(false))])?.ok_or_else(|| bad("`state` is required: closed or open"))?;
                 HostedCall::PrState { number: number(a)?, closed }
@@ -1052,7 +1172,7 @@ impl HostedOp {
                     (Provider::Github, None) => None,
                     _ => Some(number(a)?),
                 };
-                HostedCall::PrResolveThread { number, thread: thread_of()?, resolved: a.get("resolved").and_then(Value::as_bool).unwrap_or(true) }
+                HostedCall::PrResolveThread { number, thread: token_of(a, "thread")?, resolved: a.get("resolved").and_then(Value::as_bool).unwrap_or(true) }
             }
             PR_FILE_VIEWED => {
                 let pull_request = string(a, "pull_request")?;
@@ -1071,28 +1191,10 @@ impl HostedOp {
                 let comment = string(a, "comment")?;
                 token("comment", &comment)?;
                 let kind = choice(a, "kind", CommentKind::Issue, &[("issue", CommentKind::Issue), ("review", CommentKind::Review)])?;
-                HostedCall::PrCommentEdit { number: number(a)?, comment, kind, body: required_body()? }
+                HostedCall::PrCommentEdit { number: number(a)?, comment, kind, body: required_body(a)? }
             }
-            PR_REVIEW_COMMENT => {
-                let commit_id = string(a, "commit_id")?;
-                sha("commit_id", &commit_id)?;
-                let path = string(a, "path")?;
-                file_path("path", &path)?;
-                let line = positive(a, "line")?.ok_or_else(|| bad("`line` must be a positive integer"))?;
-                let start_line = positive(a, "start_line")?;
-                let (base_sha, start_sha) = (text_arg(a, "base_sha", |s| sha("base_sha", s))?, text_arg(a, "start_sha", |s| sha("start_sha", s))?);
-                let old_path = text_arg(a, "old_path", |p| file_path("old_path", p))?;
-                if provider == Provider::Gitlab {
-                    if start_line.is_some() {
-                        return Err(bad("`start_line` is GitHub's; GitLab comments on one line"));
-                    }
-                    if base_sha.is_none() || start_sha.is_none() {
-                        return Err(bad("`base_sha` and `start_sha` are required on GitLab"));
-                    }
-                }
-                HostedCall::PrReviewComment { number: number(a)?, body: required_body()?, commit_id, path, line, start_line, base_sha, start_sha, old_path }
-            }
-            RUN_LIST => HostedCall::RunList { branch: branch_of("branch")?, limit: limit(a)? },
+            PR_REVIEW_COMMENT => pr_review_comment(provider, a)?,
+            RUN_LIST => HostedCall::RunList { branch: branch_of(a, "branch")?, limit: limit(a)? },
             RUN_VIEW => match opt_uint(a, "run")? {
                 Some(run) if run > 0 => HostedCall::RunView { run },
                 _ => return Err(bad("`run` must be a positive integer")),
@@ -1114,65 +1216,17 @@ impl HostedOp {
                 HostedCall::PrAutoMerge { number: number(a)?, enabled, method }
             }
             PROJECT_LIST => HostedCall::ProjectList,
-            PROJECT_RESOLVE | PROJECT_VIEWS => {
-                let owner = string(a, "owner")?;
-                owner_name(&owner)?;
-                let owner_type = choice(a, "owner_type", None, &[("organization", Some(OwnerType::Organization)), ("user", Some(OwnerType::User))])?.ok_or_else(|| bad("`owner_type` must be `organization` or `user`"))?;
-                let number = positive(a, "project_number")?;
-                match (tool, number) {
-                    (PROJECT_VIEWS, Some(number)) => HostedCall::ProjectViews { owner, owner_type, number },
-                    (PROJECT_VIEWS, None) => return Err(bad("`project_number` must be a positive integer")),
-                    (_, number) => HostedCall::ProjectResolve { owner, owner_type, number },
-                }
-            }
-            PROJECT_FIELD_SET | PROJECT_FIELD_CLEAR => {
-                let (project, item, field) = (string(a, "project")?, string(a, "item")?, string(a, "field")?);
-                token("project", &project)?;
-                token("item", &item)?;
-                token("field", &field)?;
-                if tool == PROJECT_FIELD_CLEAR {
-                    HostedCall::ProjectFieldClear { project, item, field }
-                } else {
-                    if !a["number_value"].is_null() && !a["number_value"].as_f64().is_some_and(f64::is_finite) {
-                        return Err(bad("`number_value` must be a number"));
-                    }
-                    let kind = choice(a, "kind", None, &[("text", Some(0)), ("number", Some(1)), ("date", Some(2)), ("single_select", Some(3)), ("iteration", Some(4))])?.ok_or_else(|| bad("`kind` must be one of `text`, `number`, `date`, `single_select`, `iteration`"))?;
-                    let value = if kind == 1 {
-                        let n = a["number_value"].as_f64().filter(|n| n.is_finite()).ok_or_else(|| bad("`number_value` must be a number"))?;
-                        FieldValue::Number(n)
-                    } else {
-                        let v = string(a, "value")?;
-                        match kind {
-                            0 => {
-                                body("value", &v)?;
-                                FieldValue::Text(v)
-                            }
-                            2 => {
-                                iso_date(&v)?;
-                                FieldValue::Date(v)
-                            }
-                            3 => {
-                                token("value", &v)?;
-                                FieldValue::SingleSelect(v)
-                            }
-                            _ => {
-                                token("value", &v)?;
-                                FieldValue::Iteration(v)
-                            }
-                        }
-                    };
-                    HostedCall::ProjectFieldSet { project, item, field, value }
-                }
-            }
+            PROJECT_RESOLVE | PROJECT_VIEWS => project_views(tool, a)?,
+            PROJECT_FIELD_SET | PROJECT_FIELD_CLEAR => project_field(tool, a)?,
             COMMENT_ADD => {
                 need_repo(&repo)?;
-                HostedCall::CommentAdd { number: number(a)?, body: required_body()? }
+                HostedCall::CommentAdd { number: number(a)?, body: required_body(a)? }
             }
             COMMENT_EDIT | COMMENT_DELETE => {
                 need_repo(&repo)?;
                 let comment_id = positive(a, "comment_id")?.ok_or_else(|| bad("`comment_id` must be a positive integer"))?;
                 if tool == COMMENT_EDIT {
-                    HostedCall::CommentEdit { comment_id, body: required_body()? }
+                    HostedCall::CommentEdit { comment_id, body: required_body(a)? }
                 } else {
                     HostedCall::CommentDelete { comment_id }
                 }
@@ -1188,34 +1242,7 @@ impl HostedOp {
             }
             ISSUE_UPDATE => {
                 need_repo(&repo)?;
-                let closed = choice(a, "state", None, &[("closed", Some(true)), ("open", Some(false))])?;
-                let reason = choice(a, "state_reason", None, &[("completed", Some(StateReason::Completed)), ("not_planned", Some(StateReason::NotPlanned)), ("duplicate", Some(StateReason::Duplicate))])?;
-                let duplicate_of = positive(a, "duplicate_of")?;
-                if reason.is_some() && closed != Some(true) {
-                    return Err(bad("`state_reason` applies with `state` `closed` only"));
-                }
-                match (reason, duplicate_of) {
-                    (Some(StateReason::Duplicate), None) => return Err(bad("`duplicate_of` is required with `state_reason` `duplicate`")),
-                    (Some(StateReason::Duplicate), Some(_)) | (_, None) => {}
-                    (_, Some(_)) => return Err(bad("`duplicate_of` is valid only with `state_reason` `duplicate`")),
-                }
-                let update = IssueUpdate {
-                    number: number(a)?,
-                    closed,
-                    reason,
-                    duplicate_of,
-                    title: title_of("title")?,
-                    body: body_of("body")?,
-                    add_labels: names(a, "add_labels", label)?,
-                    remove_labels: names(a, "remove_labels", label)?,
-                    add_assignees: names(a, "add_assignees", login)?,
-                    remove_assignees: names(a, "remove_assignees", login)?,
-                };
-                let nothing = update.closed.is_none() && update.title.is_none() && update.body.is_none() && [&update.add_labels, &update.remove_labels, &update.add_assignees, &update.remove_assignees].iter().all(|l| l.is_empty());
-                if nothing {
-                    return Err(bad("give at least one of `state`, `title`, `body`, `add_labels`, `remove_labels`, `add_assignees`, `remove_assignees`"));
-                }
-                HostedCall::IssueUpdate(Box::new(update))
+                issue_update(a)?
             }
             AUTH_STATUS => HostedCall::AuthStatus,
             AUTH_LOGIN_START => HostedCall::LoginStart,
@@ -1225,9 +1252,9 @@ impl HostedOp {
                     Some(t) if (1..=LOGIN_WAIT_MAX_MS).contains(&t) => t,
                     Some(_) => return Err(bad(format!("`timeout_ms` must be 1-{LOGIN_WAIT_MAX_MS}"))),
                 };
-                HostedCall::LoginWait { flow: flow_of()?, wait_ms }
+                HostedCall::LoginWait { flow: token_of(a, "flow")?, wait_ms }
             }
-            AUTH_LOGIN_CANCEL => HostedCall::LoginCancel { flow: flow_of()? },
+            AUTH_LOGIN_CANCEL => HostedCall::LoginCancel { flow: token_of(a, "flow")? },
             _ => return Err(bad(format!("{tool} is not a hosted action"))),
         };
         Ok(HostedOp { provider, host: host_arg, repo, timeout_ms, call })

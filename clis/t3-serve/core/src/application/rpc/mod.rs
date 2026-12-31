@@ -68,6 +68,21 @@ fn command_span(tag: &str, payload: &Value) -> Option<tracing::Span> {
     Some(tracing::info_span!("t3.command", otel.name = %format!("t3.{family}.{name}"), api.outcome = tracing::field::Empty))
 }
 
+/// Feeds a stream, named by its request, from another thread until the flag is set.
+type Follow<T> = fn(&Service, T, Value, Sender<(Value, Value)>, Arc<AtomicBool>);
+
+fn after(payload: &Value) -> Option<u64> {
+    payload.get("afterSequence").and_then(Value::as_u64)
+}
+
+/// The first frames of a stream, with the mark that they are complete when the caller asked for one.
+fn synchronized(payload: &Value, mut frames: Vec<Value>) -> Vec<Value> {
+    if payload.get("requestCompletionMarker").and_then(Value::as_bool).unwrap_or(false) {
+        frames.push(json!({"kind": "synchronized"}));
+    }
+    frames
+}
+
 impl Connection {
     pub fn new(svc: Service, principal: Principal) -> Connection {
         let (tx, live) = channel();
@@ -184,32 +199,132 @@ impl Connection {
         frames
     }
 
-    fn dispatch_request(&mut self, id: Value, tag: &str, payload: &Value, scopes: Option<&[&str]>) -> Vec<Value> {
-        match scopes {
-            None => {
-                self.svc.log("rpc.unsupported", &[("tag", tag.to_string()), ("known", "false".into())]);
-                return vec![rpc::exit_defect(&id, &format!("Unknown request tag: {tag}"))];
-            }
-            Some(needed) => {
-                if let Some(missing) = needed.iter().find(|n| !self.principal.scopes.iter().any(|s| s == *n)) {
-                    self.svc.log("rpc.denied", &[("tag", tag.to_string()), ("scope", missing.to_string()), ("tokenId", self.principal.token_id.clone())]);
-                    return vec![rpc::exit_failure(&id, wire::authorization_error(missing))];
-                }
-            }
+    /// Why a request is refused before it is read: an unknown tag, a scope the caller lacks or a payload that does not decode.
+    fn barred(&self, id: &Value, tag: &str, payload: &Value, scopes: Option<&[&str]>) -> Option<Value> {
+        let Some(needed) = scopes else {
+            self.svc.log("rpc.unsupported", &[("tag", tag.to_string()), ("known", "false".into())]);
+            return Some(rpc::exit_defect(id, &format!("Unknown request tag: {tag}")));
+        };
+        if let Some(missing) = needed.iter().find(|n| !self.principal.scopes.iter().any(|s| s == *n)) {
+            self.svc.log("rpc.denied", &[("tag", tag.to_string()), ("scope", missing.to_string()), ("tokenId", self.principal.token_id.clone())]);
+            return Some(rpc::exit_failure(id, wire::authorization_error(missing)));
         }
-        if let Some(message) = t3_contracts::payload::defect(tag, payload) {
-            self.svc.log("rpc.payload.undecodable", &[("tag", tag.to_string())]);
+        let message = t3_contracts::payload::defect(tag, payload)?;
+        self.svc.log("rpc.payload.undecodable", &[("tag", tag.to_string())]);
+        Some(rpc::exit_defect(id, &message))
+    }
+
+    /// Opens a stream that is given only its first frames.
+    fn idle(&mut self, id: Value, tag: &str, frames: Result<Vec<Value>, QueryFailure>) -> Vec<Value> {
+        match frames {
+            Ok(frames) => {
+                self.open(id, Kind::Idle, 0, frames);
+                vec![]
+            }
+            Err(failure) => vec![self.answered(&id, tag, Err(failure))],
+        }
+    }
+
+    /// Opens a stream that `follow` feeds from another thread until it is closed.
+    fn followed<T>(&mut self, id: Value, tag: &str, opened: Result<(T, Value), QueryFailure>, follow: Follow<T>) -> Vec<Value> {
+        match opened {
+            Ok((fold, first)) => {
+                let stop = Arc::new(AtomicBool::new(false));
+                follow(&self.svc, fold, id.clone(), self.setup_tx.clone(), stop.clone());
+                self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
+                vec![]
+            }
+            Err(failure) => vec![self.answered(&id, tag, Err(failure))],
+        }
+    }
+
+    fn follow_thread(&mut self, id: Value, payload: &Value) -> Vec<Value> {
+        let Some(thread) = payload.get("threadId").and_then(Value::as_str) else {
+            return vec![rpc::exit_failure(&id, wire::not_found_error("thread", ""))];
+        };
+        match self.svc.engine().thread_start(thread, after(payload)) {
+            Ok((frames, floor)) => {
+                let stop = Arc::new(AtomicBool::new(false));
+                self.svc.start_thread_event_follow(thread, stop.clone());
+                self.open(id, Kind::Thread { id: thread.to_string(), _stop: StopFollow(stop) }, floor, synchronized(payload, frames));
+                vec![]
+            }
+            Err(_) => vec![rpc::exit_failure(&id, wire::thread_projection_error(thread))],
+        }
+    }
+
+    fn follow_setup(&mut self, id: Value, payload: &Value) -> Vec<Value> {
+        let Some(thread) = payload.get("threadId").and_then(Value::as_str) else { return vec![rpc::exit_failure(&id, wire::not_found_error("thread", ""))] };
+        match self.svc.open_setup(thread) {
+            Some((fold, first)) => {
+                let stop = Arc::new(AtomicBool::new(false));
+                if !fold.finished() {
+                    self.svc.follow_setup(thread, fold, id.clone(), self.setup_tx.clone(), stop.clone());
+                }
+                self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
+            }
+            None => self.open(id, Kind::Idle, 0, vec![Value::Null]),
+        }
+        vec![]
+    }
+
+    fn terminal_stream(&mut self, id: Value, tag: &str, payload: &Value) -> Vec<Value> {
+        match self.svc.open_terminal_stream(payload, tag == "terminal.attach") {
+            Ok((follow, first)) => {
+                let stop = Arc::new(AtomicBool::new(false));
+                if !follow.ended() {
+                    self.svc.follow_terminal(follow, id.clone(), self.setup_tx.clone(), stop.clone());
+                }
+                self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, first);
+                vec![]
+            }
+            Err(failure) => vec![self.answered(&id, tag, Err(failure))],
+        }
+    }
+
+    fn command(&self, id: Value, tag: &str, payload: &Value) -> Vec<Value> {
+        let command = payload.get("command").filter(|c| c.is_object()).unwrap_or(payload);
+        let project = tag == "projects.mutate";
+        let kind = command.get("type").and_then(Value::as_str).unwrap_or("");
+        if let Some(Err(message)) = command.as_object().filter(|_| !project).and_then(|body| t3_contracts::payload::command_decoded(kind, body)) {
+            self.svc.log("rpc.command.undecodable", &[("tag", tag.to_string())]);
             return vec![rpc::exit_defect(&id, &message)];
         }
-        let after = payload.get("afterSequence").and_then(Value::as_u64);
-        let marker = payload.get("requestCompletionMarker").and_then(Value::as_bool).unwrap_or(false);
-        let synchronized = |mut frames: Vec<Value>| {
-            if marker {
-                frames.push(json!({"kind": "synchronized"}));
+        match self.svc.dispatch(if project { Family::Project } else { Family::Thread }, command) {
+            Ok(done) => vec![rpc::exit_success(&id, Some(done.row.unwrap_or_else(|| json!({"sequence": done.sequence}))))],
+            Err(Failure::Defect(message)) => {
+                self.svc.log("rpc.command.undecodable", &[("tag", tag.to_string())]);
+                vec![rpc::exit_defect(&id, &message)]
             }
-            frames
-        };
-        let command = payload.get("command").filter(|c| c.is_object()).unwrap_or(payload);
+            Err(Failure::Refused { command_id, command_type, message }) => {
+                self.svc.log("rpc.command.refused", &[("type", command_type.clone()), ("message", message.clone())]);
+                let missing = message.strip_prefix("project ").and_then(|m| m.strip_suffix(" does not exist"));
+                let error = match (project, missing) {
+                    (true, Some(missing)) => wire::project_not_found_error(&command_id, missing),
+                    (true, None) => wire::project_mutation_error(&command_id, wire::PROJECT_MUTATION_FAILED),
+                    (false, _) => wire::dispatch_error(&command_id, &command_type, &message),
+                };
+                vec![rpc::exit_failure(&id, error)]
+            }
+            Err(Failure::ThreadMissing { command_id, command_type, thread_id }) => {
+                self.svc.log("rpc.command.refused", &[("type", command_type.clone()), ("message", wire::projection_load_failed(&thread_id))]);
+                vec![rpc::exit_failure(&id, if project { wire::project_mutation_error(&command_id, wire::PROJECT_MUTATION_FAILED) } else { wire::dispatch_thread_missing(&command_id, &command_type, &thread_id) })]
+            }
+            Err(Failure::PreviouslyRejected { command_id, command_type, reason }) => {
+                self.svc.log("rpc.command.refused", &[("type", command_type.clone()), ("message", reason.clone())]);
+                vec![rpc::exit_failure(&id, if project { wire::project_mutation_error(&command_id, wire::PROJECT_MUTATION_FAILED) } else { wire::dispatch_previously_rejected(&command_id, &command_type, &reason) })]
+            }
+            Err(Failure::ProjectNotEmpty { command_id, project_id }) => {
+                self.svc.log("rpc.command.refused", &[("type", "project.delete".into()), ("message", wire::project_not_empty(&project_id))]);
+                vec![rpc::exit_failure(&id, wire::project_not_empty_error(&command_id, &project_id))]
+            }
+        }
+    }
+
+    fn dispatch_request(&mut self, id: Value, tag: &str, payload: &Value, scopes: Option<&[&str]>) -> Vec<Value> {
+        if let Some(refusal) = self.barred(&id, tag, payload, scopes) {
+            return vec![refusal];
+        }
         match tag {
             "server.probe" => vec![rpc::exit_success(&id, Some(json!({})))],
             "server.getConfig" => vec![rpc::exit_success(&id, Some(self.svc.server_config()))],
@@ -228,27 +343,14 @@ impl Connection {
                 self.open(id, Kind::Idle, 0, frames);
                 vec![]
             }
-            "orchestration.subscribeShell" => match self.svc.engine().shell_start(after) {
+            "orchestration.subscribeShell" => match self.svc.engine().shell_start(after(payload)) {
                 Ok((frames, floor)) => {
-                    self.open(id, Kind::Shell, floor, synchronized(frames));
+                    self.open(id, Kind::Shell, floor, synchronized(payload, frames));
                     vec![]
                 }
                 Err(m) => vec![rpc::exit_defect(&id, &m)],
             },
-            "orchestration.subscribeThread" => {
-                let Some(thread) = payload.get("threadId").and_then(Value::as_str) else {
-                    return vec![rpc::exit_failure(&id, wire::not_found_error("thread", ""))];
-                };
-                match self.svc.engine().thread_start(thread, after) {
-                    Ok((frames, floor)) => {
-                        let stop = Arc::new(AtomicBool::new(false));
-                        self.svc.start_thread_event_follow(thread, stop.clone());
-                        self.open(id, Kind::Thread { id: thread.to_string(), _stop: StopFollow(stop) }, floor, synchronized(frames));
-                        vec![]
-                    }
-                    Err(_) => vec![rpc::exit_failure(&id, wire::thread_projection_error(thread))],
-                }
-            }
+            "orchestration.subscribeThread" => self.follow_thread(id, payload),
             "orchestration.getThreadProjection" => {
                 let thread = payload.get("threadId").and_then(Value::as_str).unwrap_or("");
                 match self.svc.engine().thread_projection(thread) {
@@ -256,43 +358,7 @@ impl Connection {
                     None => vec![rpc::exit_failure(&id, wire::thread_projection_error(thread))],
                 }
             }
-            "orchestration.dispatchCommand" | "projects.mutate" => {
-                let project = tag == "projects.mutate";
-                let kind = command.get("type").and_then(Value::as_str).unwrap_or("");
-                if let Some(Err(message)) = command.as_object().filter(|_| !project).and_then(|body| t3_contracts::payload::command_decoded(kind, body)) {
-                    self.svc.log("rpc.command.undecodable", &[("tag", tag.to_string())]);
-                    return vec![rpc::exit_defect(&id, &message)];
-                }
-                match self.svc.dispatch(if project { Family::Project } else { Family::Thread }, command) {
-                    Ok(done) => vec![rpc::exit_success(&id, Some(done.row.unwrap_or_else(|| json!({"sequence": done.sequence}))))],
-                    Err(Failure::Defect(message)) => {
-                        self.svc.log("rpc.command.undecodable", &[("tag", tag.to_string())]);
-                        vec![rpc::exit_defect(&id, &message)]
-                    }
-                    Err(Failure::Refused { command_id, command_type, message }) => {
-                        self.svc.log("rpc.command.refused", &[("type", command_type.clone()), ("message", message.clone())]);
-                        let missing = message.strip_prefix("project ").and_then(|m| m.strip_suffix(" does not exist"));
-                        let error = match (project, missing) {
-                            (true, Some(missing)) => wire::project_not_found_error(&command_id, missing),
-                            (true, None) => wire::project_mutation_error(&command_id, wire::PROJECT_MUTATION_FAILED),
-                            (false, _) => wire::dispatch_error(&command_id, &command_type, &message),
-                        };
-                        vec![rpc::exit_failure(&id, error)]
-                    }
-                    Err(Failure::ThreadMissing { command_id, command_type, thread_id }) => {
-                        self.svc.log("rpc.command.refused", &[("type", command_type.clone()), ("message", wire::projection_load_failed(&thread_id))]);
-                        vec![rpc::exit_failure(&id, if project { wire::project_mutation_error(&command_id, wire::PROJECT_MUTATION_FAILED) } else { wire::dispatch_thread_missing(&command_id, &command_type, &thread_id) })]
-                    }
-                    Err(Failure::PreviouslyRejected { command_id, command_type, reason }) => {
-                        self.svc.log("rpc.command.refused", &[("type", command_type.clone()), ("message", reason.clone())]);
-                        vec![rpc::exit_failure(&id, if project { wire::project_mutation_error(&command_id, wire::PROJECT_MUTATION_FAILED) } else { wire::dispatch_previously_rejected(&command_id, &command_type, &reason) })]
-                    }
-                    Err(Failure::ProjectNotEmpty { command_id, project_id }) => {
-                        self.svc.log("rpc.command.refused", &[("type", "project.delete".into()), ("message", wire::project_not_empty(&project_id))]);
-                        vec![rpc::exit_failure(&id, wire::project_not_empty_error(&command_id, &project_id))]
-                    }
-                }
-            }
+            "orchestration.dispatchCommand" | "projects.mutate" => self.command(id, tag, payload),
             "orchestration.launchThread" => match self.svc.launch_thread(payload) {
                 Ok(result) => vec![rpc::exit_success(&id, Some(result))],
                 Err(LaunchFailure::Defect(message)) => {
@@ -324,20 +390,8 @@ impl Connection {
             "peerLinks.answerRequest" => vec![self.answered(&id, tag, Err(self.svc.peer_links_answer(payload)))],
             "guestShare.create" => vec![self.answered(&id, tag, self.svc.guest_share_create(payload).map(Some))],
             "secrets.answerRequest" => vec![self.answered(&id, tag, self.svc.answer_secret(payload).map(|()| None))],
-            "orchestration.subscribePromptSuggestion" => match self.svc.prompt_suggestion(payload) {
-                Ok(frames) => {
-                    self.open(id, Kind::Idle, 0, frames);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
-            "orchestration.subscribeCommandOutput" => match self.svc.command_output(payload) {
-                Ok(frames) => {
-                    self.open(id, Kind::Idle, 0, frames);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
+            "orchestration.subscribePromptSuggestion" => self.idle(id, tag, self.svc.prompt_suggestion(payload)),
+            "orchestration.subscribeCommandOutput" => self.idle(id, tag, self.svc.command_output(payload)),
             "projects.ensureScratch" | "projects.createNew" | "projects.createFromThread" => {
                 let answer = match tag {
                     "projects.ensureScratch" => self.svc.ensure_scratch(),
@@ -360,20 +414,7 @@ impl Connection {
                 };
                 vec![self.answered(&id, tag, answer.map(Some))]
             }
-            "subscribeWorktreeSetup" => {
-                let Some(thread) = payload.get("threadId").and_then(Value::as_str) else { return vec![rpc::exit_failure(&id, wire::not_found_error("thread", ""))] };
-                match self.svc.open_setup(thread) {
-                    Some((fold, first)) => {
-                        let stop = Arc::new(AtomicBool::new(false));
-                        if !fold.finished() {
-                            self.svc.follow_setup(thread, fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                        }
-                        self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                    }
-                    None => self.open(id, Kind::Idle, 0, vec![Value::Null]),
-                }
-                vec![]
-            }
+            "subscribeWorktreeSetup" => self.follow_setup(id, payload),
             "terminal.open" | "terminal.write" | "terminal.resize" | "terminal.clear" | "terminal.close" => {
                 let answer = match tag {
                     "terminal.open" => self.svc.terminal_open(payload).map(Some),
@@ -382,17 +423,7 @@ impl Connection {
                 };
                 vec![self.answered(&id, tag, answer)]
             }
-            "terminal.attach" | "terminal.observe" => match self.svc.open_terminal_stream(payload, tag == "terminal.attach") {
-                Ok((follow, first)) => {
-                    let stop = Arc::new(AtomicBool::new(false));
-                    if !follow.ended() {
-                        self.svc.follow_terminal(follow, id.clone(), self.setup_tx.clone(), stop.clone());
-                    }
-                    self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, first);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
+            "terminal.attach" | "terminal.observe" => self.terminal_stream(id, tag, payload),
             "vcs.refreshStatus" | "vcs.listRefs" | "vcs.switchRef" | "vcs.createRef" | "vcs.pull" | "review.getDiffPreview" | "review.getDiffFileContents" => {
                 let answer = match tag {
                     "vcs.refreshStatus" => self.svc.vcs_refresh_status(payload),
@@ -407,24 +438,8 @@ impl Connection {
             }
             "vcs.init" => vec![self.answered(&id, tag, self.svc.vcs_init(payload).map(|()| Some(Value::Null)))],
             "vcs.refreshBranch" => vec![self.answered(&id, tag, self.svc.vcs_refresh_branch(payload).map(|()| Some(Value::Null)))],
-            "subscribeVcsBranch" => match self.svc.open_vcs_branch(payload) {
-                Ok((fold, first)) => {
-                    let stop = Arc::new(AtomicBool::new(false));
-                    self.svc.follow_vcs_status(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                    self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
-            "subscribeVcsStatus" => match self.svc.open_vcs_status(payload) {
-                Ok((fold, first)) => {
-                    let stop = Arc::new(AtomicBool::new(false));
-                    self.svc.follow_vcs_status(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                    self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
+            "subscribeVcsBranch" => self.followed(id, tag, self.svc.open_vcs_branch(payload), Service::follow_vcs_status),
+            "subscribeVcsStatus" => self.followed(id, tag, self.svc.open_vcs_status(payload), Service::follow_vcs_status),
             "git.runStackedAction" => {
                 let stop = Arc::new(AtomicBool::new(false));
                 match self.svc.run_stacked_action(payload, id.clone(), self.setup_tx.clone(), stop.clone()) {
@@ -435,15 +450,7 @@ impl Connection {
                     Err(failure) => vec![self.answered(&id, tag, Err(failure))],
                 }
             }
-            "subscribeTerminalMetadata" => match self.svc.open_terminal_metadata() {
-                Ok((fold, first)) => {
-                    let stop = Arc::new(AtomicBool::new(false));
-                    self.svc.follow_terminal_metadata(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                    self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
+            "subscribeTerminalMetadata" => self.followed(id, tag, self.svc.open_terminal_metadata(), Service::follow_terminal_metadata),
             "provider.auth.start" | "provider.auth.respond" | "provider.auth.complete" | "provider.auth.cancel" | "provider.auth.logout" | "provider.chatgpt.reconnect-profile" | "provider.chatgpt.import-profile" | "provider.consumeResetCredit" | "server.refreshProviders" | "server.updateProvider" | "server.updateSettings" | "server.getUsageSummary" | "server.refreshUsageRates" | "server.getHostResources" | "server.prepareTriage" => {
                 let answer = match tag {
                     "provider.auth.start" => self.svc.provider_auth_start(payload),
@@ -473,15 +480,7 @@ impl Connection {
                 };
                 vec![self.answered(&id, tag, answer.map(Some))]
             }
-            "provider.auth.subscribe" => match self.svc.open_auth_stream(payload) {
-                Ok((fold, first)) => {
-                    let stop = Arc::new(AtomicBool::new(false));
-                    self.svc.follow_auth(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                    self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
+            "provider.auth.subscribe" => self.followed(id, tag, self.svc.open_auth_stream(payload), Service::follow_auth),
             "pullRequests.list" | "pullRequests.listStats" | "pullRequests.filterOptions" | "pullRequests.summary" | "pullRequests.preview" | "pullRequests.routing" | "pullRequests.routingIdentity" | "pullRequests.detail" | "pullRequests.checks" | "pullRequests.activity" | "pullRequests.threadComments" | "pullRequests.changeBreakdown" | "pullRequests.labelCandidates" | "pullRequests.reviewerCandidates" | "pullRequests.filesViewed" | "pullRequests.linkedThreads" | "sourceControl.lookupRepository" | "sourceControl.publishRepository" | "sourceControl.appAccess" | "sourceControl.signInStart" | "sourceControl.signInWait" | "projectClone.start" | "projectClone.cancel" | "projectClone.retry" => {
                 let answer = match tag {
                     "pullRequests.list" => self.svc.pr_list(payload),
@@ -561,13 +560,7 @@ impl Connection {
                 };
                 vec![self.answered(&id, tag, answer.map(Some))]
             }
-            "subscribeProjectClones" => {
-                let (fold, first) = self.svc.open_project_clones();
-                let stop = Arc::new(AtomicBool::new(false));
-                self.svc.follow_project_clones(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                vec![]
-            }
+            "subscribeProjectClones" => self.followed(id, tag, Ok(self.svc.open_project_clones()), Service::follow_project_clones),
             "attachments.createUploadUrl" | "attachments.delete" | "assets.createUrl" | "assets.persistChatAttachments" => {
                 let answer = match tag {
                     "attachments.createUploadUrl" => self.svc.attachment_upload_url(payload).map(Some),
@@ -608,22 +601,8 @@ impl Connection {
                 };
                 vec![self.answered(&id, tag, answer.map(Some))]
             }
-            "scheduledTasks.subscribe" => match self.svc.open_schedules() {
-                Ok((fold, first)) => {
-                    let stop = Arc::new(AtomicBool::new(false));
-                    self.svc.follow_schedules(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                    self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                    vec![]
-                }
-                Err(failure) => vec![self.answered(&id, tag, Err(failure))],
-            },
-            "server.getDatabaseStorage" => {
-                let (fold, first) = self.svc.open_storage_stream();
-                let stop = Arc::new(AtomicBool::new(false));
-                self.svc.follow_storage(fold, id.clone(), self.setup_tx.clone(), stop.clone());
-                self.open(id, Kind::Followed { _stop: StopFollow(stop) }, 0, vec![first]);
-                vec![]
-            }
+            "scheduledTasks.subscribe" => self.followed(id, tag, self.svc.open_schedules(), Service::follow_schedules),
+            "server.getDatabaseStorage" => self.followed(id, tag, Ok(self.svc.open_storage_stream()), Service::follow_storage),
             _ if crate::application::usecases::desk_admin::handles(tag) => match self.svc.desk_admin(tag, payload, &self.principal) {
                 Ok(Admin::Answer(result)) => vec![rpc::exit_success(&id, Some(result))],
                 Ok(Admin::Open(frames)) => {

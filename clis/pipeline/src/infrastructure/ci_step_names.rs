@@ -7,152 +7,81 @@ pub(crate) fn installs(name: &str) -> bool {
     ["install-test-deps", "install-wf", "install wf", "actions/chromium"].iter().any(|step| name.contains(step)) || name.split(|c: char| !c.is_alphanumeric()).any(|word| TOOLS.contains(&word))
 }
 
-/// Assigns `(category, subcategory)` for a command or step so every recorded execution rolls up cleanly.
-pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static str, &'static str) {
-    let p = parent_step.to_lowercase();
-    let c = command.to_lowercase();
-    let combined = format!("{p} {c}");
+/// The first subcategory with a word the text holds, or the last resort.
+type Names = (&'static [(&'static [&'static str], &'static str)], &'static str);
 
-    if p.starts_with("post ") || p == "complete job" || c.starts_with("post ") {
-        let sub = if combined.contains("checkout") {
-            "post-checkout"
-        } else if combined.contains("cache") || combined.contains("pnpm") {
-            "post-cache-save"
-        } else if combined.contains("stats") || combined.contains("upload") {
-            "stats-upload"
-        } else {
-            "complete-job"
-        };
-        return ("teardown", sub);
-    }
-    if c.contains("actions/checkout") || p.contains("checkout") || matches!(c.as_str(), "fetching the repository" | "checking out the ref" | "setting up auth" | "initializing the repository" | "getting git version info") {
-        let sub = if c.contains("fetching") {
-            "git-fetch"
-        } else if c.contains("checking out") {
-            "git-checkout"
-        } else if c.contains("auth") {
-            "git-auth"
-        } else if c.contains("submodule") {
-            "git-submodules"
-        } else {
-            "git-checkout"
-        };
-        return ("checkout", sub);
-    }
-    if combined.contains("cache") || combined.contains("azure/login") {
-        let sub = if combined.contains("package-cache") || combined.contains("pnpm") || combined.contains("cargo") {
-            "packages-cache"
-        } else if combined.contains("compiler-cache") {
-            "compiler-cache"
-        } else if combined.contains("configure-cache") || combined.contains("azure") {
-            "targets-cache"
-        } else if combined.contains("playwright") {
-            "browsers-cache"
-        } else if combined.contains("references") {
-            "references-cache"
-        } else {
-            "cache-misc"
-        };
-        return ("cache", sub);
-    }
-    if p == "set up job" || c.contains("setup-job") || c.contains("hosted-setup") || c.contains("hosted-dns") || c.contains("hosted-apt") || c.contains("hosted-stats") || c.contains("tailscale") || c.contains("rustup") || c.contains("setup-node") || c.contains("setup-bun") || c.contains("pnpm/action-setup") || c.contains("install-bws") || c.contains("install-wf") || c.contains("clis-bin") || c.contains("wf ci live") || c.contains("rm -rf /usr/share/dotnet") {
-        let sub = if combined.contains("tailscale") {
-            "tailnet"
-        } else if combined.contains("rustup") {
-            "toolchain-rust"
-        } else if combined.contains("setup-node") {
-            "toolchain-node"
-        } else if combined.contains("setup-bun") {
-            "toolchain-bun"
-        } else if combined.contains("pnpm/action-setup") {
-            "toolchain-pnpm"
-        } else if combined.contains("bws") {
-            "bws"
-        } else if combined.contains("clis") || combined.contains("install-wf") || combined.contains("download-artifact") {
-            "wf-binary"
-        } else if combined.contains("dns") {
-            "dns"
-        } else if combined.contains("apt") {
-            "apt-packages"
-        } else if combined.contains("rm -rf") || combined.contains("disk") {
-            "disk-cleanup"
-        } else if combined.contains("stats") {
-            "runner-telemetry"
-        } else if combined.contains("wf ci live") {
-            "live-comment"
-        } else {
-            "runner-setup"
-        };
-        return ("setup", sub);
-    }
-    if combined.contains("pnpm install") || combined.contains("install-test-deps") || combined.contains("playwright") && combined.contains("install") || combined.contains("actions/chromium") || combined.contains("install-ffmpeg") {
-        let sub = if combined.contains("pnpm install") {
-            "pnpm-install"
-        } else if combined.contains("playwright") || combined.contains("actions/chromium") {
-            "playwright-install"
-        } else if combined.contains("install-test-deps") {
-            "install-test-deps"
-        } else {
-            "deps-misc"
-        };
-        return ("install", sub);
-    }
-    if combined.contains("eas") && (combined.contains("update") || combined.contains("promote")) || combined.contains("deploy-pages") || combined.contains("upload-pages") || combined.contains("upload-artifact") || combined.contains("download-artifact") {
-        let sub = if combined.contains("eas") {
-            "eas-update"
-        } else if combined.contains("pages") {
-            "gh-pages"
-        } else if combined.contains("artifact") {
-            "artifact-transfer"
-        } else {
-            "deploy-misc"
-        };
-        return ("deploy", sub);
-    }
-    if combined.contains("targets of this job") || combined.contains("flow") || combined.contains("test") || combined.contains("typecheck") || combined.contains("lint") || combined.contains("e2e") || combined.contains("perf") || combined.contains("benchmark") || combined.contains("verify") {
-        let sub = if combined.contains("flow") {
-            "flow-tests"
-        } else if combined.contains("integration") {
-            "integration-tests"
-        } else if combined.contains("cli-e2e") || combined.contains("cli e2e") {
-            "cli-e2e-tests"
-        } else if combined.contains("browser") {
-            "browser-e2e-tests"
-        } else if combined.contains("android") {
-            "android-e2e-tests"
-        } else if combined.contains("ios") {
-            "ios-e2e-tests"
-        } else if combined.contains("react") || combined.contains("render") || combined.contains("perf") {
-            "perf-bench"
-        } else if combined.contains("typecheck") || combined.contains("lint") || combined.contains("unit") {
-            "lint-typecheck-unit"
-        } else {
-            "tests-misc"
-        };
-        return ("test", sub);
-    }
-    if combined.contains("build") || combined.contains("docker") || combined.contains("cargo") || combined.contains("export") {
-        let sub = if combined.contains("wf-build") || combined.contains("build-wf") || combined.contains("build wf") {
-            "wf-build"
-        } else if combined.contains("docker") || combined.contains("image") {
-            "docker-build"
-        } else if combined.contains("cargo") {
-            "cargo-build"
-        } else if combined.contains("expo") || combined.contains("export") {
-            "expo-export"
-        } else {
-            "ts-build"
-        };
-        return ("build", sub);
-    }
-    let sub = if combined.contains("plan") || combined.contains("shard") {
-        "ci-plan"
-    } else if combined.contains("report") || combined.contains("comment") || combined.contains("metrics") || combined.contains("dashboard") {
-        "ci-report"
-    } else {
-        "misc"
-    };
-    ("other", sub)
+const TEARDOWN: Names = (&[(&["checkout"], "post-checkout"), (&["cache", "pnpm"], "post-cache-save"), (&["stats", "upload"], "stats-upload")], "complete-job");
+const CHECKOUT: Names = (&[(&["fetching"], "git-fetch"), (&["checking out"], "git-checkout"), (&["auth"], "git-auth"), (&["submodule"], "git-submodules")], "git-checkout");
+const CACHE: Names = (
+    &[(&["package-cache", "pnpm", "cargo"], "packages-cache"), (&["compiler-cache"], "compiler-cache"), (&["configure-cache", "azure"], "targets-cache"), (&["playwright"], "browsers-cache"), (&["references"], "references-cache")],
+    "cache-misc",
+);
+const SETUP: Names = (
+    &[
+        (&["tailscale"], "tailnet"),
+        (&["rustup"], "toolchain-rust"),
+        (&["setup-node"], "toolchain-node"),
+        (&["setup-bun"], "toolchain-bun"),
+        (&["pnpm/action-setup"], "toolchain-pnpm"),
+        (&["bws"], "bws"),
+        (&["clis", "install-wf", "download-artifact"], "wf-binary"),
+        (&["dns"], "dns"),
+        (&["apt"], "apt-packages"),
+        (&["rm -rf", "disk"], "disk-cleanup"),
+        (&["stats"], "runner-telemetry"),
+        (&["wf ci live"], "live-comment"),
+    ],
+    "runner-setup",
+);
+const INSTALL: Names = (&[(&["pnpm install"], "pnpm-install"), (&["playwright", "actions/chromium"], "playwright-install"), (&["install-test-deps"], "install-test-deps")], "deps-misc");
+const DEPLOY: Names = (&[(&["eas"], "eas-update"), (&["pages"], "gh-pages"), (&["artifact"], "artifact-transfer")], "deploy-misc");
+const TEST: Names = (
+    &[
+        (&["flow"], "flow-tests"),
+        (&["integration"], "integration-tests"),
+        (&["cli-e2e", "cli e2e"], "cli-e2e-tests"),
+        (&["browser"], "browser-e2e-tests"),
+        (&["android"], "android-e2e-tests"),
+        (&["ios"], "ios-e2e-tests"),
+        (&["react", "render", "perf"], "perf-bench"),
+        (&["typecheck", "lint", "unit"], "lint-typecheck-unit"),
+    ],
+    "tests-misc",
+);
+const BUILD: Names = (&[(&["wf-build", "build-wf", "build wf"], "wf-build"), (&["docker", "image"], "docker-build"), (&["cargo"], "cargo-build"), (&["expo", "export"], "expo-export")], "ts-build");
+const OTHER: Names = (&[(&["plan", "shard"], "ci-plan"), (&["report", "comment", "metrics", "dashboard"], "ci-report")], "misc");
+
+const GIT_LINES: [&str; 5] = ["fetching the repository", "checking out the ref", "setting up auth", "initializing the repository", "getting git version info"];
+const SETUP_COMMANDS: [&str; 15] = [
+    "setup-job", "hosted-setup", "hosted-dns", "hosted-apt", "hosted-stats", "tailscale", "rustup", "setup-node", "setup-bun", "pnpm/action-setup", "install-bws", "install-wf", "clis-bin", "wf ci live",
+    "rm -rf /usr/share/dotnet",
+];
+
+fn has(text: &str, words: &[&str]) -> bool {
+    words.iter().any(|word| text.contains(word))
+}
+
+fn named(text: &str, (names, otherwise): Names) -> &'static str {
+    names.iter().find(|(words, _)| has(text, words)).map_or(otherwise, |(_, name)| name)
+}
+
+/// Assigns `(category, subcategory)` for a command or step so every recorded execution rolls up cleanly. The first category that fits wins.
+pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static str, &'static str) {
+    let (step, command) = (parent_step.to_lowercase(), command.to_lowercase());
+    let text = format!("{step} {command}");
+    let all = |words: &[&str]| words.iter().all(|word| text.contains(word));
+    let categories = [
+        (step.starts_with("post ") || step == "complete job" || command.starts_with("post "), "teardown", TEARDOWN, &text),
+        (command.contains("actions/checkout") || step.contains("checkout") || GIT_LINES.contains(&command.as_str()), "checkout", CHECKOUT, &command),
+        (has(&text, &["cache", "azure/login"]), "cache", CACHE, &text),
+        (step == "set up job" || has(&command, &SETUP_COMMANDS), "setup", SETUP, &text),
+        (has(&text, &["pnpm install", "install-test-deps", "actions/chromium", "install-ffmpeg"]) || all(&["playwright", "install"]), "install", INSTALL, &text),
+        (has(&text, &["deploy-pages", "upload-pages", "upload-artifact", "download-artifact"]) || all(&["eas", "update"]) || all(&["eas", "promote"]), "deploy", DEPLOY, &text),
+        (has(&text, &["targets of this job", "flow", "test", "typecheck", "lint", "e2e", "perf", "benchmark", "verify"]), "test", TEST, &text),
+        (has(&text, &["build", "docker", "cargo", "export"]), "build", BUILD, &text),
+    ];
+    let (_, category, names, read) = categories.into_iter().find(|(fits, ..)| *fits).unwrap_or((true, "other", OTHER, &text));
+    (category, named(read, names))
 }
 
 pub(crate) fn strip_sha(s: &str) -> String {

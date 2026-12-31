@@ -110,25 +110,62 @@ fn needs_target(app: &str, row: &Row) -> bool {
     app == "t3" && (row.kind == "command" || row.kind == "mutation")
 }
 
+/// What a row is, before anything is decided about it.
+fn identity(row: &Row) -> Map<String, Value> {
+    let mut o = Map::new();
+    o.insert("id".into(), row.id.clone().into());
+    o.insert("kind".into(), row.kind.clone().into());
+    o.insert("name".into(), row.name.clone().into());
+    if row.subscription {
+        o.insert("subscription".into(), true.into());
+    }
+    if row.extra.get("desktop") == Some(&Value::Bool(true)) {
+        o.insert("desktop".into(), true.into());
+    }
+    if !row.phone {
+        o.insert("phone".into(), false.into());
+    }
+    o
+}
+
+fn summary(list: &MethodsList, out: &[Value]) -> Value {
+    let count = |state: &str| out.iter().filter(|r| r["state"] == state).count();
+    // M3 before M10: by length, then by text.
+    let mut by_milestone: BTreeMap<(usize, String), usize> = BTreeMap::new();
+    for r in out.iter().filter(|r| r["state"] == "pending") {
+        let m = r["milestone"].as_str().unwrap_or("none").to_string();
+        *by_milestone.entry((m.len(), m)).or_default() += 1;
+    }
+    let by_milestone: Map<String, Value> = by_milestone.into_iter().map(|((_, m), n)| (m, n.into())).collect();
+    let mut by_kind: BTreeMap<String, usize> = BTreeMap::new();
+    for r in out {
+        *by_kind.entry(r["kind"].as_str().unwrap_or("").to_string()).or_default() += 1;
+    }
+    json!({
+        "rows": out.len(),
+        "served": count("served"),
+        "pending": count("pending"),
+        "notOffered": count("not-offered"),
+        "excluded": count("excluded"),
+        "flagged": count("flagged"),
+        "answeredByMapper": out.iter().filter(|r| r.get("note").is_some()).count(),
+        "byKind": by_kind,
+        "pendingByMilestone": by_milestone,
+        "desktop": {
+            "phoneRowsTheDesktopReaches": out.iter().filter(|r| r["desktop"] == true && r["phone"] != false).count(),
+            "desktopOnly": list.rows.iter().filter(|r| !r.phone && r.extra.get("desktop") == Some(&Value::Bool(true))).count(),
+            "ipcChannels": list.counts["desktop"]["ipcChannels"].clone(),
+        },
+    })
+}
+
 pub fn build(list: &MethodsList, decisions: &Decisions, answered: &BTreeMap<String, String>, evidence: &BTreeMap<String, Entry>, oracle: &dyn Evidence) -> Coverage {
     let app = list.app.as_str();
     let (mut out, mut problems) = (vec![], vec![]);
     let (mut unassigned, mut untargeted, mut incomplete, mut unproven, mut unreached, mut no_oracle) = (vec![], vec![], vec![], vec![], vec![], vec![]);
     let named = |id: &str| decisions.rows.contains_key(id) || decisions.targets.contains_key(id);
     for row in list.tracked_rows(&named) {
-        let mut o = Map::new();
-        o.insert("id".into(), row.id.clone().into());
-        o.insert("kind".into(), row.kind.clone().into());
-        o.insert("name".into(), row.name.clone().into());
-        if row.subscription {
-            o.insert("subscription".into(), true.into());
-        }
-        if row.extra.get("desktop") == Some(&Value::Bool(true)) {
-            o.insert("desktop".into(), true.into());
-        }
-        if !row.phone {
-            o.insert("phone".into(), false.into());
-        }
+        let mut o = identity(row);
         let decision = decisions.rows.get(&row.id);
         let (state, reason, decided) = match (row.class.as_deref(), decision) {
             (Some("flagged"), _) => ("flagged", Some(format!("behind {}: outside the parity target until the flag ships", row.extra.get("flag").and_then(Value::as_str).unwrap_or("a flag"))), None),
@@ -221,35 +258,8 @@ pub fn build(list: &MethodsList, decisions: &Decisions, answered: &BTreeMap<Stri
             problems.push(Problem { rule, message: message.into(), rows });
         }
     }
-    let count = |state: &str| out.iter().filter(|r| r["state"] == state).count();
-    let pending = count("pending");
-    // M3 before M10: by length, then by text.
-    let mut by_milestone: BTreeMap<(usize, String), usize> = BTreeMap::new();
-    for r in out.iter().filter(|r| r["state"] == "pending") {
-        let m = r["milestone"].as_str().unwrap_or("none").to_string();
-        *by_milestone.entry((m.len(), m)).or_default() += 1;
-    }
-    let by_milestone: Map<String, Value> = by_milestone.into_iter().map(|((_, m), n)| (m, n.into())).collect();
-    let mut by_kind: BTreeMap<String, usize> = BTreeMap::new();
-    for r in &out {
-        *by_kind.entry(r["kind"].as_str().unwrap_or("").to_string()).or_default() += 1;
-    }
-    let summary = json!({
-        "rows": out.len(),
-        "served": count("served"),
-        "pending": pending,
-        "notOffered": count("not-offered"),
-        "excluded": count("excluded"),
-        "flagged": count("flagged"),
-        "answeredByMapper": out.iter().filter(|r| r.get("note").is_some()).count(),
-        "byKind": by_kind,
-        "pendingByMilestone": by_milestone,
-        "desktop": {
-            "phoneRowsTheDesktopReaches": out.iter().filter(|r| r["desktop"] == true && r["phone"] != false).count(),
-            "desktopOnly": list.rows.iter().filter(|r| !r.phone && r.extra.get("desktop") == Some(&Value::Bool(true))).count(),
-            "ipcChannels": list.counts["desktop"]["ipcChannels"].clone(),
-        },
-    });
+    let summary = summary(list, &out);
+    let pending = out.iter().filter(|r| r["state"] == "pending").count();
     let json = json!({
         "schema": 1,
         "app": app,

@@ -153,6 +153,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &db_drift {
         wf_kit::wf_err!("wf: database package drift ({found})");
     }
+    let complexity = crate::complexity::check(root).findings;
+    for found in &complexity {
+        wf_kit::wf_err!("wf: {found}");
+    }
     let tool_names = crate::tool_names::check(root).findings;
     for found in &tool_names {
         wf_kit::wf_err!("wf: {found}");
@@ -228,6 +232,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "build-cache-violations", value: build_cache.len(), limit: 0, gated: true },
         // A build, test or CI tool is named only by its adapter and by what configures it (`tool_names`).
         Budget { name: "tool-name-violations", value: tool_names.len(), limit: 0, gated: true },
+        // No Rust function has more ways through it than the limit (`complexity`); the linter holds the TypeScript code to its own.
+        Budget { name: "complexity-violations", value: complexity.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
@@ -565,10 +571,10 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "db-drift", "tool-names", "write", "bindings", "write-known"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "db-drift", "tool-names", "complexity", "write", "bindings", "write-known"], positional: Positional::None, ..Spec::NONE };
 
 /// The options that each ask for one of these reports.
-const REPORTS: [&str; 12] = ["budget", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "db-drift", "hook-launcher", "build-cache", "waits", "unbounded", "tool-names"];
+const REPORTS: [&str; 13] = ["budget", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "db-drift", "hook-launcher", "build-cache", "waits", "unbounded", "tool-names", "complexity"];
 
 pub fn asks_for_a_report(modes: &wf_kit::args::Parsed) -> bool {
     REPORTS.iter().any(|report| modes.flag(report))
@@ -628,6 +634,10 @@ pub fn budget(args: &[String]) -> Option<i32> {
         }
         let report = crate::build_cache::check(&root);
         return answered(&report.json, &report.findings, "build cache rule broken (: ");
+    }
+    if p.flag("complexity") {
+        let report = crate::complexity::check(&root);
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("tool-names") {
         let report = crate::tool_names::check(&root);

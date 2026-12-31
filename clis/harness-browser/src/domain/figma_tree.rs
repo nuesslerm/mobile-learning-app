@@ -323,6 +323,78 @@ impl Packer<'_, '_> {
         [self.snap(x), self.snap(y), self.snap(x + number(&layer["width"])), self.snap(y + number(&layer["height"]))]
     }
 
+    /// How the box follows its parent. Returns whether it takes its size from it `[across, down]`.
+    fn pin_to(&self, around: &Around, layer: &Value, out: &mut Map<String, Value>) -> [bool; 2] {
+        let Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row, shared, flow } = around;
+        let [left, top, right, bottom] = self.edges(layer);
+        let kind = layer["type"].as_str().unwrap_or("frame");
+        let grows = kind == "frame" && layer["grow"].as_f64().unwrap_or_default() > 0.0;
+        let fills = |near: f64, far: f64, pad_near: f64, pad_far: f64| kind == "frame" && (near - pad_near).abs() < 1.0 && (far - pad_far).abs() < 1.0;
+        let (near_x, far_x, near_y, far_y) = (left - pl, pr - right, top - pt, pb - bottom);
+        // Boxes that share their parent's growth scale with it: stretched, each would lie over its neighbours.
+        let scales = |along: bool| (grows && along && *shared).then_some('x');
+        // A text is drawn at its own width inside the element's box, so its alignment says which edge it keeps;
+        // a field's text has the field's box, which widens with it.
+        let across = match (kind, layer["align"].as_str()) {
+            ("text", _) if layer["field"] == json!(true) => 's',
+            ("text", Some("center")) => 'c',
+            ("text", Some("right" | "end")) => 'r',
+            ("text", _) => 'l',
+            _ => held(layer, kind, 'l', 'r').or(scales(*row)).unwrap_or_else(|| pin(near_x, far_x, fills(near_x, far_x, *pad_left, *pad_right) || (grows && *row))),
+        };
+        let down = held(layer, kind, 't', 'b').or(scales(!*row)).unwrap_or_else(|| pin(near_y, far_y, fills(near_y, far_y, *pad_top, *pad_bottom) || (grows && !*row)));
+        if (across, down) != ('l', 'l') {
+            out.insert("p".into(), json!(format!("{across}{down}")));
+        }
+        let filled = around.filled(layer, [left, top, right, bottom]);
+        if flow.is_some() && layer["absolute"] == json!(true) {
+            out.insert("ab".into(), json!(1));
+        } else if filled != [false; 2] {
+            out.insert("z".into(), json!(filled.map(|fills| if fills { 'f' } else { '-' }).iter().collect::<String>()));
+        }
+        [filled[0] || matches!(across, 's' | 'x'), filled[1] || matches!(down, 's' | 'x')]
+    }
+
+    fn stroke(&mut self, layer: &Value, light: &Value, out: &mut Map<String, Value>) {
+        if let Some(sides) = border(&layer["border"], |side, dark| self.ink(dark, &light["border"][side]["color"])) {
+            // One stroke has one colour: the canvas draws another side's as an inner shadow, which shows on a fill only.
+            let colours: Vec<&Value> = match sides.as_array() {
+                Some(four) if four.len() == 4 => four.iter().filter(|side| side.is_array()).map(|side| &side[1]).collect(),
+                _ => Vec::new(),
+            };
+            if layer["fill"].is_null() && colours.iter().any(|colour| *colour != colours[0]) {
+                self.skipped.push(format!("{}: a border in two colours on a box with no fill", self.path));
+            }
+            out.insert("s".into(), sides);
+        }
+    }
+
+    fn auto_layout(&self, flow: &Flow, around: &Around, in_flow: &[&Value], resized: [bool; 2]) -> Value {
+        // The box hugs its content along an axis when nothing else sizes it there and its content is exactly as large.
+        let boxes: Vec<([f64; 4], [bool; 2])> = in_flow.iter().map(|c| (self.edges(c), around.filled(c, self.edges(c)))).collect();
+        let (along, across) = if flow.row { (0, 1) } else { (1, 0) };
+        let length = |edges: &[f64; 4], axis: usize| edges[axis + 2] - edges[axis];
+        let room = |axis: usize| if axis == 0 { around.padding[3] + around.padding[1] } else { around.padding[0] + around.padding[2] };
+        let free = |axis: usize| !resized[axis] && boxes.iter().all(|(_, filled)| !filled[axis]);
+        let size = [length(&around.edges, 0), length(&around.edges, 1)];
+        let in_a_line = boxes.iter().map(|(edges, _)| length(edges, along)).sum::<f64>() + flow.gap * (boxes.len() - 1) as f64 + room(along);
+        let tallest = boxes.iter().map(|(edges, _)| length(edges, across)).fold(0.0, f64::max) + room(across);
+        let mut hugs = String::new();
+        if free(along) && flow.justify != 'b' && (in_a_line - size[along]).abs() <= 1.0 {
+            hugs.push('p');
+        }
+        if free(across) && (tallest - size[across]).abs() <= 1.0 {
+            hugs.push('c');
+        }
+        let padding: Vec<Value> = flow.padding.iter().map(|side| short(*side)).collect();
+        let padding = if padding.iter().all(|side| *side == padding[0]) { padding[0].clone() } else { Value::Array(padding) };
+        let mut named = vec![json!(if flow.row { "h" } else { "v" }), short(flow.gap), padding, json!(flow.justify), json!(flow.align)];
+        if !hugs.is_empty() {
+            named.push(json!(hugs));
+        }
+        Value::Array(named)
+    }
+
     /// The root has no parent and takes no pins. Text and icons keep their size, so they never stretch.
     fn pack(&mut self, layer: &Value, light: &Value, parent: Option<&Around>) -> Value {
         let [left, top, right, bottom] = self.edges(layer);
@@ -330,34 +402,7 @@ impl Packer<'_, '_> {
         let mut out = Map::new();
         out.insert("b".into(), json!([short(left), short(top), short(right - left), short(bottom - top)]));
         // Whether the box takes its size from its parent `[across, down]`; the root is as large as it was captured.
-        let mut resized = [parent.is_none(); 2];
-        if let Some(around @ Around { edges: [pl, pt, pr, pb], padding: [pad_top, pad_right, pad_bottom, pad_left], row, shared, flow }) = parent {
-            let grows = kind == "frame" && layer["grow"].as_f64().unwrap_or_default() > 0.0;
-            let fills = |near: f64, far: f64, pad_near: f64, pad_far: f64| kind == "frame" && (near - pad_near).abs() < 1.0 && (far - pad_far).abs() < 1.0;
-            let (near_x, far_x, near_y, far_y) = (left - pl, pr - right, top - pt, pb - bottom);
-            // Boxes that share their parent's growth scale with it: stretched, each would lie over its neighbours.
-            let scales = |along: bool| (grows && along && *shared).then_some('x');
-            // A text is drawn at its own width inside the element's box, so its alignment says which edge it keeps;
-            // a field's text has the field's box, which widens with it.
-            let across = match (kind, layer["align"].as_str()) {
-                ("text", _) if layer["field"] == json!(true) => 's',
-                ("text", Some("center")) => 'c',
-                ("text", Some("right" | "end")) => 'r',
-                ("text", _) => 'l',
-                _ => held(layer, kind, 'l', 'r').or(scales(*row)).unwrap_or_else(|| pin(near_x, far_x, fills(near_x, far_x, *pad_left, *pad_right) || (grows && *row))),
-            };
-            let down = held(layer, kind, 't', 'b').or(scales(!*row)).unwrap_or_else(|| pin(near_y, far_y, fills(near_y, far_y, *pad_top, *pad_bottom) || (grows && !*row)));
-            if (across, down) != ('l', 'l') {
-                out.insert("p".into(), json!(format!("{across}{down}")));
-            }
-            let filled = around.filled(layer, [left, top, right, bottom]);
-            if flow.is_some() && layer["absolute"] == json!(true) {
-                out.insert("ab".into(), json!(1));
-            } else if filled != [false; 2] {
-                out.insert("z".into(), json!(filled.map(|fills| if fills { 'f' } else { '-' }).iter().collect::<String>()));
-            }
-            resized = [filled[0] || matches!(across, 's' | 'x'), filled[1] || matches!(down, 's' | 'x')];
-        }
+        let resized = parent.map_or([true; 2], |around| self.pin_to(around, layer, &mut out));
         let name = layer["name"].as_str().unwrap_or_default();
         if !matches!(name, "" | "div" | "svg") {
             out.insert("n".into(), json!(name));
@@ -380,36 +425,13 @@ impl Packer<'_, '_> {
             out.insert("f".into(), self.named_ink(swatch(layer), &layer["fill"], &light["fill"]));
         }
         if kind == "text" {
-            out.insert("tx".into(), layer["characters"].clone());
-            out.insert("fs".into(), json!([layer["font"]["size"], layer["font"]["weight"]]));
-            if layer["lines"].as_u64().unwrap_or(1) > 1 {
-                out.insert("ln".into(), layer["lines"].clone());
-            }
-            if layer["field"] == json!(true) {
-                out.insert("bx".into(), json!(1));
-            }
-            if layer["font"]["tabular"] == json!(true) {
-                out.insert("tn".into(), json!(1));
-            }
-            if let Some(align @ ("center" | "right" | "end")) = layer["align"].as_str() {
-                out.insert("a".into(), json!(if align == "center" { "c" } else { "r" }));
-            }
+            letters(layer, &mut out);
             return Value::Object(out);
         }
         if !matches!(kind, "frame") {
             self.skipped.push(format!("{}: {kind} drawn as an empty box", self.path));
         }
-        if let Some(sides) = border(&layer["border"], |side, dark| self.ink(dark, &light["border"][side]["color"])) {
-            // One stroke has one colour: the canvas draws another side's as an inner shadow, which shows on a fill only.
-            let colours: Vec<&Value> = match sides.as_array() {
-                Some(four) if four.len() == 4 => four.iter().filter(|side| side.is_array()).map(|side| &side[1]).collect(),
-                _ => Vec::new(),
-            };
-            if layer["fill"].is_null() && colours.iter().any(|colour| *colour != colours[0]) {
-                self.skipped.push(format!("{}: a border in two colours on a box with no fill", self.path));
-            }
-            out.insert("s".into(), sides);
-        }
+        self.stroke(layer, light, &mut out);
         if let Some(radii) = layer["radius"].as_array().filter(|r| r.iter().any(|v| number(v) != 0.0)) {
             let all: Vec<Value> = radii.iter().map(|v| short(number(v))).collect();
             out.insert("r".into(), if all.iter().all(|v| *v == all[0]) { all[0].clone() } else { Value::Array(all) });
@@ -433,34 +455,30 @@ impl Packer<'_, '_> {
             flow: laid.as_ref().map(|flow| flow.stretch),
         };
         if let Some(flow) = laid {
-            // The box hugs its content along an axis when nothing else sizes it there and its content is exactly as large.
-            let boxes: Vec<([f64; 4], [bool; 2])> = in_flow.iter().map(|c| (self.edges(c), around.filled(c, self.edges(c)))).collect();
-            let (along, across) = if flow.row { (0, 1) } else { (1, 0) };
-            let length = |edges: &[f64; 4], axis: usize| edges[axis + 2] - edges[axis];
-            let room = |axis: usize| if axis == 0 { around.padding[3] + around.padding[1] } else { around.padding[0] + around.padding[2] };
-            let free = |axis: usize| !resized[axis] && boxes.iter().all(|(_, filled)| !filled[axis]);
-            let size = [right - left, bottom - top];
-            let in_a_line = boxes.iter().map(|(edges, _)| length(edges, along)).sum::<f64>() + flow.gap * (boxes.len() - 1) as f64 + room(along);
-            let tallest = boxes.iter().map(|(edges, _)| length(edges, across)).fold(0.0, f64::max) + room(across);
-            let mut hugs = String::new();
-            if free(along) && flow.justify != 'b' && (in_a_line - size[along]).abs() <= 1.0 {
-                hugs.push('p');
-            }
-            if free(across) && (tallest - size[across]).abs() <= 1.0 {
-                hugs.push('c');
-            }
-            let padding: Vec<Value> = flow.padding.iter().map(|side| short(*side)).collect();
-            let padding = if padding.iter().all(|side| *side == padding[0]) { padding[0].clone() } else { Value::Array(padding) };
-            let mut named = vec![json!(if flow.row { "h" } else { "v" }), short(flow.gap), padding, json!(flow.justify), json!(flow.align)];
-            if !hugs.is_empty() {
-                named.push(json!(hugs));
-            }
-            out.insert("l".into(), Value::Array(named));
+            out.insert("l".into(), self.auto_layout(&flow, &around, &in_flow, resized));
         }
         if let Some(children) = layer["children"].as_array().filter(|c| !c.is_empty()) {
             out.insert("k".into(), Value::Array(children.iter().enumerate().map(|(at, c)| self.pack(c, &light["children"][at], Some(&around))).collect()));
         }
         Value::Object(out)
+    }
+}
+
+/// What a text layer says and how it is set.
+fn letters(layer: &Value, out: &mut Map<String, Value>) {
+    out.insert("tx".into(), layer["characters"].clone());
+    out.insert("fs".into(), json!([layer["font"]["size"], layer["font"]["weight"]]));
+    if layer["lines"].as_u64().unwrap_or(1) > 1 {
+        out.insert("ln".into(), layer["lines"].clone());
+    }
+    if layer["field"] == json!(true) {
+        out.insert("bx".into(), json!(1));
+    }
+    if layer["font"]["tabular"] == json!(true) {
+        out.insert("tn".into(), json!(1));
+    }
+    if let Some(align @ ("center" | "right" | "end")) = layer["align"].as_str() {
+        out.insert("a".into(), json!(if align == "center" { "c" } else { "r" }));
     }
 }
 

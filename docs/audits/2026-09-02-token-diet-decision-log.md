@@ -6638,6 +6638,13 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Found on the way: the four skins' Markdown parser looped forever on a code fence with more than one word after it.
 - Decision: keep.
 
+### 2026-12-31 — a Rust function has at most 30 ways through it (#131, item 3.7)
+
+- The rule: `wf check --complexity`, in the simplicity budget, so before a commit and in CI. It counts as the TypeScript rule does. No exceptions; the 24 functions over it (worst: 117) were split first.
+- Measured after the split, over 28,913 functions and closures: 367 have more than 10 ways through them, 146 more than 15, 62 more than 20, none more than 30.
+- Benchmark (n=3, debug build on the Mac, no model): one thread took 7.9–10.4 s; sharing the files out over the processors takes 1.5–2.0 s, most of it listing the files.
+- Decision: keep. Next step down is 20, after splitting 62 functions.
+
 ### 2026-12-30 — reuse generated media across device input sessions (#142)
 
 - One macOS CLI run per case with a fresh cache, a debug build and no model. Generating “Why do we need a queue?” took 1,194 ms. Repeating it took 53 ms with the same 12,861 bytes. Changing the sentence took 1,072 ms and produced a different digest. A PNG took 689 ms and a two-second video using that frame took 166 ms.

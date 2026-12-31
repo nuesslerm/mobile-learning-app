@@ -123,6 +123,23 @@ impl Problems {
         }));
     }
 
+    /// Where the answer of `entry` is, unless it was deleted or is being written anew.
+    fn position(library: &Library, entry: &Answer) -> Option<usize> {
+        library
+            .answers
+            .iter()
+            .position(|a| a.id == entry.id && a.generation == entry.generation)
+    }
+
+    /// Keeps the library and tells its readers what the answer at `index` is now.
+    fn publish(&self, library: &mut Library, index: usize) {
+        let answer = library.answers[index].clone();
+        if let Err(error) = self.save(library) {
+            tracing::error!(event="reader.persist_failed",%error);
+        }
+        self.notify(library, "problem.answer", json!({"answer":answer}));
+    }
+
     fn save(&self, library: &Library) -> Result<(), String> {
         self.store.set(
             "reader",

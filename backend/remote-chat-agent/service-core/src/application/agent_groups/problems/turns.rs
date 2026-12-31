@@ -459,6 +459,40 @@ impl Problems {
         Some((updated, parts::replace("", &replacement, &repaired)))
     }
 
+    /// Names the conversation after its question and ends its turn; an answer whose turn cannot be ended failed.
+    fn finish_turn(&self, entry: &Answer, answer: &mut Answer) {
+        if entry.parent.is_none() {
+            if let Some(title) = heading(&answer.text, "Question").filter(|s| !s.is_empty()) {
+                if let Err(e) = self.engine.decide(
+                    &entry.thread,
+                    Command::Rename {
+                        title: title.chars().take(80).collect(),
+                    },
+                ) {
+                    tracing::warn!(event = "reader.rename_failed", error = e.0);
+                }
+            }
+        }
+        let reason = if answer.base_complete {
+            FinishReason::Completed
+        } else {
+            FinishReason::Failed
+        };
+        if let Err(error) = self.engine.record(
+            &entry.thread,
+            Some(&turn(entry)),
+            ThreadEvent::TurnFinished {
+                reason,
+                cause: None,
+                provider_completion: None,
+            },
+        ) {
+            tracing::warn!(event = "reader.finish_failed", error = error.0);
+            answer.status = "failed".into();
+            answer.base_complete = false;
+        }
+    }
+
     async fn generate(
         self: Arc<Self>,
         entry: Answer,
@@ -514,22 +548,15 @@ impl Problems {
         };
         if started && result.is_ok() && !missing.is_empty() && usable(&missing) {
             let mut library = self.lock();
-            let Some(answer) = library
-                .answers
-                .iter_mut()
-                .find(|a| a.id == entry.id && a.generation == entry.generation)
-            else {
+            let Some(index) = Self::position(&library, &entry) else {
                 return;
             };
+            let answer = &mut library.answers[index];
             answer.base_complete = true;
             answer.steps = parts::steps(&published);
             answer.missing = missing.iter().map(|s| s.to_string()).collect();
             answer.example_check = examples::check(&published);
-            let current = answer.clone();
-            if let Err(error) = self.save(&library) {
-                tracing::error!(event="reader.persist_failed",%error);
-            }
-            self.notify(&mut library, "problem.answer", json!({"answer":current}));
+            self.publish(&mut library, index);
         }
         if !missing.is_empty()
             && (started || repairing)
@@ -547,11 +574,7 @@ impl Problems {
             }
         }
         let mut library = self.lock();
-        let Some(index) = library
-            .answers
-            .iter()
-            .position(|a| a.id == entry.id && a.generation == entry.generation)
-        else {
+        let Some(index) = Self::position(&library, &entry) else {
             return;
         };
         if repairing && fixed.is_some() {
@@ -592,41 +615,8 @@ impl Problems {
         }
         a.status = if result.is_ok() { "complete" } else { "failed" }.into();
         if started {
-            if entry.parent.is_none() {
-                if let Some(title) = heading(&a.text, "Question").filter(|s| !s.is_empty()) {
-                    if let Err(e) = self.engine.decide(
-                        &entry.thread,
-                        Command::Rename {
-                            title: title.chars().take(80).collect(),
-                        },
-                    ) {
-                        tracing::warn!(event = "reader.rename_failed", error = e.0);
-                    }
-                }
-            }
-            let reason = if result.is_ok() {
-                FinishReason::Completed
-            } else {
-                FinishReason::Failed
-            };
-            if let Err(error) = self.engine.record(
-                &entry.thread,
-                Some(&turn(&entry)),
-                ThreadEvent::TurnFinished {
-                    reason,
-                    cause: None,
-                    provider_completion: None,
-                },
-            ) {
-                tracing::warn!(event = "reader.finish_failed", error = error.0);
-                a.status = "failed".into();
-                a.base_complete = false;
-            }
+            self.finish_turn(&entry, a);
         }
-        let answer = a.clone();
-        if let Err(error) = self.save(&library) {
-            tracing::error!(event="reader.persist_failed",%error);
-        }
-        self.notify(&mut library, "problem.answer", json!({"answer":answer}));
+        self.publish(&mut library, index);
     }
 }

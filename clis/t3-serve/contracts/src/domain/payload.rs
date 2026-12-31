@@ -470,79 +470,111 @@ fn decode(schema: &str, body: &Map<String, Value>) -> Option<String> {
     decode_in(schema, body, &[])
 }
 
-fn decode_in(schema: &str, body: &Map<String, Value>, prefix: &[String]) -> Option<String> {
-    for field in schema.split(' ') {
+/// A field of a schema: `name:kind`, with `?` for one that may be left out, `|` for one that may be null and `~` for both.
+struct Field<'a> {
+    name: &'a str,
+    kind: &'a str,
+    optional: bool,
+    nullable: bool,
+}
+
+impl<'a> Field<'a> {
+    fn parse(field: &'a str) -> Option<Field<'a>> {
         let (name, kind) = field.split_once(':')?;
         let (kind, tilde) = kind.strip_suffix('~').map_or((kind, false), |k| (k, true));
         let (kind, bar) = kind.strip_suffix('|').map_or((kind, false), |k| (k, true));
-        let nullable = tilde || bar;
         let (kind, optional) = kind.strip_suffix('?').map_or((kind, tilde), |k| (k, true));
-        let key: Vec<String> = prefix.iter().cloned().chain([name.to_string()]).collect();
-        match body.get(name) {
-            None if optional => {}
-            None => return Some(format!("Missing key\n  at {}", at(&key))),
-            Some(Value::Null) if nullable => {}
-            Some(v) if nullable && kind != "x" && !(if kind.starts_with("r(") { v.is_number() } else { is(kind, v) }) => return Some(format!("Expected {} | null\n  at {}", if kind.starts_with("r(") { "number".into() } else { expected(kind) }, at(&key))),
-            Some(v) if kind == "ms" => {
-                if let Some(d) = model_selection(v, name) {
-                    return Some(d);
-                }
-            }
-            Some(v) if kind == "dt" => match v.as_str() {
-                None => return Some(format!("Expected string\n  at {}", at(&key))),
-                Some(s) if !utc_date_time(s) => return Some(format!("Expected a valid UTC DateTime string\n  at {}", at(&key))),
-                Some(_) => {}
-            },
-            Some(_) if kind == "x" => {}
-            Some(v) if kind == "sp" => {
-                if let Some(d) = source_point(v, &key) {
-                    return Some(d);
-                }
-            }
-            Some(v) if kind == "kc" => {
-                if !keybinding_command(v) {
-                    return Some(keybinding_command_defect(&at(&key)));
-                }
-            }
-            Some(v) if kind == "pi" || kind == "pp" => match v.as_f64() {
-                None => return Some(format!("Expected number\n  at {}", at(&key))),
-                Some(n) if n.fract() == 0.0 && n <= 0.0 => return Some(format!("Expected a value greater than 0\n  at {}", at(&key))),
-                Some(n) if kind == "pp" && n.fract() == 0.0 && n >= 65536.0 => return Some(format!("Expected a value less than 65536\n  at {}", at(&key))),
-                Some(_) => {}
-            },
-            Some(v) if kind.starts_with("r(") => {
-                let (low, high) = bounds(kind);
-                match v.as_f64() {
-                    None => return Some(format!("Expected number\n  at {}", at(&key))),
-                    Some(n) if n.fract() == 0.0 && (n < low as f64 || n > high as f64) => return Some(format!("Expected a value between {low} and {high}\n  at {}", at(&key))),
-                    Some(_) => {}
-                }
-            }
-            Some(v) if kind.starts_with("o(") || kind.starts_with("a(") => {
-                if !is(kind, v) {
-                    return Some(format!("Expected {}\n  at {}", expected(kind), at(&key)));
-                }
-                let nested = NESTED.iter().find(|(n, _)| *n == &kind[2..kind.len() - 1]).map_or("", |(_, s)| *s);
-                if kind.starts_with("o(") {
-                    if let Some(d) = decode_in(nested, v.as_object()?, &key) {
-                        return Some(d);
-                    }
-                } else {
-                    for (i, item) in v.as_array()?.iter().enumerate() {
-                        let at_item: Vec<String> = key.iter().cloned().chain([i.to_string()]).collect();
-                        let Some(item) = item.as_object() else { return Some(format!("Expected object\n  at {}", at(&at_item))) };
-                        if let Some(d) = decode_in(nested, item, &at_item) {
-                            return Some(d);
-                        }
-                    }
-                }
-            }
-            Some(v) if !is(kind, v) => return Some(format!("Expected {}\n  at {}", if kind.starts_with("p(") { "string".into() } else { expected(kind) }, at(&key))),
-            Some(v) if kind.starts_with("p(") && !v.as_str().is_some_and(pattern(&kind[2..kind.len() - 1]).1) => return Some(format!("Expected {}\n  at {}", expected(kind), at(&key))),
-            Some(_) => {}
+        Some(Field { name, kind, optional, nullable: tilde || bar })
+    }
+}
+
+fn decode_in(schema: &str, body: &Map<String, Value>, prefix: &[String]) -> Option<String> {
+    for field in schema.split(' ') {
+        let field = Field::parse(field)?;
+        let key: Vec<String> = prefix.iter().cloned().chain([field.name.to_string()]).collect();
+        let defect = match body.get(field.name) {
+            None if field.optional => None,
+            None => Some(format!("Missing key\n  at {}", at(&key))),
+            Some(Value::Null) if field.nullable => None,
+            Some(value) => null_or(&field, value, &key).or_else(|| value_defect(&field, value, &key)),
+        };
+        if defect.is_some() {
+            return defect;
         }
     }
     None
+}
+
+/// The defect of a value that is neither null nor of a nullable field's kind.
+fn null_or(field: &Field, value: &Value, key: &[String]) -> Option<String> {
+    let kind = field.kind;
+    if !field.nullable || kind == "x" {
+        return None;
+    }
+    let (fits, wanted) = if kind.starts_with("r(") { (value.is_number(), "number".into()) } else { (is(kind, value), expected(kind)) };
+    (!fits).then(|| format!("Expected {wanted} | null\n  at {}", at(key)))
+}
+
+fn value_defect(field: &Field, value: &Value, key: &[String]) -> Option<String> {
+    let kind = field.kind;
+    match kind {
+        "ms" => model_selection(value, field.name),
+        "dt" => date_time_defect(value, key),
+        "x" => None,
+        "sp" => source_point(value, key),
+        "kc" => (!keybinding_command(value)).then(|| keybinding_command_defect(&at(key))),
+        "pi" | "pp" => positive_defect(kind == "pp", value, key),
+        _ if kind.starts_with("r(") => range_defect(kind, value, key),
+        _ if kind.starts_with("o(") || kind.starts_with("a(") => nested_defect(kind, value, key),
+        _ if !is(kind, value) => Some(format!("Expected {}\n  at {}", if kind.starts_with("p(") { "string".into() } else { expected(kind) }, at(key))),
+        _ if kind.starts_with("p(") && !value.as_str().is_some_and(pattern(&kind[2..kind.len() - 1]).1) => Some(format!("Expected {}\n  at {}", expected(kind), at(key))),
+        _ => None,
+    }
+}
+
+fn date_time_defect(value: &Value, key: &[String]) -> Option<String> {
+    match value.as_str() {
+        None => Some(format!("Expected string\n  at {}", at(key))),
+        Some(s) if !utc_date_time(s) => Some(format!("Expected a valid UTC DateTime string\n  at {}", at(key))),
+        Some(_) => None,
+    }
+}
+
+/// The defect of a positive integer; `port` holds it under 65536.
+fn positive_defect(port: bool, value: &Value, key: &[String]) -> Option<String> {
+    match value.as_f64() {
+        None => Some(format!("Expected number\n  at {}", at(key))),
+        Some(n) if n.fract() == 0.0 && n <= 0.0 => Some(format!("Expected a value greater than 0\n  at {}", at(key))),
+        Some(n) if port && n.fract() == 0.0 && n >= 65536.0 => Some(format!("Expected a value less than 65536\n  at {}", at(key))),
+        Some(_) => None,
+    }
+}
+
+fn range_defect(kind: &str, value: &Value, key: &[String]) -> Option<String> {
+    let (low, high) = bounds(kind);
+    match value.as_f64() {
+        None => Some(format!("Expected number\n  at {}", at(key))),
+        Some(n) if n.fract() == 0.0 && (n < low as f64 || n > high as f64) => Some(format!("Expected a value between {low} and {high}\n  at {}", at(key))),
+        Some(_) => None,
+    }
+}
+
+/// The first defect inside an object (`o(…)`) or an array of objects (`a(…)`).
+fn nested_defect(kind: &str, value: &Value, key: &[String]) -> Option<String> {
+    if !is(kind, value) {
+        return Some(format!("Expected {}\n  at {}", expected(kind), at(key)));
+    }
+    let nested = NESTED.iter().find(|(n, _)| *n == &kind[2..kind.len() - 1]).map_or("", |(_, s)| *s);
+    if kind.starts_with("o(") {
+        return decode_in(nested, value.as_object()?, key);
+    }
+    value.as_array()?.iter().enumerate().find_map(|(i, item)| {
+        let at_item: Vec<String> = key.iter().cloned().chain([i.to_string()]).collect();
+        match item.as_object() {
+            None => Some(format!("Expected object\n  at {}", at(&at_item))),
+            Some(item) => decode_in(nested, item, &at_item),
+        }
+    })
 }
 
 /// `OrchestrationV2ThreadForkSourcePoint`: a union on `type`, so a value with no member's `type` fails with all three members, and a member lacking its id names it.

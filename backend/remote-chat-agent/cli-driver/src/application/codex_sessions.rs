@@ -42,6 +42,100 @@ struct Thread {
     commands: HashSet<String>,
 }
 
+/// What a notification of the server leads to.
+#[derive(Default)]
+struct Followed {
+    events: Vec<ExecEvent>,
+    /// The turn to interrupt.
+    stop: Option<String>,
+    /// The commands an interrupted turn left running.
+    cleanup: Option<HashSet<String>>,
+}
+
+impl Thread {
+    /// Whether the notification waits for the goal acknowledgement, or is answered by it.
+    fn waits_for_goal(&mut self, method: &str, params: &Value) -> bool {
+        if let Some(goal) = &mut self.goal_submission {
+            if method == "turn/completed" {
+                goal.completion = Some(params.clone());
+                return true;
+            }
+            if matches!(method, "thread/goal/updated" | "thread/goal/cleared") {
+                // The set response is the source of the initial goal update.
+                return true;
+            }
+        }
+        false
+    }
+
+    fn follow(&mut self, thread: &str, turn: Option<&str>, method: &str, params: &Value) -> Followed {
+        if method == "item/started" && params["item"]["type"] == "commandExecution" {
+            self.commands.extend(params["item"]["id"].as_str().map(str::to_string));
+        }
+        let mut followed = Followed::default();
+        if let Some(plan) = &mut self.plan {
+            let item = &params["item"];
+            if method == "item/completed" && item["type"] == "plan" {
+                if let (Some(turn), Some(id), Some(text)) =
+                    (turn, item["id"].as_str(), item["text"].as_str().filter(|s| !s.trim().is_empty()))
+                {
+                    plan.proposal = Some((format!("codex-plan:{turn}:{id}"), text.into()));
+                }
+            }
+        }
+        self.completion.observe(method, params);
+        if self.provider_events {
+            if method == "turn/plan/updated" {
+                followed.events.extend(self.translator.provider_plan_events(thread, params).into_iter().flatten());
+            } else {
+                followed.events.extend(codex::provider_event(thread, method, params));
+            }
+        }
+        for step in self.translator.notification(method, params) {
+            match step {
+                Step::Event(e) => followed.events.push(e),
+                Step::Started(id) => {
+                    self.turn.get_or_insert(id.clone());
+                    if self.stop_asked {
+                        followed.stop = Some(id);
+                    }
+                }
+                Step::Ended(status) => self.ended(thread, &status, params, &mut followed),
+            }
+        }
+        followed
+    }
+
+    fn ended(&mut self, thread: &str, status: &str, params: &Value, followed: &mut Followed) {
+        if let Some(plan) = self.plan.as_mut().filter(|_| status == "completed" && !self.cleanup_on_stop) {
+            if let Some((id, proposal)) = &plan.proposal {
+                self.turn = None;
+                plan.waiting = true;
+                followed.events.push(ExecEvent::Approval { id: id.clone(), tool: "ExitPlanMode".into(), args: serde_json::json!({"plan":proposal}) });
+                return;
+            }
+        }
+        self.plan = None;
+        let commands = std::mem::take(&mut self.commands);
+        if status == "interrupted" && self.cleanup_on_stop && !commands.is_empty() {
+            followed.cleanup = Some(commands);
+        }
+        let completion = self.completion.finish(thread);
+        if self.provider_events {
+            match status {
+                "completed" => followed.events.push(completion),
+                "failed" => followed.events.extend(self.completion.failure(thread, &params["turn"]["error"])),
+                _ => {}
+            }
+        }
+        followed.events.push(ExecEvent::Done);
+        self.tx = None;
+        self.turn = None;
+        self.stop_asked = false;
+        self.cleanup_on_stop = false;
+    }
+}
+
 #[derive(Default)]
 struct GoalSubmission {
     completion: Option<Value>,
@@ -340,6 +434,19 @@ impl Server {
         }
     }
 
+    /// The limits belong to the account, so every running turn hears of them.
+    async fn on_rate_limits(&self, method: &str, params: &Value) {
+        let targets: Vec<_> = self.inner().threads.iter().filter_map(|(id, thread)| {
+            if !thread.provider_events {
+                return None;
+            }
+            Some((thread.tx.clone()?, codex::provider_event(id, method, params)?))
+        }).collect();
+        for (tx, event) in targets {
+            let _ = tx.send(event).await;
+        }
+    }
+
     async fn on_notification(self: &Arc<Self>, method: &str, params: &Value) {
         if method == "serverRequest/resolved" {
             let resolved = &params["requestId"];
@@ -347,19 +454,11 @@ impl Server {
             return;
         }
         if method == "account/rateLimits/updated" {
-            let targets: Vec<_> = self.inner().threads.iter().filter_map(|(id, thread)| {
-                if !thread.provider_events {
-                    return None;
-                }
-                Some((thread.tx.clone()?, codex::provider_event(id, method, params)?))
-            }).collect();
-            for (tx, event) in targets {
-                let _ = tx.send(event).await;
-            }
+            self.on_rate_limits(method, params).await;
             return;
         }
         let Some(thread) = params["threadId"].as_str() else { return };
-        let (tx, events, stop, cleanup) = {
+        let (tx, followed) = {
             let mut inner = self.inner();
             let Some(t) = inner.threads.get_mut(thread) else { return };
             // What a turn that is over says late belongs to no turn
@@ -370,93 +469,24 @@ impl Server {
                 }
             }
             let Some(tx) = t.tx.clone() else { return };
-            if let Some(goal) = &mut t.goal_submission {
-                if method == "turn/completed" {
-                    goal.completion = Some(params.clone());
-                    return;
-                }
-                if matches!(method, "thread/goal/updated" | "thread/goal/cleared") {
-                    // The set response is the source of the initial goal update.
-                    return;
-                }
+            if t.waits_for_goal(method, params) {
+                return;
             }
-            if method == "item/started" && params["item"]["type"] == "commandExecution" {
-                t.commands.extend(params["item"]["id"].as_str().map(str::to_string));
-            }
-            let mut events = Vec::new();
-            if let Some(plan) = &mut t.plan {
-                let item = &params["item"];
-                if method == "item/completed" && item["type"] == "plan" {
-                    if let (Some(turn), Some(id), Some(text)) =
-                        (turn, item["id"].as_str(), item["text"].as_str().filter(|s| !s.trim().is_empty()))
-                    {
-                        plan.proposal = Some((format!("codex-plan:{turn}:{id}"), text.into()));
-                    }
-                }
-            }
-            t.completion.observe(method, params);
-            if t.provider_events {
-                if method == "turn/plan/updated" {
-                    events.extend(t.translator.provider_plan_events(thread, params).into_iter().flatten());
-                } else {
-                    events.extend(codex::provider_event(thread, method, params));
-                }
-            }
-            let mut stop = None;
-            let mut cleanup = None;
-            for step in t.translator.notification(method, params) {
-                match step {
-                    Step::Event(e) => events.push(e),
-                    Step::Started(id) => {
-                        t.turn.get_or_insert(id.clone());
-                        if t.stop_asked {
-                            stop = Some(id);
-                        }
-                    }
-                    Step::Ended(status) => {
-                        if let Some(plan) = t.plan.as_mut().filter(|_| status == "completed" && !t.cleanup_on_stop) {
-                            if let Some((id, proposal)) = &plan.proposal {
-                                t.turn = None;
-                                plan.waiting = true;
-                                events.push(ExecEvent::Approval { id: id.clone(), tool: "ExitPlanMode".into(), args: serde_json::json!({"plan":proposal}) });
-                                continue;
-                            }
-                        }
-                        t.plan = None;
-                        let commands = std::mem::take(&mut t.commands);
-                        if status == "interrupted" && t.cleanup_on_stop && !commands.is_empty() {
-                            cleanup = Some(commands);
-                        }
-                        let completion = t.completion.finish(thread);
-                        if t.provider_events {
-                            match status.as_str() {
-                                "completed" => events.push(completion),
-                                "failed" => events.extend(t.completion.failure(thread, &params["turn"]["error"])),
-                                _ => {}
-                            }
-                        }
-                        events.push(ExecEvent::Done);
-                        t.tx = None;
-                        t.turn = None;
-                        t.stop_asked = false;
-                        t.cleanup_on_stop = false;
-                    }
-                }
-            }
+            let followed = t.follow(thread, turn, method, params);
             if t.tx.is_none() {
                 inner.asks.retain(|_, w| w.thread != thread);
                 inner.last_active = Some(Instant::now());
             }
-            (tx, events, stop, cleanup)
+            (tx, followed)
         };
-        if let Some(turn) = stop {
+        if let Some(turn) = followed.stop {
             self.send_interrupt(thread, &turn);
         }
-        if let Some(commands) = cleanup {
+        if let Some(commands) = followed.cleanup {
             let (server, thread) = (Arc::clone(self), thread.to_string());
             tokio::spawn(async move { server.terminate_commands(&thread, commands).await });
         }
-        for event in events {
+        for event in followed.events {
             if tx.send(event).await.is_err() {
                 // nobody follows the turn any more
                 let turn = self.inner().threads.get(thread).and_then(|t| t.turn.clone());

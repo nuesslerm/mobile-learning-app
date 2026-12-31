@@ -1,5 +1,6 @@
 pub mod arch_rules;
 pub mod build_cache;
+pub mod complexity;
 pub mod core_purity;
 pub mod db_drift;
 pub mod hook_launcher;

@@ -50,6 +50,52 @@ fn prefixed(cmd: &Command, flag: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+fn typed(kind: Kind, flag: &str, v: &str) -> Result<Value, String> {
+    match kind {
+        Kind::Int | Kind::Num => number(flag, v),
+        Kind::Json => serde_json::from_str(v).map_err(|e| format!("--{flag} wants JSON: {e}")),
+        _ => Ok(json!(v)),
+    }
+}
+
+fn rect(flag: &str, v: &str) -> Result<Value, String> {
+    let sides: Result<Vec<i64>, _> = v.split(',').map(|n| n.trim().parse::<i64>()).collect();
+    sides.ok().filter(|r| r.len() == 4).map(|r| json!(r)).ok_or_else(|| format!("--{flag} wants L,T,R,B, got '{v}'"))
+}
+
+/// Gives the arguments without a flag to the params that take one, in their order.
+fn place_words(cmd: &Command, wait: bool, words: Vec<String>, args: &mut Args, sels: &mut Map<String, Value>) -> Result<(), String> {
+    let mut words = words.into_iter();
+    let positional: Vec<&api::Param> = if wait { vec![] } else { cmd.params.iter().filter(|p| p.positional).collect() };
+    if wait {
+        if let Some(w) = words.next() {
+            whole_selector(sels, "visible", w)?;
+        }
+    }
+    for p in positional {
+        let Some(w) = words.next() else { break };
+        if p.kind == Kind::Sel {
+            whole_selector(sels, p.name, w)?;
+        } else if matches!(p.kind, Kind::Int | Kind::Num) {
+            args.insert(p.name.into(), number(p.name, &w)?);
+        } else {
+            args.insert(p.name.into(), json!(w));
+        }
+    }
+    if let Some(extra) = words.next() {
+        return Err(format!("unexpected argument '{extra}'"));
+    }
+    Ok(())
+}
+
+fn whole_selector(sels: &mut Map<String, Value>, name: &str, selector: String) -> Result<(), String> {
+    if sels.contains_key(name) {
+        return Err("give the selector as flags or one string, not both".into());
+    }
+    sels.insert(name.into(), json!(selector));
+    Ok(())
+}
+
 fn parse(cmd: &Command, rest: &[String]) -> Result<Parsed, String> {
     let wait = cmd.name == "extended_wait_until";
     let own = cmd.param("sel").map(|p| p.name);
@@ -96,55 +142,20 @@ fn parse(cmd: &Command, rest: &[String]) -> Result<Parsed, String> {
                 let p = cmd.param(&name).filter(|p| p.kind != Kind::Sel && p.kind != Kind::Lua).ok_or_else(|| format!("unknown option --{other}"))?;
                 let v = match p.kind {
                     Kind::Bool => json!(inline.as_deref() != Some("false")),
-                    Kind::Int | Kind::Num => number(other, &take(rest, &mut i, &inline, other)?)?,
-                    Kind::Json => {
-                        let v = take(rest, &mut i, &inline, other)?;
-                        serde_json::from_str(&v).map_err(|e| format!("--{other} wants JSON: {e}"))?
-                    }
                     Kind::Rects => {
-                        let v = take(rest, &mut i, &inline, other)?;
-                        let r: Vec<i64> = v.split(',').map(|n| n.trim().parse::<i64>()).collect::<Result<_, _>>().map_err(|_| format!("--{other} wants L,T,R,B, got '{v}'"))?;
-                        if r.len() != 4 {
-                            return Err(format!("--{other} wants L,T,R,B, got '{v}'"));
-                        }
                         let mut all = args.remove(&name).unwrap_or_else(|| json!([]));
                         if let Some(a) = all.as_array_mut() {
-                            a.push(json!(r));
+                            a.push(rect(other, &take(rest, &mut i, &inline, other)?)?);
                         }
                         all
                     }
-                    _ => json!(take(rest, &mut i, &inline, other)?),
+                    kind => typed(kind, other, &take(rest, &mut i, &inline, other)?)?,
                 };
                 args.insert(name, v);
             }
         }
     }
-    let mut words = words.into_iter();
-    let positional: Vec<&api::Param> = if wait { vec![] } else { cmd.params.iter().filter(|p| p.positional).collect() };
-    if wait {
-        if let Some(w) = words.next() {
-            if sels.contains_key("visible") {
-                return Err("give the selector as flags or one string, not both".into());
-            }
-            sels.insert("visible".into(), json!(w));
-        }
-    }
-    for p in positional {
-        let Some(w) = words.next() else { break };
-        if p.kind == Kind::Sel {
-            if sels.contains_key(p.name) {
-                return Err("give the selector as flags or one string, not both".into());
-            }
-            sels.insert(p.name.into(), json!(w));
-        } else if matches!(p.kind, Kind::Int | Kind::Num) {
-            args.insert(p.name.into(), number(p.name, &w)?);
-        } else {
-            args.insert(p.name.into(), json!(w));
-        }
-    }
-    if let Some(extra) = words.next() {
-        return Err(format!("unexpected argument '{extra}'"));
-    }
+    place_words(cmd, wait, words, &mut args, &mut sels)?;
     for (k, v) in sels {
         match (wait, k.as_str()) {
             (true, "visible") => {
