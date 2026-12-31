@@ -1,5 +1,5 @@
 //! The two ports held in memory, so a use case is tested with no Figma, no browser and no file.
-use crate::application::ports::{Canvas, Plan, Record, Showcase, Shown};
+use crate::application::ports::{Canvas, Package, Plan, Record, Showcase, Shown};
 use crate::application::{failed, Failure};
 use crate::domain::library::tree::State;
 use crate::domain::screen::reach::Crawl;
@@ -32,6 +32,7 @@ impl Canvas for MemoryCanvas {
             Plan::Sheet(data) => ("sheet", data),
             Plan::Screens(data) => ("screens", data),
             Plan::Tokens(data) => ("tokens", data),
+            Plan::Structure(data) => ("structure", data),
         };
         Ok(json!({ "plan": kind, "data": data }).to_string())
     }
@@ -43,6 +44,22 @@ impl Canvas for MemoryCanvas {
     fn hand_over(&self, program: &str, to: &Path, _next: &'static str) -> Result<(), Failure> {
         self.handed.borrow_mut().push((to.to_path_buf(), program.to_string()));
         Ok(())
+    }
+
+    fn handed(&self, from: &Path, next: &'static str) -> Result<String, Failure> {
+        self.handed.borrow().iter().rev().find(|(to, _)| to == from).map(|(_, program)| program.clone()).ok_or_else(|| failed(format!("nothing at {}", from.display()), next))
+    }
+
+    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure> {
+        let step = |step: &str, name: &str| json!({ "step": step, "name": name }).to_string();
+        Ok(Package {
+            upload: json!(programs).to_string(),
+            file: "package.json",
+            kind: "application/json",
+            open: step("open", ""),
+            runs: programs.iter().map(|(name, _)| step("run", name)).collect(),
+            close: step("close", ""),
+        })
     }
 
     fn answer(&self, from: &Path, unread: &'static str, _unlike: &'static str) -> Result<Value, Failure> {

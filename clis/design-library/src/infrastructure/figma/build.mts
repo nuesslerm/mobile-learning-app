@@ -531,8 +531,10 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
     set.resize(Math.min(row, SET_WIDTH), set.height);
   }
+  // A set stands on the page, or in the section `wf design structure` gave its component.
+  const held = [...page.children, ...page.children.filter((node) => node.type === 'SECTION').flatMap((section) => (section as Frame).children)];
   for (const spec of data.sets) {
-    const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
+    const found = held.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
     const fresh: Frame[] = [];
     const report: Built['sets'][number]['variants'] = [];
     for (const variant of spec.variants) {

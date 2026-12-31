@@ -13,6 +13,20 @@ pub enum Plan<'a> {
     Screens(&'a Value),
     /// The app's spacing, radii and font sizes as variables, a page's equal values bound to them.
     Tokens(&'a Value),
+    /// The library file's pages laid out as planned and read back, or only read back.
+    Structure(&'a Value),
+}
+
+/// Programs packed as one file the canvas takes as an upload, with the short programs that run them from there: `open`
+/// makes the place the upload goes to, a run each program in its order, `close` takes the place away again.
+pub struct Package {
+    pub upload: String,
+    /// The upload's file name and its media type.
+    pub file: &'static str,
+    pub kind: &'static str,
+    pub open: String,
+    pub runs: Vec<String>,
+    pub close: String,
 }
 
 /// What the canvas was last drawn from, and the file that says so.
@@ -29,6 +43,10 @@ pub trait Canvas {
     /// The longest program the canvas takes in one run.
     fn longest(&self) -> usize;
     fn hand_over(&self, program: &str, to: &Path, next: &'static str) -> Result<(), Failure>;
+    /// A program handed over earlier, read back.
+    fn handed(&self, from: &Path, next: &'static str) -> Result<String, Failure>;
+    /// `(name, program)` each, packed: an agent uploads a file where it would otherwise have to write every program out.
+    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure>;
     /// What a program answered: `unread` is what to do when the file is missing, `unlike` when it is not an answer.
     fn answer(&self, from: &Path, unread: &'static str, unlike: &'static str) -> Result<Value, Failure>;
     fn picture(&self, from: &Path, next: &'static str) -> Result<Image, Failure>;

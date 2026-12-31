@@ -110,7 +110,7 @@ export async function buildSheet(data: SheetData): Promise<Sheet> {
   const built: Sheet = { page: page.id, sheet: sheet.id, scale: data.scale, width: 1, height: 1, boxes: {}, texts: {}, missing: [] };
   let [x, y, row] = [0, 0, 0];
   for (const tile of data.tiles) {
-    const set = library.children.find((node) => node.type === 'COMPONENT_SET' && node.name === tile.set);
+    const set = library.findAll((node) => node.type === 'COMPONENT_SET' && node.name === tile.set)[0];
     const variant = set?.children.find((node) => node.name === tile.variant);
     if (!variant) {
       built.missing.push(tile.key);

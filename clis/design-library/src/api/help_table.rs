@@ -6,10 +6,12 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("design coverage", false, include_str!("help/wf__design__coverage.txt")),
     ("design fidelity", false, include_str!("help/wf__design__fidelity.txt")),
     ("design layout", false, include_str!("help/wf__design__layout.txt")),
+    ("design pack", false, include_str!("help/wf__design__pack.txt")),
     ("design screen", false, include_str!("help/wf__design__screen.txt")),
     ("design script", false, include_str!("help/wf__design__script.txt")),
     ("design sheet", false, include_str!("help/wf__design__sheet.txt")),
     ("design stale", false, include_str!("help/wf__design__stale.txt")),
+    ("design structure", false, include_str!("help/wf__design__structure.txt")),
     ("design tokens", false, include_str!("help/wf__design__tokens.txt")),
     ("design undeclared", false, include_str!("help/wf__design__undeclared.txt")),
 ];

@@ -1,0 +1,28 @@
+Usage: wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]
+
+Writes the script that lays the library file out and reads it back. Every component becomes a named section holding a
+strict grid: its showcase states are the rows, and the page decides the columns.
+
+  the sets page       the component set itself, a column a skin (App, Orca, RN, shadcn), each column on its skin's
+                      backdrop; the variants keep their names, `Skin=<id>, State=<state>`
+  a page a skin       instances of that skin's variants, Dark beside Light
+  Compare · Dark,     instances of every skin's variants in that appearance, a column a skin
+  Compare · Light
+
+A section's heading links to the same component on every other page. An instance stands in a frame set to its skin's
+mode of the collection `Skin` and its appearance's mode of `Scheme`, so the page needs the sets drawn from both
+appearances first (wf design script --light). Run it after every `wf design script` run: a redrawn set is laid out as a
+strip again, and a new one stands outside a section.
+
+  --layers  one skin's captured states (wf design capture): they name the components and their states, in order
+  --out     where the script goes
+  --skins   the skins, in the order of their columns (default: tamagui,orca,rn,shadcn)
+  --page    the page that holds the component sets (default: Components)
+  --check   the script lays nothing out and only reads the file back
+
+Result: {script, chars, pages, components, cells, check}: the pages in their order, and how many components and grid
+cells the plan holds. The script answers {drawn, pages: [{name, sections, cells}], findings: [{page, section, what}]}:
+what it found on each page, and everything that is not as planned, such as a missing page, section, cell, label or
+link, a cell that shows another variant or stands in another mode, a column or row that is not one line or runs into
+the next, a set outside a section, and a section that is no component of the plan. It reports and never fails on a
+finding.
