@@ -6930,3 +6930,7 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - `wf design` has 15 use cases on one handler, `Design` (the canvas and the showcase). The wiring answers `design(canvas, showcase)`, a bound use case, so a verb no longer holds a port.
 - `tests/flow_traces.rs` runs every verb on the two in-memory doubles through `wf_design::testing::run`, with no Figma, browser or file.
 - With it, every Rust package whose application layer held use cases runs them in a span.
+
+## 2026-12-31 · Reader follow-up review (#143)
+
+Scrolling the first answer can pin it. In the first hosted Workers pair the second screenshot still showed the old code beside View update. The harness now opens that action when present and waits for it to disappear before reviewing the revision. The headless Chrome hybrid and Firefox screenshot pairs passed in 106.0 and 96.1 seconds. The waits took 21 and 12 ms respectively. The saved revisions matched all 1,967 and 2,748 characters in chat. Keep the interaction and score content separately. Both answers still missed proposal details.

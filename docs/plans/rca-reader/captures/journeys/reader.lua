@@ -34,6 +34,12 @@ local review=dofile("docs/plans/rca-reader/captures/journeys/review/scroll.lua")
 for i=1,2 do
  mark("ready"..i)
  local settled=waitfile("settled"..i,93000)
+ if settled=="complete" and device:get_element({text="View update"}) then
+  take("pending"..i)
+  tap("ReaderStatus")
+  device:extended_wait_until{not_visible={text="View update"},timeout=30000}
+  see("ReaderExplanation",30000)
+ end
  take("after"..i)
  mark("seen"..i)
  if settled=="complete" then review(i.."-",take) end
