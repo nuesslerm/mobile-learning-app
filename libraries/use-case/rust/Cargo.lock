@@ -183,6 +183,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "use-case",
 ]
 
 [[package]]

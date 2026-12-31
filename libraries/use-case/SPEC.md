@@ -18,3 +18,5 @@ TypeScript gets its implementation with the first feature that is converted.
 ## What enforces it
 
 A crate opts in with `useCases = true` in its `[package.metadata.arch]` table on the day it is converted. From then on `application-exports-only-use-cases` refuses a public function in its `application` layer other than a handler's constructor, and `use-case-runs-through-its-binding` refuses a call of `handle`.
+
+A converted package has a flow test in a binary of its own that drives each use case once and reads their names back with `testing::Traced` (feature `testing`).

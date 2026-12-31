@@ -2,5 +2,7 @@
 //! handler into a [`UseCase`], and whatever calls the use case holds that. Running it opens the span `app.<Message>`
 //! (`libraries/logging/spans.json`), so every use case is traced and none of them names a span.
 mod application;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use application::{Handler, Message, UseCase};

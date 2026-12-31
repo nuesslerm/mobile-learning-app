@@ -6,6 +6,7 @@ use tracing::span::{Attributes, Id, Record};
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::Layer;
+use use_case::testing::Traced;
 use use_case::{Handler, Message, UseCase};
 
 type Fields = BTreeMap<String, String>;
@@ -135,4 +136,20 @@ async fn given_the_shared_span_contract_when_a_use_case_runs_then_its_span_has_t
     let seen = &spans.seen()[0];
     assert_eq!(field(seen, "otel.name").unwrap(), app["name"].as_str().unwrap().replace("{use_case}", "Halve"));
     assert!(app["attributes"].as_array().unwrap().iter().all(|key| seen.contains_key(key.as_str().unwrap())), "{seen:?}");
+}
+
+#[tokio::test]
+async fn given_a_watched_thread_when_use_cases_answer_refuse_and_are_given_up_then_the_answered_ones_are_listed_by_name_with_their_outcomes() {
+    // Given a watched thread
+    let traced = Traced::default();
+    let _watching = traced.watch();
+
+    // When one use case answers and refuses, and another is given up
+    let halve = UseCase::bind(HalveHandler);
+    let _ = (halve.run(Halve(4)).await, halve.run(Halve(3)).await);
+    let wait = UseCase::bind(WaitHandler);
+    tokio::select! { biased; _ = wait.run(Wait) => unreachable!("it never answers"), () = std::future::ready(()) => {} }
+
+    // Then only the first is listed, with both outcomes in order
+    assert_eq!(traced.answered(), BTreeMap::from([("Halve".to_string(), vec!["ok".to_string(), "error".to_string()])]));
 }
