@@ -30,12 +30,16 @@ impl Session {
         Value::Object(self.0.clone())
     }
 
+    fn text(&self, field: &str) -> &str {
+        self.0.get(field).and_then(Value::as_str).unwrap_or_default()
+    }
+
     pub fn session_id(&self) -> &str {
-        self.0.get("sessionId").and_then(Value::as_str).unwrap_or_default()
+        self.text("sessionId")
     }
 
     pub fn csrf_token(&self) -> &str {
-        self.0.get("csrfToken").and_then(Value::as_str).unwrap_or_default()
+        self.text("csrfToken")
     }
 
     pub fn last_verified_at(&self) -> Option<f64> {
