@@ -11,15 +11,48 @@ The [previous journey](../device-inputs/web-journey.md) verified delivery and co
 ## Agreed scope
 
 1. Capture real browser views and replay the sequences through RCA. Preserve permitted inputs, their order and the expected facts for each step. Use one browser window per sequence. Exclude stitching across windows.
-2. Compare accessibility text (AX) and actual screenshots from equivalent browser states. CMLA should send either representation without running local OCR. Prefer AX when outcomes are comparable. Measure the effect on answer quality and responsiveness before choosing a default.
+2. Compare macOS accessibility text (AX) and actual screenshots from equivalent browser states. Send one representation per capture. CMLA does no OCR. Prefer AX when outcomes are comparable. Use screenshots where AX loses material context or produces worse results.
 3. Use the installed macOS CMLA shortcut, real RCA inference and landscape Reader on the iPhone simulator. Repeat with the web Reader. Record the desktop and Reader so each trigger can be followed to the displayed result. A file replay alone cannot verify the shortcut.
 4. Isolate losses during capture, delivery, interpretation, routing, generation and display. Refine CMLA, RCA, model selection and prompts where the evidence warrants a change. Repeat the same cases and keep before and after results.
 
-### Example material
+### Shortcut behavior
 
-- LeetCode pages covering arrays, strings, graph or tree diagrams, dynamic programming, mathematical notation, long statements and partial solutions.
-- Less structured notes in Google Docs and longer competitive programming tasks.
-- A browser IDE with realistic 30–60 minute tasks, such as implementing a circuit breaker, writing tests or debugging an existing implementation.
+The [active window](../../../GLOSSARY.md#problems-and-conversations) is the app window the learner is using when the shortcut fires. The active capture context is the destination in RCA. Changing windows alone cannot change that destination.
+
+| Action | Behavior |
+| --- | --- |
+| Automatic capture | For a browser, use native macOS AX when adequate. Fall back to an image of the same window if AX cannot supply enough context. For another app, take an image of its active window. |
+| Always screenshot | Take an image of the active window directly, including in browsers. |
+| New problem and capture | Start a separate problem explicitly. Keep this configurable action separate from the two ways to capture. |
+
+CMLA runs in the background. Each capture requires a shortcut. No CMLA menus, windows, notifications, toasts, progress indicators or clipboard changes during use. Preserve typing, app focus, selection, cursor and scroll position. Leave macOS privacy controls and indicators intact. Separate permission setup from capture. Never broaden a failed window lookup to the whole app or display.
+
+CMLA handles pairing, capture, destination selection, delivery and brief status reporting. RCA acknowledges durable receipt. Reader begins showing the inferred task and streaming answer as soon as each becomes available. A failure must be discoverable and recoverable without interrupting the active app.
+
+### What CMLA sends
+
+Use the operating system accessibility interfaces for the active browser document. Keep extraction read-only. Exclude other tabs, navigation controls, unrelated windows and other apps. Preserve headings, paragraphs, code indentation and repeated lines, file names, tables, selections, editor contents, terminal output and test failures where exposed. CMLA does no inference or task-specific interpretation.
+
+Send the complete state for each capture within the chosen scope. RCA compares successive captures, reconciles overlapping evidence and identifies the current implementation. A learner deleting code and a learner scrolling code out of view must be distinguishable when the available evidence permits it.
+
+### Benchmark material
+
+Start with one case in each category. Verify the method on those six, then expand to 30 total.
+
+| Category | Total | Coverage |
+| --- | ---: | --- |
+| LeetCode | 8 | Arrays, strings, diagrams, dynamic programming, notation, long statements and partial solutions |
+| Competitive programming | 5 | Longer tasks, multiple examples and input limits |
+| Google Docs | 5 | Loosely structured notes, edits and scattered requirements |
+| Browser IDE implementation | 4 | Features such as a circuit breaker |
+| Browser IDE debugging | 4 | Existing code and failures |
+| Browser IDE test writing | 4 | Missing coverage and edge cases |
+
+Use realistic 30–60 minute IDE tasks. Compare visible AX text, the whole active document when available, and a window image. Record which facts each method actually exposed. Measure whether offscreen content improves results or adds noise. A later scroll can reveal facts that whole-document AX already supplied. Measure model input usage and latency directly for each representation.
+
+Rank the methods independently in each category by correctness first, then time to first useful answer, completion time and inference cost, in that order. Use the results to recommend the default. Keep both representations available for independent testing and explicit use.
+
+On controlled pages, check for visible browser warnings, prompts and interaction changes. Record the browser and OS versions, permissions and whether a recording was active. A run without observable disruption establishes that result for the tested configuration only.
 
 ### Expected behavior
 
@@ -38,6 +71,18 @@ Follow the [Reader capture rules](spec.md#interpreting-successive-captures). Sta
 
 Define expected facts and executable checks before each run. Compare recognized examples and constraints, correctness, evidence retention, question and fork placement, time to the first useful answer and completion, and agreement between Reader and saved chat. Keep intermediate evidence from controlled test content so each discrepancy can be traced to its first occurrence.
 
+### Answers for different tasks
+
+Keep the existing Reader interaction model. RCA adapts the structured answer to the task. Reader and chat render the same saved result. Show additional optimization levels only when a distinct approach helps.
+
+| Task | What the answer needs |
+| --- | --- |
+| Algorithm | Approach, implementation, walkthrough and complexity |
+| Feature | Design, implementation steps, relevant files and code |
+| Debugging | Root cause, affected code, correction and verification |
+| Test writing | Coverage gaps, cases, implementation and rationale |
+| Unstructured notes | Inferred requirements, assumptions and proposed solution |
+
 ## Gaps in the current path
 
 At [the inspected revision](https://github.com/nuesslerm/mobile-learning-app/commit/95c59a21da1d5304e74e3d3c40986e928dce9cfc), [CMLA](../../../clis/cmla/Sources/CMLA/AppDelegate.swift) requests screen access at launch and checks it on every capture. Its AX option adds text after full-display capture and local OCR. The [AX extractor](../../../clis/cmla/Sources/CMLA/AXTextExtractor.swift) can fall back from the focused window to the application. The [upload](../../../clis/cmla/Sources/CMLA/IngestClient.swift) contains text and metadata, with no image.
@@ -46,7 +91,7 @@ The [RCA desktop sender](../../../clis/rca/src/infrastructure/capture.rs) alread
 
 ## Open decisions
 
-- What can the shortcut read from the active page, and what should it do if AX is incomplete?
-- How does the learner request a screenshot or explicitly start a new problem?
-- How should the test score offscreen information, partial code, later edits and unexpected delay?
-- What should Reader show as the original source for a text capture?
+- What signals should cause immediate screenshot fallback? What if RCA discovers a gap after delivery?
+- Where should setup, failure information and retries live? How should rapid key presses and tab changes be handled?
+- What should Reader show as the original source for text? How should it count overlapping or cross-format captures?
+- Which browser and app combinations must pass, and what should count as a useful partial answer for each task?
