@@ -1,6 +1,6 @@
 //! Routing by account: a request with no workspace goes to an attached executor whose `gh` (or `glab`) is signed in to the provider, the one that
 //! holds the scope the method needs, else a refusal naming it; a repository request with several candidates must name its workspace.
-use crate::application::refusal::{refuse, Refused};
+use super::refusal::{refuse, Refused};
 use agent_api_hosted::{Scope, Spec};
 use agent_api_proto::{code, text};
 use futures_util::future::join_all;

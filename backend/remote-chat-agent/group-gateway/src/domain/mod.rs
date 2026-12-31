@@ -1,5 +1,7 @@
 //! What the gateway decides without I/O: the providers it fronts, the rule that says which requests a stage runs on, what a token is scoped to and
 //! the same-protocol reroute table.
+pub mod egress;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

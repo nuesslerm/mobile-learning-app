@@ -3,11 +3,11 @@
 //! snapshot, so an overlapping run that loses the push fetches again and a lost update is filled by the next run's merge, whose rows live in the job artifacts.
 use super::ci_db::{self, Working};
 use super::{frame_history, ledger_store, seal_filter, state};
-use ci_store::application::ports::StoreError;
-use ci_store::application::store::CiStore;
+use ci_store::application::ports::{CiStore, StoreError};
 use ci_store::domain::budget::CacheVerdict;
 use serde_json::{json, Value};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The sealed database inside the state ref.
@@ -21,7 +21,7 @@ fn now_s() -> u64 {
 }
 
 /// Seconds of the newest job or target, where the window ends (jobs count seconds, tasks milliseconds).
-async fn newest_s(store: &dyn CiStore) -> Result<Option<i64>, StoreError> {
+async fn newest_s(store: &Arc<dyn CiStore>) -> Result<Option<i64>, StoreError> {
     let job = store.jobs(None).await?.iter().map(|j| j.ts).max();
     // no run is named "", so this is the newest task of every run
     let task = store.previous_run_tasks("").await?.first().map(|t| t.ts / 1000);

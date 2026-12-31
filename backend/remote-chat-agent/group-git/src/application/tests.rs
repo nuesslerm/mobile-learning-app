@@ -1,6 +1,6 @@
 //! The group over an executor registry and doubles of the executors' channels: what each method asks of the executor, the worktree it is aimed
 //! at, how the executor's refusals come back, and the status stream relayed as numbered events.
-use crate::{GitGroup, SERVED};
+use crate::GitGroup;
 use agent_api_git as api;
 use agent_api_proto::{Event, Method};
 use async_trait::async_trait;
@@ -50,18 +50,6 @@ impl Rig {
     async fn ask(&self, method: Method, params: Value) -> Value {
         self.api.dispatch_text(BUILD, &json!({"id": 1, "method": method.name(), "params": params}).to_string()).await
     }
-}
-
-#[test]
-fn given_the_served_rows_when_compared_with_the_contract_then_each_method_has_one_in_order_naming_the_action_its_spec_does() {
-    // Given the rows and the contract
-    let rows: Vec<(Method, Vec<&str>)> = SERVED.iter().map(|s| (s.method, s.actions.to_vec())).collect();
-    // Then the rows are the contract's methods in order, and each request method calls the action of its spec and the subscription the watch
-    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), api::METHODS);
-    for spec in &api::SPECS {
-        assert_eq!(rows.iter().find(|r| r.0 == spec.method).unwrap().1, [spec.action]);
-    }
-    assert_eq!(rows.last().unwrap().1, [exec_git::GIT_WATCH]);
 }
 
 #[tokio::test]

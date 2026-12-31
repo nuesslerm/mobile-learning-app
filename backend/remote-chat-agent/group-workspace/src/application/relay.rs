@@ -1,26 +1,27 @@
 //! What the groups share: an answer that is a result or a refusal, the executor and place of a workspace, and the args of an executor action
 //! for the params of a file method.
-use agent_api_proto::{code, Response};
+use agent_api_proto::code;
 use agent_api_workspace::{edit, FileParams, FILE_DIFF, FILE_LIST, FILE_READ};
 use exec_proto::Code;
 use rca_exec_channel::remote::{ActionOutput, ExecutorChannel, RemoteError};
-use rca_exec_channel::{Executors, Place, RouteError};
+use rca_exec_channel::{Executors, Place, RouteError, WorkspaceError};
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// Why a method answers an error: its code and message.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Refusal {
+pub struct Refusal {
     pub code: String,
     pub message: String,
 }
 
 impl Refusal {
-    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Refusal {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> Refusal {
         Refusal { code: code.into(), message: message.into() }
     }
 
-    pub fn invalid(message: impl Into<String>) -> Refusal {
+    pub(crate) fn invalid(message: impl Into<String>) -> Refusal {
         Refusal::new(code::INVALID_PARAMS, message)
     }
 }
@@ -48,13 +49,8 @@ impl From<RouteError> for Refusal {
     }
 }
 
-pub(crate) type Answer = Result<Value, Refusal>;
-
-pub(crate) fn respond(id: Value, answer: Answer) -> Response {
-    match answer {
-        Ok(result) => Response::result(id, result),
-        Err(refusal) => Response::error(id, &refusal.code, refusal.message),
-    }
+pub(crate) fn value(result: &impl Serialize) -> Result<Value, Refusal> {
+    serde_json::to_value(result).map_err(|e| Refusal::new("INTERNAL", e.to_string()))
 }
 
 /// The channel of the executor that owns `workspace`, and where the workspace lies at it.
@@ -64,7 +60,7 @@ pub(crate) struct Target {
 }
 
 impl Target {
-    pub async fn call(&self, action: &str, args: Value) -> Result<ActionOutput, Refusal> {
+    pub(crate) async fn call(&self, action: &str, args: Value) -> Result<ActionOutput, Refusal> {
         Ok(self.channel.call(action, args).await?)
     }
 }
@@ -125,4 +121,24 @@ pub(crate) fn executor_args(method: agent_api_proto::Method, mut params: FilePar
         }
         other => unreachable!("{} is no file method", other.name()),
     }
+}
+
+/// The refusal of an executor registry that would not take a workspace.
+pub(crate) fn not_added(e: WorkspaceError) -> Refusal {
+    match e {
+        WorkspaceError::Taken { workspace, .. } => taken(&workspace),
+        WorkspaceError::UnknownExecutor(id) => Refusal::new(Code::NoExecutor.as_str(), format!("no executor {id} is attached")),
+    }
+}
+
+pub(crate) fn taken(workspace: &str) -> Refusal {
+    Refusal::new(agent_api_workspace::code::WORKSPACE_EXISTS, format!("workspace {workspace} exists"))
+}
+
+/// The worktree's name when `workspace` is one, else the refusal that says it is not (or not known).
+pub(crate) fn worktree_of(executors: &dyn Executors, workspace: &str) -> Result<String, Refusal> {
+    if executors.owner(workspace).is_none() {
+        return Err(Refusal::new(agent_api_workspace::code::UNKNOWN_WORKSPACE, format!("no workspace {workspace}")));
+    }
+    executors.place(workspace).worktree.ok_or_else(|| Refusal::new(agent_api_workspace::code::NOT_A_WORKTREE, format!("{workspace} is not a worktree")))
 }

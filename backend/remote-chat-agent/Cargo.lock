@@ -2158,10 +2158,12 @@ dependencies = [
  "exec-proto",
  "rca-agent-core",
  "rca-exec-channel",
+ "rca-group-attachments",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
+ "use-case",
 ]
 
 [[package]]
@@ -2177,6 +2179,7 @@ dependencies = [
  "rca-exec-channel",
  "serde_json",
  "tokio",
+ "use-case",
 ]
 
 [[package]]
@@ -2196,6 +2199,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "use-case",
 ]
 
 [[package]]
@@ -2210,6 +2214,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-stream",
+ "use-case",
 ]
 
 [[package]]
@@ -2225,6 +2230,7 @@ dependencies = [
  "rca-exec-channel",
  "serde_json",
  "tokio",
+ "use-case",
  "waits 0.3.4",
 ]
 
@@ -2240,8 +2246,10 @@ dependencies = [
  "futures-util",
  "rca-agent-core",
  "rca-exec-channel",
+ "rca-group-hosted",
  "serde_json",
  "tokio",
+ "use-case",
  "waits 0.3.4",
 ]
 
@@ -2283,8 +2291,10 @@ dependencies = [
  "agent-api-state",
  "async-trait",
  "rca-agent-core",
+ "rca-group-state",
  "serde_json",
  "tokio",
+ "use-case",
 ]
 
 [[package]]
@@ -2319,6 +2329,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "use-case",
  "waits 0.3.4",
 ]
 
@@ -3826,6 +3837,16 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+]
+
+[[package]]
+name = "use-case"
+version = "0.2.0"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "3b02acab47397a80adfa8147241e99ca94251d61c3a2d2bf05dbf39639148a5c"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

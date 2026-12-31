@@ -19,7 +19,7 @@ pub async fn forward(State(app): State<Arc<App>>, Path((provider, rest)): Path<(
     let token = req.header("x-api-key").or_else(|| rca_agent_core::bearer_token(req.header("authorization")));
     let headers = req.headers.iter().filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string()))).collect();
     let inbound = Inbound { method: req.method.to_string(), path: format!("/{rest}"), query: Some(req.query.clone()).filter(|q| !q.is_empty()), headers, body: body.to_vec() };
-    match app.model_gateway.handle(&provider, token, inbound).await {
+    match app.model_gateway.forward(&provider, token, inbound).await {
         Reply::Refused(why) => {
             tracing::warn!(event = "gateway.refused", provider = %provider, code = why.code, status = why.status);
             refusal(why.status, why.code, &why.message)

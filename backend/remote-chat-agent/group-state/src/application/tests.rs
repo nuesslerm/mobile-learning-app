@@ -26,7 +26,7 @@ impl EventSink for Queue {
 }
 
 fn api(store: MemoryStore, keep: usize) -> AgentApi {
-    let hub = Arc::new(StateHub::keeping(Arc::new(store), keep));
+    let hub = Arc::new(StateHub::new(Arc::new(store), keep, 0));
     AgentApi::new(vec![Arc::new(StateGroup::new(hub.clone())) as Arc<dyn Group>, Arc::new(StateWatchGroup::new(hub))]).unwrap()
 }
 
@@ -189,12 +189,12 @@ async fn given_bad_params_and_a_full_store_when_called_then_each_is_refused_with
 async fn given_a_client_that_followed_an_earlier_run_when_the_service_restarts_and_writes_past_its_seq_then_it_is_reset_to_the_values() {
     // Given a client that followed a run up to seq 40, and a restarted service (a later base) on the same store that has since written 50 values
     let store = Arc::new(MemoryStore::default());
-    let first = StateHub::starting_at(store.clone(), 256, 1_000);
+    let first = StateHub::new(store.clone(), 256, 1_000);
     for n in 0..40 {
         first.set("d", &format!("k{n}"), json!(n)).unwrap();
     }
     let seen = 1_000 + 40;
-    let second = Arc::new(StateHub::starting_at(store, 256, 2_000_000));
+    let second = Arc::new(StateHub::new(store, 256, 2_000_000));
     let restarted = AgentApi::new(vec![Arc::new(StateGroup::new(second.clone())) as Arc<dyn Group>, Arc::new(StateWatchGroup::new(second))]).unwrap();
     for n in 40..90 {
         set(&restarted, "d", &format!("k{n}"), json!(n)).await;

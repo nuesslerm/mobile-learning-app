@@ -3,12 +3,12 @@
 use crate::infrastructure::ci_resources;
 use ci_host::Host;
 use serde_json::Value;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use ci_database::run_pages::CiRunLevels;
+use ci_database::run_pages::{CiRunLevels, CommitTitles};
 
 pub const DEFAULT_RUNS: usize = 50;
 const GIT_DEADLINE: Duration = Duration::from_secs(10);
@@ -16,34 +16,40 @@ const API_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Commit subjects, each looked up once; the API is dropped after a request that got no answer, so a dead network costs one deadline, not one per run.
 struct Titles {
-    seen: RefCell<HashMap<String, String>>,
-    api: RefCell<Option<Host>>,
+    seen: Mutex<HashMap<String, String>>,
+    api: Mutex<Option<Host>>,
 }
 
 impl Titles {
     fn new() -> Titles {
-        Titles { seen: RefCell::new(HashMap::new()), api: RefCell::new(Host::of_job().ok()) }
-    }
-
-    fn of(&self, sha: &str) -> String {
-        if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return String::new();
-        }
-        if let Some(title) = self.seen.borrow().get(sha) {
-            return title.clone();
-        }
-        let title = from_git(sha).or_else(|| self.fetch_title(sha)).unwrap_or_default();
-        self.seen.borrow_mut().insert(sha.to_string(), title.clone());
-        title
+        Titles { seen: Mutex::new(HashMap::new()), api: Mutex::new(Host::of_job().ok()) }
     }
 
     fn fetch_title(&self, sha: &str) -> Option<String> {
-        let host = self.api.borrow().clone()?;
+        let host = locked(&self.api).clone()?;
         host.commit_title(sha, API_DEADLINE).unwrap_or_else(|_| {
-            self.api.borrow_mut().take();
+            locked(&self.api).take();
             None
         })
     }
+}
+
+impl CommitTitles for Titles {
+    fn title_of(&self, sha: &str) -> String {
+        if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return String::new();
+        }
+        if let Some(title) = locked(&self.seen).get(sha) {
+            return title.clone();
+        }
+        let title = from_git(sha).or_else(|| self.fetch_title(sha)).unwrap_or_default();
+        locked(&self.seen).insert(sha.to_string(), title.clone());
+        title
+    }
+}
+
+fn locked<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn from_git(sha: &str) -> Option<String> {
@@ -57,7 +63,6 @@ const LEVELS: CiRunLevels = CiRunLevels { idle_cpu_pct: ci_resources::IDLE_CPU, 
 
 /// Writes the pages of the newest `runs` runs of the database at `db` into `out`.
 pub(crate) fn export(db: &Path, out: &Path, runs: usize) -> Result<Value, String> {
-    let titles = Titles::new();
     let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    ci_database::run_pages::export(db, out, runs, LEVELS, generated_at, &|sha| titles.of(sha))
+    ci_database::run_pages::export(db, out, runs, LEVELS, generated_at, Arc::new(Titles::new()))
 }

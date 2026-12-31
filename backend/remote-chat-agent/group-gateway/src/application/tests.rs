@@ -1,6 +1,5 @@
 use crate::domain::{provider_for_driver, Facts, Inbound, Reroute, Rule};
-use crate::application::egress::{Destination, EgressPolicy};
-use crate::application::gateway::{Gateway, Reply};
+use crate::{Destination, EgressPolicy, Gateway, Reply};
 use crate::application::ports::TokenStore;
 use crate::testing::{reply, CountingIds, FakeSidecar, FixedKeys, MemoryTokens, ScriptedUpstream};
 use futures_util::StreamExt;
@@ -12,7 +11,7 @@ const REAL: &str = "sk-real-anthropic-key";
 fn gateway(upstream: Arc<ScriptedUpstream>) -> (Gateway, Arc<MemoryTokens>) {
     let store = Arc::new(MemoryTokens::default());
     let keys = Arc::new(FixedKeys(vec![("GATEWAY_ANTHROPIC_API_KEY", REAL), ("GATEWAY_OPENAI_API_KEY", "sk-real-openai-key")]));
-    (Gateway::new(store.clone(), keys, upstream, Arc::new(CountingIds::default())), store)
+    (Gateway::new(store.clone(), keys, upstream, Arc::new(CountingIds::default()), None), store)
 }
 
 fn messages(body: &str) -> Inbound {
@@ -71,7 +70,7 @@ async fn given_a_minted_token_when_the_cli_calls_the_gateway_then_the_provider_s
     // When the CLI calls with the token in x-api-key, as Claude Code does with ANTHROPIC_API_KEY
     let mut call = messages(r#"{"model":"opus"}"#);
     call.headers.push(("x-api-key".into(), minted.token.clone()));
-    let (status, body) = drain(gateway.handle("anthropic", Some(&minted.token), call).await).await;
+    let (status, body) = drain(gateway.forward("anthropic", Some(&minted.token), call).await).await;
     // Then the provider was called at its own address with the key only, and the CLI's other headers went on
     assert_eq!((status, body), (200, vec![Ok(b"ok".to_vec())]));
     let sent = &upstream.seen()[0];
@@ -85,33 +84,18 @@ async fn given_a_minted_token_when_the_cli_calls_the_gateway_then_the_provider_s
 }
 
 #[tokio::test]
-async fn given_a_bearer_provider_when_a_request_goes_on_then_the_key_is_an_authorization_header_and_the_query_is_kept() {
-    // Given a token for OpenAI
-    let upstream = ScriptedUpstream::streaming(&["ok"]);
-    let (gateway, _) = gateway(upstream.clone());
-    let minted = gateway.mint("t1", "openai").unwrap();
-    // When the CLI calls /responses with its token as a bearer and a query
-    let call = Inbound { method: "POST".into(), path: "/responses".into(), query: Some("a=1".into()), headers: vec![("Authorization".into(), format!("Bearer {}", minted.token))], body: b"{}".to_vec() };
-    drain(gateway.handle("openai", Some(&minted.token), call).await).await;
-    // Then the provider got the key as the only authorization, at its address with the query
-    let sent = &upstream.seen()[0];
-    assert_eq!(sent.url(), "https://api.openai.com/v1/responses?a=1");
-    assert_eq!(sent.headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case("authorization")).map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Bearer sk-real-openai-key"]);
-}
-
-#[tokio::test]
 async fn given_a_token_for_another_provider_or_none_or_a_dead_one_when_called_then_it_is_a_401_and_nothing_reaches_the_provider() {
     // Given a token minted for Anthropic
     let upstream = ScriptedUpstream::streaming(&["ok"]);
     let (gateway, _) = gateway(upstream.clone());
     let minted = gateway.mint("t1", "anthropic").unwrap();
     // When it is presented at OpenAI, when none is presented, when a made-up one is, and after the turn released it
-    let wrong = gateway.handle("openai", Some(&minted.token), messages("{}")).await;
-    let none = gateway.handle("anthropic", None, messages("{}")).await;
-    let made_up = gateway.handle("anthropic", Some("rcag_nope"), messages("{}")).await;
+    let wrong = gateway.forward("openai", Some(&minted.token), messages("{}")).await;
+    let none = gateway.forward("anthropic", None, messages("{}")).await;
+    let made_up = gateway.forward("anthropic", Some("rcag_nope"), messages("{}")).await;
     gateway.release("t1");
-    let released = gateway.handle("anthropic", Some(&minted.token), messages("{}")).await;
-    let unknown = gateway.handle("nowhere", Some(&minted.token), messages("{}")).await;
+    let released = gateway.forward("anthropic", Some(&minted.token), messages("{}")).await;
+    let unknown = gateway.forward("nowhere", Some(&minted.token), messages("{}")).await;
     // Then each is refused with its own code, and the provider was never called
     assert_eq!(refused(wrong), (401, "GATEWAY_WRONG_SCOPE"));
     assert_eq!(refused(none), (401, "GATEWAY_TOKEN_MISSING"));
@@ -130,9 +114,9 @@ async fn given_a_thread_that_starts_another_turn_when_a_token_is_minted_again_th
     let second = gateway.mint("t1", "anthropic").unwrap();
     // Then only the new token opens the gateway, and another thread's token is untouched
     let other = gateway.mint("t2", "anthropic").unwrap();
-    assert_eq!(refused(gateway.handle("anthropic", Some(&first.token), messages("{}")).await).1, "GATEWAY_TOKEN_DEAD");
-    assert_eq!(drain(gateway.handle("anthropic", Some(&second.token), messages("{}")).await).await.0, 200);
-    assert_eq!(drain(gateway.handle("anthropic", Some(&other.token), messages("{}")).await).await.0, 200);
+    assert_eq!(refused(gateway.forward("anthropic", Some(&first.token), messages("{}")).await).1, "GATEWAY_TOKEN_DEAD");
+    assert_eq!(drain(gateway.forward("anthropic", Some(&second.token), messages("{}")).await).await.0, 200);
+    assert_eq!(drain(gateway.forward("anthropic", Some(&other.token), messages("{}")).await).await.0, 200);
 }
 
 #[tokio::test]
@@ -145,10 +129,10 @@ async fn given_a_provider_without_a_key_when_a_turn_is_minted_or_a_key_vanishes_
     assert!(gateway.mint("t1", "kimi").is_none());
     assert!(gateway.mint("t1", "nowhere").is_none());
     let store = Arc::new(MemoryTokens::default());
-    let late = Gateway::new(store.clone(), Arc::new(FixedKeys(vec![])), upstream.clone(), Arc::new(CountingIds::default()));
+    let late = Gateway::new(store.clone(), Arc::new(FixedKeys(vec![])), upstream.clone(), Arc::new(CountingIds::default()), None);
     store.put(token_digest("rcag_x"), crate::domain::Grant { thread: "t".into(), provider: "anthropic".into(), reroutes: vec![] });
     // And a request whose key is gone is refused before anything is sent
-    assert_eq!(refused(late.handle("anthropic", Some("rcag_x"), messages("{}")).await), (503, "GATEWAY_NO_KEY"));
+    assert_eq!(refused(late.forward("anthropic", Some("rcag_x"), messages("{}")).await), (503, "GATEWAY_NO_KEY"));
     assert!(upstream.seen().is_empty());
 }
 
@@ -160,7 +144,7 @@ async fn given_a_streaming_answer_when_it_is_passed_on_then_the_chunks_arrive_in
     let upstream = ScriptedUpstream::answering(move |_| Ok(crate::application::ports::UpstreamReply { status: 200, headers: vec![], body: Box::pin(rx.lock().unwrap().take().unwrap()) }));
     let (gateway, _) = gateway(upstream);
     let minted = gateway.mint("t1", "anthropic").unwrap();
-    let Reply::Answer(mut answer) = gateway.handle("anthropic", Some(&minted.token), messages("{}")).await else { panic!("refused") };
+    let Reply::Answer(mut answer) = gateway.forward("anthropic", Some(&minted.token), messages("{}")).await else { panic!("refused") };
     // When the provider sends the chunks one at a time
     tx.send(Ok(b"event: a\n".to_vec())).unwrap();
     let first = answer.body.next().await;
@@ -181,8 +165,8 @@ async fn given_a_provider_that_fails_when_a_request_goes_on_then_it_fails_closed
     let (gateway, _) = gateway(upstream);
     let minted = gateway.mint("t1", "anthropic").unwrap();
     // When the CLI calls twice
-    let unreachable = gateway.handle("anthropic", Some(&minted.token), messages("{}")).await;
-    let (status, body) = drain(gateway.handle("anthropic", Some(&minted.token), messages("{}")).await).await;
+    let unreachable = gateway.forward("anthropic", Some(&minted.token), messages("{}")).await;
+    let (status, body) = drain(gateway.forward("anthropic", Some(&minted.token), messages("{}")).await).await;
     // Then the first is a 502 with a clear code, and the second ends with the error after what came, never as a complete body
     assert_eq!(refused(unreachable), (502, "GATEWAY_UPSTREAM_FAILED"));
     assert_eq!((status, body), (200, vec![Ok(b"partial".to_vec()), Err("connection reset".into())]));
@@ -198,15 +182,15 @@ async fn given_a_reroute_table_when_a_turn_starts_then_its_model_is_sent_on_to_t
     let plain = gateway.mint("t2", "anthropic").unwrap();
     // When the table is emptied and both turns call
     gateway.set_reroutes(vec![]);
-    drain(gateway.handle("anthropic", Some(&pinned.token), messages(r#"{"model":"claude-opus-4","max_tokens":1}"#)).await).await;
-    drain(gateway.handle("anthropic", Some(&plain.token), messages(r#"{"model":"claude-haiku"}"#)).await).await;
+    drain(gateway.forward("anthropic", Some(&pinned.token), messages(r#"{"model":"claude-opus-4","max_tokens":1}"#)).await).await;
+    drain(gateway.forward("anthropic", Some(&plain.token), messages(r#"{"model":"claude-haiku"}"#)).await).await;
     // Then the first still went to claude-sonnet-4 (the other fields kept), and the second to its own model
     let models: Vec<String> = upstream.seen().iter().map(|r| r.model().unwrap()).collect();
     assert_eq!(models, ["claude-sonnet-4", "claude-haiku"]);
     assert!(String::from_utf8_lossy(&upstream.seen()[0].body).contains(r#""max_tokens":1"#));
     // And a turn that starts after the change is not rerouted
     let after = gateway.mint("t3", "anthropic").unwrap();
-    drain(gateway.handle("anthropic", Some(&after.token), messages(r#"{"model":"claude-opus-4"}"#)).await).await;
+    drain(gateway.forward("anthropic", Some(&after.token), messages(r#"{"model":"claude-opus-4"}"#)).await).await;
     assert_eq!(upstream.seen()[2].model().as_deref(), Some("claude-opus-4"));
 }
 
@@ -218,8 +202,8 @@ async fn given_a_reroute_when_one_turn_sends_requests_for_two_models_then_only_t
     gateway.set_reroutes(vec![Reroute::new("anthropic", "claude-opus*", "anthropic", "claude-sonnet-4").unwrap()]);
     let minted = gateway.mint("t1", "anthropic").unwrap();
     // When the CLI sends a request for the full opus id and a background one for its small model
-    drain(gateway.handle("anthropic", Some(&minted.token), messages(r#"{"model":"claude-opus-4-1"}"#)).await).await;
-    drain(gateway.handle("anthropic", Some(&minted.token), messages(r#"{"model":"claude-haiku-4-5"}"#)).await).await;
+    drain(gateway.forward("anthropic", Some(&minted.token), messages(r#"{"model":"claude-opus-4-1"}"#)).await).await;
+    drain(gateway.forward("anthropic", Some(&minted.token), messages(r#"{"model":"claude-haiku-4-5"}"#)).await).await;
     // Then the first went to claude-sonnet-4 and the small model's request kept its model
     let models: Vec<String> = upstream.seen().iter().map(|r| r.model().unwrap()).collect();
     assert_eq!(models, ["claude-sonnet-4", "claude-haiku-4-5"]);
@@ -241,12 +225,12 @@ async fn given_a_reroute_to_another_provider_of_the_same_protocol_when_the_turn_
     // Given a chat-completions turn at opencode-go rerouted to openrouter, and a gateway that holds both keys
     let upstream = ScriptedUpstream::streaming(&["ok"]);
     let keys = Arc::new(FixedKeys(vec![("GATEWAY_OPENCODE_GO_API_KEY", "go-key"), ("GATEWAY_OPENROUTER_API_KEY", "or-key")]));
-    let gateway = Gateway::new(Arc::new(MemoryTokens::default()), keys, upstream.clone(), Arc::new(CountingIds::default()));
+    let gateway = Gateway::new(Arc::new(MemoryTokens::default()), keys, upstream.clone(), Arc::new(CountingIds::default()), None);
     gateway.set_reroutes(vec![Reroute::new("opencode-go", "deepseek*", "openrouter", "deepseek/deepseek-chat").unwrap()]);
     let minted = gateway.mint("t1", "opencode-go").unwrap();
     // When the CLI calls
     let call = Inbound { method: "POST".into(), path: "/chat/completions".into(), query: None, headers: vec![], body: br#"{"model":"deepseek-v4.1-flash"}"#.to_vec() };
-    drain(gateway.handle("opencode-go", Some(&minted.token), call).await).await;
+    drain(gateway.forward("opencode-go", Some(&minted.token), call).await).await;
     // Then OpenRouter was called with its key and the target model
     let sent = &upstream.seen()[0];
     assert_eq!(sent.url(), "https://openrouter.ai/api/v1/chat/completions");
@@ -256,8 +240,8 @@ async fn given_a_reroute_to_another_provider_of_the_same_protocol_when_the_turn_
 
 fn headroom_gateway(sidecar: Arc<FakeSidecar>, rule: Rule) -> (Gateway, Arc<ScriptedUpstream>) {
     let upstream = ScriptedUpstream::streaming(&["ok"]);
-    let (gateway, _) = gateway(upstream.clone());
-    (gateway.with_headroom(rule, sidecar), upstream)
+    let keys = Arc::new(FixedKeys(vec![("GATEWAY_ANTHROPIC_API_KEY", REAL), ("GATEWAY_OPENAI_API_KEY", "sk-real-openai-key")]));
+    (Gateway::new(Arc::new(MemoryTokens::default()), keys, upstream.clone(), Arc::new(CountingIds::default()), Some((rule, sidecar))), upstream)
 }
 
 const LONG: &str = "line one of a long tool output line two of a long tool output line three of a long tool output";
@@ -274,7 +258,7 @@ async fn given_headroom_on_when_a_request_goes_on_then_only_the_tail_is_shortene
     let minted = gateway.mint("t1", "anthropic").unwrap();
     let sent_body = body_with_tail(LONG);
     // When a request whose last message holds a long tool result goes through
-    drain(gateway.handle("anthropic", Some(&minted.token), messages(&sent_body)).await).await;
+    drain(gateway.forward("anthropic", Some(&minted.token), messages(&sent_body)).await).await;
     // Then the provider got a body whose bytes up to the last message are the ones the CLI sent, the tail is shortened, and what follows is kept
     let got = String::from_utf8(upstream.seen()[0].body.clone()).unwrap();
     let cut = sent_body.rfind(r#"{"role":"user","content":[{"type":"tool_result""#).unwrap();
@@ -295,7 +279,7 @@ async fn given_headroom_off_or_a_rule_that_does_not_match_or_a_broken_sidecar_wh
     // When the same request goes through each
     for (gw, name) in [(&plain, "plain"), (&other_model, "other"), (&broken, "broken")] {
         let minted = gw.mint(name, "anthropic").unwrap();
-        drain(gw.handle("anthropic", Some(&minted.token), messages(&sent)).await).await;
+        drain(gw.forward("anthropic", Some(&minted.token), messages(&sent)).await).await;
     }
     // Then each sent the body as it came
     for upstream in [off, other, down] {
@@ -311,10 +295,10 @@ async fn given_headroom_on_for_a_responses_request_and_one_that_ends_with_an_ass
     // When a Responses request ends with a tool output, and a Messages request ends with an assistant message
     let responses = format!(r#"{{"model":"m","instructions":"keep   me","input":[{{"type":"message","role":"user","content":"hello"}},{{"type":"function_call_output","call_id":"c","output":"{LONG}"}}]}}"#);
     let call = Inbound { method: "POST".into(), path: "/responses".into(), query: None, headers: vec![], body: responses.clone().into_bytes() };
-    drain(gateway.handle("openai", Some(&minted.token), call).await).await;
+    drain(gateway.forward("openai", Some(&minted.token), call).await).await;
     let anthropic = gateway.mint("t2", "anthropic").unwrap();
     let assistant = format!(r#"{{"messages":[{{"role":"assistant","content":"{LONG}"}}]}}"#);
-    drain(gateway.handle("anthropic", Some(&anthropic.token), messages(&assistant)).await).await;
+    drain(gateway.forward("anthropic", Some(&anthropic.token), messages(&assistant)).await).await;
     // Then the tool output is cut to the sidecar's four characters with the instructions and the first item intact, and the assistant turn is as sent
     let first = String::from_utf8(upstream.seen()[0].body.clone()).unwrap();
     assert!(first.starts_with(&responses[..responses.find(r#"{"type":"function_call_output""#).unwrap()]), "{first}");

@@ -1,6 +1,9 @@
 //! The group over an executor registry and a double of the executor's channel: what each method asks of the executor, what the service
 //! keeps and for how long, and how the executor's answers and refusals come back.
-use crate::{Catalog, CatalogGroup, SERVED, service, table};
+use super::detect_agents::DETECTION_TTL_MS;
+use super::show_speech::{ShowSpeech, ShowSpeechHandler};
+use super::transcribe::{Transcribe, TranscribeHandler};
+use crate::{table, CatalogGroup};
 use crate::testing::{ScriptedSpeech, SetClock};
 use agent_api_catalog as api;
 use agent_api_proto::Method;
@@ -10,6 +13,7 @@ use rca_exec_channel::testing::ScriptedChannel;
 use rca_exec_channel::Registry;
 use serde_json::{json, Value};
 use std::sync::Arc;
+use use_case::UseCase;
 
 const BUILD: Build<'static> = Build { version: "1", commit: "c" };
 
@@ -29,7 +33,7 @@ fn rig(answers: impl Fn(&str, &Value) -> Result<ActionOutput, RemoteError> + Sen
     let executors: Arc<Registry> = Arc::default();
     executors.open_executor("e1", "w1", channel.clone() as Arc<dyn ExecutorChannel>).unwrap();
     let clock = Arc::new(SetClock::at(1_000));
-    let groups: Vec<Arc<dyn Group>> = vec![Arc::new(CatalogGroup::new(Catalog::new(executors.clone(), clock.clone(), Arc::new(ScriptedSpeech::saying("hello world")), None)))];
+    let groups: Vec<Arc<dyn Group>> = vec![Arc::new(CatalogGroup::new(executors.clone(), clock.clone(), Arc::new(ScriptedSpeech::saying("hello world")), None))];
     Rig { api: AgentApi::new(groups).unwrap(), clock, channel, executors }
 }
 
@@ -44,16 +48,6 @@ fn clis(found: &[(&str, Option<&str>)]) -> Value {
         Some(v) => json!({"program": program, "installed": true, "path": format!("/bin/{program}"), "version": v}),
         None => json!({"program": program, "installed": false}),
     }).collect::<Vec<_>>()})
-}
-
-#[test]
-fn given_the_served_rows_when_compared_with_the_contract_then_they_are_its_methods_in_order_naming_the_actions_the_contract_declares() {
-    // Given the rows and the contract's table of actions
-    let rows: Vec<(Method, Vec<&str>)> = SERVED.iter().map(|s| (s.method, s.actions.to_vec())).collect();
-    // Then each method of the contract has its row, in order, with the actions the contract declares for it
-    let declared: Vec<(Method, Vec<&str>)> = api::ACTIONS.iter().map(|(m, a)| (*m, a.to_vec())).collect();
-    assert_eq!(rows, declared);
-    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), api::METHODS);
 }
 
 #[test]
@@ -104,7 +98,7 @@ async fn given_an_executor_with_two_of_the_clis_when_agents_are_detected_then_ea
     ]));
     // When a refresh is asked, or the kept answer is older than its life
     rig.ask(api::AGENTS_DETECT, json!({"refresh": true})).await;
-    rig.clock.advance(service::DETECTION_TTL_MS);
+    rig.clock.advance(DETECTION_TTL_MS);
     rig.ask(api::AGENTS_DETECT, json!({"executor": "e1"})).await;
     // Then the executor was asked each time
     assert_eq!(rig.channel.calls().len(), 3);
@@ -252,11 +246,13 @@ async fn given_a_speech_engine_when_a_recording_is_transcribed_then_its_words_co
     assert_eq!(said["result"], json!({"text": "hello world", "took_ms": 0}));
     assert_eq!((not_base64["error"]["code"].as_str(), not_base64["error"]["message"].as_str()), (Some("INVALID_PARAMS"), Some("`audio` is not base64")));
     // And a service with no engine says so, and an engine that fails refuses with its own words
-    let none = Catalog::new(rig.executors.clone(), rig.clock.clone(), Arc::new(ScriptedSpeech { engine: None, said: Ok(String::new()), heard: Default::default() }), None);
-    assert_eq!(none.speech_status(), api::SpeechStatusResult { available: false, engine: "none".into() });
-    let failing = Catalog::new(rig.executors.clone(), rig.clock.clone(), Arc::new(ScriptedSpeech { engine: Some("sidecar".into()), said: Err("the sidecar is down".into()), heard: Default::default() }), None);
-    let refused = failing.transcribe(api::SpeechTranscribeParams { audio: "UklGRg==".into(), format: None }).await.unwrap_err();
+    let without = Arc::new(ScriptedSpeech { engine: None, said: Ok(String::new()), heard: Default::default() });
+    let down = Arc::new(ScriptedSpeech { engine: Some("sidecar".into()), said: Err("the sidecar is down".into()), heard: Default::default() });
+    let recording = || Transcribe(api::SpeechTranscribeParams { audio: "UklGRg==".into(), format: None });
+    let Ok(status) = UseCase::bind(ShowSpeechHandler::new(without.clone())).run(ShowSpeech).await;
+    assert_eq!(status, api::SpeechStatusResult { available: false, engine: "none".into() });
+    let refused = UseCase::bind(TranscribeHandler::new(rig.clock.clone(), down)).run(recording()).await.unwrap_err();
     assert_eq!((refused.code.as_str(), refused.message.as_str()), ("SPEECH_UNAVAILABLE", "the sidecar is down"));
-    let no_engine = none.transcribe(api::SpeechTranscribeParams { audio: "UklGRg==".into(), format: None }).await.unwrap_err();
+    let no_engine = UseCase::bind(TranscribeHandler::new(rig.clock.clone(), without)).run(recording()).await.unwrap_err();
     assert_eq!(no_engine.code, "SPEECH_UNAVAILABLE");
 }
