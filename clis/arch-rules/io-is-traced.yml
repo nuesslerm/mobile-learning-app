@@ -68,6 +68,7 @@ files:
   - "**/pipeline-architecture/src/**/*.rs"
   - "**/pipeline-reporting/src/**/*.rs"
   - "**/pipeline/src/**/*.rs"
+  - "**/push-review/src/**/*.rs"
   - "**/rca-code/src/**/*.rs"
   - "**/rca-exec/src/**/*.rs"
   - "**/rca/src/**/*.rs"

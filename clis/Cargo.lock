@@ -3238,6 +3238,7 @@ dependencies = [
  "pipeline-architecture",
  "pipeline-reporting",
  "png",
+ "push-review",
  "rca-core",
  "regex",
  "secrets",
@@ -3384,6 +3385,25 @@ dependencies = [
  "syn 2.0.119",
  "version_check",
  "yansi",
+]
+
+[[package]]
+name = "push-review"
+version = "0.1.0"
+dependencies = [
+ "agent-api-runs",
+ "ci-host",
+ "cli-http",
+ "hex",
+ "model-call",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tiny_http",
+ "tungstenite 0.30.0",
+ "waits 0.3.3",
+ "wf-kit",
 ]
 
 [[package]]

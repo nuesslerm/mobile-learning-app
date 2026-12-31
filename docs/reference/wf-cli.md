@@ -2464,6 +2464,9 @@ Options:
 Commands:
   plan <what> [options] Plan a push: jobs, report, tests, legs, mimic.
   run [options]        Run the targets one job of the plan has.
+  review <plan|ask|post>
+                       What a model finds in the code a push added, as an
+                       advisory review on the pull request.
   live [start]         Update the run's one comment on the pull request.
   prune [options]      Delete the CI comments of older heads from the pull
                        request.
@@ -2564,6 +2567,63 @@ its jobs read to $GITHUB_OUTPUT.
                          fresh= and matrix=
 
 Options:
+  -h, --help           display help for command
+```
+
+</details>
+
+### `wf ci review`
+
+What a model finds in the code a push added, as an advisory review on the pull request.
+
+Usage: `wf ci review plan|ask|post [options]`
+
+Examples:
+
+```sh
+wf ci review plan --base origin/main
+wf test backends up --only rca-service,rca-exec > .agents/tmp/backends.json
+wf ci review ask --base origin/main --backends .agents/tmp/backends.json --out .agents/tmp/findings.json
+wf ci review post --findings .agents/tmp/findings.json --dry-run
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci review plan|ask|post [options]
+
+A model reads the code a push added and judges it against the repo's qualitative
+rules; what it finds becomes one advisory review on the branch's open pull
+request, each finding on its line. Three steps, so that the model runs in a step
+of the job that holds no credential:
+
+  plan  names the commits: from the last finished run of the workflow (pushes a
+        waiting run replaced are read too) to this one, and how many questions
+        their code makes. Documents, lock files, fixtures and generated code are
+        left out. Asks no model.
+  ask   hands each question to the rca service `wf test backends up` started and
+        writes the findings to --out. At most 6 questions of 40 KB, 3 at once; a
+        larger push says how many were left out.
+  post  posts the findings no earlier review holds, as one review. It never
+        edits or deletes, and without a new finding it posts nothing.
+
+Each prints one JSON line; exit 1 when it is not `ok`:
+  plan  {ok, base, head, files, parts, partsDropped}
+  ask   {ok, base, head, files, parts, partsDropped, errors, findings: [{path,
+        line, rule, message, added, fingerprint}]}
+  post  {ok, findings, posted, change, review}
+
+Options:
+  --base <commit>      plan, ask: review from here (plan's default: the last
+                       finished run's commit, else the parent of the head)
+  --head <commit>      plan, ask: review up to here (default: the job's commit,
+                       else HEAD)
+  --step-outputs       plan: set the step's outputs base and parts
+  --backends <file>    ask: what `wf test backends up` printed
+  --out <file>         ask: where the findings go
+  --deadline <time>    ask: how long one question may take (default 8m)
+  --findings <file>    post: the file `ask` wrote
+  --dry-run            post: say what is new and post nothing
   -h, --help           display help for command
 ```
 

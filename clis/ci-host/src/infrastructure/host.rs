@@ -142,6 +142,16 @@ impl Host {
         self.get(&path, "listing the green runs").ok()?["workflow_runs"].get(0)?["id"].as_u64().map(|id| id.to_string())
     }
 
+    /// The commit of the newest run of the same workflow on `branch` that finished before `run`; a cancelled run finished nothing.
+    pub fn commit_before(&self, run: &str, branch: &str) -> Result<Option<String>, String> {
+        let current = self.run(run)?;
+        let path = self.of_repo(&format!("actions/workflows/{}/runs?branch={branch}&status=completed&per_page={PAGE}", current["workflow_id"]));
+        let found = self.get(&path, "listing the finished runs")?;
+        let finished = |run: &&Value| run["id"].as_u64() < current["id"].as_u64() && matches!(run["conclusion"].as_str(), Some("success" | "failure"));
+        let newest = found["workflow_runs"].as_array().into_iter().flatten().filter(finished).max_by_key(|run| run["id"].as_u64());
+        Ok(newest.and_then(|run| run["head_sha"].as_str()).map(str::to_string))
+    }
+
     pub fn jobs(&self, run: &str) -> Result<Vec<Value>, String> {
         self.listed(&self.of_repo(&format!("actions/runs/{run}/jobs")), Some("jobs"), 10, "listing the jobs")
     }
@@ -194,6 +204,29 @@ impl Host {
         let mut comments = self.listed(&self.of_repo(&at.list()), None, 10, "listing the comments")?;
         comments.retain(|comment| comment["user"]["login"] == BOT && comment["user"]["type"] == "Bot");
         Ok(comments)
+    }
+
+    /// The text of every review CI itself wrote on a change, and of its comments on lines.
+    pub fn own_reviews(&self, change: u64) -> Result<Vec<String>, String> {
+        let mut texts = Vec::new();
+        for listing in ["reviews", "comments"] {
+            let rows = self.listed(&self.of_repo(&format!("pulls/{change}/{listing}")), None, 30, "listing the reviews")?;
+            texts.extend(rows.iter().filter(|row| row["user"]["login"] == BOT).filter_map(|row| row["body"].as_str().map(str::to_string)));
+        }
+        Ok(texts)
+    }
+
+    /// Writes one review of `commit` on a change, with comments on lines of its new side (path, line, text), and gives its page. `None` when the
+    /// host says a line is not part of the change.
+    pub fn review(&self, change: u64, commit: &str, body: &str, on_lines: &[(&str, u32, String)]) -> Result<Option<String>, String> {
+        let comments: Vec<Value> = on_lines.iter().map(|(path, line, text)| json!({ "path": path, "line": line, "side": "RIGHT", "body": text })).collect();
+        let review = json!({ "commit_id": commit, "event": "COMMENT", "body": body, "comments": comments });
+        let answer = self.send("POST", &self.of_repo(&format!("pulls/{change}/reviews")), Some(&review), TIMEOUT)?;
+        if answer.status == 422 && !comments.is_empty() {
+            return Ok(None);
+        }
+        let posted = json_of(answer, "posting the review")?;
+        Ok(Some(posted["html_url"].as_str().unwrap_or_default().to_string()))
     }
 
     pub fn comment(&self, at: Thread, body: &str) -> Result<Value, String> {
