@@ -228,6 +228,64 @@ fn relationships(text: &str) -> Vec<String> {
     links
 }
 
+// A bare dataclass instance cannot be another dataclass's field default in Python 3.11+.
+// Only rewrite simple zero-argument constructors, keeping frozen types and usage examples intact.
+pub fn fresh_defaults(text: &str) -> Option<String> {
+    let code = python(text)?;
+    let module = ruff_python_parser::parse_module(code).ok()?;
+    let classes: Vec<_> = module
+        .syntax()
+        .body
+        .iter()
+        .filter_map(|s| s.as_class_def_stmt())
+        .filter(|class| {
+            class.decorator_list.iter().any(|d| {
+                d.expression
+                    .as_name_expr()
+                    .is_some_and(|n| n.id.as_str() == "dataclass")
+            })
+        })
+        .collect();
+    let mut fixed = code.to_owned();
+    for owner in classes.iter().rev() {
+        for field in owner
+            .body
+            .iter()
+            .rev()
+            .filter_map(|s| s.as_ann_assign_stmt())
+        {
+            let Some(call) = field.value.as_ref().and_then(|v| v.as_call_expr()) else {
+                continue;
+            };
+            let Some(name) = call.func.as_name_expr() else {
+                continue;
+            };
+            if call.arguments.args.is_empty()
+                && call.arguments.keywords.is_empty()
+                && classes.iter().any(|c| c.name.as_str() == name.id.as_str())
+            {
+                let range = call.range_start.to_usize()..call.arguments.range.end().to_usize();
+                fixed.replace_range(range, &format!("field(default_factory={})", name.id));
+            }
+        }
+    }
+    if fixed == code {
+        return None;
+    }
+    if !fixed.lines().any(|line| {
+        line.strip_prefix("from dataclasses import ")
+            .is_some_and(|names| names.split(',').any(|name| name.trim() == "field"))
+    }) {
+        let start = fixed.find("from dataclasses import ")?;
+        fixed.insert_str(start, "from dataclasses import field\n");
+    }
+    let section = body(text, "Code")?;
+    let offset = section.find(code)?;
+    let mut patch = section.to_string();
+    patch.replace_range(offset..offset + code.len(), &fixed);
+    Some(format!("## Code\n{patch}"))
+}
+
 pub fn design_summary(text: &str, previous: &str) -> Option<String> {
     let (bullets, details) = body(text, "Answer")?.trim().split_once("\n\n")?;
     let cue = body(previous, "Question")?.trim().split("\n\n").next()?;
@@ -260,7 +318,7 @@ fn design_problems(text: &str, invalid: &mut Vec<&'static str>) {
         invalid.push("Answer");
     }
     let fields = relationships(text);
-    if fields.is_empty() {
+    if fields.is_empty() || fresh_defaults(text).is_some() {
         invalid.push("Code");
         return;
     }
@@ -378,6 +436,35 @@ mod tests {
                 ["Example"]
             );
         }
+        let shared = design
+            .replace(
+                "class Shift:",
+                "from dataclasses import dataclass\n@dataclass\nclass Shift:",
+            )
+            .replace("owner: str", "owner: str = 'Jo'")
+            .replace("class Roster:", "@dataclass\nclass Roster:")
+            .replace("shifts: list[Shift]", "shift: Shift = Shift()");
+        assert_eq!(problems(&shared, true), ["Code"]);
+        let safe = shared
+            .replace(
+                "dataclasses import dataclass",
+                "dataclasses import dataclass, field",
+            )
+            .replace(
+                "shift: Shift = Shift()",
+                "shift: Shift = field(default_factory=Shift)",
+            );
+        assert!(problems(&safe, true).is_empty());
+        let patch = super::fresh_defaults(&shared).unwrap();
+        let fixed = replace(&shared, &patch, &["Code"]);
+        assert!(fixed.contains("shift: Shift = field(default_factory=Shift)"));
+        assert!(fixed.contains("from dataclasses import field"));
+        assert!(problems(&fixed, true).is_empty());
+        assert!(problems(
+            &shared.replacen("@dataclass", "@dataclass(frozen=True)", 1),
+            true
+        )
+        .is_empty());
         let stub = design.replace(
             "shifts: list[Shift]",
             "shifts: list[Shift]\n  def assign(self, shift: Shift) -> None: ...",

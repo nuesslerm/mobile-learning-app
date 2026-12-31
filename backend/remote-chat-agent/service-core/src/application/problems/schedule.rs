@@ -130,9 +130,12 @@ impl Problems {
     ) -> (String, Option<String>, Vec<Source>) {
         let desktop = entry.sources.iter().any(|s| s.desktop.is_some());
         let revision = desktop && entry.previous.is_some();
-        let design_revision = revision && prior.is_some_and(|a| parts::design(&a.text));
+        let proposal = entry.sources.iter().any(|source| source.ax().is_some_and(|doc| doc.design_title()));
+        let design_revision = revision && (proposal || prior.is_some_and(|a| parts::design(&a.text)));
         let mut prompt = if design_revision {
             crate::domain::problem::revise_design()
+        } else if proposal && prior.is_none() {
+            crate::domain::problem::model_design()
         } else {
             instructions(entry.level, schedule.pseudo, prior.is_some() && !revision)
         };
@@ -231,13 +234,28 @@ impl Problems {
         };
         schedule.prepare(self, &entry, &mut task, start);
         let (confirm, ready) = oneshot::channel();
+        let summary = crate::domain::problem::heading(&prior.text, "Question")
+            .filter(|text| {
+                text.split_once("\n\n")
+                    .is_some_and(|(_, facts)| !facts.trim().is_empty())
+            })
+            .filter(|_| {
+                task.sources.last().is_some_and(|last| last.id == source.id)
+                    && task
+                        .sources
+                        .iter()
+                        .filter(|s| s.desktop.is_some() && s.image.is_some())
+                        .count()
+                        > 1
+            });
+        let route = super::models::PendingRoute { ready, summary };
         let (tx, updates) = watch::channel(String::new());
         let owner = self.clone();
         let mut worker = tokio::task::JoinSet::new();
         worker.spawn(async move {
             owner
                 .models
-                .race_when_ready(task, start, Some(ready), |text| {
+                .race_when_ready(task, start, Some(route), |text| {
                     tx.send_replace(text.to_owned());
                     Ok(())
                 })

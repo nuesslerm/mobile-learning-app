@@ -95,7 +95,9 @@ impl Generation for Script {
                 .unwrap();
             return Ok(());
         }
-        let title = if model == "ties" {
+        let title = if model == "alternate" && task.sources.first().is_some_and(|s| s.id == "root" && s.image.is_some()) {
+            "- Find flights\n- Minimize prices\n\nOnly one coupon per trip"
+        } else if model == "ties" {
             "Given aa, bb and ab, ba, bb, return all shortest paths changing one letter each step"
         } else if model == "ambiguous" && task.question.is_none() {
             "First pair\nAlternative — Return all pairs"
@@ -1517,4 +1519,70 @@ async fn given_a_slow_repeat_when_the_draft_is_pending_then_no_backup_or_chat_is
         .count();
     assert_eq!(solvers, 1);
     assert_eq!(owner.snapshot(), before);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_instructions() {
+    let provider = Arc::new(Script::default());
+    let (owner, _) = chat_engine(&provider);
+    let mut wire = desktop("root", "ax", false, true);
+    wire["sources"][0]["desktop"]["ax"]["blocks"][0]["text"] =
+        "Design doc of recurring events".into();
+    owner
+        .submit(serde_json::from_value(wire).unwrap())
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    assert!(tasks[0].prompt.contains("@dataclass"));
+    assert!(!tasks[0].prompt.contains("time and space Big O"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_the_new_image_and_prior_facts(
+) {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nEVIDENCE"),
+        ..Default::default()
+    });
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "late", Some("alternate")),
+        "/work".into(),
+    )
+    .unwrap();
+    owner
+        .submit(serde_json::from_value(desktop("root", "screenshot", true, false)).unwrap())
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let mut wire = desktop("scroll", "screenshot", true, false);
+    wire["parent"] = "root".into();
+    wire["mode"] = "continue".into();
+    wire["sources"][0]["desktop"]["sequence"] = 4.into();
+    wire["sources"][0]["image"] = "data:image/png;base64,BAUG".into();
+    owner
+        .submit(serde_json::from_value(wire).unwrap())
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let solves: Vec<_> = tasks
+        .iter()
+        .filter(|task| {
+            task.sources.len() == 2
+                && !task.prompt.starts_with("Classify")
+                && !task.prompt.contains("optimization would repeat")
+        })
+        .collect();
+    assert_eq!(solves.len(), 2);
+    assert!(solves[0].sources.iter().all(|s| s.image.is_some()));
+    let backup = solves[1];
+    assert!(backup.sources[0].image.is_none());
+    assert_eq!(
+        backup.sources[1].image.as_deref(),
+        Some("data:image/png;base64,BAUG")
+    );
+    assert!(backup.prompt.contains("Only one coupon per trip"));
 }
