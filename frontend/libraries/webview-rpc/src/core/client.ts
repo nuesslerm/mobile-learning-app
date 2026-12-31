@@ -26,7 +26,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 // a timer that fires this long after its time says the thread was away, not that the page did not answer
 const STALL_MS = 500;
 
-type Pending = { resolve: (value: unknown) => void; reject: (error: RpcError) => void; timer: unknown; stalled: boolean };
+type Pending = { method: string; resolve: (value: unknown) => void; reject: (error: RpcError) => void; timer: unknown; stalled: boolean };
 
 export function createRpcClient(transport: RpcTransport, options: RpcClientOptions = {}): RpcClient {
   const timers = options.timers ?? realTimers;
@@ -77,7 +77,7 @@ export function createRpcClient(transport: RpcTransport, options: RpcClientOptio
           reject(new RpcError('timeout', `${method} got no answer in ${timeoutMs} ms`));
         };
         const timer = timers.set(expire, timeoutMs);
-        pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer, stalled: false });
+        pending.set(id, { method, resolve: resolve as (value: unknown) => void, reject, timer, stalled: false });
         try {
           transport.send(encode({ v: PROTOCOL_VERSION, kind: 'req', id, method, params }));
         } catch (error) {
@@ -103,7 +103,7 @@ export function createRpcClient(transport: RpcTransport, options: RpcClientOptio
       for (const [id, entry] of pending) {
         pending.delete(id);
         timers.clear(entry.timer);
-        entry.reject(new RpcError('closed', 'the channel closed before the answer came'));
+        entry.reject(new RpcError('closed', `the channel closed before ${entry.method} was answered`));
       }
     },
   };

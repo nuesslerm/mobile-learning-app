@@ -132,7 +132,7 @@ export function rpcContract(name: string, makePair: () => Pair): void {
       client.close();
 
       // Then the waiting call fails as closed, and so does a new one
-      expect(await waiting).toMatchObject({ code: 'closed' });
+      expect(await waiting).toMatchObject({ code: 'closed', message: 'the channel closed before hang was answered' });
       expect(await client.call('later').catch((e: unknown) => e)).toMatchObject({ code: 'closed', message: 'the channel is closed: later was not sent' });
     });
 
