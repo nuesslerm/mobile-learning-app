@@ -71,39 +71,6 @@
       ]
     ]
   },
-  "0c28ea7a4c3fd545a8a4dd887116ce091f0f49b21b054cf99ec5ad953e2d2e82": {
-    "case": "breaker",
-    "code": "from typing import Callable, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.timeout_streak = 0\n    self.blocked_until = None\n\n  def call(self, operation: Callable[[], T]) -> T:\n    # Reject calls before the cooldown has ended.\n    if self.blocked_until is not None:\n      if self.now() < self.blocked_until:\n        raise Unavailable()\n      self.blocked_until = None\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Count only provider timeouts.\n      self.timeout_streak += 1\n\n      # Start the cooldown after the failed call ends.\n      if self.timeout_streak >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n    except Exception:\n      # Preserve the streak for unrelated exceptions.\n      raise\n\n    # Success resets the consecutive-timeout streak.\n    self.timeout_streak = 0\n    return result",
-    "digest": "0c28ea7a4c3fd545a8a4dd887116ce091f0f49b21b054cf99ec5ad953e2d2e82",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
   "1c9ac2d2a754522fef8a24ca6fa3c3bc844c80c2634bf1f26fbe41654baaab12": {
     "case": "flight",
     "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  if not data:\n    return\n\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n  index = 2\n  for _ in range(m):\n    u, v, fare = data[index], data[index + 1], data[index + 2]\n    graph[u].append((v, fare))\n    index += 3\n\n  distance = [[float(\"inf\"), float(\"inf\")] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != distance[city][used]:\n      continue\n\n    for next_city, fare in graph[city]:\n      next_cost = cost + fare\n      if next_cost < distance[next_city][used]:\n        distance[next_city][used] = next_cost\n        heapq.heappush(heap, (next_cost, next_city, used))\n\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distance[next_city][1]:\n          distance[next_city][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  print(min(distance[n][0], distance[n][1]))",
@@ -134,72 +101,6 @@
         "solve()",
         "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
         "5"
-      ]
-    ]
-  },
-  "27402892c49be86271c641c876b88b0bf051c456945f766bc81b33f1012ded26": {
-    "case": "breaker",
-    "code": "from typing import Callable, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.timeout_streak = 0\n    self.blocked_until: Optional[float] = None\n    self.probe_allowed = False\n\n  def call(self, operation: Callable[[], T]) -> T:\n    current_time = self.now()\n\n    # Reject calls during the blocking interval.\n    if self.blocked_until is not None and current_time < self.blocked_until:\n      raise Unavailable()\n\n    # A completed cooldown permits one probe.\n    if self.blocked_until is not None:\n      self.blocked_until = None\n      self.probe_allowed = True\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      self.timeout_streak += 1\n\n      # The third timeout starts a new blocking interval.\n      if self.timeout_streak >= 3:\n        self.blocked_until = self.now() + 30\n        self.probe_allowed = False\n\n      raise\n    except Exception:\n      # A non-timeout result breaks the consecutive-timeout streak.\n      self.timeout_streak = 0\n      self.probe_allowed = False\n      raise\n\n    # Success clears the streak and closes the probe state.\n    self.timeout_streak = 0\n    self.probe_allowed = False\n    return result",
-    "digest": "27402892c49be86271c641c876b88b0bf051c456945f766bc81b33f1012ded26",
-    "results": [
-      "wrong output",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
-  "2b219eedb82d9e5803172bacb6b06b0a2ad2c70cb3046be02c229a99f040d251": {
-    "case": "breaker",
-    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now):\n    self.now = now\n    self.streak = 0\n    self.blocked_until = None\n\n  def call(self, operation):\n    # Reject calls while the cooldown remains active.\n    if self.blocked_until is not None:\n      if self.now() < self.blocked_until:\n        raise Unavailable()\n      self.blocked_until = None\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Count consecutive timeouts.\n      self.streak += 1\n\n      # Start cooldown at the end of the failed call.\n      if self.streak >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n    except Exception:\n      # Preserve the streak for non-timeout exceptions.\n      raise\n\n    # A successful call clears the streak.\n    self.streak = 0\n    return result",
-    "digest": "2b219eedb82d9e5803172bacb6b06b0a2ad2c70cb3046be02c229a99f040d251",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
       ]
     ]
   },
@@ -353,39 +254,6 @@
       ]
     ]
   },
-  "50c40eec37f1bc0c4878ae6191ad7bfcbc4c262aa45a5e5b202bacfc92c4dee6": {
-    "case": "breaker",
-    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now):\n    self.now = now\n    self.timeout_streak = 0\n    self.blocked_until = None\n\n  def call(self, operation):\n    # Reject calls while the circuit is open.\n    if self.blocked_until is not None:\n      if self.now() < self.blocked_until:\n        raise Unavailable()\n      self.blocked_until = None\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Count consecutive provider timeouts.\n      self.timeout_streak += 1\n\n      # Open the circuit after the third consecutive timeout.\n      if self.timeout_streak >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n\n    # A successful call clears the timeout streak.\n    self.timeout_streak = 0\n    return result",
-    "digest": "50c40eec37f1bc0c4878ae6191ad7bfcbc4c262aa45a5e5b202bacfc92c4dee6",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
   "56a61d1d4a863f9f4cd9017c34576e4d9939066f43a0cd33c1041bb1f188fcd5": {
     "case": "flight",
     "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  infinity = float(\"inf\")\n  graph = [[] for _ in range(n + 1)]\n\n  for source, target, fare in flights:\n    graph[source].append((target, fare))\n\n  distances = [[infinity, infinity] for _ in range(n + 1)]\n  distances[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    if cost != distances[city][used]:\n      continue\n\n    if city == n:\n      return cost\n\n    for target, fare in graph[city]:\n      # Pay the full fare.\n      full_cost = cost + fare\n      if full_cost < distances[target][used]:\n        distances[target][used] = full_cost\n        heapq.heappush(heap, (full_cost, target, used))\n\n      # Apply the one allowed discount.\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distances[target][1]:\n          distances[target][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, target, 1))\n\n  return -1",
@@ -527,72 +395,6 @@
         "print(rotting_time([[2, 1, 1, 1, 2]]))",
         "",
         "2"
-      ]
-    ]
-  },
-  "73664abe5e72c202cea0d487701b1480def3443e9ac1be6c71497540a17f3c79": {
-    "case": "breaker",
-    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now):\n    self.now = now\n    self.streak = 0\n    self.blocked_until = None\n\n  def call(self, operation):\n    current_time = self.now()\n\n    # Reject calls made before the cooldown expires.\n    if self.blocked_until is not None:\n      if current_time < self.blocked_until:\n        raise Unavailable()\n      self.blocked_until = None\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Count consecutive timeout failures and block at three.\n      self.streak += 1\n      if self.streak >= 3:\n        self.blocked_until = current_time + 30\n      raise\n    except Exception:\n      # A different failure breaks the timeout streak.\n      self.streak = 0\n      raise\n\n    # A successful call clears the streak.\n    self.streak = 0\n    return result",
-    "digest": "73664abe5e72c202cea0d487701b1480def3443e9ac1be6c71497540a17f3c79",
-    "results": [
-      "wrong output",
-      "pass",
-      "wrong output",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
-  "7366f4f7fcd4c782c273679eca9e1ded827bb5041b66c536613cf2ada5945cda": {
-    "case": "breaker",
-    "code": "from typing import Callable, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.streak = 0\n    self.blocked_until = None\n\n  def call(self, operation: Callable[[], T]) -> T:\n    current_time = self.now()\n\n    # Reject calls made during the block.\n    if self.blocked_until is not None and current_time < self.blocked_until:\n      raise Unavailable()\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Count consecutive timeouts and block after the threshold.\n      self.streak += 1\n      if self.streak >= 3:\n        self.blocked_until = current_time + 30\n      raise\n\n    # A successful call clears the failure streak.\n    self.streak = 0\n    return result",
-    "digest": "7366f4f7fcd4c782c273679eca9e1ded827bb5041b66c536613cf2ada5945cda",
-    "results": [
-      "pass",
-      "pass",
-      "wrong output",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
       ]
     ]
   },
@@ -773,39 +575,6 @@
       ]
     ]
   },
-  "b57a38e58cf2135f9a4e48183d53a3878b40765ab34a88c5b507c7d3195d7d3a": {
-    "case": "breaker",
-    "code": "from typing import Callable, Generic, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker(Generic[T]):\n  def __init__(self, now: Callable[[], float]) -> None:\n    self.now = now\n    self.streak = 0\n    self.blocked_until = None\n\n  def call(self, operation: Callable[[], T]) -> T:\n    # Reject calls before the cooldown expires.\n    if self.blocked_until is not None and self.now() < self.blocked_until:\n      raise Unavailable()\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Start the cooldown when the failed operation ends.\n      self.streak += 1\n      self.blocked_until = self.now() + 30\n      raise\n    except Exception:\n      # Preserve the timeout streak for other exceptions.\n      raise\n\n    # A successful probe clears the streak and closes the breaker.\n    self.streak = 0\n    self.blocked_until = None\n    return result",
-    "digest": "b57a38e58cf2135f9a4e48183d53a3878b40765ab34a88c5b507c7d3195d7d3a",
-    "results": [
-      "wrong output",
-      "wrong output",
-      "wrong output",
-      "wrong output"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
   "bc2d1a80d9db43e2d030589e037df4ff3260c39f9ce42f597fc3a52f93da7251": {
     "case": "oranges",
     "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows, cols = len(grid), len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Initialize the queue and count fresh fruit\n  for r in range(rows):\n    for c in range(cols):\n      if grid[r][c] == 2:\n        queue.append((r, c))\n      elif grid[r][c] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process each minute as one BFS level\n  while queue and fresh:\n    minutes += 1\n    for _ in range(len(queue)):\n      r, c = queue.popleft()\n      for dr, dc in directions:\n        nr, nc = r + dr, c + dc\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n  return minutes",
@@ -878,39 +647,6 @@
       ]
     ]
   },
-  "d77592d2af02fdde92581deca6f30a85f491f844f85eb0324c216468e0a43b90": {
-    "case": "breaker",
-    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now):\n    self.now = now\n    self.timeout_count = 0\n    self.blocked_until = 0.0\n    self.probing = False\n\n  def call(self, operation):\n    # Reject calls made during the blocking interval.\n    if self.now() < self.blocked_until:\n      raise Unavailable(\"Provider is unavailable\")\n\n    # Allow one probe after the cooldown.\n    if self.timeout_count >= 3 and not self.probing:\n      self.probing = True\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      self.timeout_count += 1\n      self.probing = False\n      if self.timeout_count >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n    except Exception:\n      self.probing = False\n      if self.timeout_count >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n\n    # A successful call clears the timeout streak and closes the breaker.\n    self.timeout_count = 0\n    self.blocked_until = 0.0\n    self.probing = False\n    return result",
-    "digest": "d77592d2af02fdde92581deca6f30a85f491f844f85eb0324c216468e0a43b90",
-    "results": [
-      "pass",
-      "pass",
-      "wrong output",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
   "dea680793c7844c0ff9a1fcf0be312894ab1ad120d48a25859977c4898413b30": {
     "case": "flight",
     "code": "def cheapest_route(n, flights):\n  adjacency = [[] for _ in range(n + 1)]\n  for source, destination, fare in flights:\n    adjacency[source].append((destination, fare))\n\n  infinity = 10**30\n  distance = [[infinity, infinity] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, discounted = heapq.heappop(heap)\n    if cost != distance[city][discounted]:\n      continue\n\n    if city == n:\n      return cost\n\n    for destination, fare in adjacency[city]:\n      # Continue without using a discount.\n      normal_cost = cost + fare\n      if normal_cost < distance[destination][discounted]:\n        distance[destination][discounted] = normal_cost\n        heapq.heappush(heap, (normal_cost, destination, discounted))\n\n      # Use the one allowed discount on this flight.\n      if discounted == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distance[destination][1]:\n          distance[destination][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, destination, 1))\n\n  return -1",
@@ -980,39 +716,6 @@
         "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
         "",
         "2"
-      ]
-    ]
-  },
-  "e6cfa088a72219a384d10ffb876c2c77e57b76617a56ecbd74ef39b893a429d4": {
-    "case": "breaker",
-    "code": "from typing import Callable, Generic, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker(Generic[T]):\n  def __init__(self, now: Callable[[], float]) -> None:\n    self.now = now\n    self.streak = 0\n    self.blocked_until = float(\"-inf\")\n\n  def call(self, operation: Callable[[], T]) -> T:\n    # Reject calls made during the blocking period.\n    if self.now() < self.blocked_until:\n      raise Unavailable()\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Count the timeout and open the circuit when the threshold is reached.\n      self.streak += 1\n      if self.streak >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n    except Exception:\n      # A non-timeout outcome interrupts consecutive timeouts.\n      self.streak = 0\n      self.blocked_until = float(\"-inf\")\n      raise\n\n    # A successful probe or ordinary call closes the circuit.\n    self.streak = 0\n    self.blocked_until = float(\"-inf\")\n    return result",
-    "digest": "e6cfa088a72219a384d10ffb876c2c77e57b76617a56ecbd74ef39b893a429d4",
-    "results": [
-      "wrong output",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
       ]
     ]
   },
@@ -1094,39 +797,6 @@
       ]
     ]
   },
-  "ef2386f3b3fa138462d27993fe25cb400710acf900601b79956f2d86f4f7ad77": {
-    "case": "breaker",
-    "code": "from typing import Callable, Generic, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker(Generic[T]):\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.timeout_streak = 0\n    self.blocked_until: Optional[float] = None\n\n  def call(self, operation: Callable[[], T]) -> T:\n    current_time = self.now()\n\n    # Reject calls until the cooldown has fully elapsed.\n    if self.blocked_until is not None:\n      if current_time < self.blocked_until:\n        raise Unavailable()\n      self.blocked_until = None\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      self.timeout_streak += 1\n\n      # Start the cooldown when the failed call ends.\n      if self.timeout_streak >= 3:\n        self.blocked_until = self.now() + 30\n\n      raise\n    except Exception:\n      # Other exceptions do not affect the timeout streak.\n      raise\n\n    # Only success clears the timeout streak.\n    self.timeout_streak = 0\n    return result",
-    "digest": "ef2386f3b3fa138462d27993fe25cb400710acf900601b79956f2d86f4f7ad77",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
-      ]
-    ]
-  },
   "f26a1b96b07740443a139155fa95c37b8b7f2daea48364d2c85efa2539ea6f5c": {
     "case": "flight",
     "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  graph = [[] for _ in range(n + 1)]\n  reverse_graph = [[] for _ in range(n + 1)]\n\n  for u, v, fare in flights:\n    graph[u].append((v, fare))\n    reverse_graph[v].append((u, fare))\n\n  def dijkstra(start, adjacency):\n    distances = [float(\"inf\")] * (n + 1)\n    distances[start] = 0\n    heap = [(0, start)]\n\n    while heap:\n      distance, vertex = heapq.heappop(heap)\n      if distance != distances[vertex]:\n        continue\n\n      for neighbor, fare in adjacency[vertex]:\n        candidate = distance + fare\n        if candidate < distances[neighbor]:\n          distances[neighbor] = candidate\n          heapq.heappush(heap, (candidate, neighbor))\n\n    return distances\n\n  from_start = dijkstra(1, graph)\n  to_end = dijkstra(n, reverse_graph)\n\n  answer = from_start[n]\n\n  for u, v, fare in flights:\n    candidate = from_start[u] + fare // 2 + to_end[v]\n    if candidate < answer:\n      answer = candidate\n\n  return answer",
@@ -1157,39 +827,6 @@
         "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
         "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
         "5"
-      ]
-    ]
-  },
-  "fc7810140cced289910aac539fe4daab5ccbae00e497d0c60ac6f5c75bd17b33": {
-    "case": "breaker",
-    "code": "from typing import Callable, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\nclass Breaker:\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.streak = 0\n    self.blocked_until: Optional[float] = None\n\n  def call(self, operation: Callable[[], T]) -> T:\n    # Reject calls made during the cooldown.\n    if self.blocked_until is not None and self.now() < self.blocked_until:\n      raise Unavailable()\n\n    try:\n      result = operation()\n    except ProviderTimeout:\n      # Measure the cooldown from the end of the failed call.\n      self.streak += 1\n      if self.streak >= 3:\n        self.blocked_until = self.now() + 30\n      raise\n    except Exception:\n      # Preserve the timeout streak for unrelated exceptions.\n      raise\n\n    # Success clears the consecutive-timeout streak.\n    self.streak = 0\n    self.blocked_until = None\n    return result",
-    "digest": "fc7810140cced289910aac539fe4daab5ccbae00e497d0c60ac6f5c75bd17b33",
-    "results": [
-      "pass",
-      "pass",
-      "pass",
-      "pass"
-    ],
-    "tests": [
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
-        "",
-        "ProviderTimeout Unavailable 0 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
-        "",
-        "Unavailable ValueError 10 5"
-      ],
-      [
-        "tick=10\ncalls=0\nclient=Breaker(lambda: tick)\nrun=client.call\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
-        "",
-        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
       ]
     ]
   }

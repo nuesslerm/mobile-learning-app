@@ -53,7 +53,8 @@ for (const name of names) {
       }
     }
     assert.deepEqual(modes, new Set(["ax", "screenshot", "hybrid"]));
-    const expected = name === "simulator" ? source :
+    const expected = name === "simulator" ?
+      source.filter((item: {case: string}) => ["flight", "oranges", "workers"].includes(item.case)) :
       source.filter((item: {case: string}) => ["flight", "oranges"].includes(item.case));
     assert.deepEqual([...byCase.keys()].sort(), expected.map(key).sort());
   });
