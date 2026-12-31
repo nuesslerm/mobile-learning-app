@@ -1,12 +1,12 @@
 //! `session_open` and `session_send` on real processes: a scripted `codex app-server` that answers each line it is sent, kept open between
 //! the lines, stopped by a cancel, and ended when it exits even if something it left behind still holds its output. The scripted CLIs are authored
 //! doubles; the recorded exchanges of both actions are replayed in `contracts.rs`.
+use super::executable;
 use exec_proto::{Code, ExecError, Stream};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::ToolExecutor;
 use exec_proc::{SessionOpen, SessionSend};
 use serde_json::Value;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
@@ -19,8 +19,7 @@ fn dir() -> (tempfile::TempDir, PathBuf) {
 
 fn codex(bin: &Path, body: &str) {
     let path = bin.join("codex");
-    std::fs::write(&path, format!("#!/bin/sh\n[ \"$1\" = app-server ] || exit 2\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, &format!("#!/bin/sh\n[ \"$1\" = app-server ] || exit 2\n{body}\n"), 0o755);
 }
 
 fn executor(root: &Path, home: &Path, bin: &Path) -> Arc<LocalExecutor> {
@@ -127,8 +126,7 @@ fn given_a_claude_shell_task_when_it_completes_then_the_session_relays_only_its_
         lines.push(json!({"type":"system","subtype":"task_notification","session_id":session_id,"task_id":task,"run_id":"provider-run","status":"completed","summary":"Task finished","output_file":file}));
     }
     let frames = lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n");
-    std::fs::write(&cli, format!("#!/bin/sh\n/bin/cat <<'RCA_FRAMES'\n{frames}\nRCA_FRAMES\n")).unwrap();
-    std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&cli, &format!("#!/bin/sh\n/bin/cat <<'RCA_FRAMES'\n{frames}\nRCA_FRAMES\n"), 0o755);
 
     // When the real executor streams the provider's task notifications
     let ex = executor(&root, &home, &bin);
@@ -231,8 +229,7 @@ fn given_a_claude_session_when_it_is_opened_with_a_conversation_then_the_cli_is_
     // Given an executor whose claude prints the arguments it was started with, then echoes each line it reads
     let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
     let path = bin.join("claude");
-    std::fs::write(&path, "#!/bin/sh\nprintf 'argv:%s\\n' \"$*\"\nwhile IFS= read -r line; do printf 'echo:%s\\n' \"$line\"; done\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, "#!/bin/sh\nprintf 'argv:%s\\n' \"$*\"\nwhile IFS= read -r line; do printf 'echo:%s\\n' \"$line\"; done\n", 0o755);
     let ex = executor(&root, &home, &bin);
     let id = "6b0b2f0e-6d0e-4a0a-9a52-8d54b4b9a4de";
     let (tx, rx) = mpsc::channel();
@@ -271,8 +268,7 @@ fn given_a_claude_session_that_exits_leaving_a_process_that_holds_its_output_whe
     let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
     let pidfile = root.join("child.pid");
     let path = bin.join("claude");
-    std::fs::write(&path, format!("#!/bin/sh\necho ready\nsleep 30 &\necho $! > {}\nexit 0\n", pidfile.display())).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, &format!("#!/bin/sh\necho ready\nsleep 30 &\necho $! > {}\nexit 0\n", pidfile.display()), 0o755);
     let ex = executor(&root, &home, &bin);
     let started = Instant::now();
     // When the session is opened

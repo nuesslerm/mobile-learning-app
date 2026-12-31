@@ -16,6 +16,7 @@ Owner rule (14 Dec): no flaky tests. A test fails only when something is wrong. 
 | `rca-exec` `preview::…cannot_succeed…` | `Address already in use` | `free_port` probes then releases a port; a foreign process took it before the test bound it (binding port 0 is outside preview's 3000-9999) | fixed in ffef13f73: bind a `free_port` in a retry loop and hold it |
 | browser `js-local-run` | `ConsoleResultStdout` not on screen after 15 swipes | the wait for `Accepted` was met by the previous run's verdict, so the swipe ran before this run's result | fixed in bca31453e: wait for this run's `run_end` log event |
 | Android `tamil-native` `typed` | `TamilCheck` tap timed out after 10 s | the CI emulator took 10.8 s to settle after the keyboard closed; passed one run earlier | moved to `candidates:` in a2efc0805; `tamilLessons.flow.test.tsx` covers the typed answer |
+| `rca-exec` `contracts::every_recorded_exchange…` (run 52993731247) | `cli_detect` answered `Text file busy` | the test wrote a stub program and the executor started it while a sibling test's fork held it open for writing | fixed: every stub of the suite is written by a child process (`executable`) |
 
 Next, for each row marked "replace": write the flow or integration test, then delete the e2e assertion in the same commit.
 

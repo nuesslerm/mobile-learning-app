@@ -1,14 +1,14 @@
 //! The executor's widened confinement and its worktree actions, on real repositories in temp directories: the root and the worktree base are
 //! the two places a path may name, every other place is refused whatever the spelling (traversal, symlink, option), and git is never handed
 //! an argument it could read as an option.
-use super::{accept, until_result, Seen};
+use super::{accept, executable, until_result, Seen};
 use base64::Engine;
 use exec_proto::{Code, ExecError};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::net::TcpListener;
-use std::os::unix::fs::{symlink, PermissionsExt};
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -170,8 +170,7 @@ fn the_repositorys_own_hooks_do_not_run_when_a_worktree_is_added() {
     let r = rig();
     let marker = r.outside.join("hook-ran");
     let hook = r.root.join(".git/hooks/post-checkout");
-    std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\n", path(&marker))).unwrap();
-    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&hook, &format!("#!/bin/sh\ntouch {}\n", path(&marker)), 0o755);
     // And the hook does run when git adds a worktree on its own, so the marker proves something
     git(&r.root, &["worktree", "add", "-q", "-b", "control", path(&r.outside.join("control"))]);
     assert!(marker.exists(), "the hook did not run for a plain git worktree add");
@@ -451,8 +450,7 @@ fn git_init_holds_the_directory_and_each_first_file_to_the_root_runs_no_hook_and
     symlink(r.outside.join("dir"), r.root.join("out-dir")).unwrap();
     let hooked = r.root.join("hooked");
     repository_with_identity(&hooked);
-    std::fs::write(hooked.join(".git/hooks/pre-commit"), format!("#!/bin/sh\ntouch {}/hook-ran\n", path(&r.outside))).unwrap();
-    std::fs::set_permissions(hooked.join(".git/hooks/pre-commit"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&hooked.join(".git/hooks/pre-commit"), &format!("#!/bin/sh\ntouch {}/hook-ran\n", path(&r.outside)), 0o755);
     let linked = r.root.join("linked");
     std::fs::create_dir_all(&linked).unwrap();
     symlink(r.outside.join("dir"), linked.join("assets")).unwrap();
