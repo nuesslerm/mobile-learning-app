@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { fileReaders, packageReaders, type Graph, type Target } from '../graph.ts';
 
-const target = (id: string, files: number[], packages: number[]): Target => ({ id, files, packages, command: '', outputs: [], dependsOn: [], metadata: {}, runtime: [], builds: [] });
+const target = (id: string, files: number[], packages: number[]): Target => ({ id, files, packages, command: '', outputs: [], dependsOn: [], metadata: {}, runtime: [], builds: [], nested: [] });
 const graph: Graph = {
   files: ['a.ts', 'shared.ts'],
   packages: ['npm:react'],

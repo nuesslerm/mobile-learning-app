@@ -214,11 +214,11 @@
       "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**"
         },
-        "!{projectRoot}/features/leetcode/data/editor/cm6/**/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**/__tests__/**",
         {
-          "fileset": "{projectRoot}/features/leetcode/domain/editor/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/domain/editor/**"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
@@ -251,12 +251,12 @@
       "outputs": ["{projectRoot}/features/leetcode/data/editor/cm6/cm6Bundle.ts"],
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**"
         },
-        "!{projectRoot}/features/leetcode/data/editor/cm6/**/__tests__/**",
-        "!{projectRoot}/features/leetcode/data/editor/cm6/cm6Bundle.ts",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/cm6Bundle.ts",
         {
-          "fileset": "{projectRoot}/features/leetcode/domain/editor/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/domain/editor/**"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
@@ -288,9 +288,9 @@
       "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**"
         },
-        "!{projectRoot}/features/leetcode/data/pyodide/**/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
         },
@@ -315,11 +315,11 @@
       "outputs": ["{projectRoot}/features/leetcode/data/pyodide/pyodidePage.ts", "{projectRoot}/features/leetcode/data/pyodide/assets"],
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**"
         },
-        "!{projectRoot}/features/leetcode/data/pyodide/**/__tests__/**",
-        "!{projectRoot}/features/leetcode/data/pyodide/pyodidePage.ts",
-        "!{projectRoot}/features/leetcode/data/pyodide/assets/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/pyodidePage.ts",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/assets/**",
         {
           "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
         },
@@ -343,11 +343,11 @@
       "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/**"
         },
-        "!{projectRoot}/features/leetcode/data/javascript/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/**",
         {
-          "fileset": "{projectRoot}/features/leetcode/data/runner/judgeProtocol.ts"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
@@ -375,12 +375,12 @@
       "outputs": ["{projectRoot}/features/leetcode/data/javascript/jsPage.ts"],
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/**"
         },
-        "!{projectRoot}/features/leetcode/data/javascript/jsPage.ts",
-        "!{projectRoot}/features/leetcode/data/javascript/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/**",
         {
-          "fileset": "{projectRoot}/features/leetcode/data/runner/judgeProtocol.ts"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"

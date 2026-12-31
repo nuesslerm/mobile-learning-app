@@ -28,8 +28,19 @@ fn blind(target: &Target, files: &[String]) -> bool {
 
 /// The packages with tests of their own that nothing lints. An end-to-end test is a script the lint of the whole repository reads.
 fn unlinted(graph: &Graph) -> Vec<String> {
-    let having = |suites: &[&str]| -> BTreeSet<&str> { graph.targets.iter().filter(|target| target.suite.as_deref().is_some_and(|suite| suites.contains(&suite))).map(|target| target.package.as_str()).collect() };
+    let having = |suites: &[&str]| -> BTreeSet<&str> {
+        graph.targets.iter().filter(|target| target.suite.as_deref().is_some_and(|suite| suites.contains(&suite))).map(|target| target.package.as_str()).collect()
+    };
     having(&["unit", "flow", "integration"]).difference(&having(&["lint"])).map(|package| format!("{package} has tests and lacks a lint")).collect()
+}
+
+/// The targets, builds too, that name files of a package inside their own folder as their own: a change to those would never run them again.
+fn unseen(graph: &Graph) -> impl Iterator<Item = String> + '_ {
+    graph
+        .targets
+        .iter()
+        .filter(|target| !target.nested.is_empty())
+        .map(|target| format!("{} reads {}, which another package owns, so it matches nothing: start it with {{workspaceRoot}}", target.id, target.nested.join(" and ")))
 }
 
 /// Every check and test has to declare what it is and what it reads, and a package with tests has to be linted. The error names each fault.
@@ -46,6 +57,7 @@ pub fn declared(graph: &Graph) -> Result<(), String> {
             (!missing.is_empty()).then(|| format!("{} lacks {}", target.id, missing.join(" and ")))
         })
         .chain(unlinted(graph))
+        .chain(unseen(graph))
         .collect();
     if faults.is_empty() {
         Ok(())
@@ -74,9 +86,12 @@ mod tests {
     fn given_targets_that_say_everything_when_checked_then_they_pass() {
         // Given a test CI runs, one it does not run and says why, and a build, which only runs for something else
         // When each is checked, then none is refused
-        for more in
-            [json!({}), json!({"suite": null, "local": "a part of the flow tests", "tools": null, "tags": []}), json!({"kind": "build", "suite": null, "tools": null, "tags": [], "inputs": false}), json!({"everywhere": []})]
-        {
+        for more in [
+            json!({}),
+            json!({"suite": null, "local": "a part of the flow tests", "tools": null, "tags": []}),
+            json!({"kind": "build", "suite": null, "tools": null, "tags": [], "inputs": false}),
+            json!({"everywhere": [], "nested": []}),
+        ] {
             assert_eq!(check(more.clone()), Ok(()), "{more}");
         }
     }
@@ -97,6 +112,16 @@ mod tests {
             // When it is checked, then the error names the test and that thing
             let error = check(more).unwrap_err();
             assert!(error.contains(&format!("a:flow lacks {what}")), "{error}");
+        }
+    }
+
+    #[test]
+    fn given_a_target_that_reads_a_package_inside_its_folder_as_its_own_when_checked_then_the_error_names_the_pattern() {
+        // Given a test and a build with such a pattern
+        for kind in ["test", "build"] {
+            // When it is checked, then the error names the pattern and what to write
+            let error = check(json!({"kind": kind, "nested": ["{projectRoot}/b/**"]})).unwrap_err();
+            assert_eq!(error, "targets are not fully declared: a:flow reads {projectRoot}/b/**, which another package owns, so it matches nothing: start it with {workspaceRoot}");
         }
     }
 

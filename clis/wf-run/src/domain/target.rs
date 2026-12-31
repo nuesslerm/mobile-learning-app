@@ -62,6 +62,9 @@ pub struct Target {
     /// Its own patterns that search the whole repository; a named input's are not listed.
     #[serde(default)]
     pub everywhere: Vec<String>,
+    /// Its own patterns for files of a package inside its folder, which match nothing.
+    #[serde(default)]
+    pub nested: Vec<String>,
     /// `language:rust`, `ring:domain`: for filters and reports.
     #[serde(default)]
     pub tags: Vec<String>,

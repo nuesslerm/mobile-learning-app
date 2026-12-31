@@ -17,7 +17,6 @@ import {
   undoDepth,
 } from '@codemirror/commands';
 import {
-  indentOnInput,
   indentUnit,
   bracketMatching,
   syntaxHighlighting,
@@ -77,6 +76,7 @@ import {
 import { marksField } from './cm6Marks';
 import { completionExtensions } from './completionExtension';
 import { contrastSyntaxFor, languageCompartment, languageExtension } from './languageExtensions';
+import { reindentOnTyping } from './reindentOnTyping';
 declare global {
   type ReactNativeWebViewBridge = {
     postMessage: (msg: string) => void;
@@ -500,7 +500,7 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
     extensions: [
       lineNumbers(),
       history(),
-      indentOnInput(),
+      reindentOnTyping,
       bracketMatching(),
       closeBrackets(),
       syntaxHighlighting(defaultHighlightStyle, {

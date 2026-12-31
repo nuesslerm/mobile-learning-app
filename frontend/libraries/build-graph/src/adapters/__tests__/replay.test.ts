@@ -116,4 +116,13 @@ describe.concurrent('a mistake in a manifest', () => {
 
     await expect(workspace.edited(file, (text) => text.replace(from, to), () => loadGraph(workspace.root))).rejects.toThrow(named);
   });
+
+  it('Given a target that reads a crate inside its package as its own, When the graph is loaded, Then that pattern is listed and one for its own files is not', async (test) => {
+    const workspace = sample(test);
+    const check = { cache: true, command: 'true', inputs: ['{projectRoot}/core/src/**', { fileset: '!{projectRoot}/core/src/lib.rs' }, '{projectRoot}/tests/**', '{workspaceRoot}/backend/svc/core/src/**'] };
+
+    const graph = await workspace.edited('backend/svc/package.json', (text) => JSON.stringify({ ...JSON.parse(text), nx: { targets: { check } } }), () => loadGraph(workspace.root));
+
+    expect(graph.targets.find(({ id }) => id === '@fx/svc:check')?.nested).toEqual(['{projectRoot}/core/src/**', '!{projectRoot}/core/src/lib.rs']);
+  });
 });

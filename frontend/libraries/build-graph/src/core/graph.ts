@@ -11,6 +11,8 @@ export type Target = {
   runtime: string[];
   /** Outputs of other targets it reads. */
   builds: string[];
+  /** Its own patterns for files of a package inside its folder, which match nothing. */
+  nested: string[];
   hash?: string;
 };
 

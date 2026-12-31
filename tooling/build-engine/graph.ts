@@ -29,9 +29,21 @@ function kindOf(target: string, { metadata }: Definition): 'build' | 'check' | '
   return /^(typecheck|lint|check)\b/.test(target) ? 'check' : 'test';
 }
 
+const patternsOf = (inputs: NonNullable<Definition['inputs']>) => inputs.map((input) => (typeof input === 'string' ? input : (input.fileset ?? '')));
+
 /** The patterns of the target itself, not of a named input, that search the whole repository. */
 function everywhere({ inputs = [] }: Definition): string[] {
-  return inputs.map((input) => (typeof input === 'string' ? input : (input.fileset ?? ''))).filter((pattern) => pattern.startsWith('{workspaceRoot}/**'));
+  return patternsOf(inputs).filter((pattern) => pattern.startsWith('{workspaceRoot}/**'));
+}
+
+/** The patterns of the target itself for files of a package inside its own folder. They match nothing: a file belongs to the innermost package. */
+function nested({ inputs = [] }: Definition, dir: string, dirs: string[]): string[] {
+  const own = '{projectRoot}/';
+  const inside = dirs.filter((other) => other.startsWith(`${dir}/`));
+  return patternsOf(inputs).filter((pattern) => {
+    const path = pattern.replace(/^!/, '');
+    return path.startsWith(own) && inside.some((other) => `${dir}/${path.slice(own.length)}`.startsWith(`${other}/`));
+  });
 }
 
 async function hashes(graph: unknown, ids: string[][]): Promise<Record<string, string>> {
@@ -51,6 +63,7 @@ const cached = Object.entries<{ data: { root: string; targets?: Record<string, D
   Object.entries(node.data.targets ?? {}).filter(([, definition]) => definition.cache).map(([target, definition]) => ({ project, dir: node.data.root, target, definition }))
 );
 const hashOf = process.argv.includes('--hash') ? await hashes(graph, cached.map(({ project, target }) => [project, target])) : {};
+const dirs = Object.values<{ data: { root: string } }>(graph.nodes).map((node) => node.data.root);
 const targets = cached.map(({ project, dir, target, definition }) => {
   const id = `${project}:${target}`;
   const reads: Reads = inspector.inspectTaskInputs({ project, target }, {}, {}, true)[id];
@@ -63,6 +76,7 @@ const targets = cached.map(({ project, dir, target, definition }) => {
     local: definition.metadata?.local,
     inputs: Boolean(definition.inputs?.length),
     everywhere: everywhere(definition),
+    nested: nested(definition, dir, dirs),
     tags: definition.metadata?.tags ?? [],
     machine: definition.metadata?.machine ?? 'linux',
     tools: definition.metadata?.tools,
