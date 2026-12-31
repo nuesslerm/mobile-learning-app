@@ -4,18 +4,8 @@ severity: error
 message: A program is started with `waits::output`, `waits::status` or `waits::spawn`, a connection opened with `waits::connect` and a request sent with `cli_http`, so each leaves a span.
 rule:
   any:
-    - any:
-        - pattern: $RUN.output()
-        - pattern: $RUN.spawn()
-        - pattern: $RUN.status()
-      # `self.spawn()` is a method of its own type.
-      not: { has: { field: function, has: { field: value, kind: self } } }
-      matches: starts-a-program
-    - kind: call_expression
-      has: { field: function, regex: '(^|::)TcpStream::connect(_timeout)?$' }
-    - kind: call_expression
-      has: { field: function, regex: '(^|::)connect_async$' }
-      not: { inside: { kind: field_expression, has: { field: field, regex: '^instrument$' } } }
+    - matches: starts-a-program
+    - matches: opens-a-connection
     - kind: scoped_identifier
       regex: '^(ureq|reqwest)::(\w+::)*(Agent|Client)::\w+$'
       # The client itself, which opens the span of each request.
@@ -91,15 +81,3 @@ files:
   - "**/wf-testkit/src/**/*.rs"
   - "**/wf/src/**/*.rs"
   # END generated:rule-files
-utils:
-  starts-a-program:
-    any:
-      - pattern: $RUN.output()
-      - pattern: $RUN.spawn()
-      # Many types have a status. A program's is asked of what was built as a command, or of a variable that holds one.
-      - all:
-          - pattern: $RUN.status()
-          - any:
-              - has: { field: function, has: { field: value, any: [{ regex: 'Command::new' }, { kind: call_expression, has: { field: function, has: { field: field, regex: '^(args?|envs?|env_clear|env_remove|current_dir|stdin|stdout|stderr|process_group)$' } } }] } }
-              - inside: { kind: function_item, stopBy: end, has: { pattern: let mut $RUN = $VALUE, regex: '(?i)cmd|command', stopBy: end } }
-          - not: { inside: { kind: field_expression, has: { field: field, regex: '^(as_u16|is_success)$' } } }

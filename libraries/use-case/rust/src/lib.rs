@@ -5,4 +5,4 @@ mod application;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use application::{Handler, Message, UseCase};
+pub use application::{blocking, Handler, Message, UseCase};

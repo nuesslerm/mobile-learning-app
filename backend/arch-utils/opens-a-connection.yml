@@ -1,0 +1,13 @@
+id: opens-a-connection
+language: rust
+# A socket connected without `waits::connect` or a span of its own.
+rule:
+  any:
+    - kind: call_expression
+      has: { field: function, regex: '(^|::)(Tcp|Unix)Stream::connect(_timeout)?$' }
+    - kind: call_expression
+      has: { field: function, regex: '(^|::)connect_async$' }
+  not:
+    any:
+      - inside: { stopBy: { kind: block }, kind: field_expression, has: { field: field, regex: '^instrument$' } }
+      - inside: { stopBy: { kind: block }, kind: call_expression, has: { field: function, has: { field: field, regex: '^in_scope$' } } }

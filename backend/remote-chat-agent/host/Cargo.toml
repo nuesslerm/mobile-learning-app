@@ -23,9 +23,9 @@ serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process"] }
 tokio-stream.workspace = true
+waits = { version = "0.3.4", registry = "mla", features = ["tokio-process"] }
 
 [dev-dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 remote-chat-agent-core = { path = "../core", features = ["testing"] }
 tempfile.workspace = true

@@ -27,6 +27,7 @@
     { "file": "backend/arch-rules/core-crate-does-no-io.yml", "region": "rule-files", "pureOverride": true, "skipRings": ["testing"] },
     { "file": "backend/arch-rules/application-exports-only-use-cases.yml", "region": "rule-files", "option": "useCases", "rings": ["application"] },
     { "file": "backend/arch-rules/use-case-runs-through-its-binding.yml", "region": "rule-files", "option": "useCases" },
+    { "file": "backend/arch-rules/io-is-traced.yml", "region": "rule-files", "allTypes": true, "under": "backend" },
     { "file": "clis/arch-rules/core-does-no-io.yml", "region": "rule-files", "option": "flat" },
     { "file": "clis/arch-rules/io-is-traced.yml", "region": "rule-files", "allTypes": true, "under": "clis" },
     { "file": "clis/arch-rules/main-is-traced.yml", "region": "rule-files", "allTypes": true, "under": "clis", "binaries": true }

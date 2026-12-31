@@ -34,12 +34,9 @@ impl XvfbStacks {
 
     fn spawn(&self, program: &'static str, args: &[String]) -> Result<Child, PortError> {
         let path = self.dir.as_ref().map_or_else(|| PathBuf::from(program), |dir| dir.join(program));
-        Command::new(path)
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
+        let mut command = Command::new(path);
+        command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        waits::spawn_async(&mut command)
             .map_err(|e| PortError::new(format!("Failed to start {program}: {e}")))
     }
 }

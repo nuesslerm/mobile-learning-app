@@ -6,10 +6,10 @@ use async_trait::async_trait;
 use leetcode_backend_core::application::ports::{CodeRunner, PortResult};
 use leetcode_backend_core::domain::requests::{FormatRequest, RunRequest};
 use serde_json::{json, Value};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::time::timeout;
 
 const PYTHON_HARNESS: &str = include_str!("../../harness/python.py");
@@ -68,7 +68,11 @@ async fn run_process(harness: &Harness, input: String) -> Result<Output, String>
             command.env(name, value);
         }
     }
-    let mut child = command.spawn().map_err(|error| format!("spawn {} failed: {error}", harness.cmd))?;
+    waits::run_async(&mut command, |child| follow(child, input)).await.map_err(|error| format!("spawn {} failed: {error}", harness.cmd))?
+}
+
+/// Feeds the child its input and reads its answer, within the limits; how it ended is known when it ended by itself.
+async fn follow(mut child: Child, input: String) -> (Result<Output, String>, Option<ExitStatus>) {
     let started = Instant::now();
 
     let mut stdin = child.stdin.take();
@@ -78,17 +82,21 @@ async fn run_process(harness: &Harness, input: String) -> Result<Output, String>
         }
     });
     let stderr = child.stderr.take().map(|pipe| tokio::spawn(read_head(pipe, STDERR_CAP)));
-    let stdout = child.stdout.take().ok_or("the child has no stdout")?;
+    let Some(stdout) = child.stdout.take() else { return (Err("the child has no stdout".to_string()), None) };
 
     let mut out = Output::default();
+    let mut exit = None;
     match timeout(PROCESS_TIMEOUT, read_capped(stdout, STDOUT_CAP)).await {
         Err(_) => out.timed_out = true,
         Ok((bytes, overflowed)) => {
             out.stdout = bytes;
             out.overflowed = overflowed;
             // The pipe closed; a child that closed it but keeps running still answers to the process limit.
-            if !overflowed && timeout(PROCESS_TIMEOUT.saturating_sub(started.elapsed()), child.wait()).await.is_err() {
-                out.timed_out = true;
+            if !overflowed {
+                match timeout(PROCESS_TIMEOUT.saturating_sub(started.elapsed()), child.wait()).await {
+                    Ok(status) => exit = status.ok(),
+                    Err(_) => out.timed_out = true,
+                }
             }
         }
     }
@@ -99,7 +107,7 @@ async fn run_process(harness: &Harness, input: String) -> Result<Output, String>
     if let Some(task) = stderr {
         out.stderr = timeout(Duration::from_secs(1), task).await.ok().and_then(Result::ok).unwrap_or_default();
     }
-    Ok(out)
+    (Ok(out), exit)
 }
 
 fn parse_output(out: &Output, none_message: &str) -> Result<Value, String> {

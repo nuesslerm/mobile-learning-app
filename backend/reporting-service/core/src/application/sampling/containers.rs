@@ -32,17 +32,11 @@ impl SampleContainersHandler {
         Self { docker, clock, store, publisher, events_from }
     }
 
-    async fn samples(&self, now: i64) -> Vec<Sample> {
+    async fn samples(&self, now: i64) -> Result<Vec<Sample>, PortError> {
         let asked = self.clock.now_ms();
         let listed = self.docker.list_containers().await;
         let docker_ms = (self.clock.now_ms() - asked) as f64;
-        let containers = match listed {
-            Ok(containers) => containers,
-            Err(error) => {
-                tracing::error!(error = %error, after_ms = docker_ms, "sample.containers.list_failed");
-                return Vec::new();
-            }
-        };
+        let containers = listed.inspect_err(|error| tracing::error!(error = %error, after_ms = docker_ms, "sample.containers.list_failed"))?;
         let outcomes = futures_util::future::join_all(containers.iter().map(|summary| async move {
             let name = summary.display_name();
             let health = summary.health();
@@ -74,7 +68,7 @@ impl SampleContainersHandler {
             samples.push(Sample::new(now, "container", &name, "disk_read_bytes", read));
             samples.push(Sample::new(now, "container", &name, "disk_write_bytes", written));
         }
-        samples
+        Ok(samples)
     }
 
     /// What killed a container since the last look: the engine's `oom` and failed `die` events, logged and stored at their own time.
@@ -108,7 +102,7 @@ impl SampleContainersHandler {
 
 impl Handler<SampleContainers> for SampleContainersHandler {
     async fn handle(&self, _: SampleContainers) -> Result<(), PortError> {
-        let samples = self.samples(self.clock.now_ms()).await;
+        let samples = self.samples(self.clock.now_ms()).await?;
         record(self.store.as_ref(), self.publisher.as_ref(), samples).await
     }
 }

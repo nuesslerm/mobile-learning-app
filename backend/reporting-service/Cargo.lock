@@ -1691,9 +1691,9 @@ dependencies = [
 
 [[package]]
 name = "service-kit"
-version = "0.1.6"
+version = "0.1.8"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "af89397fb6196d8437fff0b3a8bbb600f383635e305cadcd1a48d0d57ff38798"
+checksum = "c629e7d1368ec4ca85a9ccd7aa0761d3b5b1fee34d06a7862e76cd13bbf0f063"
 dependencies = [
  "axum",
  "governor",
@@ -1707,6 +1707,7 @@ dependencies = [
  "tower_governor",
  "tracing",
  "uuid",
+ "waits",
 ]
 
 [[package]]
@@ -2320,11 +2321,12 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "waits"
-version = "0.2.2"
+version = "0.3.4"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "7571826200fb5f00eb240669c8e6d4e83c72d525ef28cdc1ba1492102a57f061"
+checksum = "e8ab6936c4c0127aa5c0df2807dae9ab33f6692490bab306b540872c1741ae56"
 dependencies = [
  "tokio",
+ "tracing",
 ]
 
 [[package]]

@@ -6847,3 +6847,12 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - Measured on the Mac: 1,576 captures (197 states, 4 skins, 2 appearances) take 25 min beside other sessions' builds (C6: 14.5 min for 1,520). All 1,576 pass at 0.2% or under, the worst 0.06% (`separator.default`, App skin); the 7 new states read 0.00% in every skin and appearance.
 - The record was written from a fresh capture equal to the drawn one in all 1,576 fingerprints, and `wf design coverage` counts 68 of 116 members drawn, every shown one.
 - Decision: keep all of it.
+
+### 2026-12-31 — a backend service's programs and connections are spans (#121, U5)
+
+- The rule `io-is-traced` now covers `backend/` as well as `clis/`. What starts a program and what opens a connection is described once, in `backend/arch-utils`, and both rule sets read it. A connection passes inside `.instrument(..)` or `.in_scope(..)`.
+- It found eight places in four packages, all converted, plus one socket in `clis/rca` that the older rule had missed. Three scans of the backend each, on a busy Mac: 3.5, 3.7 and 5.2 s with the rule, 3.1, 3.6 and 4.3 s without, so its cost is within the noise.
+- Decision: a file read gets no span, `/proc` included. The rule has never covered them in `clis/`, and they are local and fast.
+- Corrected: the Docker socket of `reporting-service` did have spans already; #121 said it had none.
+- Decision: a container or storage sweep whose Docker list fails now ends as `error`. It ended as `ok` with nothing stored, so a stopped Docker engine looked like a healthy sweep in the trace.
+- The hosted review of this work (H1) has posted three findings, two of them false. It stays advisory.
