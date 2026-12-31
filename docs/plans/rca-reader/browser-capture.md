@@ -1,6 +1,6 @@
 # Browser captures through CMLA
 
-Design draft awaiting confirmation. The measurements below describe the current capture path. The comparisons and end-to-end checks are planned.
+RCA must support AX text, a screenshot or both in one capture. The production default is undecided. Choose it only after comparing all three modes. The historical timings below describe the existing app. The benchmark and end-to-end checks are planned.
 
 ## What the learner needs
 
@@ -8,12 +8,23 @@ I want to press a shortcut while reading a problem in one browser window and see
 
 The [previous journey](../device-inputs/web-journey.md) verified delivery and conversation history with synthetic image files. It left two questions open. Can RCA interpret a real, cluttered browser view? Can the installed CMLA capture and deliver that view through its ordinary shortcut?
 
-## Agreed scope
+## Implementation and verification order
 
-1. Capture real browser views and replay the sequences through RCA. Commit reproducible inputs where permitted, their order and the expected facts for each step. Use one browser window per sequence. Exclude stitching across windows.
-2. Compare three modes from equivalent browser states in Chrome and Firefox. Hybrid runs macOS accessibility extraction (AX) and window capture in parallel and sends both in one request. AX alone and screenshot alone are independent alternatives. CMLA does no OCR. Use hybrid as the starting default and measure when either input alone achieves the same result.
-3. Use the installed macOS CMLA shortcut, real RCA inference and landscape Reader on the iPhone simulator. Repeat with the web Reader. Record the desktop and Reader so each trigger can be followed to the displayed result. A file replay alone cannot verify the shortcut.
-4. Isolate losses during capture, delivery, interpretation, routing, generation and display. Refine CMLA, RCA, model selection and prompts where the evidence warrants a change. Repeat the same cases and keep before and after results.
+1. Capture real browser views. Commit reproducible inputs where permitted, their order and the expected facts for each step. Use one browser window per sequence. Exclude stitching across windows.
+2. Make all three modes independently selectable. For hybrid, CMLA reads macOS accessibility text (AX) and captures the window image in parallel. RCA accepts the pair in one request. Verify the [input contract](#rca-input-contract) before comparing outcomes.
+3. Replay the six-case pilot, then the [expanded comparison](#browser-and-reader-coverage). Explicitly select each mode for the same starting views and follow-ups. Record the results before recommending a default.
+4. Use the installed macOS CMLA shortcut, real RCA inference and landscape Reader on the iPhone simulator. Repeat with the web Reader. Record the desktop and Reader so each trigger can be followed to the displayed result. A file replay alone cannot verify the shortcut.
+5. Isolate losses during capture, delivery, interpretation, routing, generation and display. Refine CMLA, RCA, model selection and prompts where the evidence warrants a change. Replay the same cases across all modes, retain before and after results and confirm the default against the final comparison.
+
+### RCA input contract
+
+| Mode selected | CMLA sends | RCA must demonstrate |
+| --- | --- | --- |
+| AX only | Structured accessibility text | Answer from text without requiring an image. |
+| Screenshot only | Original window image | Answer from the image without requiring AX or local OCR. |
+| Hybrid | Both inputs from one press | Combine complementary evidence, reconcile overlap and produce one capture receipt and one source entry. |
+
+Use a case where only AX exposes an offscreen constraint and only the screenshot explains a diagram. Verify that RCA uses both facts in the same answer, preserves both originals and handles a repeated submission without starting another answer. Keep this check even if a single-input mode wins the benchmark.
 
 ### Shortcut behavior
 
@@ -21,12 +32,12 @@ The [active window](../../../GLOSSARY.md#problems-and-conversations) is the app 
 
 | Action | Initial shortcut | Behavior |
 | --- | --- | --- |
-| Default capture | ⌃⌥⌘S | Start AX and screenshot together for a browser. For other apps take an image of the active window. |
+| Configured capture | ⌃⌥⌘S | Use the selected browser mode. For other apps take an image of the active window. |
 | Screenshot only | ⌃⌥⌘D | Take an image of the active window directly. Skip text extraction. |
 | AX only | ⌃⌥⌘A | Read the active document or window in any app that exposes useful accessibility content. Never take a screenshot in this mode. |
-| New problem and capture | ⌃⌥⌘N | Start a separate problem explicitly using the default mode. |
+| New problem and capture | ⌃⌥⌘N | Start a separate problem explicitly using the same mode as ⌃⌥⌘S. |
 
-Make all four actions available to learners through ordinary shortcut configuration. AX only must work without developer settings. The choice of capture mode is independent of the destination.
+Make all four actions available through ordinary shortcut configuration. Allow learners to select any of the three modes for ⌃⌥⌘S regardless of which one becomes the default. The choice of capture mode is independent of the destination. CMLA does no OCR.
 
 CMLA runs in the background. Each capture requires a shortcut. No CMLA menus, windows, notifications, toasts, progress indicators or clipboard changes during use. Preserve typing, app focus, selection, cursor and scroll position. Leave macOS privacy controls and indicators intact. Separate permission setup from capture. Never broaden a failed window lookup to the whole app or display.
 
@@ -100,7 +111,7 @@ Use the six pilot cases as the common subset, one per category. Expand Firefox c
 
 Keep cases with genuinely missing information in the real-use results. For example, an image-only diagram can be absent from AX. A later scroll can expose a constraint that AX already supplied. Neither case establishes interpretation quality under equal inputs.
 
-Rank the modes per category by correctness, time to first useful answer, completion time and inference cost, in that order. Report cases where hybrid fixes an error, adds a new error, or merely adds latency or cost for the same result. Use real-use results to recommend the default. Preserve explicit access to the individual modes.
+Rank the modes per category by correctness, then time from the first press to a useful correct answer and the number of captures needed to reach it. Report completion time and inference cost as secondary measures. Include failed cases and cases still unsolved at the end of the sequence. Show where hybrid fixes an error, adds a new error or adds latency or cost for the same result. Use the real-use results to recommend the default. Leave the choice open if the evidence is inconclusive.
 
 Measure from the shortcut press. Record AX and image start and finish independently, time until the request is ready, payload size, RCA receipt, first painted content, first useful output, first correct useful output and completion. Record model input usage and inference cost. For hybrid measure elapsed time across both overlapping operations. Report failed and partial attempts so losing one input cannot make hybrid appear faster.
 
@@ -110,7 +121,7 @@ Compare a short wait with a budget of about one second from the press. Return im
 
 ### Browser impact
 
-On controlled pages, check for visible browser warnings, prompts and interaction changes. Record the browser and OS versions, permissions and whether a recording was active. A run without observable disruption establishes that result for the tested configuration only.
+Limit this assessment to ordinary webpages in Chrome and Firefox on macOS. On controlled pages, check for visible browser warnings, prompts and interaction changes. Record the browser and OS versions, permissions and whether a recording was active. A run without observable disruption establishes that result for the tested configuration only.
 
 [Chromium can retain accessibility modes across calls](https://chromium.googlesource.com/chromium/src/%2B/HEAD/content/browser/accessibility/browser_accessibility_state_impl.cc#499). Measure the first AX request separately from subsequent requests. Compare CPU use and responsiveness during the same editing and scrolling workload before, during and after capture. Keep a separate baseline without CMLA reads. Capture the recording overhead consistently. Report observed effects independently for Chrome and Firefox on macOS.
 
