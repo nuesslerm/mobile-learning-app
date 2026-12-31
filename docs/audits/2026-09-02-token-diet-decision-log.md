@@ -6942,3 +6942,9 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - A hook gets the bound use cases and no longer the ports. That is what makes "every port call belongs to a use case" checkable without following values through a file.
 - Two lint rules, the same names as the Rust ones, on per converted feature. Benchmark (Mac, `mla-tamagui:lint`, 3 fresh runs, no model): 6.2 s with them (5.7 to 6.7), 6.0 s without (5.9 to 6.1), inside the noise.
 - First user: `perf-recorder`. Its one use case, `RecordSample`, runs once a second only while a performance stream is open, and the stream leaves it out.
+
+### 2026-12-31: dashboards, tamil-writing and shell on use cases (#121, U3.7)
+
+- `dashboards` has 14 use cases, `tamil-writing` 10; one unit test per feature runs each and finds its name in the trace. `shell` asks nothing of a port, so it has none: its pure drawer rules moved to `domain/`, the route observer to `di/`, and its touch store is behind a hook.
+- The Tamil font was loaded from a hook. It is a port now, and the query client's defaults still give a font an earlier visit loaded for the first frame.
+- `use-case-runs-through-its-binding` reported `registerSkinSwitchHandler` of `@lib/skin`. It now looks only at names from the package's own files, which is where a feature's handlers are.

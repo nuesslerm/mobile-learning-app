@@ -1,6 +1,8 @@
+import { useState } from 'react';
+
 type Touch = { path: string; x: number; y: number };
 
-export function createNavigationTouchStore() {
+function createNavigationTouchStore() {
   let touch: Touch | null = null;
   let until = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -56,3 +58,9 @@ export function createNavigationTouchStore() {
 }
 
 export type NavigationTouchStore = ReturnType<typeof createNavigationTouchStore>;
+
+/** The last touch on the library, kept for as long as its screen change may take. */
+export function useNavigationTouchStore(): NavigationTouchStore {
+  const [store] = useState(createNavigationTouchStore);
+  return store;
+}

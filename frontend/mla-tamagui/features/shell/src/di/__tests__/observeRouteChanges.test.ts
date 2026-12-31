@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { describe, expect, it, vi } from 'vitest';
 
-import { observeRouteChanges } from '../RouteLogger';
+import { observeRouteChanges } from '../observeRouteChanges';
 
 vi.mock('@lib/logging', () => ({ Logger: { info: vi.fn(), warn: vi.fn() } }));
 

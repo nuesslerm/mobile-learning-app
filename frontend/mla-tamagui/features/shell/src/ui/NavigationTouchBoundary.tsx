@@ -1,11 +1,11 @@
 import { MenuTouchCaptureContext } from '@lib/navigation';
 import { usePathname } from 'expo-router';
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, View, type GestureResponderEvent } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FullWindowOverlay } from 'react-native-screens';
 
-import { createNavigationTouchStore, type NavigationTouchStore } from '../state/navigationTouchStore';
+import { useNavigationTouchStore, type NavigationTouchStore } from '../state/navigationTouchStore';
 
 const getServerTouch = () => null;
 
@@ -29,7 +29,7 @@ function SheetTouchOverlay({ store, path }: { store: NavigationTouchStore; path:
 
 export function NavigationTouchBoundary({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const [store] = useState(createNavigationTouchStore);
+  const store = useNavigationTouchStore();
   const captureRepeat = useCallback(({ nativeEvent }: GestureResponderEvent) => (
     store.capture(path, nativeEvent.pageX, nativeEvent.pageY)
   ), [path, store]);

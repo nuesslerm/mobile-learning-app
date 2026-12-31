@@ -11,6 +11,7 @@ new RuleTester().run('use-case-runs-through-its-binding', rule as unknown as Par
     { code: "import { planHandlers } from '../state/plans'; const run = bindUseCases(planHandlers, ports); run({ kind: 'LoadPlan', slug });", filename: 'valid-bound.ts' },
     { code: "import { loadPlanHandler } from './plans'; export const planHandlers = { LoadPlan: loadPlanHandler };", filename: 'valid-listed.ts' },
     { code: 'function Row({ pressHandler }) { const closeHandler = () => 1; return () => { pressHandler(); closeHandler(); }; }', filename: 'valid-component.tsx' },
+    { code: "import { registerSkinSwitchHandler } from '@lib/skin'; registerSkinSwitchHandler(persist);", filename: 'valid-other-package.ts' },
   ],
   invalid: [
     { code: "import { loadPlanHandler } from './plans'; await loadPlanHandler({ kind: 'LoadPlan', slug }, ports);", filename: 'invalid-imported.ts', errors: [{ messageId: 'bare' }] },

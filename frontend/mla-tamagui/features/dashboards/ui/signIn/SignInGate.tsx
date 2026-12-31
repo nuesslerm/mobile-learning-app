@@ -3,9 +3,9 @@ import { Stack, Text } from '@lib/skin/layout';
 import { Button, Spinner } from '@lib/skin/ui';
 import type { ReactNode } from 'react';
 
-import type { SignIn } from '../../domain/signIn';
 import { useSignIn } from '../../state/signInQueries';
 import { useSiteAccess } from '../../state/siteAccess';
+import type { SignInUseCases } from '../../state/useCases/signIn';
 
 function Page({ children }: { children: ReactNode }) {
   return (
@@ -20,8 +20,8 @@ function NotConfigured() {
   return <Page><Text variant="muted" testID="SignInGate-NotConfigured">Microsoft sign-in is not configured for this build.</Text></Page>;
 }
 
-function SignedIn({ signIn, children }: { signIn: SignIn; children: ReactNode }) {
-  const { signedIn, busy, failed, begin } = useSignIn(signIn);
+function SignedIn({ run, children }: { run: SignInUseCases; children: ReactNode }) {
+  const { signedIn, busy, failed, begin } = useSignIn(run);
   if (signedIn) return <>{children}</>;
   if (busy) return <Page><Spinner /></Page>;
   return (
@@ -44,5 +44,5 @@ export function SignInGate({ children }: { children: ReactNode }) {
   const access = useSiteAccess();
   if (access.kind === 'open') return <>{children}</>;
   if (access.kind === 'notConfigured') return <NotConfigured />;
-  return <SignedIn signIn={access.signIn}>{children}</SignedIn>;
+  return <SignedIn run={access.run}>{children}</SignedIn>;
 }

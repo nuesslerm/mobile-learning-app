@@ -10,7 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./drawerHistory": "./src/state/drawerHistory.ts",
+    "./drawerHistory": "./src/domain/drawerHistory.ts",
     "./BuoyPreviewTools": "./src/ui/BuoyPreviewTools.tsx",
     "./SkinRoot": "./src/ui/skin/SkinRoot.tsx",
     "./labSkins": "./src/ui/skin/labSkins.ts",

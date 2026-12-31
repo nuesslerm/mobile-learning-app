@@ -6,6 +6,8 @@ type Loose = { type: string; [key: string]: unknown };
 
 const HANDLER = /\w+Handler$/;
 const HANDLERS = /^(handlers|\w+Handlers)$/;
+/** A path inside the package: another package's `…Handler` is no use case of this one. */
+const OWN_FILE = /^(\.|@\/)/;
 
 const nameOf = (node: Loose | undefined): string => (node?.type === 'Identifier' ? String(node.name) : '');
 
@@ -24,9 +26,10 @@ const rule: Rule = {
     // Only names the file imports or declares at its top are handlers of use cases; a component's `pressHandler` is not.
     const handlers = new Set<string>();
     return {
-      ImportSpecifier(node: Node) {
-        const name = nameOf((node as unknown as Loose).local as Loose);
-        if (HANDLER.test(name)) handlers.add(name);
+      ImportDeclaration(node: Node) {
+        const { source, specifiers } = node as unknown as { source: { value: string }; specifiers: { local: Loose }[] };
+        if (!OWN_FILE.test(source.value)) return;
+        for (const { local } of specifiers) if (HANDLER.test(nameOf(local))) handlers.add(nameOf(local));
       },
       ExportNamedDeclaration(node: Node) {
         const declaration = (node as unknown as Loose).declaration as Loose | null;

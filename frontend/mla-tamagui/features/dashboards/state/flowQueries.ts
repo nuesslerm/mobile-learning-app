@@ -1,16 +1,16 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 
-import { useDashboardsPorts } from './ports';
+import { useDashboards } from './useCases';
 
 export function useFlowCatalog() {
-  const { flowGateway } = useDashboardsPorts();
-  return useQuery({ queryKey: ['dashboards', 'flow-catalog'], queryFn: () => flowGateway.getCatalog() });
+  const run = useDashboards();
+  return useQuery({ queryKey: ['dashboards', 'flow-catalog'], queryFn: () => run({ kind: 'LoadFlowCatalog' }) });
 }
 
 export function useFlowFixture(id: number | null) {
-  const { flowGateway } = useDashboardsPorts();
+  const run = useDashboards();
   return useQuery({
     queryKey: ['dashboards', 'flow-fixture', id],
-    queryFn: id === null ? skipToken : () => flowGateway.getFixture(id),
+    queryFn: id === null ? skipToken : () => run({ kind: 'LoadFlowFixture', id }),
   });
 }

@@ -1,18 +1,31 @@
 import { Logger } from '@lib/logging';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import type { Task } from '../../domain/lessons/course';
 import { preview, selectCards, type Direction, type ratings } from '../../domain/lessons/flashCards';
-import { useTamilWritingPorts } from '../ports';
+import { useTamilWriting, type TamilWritingUseCases } from '../useCases';
 
-import { flashSessionQuery } from './courseQueries';
 import { useDueClock } from './dueClock';
 
+const cardIds = (task: Task) => task.exercises.map((exercise) => exercise.id);
+
+const flashSessionQuery = (run: TamilWritingUseCases, task: Task) => queryOptions({
+  queryKey: ['tamil-writing', 'flash-session', task.id] as const,
+  queryFn: async () => {
+    try {
+      return await run({ kind: 'LoadFlashCards', cardIds: cardIds(task) });
+    } catch (cause) {
+      Logger.withError(cause).error('tamil.flash_cards.load_failed');
+      throw cause;
+    }
+  },
+});
+
 export function useFlashCards(task: Task) {
-  const { flashCards, audio } = useTamilWritingPorts();
+  const run = useTamilWriting();
   const client = useQueryClient();
-  const options = flashSessionQuery(flashCards, task);
+  const options = flashSessionQuery(run, task);
   const { data, isError, isPending: loading, refetch } = useQuery(options);
   const [playedId, setPlayedId] = useState<string>();
   const [revealed, setRevealed] = useState(false);
@@ -46,21 +59,18 @@ export function useFlashCards(task: Task) {
   function load(selected?: Direction) {
     if (!selected) return refetch().then(() => undefined);
     return protect(async () => {
-      const reviews = await flashCards.read(task.exercises.map((exercise) => exercise.id), selected);
-      await flashCards.setDirection(selected);
-      audio.stop();
+      const turned = await run({ kind: 'TurnFlashCards', cardIds: cardIds(task), direction: selected });
       setRevealed(false);
-      client.setQueryData(options.queryKey, { direction: selected, reviews, at: Date.now() });
+      client.setQueryData(options.queryKey, turned);
     });
   }
 
   async function rate(grade: typeof ratings[number]) {
     if (!current || !session || !revealed) return;
     await protect(async () => {
-      const saved = await flashCards.rate(current.id, session.direction, review?.card.reps ?? 0, grade, new Date());
-      audio.stop();
+      const rated = await run({ kind: 'RateFlashCard', cardId: current.id, direction: session.direction, reps: review?.card.reps ?? 0, grade });
       setRevealed(false);
-      client.setQueryData(options.queryKey, { direction: session.direction, reviews: { ...session.reviews, [current.id]: saved }, at: Date.now() });
+      client.setQueryData(options.queryKey, { direction: session.direction, reviews: { ...session.reviews, [current.id]: rated.review }, at: rated.at });
     });
   }
 
@@ -71,6 +81,6 @@ export function useFlashCards(task: Task) {
     reveal: () => setRevealed(true),
     options: revealed && session && preview(review, new Date(session.now)),
     played: Boolean(current && current.id === playedId),
-    play: () => protect(async () => { if (current) await audio.play(current.id, false, () => setPlayedId(current.id)); }),
+    play: () => protect(async () => { if (current) await run({ kind: 'PlayRecording', exerciseId: current.id, slow: false, onStarted: () => setPlayedId(current.id) }); }),
   };
 }

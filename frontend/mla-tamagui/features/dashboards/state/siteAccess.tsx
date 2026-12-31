@@ -1,6 +1,9 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
-import type { SiteAccess } from '../domain/signIn';
+import type { SignInUseCases } from './useCases/signIn';
+
+/** What stands in front of the site: a sign-in, nothing on a development server, or no way in when the build names no tenant. */
+export type SiteAccess = { kind: 'signIn'; run: SignInUseCases } | { kind: 'open' } | { kind: 'notConfigured' };
 
 const SiteAccessContext = createContext<SiteAccess | null>(null);
 

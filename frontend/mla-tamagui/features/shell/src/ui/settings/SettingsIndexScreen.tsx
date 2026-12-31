@@ -6,7 +6,7 @@ import { Stack, Text } from '@lib/skin/layout';
 import { InsetGroup, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
 import { router, useLocalSearchParams, useNavigationContainerRef } from 'expo-router';
 
-import { drawerKey } from '../../state/drawerHistory';
+import { drawerKey } from '../../domain/drawerHistory';
 import { SettingsRow } from './SettingsRow';
 
 export function SettingsIndexScreen() {

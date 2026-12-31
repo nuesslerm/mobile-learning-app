@@ -5,7 +5,7 @@ import { Button } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 
-import { useRunLogsUrl, useRunPage } from '../../../state/ciQueries';
+import { useRunLogs, useRunPage } from '../../../state/ciQueries';
 import { ReportState } from '../../shared/StatusCard';
 
 import { RunAnswers } from './RunAnswers';
@@ -28,14 +28,14 @@ export function StepsLink({ runId }: { runId: string }) {
 }
 
 function LogsLink({ runId }: { runId: string }) {
-  const url = useRunLogsUrl(runId);
+  const logsUrl = useRunLogs(runId);
   return (
     <Button
       label="Logs of this run"
       emphasis="plain"
       onPress={() => {
         Logger.info('dashboards.ci_run.logs_opened', { runId });
-        Linking.openURL(url).catch((error: unknown) => Logger.withError(error).warn('dashboards.ci_run.logs_open_failed'));
+        Linking.openURL(logsUrl()).catch((error: unknown) => Logger.withError(error).warn('dashboards.ci_run.logs_open_failed'));
       }}
       testID="RunView-Logs"
     />
