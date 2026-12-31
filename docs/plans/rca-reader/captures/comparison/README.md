@@ -1,5 +1,7 @@
 # B3 · Comparing browser capture modes
 
+[Hosted Reader results](hosted.md) · [Per-step measurements](hosted.json) · [Code checks](hosted-checks.json)
+
 [Acquisition traces and paired inputs](acquisition.json) · [Executable checks](acquisition.test.mts) · [Live-site instructions](../README.md) · [Matched controls](controls/index.html)
 
 ## What reached the sender

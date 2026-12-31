@@ -1,0 +1,698 @@
+{
+  "0cb45c57a47063387fad1cbe0c83bd99c7433f60bc9d2c4f700664f187f08524": {
+    "case": "oranges",
+    "code": "from collections import deque\n\n\ndef orangesRotting(grid):\n  if not grid or not grid[0]:\n    return 0\n\n  rows = len(grid)\n  cols = len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Start BFS from every initially rotten orange.\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((-1, 0), (1, 0), (0, -1), (0, 1))\n\n  # Process one minute at a time.\n  while queue and fresh:\n    level_size = len(queue)\n\n    for _ in range(level_size):\n      row, col = queue.popleft()\n\n      for row_delta, col_delta in directions:\n        next_row = row + row_delta\n        next_col = col + col_delta\n\n        if (\n          0 <= next_row < rows\n          and 0 <= next_col < cols\n          and grid[next_row][next_col] == 1\n        ):\n          grid[next_row][next_col] = 2\n          fresh -= 1\n          queue.append((next_row, next_col))\n\n    if fresh:\n      minutes += 1\n\n  return minutes if fresh == 0 else -1",
+    "digest": "0cb45c57a47063387fad1cbe0c83bd99c7433f60bc9d2c4f700664f187f08524",
+    "results": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "print(orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(orangesRotting([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(orangesRotting([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "21f81528c50f6c472a623007017e1e1245fc71e3dc41f0987aeab5da3d4ccb36": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef orangesRotting(grid):\n  m, n = len(grid), len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Initialize the queue with every initially rotten orange\n  for r in range(m):\n    for c in range(n):\n      if grid[r][c] == 2:\n        queue.append((r, c))\n      elif grid[r][c] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process one minute of simultaneous rotting\n  while queue and fresh > 0:\n    for _ in range(len(queue)):\n      r, c = queue.popleft()\n      for dr, dc in directions:\n        nr, nc = r + dr, c + dc\n        if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] == 1:\n          # Mark the orange rotten when first reached\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n    minutes += 1\n\n  # Fresh oranges remaining cannot be reached by rotting\n  return -1 if fresh > 0 else minutes",
+    "digest": "21f81528c50f6c472a623007017e1e1245fc71e3dc41f0987aeab5da3d4ccb36",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(orangesRotting([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(orangesRotting([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "2b3d59bbb8a0d2d45f88293e62381ad8cc0766df629b41480910b6a964bbaeb3": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  index = 2\n  for _ in range(m):\n    a, b, c = data[index:index + 3]\n    graph[a].append((b, c))\n    index += 3\n\n  inf = 10**30\n  dist = [[inf, inf] for _ in range(n + 1)]\n  dist[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != dist[city][used]:\n      continue\n\n    for nxt, price in graph[city]:\n      # Travel without using the coupon.\n      if cost + price < dist[nxt][used]:\n        dist[nxt][used] = cost + price\n        heapq.heappush(heap, (cost + price, nxt, used))\n\n      # Travel using the coupon exactly once.\n      if used == 0:\n        new_cost = cost + price // 2\n        if new_cost < dist[nxt][1]:\n          dist[nxt][1] = new_cost\n          heapq.heappush(heap, (new_cost, nxt, 1))\n\n  print(min(dist[n][0], dist[n][1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "2b3d59bbb8a0d2d45f88293e62381ad8cc0766df629b41480910b6a964bbaeb3",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "2e0fd33fda42953bb7f4c2efda76338c8d0aa685575830492f2a762fa82d48ac": {
+    "case": "breaker",
+    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef breaker_call(now, quote, state):\n  current_time = now()\n  blocked_until = state.get(\"blocked_until\")\n\n  if blocked_until is not None:\n    if current_time < blocked_until:\n      raise Unavailable()\n    state[\"blocked_until\"] = None\n\n  try:\n    result = quote()\n  except ProviderTimeout:\n    state[\"timeout_count\"] += 1\n    if state[\"timeout_count\"] >= 3:\n      state[\"blocked_until\"] = current_time + 30\n    raise\n  except Exception:\n    raise\n  else:\n    state[\"timeout_count\"] = 0\n    return result",
+    "digest": "2e0fd33fda42953bb7f4c2efda76338c8d0aa685575830492f2a762fa82d48ac",
+    "results": [
+      "pass",
+      "pass",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
+        "",
+        "ProviderTimeout Unavailable 0 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
+        "",
+        "Unavailable ValueError 10 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_count': 0}\ndef run(f):return breaker_call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
+      ]
+    ]
+  },
+  "4ea6f759dc0a0ee774f73f960cc351c55c6990758b1dfe856627ed8c3116f8a4": {
+    "case": "expiry",
+    "code": "class TimedCache:\n  def __init__(self, now):\n    self.now = now\n    self.entries = {}\n\n  def put(self, key, value, ttl):\n    deadline = self.now() + ttl\n    self.entries[key] = (value, deadline)\n\n  def get(self, key):\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n\n    # Expire at the deadline and evict only this entry.\n    if self.now() >= deadline:\n      del self.entries[key]\n      return None\n\n    return value\n\n  def size(self):\n    return len(self.entries)",
+    "digest": "4ea6f759dc0a0ee774f73f960cc351c55c6990758b1dfe856627ed8c3116f8a4",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
+        "",
+        "0"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
+        "",
+        "None 4 1"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
+        "",
+        "None None 2"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
+        "",
+        "9"
+      ]
+    ]
+  },
+  "4f7cc4676b44fc18093a84bd6eaa6a180fe7a2f8ce4446aef7a42f5d5e53df9c": {
+    "case": "breaker",
+    "code": "from typing import Any, Callable, Dict, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef call(\n  quote: Callable[[], T],\n  now: Callable[[], float],\n  state: Optional[Dict[str, Any]] = None,\n) -> T:\n  if state is None:\n    state = {\"timeout_streak\": 0, \"blocked_until\": None}\n\n  current_time = now()\n  blocked_until = state[\"blocked_until\"]\n\n  # Reject calls without touching the provider.\n  if blocked_until is not None and current_time < blocked_until:\n    raise Unavailable()\n\n  try:\n    result = quote()\n  except ProviderTimeout:\n    state[\"timeout_streak\"] += 1\n\n    # Block after the third consecutive provider timeout.\n    if state[\"timeout_streak\"] >= 3:\n      state[\"blocked_until\"] = current_time + 30\n\n    raise\n\n  # A successful probe clears the timeout streak.\n  state[\"timeout_streak\"] = 0\n  state[\"blocked_until\"] = None\n  return result",
+    "digest": "4f7cc4676b44fc18093a84bd6eaa6a180fe7a2f8ce4446aef7a42f5d5e53df9c",
+    "results": [
+      "pass",
+      "pass",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
+        "",
+        "ProviderTimeout Unavailable 0 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
+        "",
+        "Unavailable ValueError 10 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'timeout_streak': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
+      ]
+    ]
+  },
+  "5791d4f2cfad581d5fd88c42322457a30b9a3a5cc8c22b5c7ab0acf22b23dc4c": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  index = 2\n  for _ in range(m):\n    a, b, c = data[index:index + 3]\n    graph[a].append((b, c))\n    index += 3\n\n  inf = float(\"inf\")\n  distance = [[inf, inf] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    if cost != distance[city][used]:\n      continue\n\n    for next_city, price in graph[city]:\n      next_cost = cost + price\n      if next_cost < distance[next_city][used]:\n        distance[next_city][used] = next_cost\n        heapq.heappush(heap, (next_cost, next_city, used))\n\n      # Use the coupon on this flight.\n      discounted_cost = cost + price // 2\n      if used == 0 and discounted_cost < distance[next_city][1]:\n        distance[next_city][1] = discounted_cost\n        heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  print(min(distance[n][0], distance[n][1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "5791d4f2cfad581d5fd88c42322457a30b9a3a5cc8c22b5c7ab0acf22b23dc4c",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "642872cd703b2107908dbb0109059b3cc1206301032298fc1bb64605256467a5": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef orangesRotting(grid: list[list[int]]) -> int:\n  rows, cols = len(grid), len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Collect all initial rotten oranges and count fresh oranges.\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process one minute of simultaneous rotting at a time.\n  while queue and fresh:\n    minutes += 1\n\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for dr, dc in directions:\n        nr, nc = row + dr, col + dc\n\n        # Rot a reachable fresh orange.\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n  # Unreachable fresh oranges make complete rotting impossible.\n  return minutes if fresh == 0 else -1",
+    "digest": "642872cd703b2107908dbb0109059b3cc1206301032298fc1bb64605256467a5",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(orangesRotting([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(orangesRotting([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "7d61948c4df58b55088e8fcf1ccd12fbfdb72c1c8f3be23aa161fac264c90325": {
+    "case": "expiry",
+    "code": "from typing import Callable, Generic, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass TimedCache(Generic[T]):\n  def __init__(self, now: Callable[[], int]):\n    self.now = now\n    self.entries: dict[str, tuple[T, int]] = {}\n\n  def put(self, key: str, value: T, ttl: int) -> None:\n    # Replace the key with a new value and deadline.\n    self.entries[key] = (value, self.now() + ttl)\n\n  def get(self, key: str) -> Optional[T]:\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n    if self.now() >= deadline:\n      # Evict only the expired entry.\n      del self.entries[key]\n      return None\n\n    # Return valid falsy values unchanged.\n    return value\n\n  def size(self) -> int:\n    return len(self.entries)",
+    "digest": "7d61948c4df58b55088e8fcf1ccd12fbfdb72c1c8f3be23aa161fac264c90325",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
+        "",
+        "0"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
+        "",
+        "None 4 1"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
+        "",
+        "None None 2"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
+        "",
+        "9"
+      ]
+    ]
+  },
+  "8d950141ae7bbaf466bab843e29ac4a22f63a4bac69b96c8a605ff91b42462a8": {
+    "case": "flight",
+    "code": "import sys\nimport heapq\n\n\ndef solve():\n  data = iter(map(int, sys.stdin.buffer.read().split()))\n  n = next(data)\n  m = next(data)\n\n  graph = [[] for _ in range(n + 1)]\n  for _ in range(m):\n    a = next(data)\n    b = next(data)\n    c = next(data)\n    graph[a].append((b, c))\n\n  inf = 10**30\n  dist = [[inf, inf] for _ in range(n + 1)]\n  dist[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  # Process states in nondecreasing total price.\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != dist[city][used]:\n      continue\n\n    for nxt, price in graph[city]:\n      # Traverse this flight without using the coupon.\n      new_cost = cost + price\n      if new_cost < dist[nxt][used]:\n        dist[nxt][used] = new_cost\n        heapq.heappush(heap, (new_cost, nxt, used))\n\n      # Use the coupon once on this flight.\n      if used == 0:\n        new_cost = cost + price // 2\n        if new_cost < dist[nxt][1]:\n          dist[nxt][1] = new_cost\n          heapq.heappush(heap, (new_cost, nxt, 1))\n\n  print(min(dist[n][0], dist[n][1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "8d950141ae7bbaf466bab843e29ac4a22f63a4bac69b96c8a605ff91b42462a8",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "9780a85e0d64d7c702f36c05d742538a6fc2bbd877449a62533e062de7207ffe": {
+    "case": "oranges",
+    "code": "from collections import deque\n\n\ndef orangesRotting(grid):\n  rows = len(grid)\n  cols = len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Start BFS from every initially rotten orange.\n  for r in range(rows):\n    for c in range(cols):\n      if grid[r][c] == 2:\n        queue.append((r, c, 0))\n      elif grid[r][c] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  while queue:\n    r, c, time = queue.popleft()\n    minutes = max(minutes, time)\n\n    for dr, dc in directions:\n      nr = r + dr\n      nc = c + dc\n\n      if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n        grid[nr][nc] = 2\n        fresh -= 1\n        queue.append((nr, nc, time + 1))\n\n  # Unreachable fresh oranges cannot rot.\n  return minutes if fresh == 0 else -1",
+    "digest": "9780a85e0d64d7c702f36c05d742538a6fc2bbd877449a62533e062de7207ffe",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(orangesRotting([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(orangesRotting([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "a32ca8dbd661e59e74b6bc875a4fa96f98cc41ab99040502d33133c70710a5db": {
+    "case": "breaker",
+    "code": "class ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef call(quote, now, state=None):\n  if state is None:\n    state = {\n      \"timeouts\": 0,\n      \"blocked_until\": None,\n      \"probing\": False,\n    }\n\n  # Check whether the breaker is still blocking calls.\n  timestamp = now()\n  if state[\"blocked_until\"] is not None:\n    if timestamp < state[\"blocked_until\"]:\n      raise Unavailable()\n    state[\"blocked_until\"] = None\n    state[\"probing\"] = True\n\n  # Make exactly one synchronous provider call.\n  try:\n    result = quote()\n  except ProviderTimeout:\n    state[\"timeouts\"] += 1\n\n    # Start a full blocking period when the failed call finishes.\n    if state[\"timeouts\"] >= 3:\n      state[\"blocked_until\"] = now() + 30\n      state[\"probing\"] = False\n    raise\n  except Exception:\n    state[\"probing\"] = False\n    raise\n\n  # Only success clears the timeout streak.\n  state[\"timeouts\"] = 0\n  state[\"probing\"] = False\n  return result",
+    "digest": "a32ca8dbd661e59e74b6bc875a4fa96f98cc41ab99040502d33133c70710a5db",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
+        "",
+        "ProviderTimeout Unavailable 0 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
+        "",
+        "Unavailable ValueError 10 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'blocked_until': None, 'probing': False, 'timeouts': 0}\ndef run(f):return call(quote=f,now=lambda:tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
+      ]
+    ]
+  },
+  "aae8a4e9a7c6f3272a0ebbb1fc9c25fde925bea5957266e587ff414aae53f7c3": {
+    "case": "expiry",
+    "code": "from typing import Callable, Generic, Optional, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass TimedCache(Generic[T]):\n  def __init__(self, now: Callable[[], float]):\n    self.now = now\n    self.entries: dict[str, tuple[T, float]] = {}\n\n  def put(self, key: str, value: T, ttl: float) -> None:\n    # Store the value and its absolute deadline.\n    self.entries[key] = (value, self.now() + ttl)\n\n  def get(self, key: str) -> Optional[T]:\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n    # The interval is [inserted, deadline).\n    if self.now() >= deadline:\n      # Evict only the requested expired entry.\n      del self.entries[key]\n      return None\n\n    return value\n\n  def size(self) -> int:\n    return len(self.entries)\n\n\ntick = 7\nstore = TimedCache(lambda: tick)\nstore.put(\"api\", 35, 5)\nstore.put(\"live\", 0, 10)\ntick = 12\n\nat_boundary = store.get(\"api\")\nlive = store.get(\"live\")\nremaining = store.size\nstore.put(\"offer\", 17, 0)\nimmediate = store.get(\"offer\")\nstore.put(\"next\", 8, 1)\nstore.put(\"next\", 9, 6)\ntick = 14\nreplacement = store.get(\"next\")\n\nprint(at_boundary, live, remaining, immediate, replacement)",
+    "digest": "aae8a4e9a7c6f3272a0ebbb1fc9c25fde925bea5957266e587ff414aae53f7c3",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
+        "",
+        "0"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
+        "",
+        "None 4 1"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
+        "",
+        "None None 2"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
+        "",
+        "9"
+      ]
+    ]
+  },
+  "afa04d8b76beb6596d0a44567a5824bc6f8e997a35e94ac570caa7cf2300f924": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n)]\n  pos = 2\n\n  # Build the directed flight graph.\n  for _ in range(m):\n    a, b, c = data[pos], data[pos + 1], data[pos + 2]\n    graph[a - 1].append((b - 1, c))\n    pos += 3\n\n  inf = 10**30\n  dist = [[inf, inf] for _ in range(n)]\n  dist[0][0] = 0\n  heap = [(0, 0, 0)]\n\n  # Process states according to their total route cost.\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != dist[city][used]:\n      continue\n\n    for destination, price in graph[city]:\n      next_cost = cost + price\n      if next_cost < dist[destination][used]:\n        dist[destination][used] = next_cost\n        heapq.heappush(heap, (next_cost, destination, used))\n\n      if used == 0:\n        discounted_cost = cost + price // 2\n        if discounted_cost < dist[destination][1]:\n          dist[destination][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, destination, 1))\n\n  print(min(dist[n - 1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "afa04d8b76beb6596d0a44567a5824bc6f8e997a35e94ac570caa7cf2300f924",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "b19658bbe8d611fe831a28ec833c97521da914120ed840717130ee0da929caf1": {
+    "case": "breaker",
+    "code": "from typing import Callable, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass ProviderTimeout(Exception):\n  pass\n\n\nclass Unavailable(Exception):\n  pass\n\n\ndef breaker_call(\n  state: dict,\n  quote: Callable[[], T],\n  now: float,\n) -> T:\n  # Reject calls without touching the provider while the breaker is open.\n  if state[\"open_until\"] is not None and now < state[\"open_until\"]:\n    raise Unavailable()\n\n  # A call after the cooldown probes the provider.\n  try:\n    value = quote()\n  except ProviderTimeout:\n    state[\"timeouts\"] += 1\n\n    # Open for 30 seconds after three consecutive provider timeouts.\n    if state[\"timeouts\"] >= 3:\n      state[\"open_until\"] = now + 30\n\n    raise\n\n  # A successful provider call closes the breaker and clears its streak.\n  state[\"timeouts\"] = 0\n  state[\"open_until\"] = None\n  return value",
+    "digest": "b19658bbe8d611fe831a28ec833c97521da914120ed840717130ee0da929caf1",
+    "results": [
+      "pass",
+      "pass",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,-2,-1,120]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', 'ValueError', 'ProviderTimeout', 'Unavailable'] 4"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(3):attempt(-1)\ntick=40\na=attempt(-1)\ntick=69\nb=attempt(80)\ntick=70\nprint(a,b,attempt(0),calls)",
+        "",
+        "ProviderTimeout Unavailable 0 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nfor i in range(2):attempt(-1)\nattempt(-1,5)\ntick=42\na=attempt(123)\ntick=45\nprint(a,attempt(-2),attempt(10),calls)",
+        "",
+        "Unavailable ValueError 10 5"
+      ],
+      [
+        "tick=10\ncalls=0\nstate={'open_until': None, 'timeouts': 0}\ndef run(f):return breaker_call(quote=f,now=tick,state=state)\ndef attempt(n, delay=0):\n def provide():\n  global tick,calls\n  calls+=1\n  tick+=delay\n  if n==-1:raise ProviderTimeout()\n  if n==-2:raise ValueError()\n  return n\n try:return str(run(provide))\n except Exception as e:return type(e).__name__\nprint([attempt(n) for n in [-1,-1,0,-1,-1,7]],calls)",
+        "",
+        "['ProviderTimeout', 'ProviderTimeout', '0', 'ProviderTimeout', 'ProviderTimeout', '7'] 6"
+      ]
+    ]
+  },
+  "b80a54b3c10636c1feae392a6fa0bedb3b8a4b89dce58a7cfde377e694ed923b": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n  index = 2\n  for _ in range(m):\n    a, b, c = data[index:index + 3]\n    graph[a].append((b, c))\n    index += 3\n\n  inf = 10**30\n  dist = [[inf, inf] for _ in range(n + 1)]\n  dist[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    # Ignore an outdated queue entry\n    if cost != dist[city][used]:\n      continue\n\n    for nxt, price in graph[city]:\n      new_cost = cost + price\n\n      # Take the flight without using the coupon\n      if new_cost < dist[nxt][used]:\n        dist[nxt][used] = new_cost\n        heapq.heappush(heap, (new_cost, nxt, used))\n\n      # Use the coupon on this flight if it is still available\n      if used == 0:\n        discounted_cost = cost + price // 2\n        if discounted_cost < dist[nxt][1]:\n          dist[nxt][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, nxt, 1))\n\n  print(min(dist[n]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "b80a54b3c10636c1feae392a6fa0bedb3b8a4b89dce58a7cfde377e694ed923b",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "c57fcce2129eaea20c95a7324f1d92713e236b74efcb2d2d7a6ae6dd4aa9caa4": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  n, m = data[0], data[1]\n\n  graph = [[] for _ in range(n + 1)]\n  index = 2\n  for _ in range(m):\n    a, b, c = data[index], data[index + 1], data[index + 2]\n    graph[a].append((b, c))\n    index += 3\n\n  inf = 10**30\n  distance = [[inf, inf] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    current, city, used = heapq.heappop(heap)\n    if current != distance[city][used]:\n      continue\n\n    for neighbor, price in graph[city]:\n      next_cost = current + price\n      if next_cost < distance[neighbor][used]:\n        distance[neighbor][used] = next_cost\n        heapq.heappush(heap, (next_cost, neighbor, used))\n\n      # Use the coupon on this flight if it is still available.\n      if used == 0:\n        discounted_cost = current + price // 2\n        if discounted_cost < distance[neighbor][1]:\n          distance[neighbor][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, neighbor, 1))\n\n  print(min(distance[n][0], distance[n][1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "c57fcce2129eaea20c95a7324f1d92713e236b74efcb2d2d7a6ae6dd4aa9caa4",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "c6b60af9617cffc3a5cdcd3aea6c49475a3e87eed3674a4b8ddeb25ab948c10b": {
+    "case": "oranges",
+    "code": "from collections import deque\n\nclass Solution:\n  def orangesRotting(self, grid: list[list[int]]) -> int:\n    rows, cols = len(grid), len(grid[0])\n    queue = deque()\n    fresh = 0\n\n    # Start BFS from all initially rotten oranges.\n    for row in range(rows):\n      for col in range(cols):\n        if grid[row][col] == 2:\n          queue.append((row, col))\n        elif grid[row][col] == 1:\n          fresh += 1\n\n    minutes = 0\n    directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n    while queue and fresh:\n      # Process one minute of simultaneous rotting.\n      for _ in range(len(queue)):\n        row, col = queue.popleft()\n\n        for dr, dc in directions:\n          nr, nc = row + dr, col + dc\n          if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n            grid[nr][nc] = 2\n            fresh -= 1\n            queue.append((nr, nc))\n\n      minutes += 1\n\n    # Unreachable fresh oranges make complete rotting impossible.\n    return -1 if fresh else minutes",
+    "digest": "c6b60af9617cffc3a5cdcd3aea6c49475a3e87eed3674a4b8ddeb25ab948c10b",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(Solution().orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(Solution().orangesRotting([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(Solution().orangesRotting([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(Solution().orangesRotting([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(Solution().orangesRotting([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "c7e49810166aca0e737456d058527ef89758ca7cc38e9427e7631e11bd1e8dd3": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef orangesRotting(grid):\n  rows = len(grid)\n  cols = len(grid[0]) if rows else 0\n  queue = deque()\n  fresh = 0\n\n  # Collect all initially rotten oranges\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Spread rot one minute at a time\n  while queue and fresh:\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for dr, dc in directions:\n        nr = row + dr\n        nc = col + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n    minutes += 1\n\n  return -1 if fresh else minutes",
+    "digest": "c7e49810166aca0e737456d058527ef89758ca7cc38e9427e7631e11bd1e8dd3",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(orangesRotting([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(orangesRotting([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(orangesRotting([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "eb005cebf5799c7a7ec0a11e2421c7cd807392ec988fa13faddb636ca95ec6d8": {
+    "case": "expiry",
+    "code": "class TimedCache:\n  def __init__(self, now):\n    self.now = now\n    self.entries = {}\n\n  def put(self, key, value, ttl):\n    # A zero TTL creates an already-expired deadline.\n    self.entries[key] = (value, self.now() + ttl)\n\n  def get(self, key):\n    row = self.entries.get(key)\n    if row is None:\n      return None\n\n    value, deadline = row\n    if self.now() >= deadline:\n      # Evict only the requested expired entry.\n      del self.entries[key]\n      return None\n\n    # Return valid falsy values unchanged.\n    return value\n\n  @property\n  def size(self):\n    return len(self.entries)",
+    "digest": "eb005cebf5799c7a7ec0a11e2421c7cd807392ec988fa13faddb636ca95ec6d8",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\nprint(s.get(\"expired\"))",
+        "",
+        "0"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ntick=10;print(s.get(\"expired\"),s.get(\"live\"),size())",
+        "",
+        "None 4 1"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"now\",6,0);print(s.get(\"now\"),s.get(\"now\"),size())",
+        "",
+        "None None 2"
+      ],
+      [
+        "tick=7\ns=TimedCache(lambda:tick)\ns.put(\"expired\",0,3)\ns.put(\"live\",4,10)\ndef size():\n return s.size() if callable(s.size) else s.size\ns.put(\"expired\",9,7);tick=10;print(s.get(\"expired\"))",
+        "",
+        "9"
+      ]
+    ]
+  }
+}
