@@ -49,8 +49,8 @@ runs:
           fi
           export WF_CACHE_COST_SNAPSHOT="$placement/costs.v1.json"
           export WF_CACHE_USAGE="$placement/usage.json"
-          # the bootstrap carries the caps it was built with, so the caps are applied here; for one run every cap is 0, to prove the stop (issue #131, 1.10)
-          jq -e --slurpfile prices clis/blob-cache/data/store-prices.json '.placement + {overBudget: [.providers[] | select(.source == "billed" and (.spend | type) == "number" and .spend >= 0) | .provider]} | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
+          # the bootstrap carries the caps it was built with, so the committed caps decide here which provider's traffic stops
+          jq -e --slurpfile prices clis/blob-cache/data/store-prices.json '.placement + {overBudget: [.providers[] | select(.source == "billed" and (.spend | type) == "number" and .spend >= ($prices[0].hardStop[.currency] // 1e18)) | .provider]} | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
           printf 'WF_CACHE_COST_SNAPSHOT=%s\nWF_CACHE_USAGE=%s\n' "$WF_CACHE_COST_SNAPSHOT" "$WF_CACHE_USAGE" >> "$GITHUB_ENV"
         fi
         export WF_CLI_DEPLOY_TARGET="$target" "CC_${target//-/_}=musl-gcc"
