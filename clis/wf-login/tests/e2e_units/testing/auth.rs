@@ -5,6 +5,8 @@ use std::time::Duration;
 use crate::rig::*;
 use crate::support::{spawn_wf, RunOpts};
 
+const SIGNED_IN: &str = "Signed in. You can close this page.";
+
 fn chrome() -> Option<String> {
     cdp::launch::find_chromium().map(|p| p.display().to_string())
 }
@@ -147,7 +149,12 @@ fn a_running_browser_is_shown_to_whoever_has_the_link_until_its_page_is_signed_i
     let home = format!("http://127.0.0.1:{}/home", site.port);
     let browser = Browser::on(&format!("http://127.0.0.1:{}/login", site.port), &c.dir.path().join("profile"));
     let log = c.dir.path().join("tailscale.log");
-    c.stub("tailscale", &format!("case \"$1\" in status) echo '{{\"Self\":{{\"DNSName\":\"mac.tail1234.ts.net.\"}}}}';; *) echo \"$@\" >> '{}';; esac", log.display()));
+    // And a machine whose tailnet still has the note an earlier sign-in left, beside a route of something else
+    let routes = json!({ "Web": {
+        "mac.tail1234.ts.net:4001": { "Handlers": { "/": { "Text": SIGNED_IN } } },
+        "mac.tail1234.ts.net:4002": { "Handlers": { "/": { "Proxy": "http://127.0.0.1:4002" } } },
+    } });
+    c.stub("tailscale", &format!("case \"$1 $2\" in 'status --json') echo '{{\"Self\":{{\"DNSName\":\"mac.tail1234.ts.net.\"}}}}';; 'serve status') echo '{routes}';; *) echo \"$@\" >> '{}';; esac", log.display()));
     let show = || spawn_wf(&["secret", "login", "show", "--cdp", &browser.endpoint, "--until", &home], &RunOpts::default().bin_dir(&c.bin).cwd(c.dir.path()));
     let line = |out: &str, key: &str| logs_of(out).into_iter().find(|l| l.get(key).is_some());
     let opened = |run: &crate::support::Spawned| {
@@ -160,9 +167,9 @@ fn a_running_browser_is_shown_to_whoever_has_the_link_until_its_page_is_signed_i
     let mut stopped = show();
     let (first, _) = opened(&stopped);
     stopped.signal("TERM");
-    // Then the run ends, and its route is closed
+    // Then the run ends, its route is closed, and of the others only the old note is
     assert_eq!(stopped.wait(Duration::from_secs(20)), Some(143), "{}", stopped.out());
-    assert_eq!(c.tailscale_calls(), [format!("serve --bg --https={first} http://127.0.0.1:{first}"), format!("serve --https={first} off")]);
+    assert_eq!(c.tailscale_calls(), ["serve --https=4001 off".to_string(), format!("serve --bg --https={first} http://127.0.0.1:{first}"), format!("serve --https={first} off")]);
 
     // When it is shown again, and a person opens the link and taps the page
     let mut run = show();
@@ -172,9 +179,39 @@ fn a_running_browser_is_shown_to_whoever_has_the_link_until_its_page_is_signed_i
     let tapped = fetch(port, "POST", &format!("/input?t={token}"), &[], Some(r#"{"type":"tap","x":60,"y":60}"#)).status;
     // Then the page was a picture for the link alone, and the tap reached it
     assert_eq!((refused, frame.status, &frame.body[..3], tapped), (403, 200, &[0xFF, 0xD8, 0xFF][..], 204));
-    // And the run ends saying where the page is, without what its address carries, and the route is closed
+    // And the run ends saying where the page is, without what its address carries, and the link says it is over
     assert_eq!(run.wait(Duration::from_secs(30)), Some(0), "{}", run.out());
     assert_eq!(line(&run.out(), "at").unwrap()["at"], json!(home), "{}", run.out());
     assert!(!run.out().contains("s3cret"), "{}", run.out());
-    assert_eq!(c.tailscale_calls().last(), Some(&format!("serve --https={port} off")));
+    assert_eq!(c.tailscale_calls().last(), Some(&format!("serve --bg --https={port} text:{SIGNED_IN}")));
+}
+
+#[test]
+fn an_open_viewer_says_the_sign_in_is_over_or_the_link_is_closed() {
+    // Given the viewer as a shown browser serves it, on a machine without a tailnet
+    let c = Container::new();
+    c.stub("tailscale", "exit 1");
+    let site = Recorder::start(|_| Answer { status: 200, headers: vec![], body: b"sign in".to_vec() });
+    let browser = Browser::on(&format!("http://127.0.0.1:{}/", site.port), &c.dir.path().join("profile"));
+    let run = spawn_wf(&["secret", "login", "show", "--cdp", &browser.endpoint, "--until", "https://never.example"], &RunOpts::default().bin_dir(&c.bin).cwd(c.dir.path()));
+    let link = waits::wait_until("the link", Duration::from_secs(30), || logs_of(&run.out()).into_iter().find_map(|l| l["link"].as_str().map(String::from))).unwrap();
+    let port: u16 = link.strip_prefix("http://127.0.0.1:").and_then(|l| l.split('/').next()).and_then(|p| p.parse().ok()).unwrap_or_else(|| panic!("{link}"));
+    let served = |path: &str| fetch(port, "GET", &format!("{path}?t={}", token_of(&json!(link))), &[], None).body;
+    let (viewer, keyboard) = (served("/"), served("/keyboard.js"));
+    let mut page = cdp::attached::Attached::attach(&browser.endpoint).unwrap();
+    for (status, answer, said) in [(200, SIGNED_IN, SIGNED_IN), (404, "404 page not found", "This link is closed. You can close this page.")] {
+        // When the open viewer asks for its next picture, and what tailscale has at the link by then answers
+        let (viewer, keyboard) = (viewer.clone(), keyboard.clone());
+        let tailnet = Recorder::start(move |req| {
+            let (status, kind, body) = match req.url.split('?').next() {
+                Some("/") => (200, "text/html; charset=utf-8", viewer.clone()),
+                Some("/keyboard.js") => (200, "text/javascript", keyboard.clone()),
+                _ => (status, "text/plain; charset=utf-8", answer.into()),
+            };
+            Answer { status, headers: vec![("content-type".into(), kind.into())], body }
+        });
+        page.navigate(&format!("http://127.0.0.1:{}/?t=x", tailnet.port)).unwrap();
+        // Then those words are all it shows
+        waits::wait_until("the viewer to say it", Duration::from_secs(20), || page.eval("document.body.innerText").ok().filter(|text| text == said)).unwrap();
+    }
 }

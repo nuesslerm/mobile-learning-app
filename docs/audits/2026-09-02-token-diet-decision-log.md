@@ -6820,3 +6820,10 @@ Keep the debug-only sender for repeatable headless verification. [Six CLI calls]
 ## December 31 · RCA replay bundles
 
 One local invocation each of `wf test publish --no-record` on the same iPhone flight clip took 626.3 ms for the 281,739-byte ordinary bundle and 548.9 ms for the 325,388-byte replay bundle including the trace. One observation cannot establish a speedup. Keep the integrated report for recorded RCA journeys. It adds 43,649 bytes in this sample and uses the existing recording. The two example publications produced a working [dashboard](../plans/rca-reader/captures/journeys/replay/README.md). Headless navigation, scrubbing and playback took 4.8 s.
+
+### 2026-12-31 — the first real visit of the publish browser, and a finished sign-in link that says so (#141, T3)
+
+- **Figma opens a file only with WebGL.** Signed in, the container's browser landed on the account's Recents page with "we can't open that file". Without a GPU, Chromium turns WebGL off; `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` draw it in software, and the editor's controls show within 22 s.
+- **The publish dialog holds only the rows near the ones in sight**: 26 of 72 changes at first. The verb now brings the last row it read into sight until it has as many as the dialog counts, and fails when it cannot. Real library: 72 of 72 (69 components, 3 variable collections) in 36 s, start and quit included.
+- **A finished link answered "404 page not found"**, which reads as a failure to the person who just signed in. Decision: `tailscale serve` itself holds the text "Signed in. You can close this page." on that port, so it answers after our process has ended, on a reload too. The next link shown removes it. A viewer still open shows the same words.
+- Not covered: pressing Publish on the real file. That run is the next one, recorded.

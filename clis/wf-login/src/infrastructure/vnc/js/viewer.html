@@ -59,10 +59,18 @@
   // Long-poll: the server answers when the page differs from the frame the viewer already has (204 when it held still), so
   // a still page costs nothing and a change arrives as soon as it is taken.
   let last = '';
+  // The sign-in is over, or the link is closed: say so and stop asking.
+  function end(words) {
+    document.body.replaceChildren(status);
+    status.style.display = 'grid';
+    status.textContent = words;
+  }
   async function frames() {
     for (;;) {
       try {
         const reply = await fetch('/frame' + q + (last ? '&after=' + last : ''), { cache: 'no-store' });
+        if (reply.status === 404) return end('This link is closed. You can close this page.');
+        if (reply.status === 200 && !(reply.headers.get('content-type') || '').startsWith('image/')) return end(await reply.text());
         if (reply.status === 200) {
           last = reply.headers.get('x-frame-seq') || '';
           const bitmap = await createImageBitmap(await reply.blob());

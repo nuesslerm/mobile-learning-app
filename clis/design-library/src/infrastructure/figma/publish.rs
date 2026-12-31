@@ -67,29 +67,59 @@ impl Page {
     }
 }
 
-/// The changes the publish dialog lists, read from its outline: each group's names, each with how it changed.
-pub(super) fn changes(outline: &str) -> Result<Vec<Change>, String> {
-    let dialog = outline.split_once(DIALOG).map(|(_, rest)| rest).ok_or("the page shows no publish dialog")?;
-    let Some((_, listed)) = dialog.split_once("button \"Changes (") else {
-        return if dialog.contains("button \"Unchanged (") { Ok(Vec::new()) } else { Err("the publish dialog lists neither changes nor unchanged assets".into()) };
-    };
-    let wanted: usize = listed.split_once(" of ").and_then(|(_, rest)| rest.split_once(')')).and_then(|(count, _)| count.parse().ok()).ok_or("the publish dialog does not count its changes")?;
-    let region = listed.split("button \"Unchanged (").next().unwrap_or(listed).split("button \"Cancel\"").next().unwrap_or(listed);
-    let counted = regex::Regex::new(r"^\(\d+ of \d+\)$|^\d+ changed ").expect("a fixed pattern");
-    let said: Vec<String> = texts(region).into_iter().filter(|text| text != "Changes" && !counted.is_match(text)).collect();
-    let how = |text: &String| ["Added", "Modified", "Removed", "Changed", "Renamed", "Moved", "Deprecated"].contains(&text.as_str());
-    let (mut found, mut group) = (Vec::new(), String::new());
-    for (at, text) in said.iter().enumerate() {
-        match said.get(at + 1) {
-            _ if how(text) => {}
-            Some(next) if how(next) => found.push(Change { group: group.clone(), name: text.clone(), change: next.clone() }),
-            _ => group = text.clone(),
+/// The publish dialog's changes, gathered from its outlines: it holds the rows near the ones in sight, never all of a long list.
+struct Listing {
+    wanted: usize,
+    found: Vec<Change>,
+    group: String,
+    unread: Vec<String>,
+}
+
+impl Listing {
+    fn opened(outline: &str) -> Result<Listing, String> {
+        let dialog = outline.split_once(DIALOG).map(|(_, rest)| rest).ok_or("the page shows no publish dialog")?;
+        let wanted = match dialog.split_once("button \"Changes (") {
+            Some((_, listed)) => listed.split_once(" of ").and_then(|(_, rest)| rest.split_once(')')).and_then(|(count, _)| count.parse().ok()).ok_or("the publish dialog does not count its changes")?,
+            None if dialog.contains("button \"Unchanged (") => 0,
+            None => return Err("the publish dialog lists neither changes nor unchanged assets".into()),
+        };
+        let mut listing = Listing { wanted, found: Vec::new(), group: String::new(), unread: Vec::new() };
+        listing.add(outline);
+        Ok(listing)
+    }
+
+    /// Takes in the rows `outline` shows, and says whether one was new. Rows above its first heading are of the group read last.
+    fn add(&mut self, outline: &str) -> bool {
+        let dialog = outline.split_once(DIALOG).map_or("", |(_, rest)| rest);
+        let end = ["button \"Unchanged (", "button \"Hidden (", "button \"Cancel\""].iter().filter_map(|end| dialog.find(end)).min().unwrap_or(dialog.len());
+        let skipped = regex::Regex::new(r"^\(\d+ of \d+\)$|^\d+ changed |^Changes *$|^Publish library$").expect("a fixed pattern");
+        self.unread = texts(&dialog[..end]).into_iter().filter(|text| !skipped.is_match(text)).collect();
+        let how = |text: &String| ["Added", "Modified", "Removed", "Changed", "Renamed", "Moved", "Deprecated"].contains(&text.as_str());
+        let (before, mut heading) = (self.found.len(), None);
+        for (at, text) in self.unread.iter().enumerate() {
+            match self.unread.get(at + 1) {
+                _ if how(text) => {}
+                Some(next) if how(next) => {
+                    let known = self.found.iter().find(|one| one.name == *text && heading.as_ref().is_none_or(|group| one.group == *group));
+                    if let Some(known) = known {
+                        self.group = known.group.clone();
+                    } else {
+                        self.group = heading.clone().unwrap_or_else(|| self.group.clone());
+                        self.found.push(Change { group: self.group.clone(), name: text.clone(), change: next.clone() });
+                    }
+                }
+                _ => heading = Some(text.clone()),
+            }
         }
+        self.found.len() > before
     }
-    if found.len() != wanted {
-        return Err(format!("the publish dialog counts {wanted} changes and {} could be read: {}", found.len(), said.join(" | ")));
+
+    fn whole(self) -> Result<Vec<Change>, String> {
+        if self.found.len() != self.wanted {
+            return Err(format!("the publish dialog counts {} changes and {} could be read; it last showed: {}", self.wanted, self.found.len(), self.unread.join(" | ")));
+        }
+        Ok(self.found)
     }
-    Ok(found)
 }
 
 /// The container runtime, and the profile the browser in it publishes from.
@@ -239,6 +269,26 @@ impl Tab {
         self.until("the publish dialog to list its changes", SHOWN, Page::listed)
     }
 
+    /// Every change `dialog` lists. A long list is read to its end by bringing the last row read into sight.
+    fn changes(&self, dialog: &Page) -> Result<Vec<Change>, Failure> {
+        let mut listing = Listing::opened(&dialog.outline).map_err(|e| failed(e, LOOK))?;
+        let last_read = |page: &Page, listing: &Listing| {
+            let opens = format!("Include {} in publish", listing.found.last()?.name);
+            page.controls.iter().find(|(role, name, _)| role == "checkbox" && name.starts_with(&opens)).map(|(_, _, at)| at.clone())
+        };
+        let mut last = last_read(dialog, &listing);
+        while let Some(at) = last.filter(|_| listing.found.len() < listing.wanted) {
+            self.call("reveal", json!({ "ref": at }))?;
+            let more = waits::wait_until("the publish dialog to list more", SHOWN, || match self.page() {
+                Ok(page) => listing.add(&page.outline).then_some(Ok(page)),
+                Err(failure) => Some(Err(failure)),
+            });
+            let Ok(page) = more else { break };
+            last = last_read(&page?, &listing);
+        }
+        listing.whole().map_err(|e| failed(e, LOOK))
+    }
+
     /// The entry the version history holds that opens as `said` does.
     fn entry(&self, said: &str) -> Result<String, Failure> {
         let head: String = said.chars().take(40).collect();
@@ -278,7 +328,7 @@ fn address(file: &str) -> String {
 pub(super) fn unpublished(container: &Container, file: &str) -> Result<Vec<Change>, Failure> {
     container.visit(&address(file), EDITOR, |tab| {
         let dialog = tab.dialog()?;
-        let found = changes(&dialog.outline).map_err(|e| failed(e, LOOK))?;
+        let found = tab.changes(&dialog)?;
         tab.press(&dialog, "button", "Cancel")?;
         Ok(found)
     })
@@ -287,7 +337,7 @@ pub(super) fn unpublished(container: &Container, file: &str) -> Result<Vec<Chang
 pub(super) fn publish(container: &Container, file: &str, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure> {
     container.visit(&address(file), EDITOR, |tab| {
         let dialog = tab.dialog()?;
-        let found = changes(&dialog.outline).map_err(|e| failed(e, LOOK))?;
+        let found = tab.changes(&dialog)?;
         if found.is_empty() {
             tab.press(&dialog, "button", "Cancel")?;
             return Ok((found, None));
@@ -322,19 +372,24 @@ pub(super) fn sign_in(container: &Container) -> Result<String, Failure> {
             }
         });
         signed_in.map_err(|missed| failed(missed.to_string(), SIGN_IN))??;
+        shown.signed_in();
         Ok(container.profile.clone())
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::changes;
+    use super::Listing;
     use crate::domain::library::publish::Change;
 
     fn outline(lines: &[&str]) -> String {
         let head = ["- generic", "    - dialog \"Publish library\" [focusable=true,focused=true]", "- heading \"Publish library\"", "- statictext \"Publish library\"", "- textbox \"Description of changes (optional)\" [editable=\"plaintext\",focusable=true,required=false]"];
         let tail = ["- button \"Cancel\" [focusable=true]", "- statictext \"Cancel\"", "- button \"Publish\" [focusable=true]", "- statictext \"Publish\""];
         [&head[..], lines, &tail[..]].concat().join("\n")
+    }
+
+    fn changes(outline: &str) -> Result<Vec<Change>, String> {
+        Listing::opened(outline)?.whole()
     }
 
     fn change(group: &str, name: &str, change: &str) -> Change {

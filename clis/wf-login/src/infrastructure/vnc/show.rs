@@ -11,11 +11,19 @@ use std::time::Duration;
 
 /// Half a day: the person it is handed to is usually away from the machine.
 pub const LINK_LIFE: Duration = Duration::from_millis(LINK_TTL_MS as u64);
+const SIGNED_IN: &str = "Signed in. You can close this page.";
 
 /// A screen a person can open at `link`, a bearer secret, until this is dropped.
 pub struct Shown {
     pub link: String,
     route: Option<u16>,
+}
+
+impl Shown {
+    /// Closes the screen after a sign-in. The link then says so, until the next one is shown.
+    pub fn signed_in(mut self) {
+        self.route = self.route.filter(|port| serve::leave_note(None, *port, SIGNED_IN).is_err());
+    }
 }
 
 impl Drop for Shown {
@@ -36,6 +44,7 @@ pub fn show(screen: Arc<dyn Screen>, open_for: Duration) -> Result<Shown, String
     let backend = format!("http://127.0.0.1:{port}");
     let tailnet = serve::resolve_base_url(None);
     if tailnet.is_some() {
+        serve::clear_notes(None, SIGNED_IN);
         serve::bind_route(None, port, &backend)?;
     }
     let base = tailnet.as_ref().map_or(backend, |node| format!("{node}:{port}"));
@@ -65,9 +74,9 @@ fn run(endpoint: &str, until: &str, minutes: u64) -> Result<(), i32> {
         }
         launcher.address().ok().filter(|at| at.starts_with(until)).map(Some)
     });
-    drop(shown);
     match ended {
         Ok(Some(at)) => {
+            shown.signed_in();
             println!("{}", json!({ "ok": true, "command": "secret login show", "at": safe_url(&at) }));
             Ok(())
         }

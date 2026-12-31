@@ -170,18 +170,20 @@ fn calls(editor: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn given_a_library_file_with_two_unpublished_changes_when_it_is_published_then_the_history_entry_names_the_commit_and_both_and_a_second_publish_presses_nothing() {
-    // Given a signed-in browser whose editor lists a modified component and an added collection as unpublished
+fn given_a_library_file_with_more_unpublished_changes_than_the_dialog_holds_at_once_when_it_is_published_then_the_history_entry_names_the_commit_and_each_and_a_second_publish_presses_nothing() {
+    // Given a signed-in browser whose editor lists three components and a collection as unpublished, two rows at a time
     let dir = tempfile::tempdir().unwrap();
-    let opts = browser(dir.path(), json!([["Components", "CompactHeader", "Modified"], ["Variable collections", "Space", "Added"]]), false);
+    let opts = browser(dir.path(), json!([["Components", "CompactHeader", "Modified"], ["Components", "Card", "Added"], ["Components", "Chip", "Removed"], ["Variable collections", "Space", "Added"]]), false);
     let head = std::process::Command::new("git").args(["rev-parse", "--short=9", "HEAD"]).output().unwrap();
     let commit = String::from_utf8(head.stdout).unwrap().trim().to_string();
 
     // When what is unpublished is asked for
     let listed = line(&run_wf(&["design", "unpublished", "--file", "FILEKEY", "--profile", "figma-test"], &opts));
 
-    // Then both changes are listed, the dialog was cancelled and nothing was published
-    assert_eq!((&listed["ok"], &listed["result"]["unpublished"], &listed["result"]["changes"][0]), (&json!(true), &json!(2), &json!({ "group": "Components", "name": "CompactHeader", "change": "Modified" })), "{listed}");
+    // Then every change is listed in its group, the dialog was cancelled and nothing was published
+    let change = |group: &str, name: &str, change: &str| json!({ "group": group, "name": name, "change": change });
+    let every = json!([change("Components", "CompactHeader", "Modified"), change("Components", "Card", "Added"), change("Components", "Chip", "Removed"), change("Variable collections", "Space", "Added")]);
+    assert_eq!((&listed["ok"], &listed["result"]["unpublished"], &listed["result"]["changes"]), (&json!(true), &json!(4), &every), "{listed}");
     let looked = editor(dir.path());
     assert_eq!((&looked["phase"], &looked["history"]), (&json!("libraries"), &json!(["an older publish"])));
     // And the browser ran under the asked profile, and was quit at the end
@@ -190,11 +192,11 @@ fn given_a_library_file_with_two_unpublished_changes_when_it_is_published_then_t
     // When the library is published
     let ran = run_wf(&["design", "publish", "--file", "FILEKEY", "--profile", "figma-test"], &opts);
 
-    // Then the description names the commit and both changes, and is the newest entry of the file's history
+    // Then the description names the commit and each change, and is the newest entry of the file's history
     let published = line(&ran);
-    let said = format!("{commit} · CompactHeader (modified), Space (added)");
+    let said = format!("{commit} · CompactHeader (modified), Card (added), Chip (removed), Space (added)");
     assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
-    assert_eq!((&published["command"], &published["result"]["published"], &published["result"]["commit"]), (&json!("design publish"), &json!(2), &json!(commit)), "{published}");
+    assert_eq!((&published["command"], &published["result"]["published"], &published["result"]["commit"]), (&json!("design publish"), &json!(4), &json!(commit)), "{published}");
     assert_eq!((&published["result"]["description"], &published["result"]["history"]), (&json!(said), &json!(said)), "{published}");
     let after = editor(dir.path());
     assert_eq!((&after["url"], &after["history"], &after["browser"]), (&json!("https://www.figma.com/design/FILEKEY"), &json!([said, "an older publish"]), &json!("quit")), "{after}");
@@ -235,12 +237,12 @@ fn viewer(backend: &str, path: &str, tap: bool) -> (u16, Vec<u8>) {
 }
 
 #[test]
-fn given_a_signed_out_browser_when_its_owner_opens_the_link_and_signs_in_then_only_that_link_showed_the_page_and_it_is_closed_after() {
+fn given_a_signed_out_browser_when_its_owner_opens_the_link_and_signs_in_then_only_that_link_showed_the_page_and_it_says_so_after() {
     // Given a signed-out browser, on a machine that is on a tailnet
     let dir = tempfile::tempdir().unwrap();
     let (bin, routes) = (dir.path().join("bin"), dir.path().join("routes.log"));
     std::fs::create_dir(&bin).unwrap();
-    create_sh_stub(&bin.join("tailscale"), &format!("case \"$1\" in status) echo '{{\"Self\":{{\"DNSName\":\"mac.tail1234.ts.net.\"}}}}';; *) echo \"$@\" >> '{}';; esac", routes.display()));
+    create_sh_stub(&bin.join("tailscale"), &format!("case \"$1 $2\" in 'serve status') ;; 'status --json') echo '{{\"Self\":{{\"DNSName\":\"mac.tail1234.ts.net.\"}}}}';; *) echo \"$@\" >> '{}';; esac", routes.display()));
     let opts = browser(dir.path(), json!([]), true).bin_dir(&bin);
 
     // When a sign-in is asked for
@@ -257,10 +259,10 @@ fn given_a_signed_out_browser_when_its_owner_opens_the_link_and_signs_in_then_on
     // When the owner signs in on it
     assert_eq!(viewer(&backend, &format!("/input?t={token}"), true).0, 204);
 
-    // Then the line names the profile that holds the sign-in, the browser opened on the sign-in page of a phone's width was quit, and the route is gone
+    // Then the line names the profile that holds the sign-in, the browser opened on the sign-in page of a phone's width was quit, and the link says it is over
     let code = run.wait(Duration::from_secs(30));
     let after = editor(dir.path());
     assert!(code == Some(0) && run.out().contains(r#""signed_in":"figma-test""#), "{code:?} {}", run.out());
     assert_eq!((&after["screen"], &after["signedOut"], &after["browser"]), (&json!("500x1000"), &json!(false), &json!("quit")), "{after}");
-    assert_eq!(std::fs::read_to_string(&routes).unwrap().lines().last(), Some(format!("serve --https={port} off").as_str()));
+    assert_eq!(std::fs::read_to_string(&routes).unwrap().lines().last(), Some(format!("serve --bg --https={port} text:Signed in. You can close this page.").as_str()));
 }

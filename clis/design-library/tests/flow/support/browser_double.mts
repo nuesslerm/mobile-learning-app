@@ -1,13 +1,13 @@
 // The container's browser, doubled: started on an address with a screen size, it speaks the browser's lines over a
 // Figma editor held in state.json beside this file. Each control's ref is its name, so a click says what it pressed.
-// A signed-out one is signed in by a tap on its page.
+// A signed-out one is signed in by a tap on its page. The publish dialog holds two rows of its list at a time.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const file = new URL('./state.json', import.meta.url);
 const state = JSON.parse(readFileSync(file, 'utf8'));
 const [url, width, height] = process.argv.slice(2);
-Object.assign(state, { url, phase: 'editor', screen: `${width}x${height}`, profile: process.env.WF_DESIGN_PROFILE, browser: 'running' });
+Object.assign(state, { url, phase: 'editor', top: 0, screen: `${width}x${height}`, profile: process.env.WF_DESIGN_PROFILE, browser: 'running' });
 
 const say = (line: object) => process.stdout.write(`${JSON.stringify(line)}\n`);
 const control = (role: string, name: string) => ({ role, name, ref: name });
@@ -25,11 +25,14 @@ function page() {
   if (state.phase === 'history') return { refs: editor, outline: [text('Version history'), ...state.history.map(text)].join('\n'), page: at };
   if (state.phase !== 'dialog') return { refs: editor, outline: '', page: at };
   const count = state.unpublished.length;
+  const rows = state.unpublished.slice(state.top, state.top + 2);
+  const heads = state.top ? [] : [`- button "Changes (${count} of ${count})"`, text('Changes'), text(`(${count} of ${count})`)];
+  const headed = ([group]: string[], at: number) => state.unpublished[state.top + at - 1]?.[0] !== group;
   const listed = count
-    ? [`- button "Changes (${count} of ${count})"`, text('Changes'), text(`(${count} of ${count})`), ...state.unpublished.flatMap(([group, name, change]: string[]) => [text(group), `  ${text(name)}`, text(change)])]
+    ? [...heads, ...rows.flatMap((row: string[], at: number) => [...(headed(row, at) ? [text(row[0])] : []), `  ${text(row[1])}`, text(row[2])])]
     : ['- button "Unchanged (3)"', text('Unchanged'), text('(3)')];
   const outline = ['    - dialog "Publish library"', text('Publish library'), ...listed, '- button "Cancel"', text('Cancel')].join('\n');
-  const refs = [control('textbox', 'Description of changes (optional)'), control('button', 'Cancel'), ...(count ? [control('button', 'Publish')] : [])];
+  const refs = [control('textbox', 'Description of changes (optional)'), control('button', 'Cancel'), ...rows.map(([, name, change]: string[]) => control('checkbox', `Include ${name} in publish ${name} ${change}`)), ...(count ? [control('button', 'Publish')] : [])];
   return { refs, outline, page: at };
 }
 
@@ -53,6 +56,11 @@ const answers: Record<string, (args: { ref: string; text: string }) => object> =
   click: ({ ref }) => {
     pressed[ref]();
     return { clicked: ref };
+  },
+  // The row brought into sight becomes the first of those held.
+  reveal: ({ ref }) => {
+    state.top = state.unpublished.findIndex(([, name]: string[]) => ref.startsWith(`Include ${name} in publish`));
+    return { revealed: ref };
   },
   type: ({ text: typed }) => {
     state.typed = typed;

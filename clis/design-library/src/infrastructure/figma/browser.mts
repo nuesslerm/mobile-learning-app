@@ -1,6 +1,6 @@
 // The browser `wf design publish` drives, run by Node (which strips the types) inside a Linux container: a windowed Chromium on a screen of its
 // own (Figma refuses a headless one), so no window can reach the owner's screen. It answers one JSON line for each line
-// asked: state, click, type and where for a publish; frame, tap, scroll, write and key for its owner's sign-in; quit.
+// asked: state, reveal, click, type and where for a publish; frame, tap, scroll, write and key for its owner's sign-in; quit.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -143,6 +143,11 @@ async function tools(chrome: ChildProcess, address: string): Promise<Record<stri
       const { result } = await at.send('Runtime.evaluate', { expression: 'location.href' });
       return { ...outlined(nodes), page: { url: result.value } };
     },
+    reveal: async ({ ref }) => {
+      const at = await attached();
+      await at.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: Number(ref) });
+      return { revealed: ref };
+    },
     click: async ({ ref }) => {
       await pressed(await attached(), await middle(ref));
       return { clicked: ref };
@@ -193,7 +198,10 @@ async function main() {
   await said(screen.stdio[3], 'the screen', STARTED_MS, (line) => line.trim() === '99');
   // A profile last used by a container that was removed still names that container as its holder.
   for (const lock of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(`/profile/${lock}`, { force: true });
-  const flags = ['--no-sandbox', '--user-data-dir=/profile', '--password-store=basic', '--no-first-run', '--no-default-browser-check', '--start-maximized', `--window-size=${width},${height}`, `--remote-debugging-port=${PORT}`];
+  // Nor may the windows of a run that was cut off come back beside this one's.
+  rmSync('/profile/Default/Sessions', { recursive: true, force: true });
+  // Figma opens a file only with WebGL, which a container without a GPU has to draw in software.
+  const flags = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--user-data-dir=/profile', '--password-store=basic', '--no-first-run', '--no-default-browser-check', '--start-maximized', `--window-size=${width},${height}`, `--remote-debugging-port=${PORT}`];
   const chrome = spawn(chromium(), [...flags, url], { stdio: ['ignore', 'ignore', 'pipe'] });
   const address = await said(chrome.stderr, 'the browser', STARTED_MS, (line) => line.match(/DevTools listening on (ws:\S+)/)?.[1]);
   const answers = await tools(chrome, address);

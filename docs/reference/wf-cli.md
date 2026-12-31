@@ -1350,8 +1350,8 @@ outside the repository. A signed-out browser ends the run with "sign in once".
   --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, show it through the
                   viewer of `wf secret login show` and print `sign in to Figma at <link>` on stderr (a tailnet https
                   link when this machine is on a tailnet, so a phone reaches it), wait up to twelve hours until
-                  Figma is signed in there, then close the link and quit the browser. The link holds its own token:
-                  give it to the owner, never to an issue, a commit or a log
+                  Figma is signed in there, then quit the browser; the link says "Signed in" from then on. It holds its own
+                  token: give it to the owner, never to an issue, a commit or a log
 
 Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
 {group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
@@ -8113,7 +8113,7 @@ Commands:
 
 #### `wf secret login show`
 
-Hand a browser to a person for a sign-in only they can do: the page of a browser that runs on this machine, through a page made for a phone, behind a link that works on the tailnet and with its token only. The run waits until the page's address starts with `--until`, then closes the link. A command of ours calls `wf_login::show`.
+Hand a browser to a person for a sign-in only they can do: the page of a browser that runs on this machine, through a page made for a phone, behind a link that works on the tailnet and with its token only. The run waits until the page's address starts with `--until`, then closes the page; the link says "Signed in. You can close this page." until the next one is shown. A command of ours calls `wf_login::show`.
 
 Usage: `wf secret login show --cdp <endpoint> --until <address> [--minutes <n>]`
 
@@ -8142,7 +8142,9 @@ The first line holds the link. It works on the tailnet only, or on this machine
 alone where there is no tailnet, and for nobody without its token, so give it to
 the person and never put it in an issue, a commit or a log. The run waits until
 the page's address starts with --until, prints a second line and closes the
-link; a stopped run closes it too. The sign-in stays in that browser's profile.
+page: the link then says "Signed in. You can close this page." until the next
+one is shown. A stopped run closes it too. The sign-in stays in that browser's
+profile.
 
 For a command of ours, call `wf_login::show` instead, as
 `wf design publish --sign-in` does for the browser in its container.
