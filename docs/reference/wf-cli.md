@@ -688,6 +688,7 @@ in (an open sheet or dialog: each child of the body that does not hold the eleme
 Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers. An inline element with a fill or
 a border that a line break cuts is one frame a line, each holding what lies on its line.
+An SVG shown whole from a data URI, as an image or a background, is an svg layer named `picture`.
 
 Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
 corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the element's top left corner

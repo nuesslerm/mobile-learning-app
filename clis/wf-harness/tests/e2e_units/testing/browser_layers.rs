@@ -20,6 +20,13 @@ const FIELDS_PAGE: &str = r#"<!doctype html><title>fields</title><body style="ma
 const WORDS_PAGE: &str = r##"<!doctype html><title>words</title><body style="margin:0">
 <div data-testid="chart" style="width:100px"><svg width="100" height="100" style="display:block"><g transform="translate(50 50)"><circle r="40" fill="#30d158"/><text fill="#fff" style="font:500 12px Arial">24</text></g><text transform="translate(10 60) rotate(-90)" fill="#fff" style="font:12px Arial">side</text></svg></div>"##;
 
+const PICTURES_PAGE: &str = r##"<!doctype html><title>pictures</title><body style="margin:0">
+<div data-testid="pictures" style="width:100px">
+<div data-testid="shown-whole" style="width:100px;height:100px;background:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 20%22%3E%3Crect width=%2240%22 height=%2220%22 fill=%22%2330d158%22/%3E%3C/svg%3E') center/contain no-repeat"></div>
+<img data-testid="as-image" style="display:block;width:80px;height:40px" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2220%22%3E%3Crect width=%2240%22 height=%2220%22 fill=%22%230a84ff%22/%3E%3C/svg%3E">
+<img data-testid="photo" style="display:block;width:10px;height:10px" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+</div>"##;
+
 const BUTTONS_PAGE: &str = r#"<!doctype html><title>buttons</title><body style="margin:0">
 <div data-testid="buttons" style="display:flex;width:200px">
 <div role="button" data-testid="bar-back" aria-label="Back to the list" style="width:36px;height:36px;background:rgb(28,28,30)"></div>
@@ -198,6 +205,28 @@ fn given_a_drawing_with_words_when_layers_are_read_then_upright_ones_are_text_la
     let markup = disc["svg"].as_str().unwrap();
     assert!(markup.contains("<circle") && !markup.contains(">24<") && markup.contains(">side<"), "{markup}");
     assert_eq!(drawing["children"].as_array().unwrap().len(), 2, "{drawing}");
+}
+
+#[test]
+fn given_vector_pictures_and_a_photo_when_layers_are_read_then_the_vectors_are_drawings_where_they_show_and_the_photo_an_image() {
+    // Given a wide vector picture centred in a square box, one in an image element, and a photo
+    let s = browser_session("wf-browser-layers-pictures-", &serve_page(PICTURES_PAGE));
+    s.open("pictures", json!({}));
+    s.result(&["open-link", &s.base, "--device", "pictures"]);
+
+    // When the layers are read
+    let read = s.result(&["layers", "--id", "pictures", "--device", "pictures"]);
+
+    // Then each vector picture is a drawing at the place and size the page shows it, and no longer a background
+    let layer = |id: &str| read["root"]["children"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap_or_else(|| panic!("no {id} in {read}"));
+    let [whole, image] = ["shown-whole", "as-image"].map(|id| child(layer(id), "svg"));
+    let place = |l: &Value| ["x", "y", "width", "height"].map(|side| l[side].as_f64().unwrap());
+    assert_eq!((place(whole), place(image)), ([0.0, 25.0, 100.0, 50.0], [0.0, 100.0, 80.0, 40.0]), "{read}");
+    assert!(layer("shown-whole")["backgroundImage"].is_null(), "{read}");
+    assert!(whole["svg"].as_str().unwrap().contains("rgb(48, 209, 88)") && image["svg"].as_str().unwrap().contains("rgb(10, 132, 255)"), "{read}");
+
+    // And the photo stays an image
+    assert_eq!(layer("photo")["type"], "image", "{read}");
 }
 
 #[test]
