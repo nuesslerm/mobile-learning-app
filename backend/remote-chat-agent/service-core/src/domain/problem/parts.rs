@@ -364,12 +364,24 @@ pub fn design_summary(text: &str, previous: &str) -> Option<String> {
     ))
 }
 
-pub fn with_design_diagram(text: &str) -> Option<String> {
+pub fn with_design_diagram(text: &str, deadline: bool) -> Option<String> {
     if !design(text) || body(text, "Example").is_some() {
         return None;
     }
     let diagram = design_example(text)?;
-    Some(format!("{text}\n\n{diagram}"))
+    let full = format!("{text}\n\n{diagram}");
+    if deadline {
+        // Only a missing provider acknowledgement is recoverable. Never promote a cut-off sentence.
+        let walk = body(text, "Walkthrough")?.trim();
+        if !text.trim_end().ends_with(walk)
+            || walk.lines().count() != 2
+            || !walk.lines().all(|line| line.starts_with("- ") && line.trim_end().ends_with('.'))
+            || !problems(&full, true).is_empty()
+        {
+            return None;
+        }
+    }
+    Some(full)
 }
 
 pub fn design_example(text: &str) -> Option<String> {
@@ -493,6 +505,17 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_a_truncated_design_when_time_expires_then_the_previous_answer_is_not_replaced() {
+        let design = "## Question\nSchedule\n## Answer\n- Assign shifts\n- Choose an owner\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nChoose one owner\n## Walkthrough\n- Choose an owner.\n- Assign a shift.";
+        assert!(super::with_design_diagram(design, true).is_some());
+        for truncated in [design.trim_end_matches('.'), design.split("- Assign a shift").next().unwrap()] {
+            assert!(super::with_design_diagram(truncated, true).is_none());
+        }
+        let broken = design.replace("owner: str", "owner: ");
+        assert!(super::with_design_diagram(&broken, true).is_none());
+    }
 
     #[test]
     fn given_separate_sources_when_repairing_code_then_the_next_revision_keeps_the_facts() {

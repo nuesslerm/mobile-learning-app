@@ -47,9 +47,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
     ) -> Result<(), String> {
         let owner = &self.problems;
         let requires_code = entry.parent.is_none() || entry.previous.is_some();
-        let repairing = entry.generation > 1
-            && useful(&entry.text)
-            && !parts::problems(&entry.text, requires_code).is_empty();
+        let repairing = needs_repair(&entry, requires_code);
         let mut published = if repairing {
             entry.text.clone()
         } else {
@@ -57,8 +55,8 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
         };
         let mut started = false;
         let mut alternative = Alternative::new(&schedule, &entry);
-        let mut result = if repairing {
-            Ok(())
+        let (mut result, preserved) = if repairing {
+            (Ok(()), false)
         } else {
             let mut emit = |text: &str, published: &mut String| {
                 let mut library = owner.lock();
@@ -98,20 +96,10 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
                 Some(draft) => draft.publish(forward).await,
                 None => owner.models.race(task, start, forward).await,
             };
-            result.and_then(|_| {
-                if let Some(full) = parts::with_design_diagram(&published) {
-                    emit(&full, &mut published)?;
-                }
-                Ok(())
-            })
+            finish_design(result, &mut published, emit)
         };
         let mut fixed = None;
         let mut missing = parts::problems(&published, requires_code);
-        let usable = |missing: &[&str]| {
-            missing
-                .iter()
-                .all(|part| matches!(*part, "Example" | "Takeaway" | "Walkthrough"))
-        };
         if started && result.is_ok() && !missing.is_empty() && usable(&missing) {
             let mut library = owner.lock();
             let Some(index) = library.position(&entry) else {
@@ -175,7 +163,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
         if !usable(&missing) && result.is_ok() {
             result = Err("incomplete response".to_string());
         }
-        a.base_complete = result.is_ok();
+        a.base_complete = result.is_ok() || preserved;
         if let Err(ref error) = result {
             tracing::warn!(event="reader.generation_failed",%error);
         }
@@ -186,4 +174,35 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
         owner.publish(&mut library, index);
         result
     }
+}
+
+fn finish_design(
+    result: Result<(), String>,
+    published: &mut String,
+    mut emit: impl FnMut(&str, &mut String) -> Result<(), String>,
+) -> (Result<(), String>, bool) {
+    let deadline = match result.as_ref().map_err(String::as_str) {
+        Ok(()) => false,
+        Err("reader deadline") => true,
+        _ => return (result, false),
+    };
+    let Some(full) = parts::with_design_diagram(published, deadline) else {
+        return (result, false);
+    };
+    match emit(&full, published) {
+        Ok(()) => (result, deadline),
+        Err(error) => (Err(error), false),
+    }
+}
+
+fn usable(missing: &[&str]) -> bool {
+    missing
+        .iter()
+        .all(|part| matches!(*part, "Example" | "Takeaway" | "Walkthrough"))
+}
+
+fn needs_repair(entry: &Answer, requires_code: bool) -> bool {
+    entry.generation > 1
+        && useful(&entry.text)
+        && !parts::problems(&entry.text, requires_code).is_empty()
 }

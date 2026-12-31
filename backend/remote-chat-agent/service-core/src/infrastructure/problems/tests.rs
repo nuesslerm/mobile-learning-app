@@ -60,10 +60,13 @@ impl Generation for Script {
         if self.fail_first && self.calls.lock().unwrap().len() == 1 {
             return Err("unavailable".into());
         }
-        if self.proposal && !task.prompt.contains("optimization would repeat")
+        if (self.proposal || model == "slow-finish") && !task.prompt.contains("optimization would repeat")
             && !task.prompt.starts_with("Repair only")
         {
-            output.send("## Question\nShift scheduling\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner".into()).await.unwrap();
+            output.send("## Question\nShift scheduling\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner.\n- Assign the shift.".into()).await.unwrap();
+            if model == "slow-finish" {
+                waits::pace_async("provider never acknowledges the last token", Duration::from_secs(60)).await;
+            }
             return Ok(());
         }
         if task.prompt.starts_with("Classify") {
@@ -1683,4 +1686,25 @@ async fn given_a_design_guess_when_a_new_view_arrives_then_the_primary_reads_ori
     assert!(primary.sources.iter().all(|s| s.image.is_some()));
     assert!(primary.prompt.contains("Design doc of recurring events"));
     assert!(!primary.prompt.contains("Assume weekends only."));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_finished_design_when_the_provider_never_closes_then_preserve_it_and_record_the_timeout() {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "slow-finish", None),
+        "/work".into(),
+    ).unwrap();
+    let start = TEST_CLOCK();
+    owner.submit(reading("root", 1, "Design doc of recurring events")).await.unwrap();
+    settle(&owner).await;
+    let design = owner.lock().answers[0].clone();
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(30));
+    assert_eq!(design.status, "failed");
+    assert!(design.base_complete);
+    assert!(design.text.contains("Roster --> Shift"));
+    assert!(design.missing.is_empty());
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
 }
