@@ -203,24 +203,24 @@ fn relationships(text: &str) -> Vec<String> {
     let mut links = Vec::new();
     for owner in &classes {
         for field in owner.body.iter().filter_map(|s| s.as_ann_assign_stmt()) {
-            let mut ty = field.annotation.as_ref();
-            if let Some(union) = ty.as_bin_op_expr().filter(|op| op.op.as_str() == "|") {
-                if union.left.is_none_literal_expr() {
-                    ty = &union.right;
-                } else if union.right.is_none_literal_expr() {
-                    ty = &union.left;
-                }
-            }
-            let target = ty
-                .as_subscript_expr()
-                .map_or(ty, |list| list.slice.as_ref());
-            let Some(name) = target.as_name_expr().map(|n| n.id.as_str()) else {
-                continue;
-            };
-            if name != owner.name.as_str() && classes.iter().any(|c| c.name.as_str() == name) {
-                let edge = format!("{} --> {name}", owner.name);
-                if !links.contains(&edge) {
-                    links.push(edge);
+            let mut types = vec![field.annotation.as_ref()];
+            while let Some(ty) = types.pop() {
+                if let Some(union) = ty.as_bin_op_expr().filter(|op| op.op.as_str() == "|") {
+                    types.push(&union.right);
+                    types.push(&union.left);
+                } else if let Some(generic) = ty.as_subscript_expr() {
+                    types.push(&generic.slice);
+                } else if let Some(tuple) = ty.as_tuple_expr() {
+                    types.extend(tuple.elts.iter().rev());
+                } else if let Some(name) = ty.as_name_expr().map(|n| n.id.as_str()) {
+                    if name != owner.name.as_str()
+                        && classes.iter().any(|c| c.name.as_str() == name)
+                    {
+                        let edge = format!("{} --> {name}", owner.name);
+                        if !links.contains(&edge) {
+                            links.push(edge);
+                        }
+                    }
                 }
             }
         }
@@ -393,6 +393,10 @@ mod tests {
             "None | Shift",
             "list[Shift] | None",
             "Optional[Shift]",
+            "Shift | str | None",
+            "str | Shift | None",
+            "Union[str, Shift, None]",
+            "dict[str, list[Shift]]",
         ] {
             assert!(problems(&design.replace("list[Shift]", ty), true).is_empty());
         }
