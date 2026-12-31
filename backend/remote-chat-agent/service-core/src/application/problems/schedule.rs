@@ -86,7 +86,12 @@ impl Problems {
             .and_then(|id| library.answers.iter().find(|a| a.id == *id));
         let desktop = entry.sources.iter().any(|s| s.desktop.is_some());
         let revision = desktop && entry.previous.is_some();
-        let mut prompt = instructions(entry.level, schedule.pseudo, prior.is_some() && !revision);
+        let design_revision = revision && prior.is_some_and(|a| parts::design(&a.text));
+        let mut prompt = if design_revision {
+            crate::domain::problem::revise_design()
+        } else {
+            instructions(entry.level, schedule.pseudo, prior.is_some() && !revision)
+        };
         if desktop {
             prompt.push_str("\nDesktop observations are in press order. A later correction supersedes the earlier value, including a one-character operator change. Scrolling alone is not deletion. Each desktop capture is one observation. Combine its accessibility content and any matching image. Use images for diagrams and visible state, and consistent text for exact characters and additional constraints. Offscreen facts can complement the visible view. If evidence conflicts, explain the assumption that affects the answer. Keep generated illustrations separate from source facts.");
         }
@@ -94,7 +99,10 @@ impl Problems {
             prompt.push_str("\nIf this optimization would repeat a simpler solution or does not help, reply only NO_DISTINCT_APPROACH. Never invent work. For a third approach require a further improvement beyond the standard one.");
         }
         if let Some(previous) = prior.filter(|a| !needs_retry(a)) {
-            if revision {
+            if design_revision {
+                prompt.push_str("\nEarlier understanding, subject to correction by the attached requirements:\n");
+                prompt.push_str(&crate::domain::problem::heading(&previous.text, "Question").unwrap_or_default());
+            } else if revision {
                 prompt.push_str("\nRecheck the task against all captures. Keep the prior solution only if it still meets the requirements. Return the complete updated answer.\nPrior solution:\n");
                 prompt.push_str(parts::python(&previous.text).unwrap_or(&previous.text));
             } else {
