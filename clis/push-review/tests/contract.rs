@@ -180,3 +180,31 @@ fn given_a_model_that_does_not_answer_when_asked_then_the_review_says_why_and_a_
     let review = verb::ask(repo, &code, &docs, Path::new("/nowhere"), Duration::from_secs(10)).unwrap();
     assert_eq!((&review["ok"], &review["parts"]), (&json!(true), &json!(0)));
 }
+
+#[test]
+fn given_a_model_that_answers_in_prose_when_asked_then_it_is_asked_once_more_and_no_more() {
+    // Given a push, and one model that keeps to the form the second time and one that never does
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    let base = commit(repo, "a.rs", "fn a() {}\n");
+    let head = commit(repo, "a.rs", "fn a() {}\nfn wait() { sleep(5) }\n");
+    let review_by = |prose: usize| {
+        let asked = Arc::new(Mutex::new(0));
+        let count = asked.clone();
+        let service = rca_service(move |_| {
+            let mut count = count.lock().unwrap();
+            *count += 1;
+            if *count <= prose {
+                return json!({ "ok": true, "output": { "text": "All good." } });
+            }
+            passed(json!([{ "path": "a.rs", "line": 2, "rule": "waits", "message": "A fixed wait." }]))
+        });
+        let review = verb::ask(repo, &base, &head, &backends(repo, &service), Duration::from_secs(10)).unwrap();
+        let asked = *asked.lock().unwrap();
+        (review["ok"].clone(), review["findings"].as_array().unwrap().len(), asked)
+    };
+    // When each is asked, Then the first gives its finding and the second is given up after two answers
+    assert_eq!(review_by(1), (json!(true), 1, 2));
+    assert_eq!(review_by(9), (json!(false), 0, 2));
+}

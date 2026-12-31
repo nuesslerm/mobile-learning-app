@@ -79,7 +79,9 @@ pub fn ask(repo: &Path, base: &str, head: &str, backends: &Path, deadline: Durat
     if !push.parts.is_empty() {
         let judge = Judge::open(backends, deadline)?;
         for batch in push.parts.chunks(AT_ONCE) {
-            let one = |part: &String| judge.ask(prompt::for_part(part)).and_then(|answer| finding::read(&answer, &push.files));
+            let once = |part: &str| judge.ask(prompt::for_part(part)).map(|answer| finding::read(&answer, &push.files));
+            // a model now and then answers in prose: asked again it mostly keeps to the form
+            let one = |part: &String| once(part)?.or_else(|_| once(part)?);
             answers.extend(std::thread::scope(|scope| {
                 let asked: Vec<_> = batch.iter().map(|part| scope.spawn(|| one(part))).collect();
                 asked.into_iter().map(|part| part.join().unwrap_or_else(|_| Err("the question panicked".to_string()))).collect::<Vec<_>>()
