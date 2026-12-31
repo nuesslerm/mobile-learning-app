@@ -364,6 +364,14 @@ pub fn design_summary(text: &str, previous: &str) -> Option<String> {
     ))
 }
 
+pub fn with_design_diagram(text: &str) -> Option<String> {
+    if !design(text) || body(text, "Example").is_some() {
+        return None;
+    }
+    let diagram = design_example(text)?;
+    Some(format!("{text}\n\n{diagram}"))
+}
+
 pub fn design_example(text: &str) -> Option<String> {
     let links = relationships(text);
     (!links.is_empty()).then(|| {

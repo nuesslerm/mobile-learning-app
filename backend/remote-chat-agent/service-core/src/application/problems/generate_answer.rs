@@ -60,7 +60,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
         let mut result = if repairing {
             Ok(())
         } else {
-            let emit = |text: &str| {
+            let mut emit = |text: &str, published: &mut String| {
                 let mut library = owner.lock();
                 let index = library.position(&entry).ok_or("expired answer")?;
                 if !started && useful(text) {
@@ -71,7 +71,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
                     }
                 }
                 if started && useful(text) {
-                    let delta = text.strip_prefix(&published).ok_or("conflicting answer")?;
+                    let delta = text.strip_prefix(published.as_str()).ok_or("conflicting answer")?;
                     owner
                         .engine
                         .record(
@@ -80,7 +80,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
                             ThreadEvent::message_delta(Role::Assistant, delta.into()),
                         )
                         .map_err(|e| e.0)?;
-                    published = text.into();
+                    *published = text.into();
                 }
                 let a = &mut library.answers[index];
                 let offset = a.text.len();
@@ -93,10 +93,17 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
                 owner.notify(&mut library, "problem.delta", event);
                 Ok(())
             };
-            match draft {
-                Some(draft) => draft.publish(emit).await,
-                None => owner.models.race(task, start, emit).await,
-            }
+            let forward = |text: &str| emit(text, &mut published);
+            let result = match draft {
+                Some(draft) => draft.publish(forward).await,
+                None => owner.models.race(task, start, forward).await,
+            };
+            result.and_then(|_| {
+                if let Some(full) = parts::with_design_diagram(&published) {
+                    emit(&full, &mut published)?;
+                }
+                Ok(())
+            })
         };
         let mut fixed = None;
         let mut missing = parts::problems(&published, requires_code);
