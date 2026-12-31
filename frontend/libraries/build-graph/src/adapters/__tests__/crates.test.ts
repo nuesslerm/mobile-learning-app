@@ -21,7 +21,7 @@ const BUILDS_HARNESS = ['harness-flow', 'wf-harness', 'wf-bench', 'pipeline', ..
 
 describe('which flow tests read a file', () => {
   it.each<[string, string, string[]]>([
-    ['the cache crate the planner builds on', 'clis/build-cache/src/infrastructure/cache_runs.rs', ['build-cache', ...BUILDS_HARNESS]],
+    ['the cache crate the planner builds on', 'clis/build-cache/src/infrastructure/cache_runs.rs', ['build-cache', 'pipeline', ...WF]],
     ['the CI database crate the publisher and the planner build on', 'clis/ci-database/src/infrastructure/ci_db.rs', ['build-cache', 'ci-database', ...BUILDS_HARNESS]],
     ['a crate the CLIs build, and the agent service through its own dependencies', 'clis/http/src/lib.rs', ['rca-service', 'cli-http', 'cdp', ...BUILDS_KIT]],
     ['the kit every wf crate builds, and the executor the agent service runs', 'clis/wf-kit/src/infrastructure/args.rs', ['rca-service', ...BUILDS_KIT]],

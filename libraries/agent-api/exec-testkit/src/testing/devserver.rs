@@ -56,7 +56,8 @@ pub fn free_port() -> u16 {
         if lock.try_lock().is_err() {
             continue;
         }
-        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+        // Asked by connecting: a program another thread starts meanwhile would inherit a listener and keep the port in use.
+        if TcpStream::connect(("127.0.0.1", port)).is_err() {
             HELD.lock().unwrap().push(lock);
             return port;
         }
