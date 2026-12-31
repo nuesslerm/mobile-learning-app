@@ -152,12 +152,25 @@ local function con_run(problem, code, button, want, secs)
   device:extended_wait_until{visible={id='ConsoleResultVerdict', text=want}, timeout=(secs or 120) * 1000, label=problem .. ': ' .. want}
 end
 
+-- a sheet slides in, and a tap sent before it rests lands on whatever has moved there: the element holds its place three looks in a row
+local function rests(id)
+  local last, steady = nil, 0
+  device:extended_wait_until{condition=function()
+    local b = bounds(id)
+    local now = b and ('%d,%d'):format(b.left, b.top) or nil
+    steady = now ~= nil and now == last and steady + 1 or 0
+    last = now
+    return steady >= 2
+  end, timeout=10000, interval=100, label=id .. ' holds its place'}
+end
+
 -- opens the editor and a custom case copied from Case 1, with the sheet up
 local function con_custom(code)
   open_editor("two-sum", code)
   open_sheet()
   device:tap_on({id='ConsoleChipAdd'})
   device:extended_wait_until{visible={id='ConsoleField-nums'}, timeout=10000, label='the custom case field'}
+  rests('ConsoleField-nums')
 end
 
 -- a focused case field brings the keyboard up and the sheet follows it: the footer is tapped once it rests above the keyboard

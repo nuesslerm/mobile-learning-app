@@ -6912,6 +6912,7 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - Cut text: `wf browser layers` measured all the words of a text cut with an ellipsis. It now gives the width the page leaves, and the generator draws the text truncated. A text clamped to several lines is still not detected; no drawn state has one.
 - The App skin's bar and line charts drew through Skia, which has no layers to read on the web. They are SVG now, as the pie chart was, and `skiaWeb` is gone.
 - The App charts' `accent` and `muted` series were surface greys, hard to see on a surface. A chart mark takes `chart-accent` (purple in `ios-native`, the theme's own accent elsewhere) and `muted-foreground`.
+- Words inside an SVG drawing (the App pie chart's numbers) are captured as text layers. As markup they had no box on the page's side, so the two pie states were 0.8% and 1.1% off; one turned or scaled stays in the markup.
 - In the Orca, RN and shadcn skins the toolbar's leading slot was not as high as the rail, so the editor's cursor pad was short. It stretches now.
 - The design system's `test:unit` ran one folder: its chart and theme tests never ran. It runs `src/core` and `src/organisms` now, 114 tests.
 - `KeyboardToolbarScroll` lifts its content only above a keyboard with a height, which the web does not have: that state is left to the simulator capture (S).

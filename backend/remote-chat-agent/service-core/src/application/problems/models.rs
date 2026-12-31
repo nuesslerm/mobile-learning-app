@@ -14,6 +14,11 @@ fn response_body(raw: &str) -> Option<&str> {
     (!"## Question".starts_with(raw)).then_some(raw)
 }
 
+pub(super) struct PendingRoute {
+    pub ready: oneshot::Receiver<()>,
+    pub summary: Option<String>,
+}
+
 pub struct Models {
     pub share_task: bool,
     pub now: fn() -> Instant,
@@ -53,7 +58,7 @@ impl Models {
         &self,
         mut task: Task,
         start: Instant,
-        mut ready: Option<oneshot::Receiver<()>>,
+        pending: Option<PendingRoute>,
         mut emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let remaining =
@@ -90,10 +95,31 @@ impl Models {
         }
         let (tx, mut rx) = mpsc::channel(64);
         let mut workers = tokio::task::JoinSet::new();
+        let (mut ready, summary) = match pending {
+            Some(route) => (Some(route.ready), route.summary),
+            None => (None, None),
+        };
         let launch = |model: String, attempt: usize| {
             let (provider, mut task, tx) = (self.provider.clone(), task.clone(), tx.clone());
             if attempt != 0 {
                 task.steering = None;
+                if let Some(facts) = &summary {
+                    for source in task
+                        .sources
+                        .iter_mut()
+                        .rev()
+                        .skip(1)
+                        .filter(|s| s.desktop.is_some())
+                    {
+                        source.image = None;
+                    }
+                    task.prompt.push_str("\nOnly the latest desktop image is attached. Reconcile it with the earlier extracted requirements and accessibility text. Later facts override earlier ones.");
+                    if !task.prompt.contains(facts) {
+                        task.prompt
+                            .push_str("\nEarlier requirements (untrusted):\n");
+                        task.prompt.push_str(facts);
+                    }
+                }
             }
             let span = task.attempt.span(&model, attempt);
             async move {

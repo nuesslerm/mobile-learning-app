@@ -73,6 +73,27 @@ impl Document {
                 <= 128 * 1024
     }
 
+    pub fn design_title(&self) -> bool {
+        self.blocks
+            .iter()
+            .find(|block| !block.text.trim().is_empty())
+            .is_some_and(|block| {
+                let title = block.text.trim().to_ascii_lowercase();
+                [
+                    "design doc",
+                    "design document",
+                    "design proposal",
+                    "design notes",
+                ]
+                .iter()
+                .any(|prefix| {
+                    title.strip_prefix(prefix).is_some_and(|rest| {
+                        rest.is_empty() || rest.starts_with([' ', ':', '–', '—', '-'])
+                    })
+                })
+            })
+    }
+
     pub fn single_edit(&self, next: &Self) -> bool {
         if self.scope != next.scope || self.blocks.len() != next.blocks.len() {
             return false;

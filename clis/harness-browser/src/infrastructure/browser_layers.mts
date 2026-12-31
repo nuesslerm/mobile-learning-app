@@ -225,7 +225,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
       return [textLayer(said(text.slice(from, end), cs), range.getBoundingClientRect(), 1, cs, cs.color, el)];
     });
   };
-  const textOf = (node: Node, el: Element, cs: CSSStyleDeclaration): Layer[] => {
+  const textOf = (node: Node, el: Element, cs: CSSStyleDeclaration, ink = cs.color): Layer[] => {
     const characters = said(node.nodeValue ?? '', cs);
     if (!characters) return [];
     const range = document.createRange();
@@ -238,7 +238,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     // A run that starts part-way along a line is no box of wrapped text: the canvas would start it at the line's edge.
     const startsWithin = ['start', 'left'].includes(cs.textAlign) && lines.slice(1).some((line) => line.left < lines[0].left - 0.5);
     if (lines.length > 1 && (startsWithin || broken(el, cs).length)) return linesOf(node, range, cs, el);
-    return [textLayer(characters, rect, lines.length, cs, cs.color, el)];
+    return [textLayer(characters, rect, lines.length, cs, ink, el)];
   };
   // A field of one of these types shows no text; a password shows a dot for each character.
   const TEXTLESS = ['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'image'];
@@ -333,7 +333,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     runs.map((run) => run.map(([x, y], at) => `${at ? 'L' : 'M'}${round(x)} ${round(y)}`).join('') + (closed ? 'Z' : '')).join('');
   // A canvas scales a stroke with its drawing, so a drawing stretched unevenly, or one whose strokes keep their width
   // whatever its scale, is written in the page's own pixels: each shape as the path of where its corners fall.
-  const flatMarkup = (el: Element, box: { width: number; height: number }) => {
+  const flatMarkup = (el: Element, box: { width: number; height: number }, lifted: Element[]) => {
     const edge = el.getBoundingClientRect();
     const copy = el.cloneNode(true) as Element;
     for (const name of ['preserveAspectRatio', 'x', 'y']) copy.removeAttribute(name);
@@ -369,12 +369,13 @@ export function readLayers(spec: LayersSpec): LayersRead {
       }
       to[i].remove();
     });
+    for (const text of lifted) to[from.indexOf(text)].remove();
     return new XMLSerializer().serializeToString(copy);
   };
-  const svgMarkup = (el: Element, box: { width: number; height: number }) => {
+  const svgMarkup = (el: Element, box: { width: number; height: number }, lifted: Element[]) => {
     const lens = el instanceof SVGGraphicsElement ? el.getScreenCTM() : null;
     const uneven = lens !== null && Math.abs(Math.abs(lens.a) - Math.abs(lens.d)) > 0.001 * Math.abs(lens.a);
-    if (uneven || Array.from(el.querySelectorAll('*')).some((node) => fixedStroke(getComputedStyle(node)))) return flatMarkup(el, box);
+    if (uneven || Array.from(el.querySelectorAll('*')).some((node) => fixedStroke(getComputedStyle(node)))) return flatMarkup(el, box, lifted);
     const copy = el.cloneNode(true) as Element;
     // A share of the page's box means nothing off the page: such a size is written as the box's own.
     for (const side of ['width', 'height'] as const) if (copy.getAttribute(side)?.endsWith('%')) copy.setAttribute(side, String(box[side]));
@@ -400,7 +401,32 @@ export function readLayers(spec: LayersSpec): LayersRead {
       to[i].after(line);
       if (cs.fill === 'none') to[i].remove();
     });
+    for (const text of lifted) to[from.indexOf(text)].remove();
     return new XMLSerializer().serializeToString(copy);
+  };
+  const hidden = (cs: CSSStyleDeclaration) => cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0;
+  const filled = (part: Element) => {
+    const cs = getComputedStyle(part);
+    return !hidden(cs) && cs.fill !== 'none' && color(cs.fill) !== null;
+  };
+  // The words a drawing sets upright at their own size are text like any other; turned or scaled ones stay in its markup.
+  const wordsOf = (el: Element): { lifted: Element[]; words: Layer[] } => {
+    const lifted = Array.from(el.querySelectorAll('text')).filter((text) => {
+      const lens = text.getScreenCTM();
+      const plain = lens !== null && [lens.a - 1, lens.b, lens.c, lens.d - 1].every((part) => Math.abs(part) < 0.001);
+      return plain && [text, ...Array.from(text.querySelectorAll('*'))].every(filled);
+    });
+    const words = lifted.flatMap((text) => {
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+      const found: Layer[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const holder = node.parentElement ?? text;
+        const cs = getComputedStyle(holder);
+        found.push(...textOf(node, holder, cs, cs.fill));
+      }
+      return found;
+    });
+    return { lifted, words };
   };
   // A `display: contents` element has no box: its children count as the parent's, and a root marker on it names them.
   const collect = (el: Element, cs: CSSStyleDeclaration, names: string[], into: Layer[]) => {
@@ -418,7 +444,6 @@ export function readLayers(spec: LayersSpec): LayersRead {
       }
     }
   };
-  const hidden = (cs: CSSStyleDeclaration) => cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0;
   const named = (el: Element, tag: string, isRoot: boolean): Layer => {
     const [testId, label, role] = ['data-testid', 'aria-label', 'role'].map((name) => el.getAttribute(name));
     const out: Layer = { type: 'frame', name: isRoot ? asked : testId || label || tag, ...box(boxOf(el)) };
@@ -451,7 +476,12 @@ export function readLayers(spec: LayersSpec): LayersRead {
       const { width, height } = el.getBoundingClientRect();
       if (width === 0 || height === 0) return null;
       count += 1;
-      return { ...out, type: 'svg', svg: svgMarkup(el, { width, height }) };
+      const { lifted, words } = wordsOf(el);
+      const svg = svgMarkup(el, { width, height }, lifted);
+      if (!words.length) return { ...out, type: 'svg', svg };
+      count += 1;
+      const { x, y } = out;
+      return { ...out, children: [{ type: 'svg', name: 'svg', x, y, width: out.width, height: out.height, svg }, ...words] };
     }
     paint(cs, out);
     layout(el, cs, out);

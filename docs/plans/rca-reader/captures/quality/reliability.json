@@ -1,0 +1,1245 @@
+[
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": "run-f95d5b181787e766",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2604,
+    "sha256": "7199aa0f5580d80f915b4c23205c4e76e2a588de7626dbdbe2cda9b9a1d99dbf",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 150,
+        "first_ms": 13563,
+        "end_ms": 15926,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 15082,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": "run-f95d5b181787e766",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 4279,
+    "sha256": "0ff8301285fde9e22cf49c3dacc8019774bc3c9fde62a7798b9a67e0a5774a56",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 3812,
+        "first_ms": 20303,
+        "end_ms": 25420,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5008,
+        "first_ms": null,
+        "end_ms": 23554,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": "run-2e962eaf6e0ee27f",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 1986,
+    "sha256": "c04e7fb1d45b6e8fc1389116e5955db573f7a2df6e95c1585a424f50b37e74e5",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 189,
+        "first_ms": 13412,
+        "end_ms": 15156,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 14106,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": "run-2e962eaf6e0ee27f",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 5191,
+        "first_ms": null,
+        "end_ms": 30081,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5195,
+        "first_ms": null,
+        "end_ms": 30083,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": "run-8a91b77b5e987130",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 1837,
+    "sha256": "be2281b3fe131f63e47957f899791917c6df678ad4a20510dd5f4fd08b43a1e5",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 121,
+        "first_ms": 8960,
+        "end_ms": 11294,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5001,
+        "first_ms": null,
+        "end_ms": 9847,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": "run-8a91b77b5e987130",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 5590,
+        "first_ms": null,
+        "end_ms": 30162,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5592,
+        "first_ms": null,
+        "end_ms": 30163,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": "run-02c1f53039703cee",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2207,
+    "sha256": "20b60521acd454f164fb62a015b00c0091a997d868bf52212d6745808c57ce83",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 109,
+        "first_ms": 11024,
+        "end_ms": 13255,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5004,
+        "first_ms": null,
+        "end_ms": 11888,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "models9",
+    "service": "dad78ad07",
+    "platform": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": "run-02c1f53039703cee",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2485,
+    "sha256": "5156f898832280c5170e4685e905bb591f310cc2a9390300e5f17b2ce18d018e",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 5091,
+        "first_ms": 19748,
+        "end_ms": 22547,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5093,
+        "first_ms": null,
+        "end_ms": 20952,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": "run-0c6ea3147d5be49b",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2163,
+    "sha256": "beb478c7ee94a1c8d4e51be8b9b1311c66f548d8a64c936ac50cc48240cf02c2",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 113,
+        "first_ms": 6428,
+        "end_ms": 8889,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 7503,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": "run-0c6ea3147d5be49b",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 149,
+        "first_ms": null,
+        "end_ms": 30182,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 10104,
+        "first_ms": null,
+        "end_ms": 30182,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": "run-7e0f6012ed89feb3",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2298,
+    "sha256": "4b4cd8928c8ccb563e229a16fc274b63e1266075730f59e724be5ab79fe748f8",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 124,
+        "first_ms": 15884,
+        "end_ms": 18396,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 17195,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": "run-7e0f6012ed89feb3",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 628,
+    "sha256": "ac8a0ad609e07483bba143534ff11a1a5c36d10b3737377fabd6a6d7f8c07fe5",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 160,
+        "first_ms": 29478,
+        "end_ms": 30032,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 11065,
+        "first_ms": null,
+        "end_ms": 30033,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": "run-73cbb0b6e90855fb",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2532,
+    "sha256": "ed756619755adb2bbf5c609aa66d61adeb2adae56c29bc038d39e42f5d129fcc",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 97,
+        "first_ms": 6695,
+        "end_ms": 8798,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5005,
+        "first_ms": null,
+        "end_ms": 7710,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": "run-73cbb0b6e90855fb",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 5425,
+    "sha256": "c2c5b0e38bf1e286b5bdc9691ea4d1eb06419acdee3a90b437691de6902de0dd",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 149,
+        "first_ms": 22936,
+        "end_ms": 29198,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 9746,
+        "first_ms": null,
+        "end_ms": 27589,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": "run-bccf5420b6e2fb5d",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2106,
+    "sha256": "968e0b3bf92cfd6e34240a31cc6fea05536d897ea8f9e4853b7eeba4fa5df15c",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 109,
+        "first_ms": 9154,
+        "end_ms": 11280,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 10058,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "overlap",
+    "service": "791df60e1",
+    "platform": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": "run-bccf5420b6e2fb5d",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2562,
+    "sha256": "5e93eb3ed771608eb76b1f0160b625751201ccf871acc3b8fef1f34f18b96795",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 175,
+        "first_ms": 23005,
+        "end_ms": 25545,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 9357,
+        "first_ms": null,
+        "end_ms": 24673,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": "run-c40e08b9a6acabda",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 123,
+        "first_ms": null,
+        "end_ms": 30074,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 30075,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": "run-c40e08b9a6acabda",
+    "status": "failed",
+    "missing": [
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "answerBytes": 2419,
+    "sha256": "da760947c9536f58ebb01c87922c65094e992243d7ad3ff435aa8fd2f6d0566c",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 3108,
+        "first_ms": 27910,
+        "end_ms": 30088,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5003,
+        "first_ms": null,
+        "end_ms": 29122,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": "run-2d31b16a2bb3cc89",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2360,
+    "sha256": "253104455a292016f59f15dad089a1fb2eac33d6b11ecbd36c4fa1984c620812",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 130,
+        "first_ms": 16741,
+        "end_ms": 19052,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5003,
+        "first_ms": null,
+        "end_ms": 17880,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": "run-2d31b16a2bb3cc89",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 185,
+        "first_ms": null,
+        "end_ms": 30253,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 9114,
+        "first_ms": null,
+        "end_ms": 30253,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": "run-edbcc3255f59c6da",
+    "status": "failed",
+    "missing": [
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "answerBytes": 1827,
+    "sha256": "aff9a0ef1b6f14772bee5d74d9583b9a1c8b8eb1b723fe7ad185abe7e550c770",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 137,
+        "first_ms": 28076,
+        "end_ms": 30094,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5004,
+        "first_ms": null,
+        "end_ms": 29533,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": "run-edbcc3255f59c6da",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 3752,
+        "first_ms": null,
+        "end_ms": 30206,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5003,
+        "first_ms": null,
+        "end_ms": 30206,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": "run-78106fa0bf8c0259",
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 1713,
+    "sha256": "33e34fdd3ac85c3d0bd8745e6a9332f00de6a03bd8dc566bfe86bd52ec5bb16b",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 162,
+        "first_ms": 5867,
+        "end_ms": 7937,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5001,
+        "first_ms": null,
+        "end_ms": 6482,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "shortdraft",
+    "service": "7cf4193f1",
+    "platform": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": "run-78106fa0bf8c0259",
+    "status": "failed",
+    "missing": [
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "answerBytes": 3083,
+    "sha256": "18c2849fc3a7978ea670de61c89483ae96f371ef05c45ec5b5562fe16c0141fb",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 184,
+        "first_ms": 27174,
+        "end_ms": 30093,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 10092,
+        "first_ms": null,
+        "end_ms": 29100,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "preflight1",
+    "service": "791df60e1",
+    "platform": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 1124,
+    "sha256": "65a8a1dc86c2f530112e6a02a95df79500e30ccfa6396817a920602c00ee470f",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1107,
+        "first_ms": 10377,
+        "end_ms": 11671,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5003,
+        "first_ms": null,
+        "end_ms": 10795,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "preflight1",
+    "service": "791df60e1",
+    "platform": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 1164,
+    "sha256": "c5ad9b52b8f075500e138e64ec77512cbf0dce7a7fdea25a564e9700accad477",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 2095,
+        "first_ms": 9888,
+        "end_ms": 11202,
+        "provider_finished": true,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "preflight2",
+    "service": "791df60e1",
+    "platform": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2221,
+    "sha256": "2f99fcd316fb305a49160c452922e7b7179a04e142b4d63e08d011dc21d28a53",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1091,
+        "first_ms": 18351,
+        "end_ms": 20892,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5001,
+        "first_ms": null,
+        "end_ms": 19441,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "preflight2",
+    "service": "791df60e1",
+    "platform": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": null,
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1864,
+        "first_ms": null,
+        "end_ms": 30277,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 12442,
+        "first_ms": null,
+        "end_ms": 30278,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "complement1",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": null,
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1568,
+        "first_ms": null,
+        "end_ms": 30278,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5003,
+        "first_ms": null,
+        "end_ms": 30280,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "complement1",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": null,
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 409,
+    "sha256": "832dfd62730ca680045551ff5c5cc368ee26bdae44e2479076949aaac59477fb",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 9362,
+        "first_ms": 29410,
+        "end_ms": 30147,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 9363,
+        "first_ms": null,
+        "end_ms": 30148,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "complement2",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2149,
+    "sha256": "9ffc4552443916abd5390df7dc1bb61d8938c123be66cb170a60185ae5e3f30c",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1098,
+        "first_ms": 15199,
+        "end_ms": 19168,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 16944,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "complement2",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2199,
+    "sha256": "5224a78adbba86fd59da4554003bebc6752a57eb706a0dd6b85b0cf8a21740c0",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1945,
+        "first_ms": 22761,
+        "end_ms": 24741,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "minimax/MiniMax-M3",
+        "start_ms": 8218,
+        "first_ms": null,
+        "end_ms": 23538,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "diverse1",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "59778ee7-7131-4c51-89a7-595050b548de",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2126,
+    "sha256": "f0b3acbef1ecf0df0a4967552f627d0ab9e997e288dcb66245179ac7498eedc3",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 2198,
+        "first_ms": 21265,
+        "end_ms": 23331,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "opencode-go/gpt-6-luna",
+        "start_ms": 5002,
+        "first_ms": null,
+        "end_ms": 22245,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "diverse1",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 2664,
+    "sha256": "9182da1fb6fe05680a759e9c5e7755d657248e97ec73f997535853ebeeaacf3d",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1940,
+        "first_ms": 19810,
+        "end_ms": 22219,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "opencode-go/gpt-6-luna",
+        "start_ms": 13788,
+        "first_ms": null,
+        "end_ms": 20864,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "diverse2",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 1,
+    "acquisition": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "run": null,
+    "status": "complete",
+    "missing": [],
+    "answerBytes": 1769,
+    "sha256": "32897f440b9c5e5a37b279073c1240597a96cd619b2c17c845bb71d54ecf5677",
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 1780,
+        "first_ms": 13025,
+        "end_ms": 14298,
+        "provider_finished": true,
+        "repair": false
+      },
+      {
+        "model": "opencode-go/gpt-6-luna",
+        "start_ms": 5003,
+        "first_ms": null,
+        "end_ms": 13460,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  },
+  {
+    "trial": "diverse2",
+    "service": "short-input trial",
+    "platform": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "press": 2,
+    "acquisition": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "run": null,
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerBytes": 0,
+    "sha256": null,
+    "attempts": [
+      {
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "start_ms": 2040,
+        "first_ms": null,
+        "end_ms": 30320,
+        "provider_finished": false,
+        "repair": false
+      },
+      {
+        "model": "opencode-go/gpt-6-luna",
+        "start_ms": 9489,
+        "first_ms": null,
+        "end_ms": 30320,
+        "provider_finished": false,
+        "repair": false
+      }
+    ]
+  }
+]

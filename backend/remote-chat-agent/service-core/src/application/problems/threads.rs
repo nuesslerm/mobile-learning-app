@@ -76,6 +76,19 @@ impl Problems {
         requires_code: bool,
         start: Instant,
     ) -> Option<(String, String)> {
+        if missing == ["Code"] {
+            let patch = if parts::design(published) {
+                parts::fresh_defaults(published)
+            } else {
+                parts::deferred_hints(published)
+            };
+            if let Some(patch) = patch {
+                let updated = parts::replace(published, &patch, missing);
+                if parts::problems(&updated, requires_code).is_empty() {
+                    return Some((updated, patch));
+                }
+            }
+        }
         if missing == ["Answer", "Question"] && parts::design(published) {
             let previous = entry.parent.as_ref().and_then(|id| {
                 self.lock().answers.iter().find(|a| a.id == *id).map(|a| a.text.clone())

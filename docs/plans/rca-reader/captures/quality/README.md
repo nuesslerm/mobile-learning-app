@@ -1,6 +1,6 @@
 # Python tuning on real desktop captures
 
-[Trial data](preflight.json) · [Pilot baseline](../comparison/hosted.json) · [Expansion](../expanded/results.json) · [Reader replay guide](../journeys/replay/README.md)
+[Trial data](preflight.json) · [Pilot baseline](../comparison/hosted.json) · [Expansion](../expanded/results.json) · [Reader replay guide](../journeys/replay/README.md) · [Design-note reliability](reliability.md)
 
 ## Prompt trials
 

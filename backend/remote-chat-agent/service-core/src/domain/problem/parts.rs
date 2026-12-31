@@ -228,6 +228,128 @@ fn relationships(text: &str) -> Vec<String> {
     links
 }
 
+// A bare dataclass instance cannot be another dataclass's field default in Python 3.11+.
+// Only rewrite simple zero-argument constructors, keeping frozen types and usage examples intact.
+pub fn fresh_defaults(text: &str) -> Option<String> {
+    let code = python(text)?;
+    let module = ruff_python_parser::parse_module(code).ok()?;
+    let classes: Vec<_> = module
+        .syntax()
+        .body
+        .iter()
+        .filter_map(|s| s.as_class_def_stmt())
+        .filter(|class| {
+            class.decorator_list.iter().any(|d| {
+                d.expression
+                    .as_name_expr()
+                    .is_some_and(|n| n.id.as_str() == "dataclass")
+            })
+        })
+        .collect();
+    let mut fixed = code.to_owned();
+    for owner in classes.iter().rev() {
+        for field in owner
+            .body
+            .iter()
+            .rev()
+            .filter_map(|s| s.as_ann_assign_stmt())
+        {
+            let Some(call) = field.value.as_ref().and_then(|v| v.as_call_expr()) else {
+                continue;
+            };
+            let Some(name) = call.func.as_name_expr() else {
+                continue;
+            };
+            if call.arguments.args.is_empty()
+                && call.arguments.keywords.is_empty()
+                && classes.iter().any(|c| c.name.as_str() == name.id.as_str())
+            {
+                let range = call.range_start.to_usize()..call.arguments.range.end().to_usize();
+                fixed.replace_range(range, &format!("field(default_factory={})", name.id));
+            }
+        }
+    }
+    if fixed == code {
+        return None;
+    }
+    if !fixed.lines().any(|line| {
+        line.strip_prefix("from dataclasses import ")
+            .is_some_and(|names| names.split(',').any(|name| name.trim() == "field"))
+    }) {
+        let start = fixed.find("from dataclasses import ")?;
+        fixed.insert_str(start, "from dataclasses import field\n");
+    }
+    code_patch(text, code, &fixed)
+}
+
+fn code_patch(text: &str, code: &str, fixed: &str) -> Option<String> {
+    let section = body(text, "Code")?;
+    let offset = section.find(code)?;
+    let mut patch = section.to_string();
+    patch.replace_range(offset..offset + code.len(), fixed);
+    Some(format!("## Code\n{patch}"))
+}
+
+// Some exercise sites inject typing names. A standalone interpreter evaluates them
+// at function definition time, before the learner can call the solution.
+pub fn deferred_hints(text: &str) -> Option<String> {
+    let code = python(text)?;
+    if !code.contains("class Solution")
+        || !code.contains('[')
+        || code.contains("from __future__ import annotations")
+    {
+        return None;
+    }
+    let parsed = ruff_python_parser::parse_module(code).ok()?;
+    let body = &parsed.syntax().body;
+    let classes = body.iter().filter_map(|s| s.as_class_def_stmt());
+    let imports: Vec<_> = body
+        .iter()
+        .filter_map(|s| s.as_import_from_stmt())
+        .flat_map(|s| &s.names)
+        .map(|alias| alias.asname.as_ref().unwrap_or(&alias.name).as_str())
+        .collect();
+    let mut changes = Vec::new();
+    for method in classes
+        .clone()
+        .filter(|class| class.name.as_str() == "Solution")
+        .flat_map(|class| &class.body)
+        .filter_map(|s| s.as_function_def_stmt())
+    {
+        for hint in method
+            .parameters
+            .iter()
+            .filter_map(|p| p.annotation())
+            .chain(method.returns.as_deref())
+        {
+            let Some(sub) = hint.as_subscript_expr() else {
+                continue;
+            };
+            let Some(name) = sub.value.as_name_expr().map(|n| n.id.as_str()) else {
+                continue;
+            };
+            if matches!(
+                name,
+                "List" | "Optional" | "Dict" | "Set" | "Tuple" | "Union"
+            ) && !imports.contains(&name)
+                && !imports.contains(&"*")
+                && !classes.clone().any(|c| c.name.as_str() == name)
+            {
+                changes.push(sub.range.start().to_usize()..sub.range.end().to_usize());
+            }
+        }
+    }
+    if changes.is_empty() {
+        return None;
+    }
+    let mut fixed = code.to_owned();
+    for range in changes.into_iter().rev() {
+        let quoted = serde_json::to_string(&code[range.clone()]).ok()?;
+        fixed.replace_range(range, &quoted);
+    }
+    code_patch(text, code, &fixed)
+}
+
 pub fn design_summary(text: &str, previous: &str) -> Option<String> {
     let (bullets, details) = body(text, "Answer")?.trim().split_once("\n\n")?;
     let cue = body(previous, "Question")?.trim().split("\n\n").next()?;
@@ -260,7 +382,7 @@ fn design_problems(text: &str, invalid: &mut Vec<&'static str>) {
         invalid.push("Answer");
     }
     let fields = relationships(text);
-    if fields.is_empty() {
+    if fields.is_empty() || fresh_defaults(text).is_some() {
         invalid.push("Code");
         return;
     }
@@ -294,6 +416,7 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
             }
             if python(text)
                 .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v).is_err())
+                || (!design(text) && deferred_hints(text).is_some())
             {
                 invalid.push("Code");
             }
@@ -378,6 +501,35 @@ mod tests {
                 ["Example"]
             );
         }
+        let shared = design
+            .replace(
+                "class Shift:",
+                "from dataclasses import dataclass\n@dataclass\nclass Shift:",
+            )
+            .replace("owner: str", "owner: str = 'Jo'")
+            .replace("class Roster:", "@dataclass\nclass Roster:")
+            .replace("shifts: list[Shift]", "shift: Shift = Shift()");
+        assert_eq!(problems(&shared, true), ["Code"]);
+        let safe = shared
+            .replace(
+                "dataclasses import dataclass",
+                "dataclasses import dataclass, field",
+            )
+            .replace(
+                "shift: Shift = Shift()",
+                "shift: Shift = field(default_factory=Shift)",
+            );
+        assert!(problems(&safe, true).is_empty());
+        let patch = super::fresh_defaults(&shared).unwrap();
+        let fixed = replace(&shared, &patch, &["Code"]);
+        assert!(fixed.contains("shift: Shift = field(default_factory=Shift)"));
+        assert!(fixed.contains("from dataclasses import field"));
+        assert!(problems(&fixed, true).is_empty());
+        assert!(problems(
+            &shared.replacen("@dataclass", "@dataclass(frozen=True)", 1),
+            true
+        )
+        .is_empty());
         let stub = design.replace(
             "shifts: list[Shift]",
             "shifts: list[Shift]\n  def assign(self, shift: Shift) -> None: ...",
@@ -458,6 +610,37 @@ mod tests {
         assert!(problems(&supplied, false).is_empty());
         let multiline = replace(draft, "## Example\nInput:\n7\nOutput:\n3", &["Example"]);
         assert!(problems(&multiline, false).is_empty());
+    }
+
+    #[test]
+    fn given_unimported_type_hints_when_settling_a_solution_then_defer_only_missing_annotations() {
+        let task = "## Question\nWords\n## Answer\nMatch words\n## Code\n~~~python\nfrom typing import List\nclass Solution:\n  def path(self, root: Optional[TreeNode]) -> List[int]:\n    return []\n~~~\n## Example\nEmpty tree\n## Takeaway\nStop\n## Walkthrough\nReturn empty\n## Cost\nO(1)";
+        assert_eq!(problems(task, true), ["Code"]);
+        let corrected = super::deferred_hints(task).unwrap();
+        let fixed = replace(task, &corrected, &["Code"]);
+        assert_eq!(
+            super::python(&fixed).unwrap(),
+            super::python(task)
+                .unwrap()
+                .replace("Optional[TreeNode]", "\"Optional[TreeNode]\"")
+        );
+        assert!(problems(&fixed, true).is_empty());
+        let words = task
+            .replace("from typing import List\n", "")
+            .replace("Optional[TreeNode]", "List[str]");
+        let fixed = replace(&words, &super::deferred_hints(&words).unwrap(), &["Code"]);
+        assert_eq!(
+            super::python(&fixed).unwrap(),
+            super::python(&words)
+                .unwrap()
+                .replace("List[str]", "\"List[str]\"")
+                .replace("List[int]", "\"List[int]\"")
+        );
+        assert!(problems(&fixed, true).is_empty());
+        let imported = task
+            .replace("import List", "import Optional, List")
+            .replace("TreeNode", "int");
+        assert!(problems(&imported, true).is_empty());
     }
 
     #[test]
