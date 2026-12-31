@@ -36,7 +36,7 @@ browser                      The browser harness: Chromium framed as a phone, dr
   stop-device                Closes the session (--device, else the only open one), or every session with --a
   tailnet-forward            Forwards one tailnet host:port to a local port through the daemon's tailnet acce
   tunnel                     Publishes the deployed VM services (vm-ops-api, remote-chat-agent, leetcode-back
-figma                        The Figma library, generated from the showcase: code is the source, nothing here talks to Figma
+design                       The design library, drawn on a canvas (Figma today) from the showcase: code is the source
   script                     Packs captured layer trees into the scripts that draw them as component sets
 cache                        The build cache: results of targets and compiler output in one shared store
   compiler                   Run a command with Rust compiles served from the shared store
@@ -1016,24 +1016,24 @@ Stops the daemon and every session in it, or exits 1 when none runs. Frozen as s
 
 ## cache
 
-### `wf figma`
+### `wf design`
 
-The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
 
-Usage: `wf figma <command>`
+Usage: `wf design <command>`
 
 Examples:
 
 ```sh
-wf figma script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
+wf design script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma <command>
+Usage: wf design <command>
 
-The Figma library, generated from the showcase: code is the source, nothing here talks to Figma.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
 
 Commands:
   capture --export <dir> --skin <id> --out <dir>
@@ -1062,22 +1062,22 @@ Commands:
 
 </details>
 
-### `wf figma capture`
+### `wf design capture`
 
 Captures every showcase state the catalog declares, in one skin, from the showcase of a web export it serves itself, in an open browser session: the layer tree and a screen shot of each. It fails on the first state that never shows or never settles.
 
-Usage: `wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark] [--device <name>] [--catalog <file>] [--timeout <ms>]`
+Usage: `wf design capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark] [--device <name>] [--catalog <file>] [--timeout <ms>]`
 
 Examples:
 
 ```sh
-wf figma capture --export frontend/mla-tamagui/dist --skin orca --out .context/tmp/shots/orca-dark
+wf design capture --export frontend/mla-tamagui/dist --skin orca --out .context/tmp/shots/orca-dark
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark]
+Usage: wf design capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark]
                         [--device <name>] [--catalog <file>] [--timeout <ms>]
 
 Captures every showcase state the catalog declares, in one skin, from the showcase open in a browser session: for each
@@ -1101,28 +1101,28 @@ The first state that never shows, or never settles within 10 seconds, ends the r
   --timeout  how long a state may take to show its specimen, in ms (default 20000)
 
 Result: {skin, out, states, captured, layers}: `captured` lists <item>.<state> in the catalog's order, `layers` is
-their layers added up. The directory is what --layers takes in `wf figma stale`, `script`, `sheet`, `fidelity` and
+their layers added up. The directory is what --layers takes in `wf design stale`, `script`, `sheet`, `fidelity` and
 `layout`.
 ```
 
 </details>
 
-### `wf figma coverage`
+### `wf design coverage`
 
 Which members of the skin contract no showcase item shows, so they cannot be used in a Figma screen yet. It reports and never fails on a finding.
 
-Usage: `wf figma coverage [--contract <file>] [--showcase <dir>]`
+Usage: `wf design coverage [--contract <file>] [--showcase <dir>]`
 
 Examples:
 
 ```sh
-wf figma coverage
+wf design coverage
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma coverage [--contract <file>] [--showcase <dir>]
+Usage: wf design coverage [--contract <file>] [--showcase <dir>]
 
 Which members of the skin contract no showcase item shows. A component enters the Figma library only through a showcase
 item, so a missing member cannot be used in a Figma screen yet. A member counts as shown when an item's source names it
@@ -1136,22 +1136,22 @@ Result: {members, shown, missing}: the counts, and the names of the members with
 
 </details>
 
-### `wf figma fidelity`
+### `wf design fidelity`
 
 How far each state of the Figma library is from the web render, in changed pixels, against the recorded threshold. It exits 1 when a state is over it or missing.
 
-Usage: `wf figma fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]`
+Usage: `wf design fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]`
 
 Examples:
 
 ```sh
-wf figma fidelity --layers .context/tmp/shots/tamagui-dark --sheet .context/tmp/figma/sheet/tamagui.png --boxes .context/tmp/figma/sheet/tamagui.json
+wf design fidelity --layers .context/tmp/shots/tamagui-dark --sheet .context/tmp/figma/sheet/tamagui.png --boxes .context/tmp/figma/sheet/tamagui.json
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]
+Usage: wf design fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]
 
 How far each state of the Figma library is from the web render, in changed pixels. A state's web picture is its
 element cut from the screen shot taken beside its capture; its Figma picture is its tile cut from the sheet's
@@ -1167,7 +1167,7 @@ differently counts, and how its letters were drawn does not.
   --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
                   layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
                   take-screenshot`)
-  --sheet         the screenshot of the sheet `wf figma sheet` laid out, at its full size
+  --sheet         the screenshot of the sheet `wf design sheet` laid out, at its full size
   --boxes         what the sheet script answered, saved as it is
   --fingerprints  the record that holds `threshold` (default: frontend/libraries/skin/figma/fingerprints.json in the
                   repository; 0.01 when there is none)
@@ -1183,29 +1183,29 @@ higher than the library looks at its own size. `texts` counts the capture's text
 
 </details>
 
-### `wf figma layout`
+### `wf design layout`
 
 Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box and the layers inside it against the same component of the real screen. It exits 1 when the screen does not pass.
 
-Usage: `wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>] [--tokens <file>] [--figma-shot <png> --real-shot <png>]`
+Usage: `wf design layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>] [--tokens <file>] [--figma-shot <png> --real-shot <png>]`
 
 Examples:
 
 ```sh
-wf figma layout --screens .context/tmp/figma/screen/answer.json --skin orca --layers .context/tmp/shots/orca-dark --real .context/tmp/screens/problem-list.orca.json
+wf design layout --screens .context/tmp/figma/screen/answer.json --skin orca --layers .context/tmp/shots/orca-dark --real .context/tmp/screens/problem-list.orca.json
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>]
+Usage: wf design layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>]
                        [--tokens <file>]
                        [--figma-shot <png> --real-shot <png>]
 
 Judges one skin's frame of a screen drawn in Figma from library instances, from its geometry alone: nobody looks at
 it. It exits 1 when the screen does not pass.
 
-  --screens     what the script of `wf figma screen` answered, saved as it is
+  --screens     what the script of `wf design screen` answered, saved as it is
   --skin        the skin to judge: the frame whose instances all resolve to it
   --layers      that skin's captures: a directory of <item>.<state>.json, each written by `wf browser layers --id
                 ShowcaseSpecimen --out`. They say what each instance was drawn from: which layer is the component,
@@ -1214,7 +1214,7 @@ it. It exits 1 when the screen does not pass.
   --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
                 frame is judged without that comparison
   --base-layers the base's captures, wanted for any other skin: they say what the base's tap targets are
-  --tokens      the token source that names the token of a value set by hand (default: the app's, as in `wf figma
+  --tokens      the token source that names the token of a value set by hand (default: the app's, as in `wf design
                 tokens`)
   --figma-shot, --real-shot
                 the frame's screenshot and the real screen's, the second at that size or a whole multiple of it (a
@@ -1256,22 +1256,22 @@ list). pass: no defect row, one skin in the frame, and worst within `limits.box`
 
 </details>
 
-### `wf figma screen`
+### `wf design screen`
 
-Writes the Figma script that reads a screen drawn from library instances, one frame per skin, for `wf figma layout` to judge. The script changes nothing.
+Writes the Figma script that reads a screen drawn from library instances, one frame per skin, for `wf design layout` to judge. The script changes nothing.
 
-Usage: `wf figma screen --name <text> --out <file> [--page <name>]`
+Usage: `wf design screen --name <text> --out <file> [--page <name>]`
 
 Examples:
 
 ```sh
-wf figma screen --name "Problem list" --out .context/tmp/figma/screen/read.js
+wf design screen --name "Problem list" --out .context/tmp/figma/screen/read.js
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma screen --name <text> --out <file> [--page <name>]
+Usage: wf design screen --name <text> --out <file> [--page <name>]
 
 Writes the Figma Plugin API script that reads a screen drawn from library instances: every frame of the page whose name
 starts with <text>, one per skin. The script reads and changes nothing.
@@ -1290,29 +1290,29 @@ flags]; `f` is a frame, with more = flags when it has any; `t` is a text, with m
 author placed is followed by its uses when it has any, and `uses` holds the screen frame's own: each [fill | stroke |
 gap | padding | radius | layout, the value, the variable it follows as <collection>/<name> or ""], `layout` with
 `none` for a frame that holds layers without auto-layout. `foreign` lists [name, type] of each placed layer that is
-neither frame nor instance. `wf figma layout` judges that answer. The script is TypeScript: Node 22.13 or later
+neither frame nor instance. `wf design layout` judges that answer. The script is TypeScript: Node 22.13 or later
 (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
 
-### `wf figma script`
+### `wf design script`
 
 Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase state. An agent runs each script, in order, through the Figma connector's use_figma; a set or variant already on the page is redrawn in place.
 
-Usage: `wf figma script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir> [--page <name>] [--font <family>] [--max-chars <n>]`
+Usage: `wf design script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir> [--page <name>] [--font <family>] [--max-chars <n>]`
 
 Examples:
 
 ```sh
 wf browser layers --id ShowcaseSpecimen --out .context/tmp/layers/tamagui-dark/search-pill.empty.json
-wf figma script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
+wf design script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir>
+Usage: wf design script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir>
                        [--page <name>] [--font <family>] [--max-chars <n>] [--fingerprints <file>]
 
 Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase
@@ -1320,7 +1320,7 @@ state. An agent runs each script, in order, through the Figma connector's use_fi
 the page is redrawn in place, so its instances keep pointing at it.
 
   --layers     a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
-  --light      the same states captured in the light appearance (`wf figma capture --scheme light`), --layers then
+  --light      the same states captured in the light appearance (`wf design capture --scheme light`), --layers then
                being the dark ones: each paint becomes a pair of colours and is bound to a variable (below)
   --bind       with --light: a state Figma already holds as captured (its fingerprint is the recorded one) is not
                redrawn, only its paints are bound, layer for layer; the other states are drawn
@@ -1332,7 +1332,7 @@ the page is redrawn in place, so its instances keep pointing at it.
   --font       the font family every text is set in; the file must be able to load it (default: the family the
                captures were set in, the system font as SF Pro, or Inter when they hold no text)
   --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
-  --fingerprints  the record --bind and --arrange read (default: the repository's, which `wf figma stale --write` keeps)
+  --fingerprints  the record --bind and --arrange read (default: the repository's, which `wf design stale --write` keeps)
 
 An item's states stay in one script. Its set's fill is bound to the colour variable `backdrop` of the variable
 collection `Skin`, which the run creates if the file lacks it: a mode per skin, holding the skin's name (`skin`) and the
@@ -1380,22 +1380,22 @@ or later (WF_NODE, else node on the PATH) reads it.
 
 </details>
 
-### `wf figma sheet`
+### `wf design sheet`
 
 Writes the script that lays one skin's drawn states out in Figma for a single screenshot, at the scale the captures were taken at.
 
-Usage: `wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>]`
+Usage: `wf design sheet --layers <dir> --skin <id> --out <file> [--page <name>]`
 
 Examples:
 
 ```sh
-wf figma sheet --layers .context/tmp/shots/tamagui-dark --skin tamagui --out .context/tmp/figma/sheet/tamagui.js
+wf design sheet --layers .context/tmp/shots/tamagui-dark --skin tamagui --out .context/tmp/figma/sheet/tamagui.js
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma sheet --layers <dir> --skin <id> --out <file> [--page <name>] [--scheme light|dark]
+Usage: wf design sheet --layers <dir> --skin <id> --out <file> [--page <name>] [--scheme light|dark]
 
 Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: a detached copy of
 each variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on.
@@ -1406,7 +1406,7 @@ page `Fidelity sheet (generated)`, which every run replaces.
   --skin    the skin the captures show
   --out     the file the script goes to
   --page    the Figma page the library is on (default: Library (generated))
-  --scheme  the mode of the collection `Scheme` the sheet stands in, so paints bound by `wf figma script --light`
+  --scheme  the mode of the collection `Scheme` the sheet stands in, so paints bound by `wf design script --light`
             show that appearance; --layers is then the capture of the same appearance. Without it the sheet is
             set to no mode, and a bound paint shows the mode its page gives it.
 
@@ -1414,41 +1414,41 @@ Result: {script, chars, states, skin, page, sheet, scale, scheme}. An agent runs
 connector's use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>:
 [x, y, width, height]}, texts: {<item>.<state>: [[x, y, width, height, colour]]}, missing}. `sheet` is the node to
 screenshot at `width` by `height`; `texts` gives each visible text's box from its tile's corner and its colour,
-which `wf figma fidelity` judges text by: the box the text has in the library, times the scale, since Figma lays a
+which `wf design fidelity` judges text by: the box the text has in the library, times the scale, since Figma lays a
 scaled text out again and narrower; `missing` lists the states Figma does not hold. The script is TypeScript: Node
 22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
 
-### `wf figma stale`
+### `wf design stale`
 
 Which showcase states the Figma library is behind on: a fingerprint per captured state, compared with the recorded one. With `--export` it captures every recorded skin from the web export itself, in one call. It reports and never fails on a finding.
 
-Usage: `wf figma stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]`, `wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]`, `wf figma stale --sources`
+Usage: `wf design stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]`, `wf design stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]`, `wf design stale --sources`
 
 Examples:
 
 ```sh
-wf figma stale --export frontend/mla-tamagui/dist
-wf figma stale --sources
-wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui
-wf figma stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
+wf design stale --export frontend/mla-tamagui/dist
+wf design stale --sources
+wf design stale --layers .context/tmp/layers/tamagui-dark --skin tamagui
+wf design stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]
-       wf figma stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
-       wf figma stale --sources [--fingerprints <file>]
+Usage: wf design stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]
+       wf design stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
+       wf design stale --sources [--fingerprints <file>]
 
 Which showcase states the Figma library is behind on. Each captured state gets a fingerprint of everything it would
 draw; a state is stale when its fingerprint differs from the recorded one, new when none is recorded, gone when it is
 recorded but no longer captured. It reports and never fails on a finding.
 
 With --export the check is one call and needs no browser session: it serves the web export, opens a headless dark
-session of its own, captures every declared state in each recorded skin as `wf figma capture` does, compares, and
+session of its own, captures every declared state in each recorded skin as `wf design capture` does, compares, and
 closes the session. With --layers it compares captures already on disk, one skin a call.
 
 With --sources nothing is captured: it says whether the files the showcase is rendered from changed since the library
@@ -1460,12 +1460,12 @@ Figma is drawn with (a Mac) can name the stale states. CI runs this one and repo
                   replace the directory during the run: an EAS Update exports into the same one.
   --skin          the skin the captures show; with --export, the one skin to capture instead of every recorded one
   --out           with --export, a directory that keeps the captures, as <out>/<skin> (default: a temporary one)
-  --layers        a directory of <item>.<state>.json, as `wf figma capture` or `wf browser layers --out` writes them
+  --layers        a directory of <item>.<state>.json, as `wf design capture` or `wf browser layers --out` writes them
   --fingerprints  the record (default: frontend/libraries/skin/figma/fingerprints.json in the repository); it also
                   holds `threshold`, the share of pixels a Figma component may differ from the web render
   --write         record the captures as drawn, after their states were redrawn in Figma; with --export and no --skin
                   it records the source hash too
-  --catalog, --timeout   with --export, as in `wf figma capture`
+  --catalog, --timeout   with --export, as in `wf design capture`
 
 Result with --export: {behind, skins: [{skin, states, stale, new, gone}], sources, fingerprints, written}: `behind`
 counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
@@ -1475,23 +1475,23 @@ when the record names roots, and all that --sources returns besides fingerprints
 
 </details>
 
-### `wf figma tokens`
+### `wf design tokens`
 
 Writes the Figma script that makes the app's spacing, radii and font sizes Figma variables, gives the Skin collection each theme colour as one that follows the skin, and binds a page's equal values to the tokens.
 
-Usage: `wf figma tokens --out <file> [--page <name>] [--tokens <file>]`
+Usage: `wf design tokens --out <file> [--page <name>] [--tokens <file>]`
 
 Examples:
 
 ```sh
-wf figma tokens --out .context/tmp/figma/tokens/library.js
-wf figma tokens --page Exploration --out .context/tmp/figma/tokens/exploration.js
+wf design tokens --out .context/tmp/figma/tokens/library.js
+wf design tokens --page Exploration --out .context/tmp/figma/tokens/exploration.js
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma tokens --out <file> [--page <name>] [--tokens <file>]
+Usage: wf design tokens --out <file> [--page <name>] [--tokens <file>]
 
 Writes the Figma Plugin API script that makes the app's numeric tokens Figma variables: the collections Space, Radius
 and Font size hold the token source's `space`, `radius` and `size`, one variable a token, and nothing else. A variable
@@ -1521,23 +1521,23 @@ is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
 
 </details>
 
-### `wf figma undeclared`
+### `wf design undeclared`
 
 Which states the fuzzer brings a showcase item into that its catalog entry does not declare. It crawls every declared state from its own page in a web export and reports each screen it reaches that no declared state of the same item starts on. A report: nothing fails on it.
 
-Usage: `wf figma undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>] [--catalog <file>]`
+Usage: `wf design undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>] [--catalog <file>]`
 
 Examples:
 
 ```sh
-wf figma undeclared --export frontend/mla-tamagui/dist --skin tamagui
-wf figma undeclared --export frontend/mla-tamagui/dist --skin tamagui --item menu-panel --out .context/tmp/undeclared
+wf design undeclared --export frontend/mla-tamagui/dist --skin tamagui
+wf design undeclared --export frontend/mla-tamagui/dist --skin tamagui --item menu-panel --out .context/tmp/undeclared
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf figma undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>]
+Usage: wf design undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>]
                            [--catalog <file>]
 
 Names the states a showcase item can be brought into that the catalog does not declare. The fuzzer (`wf fuzzer crawl`)

@@ -15,4 +15,4 @@ pub(crate) fn register_help() {
     ONCE.call_once(|| wf_kit::help::register(&[HELP], harness_core::device::cli::help_hooks()));
 }
 
-pub use infrastructure::{browser, browser_daemon, driver, figma};
+pub use infrastructure::{browser, browser_daemon, driver};

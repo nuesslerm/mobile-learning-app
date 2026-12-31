@@ -136,8 +136,9 @@ fn isolate(command: &mut Command) {
     let real = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into()));
     command.env("CARGO_HOME", std::env::var_os("CARGO_HOME").map_or_else(|| real.join(".cargo"), PathBuf::from));
     command.env("RUSTUP_HOME", std::env::var_os("RUSTUP_HOME").map_or_else(|| real.join(".rustup"), PathBuf::from));
-    let cache = real.join(".cache/ms-playwright");
-    if std::env::var_os("PLAYWRIGHT_BROWSERS_PATH").is_none() && cache.is_dir() {
+    // Playwright installs under ~/Library/Caches on a Mac; the empty test home below hides either from the daemon
+    let cache = [".cache/ms-playwright", "Library/Caches/ms-playwright"].iter().map(|at| real.join(at)).find(|dir| dir.is_dir());
+    if let (None, Some(cache)) = (std::env::var_os("PLAYWRIGHT_BROWSERS_PATH"), cache) {
         command.env("PLAYWRIGHT_BROWSERS_PATH", cache);
     }
     command.env("HOME", test_home());

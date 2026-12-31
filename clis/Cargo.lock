@@ -1794,7 +1794,6 @@ dependencies = [
  "rca-core",
  "regex",
  "serde_json",
- "sha2 0.10.9",
  "signal-hook",
  "tempfile",
  "tiny_http",
@@ -5373,6 +5372,7 @@ dependencies = [
  "waits",
  "wf-bench",
  "wf-bucket",
+ "wf-design",
  "wf-fixtures",
  "wf-harness",
  "wf-kit",
@@ -5430,6 +5430,21 @@ dependencies = [
  "tokio",
  "toolchain",
  "tracing",
+ "waits",
+ "wf-kit",
+ "wf-testkit",
+]
+
+[[package]]
+name = "wf-design"
+version = "0.1.0"
+dependencies = [
+ "harness-browser",
+ "harness-core",
+ "regex",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
  "waits",
  "wf-kit",
  "wf-testkit",

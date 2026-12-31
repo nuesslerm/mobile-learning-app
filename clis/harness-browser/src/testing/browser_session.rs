@@ -79,7 +79,7 @@ impl BrowserSession {
         self.noun("browser", args, env)
     }
 
-    /// A verb of another noun that drives this session's devices, e.g. `figma capture`.
+    /// A verb of another noun that drives this session's devices, e.g. `design capture`.
     pub fn noun(&self, noun: &str, args: &[&str], env: &[(&str, &str)]) -> RunResult {
         let mut full = vec![noun];
         full.extend_from_slice(args);

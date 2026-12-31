@@ -1,0 +1,15 @@
+//! The help text of `wf design`, hand-maintained under `help/`. `clis/wf/tests/flow/surface.rs` checks it against the binary.
+//! `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
+pub const HELP: &[(&str, bool, &str)] = &[
+    ("design", true, include_str!("help/wf__design.txt")),
+    ("design capture", false, include_str!("help/wf__design__capture.txt")),
+    ("design coverage", false, include_str!("help/wf__design__coverage.txt")),
+    ("design fidelity", false, include_str!("help/wf__design__fidelity.txt")),
+    ("design layout", false, include_str!("help/wf__design__layout.txt")),
+    ("design screen", false, include_str!("help/wf__design__screen.txt")),
+    ("design script", false, include_str!("help/wf__design__script.txt")),
+    ("design sheet", false, include_str!("help/wf__design__sheet.txt")),
+    ("design stale", false, include_str!("help/wf__design__stale.txt")),
+    ("design tokens", false, include_str!("help/wf__design__tokens.txt")),
+    ("design undeclared", false, include_str!("help/wf__design__undeclared.txt")),
+];
