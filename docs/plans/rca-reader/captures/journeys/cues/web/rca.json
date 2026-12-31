@@ -1,0 +1,86 @@
+{
+  "title": "Flight discount · Restore from history",
+  "spans": [
+    {
+      "name": "open_link",
+      "kind": "device",
+      "startMs": 386,
+      "endMs": 704,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "extended_wait_until:visible",
+      "kind": "device",
+      "startMs": 842,
+      "endMs": 2018,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "extended_wait_until:visible",
+      "kind": "device",
+      "startMs": 2019,
+      "endMs": 2077,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "take_screenshot",
+      "kind": "device",
+      "startMs": 2079,
+      "endMs": 2577,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "tap_on",
+      "kind": "device",
+      "startMs": 2578,
+      "endMs": 4512,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "extended_wait_until:visible",
+      "kind": "device",
+      "startMs": 4515,
+      "endMs": 4672,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "tap_on",
+      "kind": "device",
+      "startMs": 4673,
+      "endMs": 6378,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "extended_wait_until:visible",
+      "kind": "device",
+      "startMs": 6379,
+      "endMs": 6419,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "take_screenshot",
+      "kind": "device",
+      "startMs": 6419,
+      "endMs": 6845,
+      "detail": null,
+      "failed": false
+    },
+    {
+      "name": "tap_on",
+      "kind": "device",
+      "startMs": 6847,
+      "endMs": 7500,
+      "detail": null,
+      "failed": false
+    }
+  ],
+  "videoStartMs": 221
+}

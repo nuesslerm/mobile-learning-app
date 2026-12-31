@@ -94,3 +94,29 @@ for (const name of names) {
     }
   });
 }
+
+test("Given the compact flight answer, when replayed, then the recordings follow the original clock and the answer survives chat", () => {
+  const result = json("cues/results.json");
+  const pair = result.hosted.find((r: { name: string }) => r.name === "chrome-flight");
+  assert.ok(result.chat.reader);
+  assert.equal(result.chat.reader, result.chat.history);
+  assert.equal(pair.checks.length, 2);
+  assert.ok(pair.checks.every((item: { passes: number }) => item.passes === 4));
+  for (const target of ["iphone", "web"]) {
+    const report = json("cues/" + target + "/report.json");
+    const trace = json("cues/" + target + "/rca.json");
+    const clip = read("cues/" + target + "/run.mp4");
+    assert.equal(createHash("sha256").update(clip).digest("hex"), result.clips[target + ".mp4"]);
+    for (const span of trace.spans) {
+      assert.ok(span.endMs >= span.startMs && span.endMs <= report.durationS * 1000);
+    }
+    if (target === "iphone") {
+      const starts = trace.spans.filter((s: {kind: string}) => s.kind === "capture");
+      const ends = trace.spans.filter((s: {kind: string}) => s.kind === "settle");
+      assert.equal(starts[0].startMs, trace.originMs);
+      for (const [i, press] of pair.evidence.entries()) {
+        assert.equal(ends[i].startMs - starts[i].startMs, press.settledMs);
+      }
+    }
+  }
+});

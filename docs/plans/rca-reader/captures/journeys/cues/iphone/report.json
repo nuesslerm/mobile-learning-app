@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "platform": "ios",
+  "startedMs": 1798734376502,
+  "started": "2026-12-31T16:26:16.502Z",
+  "verdict": "pass",
+  "ok": true,
+  "screen": "2622x1206",
+  "sha": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+  "script": "reader-flight.lua",
+  "device": "iPhone 17",
+  "durationS": 53.0,
+  "finishedMs": 1798734429502,
+  "recordDir": "iphone",
+  "recordings": [
+    {
+      "href": "run.mp4"
+    }
+  ]
+}
