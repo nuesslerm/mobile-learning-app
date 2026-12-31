@@ -15,10 +15,11 @@ outside the repository. A signed-out browser ends the run with "sign in once".
   --file          the library file's key (default: `file` in the record)
   --profile       the browser profile that holds the sign-in (default: figma-student)
   --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
-  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, serve its screen to a
-                  web viewer and print `sign in to Figma at <link>` on stderr (a tailnet https link when this machine
-                  is on a tailnet, so a phone reaches it; else http://127.0.0.1:16080), wait up to thirty minutes
-                  until Figma is signed in there, then quit it. Nothing is attached to the page while its owner signs in
+  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, show it through the
+                  viewer of `wf secret login show` and print `sign in to Figma at <link>` on stderr (a tailnet https
+                  link when this machine is on a tailnet, so a phone reaches it), wait up to twelve hours until
+                  Figma is signed in there, then close the link and quit the browser. The link holds its own token:
+                  give it to the owner, never to an issue, a commit or a log
 
 Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
 {group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With

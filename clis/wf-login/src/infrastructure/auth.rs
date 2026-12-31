@@ -436,6 +436,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             let p = parse(rest, &[], &[]).filter(|p| p.positional.len() == 1)?;
             exit_with(launch_url(&p.positional[0]))
         }
+        "show" => crate::infrastructure::vnc::show::command(rest),
         "listener" => crate::infrastructure::vnc::run_listener(rest),
         "login" => {
             if let Some((tool, flags)) = rest.split_first().filter(|(tool, _)| super::local::TOOLS.contains(&tool.as_str())) {

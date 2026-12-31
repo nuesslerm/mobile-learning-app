@@ -25,7 +25,11 @@ pub fn resolve_base_url(socket: Option<&str>) -> Option<String> {
     (!dns.is_empty()).then(|| format!("https://{dns}"))
 }
 
-/// Binds the HTTPS route to `backend`. Loud on failure: a listener whose link leads nowhere must not look healthy.
-pub fn bind_route(socket: Option<&str>, backend: &str) -> Result<(), String> {
-    tailscale(socket, &["serve", "--bg", "--https=443", backend]).map(|_| ()).map_err(|e| format!("tailscale serve bind failed: {e}"))
+/// Binds the HTTPS route of `port` to `backend`. Loud on failure: a listener whose link leads nowhere must not look healthy.
+pub fn bind_route(socket: Option<&str>, port: u16, backend: &str) -> Result<(), String> {
+    tailscale(socket, &["serve", "--bg", &format!("--https={port}"), backend]).map(|_| ()).map_err(|e| format!("tailscale serve bind failed: {e}"))
+}
+
+pub fn unbind_route(socket: Option<&str>, port: u16) -> Result<(), String> {
+    tailscale(socket, &["serve", &format!("--https={port}"), "off"]).map(|_| ())
 }

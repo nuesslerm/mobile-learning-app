@@ -2,7 +2,8 @@
 //! Publishing runs against a double of the container's browser, which holds a Figma editor in a file.
 use serde_json::{json, Value};
 use std::path::Path;
-use wf_testkit::{node_path, run_wf, RunOpts, RunResult};
+use std::time::Duration;
+use wf_testkit::{create_sh_stub, node_path, run_wf, spawn_wf, RunOpts, RunResult};
 
 const BROWSER: &str = include_str!("flow/support/browser_double.mts");
 
@@ -153,7 +154,7 @@ fn given_the_noun_was_renamed_when_the_old_noun_is_asked_then_it_is_not_a_comman
 /// A browser double in `dir` whose editor holds `unpublished` as `[group, name, change]` rows: the options that point `wf` at it.
 fn browser(dir: &Path, unpublished: Value, signed_out: bool) -> RunOpts {
     std::fs::write(dir.join("browser.mts"), BROWSER).unwrap();
-    std::fs::write(dir.join("state.json"), json!({ "unpublished": unpublished, "signedOut": signed_out, "signsIn": false, "looks": 0, "history": ["an older publish"], "calls": [] }).to_string()).unwrap();
+    std::fs::write(dir.join("state.json"), json!({ "unpublished": unpublished, "signedOut": signed_out, "history": ["an older publish"], "calls": [] }).to_string()).unwrap();
     let shim = dir.join("browser");
     std::fs::write(&shim, format!("#!/bin/sh\nexec '{}' '{}' \"$@\"\n", node_path().expect("node on PATH").display(), dir.join("browser.mts").display())).unwrap();
     std::fs::set_permissions(&shim, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
@@ -183,8 +184,8 @@ fn given_a_library_file_with_two_unpublished_changes_when_it_is_published_then_t
     assert_eq!((&listed["ok"], &listed["result"]["unpublished"], &listed["result"]["changes"][0]), (&json!(true), &json!(2), &json!({ "group": "Components", "name": "CompactHeader", "change": "Modified" })), "{listed}");
     let looked = editor(dir.path());
     assert_eq!((&looked["phase"], &looked["history"]), (&json!("libraries"), &json!(["an older publish"])));
-    // And the browser ran under the asked profile with no viewer of its screen, and was quit at the end
-    assert_eq!((&looked["profile"], &looked["viewed"], &looked["browser"], calls(&looked).last()), (&json!("figma-test"), &json!(false), &json!("quit"), Some(&"quit")), "{looked}");
+    // And the browser ran under the asked profile, and was quit at the end
+    assert_eq!((&looked["profile"], &looked["browser"], calls(&looked).last()), (&json!("figma-test"), &json!("quit"), Some(&"quit")), "{looked}");
 
     // When the library is published
     let ran = run_wf(&["design", "publish", "--file", "FILEKEY", "--profile", "figma-test"], &opts);
@@ -206,7 +207,7 @@ fn given_a_library_file_with_two_unpublished_changes_when_it_is_published_then_t
 }
 
 #[test]
-fn given_a_browser_whose_figma_sign_in_expired_or_no_container_runtime_when_the_library_is_published_then_the_line_says_what_to_do_once_and_a_sign_in_waits_for_the_owner() {
+fn given_a_browser_whose_figma_sign_in_expired_or_no_container_runtime_when_the_library_is_published_then_the_line_says_what_to_do_once() {
     // Given a browser that shows Figma's sign-in page
     let dir = tempfile::tempdir().unwrap();
     let signed_out = browser(dir.path(), json!([["Components", "Card", "Added"]]), true);
@@ -223,19 +224,43 @@ fn given_a_browser_whose_figma_sign_in_expired_or_no_container_runtime_when_the_
     assert!(expired_line["next"].as_str().is_some_and(|next| next.starts_with("sign in once: wf design publish --sign-in")), "{expired_line}");
     assert_eq!(calls(&editor(dir.path())), ["state", "quit"]);
     assert!(missing_line["error"].as_str().is_some_and(|e| e.starts_with("cannot start the container's browser")) && missing_line["next"].as_str().is_some_and(|n| n.contains("container runtime")), "{missing_line}");
+}
 
-    // When the owner asks to sign in, and signs in on the page that shows
-    let mut state = editor(dir.path());
-    state["signsIn"] = json!(true);
-    state["calls"] = json!([]);
-    std::fs::write(dir.path().join("state.json"), state.to_string()).unwrap();
-    let ran = run_wf(&["design", "publish", "--sign-in", "--profile", "figma-test"], &signed_out);
+/// The status and body of `path` on the viewer that `backend` serves; a `tap` posts one instead.
+fn viewer(backend: &str, path: &str, tap: bool) -> (u16, Vec<u8>) {
+    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).proxy(None).build().into();
+    let at = format!("{backend}{path}");
+    let mut answer = if tap { agent.post(&at).send(r#"{"type":"tap","x":250,"y":400}"#) } else { agent.get(&at).call() }.unwrap_or_else(|e| panic!("{path}: {e}"));
+    (answer.status().as_u16(), answer.body_mut().read_to_vec().unwrap())
+}
 
-    // Then the browser opened on the sign-in page with a viewer of its screen, and the run says where the owner sees it
-    let (signed_in, after) = (line(&ran), editor(dir.path()));
-    assert_eq!((&after["viewed"], &after["screen"]), (&json!(true), &json!("760x1100")), "{after}");
-    assert!(ran.stderr.contains("sign in to Figma at http://127.0.0.1:16080/vnc.html"), "{}", ran.stderr);
-    // And the line comes once Figma is signed in, after looks at the tabs' addresses alone, and the browser was quit, which saves the sign-in
-    assert_eq!((&signed_in["result"]["signed_in"], &after["url"], &after["signedOut"]), (&json!("figma-test"), &json!("https://www.figma.com/files/recent"), &json!(false)), "{signed_in} {after}");
-    assert_eq!((calls(&after), &after["browser"]), (vec!["where", "where", "quit"], &json!("quit")), "{after}");
+#[test]
+fn given_a_signed_out_browser_when_its_owner_opens_the_link_and_signs_in_then_only_that_link_showed_the_page_and_it_is_closed_after() {
+    // Given a signed-out browser, on a machine that is on a tailnet
+    let dir = tempfile::tempdir().unwrap();
+    let (bin, routes) = (dir.path().join("bin"), dir.path().join("routes.log"));
+    std::fs::create_dir(&bin).unwrap();
+    create_sh_stub(&bin.join("tailscale"), &format!("case \"$1\" in status) echo '{{\"Self\":{{\"DNSName\":\"mac.tail1234.ts.net.\"}}}}';; *) echo \"$@\" >> '{}';; esac", routes.display()));
+    let opts = browser(dir.path(), json!([]), true).bin_dir(&bin);
+
+    // When a sign-in is asked for
+    let mut run = spawn_wf(&["design", "publish", "--sign-in", "--profile", "figma-test"], &opts);
+    let said = regex::Regex::new(r"sign in to Figma at https://mac\.tail1234\.ts\.net:(\d+)/\?t=([A-Za-z0-9_-]{40,})").unwrap();
+    let (port, token) = waits::wait_until("the link", Duration::from_secs(30), || said.captures(&run.out()).map(|found| (found[1].to_string(), found[2].to_string()))).unwrap_or_else(|e| panic!("{e}: {}", run.out()));
+
+    // Then the tailnet leads to a viewer on this machine alone, which shows the page to the link and to nothing else
+    let backend = format!("http://127.0.0.1:{port}");
+    assert_eq!(std::fs::read_to_string(&routes).unwrap().trim(), format!("serve --bg --https={port} {backend}"));
+    assert_eq!((viewer(&backend, "/", false).0, viewer(&backend, "/frame?t=guess", false).0), (403, 403));
+    assert_eq!(viewer(&backend, &format!("/frame?t={token}"), false), (200, b"the sign-in page".to_vec()));
+
+    // When the owner signs in on it
+    assert_eq!(viewer(&backend, &format!("/input?t={token}"), true).0, 204);
+
+    // Then the line names the profile that holds the sign-in, the browser opened on the sign-in page of a phone's width was quit, and the route is gone
+    let code = run.wait(Duration::from_secs(30));
+    let after = editor(dir.path());
+    assert!(code == Some(0) && run.out().contains(r#""signed_in":"figma-test""#), "{code:?} {}", run.out());
+    assert_eq!((&after["screen"], &after["signedOut"], &after["browser"]), (&json!("500x1000"), &json!(false), &json!("quit")), "{after}");
+    assert_eq!(std::fs::read_to_string(&routes).unwrap().lines().last(), Some(format!("serve --https={port} off").as_str()));
 }

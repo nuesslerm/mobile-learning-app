@@ -1,12 +1,12 @@
-//! `wf secret login`: logging a tool in here, the capture verbs that drive the shared desktop's listener, and the listener itself
-//! (`wf secret login listener`), which the login-browser image builds alone as `vnc-auth-listener`. A change reruns the crates above it,
-//! which is `wf` only, and ships the desktop's deploy leg.
+//! `wf secret login`: logging a tool in here, handing a browser on this machine to a person (`show`), the capture verbs that drive the
+//! shared desktop's listener, and the listener itself (`wf secret login listener`), which the login-browser image builds alone as
+//! `vnc-auth-listener`. A change reruns the crates above it, `wf` and `wf-design`, and ships the desktop's deploy leg.
 
 mod infrastructure;
 
 use infrastructure::auth;
 pub use infrastructure::help_table::HELP;
-pub use infrastructure::vnc::run_listener;
+pub use infrastructure::vnc::{run_listener, show::{show, Shown, LINK_LIFE}, Frame, Input, Screen, NO_BROWSER};
 
 /// What the thin binary mounts: `wf secret login`, the only part of `secret` this crate serves.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("secret", secret)];
@@ -20,7 +20,7 @@ fn secret(rest: &[String]) -> Option<i32> {
 
 /// `secret login <tool> [--copy]`, and the session verbs of the capture flow: the words after `login`.
 pub fn run(rest: &[String]) -> Option<i32> {
-    if matches!(rest.first().map(String::as_str), Some("list" | "capture" | "done" | "launch-url" | "listener")) {
+    if matches!(rest.first().map(String::as_str), Some("list" | "show" | "capture" | "done" | "launch-url" | "listener")) {
         return auth::run(rest);
     }
     if rest.iter().any(|a| a == "--remote") {

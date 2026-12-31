@@ -20,6 +20,7 @@ async-trait.workspace = true
 base64.workspace = true
 futures-util.workspace = true
 html-escape.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
 path-clean.workspace = true
 ruff_python_parser = "=0.0.22"
 percent-encoding.workspace = true

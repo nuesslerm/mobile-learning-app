@@ -1,5 +1,9 @@
 # @cli/vnc-auth-capture
 
+**A web page needs a person to sign in, and its browser runs on this machine?** Use `wf secret login show`
+(`wf secret login show --help`): the same viewer and token gate, served from that one process. It needs no image and no
+deployed listener. The rest of this file is about the image, for logins whose browser runs elsewhere.
+
 One universal mechanism to perform an interactive browser login for an arbitrary
 coding CLI (claude, codex, opencode, gemini, gcloud) or site login (leetcode), capture
 the resulting credential, and, when the agent is headless on a VM, hand the interactive
@@ -31,7 +35,9 @@ rebuild this image: that stage copies exactly the directories of the listener's 
 |---|---|
 | `descriptor.rs` | The login descriptor schema a built-in and a spec both satisfy, the built-in tools, `${ENV}` interpolation, capture / deliver / verify |
 | `engine.rs` | Sessions, the per-tool idempotency rule, the reusable TTL link tokens |
-| `desktop.rs` | The browser: Chromium over CDP (`cdp::attached`), the login command run in the background, frames and input for the viewer |
+| `screen.rs` | The `Screen` port (a picture of the page, a tap or key back) and the feed all viewers of one screen share |
+| `show.rs` | `wf secret login show` and `wf_login::show`: a browser on this machine, or any `Screen`, behind the viewer for one sign-in |
+| `desktop.rs` | The login browser, a `Screen`: Chromium over CDP (`cdp::attached`), the login command run in the background, frames and input for the viewer |
 | `view.rs` | The token gate behind `tailscale serve` and the viewer: `GET /` (page), `GET /frame` (JPEG), `POST /input` |
 | `js/viewer.html` | The viewer page: canvas, tap and scroll mapping, a keyboard button for phones |
 | `relay.rs` | A captured credential FILE back to agent-shell through vm-ops-api |
@@ -61,7 +67,8 @@ when deploying the auth-session container:
       handed off mid-flow); an expired or unknown token is rejected. The
       token store is in-memory, so a listener restart invalidates every
       outstanding link regardless of TTL. The token is a **bearer secret** —
-      never logged, never printed to chat/PR/commit.
+      never logged, never put in an issue, a PR or a commit; it goes to the person it
+      is for, and to nobody else.
 - [ ] **Credential files `0600`** + dedicated ownership on the shared volume.
 - [ ] **CDP stays on loopback.** The desktop's Chromium exposes
       `--remote-debugging-port` so the listener can drive the window a human is

@@ -6807,3 +6807,12 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 ## 2026-12-31 15:14 UTC · CMLA fixture trigger (#143)
 
 Keep the debug-only sender for repeatable headless verification. [Six CLI calls](../plans/rca-reader/captures/journeys/trigger/results.json) delivered one original and one repeat per mode. Local AX took 555/355 ms, local PNG 1,155/519 ms and hosted hybrid 499/507 ms through receipt. All three repeats preserved a single source. The hosted model timed out after delivery. Use separate live checks for the shortcut and acquisition timing.
+
+### 2026-12-31 — one login viewer: `wf secret login show` (#141, T3)
+
+- What went wrong: `wf design publish --sign-in` shipped with a viewer of its own (Xvfb, x11vnc, noVNC, websockify, installed on every sign-in) although `clis/wf-login` already had one. The page it served had no password: any device on the tailnet could open it. It never held a signed-in session; the container, its empty profile and its route were deleted.
+- Why it was built: the search for an existing tool was skipped (`wf --help` first is a rule), and the work started from the container that publishing needs.
+- Why it was not found: the top-level help said "tool logins", which reads as logins of coding CLIs; the one rule that names the tool loads only for work under `clis/secrets/`; and the tool could show only the browser of its own deployed listener, which no machine has run since the VM was retired.
+- Decision: the viewer, its token gate and its feed are now a `Screen` port in `clis/wf-login` with two users of `wf_login::show`: `wf secret login show --cdp <endpoint> --until <address>` for any browser on this machine, and `wf design publish --sign-in` for the one in its container. The container's page is asked over the pipe the publish already uses, so no debugging port leaves the container.
+- Decision: the always-on rule "Act, don't ask" names `wf secret login show` as the way to hand over a browser sign-in; the paragraph was tightened to make room (rendered root rules 9,214 of 9,216 bytes). The help texts say never to build another viewer. `wf --help`, `wf secret --help` and `wf secret login --help` say "every sign-in a person has to do from their phone".
+- Measured on the Mac: a picture of Figma's sign-in page over the tailnet in 22 to 68 ms; 403 without the token; typing, backspace and Google's separate window work. The first try froze when that window opened, because a screenshot asked for mid-navigation is never answered; each call now has 3 s and a missed one reconnects.

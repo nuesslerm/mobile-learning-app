@@ -5486,14 +5486,17 @@ dependencies = [
 name = "wf-design"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "harness-browser",
  "harness-core",
  "regex",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "ureq",
  "waits 0.3.3",
  "wf-kit",
+ "wf-login",
  "wf-testkit",
 ]
 
