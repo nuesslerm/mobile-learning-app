@@ -29,6 +29,7 @@ files:
   - "**/remote-chat-agent/group-state/src/**/*.rs"
   - "**/remote-chat-agent/group-terminal/src/**/*.rs"
   - "**/remote-chat-agent/group-workspace/src/**/*.rs"
+  - "**/remote-chat-agent/service-core/src/**/*.rs"
   - "**/reporting-service/core/src/**/*.rs"
   - "**/reporting-service/service/src/**/*.rs"
   # END generated:rule-files

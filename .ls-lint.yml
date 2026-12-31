@@ -190,6 +190,12 @@ ls:
   backend/remote-chat-agent/service-core/src/*/*:
     .dir: snake_case
     .rs: snake_case
+  backend/remote-chat-agent/service-log/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/service-log/src/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/speech/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

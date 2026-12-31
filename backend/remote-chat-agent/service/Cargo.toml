@@ -73,6 +73,7 @@ remote-chat-agent-speech = { path = "../speech" }
 remote-chat-agent-host = { path = "../host" }
 # The use cases, the rules and the ports of the service; this crate implements the ports and serves the routes
 rca-service-core = { path = "../service-core" }
+rca-service-log = { path = "../service-log" }
 # The crates split out of the core: how a provider CLI is run, the executor channel and its registry, the agent API without its groups
 rca-cli-driver = { path = "../cli-driver" }
 rca-exec-channel = { path = "../exec-channel" }

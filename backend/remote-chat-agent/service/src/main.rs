@@ -7,12 +7,12 @@ use rca_service::infrastructure::device_bearers::BearerFile;
 use rca_service::api::routes;
 use rca_service::compose;
 use rca_service_core::application::ports::Ports;
-use rca_service_core::application::runs;
-use rca_service_core::application::log;
+use rca_service_core::infrastructure::OneShotRuns;
+use rca_service_log as log;
 use rca_service::infrastructure::env::ProcessEnv;
 use rca_service::infrastructure::{ledger_file, outbound, secrets};
 use remote_chat_agent_host::{Documents, HostFiles, Hosts, System};
-use rca_service_core::application::environment::Environment as _;
+use rca_service_core::application::ports::environment::Environment as _;
 use service_kit::{heartbeat, shutdown};
 use axum::serve::ListenerExt;
 use std::net::SocketAddr;
@@ -64,7 +64,7 @@ async fn main() -> ExitCode {
     let outbound = Arc::new(outbound::Reqwest::default());
     let commands = Arc::new(System);
     let env = Arc::new(ProcessEnv);
-    let ask_threads = Arc::new(rca_service_core::application::thread_turns::ThreadSlot::default());
+    let ask_threads = Arc::new(rca_service_core::application::ports::thread_turns::ThreadSlot::default());
     let ask_workspace = std::env::var("RCA_ASK_EXECUTOR").ok().filter(|w| !w.is_empty());
     let ask_thread_workspace = ask_workspace.clone();
     let ask_executor = ask_workspace.clone().map(rca_service::infrastructure::exec_ports::AskExecutor::new);
@@ -76,7 +76,7 @@ async fn main() -> ExitCode {
         Some(at) => (Arc::new(rca_service::infrastructure::exec_ports::ExecCommands::new(at.clone())), Arc::new(rca_service::infrastructure::exec_ports::ExecFiles::new(at.clone(), tokio::runtime::Handle::current()))),
         None => (commands.clone(), Arc::new(HostFiles)),
     };
-    let ports = Ports { ask_commands: ask_commands.clone(), ask_files: ask_files.clone(), client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ledger_file::FileLedgers::new(ProcessEnv.home_dir().join(".local/state/rca"))), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), env };
+    let ports = Ports { ask_commands, ask_files, client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ledger_file::FileLedgers::new(ProcessEnv.home_dir().join(".local/state/rca"))), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), env };
     let speech_engine = match remote_chat_agent_speech::resolve_engine(&settings.stt) {
         remote_chat_agent_speech::Engine::Sidecar(_) => "sidecar",
         remote_chat_agent_speech::Engine::Groq { .. } => "groq",
@@ -89,8 +89,8 @@ async fn main() -> ExitCode {
     let reader = if let Some(workspace) = ask_thread_workspace.clone() {
         let primary = settings.opencode_default_model.clone().unwrap_or_else(|| "minimax/MiniMax-M3".into());
         let fallback = settings.rca_opencode_models.as_deref().unwrap_or_default().split(',').map(str::trim).find(|m| m.contains('/') && *m != primary).map(str::to_owned);
-        let models = rca_service_core::application::agent_groups::problems::Models { share_task: true, now: tokio::time::Instant::now, provider: Arc::new(ports.client.clone()), primary, fallback };
-        let store: Arc<dyn rca_service_core::application::agent_groups::StateStore> =
+        let models = rca_service_core::infrastructure::problems::Models { share_task: true, now: tokio::time::Instant::now, provider: Arc::new(ports.client.clone()), primary, fallback };
+        let store: Arc<dyn rca_service_core::infrastructure::StateStore> =
             match rca_service::infrastructure::agent_state::ReaderFiles::open(ProcessEnv.home_dir().join(".local/state/rca/problems.json")) {
                 Ok(files) => Arc::new(files),
                 Err(error) => {
@@ -100,16 +100,14 @@ async fn main() -> ExitCode {
             };
         Some((models, workspace, store))
     } else { None };
-    let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real(), {
-        Arc::new(rca_service::infrastructure::ladder_runs::LadderRuns::new(ports.client.clone(), ask_commands, ports.ledgers.clone(), ask_files, ports.hosts.clone(), ports.orch.engine.ids()))
-    }, reader);
+    let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real(), Arc::new(OneShotRuns::new((&ports).into())), reader);
     exec_opencode.bind(agent_api.executors.clone());
     if let Some(at) = &ask_executor {
         at.bind(agent_api.executors.clone());
     }
     if let Some(workspace) = ask_thread_workspace {
         let (group, lifecycle, engine) = agent_api.ask_threads.clone();
-        ask_threads.bind(Arc::new(rca_service_core::application::agent_groups::ThreadAsk::new(group, lifecycle, engine, workspace, Duration::from_secs(600))));
+        ask_threads.bind(Arc::new(rca_service_core::infrastructure::ThreadAsk::new(group, lifecycle, engine, workspace, Duration::from_secs(600))));
     }
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
@@ -127,8 +125,7 @@ async fn main() -> ExitCode {
         let mut hourly = tokio::time::interval(Duration::from_secs(60 * 60));
         loop {
             hourly.tick().await;
-            let (settings, fs) = (reaper.env.settings(), reaper.ask_files.clone());
-            let _ = tokio::task::spawn_blocking(move || runs::sweep(fs.as_ref(), &settings)).await;
+            let _ = reaper.runs.sweep().await;
         }
     });
 

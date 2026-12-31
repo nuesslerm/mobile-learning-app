@@ -64,6 +64,13 @@ pub struct Call<'a> {
     pub connection: &'a Connection,
 }
 
+impl Call<'_> {
+    /// Hands the request to `group`: what the API does, and what a group that adds to another group's answers does.
+    pub async fn answered_by(self, group: &dyn Group) -> Response {
+        group.handle(self).await
+    }
+}
+
 #[async_trait]
 pub trait BrowserPages: Send + Sync {
     async fn open_page(&self, workspace: &str, key: &str, url: Option<&str>) -> Result<(), (String, String)>;
@@ -153,7 +160,7 @@ impl AgentApi {
         let name = found.as_ref().map_or("unknown", |(_, method)| method.name());
         let span = tracing::info_span!("rca.server", otel.name = %format!("rca.server.{name}"), api.outcome = "refused");
         let Some((group, method)) = found else { return Response::error(id, code::UNKNOWN_METHOD, format!("{method} is not a method of this service")) };
-        let response = tracing::Instrument::instrument(group.handle(Call { id, method, params: &params, build, listed: &self.listed, connection }), span.clone()).await;
+        let response = tracing::Instrument::instrument(Call { id, method, params: &params, build, listed: &self.listed, connection }.answered_by(group.as_ref()), span.clone()).await;
         if matches!(response, Response::Result { .. }) { span.record("api.outcome", "ok"); }
         response
     }

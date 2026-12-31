@@ -6,7 +6,7 @@ use crate::api::app::App;
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::response::Response;
-use rca_service_core::application::agent_groups::{WebhookRefusal, WebhookRequest};
+use rca_service_core::infrastructure::{WebhookRefusal, WebhookRequest};
 use serde_json::json;
 use std::sync::Arc;
 

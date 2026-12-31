@@ -14,6 +14,7 @@ doctest = false
 async-trait.workspace = true
 futures-util.workspace = true
 rca-service-core = { path = "../service-core" }
+rca-service-log = { path = "../service-log" }
 remote-chat-agent-core = { path = "../core" }
 serde_json.workspace = true
 

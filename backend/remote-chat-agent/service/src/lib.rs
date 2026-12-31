@@ -18,12 +18,14 @@ use infrastructure::mcp_address::LoopbackMcp;
 use infrastructure::system::SystemClock;
 use infrastructure::ws_channel::ExecutorSockets;
 use rca_agent_core::{DeviceBearers, Group};
-use rca_service_core::application::agent_groups::problems::{ChatLifecycle, ChatThreads, Models, ProblemGroup, Problems};
+use rca_service_core::infrastructure::problems::{ChatLifecycle, ChatThreads, Models, ProblemGroup, Problems};
 use rca_group_agent::host::CliLauncher;
 use rca_exec_channel::Registry;
 use rca_group_accounts::{AccountsGroup, GitAiGroup, HostAccounts, HostDirs, HostLogin, ModelApi, ProviderDirs, Sessions};
 use rca_group_agent::{AgentLifecycleGroup, AgentQueueGroup, AgentRequestsGroup, AgentThreadsGroup, Runner};
-use rca_service_core::application::agent_groups::{RunsGroup, RunsPort, ActivityGroup, EngineThreads, FilesEditGroup, FilesGroup, ServiceGroup, StateGroup, StateHub, STATE_EVENTS_KEPT, StateStore, StateWatchGroup, TerminalGroup, GitGroup, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup, ExecutorCredentials, WorkspaceGroup, WorktreesGroup, ScheduleClock, ScheduleGroup, ScheduleIds, ScheduleStore, ScheduleWatchGroup, Schedules, ThreadsTrigger, AttachmentClock, AttachmentIds, Attachments, AttachmentsGroup, BlobStore, CatalogGroup, CatalogSpeech, StagesAttachments, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, BrowserGroup, MemorySleep, SleepStore, MemoryPanes, PaneStore, Notifications, NotificationsGroup, Panes, PanesGroup};
+use rca_service_core::infrastructure::{RunsGroup, ActivityGroup, EngineThreads, FilesEditGroup, FilesGroup, ServiceGroup, StateGroup, StateHub, STATE_EVENTS_KEPT, StateStore, StateWatchGroup, TerminalGroup, GitGroup, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup, ExecutorCredentials, WorkspaceGroup, WorktreesGroup, ScheduleClock, ScheduleGroup, ScheduleIds, ScheduleStore, ScheduleWatchGroup, Schedules, ThreadsTrigger, AttachmentClock, AttachmentIds, Attachments, AttachmentsGroup, BlobStore, CatalogGroup, CatalogSpeech, StagesAttachments, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, BrowserGroup, MemorySleep, SleepStore, MemoryPanes, Notifications, NotificationsGroup, Panes, PanesGroup};
+use rca_service_core::application::ports::panes::PaneStore;
+use rca_service_core::application::ports::runs::RunsPort;
 use std::sync::Arc;
 
 /// What the `accounts` and `git.ai` groups stand on: where the choice of the default provider is kept, and the model the service asks. The logins are the executor's.
@@ -34,7 +36,7 @@ pub struct Accounts {
 
 impl Accounts {
     /// The real adapters: directories and logins under the settings' providers root (what `Processes::at` starts the CLIs with), the model over `outbound`.
-    pub fn real(settings: &rca_service_core::application::settings::Settings, outbound: Arc<dyn remote_chat_agent_core::application::ports::Outbound>) -> Accounts {
+    pub fn real(settings: &rca_service_core::domain::settings::Settings, outbound: Arc<dyn remote_chat_agent_core::application::ports::Outbound>) -> Accounts {
         let root = settings.providers_root.as_str();
         Accounts {
             dirs: Arc::new(infrastructure::provider_dirs::ProviderFiles::at(root)),
@@ -112,7 +114,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
     let ask_threads = (agent_threads.clone(), lifecycle.clone(), runner.engine().clone());
     let schedules = Schedules::new(schedule_parts.store, schedule_parts.clock, schedule_parts.ids, Arc::new(ThreadsTrigger::new(agent_threads.clone(), runner.engine().clone())), config.state_seq_base);
     if let Err(failure) = schedules.recover() {
-        rca_service_core::application::log::error!("schedules.recover_failed", code = failure.code, message = failure.message);
+        rca_service_log::error!("schedules.recover_failed", code = failure.code, message = failure.message);
     }
     let notifications = {
         let h = infrastructure::ambient::random_hex(16);
@@ -176,8 +178,8 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         *slot = Arc::new(ChatThreads(agent_threads, problems.clone()));
         let slot = groups.iter_mut().find(|g| g.name() == lifecycle.name()).expect("lifecycle group");
         *slot = Arc::new(ChatLifecycle(lifecycle, problems.clone()));
-        groups.push(Arc::new(ProblemGroup(problems.clone())));
-        Arc::new(rca_service_core::application::agent_groups::problems::MobileChat::new(problems,reader_engine))
+        groups.push(Arc::new(ProblemGroup::new(problems.clone())));
+        Arc::new(rca_service_core::infrastructure::problems::MobileChat::new(problems,reader_engine))
     });
     AgentApi { mobile_chat, ask_threads, sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }
 }

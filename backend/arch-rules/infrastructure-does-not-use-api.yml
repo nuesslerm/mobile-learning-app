@@ -80,6 +80,8 @@ files:
   - "**/remote-chat-agent/group-workspace/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/opencode/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/service-core/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/service-log/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/service/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/speech/src/infrastructure/**/*.rs"
   - "**/reporting-service/service/src/infrastructure/**/*.rs"

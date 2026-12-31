@@ -1,7 +1,7 @@
 //! The adapters of the attachments group's ports: the blob store as one directory per attachment on the state volume (`<id>/blob` and
 //! `<id>/meta.json`, readable by the service's user only), the system clock, and ids from the system's randomness.
 use agent_api_attachments::{valid_id, AttachmentView};
-use rca_service_core::application::agent_groups::{AttachmentClock, AttachmentIds, BlobPut, BlobStore};
+use rca_service_core::infrastructure::{AttachmentClock, AttachmentIds, BlobPut, BlobStore};
 use super::ambient::random_hex;
 use rca_service_core::domain::util::now_ms;
 use std::fs;

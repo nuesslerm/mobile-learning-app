@@ -88,6 +88,7 @@ files:
   - "**/remote-chat-agent/group-terminal/src/domain/**/*.rs"
   - "**/remote-chat-agent/render/src/domain/**/*.rs"
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
+  - "**/remote-chat-agent/service-log/src/domain/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
   # END generated:rule-files
 # Shrink-only: domain modules that name tokio::sync channels today (issue 127 S2); each entry goes when its module moves the channel behind a port.

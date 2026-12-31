@@ -20,7 +20,7 @@ use rca_group_accounts::testing::ScriptedModelApi;
 use rca_group_schedules::testing::{CountingIds, FakeClock};
 use rca_service::infrastructure::provider_dirs::ProviderFiles;
 use rca_service::Accounts;
-use rca_service_core::application::environment::Environment;
+use rca_service_core::application::ports::environment::Environment;
 use rca_service_core::testing::MapEnv;
 use rca_service_core::application::ports::Ports;
 use serde_json::{json, Value};
@@ -122,7 +122,7 @@ pub struct Options {
     /// The files of the one-shot ladder; `files` when none.
     pub ask_files: Option<Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>>,
     /// Runs one-shot attempts as thread turns, as `RCA_ASK_EXECUTOR` does in production.
-    pub ask_threads: Option<Arc<dyn rca_service_core::application::thread_turns::ThreadTurns>>,
+    pub ask_threads: Option<Arc<dyn rca_service_core::application::ports::thread_turns::ThreadTurns>>,
     /// The CLI of a turn runs at the workspace host through the executor, as in production; otherwise the flow's spawner starts it.
     pub at_workspace: bool,
     /// The `browser` group answers instead of refusing.
@@ -260,7 +260,7 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
     let settings = env.source().settings();
     let client = rca_service::compose::opencode_client(transport, env.source());
     let (orch, gateway) = rca_service::compose::orchestration(&config, &client, env.source().as_ref());
-    let threads_slot = Arc::new(rca_service_core::application::thread_turns::ThreadSlot::default());
+    let threads_slot = Arc::new(rca_service_core::application::ports::thread_turns::ThreadSlot::default());
     threads_slot.bind(options.ask_threads.clone().unwrap_or_else(|| Arc::new(crate::doubles::FakeThreads(opencode.clone()))));
     let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), env: env.source() };
     let app = Arc::new(App::new(config, ports, agent_api));
@@ -459,7 +459,7 @@ pub struct Served {
 impl Service {
     /// Serves the router on a real loopback port the way `main` does (peer addresses included) and returns the port.
     /// The schedules the service answers for: a flow ticks their clock itself.
-    pub fn schedules(&self) -> Arc<rca_service_core::application::agent_groups::Schedules> {
+    pub fn schedules(&self) -> Arc<rca_service_core::infrastructure::Schedules> {
         Arc::clone(&self.app.schedules)
     }
 
@@ -587,8 +587,8 @@ impl Socket {
 pub struct NoLadder;
 
 #[async_trait::async_trait]
-impl rca_service_core::application::agent_groups::RunsPort for NoLadder {
-    async fn ask(&self, _request: rca_service_core::application::runs::Request) -> Result<serde_json::Value, rca_service_core::application::runs::Refused> {
-        Err(rca_service_core::application::runs::Refused::Invalid("this flow has no ladder".to_string()))
+impl rca_service_core::application::ports::runs::RunsPort for NoLadder {
+    async fn ask(&self, _request: rca_service_core::application::ports::runs::Request) -> Result<serde_json::Value, rca_service_core::application::ports::runs::Refused> {
+        Err(rca_service_core::application::ports::runs::Refused::Invalid("this flow has no ladder".to_string()))
     }
 }

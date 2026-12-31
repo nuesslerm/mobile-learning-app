@@ -4,8 +4,8 @@
 use crate::api::app::Config;
 use remote_chat_agent_host::FileStore;
 use crate::infrastructure::system::{RandomIds, SystemClock};
-use rca_service_core::application::environment::Environment;
-use rca_service_core::application::opencode_client::Client;
+use rca_service_core::application::ports::environment::Environment;
+use rca_service_core::application::ports::opencode_client::Client;
 use remote_chat_agent_opencode::OpencodeBackend;
 use remote_chat_agent_core::infrastructure::engine::Engine;
 use remote_chat_agent_core::application::turns::Options as TurnOptions;

@@ -15,6 +15,8 @@ doctest = false
 testing = []
 
 [dependencies]
+use-case.workspace = true
+rca-service-log = { path = "../service-log" }
 waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 base64.workspace = true
@@ -63,6 +65,9 @@ agent-api-terminal = { version = "0.1", registry = "mla" }
 agent-api-git = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+# So `tests/` sees the crate's doubles
+rca-service-core = { path = ".", features = ["testing"] }
+use-case = { workspace = true, features = ["testing"] }
 rca-group-hosted = { path = "../group-hosted", features = ["testing"] }
 rca-group-preview = { path = "../group-preview", features = ["testing"] }
 rca-group-attachments = { path = "../group-attachments", features = ["testing"] }
@@ -83,3 +88,4 @@ tokio = { workspace = true, features = ["test-util"] }
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+useCases = true

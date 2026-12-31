@@ -6890,6 +6890,15 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - `AgentThreadsGroup::new` takes the shared `Runner` and the optional staging. The two builder methods it had are gone.
 - The service's flow suite fails the same 7 tests on a Mac as before (177 pass), so the hosted run decides.
 
+### 2026-12-31: use cases for the service's centre (#121, U3.5)
+
+- `rca-service-core` has 34 use cases: problem reader 16, one-shot runs 7, notifications 3, panes 3, edits 2, and one each for activity, questions to a model and the service's log. It had 85 public functions in `application`.
+- The front doors (agent API groups, the phone's chat, the runs the routes ask for) are in `infrastructure`. A background task of the reader, such as `OptimizeAnswer`, is a use case too, so its time and failures no longer disappear in a spawned task.
+- The log macros and their in-memory tail became the crate `rca-service-log`, because `application` may not write logs through a module that keeps state.
+- A group that adds to another group's answers says `call.answered_by(group)`. `Group::handle` has the name of a use case's handler, and the rule that forbids calling a handler has no exceptions.
+- `application/attachments.rs` had no caller and is deleted.
+- The #143 spans around each model call (`reader.generate`, `llm.chat`) moved with the code they measure.
+
 ### 2026-12-31 — the first recorded publish of the design library (#141, T3)
 
 - `wf design publish --record <file.mp4>` films the container browser's own pictures (a frame every 200 ms through the browser harness's ffmpeg encoder), since no port leaves the container. The library's 72 changes were published in 1 min 47 s, and the version history's newest entry opens with the commit, `057fc8524`.

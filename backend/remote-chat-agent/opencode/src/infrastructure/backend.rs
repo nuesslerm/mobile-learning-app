@@ -3,15 +3,15 @@
 //! usage lifecycle, plan snapshots, a turn completion before every idle).
 
 use rca_service_core::application::ports::Gateway;
-use rca_service_core::application::settings::Settings;
+use rca_service_core::domain::settings::Settings;
 use remote_chat_agent_core::application::ports::{Backend, EventStream, SendTurn};
 use remote_chat_agent_core::domain::agent::AgentEvent;
-use rca_service_core::application::opencode_client::Client;
+use rca_service_core::application::ports::opencode_client::Client;
 use async_trait::async_trait;
 use futures_util::StreamExt;
 use rca_service_core::domain::util::encode_uri_component;
 use rca_service_core::domain::models;
-use rca_service_core::application::log;
+use rca_service_log as log;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};

@@ -1,6 +1,6 @@
 //! The clock the catalog group stamps a detection with.
 use remote_chat_agent_core::application::ports::SpeechToText;
-use rca_service_core::application::agent_groups::{CatalogClock, CatalogSpeech};
+use rca_service_core::infrastructure::{CatalogClock, CatalogSpeech};
 use std::sync::Arc;
 use std::time::{SystemTime as Wall, UNIX_EPOCH};
 

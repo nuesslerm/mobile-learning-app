@@ -5,16 +5,16 @@
 use super::upload::{self, Form};
 use super::{respond, truthy, Call};
 use crate::api::app::App;
-use rca_service_core::application::edit_stats::empty_row;
+use rca_service_core::domain::edit_row::empty_row;
 use rca_service_core::domain::util::js_string;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::Multipart;
 use axum::extract::State;
 use axum::response::Response;
 use rca_service_core::domain::voice_dsl::{self as dsl, Alternative};
-use rca_service_core::application::voice_planner::{PlanError, Planned};
+use rca_service_core::application::edits::plan_edits::{PlanError, Planned};
 use remote_chat_agent_core::application::ports::{SttError, Transcription};
-use rca_service_core::application::log;
+use rca_service_log as log;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -106,7 +106,7 @@ fn with_transcription(row: &mut Row, result: &Transcription, audio_bytes: usize)
 
 fn with_plan(row: &mut Row, planned: &Planned, invalid_count: usize, code_chars: usize, language: &str) {
     let meta = &planned.meta;
-    let usage = |pick: fn(&rca_service_core::application::thread_turns::Usage) -> Option<f64>| meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
+    let usage = |pick: fn(&rca_service_core::application::ports::thread_turns::Usage) -> Option<f64>| meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
     row.insert("planner_model".into(), json!(format!("{}@{}", meta.model, meta.variant)));
     row.insert("planner_ms".into(), json!(meta.ms));
     row.insert("session_reused".into(), json!(0));
@@ -138,7 +138,7 @@ fn validated(planned: &Planned, code: &str, transcript: &str) -> (Vec<Value>, us
 }
 
 fn plan_log(event: &str, planned: &Planned, invalid: usize, extra: Vec<(&str, Value)>) {
-    let usage = |pick: fn(&rca_service_core::application::thread_turns::Usage) -> Option<f64>| planned.meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
+    let usage = |pick: fn(&rca_service_core::application::ports::thread_turns::Usage) -> Option<f64>| planned.meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
     let mut meta = extra;
     meta.extend([
         ("alternativeCount", json!(planned.alternatives.len())),
