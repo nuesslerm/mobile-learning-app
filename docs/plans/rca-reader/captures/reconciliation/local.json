@@ -1,0 +1,1040 @@
+{
+  "milestone": "C3",
+  "target": "local",
+  "reader": "web · iPhone 15 Pro landscape",
+  "fixture": "public RCA replay",
+  "revision": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+  "chatComparison": {
+    "second": {
+      "thread": "cc86052c-5ee8-4c13-a98e-431c520a9317",
+      "ids": [
+        "c3fork-diagram",
+        "c3fork-second"
+      ],
+      "answers": [
+        "e8af0b75d3fce5965488425124aa32709b89f0409a18cb8df893eea6e3f0a2b1",
+        "ef31814bf90461c6d09f6492e1854de22ae90543fca6d367860f149220d06ab4"
+      ],
+      "chat": [
+        "e8af0b75d3fce5965488425124aa32709b89f0409a18cb8df893eea6e3f0a2b1",
+        "ef31814bf90461c6d09f6492e1854de22ae90543fca6d367860f149220d06ab4"
+      ],
+      "readerTurns": [
+        "e8af0b75d3fce5965488425124aa32709b89f0409a18cb8df893eea6e3f0a2b1",
+        "ef31814bf90461c6d09f6492e1854de22ae90543fca6d367860f149220d06ab4"
+      ],
+      "questions": [
+        "Capture 1 · Accessibility text\nAccessibility text (visible content only):\n[AXHeading] Find the cheapest route from A to D.\n[AXStaticText] These lines run both ways. Give the stops and total fare in euros.\n[AXHeading] Service changes\n[AXStaticText] Station B is closed today. No route may pass through it.\nCapture 2 · Image and accessibility text\nAccessibility text (document including offscreen content):\n[AXHeading] Find the cheapest route from A to D.\n[AXStaticText] These lines run both ways. Give the stops and total fare in euros.\n[AXImage] Route map\n[AXHeading] Service changes\n[AXStaticText] Station B is closed today. No route may pass through it.",
+        "What total fare would I pay if station B reopened?"
+      ],
+      "identicalPrompts": true
+    },
+    "branch": {
+      "thread": "40aeefbb-9917-4160-9908-35ee6dfb7b0e",
+      "ids": [
+        "c3fork-diagram",
+        "c3fork-branch"
+      ],
+      "answers": [
+        "e8af0b75d3fce5965488425124aa32709b89f0409a18cb8df893eea6e3f0a2b1",
+        "2ebfb04cb7d9128832200df4c45acb94aff24db470564ce77b39c95bdd465585"
+      ],
+      "chat": [
+        "e8af0b75d3fce5965488425124aa32709b89f0409a18cb8df893eea6e3f0a2b1",
+        "2ebfb04cb7d9128832200df4c45acb94aff24db470564ce77b39c95bdd465585"
+      ],
+      "readerTurns": [
+        "e8af0b75d3fce5965488425124aa32709b89f0409a18cb8df893eea6e3f0a2b1",
+        "2ebfb04cb7d9128832200df4c45acb94aff24db470564ce77b39c95bdd465585"
+      ],
+      "questions": [
+        "Capture 1 · Accessibility text\nAccessibility text (visible content only):\n[AXHeading] Find the cheapest route from A to D.\n[AXStaticText] These lines run both ways. Give the stops and total fare in euros.\n[AXHeading] Service changes\n[AXStaticText] Station B is closed today. No route may pass through it.\nCapture 2 · Image and accessibility text\nAccessibility text (document including offscreen content):\n[AXHeading] Find the cheapest route from A to D.\n[AXStaticText] These lines run both ways. Give the stops and total fare in euros.\n[AXImage] Route map\n[AXHeading] Service changes\n[AXStaticText] Station B is closed today. No route may pass through it.",
+        "If the fare from A to C doubles and B stays closed, what does my ticket cost?"
+      ],
+      "identicalPrompts": true
+    },
+    "older": {
+      "thread": "12f883b6-b6c8-45c8-ad73-9645cbf15345",
+      "ids": [
+        "c3fixed-older"
+      ],
+      "answers": [
+        "44ba86c2ee375c427f07660ec9e04693daa3f0ee8a08a78bcaa7fd6402b6fc61"
+      ],
+      "chat": [
+        "44ba86c2ee375c427f07660ec9e04693daa3f0ee8a08a78bcaa7fd6402b6fc61"
+      ],
+      "readerTurns": [
+        "44ba86c2ee375c427f07660ec9e04693daa3f0ee8a08a78bcaa7fd6402b6fc61"
+      ],
+      "questions": [
+        "Capture 1 · Accessibility text\nAccessibility text (visible content only):\n[AXStaticText] Threshold review\n[AXStaticText] Evaluate a numerical condition for a sensor.\nCapture 2 · Accessibility text\nAccessibility text (visible content only):\n[AXStaticText] Threshold review\n[AXStaticText] For a measurement n, does n = 7 pass the condition below?\n[AXStaticText] n < 7\nCapture 3 · Accessibility text\nAccessibility text (visible content only):\n[AXStaticText] Threshold review\n[AXStaticText] For a measurement n, does n = 7 pass the condition below?\n[AXStaticText] n <= 7"
+      ],
+      "identicalPrompts": true
+    }
+  },
+  "pressOrder": {
+    "submissions": [
+      {
+        "id": "c3fixed-threshold",
+        "sources": [
+          {
+            "id": "c3fixed-threshold",
+            "at": 1798722043449,
+            "text": "Window capture",
+            "kind": "ax",
+            "desktop": {
+              "requested": "ax",
+              "sequence": 1798722043449,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXStaticText",
+                    "text": "Threshold review"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "Evaluate a numerical condition for a sensor."
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "mode": "new"
+      },
+      {
+        "id": "c3fixed-newer",
+        "sources": [
+          {
+            "id": "c3fixed-newer",
+            "at": 1798722043451,
+            "text": "Window capture",
+            "kind": "ax",
+            "desktop": {
+              "requested": "ax",
+              "sequence": 1798722043451,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXStaticText",
+                    "text": "Threshold review"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "For a measurement n, does n = 7 pass the condition below?"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "n <= 7"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fixed-threshold"
+      },
+      {
+        "id": "c3fixed-older",
+        "sources": [
+          {
+            "id": "c3fixed-older",
+            "at": 1798722043450,
+            "text": "Window capture",
+            "kind": "ax",
+            "desktop": {
+              "requested": "ax",
+              "sequence": 1798722043450,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXStaticText",
+                    "text": "Threshold review"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "For a measurement n, does n = 7 pass the condition below?"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "n < 7"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fixed-threshold"
+      },
+      {
+        "id": "c3fixed-same",
+        "sources": [
+          {
+            "id": "c3fixed-same",
+            "at": 1798722043453,
+            "text": "Window capture",
+            "kind": "ax",
+            "desktop": {
+              "requested": "ax",
+              "sequence": 1798722043453,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXStaticText",
+                    "text": "Threshold review"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "For a measurement n, does n = 7 pass the condition below?"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "n <= 7"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fixed-newer"
+      }
+    ],
+    "timeline": [
+      [
+        1798722044362,
+        "threshold",
+        "send"
+      ],
+      [
+        1798722044422,
+        "threshold",
+        "c3fixed-threshold"
+      ],
+      [
+        1798722044484,
+        "newer",
+        "send"
+      ],
+      [
+        1798722048322,
+        "newer",
+        "c3fixed-newer"
+      ],
+      [
+        1798722048392,
+        "older",
+        "send"
+      ],
+      [
+        1798722048450,
+        "older",
+        "c3fixed-older"
+      ],
+      [
+        1798722053909,
+        "same",
+        "send"
+      ],
+      [
+        1798722053959,
+        "same",
+        "c3fixed-older"
+      ]
+    ],
+    "firstStatus": "working",
+    "merged": [
+      {
+        "id": "c3fixed-threshold",
+        "question": "c3fixed-threshold",
+        "sources": [
+          "c3fixed-threshold"
+        ],
+        "status": "complete",
+        "text": "## Question\nThreshold review: Evaluate a numerical condition for a sensor.\n\nNo numerical inputs, threshold, comparison operator, or output constraints were captured.\n\n## Answer\nAssume the sensor condition is true when its reading is greater than or equal to the threshold. The baseline returns one Boolean value.\n\n## Code\n```python\ndef evaluate_sensor_condition(sensor_value, threshold):\n  # Compare the sensor reading with the fixed threshold\n  return sensor_value >= threshold\n```\n\n```text\nFUNCTION evaluate_sensor_condition(sensor_value, threshold)\n  // Compare the sensor reading with the fixed threshold\n  RETURN sensor_value >= threshold\nEND\n```\n\n## Example\nNo `Input:` or `Output:` was provided, so no concrete transition or tie case can be evaluated.\n\n## Takeaway\nThe baseline performs one threshold comparison and returns one Boolean result.\n\n## Walkthrough\nRead the sensor value and threshold.\nCompare the sensor value with the threshold.\nReturn whether the comparison is true or false.\n\n## Cost\nTime: O(1). Space: O(1)."
+      },
+      {
+        "id": "c3fixed-newer",
+        "question": "c3fixed-threshold",
+        "sources": [
+          "c3fixed-threshold",
+          "c3fixed-newer"
+        ],
+        "status": "complete",
+        "text": "## Question\nFor a measurement `n`, does `n = 7` pass the condition `n <= 7`?  \nReturn one boolean result.\n\n## Answer\nYes. Because `7 <= 7` is true, the measurement passes.\n\n## Code\n```python\ndef passes_threshold(n):\n  return n <= 7\n```\n\n```text\nFUNCTION passes_threshold(n):\n  RETURN n <= 7\nEND\n```\n\n## Example\nInput:\n`n = 7`\n\nOutput:\n`True`\n\nThe condition is evaluated as `7 <= 7`, which is true.\n\n## Takeaway\nThe threshold condition is inclusive, so `7` passes.\n\n## Walkthrough\nSet `n` to `7`.\nEvaluate `7 <= 7`.\nReturn `True`.\n\n## Cost\nTime: `O(1)`  \nSpace: `O(1)`"
+      },
+      {
+        "id": "c3fixed-older",
+        "question": "c3fixed-threshold",
+        "sources": [
+          "c3fixed-threshold",
+          "c3fixed-older",
+          "c3fixed-newer"
+        ],
+        "status": "complete",
+        "text": "## Question\nThreshold review\n\nFor a measurement n, does n = 7 pass the condition below?\n\nn <= 7\n\n## Answer\nYes. Because 7 is less than or equal to 7, the measurement passes.\n\n## Code\n```python\ndef threshold_review(n):\n  # Evaluate the corrected threshold condition\n  return n <= 7\n```\n\n```text\nFUNCTION threshold_review(n)\n  RETURN n <= 7\nEND\n```\n\n## Example\nInput: n = 7; condition n <= 7  \nOutput: Yes\n\nThe check is `7 <= 7`, which is true, so the measurement passes.\n\n## Takeaway\nThe corrected inclusive condition `n <= 7` makes `n = 7` pass.\n\n## Walkthrough\nReceive `n = 7`.\nCompare `n` with `7` using `<=`.\nDetermine that `7 <= 7` is true.\nReturn true.\n\n## Cost\nTime: O(1). Space: O(1)."
+      }
+    ],
+    "repeatUnchanged": true,
+    "selected": "c3fixed-older"
+  },
+  "destination": {
+    "input": {
+      "id": "c3fork-unrelated",
+      "sources": [
+        {
+          "id": "c3fork-unrelated",
+          "at": 1798722343560,
+          "text": "Window capture",
+          "kind": "ax",
+          "desktop": {
+            "requested": "ax",
+            "sequence": 1798722343560,
+            "ax": {
+              "scope": "visible",
+              "blocks": [
+                {
+                  "role": "AXStaticText",
+                  "text": "Service note for the new sensor: round every measurement to an integer first."
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "mode": "continue",
+      "parent": "c3fork-diagram"
+    },
+    "timeline": [
+      [
+        1798722733656,
+        "press"
+      ],
+      [
+        1798722733728,
+        "changed selection"
+      ],
+      [
+        1798722735623,
+        "receipt"
+      ],
+      [
+        1798722753100,
+        "settled"
+      ]
+    ],
+    "before": "c3fork-diagram",
+    "during": "c3warm-stable",
+    "after": "c3warm-stable",
+    "answer": {
+      "id": "c3fork-unrelated",
+      "previous": "c3fork-diagram",
+      "status": "complete",
+      "problem": "c3fork-root",
+      "question": "c3fork-root",
+      "text": "## Question\nFind the cheapest route from A to D.  \nThese lines run both ways. Give the stops and total fare in euros.  \nStation B is closed today. No route may pass through it.\n\nInput: `start = A`, `end = D`, `closed = {B}`\n\nConnections:\n- A ↔ B: €2\n- B ↔ D: €3\n- A ↔ C: €7\n- C ↔ D: €4\n\n## Answer\nThe cheapest valid route is **A → C → D**, with a total fare of **€11**.  \nA → B → D is invalid because B is closed.\n\n## Code\n```python\nimport heapq\n\ndef cheapest_route(graph, start, end, closed):\n  distances = {start: 0}\n  queue = [(0, start)]\n\n  while queue:\n    cost, stop = heapq.heappop(queue)\n\n    if cost != distances[stop]:\n      continue\n\n    if stop == end:\n      path = []\n      current = stop\n\n      while current is not None:\n        path.append(current)\n        current = predecessors.get(current)\n\n      return list(reversed(path)), cost\n\n    for neighbor, fare in graph.get(stop, []):\n      if neighbor in closed:\n        continue\n\n      next_cost = cost + fare\n\n      if next_cost < distances.get(neighbor, float(\"inf\")):\n        distances[neighbor] = next_cost\n        predecessors[neighbor] = stop\n        heapq.heappush(queue, (next_cost, neighbor))\n\n  return None, None\n```\n\n```text\nFUNCTION cheapest_route(graph, start, end, closed):\n  distances[start] = 0\n  queue = [(0, start)]\n\n  WHILE queue is not empty:\n    (cost, stop) = POP_MIN(queue)\n\n    IF cost differs from distances[stop]:\n      CONTINUE\n\n    IF stop = end:\n      RECONSTRUCT path FROM stop USING predecessors\n      RETURN (path, cost)\n\n    FOR EACH (neighbor, fare) IN graph[stop]:\n      IF neighbor IN closed:\n        CONTINUE\n\n      next_cost = cost + fare\n\n      IF next_cost < distances[neighbor]:\n        distances[neighbor] = next_cost\n        predecessors[neighbor] = stop\n        PUSH(queue, (next_cost, neighbor))\n\n  RETURN (NONE, NONE)\nEND\n```\n\n## Example\nInput: `start = A`, `end = D`, `closed = {B}`\n\nOutput: stops = `['A', 'C', 'D']`, total fare = `€11`\n\n| Route | Calculation | Result |\n|---|---:|---|\n| A → B → D | €2 + €3 = €5 | Invalid because B is closed |\n| A → C → D | €7 + €4 = €11 | Valid and cheapest |\n\nThere are no ties among valid routes.\n\n## Takeaway\nExclude closed stations before considering a connection.\n\n## Walkthrough\nInitialize A with cost €0.\nExpand A and skip its connection to closed station B.\nExpand C with cost €7.\nExpand D with cost €11.\nReconstruct the route A → C → D.\nReturn stops `['A', 'C', 'D']` and fare `11`.\n\n## Cost\nTime: `O((V + E) log V)`; space: `O(V + E)`, where `V` is the number of stations and `E` is the number of connections."
+    }
+  },
+  "publications": {
+    "c3-local-existing": {
+      "id": "run-0f1f3fff74fd3eb3",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3-local-pair": {
+      "id": "run-319092b4dd7c18e4",
+      "posted": true,
+      "harnessPassed": false
+    },
+    "c3-reconnect": {
+      "id": "run-744f76c1640b23b0",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3final-order": {
+      "id": "run-cc1ed5e43ae19141",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fixed-inspect": {
+      "id": "run-7c87147a5bdfe543",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fixed-order": {
+      "id": "run-e937c9000ceb02b0",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-branch": {
+      "id": "run-a5a5f3d15f1b6125",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-chat": {
+      "id": "run-db822835d05c5588",
+      "posted": true,
+      "harnessPassed": false
+    },
+    "c3fork-diagram": {
+      "id": "run-5bea60bd9e05e13e",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-journey": {
+      "id": "run-89ebcb271b59ebd0",
+      "posted": true,
+      "harnessPassed": false
+    },
+    "c3fork-open": {
+      "id": "run-80f273e47d377564",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-reconnect": {
+      "id": "run-deba1fe45fada128",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-reopen-chat": {
+      "id": "run-3083abaed00464c6",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-repeat": {
+      "id": "run-82d0f20095a194a5",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-reveal": {
+      "id": "run-016bf515ea9d4f11",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-root": {
+      "id": "run-289456ab10da844c",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-second": {
+      "id": "run-8323058330ee3e8b",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-switch-resume": {
+      "id": "run-c92fbb2c6f48a381",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3fork-switch": {
+      "id": "run-16d6969d6e96ec77",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3local-repeat": {
+      "id": "run-c40f915c5a9bfeeb",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3local-root": {
+      "id": "run-428818ab796ba3f7",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3path-children": {
+      "id": "run-7449f704923adb89",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3path-open": {
+      "id": "run-7e84a13ab169036f",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3path-verified": {
+      "id": "run-9c4ae7673edc9a87",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3paths": {
+      "id": "run-d84a3877427f0866",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3proof-branch": {
+      "id": "run-8a77067ed958653d",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3proof-diagram": {
+      "id": "run-ed083ddbfc206bfb",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3proof-repeat": {
+      "id": "run-1209be19742981a8",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3proof-root": {
+      "id": "run-e118a2dbe54c254a",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3proof-second": {
+      "id": "run-41d0b138b336e4df",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-branch": {
+      "id": "run-b501158e116be5fb",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-conflict": {
+      "id": "run-09eafc79b8f02626",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-diagram": {
+      "id": "run-184df743e176f087",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-inspect": {
+      "id": "run-c1dcea35ffca755b",
+      "posted": true,
+      "harnessPassed": false
+    },
+    "c3warm-repeat": {
+      "id": "run-d6ea087f3448b12f",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-root": {
+      "id": "run-54c848979b979452",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-second": {
+      "id": "run-16b55cfae7765d30",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-stable": {
+      "id": "run-1c81dea46ab34be3",
+      "posted": true,
+      "harnessPassed": true
+    },
+    "c3warm-unrelated": {
+      "id": "run-58248d2be4771c8c",
+      "posted": true,
+      "harnessPassed": true
+    }
+  },
+  "before": {
+    "cold": {
+      "runId": "run-428818ab796ba3f7",
+      "file": "local-cold.mp4",
+      "sha256": "003daefb850aa4a3cc7b860380ede8c9b4495fc4913fcf97c08a730a3911a8c5",
+      "startMs": 1798721565480,
+      "durationS": 31.2,
+      "harnessPassed": true
+    },
+    "misrouted": {
+      "runId": "run-cc1ed5e43ae19141",
+      "file": "local-misrouted.mp4",
+      "sha256": "2196ef85e3bb3cdefc211c7397b6ad8bce266270c198b283cc8cb42654b8888e",
+      "startMs": 1798721958984,
+      "durationS": 12.7,
+      "harnessPassed": true
+    },
+    "misclassified": {
+      "runId": "run-8a77067ed958653d",
+      "file": "local-misclassified.mp4",
+      "sha256": "32fc0bef59530137aa023a68d391ef7a3a88dc24661d77e4c7709668d274ae64",
+      "startMs": 1798722224240,
+      "durationS": 16.3,
+      "harnessPassed": true
+    }
+  },
+  "runs": {
+    "root": {
+      "input": {
+        "id": "c3fork-root",
+        "sources": [
+          {
+            "id": "c3fork-root",
+            "at": 1798722343549,
+            "text": "Window capture",
+            "kind": "ax",
+            "desktop": {
+              "requested": "ax",
+              "sequence": 1798722343549,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXHeading",
+                    "text": "Find the cheapest route from A to D."
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "These lines run both ways. Give the stops and total fare in euros."
+                  },
+                  {
+                    "role": "AXHeading",
+                    "text": "Service changes"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "Station B is closed today. No route may pass through it."
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "mode": "new"
+      },
+      "receipt": {
+        "thread": "cc86052c-5ee8-4c13-a98e-431c520a9317",
+        "turn": "c3fork-root-1",
+        "id": "c3fork-root",
+        "problem": "c3fork-root"
+      },
+      "receiptMs": 9,
+      "totalMs": 17173,
+      "frames": 142,
+      "unchanged": false,
+      "selected": "c3fork-root",
+      "question": "c3fork-root",
+      "parent": null,
+      "previous": null,
+      "sources": [
+        "c3fork-root"
+      ],
+      "text": "## Question\nFind the cheapest route from A to D.  \nThese lines run both ways. Give the stops and total fare in euros.  \nStation B is closed today. No route may pass through it.\n\n## Answer\nThe evidence does not include the line diagram, fares, or other stations, so the route and total fare cannot be determined without inventing missing facts.  \nThe baseline below assumes a weighted undirected graph, excludes B, and returns `(stops, total_fare_in_euros)`.\n\n## Code\n```python\nimport heapq\n\ndef cheapest_route(graph, start, end, closed):\n  distances = {start: 0}\n  paths = {start: [start]}\n  queue = [(0, [start])]\n\n  while queue:\n    cost, path = heapq.heappop(queue)\n    stop = path[-1]\n\n    if stop == end:\n      return path, cost\n    if cost != distances.get(stop):\n      continue\n\n    for neighbor, fare in graph.get(stop, []):\n      if neighbor in closed:\n        continue\n\n      next_cost = cost + fare\n      next_path = path + [neighbor]\n\n      if (next_cost < distances.get(neighbor, float(\"inf\"))\n          or (next_cost == distances.get(neighbor, float(\"inf\"))\n              and next_path < paths.get(neighbor, []))):\n        distances[neighbor] = next_cost\n        paths[neighbor] = next_path\n        heapq.heappush(queue, (next_cost, next_path))\n\n  return None, None\n```\n\n```text\nFUNCTION cheapest_route(graph, start, end, closed):\n  distance[start] = 0\n  path[start] = [start]\n  queue = [(0, [start])]\n\n  WHILE queue is not empty:\n    (cost, path) = POP_MIN(queue)\n    stop = LAST(path)\n\n    IF cost differs from distance[stop]:\n      CONTINUE\n\n    IF stop = end:\n      RETURN (path, cost)\n\n    FOR EACH (neighbor, fare) IN graph[stop]:\n      IF neighbor IN closed:\n        CONTINUE\n\n      next_cost = cost + fare\n      next_path = path + [neighbor]\n\n      IF next_cost < distance[neighbor]:\n        distance[neighbor] = next_cost\n        path[neighbor] = next_path\n        PUSH(queue, (next_cost, next_path))\n      ELSE IF next_cost = distance[neighbor]\n              AND next_path precedes path[neighbor]:\n        distance[neighbor] = next_cost\n        path[neighbor] = next_path\n        PUSH(queue, (next_cost, next_path))\n\n  RETURN (NONE, NONE)\nEND\n```\n\n## Example\nInput: `start = A`, `end = D`, `closed = {B}`  \nOutput: Indeterminate because the diagram, stops, and fares were not captured.\n\n## Takeaway\nUse Dijkstra’s algorithm on the undirected fare graph while rejecting every route that passes through B.\n\n## Walkthrough\nInitialize A with distance 0.  \nRemove B from every possible transition.  \nExplore adjacent stops with their fares.  \nKeep the cheapest path to each reachable stop.  \nReturn the stop sequence and fare when D is reached.\n\n## Cost\nTime: `O((V + E) log V)`; space: `O(V + E)`, where `V` is the number of stops and `E` is the number of undirected connections.",
+      "levels": [
+        "complete"
+      ]
+    },
+    "repeat": {
+      "input": {
+        "id": "c3fork-repeat",
+        "sources": [
+          {
+            "id": "c3fork-repeat",
+            "at": 1798722343550,
+            "text": "Window capture",
+            "kind": "image",
+            "desktop": {
+              "requested": "screenshot",
+              "sequence": 1798722343550
+            },
+            "file": "notice.png",
+            "sha256": "76b9f2bd85239c6d189b119f2c2d6831610223e8e604b80937aa9bf1a42ad53a"
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fork-root"
+      },
+      "receipt": {
+        "thread": "cc86052c-5ee8-4c13-a98e-431c520a9317",
+        "turn": "c3fork-root-1",
+        "id": "c3fork-root",
+        "problem": "c3fork-root"
+      },
+      "receiptMs": 3765,
+      "totalMs": 3771,
+      "frames": 0,
+      "unchanged": true,
+      "selected": "c3fork-root",
+      "question": "c3fork-root",
+      "parent": null,
+      "previous": null,
+      "sources": [
+        "c3fork-root"
+      ],
+      "text": "## Question\nFind the cheapest route from A to D.  \nThese lines run both ways. Give the stops and total fare in euros.  \nStation B is closed today. No route may pass through it.\n\n## Answer\nThe evidence does not include the line diagram, fares, or other stations, so the route and total fare cannot be determined without inventing missing facts.  \nThe baseline below assumes a weighted undirected graph, excludes B, and returns `(stops, total_fare_in_euros)`.\n\n## Code\n```python\nimport heapq\n\ndef cheapest_route(graph, start, end, closed):\n  distances = {start: 0}\n  paths = {start: [start]}\n  queue = [(0, [start])]\n\n  while queue:\n    cost, path = heapq.heappop(queue)\n    stop = path[-1]\n\n    if stop == end:\n      return path, cost\n    if cost != distances.get(stop):\n      continue\n\n    for neighbor, fare in graph.get(stop, []):\n      if neighbor in closed:\n        continue\n\n      next_cost = cost + fare\n      next_path = path + [neighbor]\n\n      if (next_cost < distances.get(neighbor, float(\"inf\"))\n          or (next_cost == distances.get(neighbor, float(\"inf\"))\n              and next_path < paths.get(neighbor, []))):\n        distances[neighbor] = next_cost\n        paths[neighbor] = next_path\n        heapq.heappush(queue, (next_cost, next_path))\n\n  return None, None\n```\n\n```text\nFUNCTION cheapest_route(graph, start, end, closed):\n  distance[start] = 0\n  path[start] = [start]\n  queue = [(0, [start])]\n\n  WHILE queue is not empty:\n    (cost, path) = POP_MIN(queue)\n    stop = LAST(path)\n\n    IF cost differs from distance[stop]:\n      CONTINUE\n\n    IF stop = end:\n      RETURN (path, cost)\n\n    FOR EACH (neighbor, fare) IN graph[stop]:\n      IF neighbor IN closed:\n        CONTINUE\n\n      next_cost = cost + fare\n      next_path = path + [neighbor]\n\n      IF next_cost < distance[neighbor]:\n        distance[neighbor] = next_cost\n        path[neighbor] = next_path\n        PUSH(queue, (next_cost, next_path))\n      ELSE IF next_cost = distance[neighbor]\n              AND next_path precedes path[neighbor]:\n        distance[neighbor] = next_cost\n        path[neighbor] = next_path\n        PUSH(queue, (next_cost, next_path))\n\n  RETURN (NONE, NONE)\nEND\n```\n\n## Example\nInput: `start = A`, `end = D`, `closed = {B}`  \nOutput: Indeterminate because the diagram, stops, and fares were not captured.\n\n## Takeaway\nUse Dijkstra’s algorithm on the undirected fare graph while rejecting every route that passes through B.\n\n## Walkthrough\nInitialize A with distance 0.  \nRemove B from every possible transition.  \nExplore adjacent stops with their fares.  \nKeep the cheapest path to each reachable stop.  \nReturn the stop sequence and fare when D is reached.\n\n## Cost\nTime: `O((V + E) log V)`; space: `O(V + E)`, where `V` is the number of stops and `E` is the number of undirected connections.",
+      "levels": [
+        "complete"
+      ]
+    },
+    "diagram": {
+      "input": {
+        "id": "c3fork-diagram",
+        "sources": [
+          {
+            "id": "c3fork-diagram",
+            "at": 1798722343551,
+            "text": "Window capture",
+            "kind": "image",
+            "desktop": {
+              "requested": "hybrid",
+              "sequence": 1798722343551,
+              "ax": {
+                "scope": "document",
+                "blocks": [
+                  {
+                    "role": "AXHeading",
+                    "text": "Find the cheapest route from A to D."
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "These lines run both ways. Give the stops and total fare in euros."
+                  },
+                  {
+                    "role": "AXImage",
+                    "text": "Route map"
+                  },
+                  {
+                    "role": "AXHeading",
+                    "text": "Service changes"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "Station B is closed today. No route may pass through it."
+                  }
+                ]
+              }
+            },
+            "file": "../contract/route.png",
+            "sha256": "3b523e0fa443f9df56840c087399cfa92092c36939e3147d06a2e38312617bd0"
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fork-root"
+      },
+      "receipt": {
+        "thread": "cc86052c-5ee8-4c13-a98e-431c520a9317",
+        "turn": "c3fork-diagram-1",
+        "id": "c3fork-diagram",
+        "problem": "c3fork-root"
+      },
+      "receiptMs": 2313,
+      "totalMs": 16996,
+      "frames": 20,
+      "unchanged": false,
+      "selected": "c3fork-diagram",
+      "question": "c3fork-root",
+      "parent": "c3fork-root",
+      "previous": "c3fork-root",
+      "sources": [
+        "c3fork-root",
+        "c3fork-diagram"
+      ],
+      "text": "## Question\nFind the cheapest route from A to D.  \nThese lines run both ways. Give the stops and total fare in euros.  \nStation B is closed today. No route may pass through it.  \nInput: `start = A`, `end = D`, `closed = {B}`\n\n## Answer\nThe cheapest valid route is **A → C → D**, with a total fare of **€11**.  \nThe route A → B → D is invalid because B is closed.\n\n## Code\n```python\nimport heapq\n\ndef cheapest_route(graph, start, end, closed):\n  distances = {start: 0}\n  paths = {start: [start]}\n  queue = [(0, [start])]\n\n  while queue:\n    cost, path = heapq.heappop(queue)\n    stop = path[-1]\n\n    if cost != distances.get(stop):\n      continue\n\n    if stop == end:\n      return path, cost\n\n    for neighbor, fare in graph.get(stop, []):\n      if neighbor in closed:\n        continue\n\n      next_cost = cost + fare\n      next_path = path + [neighbor]\n\n      if (next_cost < distances.get(neighbor, float(\"inf\"))\n          or (next_cost == distances.get(neighbor, float(\"inf\"))\n              and next_path < paths.get(neighbor, []))):\n        distances[neighbor] = next_cost\n        paths[neighbor] = next_path\n        heapq.heappush(queue, (next_cost, next_path))\n\n  return None, None\n```\n\n```text\nFUNCTION cheapest_route(graph, start, end, closed):\n  distances[start] = 0\n  paths[start] = [start]\n  queue = [(0, [start])]\n\n  WHILE queue is not empty:\n    (cost, path) = POP_MIN(queue)\n    stop = LAST(path)\n\n    IF cost differs from distances[stop]:\n      CONTINUE\n\n    IF stop = end:\n      RETURN (path, cost)\n\n    FOR EACH (neighbor, fare) IN graph[stop]:\n      IF neighbor IN closed:\n        CONTINUE\n\n      next_cost = cost + fare\n      next_path = path + [neighbor]\n\n      IF next_cost < distances[neighbor]\n          OR (next_cost = distances[neighbor]\n              AND next_path precedes paths[neighbor]):\n        distances[neighbor] = next_cost\n        paths[neighbor] = next_path\n        PUSH(queue, (next_cost, next_path))\n\n  RETURN (NONE, NONE)\nEND\n```\n\n## Example\nInput: `start = A`, `end = D`, `closed = {B}`\n\nGraph:\n- A ↔ B: €2\n- B ↔ D: €3\n- A ↔ C: €7\n- C ↔ D: €4\n\nOutput: `(['A', 'C', 'D'], 11)`\n\nA → B → D costs €5, but is invalid because B is closed.  \nA → C → D costs €7 + €4 = €11 and is the only valid route.  \nThere are no ties among valid routes.\n\n## Takeaway\nExclude closed stations before comparing route fares.\n\n## Walkthrough\nStart at A with cost €0.  \nReject B when exploring A → B.  \nMove from A to C for €7.  \nMove from C to D for €4.  \nTotal fare is €7 + €4 = €11.  \nReturn stops `['A', 'C', 'D']` and fare `11`.\n\n## Cost\nTime: `O((V + E) log V)`; space: `O(V + E)`, where `V` is the number of stops and `E` is the number of connections.",
+      "levels": [
+        "complete",
+        "unavailable",
+        "complete"
+      ]
+    },
+    "second": {
+      "input": {
+        "id": "c3fork-second",
+        "sources": [
+          {
+            "id": "c3fork-second",
+            "at": 1798722343552,
+            "text": "What total fare would I pay if station B reopened?",
+            "kind": "chat"
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fork-diagram"
+      },
+      "receipt": {
+        "thread": "cc86052c-5ee8-4c13-a98e-431c520a9317",
+        "turn": "c3fork-second-1",
+        "id": "c3fork-second",
+        "problem": "c3fork-root"
+      },
+      "receiptMs": 11,
+      "totalMs": 5513,
+      "frames": 12,
+      "unchanged": false,
+      "selected": "c3fork-diagram",
+      "question": "c3fork-second",
+      "parent": "c3fork-diagram",
+      "previous": null,
+      "sources": [
+        "c3fork-root",
+        "c3fork-diagram",
+        "c3fork-second"
+      ],
+      "text": "## Question\nWhat total fare would I pay if station B reopened?\n## Answer\n€5 via **A → B → D**.\n\n## Example\nWith B reopened:\n\n- A → B → D: €2 + €3 = **€5**\n- A → C → D: €7 + €4 = €11\n\nThe reopened route through B is cheaper; there are no ties.\n\n## Takeaway\nReopening B makes the route A → B → D cheapest.\n\n## Walkthrough\nStart at A with fare €0.  \nTravel A → B for €2.  \nTravel B → D for €3.  \nTotal fare is €2 + €3 = €5.\n\n## Cost\nTime: `O(V + E)`; space: `O(V)`, where `V` is the number of stops and `E` is the number of connections.",
+      "levels": [
+        "complete",
+        "failed",
+        "unavailable"
+      ]
+    },
+    "branch": {
+      "input": {
+        "id": "c3fork-branch",
+        "sources": [
+          {
+            "id": "c3fork-branch",
+            "at": 1798722343553,
+            "text": "If the fare from A to C doubles and B stays closed, what does my ticket cost?",
+            "kind": "chat"
+          }
+        ],
+        "mode": "continue",
+        "parent": "c3fork-diagram"
+      },
+      "receipt": {
+        "thread": "40aeefbb-9917-4160-9908-35ee6dfb7b0e",
+        "turn": "c3fork-branch-1",
+        "id": "c3fork-branch",
+        "problem": "c3fork-root"
+      },
+      "receiptMs": 12,
+      "totalMs": 4446,
+      "frames": 11,
+      "unchanged": false,
+      "selected": "c3fork-diagram",
+      "question": "c3fork-branch",
+      "parent": "c3fork-diagram",
+      "previous": null,
+      "sources": [
+        "c3fork-root",
+        "c3fork-diagram",
+        "c3fork-branch"
+      ],
+      "text": "## Question\nIf the fare from A to C doubles and B stays closed, what does my ticket cost?\n## Answer\nYour ticket costs **€18** via **A → C → D**.\n\n## Example\nA → C fare doubles from €7 to €14.  \nC → D costs €4.  \nTotal: €14 + €4 = **€18**.  \nA → B → D remains invalid because B is closed.\n\n## Takeaway\nWith B closed, doubling the A–C fare makes A → C → D cost €18.\n\n## Walkthrough\nA → C costs €14 after doubling.  \nC → D costs €4.  \nTotal fare is €18.\n\n## Cost\nTime: O(1); space: O(1).",
+      "levels": [
+        "complete",
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    "stable": {
+      "input": {
+        "id": "c3warm-stable",
+        "sources": [
+          {
+            "id": "c3warm-stable",
+            "at": 1798721640664,
+            "text": "Window capture",
+            "kind": "image",
+            "desktop": {
+              "requested": "hybrid",
+              "sequence": 1798721640664,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXStaticText",
+                    "text": "Threshold review"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "For a measurement n, does n = 7 pass the condition below?"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "n <= 7"
+                  }
+                ]
+              }
+            },
+            "file": "threshold.png",
+            "sha256": "e354634a57f79627b22749d09bd9d4f55daaa5ca21a4d37ed9f04e970b7ff7b2"
+          }
+        ],
+        "mode": "new"
+      },
+      "receipt": {
+        "thread": "682d6e63-2473-4ab6-a1bb-3a053e5aca4b",
+        "turn": "c3warm-stable-1",
+        "id": "c3warm-stable",
+        "problem": "c3warm-stable"
+      },
+      "receiptMs": 9,
+      "totalMs": 6951,
+      "frames": 46,
+      "unchanged": false,
+      "selected": "c3warm-stable",
+      "question": "c3warm-stable",
+      "parent": null,
+      "previous": null,
+      "sources": [
+        "c3warm-stable"
+      ],
+      "text": "## Question\nFor a measurement n, does n = 7 pass the condition below?\n\nn <= 7\n\n## Answer\nYes. Since `n` is `7`, the condition `n <= 7` evaluates to `True`.\n\n## Code\n```python\ndef passes_threshold(n):\n  return n <= 7\n```\n\n```text\nFUNCTION passes_threshold(n)\n  RETURN n <= 7\nEND\n```\n\n## Example\nInput: `n = 7`  \nOutput: `True`\n\n`7 <= 7` is true because the values are equal.\n\n## Takeaway\nThe measurement passes when it is less than or equal to `7`.\n\n## Walkthrough\nSet `n` to `7`.\nCompare `n` with `7`.\nThe values are equal, so the less-than-or-equal comparison succeeds.\nReturn `True`.\n\n## Cost\nTime: O(1). Space: O(1).",
+      "levels": [
+        "complete",
+        "complete",
+        "complete"
+      ]
+    },
+    "conflict": {
+      "input": {
+        "id": "c3warm-conflict",
+        "sources": [
+          {
+            "id": "c3warm-conflict",
+            "at": 1798721640662,
+            "text": "Window capture",
+            "kind": "image",
+            "desktop": {
+              "requested": "hybrid",
+              "sequence": 1798721640662,
+              "ax": {
+                "scope": "visible",
+                "blocks": [
+                  {
+                    "role": "AXStaticText",
+                    "text": "Threshold review"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "For a measurement n, does n = 7 pass the condition below?"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "text": "n < 7"
+                  }
+                ]
+              }
+            },
+            "file": "threshold.png",
+            "sha256": "e354634a57f79627b22749d09bd9d4f55daaa5ca21a4d37ed9f04e970b7ff7b2"
+          }
+        ],
+        "mode": "new"
+      },
+      "receipt": {
+        "thread": "d7f0f784-77fe-4140-b582-1fa55a8d8bc9",
+        "turn": "c3warm-conflict-1",
+        "id": "c3warm-conflict",
+        "problem": "c3warm-conflict"
+      },
+      "receiptMs": 8,
+      "totalMs": 18763,
+      "frames": 13,
+      "unchanged": false,
+      "selected": "c3warm-conflict",
+      "question": "c3warm-conflict",
+      "parent": null,
+      "previous": null,
+      "sources": [
+        "c3warm-conflict"
+      ],
+      "text": "## Question\nThreshold review\n\nFor a measurement n, does n = 7 pass the condition below?\n\nn <= 7\n\nAssumption: the function returns a Boolean indicating whether the measurement passes. The visible image supersedes the conflicting accessibility text, so `<=` is used.\n\n## Answer\nYes. Since 7 is equal to 7, it satisfies `n <= 7`.\n\n## Code\n```python\ndef threshold_review(n):\n  # Check whether the measurement meets the inclusive threshold\n  return n <= 7\n```\n\n```text\nFUNCTION threshold_review(n)\n  RETURN n <= 7\nEND\n```\n\n## Example\nInput: `n = 7`  \nOutput: `True`\n\n`7 <= 7` is true because the threshold includes 7.\n\n## Takeaway\nAn inclusive threshold `<=` accepts the boundary value 7.\n\n## Walkthrough\nReceive `n = 7`.\nCompare `7` with `7` using `<=`.\nThe comparison is true.\nReturn `True`.\n\n## Cost\nTime: O(1). Space: O(1).",
+      "levels": [
+        "complete",
+        "complete",
+        "unavailable"
+      ]
+    }
+  },
+  "recordings": {
+    "root": {
+      "runId": "run-289456ab10da844c",
+      "file": "local-root.mp4",
+      "sha256": "5ca358d4518a503ce308af402e6109c2c9de2707b0484d5364f32bb7cd5705b1",
+      "startMs": 1798722344145,
+      "durationS": 18.6,
+      "harnessPassed": true
+    },
+    "repeat": {
+      "runId": "run-82d0f20095a194a5",
+      "file": "local-repeat.mp4",
+      "sha256": "359cc63f9b2ec8c08bd9ea8c9ce35a1d1d62f8976da2e532d04aeb79963795f5",
+      "startMs": 1798722363184,
+      "durationS": 5.1,
+      "harnessPassed": true
+    },
+    "diagram": {
+      "runId": "run-5bea60bd9e05e13e",
+      "file": "local-diagram.mp4",
+      "sha256": "57b3a5f820bc9befdd18f8d7773d3a25812f38a7e5d9cab76de84563186815bd",
+      "startMs": 1798722368678,
+      "durationS": 18.3,
+      "harnessPassed": true
+    },
+    "second": {
+      "runId": "run-8323058330ee3e8b",
+      "file": "local-second.mp4",
+      "sha256": "00ea452dc4cb9f7caf586fbd7a89d7ba8c12261c1af213ba208673a7bcbc3bdd",
+      "startMs": 1798722387440,
+      "durationS": 6.8,
+      "harnessPassed": true
+    },
+    "branch": {
+      "runId": "run-a5a5f3d15f1b6125",
+      "file": "local-branch.mp4",
+      "sha256": "33bae0dd9d89aa63c7bc54ffa41b7731335102f4bbdf9830b0abe576579a3664",
+      "startMs": 1798722394639,
+      "durationS": 5.7,
+      "harnessPassed": true
+    },
+    "stable": {
+      "runId": "run-1c81dea46ab34be3",
+      "file": "local-stable.mp4",
+      "sha256": "8ab0a5f0df7847db0f2848e83b7d205854994c198374d61680d1a61acf01d3a7",
+      "startMs": 1798721720211,
+      "durationS": 8.2,
+      "harnessPassed": true
+    },
+    "conflict": {
+      "runId": "run-09eafc79b8f02626",
+      "file": "local-conflict.mp4",
+      "sha256": "167e58cacf2f25868ce155c873065f4455099abd62dccdc14cf629530fe57dcc",
+      "startMs": 1798721728844,
+      "durationS": 19.9,
+      "harnessPassed": true
+    },
+    "order": {
+      "runId": "run-e937c9000ceb02b0",
+      "file": "local-order.mp4",
+      "sha256": "ccecf4eb9eb4940e102c4223c5a620e44880e8c48d56ee541557e5adc653807c",
+      "startMs": 1798722043857,
+      "durationS": 10.9,
+      "harnessPassed": true
+    },
+    "ordered-sources": {
+      "runId": "run-7c87147a5bdfe543",
+      "file": "local-ordered-sources.mp4",
+      "sha256": "85e851a9a0fe992d689461257448ca1f9ed4da6f690a229dc5ffcbfcc4223e13",
+      "startMs": 1798722073455,
+      "durationS": 1.6,
+      "harnessPassed": true
+    },
+    "fork": {
+      "runId": "run-80f273e47d377564",
+      "file": "local-fork.mp4",
+      "sha256": "d1c70efa57522063b30cf5205b6d5f47f26c82ca3e2da3e8b8127cf9f3a4aedf",
+      "startMs": 1798722472059,
+      "durationS": 3.3,
+      "harnessPassed": true
+    },
+    "chat": {
+      "runId": "run-3083abaed00464c6",
+      "file": "local-chat.mp4",
+      "sha256": "53baf997294504a8f3400a4bfee155b6b3daadfea5177bd11560741a77dd8078",
+      "startMs": 1798722548587,
+      "durationS": 6.6,
+      "harnessPassed": true
+    },
+    "destination": {
+      "runId": "run-16d6969d6e96ec77",
+      "file": "local-destination.mp4",
+      "sha256": "ccf8475cddaf10ca33a29f2f0214ad45d76c6931915db97306b8ea6e9879960c",
+      "startMs": 1798722732952,
+      "durationS": 21.0,
+      "harnessPassed": true
+    }
+  }
+}
