@@ -367,11 +367,14 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
   const sources = previous?.sources ?? session.answer?.sources ?? [];
+  const captures = sources.filter((s) => s.kind === 'image' || s.kind === 'ax').length;
   const labels = { ax: 'Accessibility text', image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
   return (
     <ScrollView testID="ReaderSourceList" style={styles.pane} contentContainerStyle={styles.sources}>
       <View style={styles.sourceHeader}>
-        <PlacedText accessibilityRole="header" style={styles.sourceHeading}>Sources</PlacedText>
+        <PlacedText accessibilityRole="header" style={styles.sourceHeading}>
+          Sources{captures > 0 ? ` · ${captures} ${captures === 1 ? 'capture' : 'captures'}` : ''}
+        </PlacedText>
         <Pressable testID="ReaderContinue" accessibilityRole="button" onPress={add} style={styles.add}>
           <PlacedText style={styles.sourceLabel}>Add context</PlacedText>
         </Pressable>

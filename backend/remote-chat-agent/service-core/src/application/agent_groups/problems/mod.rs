@@ -2,6 +2,7 @@ mod alternatives;
 mod approaches;
 mod measurement;
 mod mobile;
+mod reconciliation;
 mod scheduling;
 pub use mobile::MobileChat;
 mod generation;
@@ -42,6 +43,8 @@ struct Library {
     answers: Vec<Answer>,
     selected: Option<String>,
     deleted: Vec<String>,
+    #[serde(default)]
+    repeats: Vec<reconciliation::Repeat>,
     seq: u64,
 }
 
@@ -233,7 +236,15 @@ impl Problems {
         match action {
             "problem.source" => {
                 let source = p["source"].as_str().ok_or("missing source")?;
-                if !target.sources.iter().any(|s| s.id == source) {
+                if let Some(repeat) = library
+                    .repeats
+                    .iter()
+                    .find(|r| r.answer == id && r.source.id == source)
+                {
+                    if repeat.source.kind == "ax" {
+                        return Ok(json!(repeat.source));
+                    }
+                } else if !target.sources.iter().any(|s| s.id == source) {
                     return Err("unknown source".into());
                 }
                 return self
@@ -322,6 +333,21 @@ impl Problems {
                         .filter(|a| a.problem == target.problem)
                         .map(|a| a.id.clone())
                         .collect();
+                    for repeat in &library.repeats {
+                        if removed.contains(&repeat.answer) {
+                            self.store
+                                .set(&target.problem, &repeat.source.id, Value::Null)?;
+                        }
+                    }
+                    let mut deleted = Vec::new();
+                    library.repeats.retain(|repeat| {
+                        if !removed.contains(&repeat.answer) {
+                            return true;
+                        }
+                        deleted.push(repeat.source.id.clone());
+                        false
+                    });
+                    library.deleted.extend(deleted);
                     library.deleted.extend(removed);
                     library.answers.retain(|a| a.problem != target.problem);
                 } else {

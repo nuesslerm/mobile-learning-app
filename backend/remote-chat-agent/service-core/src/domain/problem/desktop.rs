@@ -73,6 +73,32 @@ impl Document {
                 <= 128 * 1024
     }
 
+    pub fn single_edit(&self, next: &Self) -> bool {
+        if self.scope != next.scope || self.blocks.len() != next.blocks.len() {
+            return false;
+        }
+        let mut changes = self.blocks.iter().zip(&next.blocks).filter(|(a, b)| a != b);
+        let Some((before, after)) = changes.next() else {
+            return false;
+        };
+        if changes.next().is_some() || before.role != after.role {
+            return false;
+        }
+        let mut a = before.text.chars();
+        let mut b = after.text.chars();
+        loop {
+            let (left, right) = (a.next(), b.next());
+            if left != right {
+                return a.as_str() == b.as_str()
+                    || right.is_some_and(|c| a.as_str().strip_prefix(c) == Some(b.as_str()))
+                    || left.is_some_and(|c| b.as_str().strip_prefix(c) == Some(a.as_str()));
+            }
+            if left.is_none() {
+                return false;
+            }
+        }
+    }
+
     pub fn append_to(&self, prompt: &mut String) {
         let scope = match self.scope {
             Scope::Visible => "visible content only",

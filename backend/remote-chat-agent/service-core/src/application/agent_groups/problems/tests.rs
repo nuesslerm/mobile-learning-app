@@ -13,6 +13,7 @@ use crate::testing::TEST_CLOCK;
 
 #[derive(Default)]
 struct Script {
+    route: Option<&'static str>,
     calls: Mutex<Vec<(String, Instant)>>,
     tasks: Mutex<Vec<Task>>,
 }
@@ -34,7 +35,9 @@ impl Generation for Script {
             let request = task.sources[0].image.is_some() || task.prompt.ends_with('?');
             output
                 .send(
-                    if request {
+                    if let Some(response) = self.route {
+                        response
+                    } else if request {
                         "## Answer\nREQUEST"
                     } else {
                         "## Answer\nEVIDENCE"
@@ -1109,4 +1112,139 @@ fn given_desktop_inputs_when_inconsistent_or_empty_then_the_press_is_rejected() 
     let mut split = desktop("five", "hybrid", true, true);
     split["sources"][0]["id"] = serde_json::json!("unrelated");
     assert!(bad(split));
+}
+
+fn reading(id: &str, sequence: u64, text: &str) -> Capture {
+    let mut wire = desktop(id, "ax", false, true);
+    let press = &mut wire["sources"][0]["desktop"];
+    press["sequence"] = sequence.into();
+    press["ax"]["blocks"][1]["text"] = text.into();
+    if id != "root" {
+        wire["mode"] = "continue".into();
+        wire["parent"] = "root".into();
+    }
+    serde_json::from_value(wire).unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_repeated_document_when_the_press_id_changes_then_the_saved_receipt_needs_no_model()
+{
+    let provider = Arc::new(Script::default());
+    let (owner, _) = chat_engine(&provider);
+    let root = owner.submit(reading("root", 1, "n < 7")).await.unwrap();
+    settle(&owner).await;
+    let calls = provider.calls.lock().unwrap().len();
+    let before = owner.snapshot();
+    let repeat = reading("copy", 2, "n < 7");
+    assert_eq!(owner.submit(repeat.clone()).await.unwrap(), root);
+    assert_eq!(provider.calls.lock().unwrap().len(), calls);
+    assert_eq!(owner.snapshot(), before);
+    owner.submit(reading("edit", 3, "n <= 7")).await.unwrap();
+    settle(&owner).await;
+    let updated = owner.snapshot();
+    assert_eq!(updated["selected"], "edit");
+    assert_eq!(owner.submit(repeat).await.unwrap(), root);
+    assert_eq!(owner.snapshot(), updated);
+    let undo = owner.submit(reading("undo", 4, "n < 7")).await.unwrap();
+    assert_eq!(undo["id"], "undo");
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_the_same_facts_in_an_image_when_the_router_reports_a_repeat_then_only_the_first_answer_remains(
+) {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nREPEAT"),
+        ..Default::default()
+    });
+    let (owner, _) = chat_engine(&provider);
+    let root = owner
+        .submit(reading("root", 1, "B is closed"))
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let before = owner.snapshot();
+    let mut wire = desktop("same", "screenshot", true, false);
+    wire["parent"] = "root".into();
+    wire["mode"] = "continue".into();
+    let repeated: Capture = serde_json::from_value(wire).unwrap();
+    assert_eq!(owner.submit(repeated.clone()).await.unwrap(), root);
+    let calls = provider.calls.lock().unwrap().len();
+    assert_eq!(owner.submit(repeated).await.unwrap(), root);
+    assert_eq!(owner.snapshot(), before);
+    assert_eq!(provider.calls.lock().unwrap().len(), calls);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_reversed_delivery_when_the_operator_changes_then_chat_and_reader_keep_press_order() {
+    let (owner, engine) = chat_engine(&Arc::new(Script {
+        route: Some("## Answer\nREQUEST"),
+        ..Default::default()
+    }));
+    let root = owner
+        .submit(reading("root", 1, "Check the limit"))
+        .await
+        .unwrap();
+    let mut newer = reading("newer", 8, "n <= 7");
+    newer.mode = Mode::Revise;
+    owner.submit(newer).await.unwrap();
+    owner.submit(reading("older", 6, "n < 7")).await.unwrap();
+    settle(&owner).await;
+    let state = owner.snapshot();
+    let tip = state["answers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == state["selected"])
+        .unwrap();
+    assert_eq!(tip["question"], "root");
+    let ids: Vec<_> = tip["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["root", "older", "newer"]);
+    let messages = super::MobileChat::new(owner, engine)
+        .thread(root["thread"].as_str().unwrap())
+        .unwrap()
+        .unwrap()
+        .messages;
+    let question = &messages[0].text;
+    assert!(question.find("n < 7").unwrap() < question.find("n <= 7").unwrap());
+    assert_eq!(messages[1].text, tip["text"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_one_character_correction_when_the_router_would_ignore_it_then_the_edit_still_revises(
+) {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nREPEAT"),
+        ..Default::default()
+    });
+    let (owner, _) = chat_engine(&provider);
+    owner.submit(reading("root", 1, "n < 7")).await.unwrap();
+    let edit = owner.submit(reading("edit", 2, "n <= 7")).await.unwrap();
+    settle(&owner).await;
+    assert_eq!(edit["id"], "edit");
+    let state = owner.snapshot();
+    assert_eq!(state["answers"][1]["previous"], "root");
+    assert_eq!(
+        state["answers"][1]["sources"][1]["desktop"]["ax"]["blocks"][1]["text"],
+        "n <= 7"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_deleted_problem_when_a_repeated_press_is_replayed_then_neither_original_can_be_read(
+) {
+    let (owner, _) = chat_engine(&Arc::new(Script::default()));
+    owner.submit(reading("root", 1, "limit")).await.unwrap();
+    settle(&owner).await;
+    let copy = reading("copy", 2, "limit");
+    owner.submit(copy.clone()).await.unwrap();
+    let query = serde_json::json!({"id":"root", "source":"copy"});
+    assert_eq!(owner.act("problem.source", &query).unwrap()["id"], "copy");
+    owner.act("problem.delete", &query).unwrap();
+    assert!(owner.act("problem.source", &query).is_err());
+    assert!(owner.submit(copy).await.is_err());
 }

@@ -231,7 +231,20 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
     id: 'corrected',
     parent: base.id,
     previous: base.id,
-    sources: [...base.sources, { id: 'two', at: 2, kind: 'image', text: 'Correction' }],
+    sources: [
+      ...base.sources,
+      {
+        id: 'two',
+        at: 2,
+        kind: 'image',
+        text: 'Correction',
+        desktop: {
+          requested: 'hybrid',
+          sequence: 2,
+          ax: { scope: 'document', blocks: [{ role: 'AXStaticText', text: 'Return every pair' }] },
+        },
+      },
+    ],
     text: '## Question\nFind every pair\n## Answer\nCollect the matches.\n## Code\n~~~python\nreturn matches\n~~~',
   };
   const selected: string[] = [];
@@ -270,6 +283,14 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
   expect(screen.getByTestId('ReaderCode').textContent).toContain('return matches');
   expect(screen.queryByTestId('ReaderStatus')).toBeNull();
   expect(selected.at(-1)).toBe(revised.id);
+  await session.tap('ReaderToggle');
+  await session.tap('ReaderSources');
+  const sources = () => screen.getByTestId('ReaderSourceList').textContent;
+  expect(sources()).toContain('2 captures');
+  expect(sources()).toContain('Image and accessibility text');
+  expect(sources()).toContain('Return every pair');
+  await session.tap('ReaderCloseHistory');
+  await session.tap('ReaderToggle');
 });
 
 it('Given an open demo, When pairing with an empty server, Then the answer stays visible and a question sends its code without a local parent', async () => {

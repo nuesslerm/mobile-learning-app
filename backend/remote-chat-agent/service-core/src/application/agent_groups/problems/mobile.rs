@@ -56,13 +56,26 @@ fn chat_path<'a>(
 ) -> impl Iterator<Item = (&'a Answer, String)> {
     let mut seen = HashSet::new();
     let mut images = 0;
+    let mut captures = 0;
     path(library, tip).into_iter().map(move |answer| {
         let mut lines = Vec::new();
         for source in &answer.sources {
             if !seen.insert(&source.id) {
                 continue;
             }
-            if source.kind == "image" {
+            if source.desktop.is_some() {
+                captures += 1;
+                let label = match (source.kind.as_str(), source.ax()) {
+                    ("image", Some(_)) => "Image and accessibility text",
+                    ("image", None) => "Image",
+                    _ => "Accessibility text",
+                };
+                let mut line = format!("Capture {captures} · {label}");
+                if let Some(ax) = source.ax() {
+                    ax.append_to(&mut line);
+                }
+                lines.push(line);
+            } else if source.kind == "image" {
                 images += 1;
                 lines.push(format!("Screenshot {images} · {}", source.text));
             } else {
