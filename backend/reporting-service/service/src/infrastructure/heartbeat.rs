@@ -1,6 +1,6 @@
 use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
-use reporting_core::application::Heartbeat;
+use reporting_core::application::ports::Heartbeat;
 use std::time::Duration;
 
 /// A GET of the heartbeat's URL (BetterStack Uptime counts it as a ping). A failure is logged and otherwise ignored: the heartbeat

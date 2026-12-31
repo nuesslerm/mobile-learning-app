@@ -1,4 +1,4 @@
-use reporting_core::application::Clock;
+use reporting_core::application::ports::Clock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct SystemClock;

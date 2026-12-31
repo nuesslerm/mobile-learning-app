@@ -4,12 +4,13 @@
 mod harness;
 
 use axum::http::{Method, StatusCode};
-use harness::{call, eventually, get, Beats, Container, Doubles, Proc, ScriptedRunner, TestClock, World, DAY, HOUR, MINUTE, NOW};
-use reporting_core::application::{Intervals, RunnerObservation, RunnerSource};
+use harness::{call, eventually, get, observed, Beats, Container, Doubles, Proc, ScriptedRunner, TestClock, World, DAY, HOUR, MINUTE, NOW};
+use reporting_core::application::ports::{RunnerObservation, RunnerSource};
 use reporting_service::infrastructure::{GithubRunner, SinkPublisher};
 use std::sync::Arc;
 use telemetry::testing::InMemoryMetricsSink;
 use reporting_core::domain::prune::StoragePolicy;
+use reporting_core::domain::schedule::Intervals;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -506,10 +507,6 @@ async fn given_a_sink_that_refuses_every_batch_when_the_service_samples_then_the
     assert_eq!(by(&stored, "container", "agent-shell-dind").get("health"), Some(&1.0), "{stored}");
     assert_eq!(by(&stored, "container", "sick").get("health"), Some(&0.0), "{stored}");
     assert!(by(&stored, "host", "host").contains_key("cpu"), "{stored}");
-}
-
-fn observed(listener_up: bool, busy: bool, queued_jobs: u64) -> Option<RunnerObservation> {
-    Some(RunnerObservation { listener_up, busy, queued_jobs })
 }
 
 #[tokio::test(flavor = "multi_thread")]

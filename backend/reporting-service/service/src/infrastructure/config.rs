@@ -1,6 +1,6 @@
 use clap::Parser;
-use reporting_core::application::Intervals;
 use reporting_core::domain::prune::StoragePolicy;
+use reporting_core::domain::schedule::Intervals;
 use std::path::PathBuf;
 use std::time::Duration;
 

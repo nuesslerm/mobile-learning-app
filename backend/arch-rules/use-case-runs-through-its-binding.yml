@@ -1,0 +1,17 @@
+id: use-case-runs-through-its-binding
+language: rust
+severity: error
+message: "A use case is run with `UseCase::run`, which opens its span; calling its handler leaves it out of the trace."
+note: "Covers the packages with `useCases = true` in their arch table (libraries/use-case/SPEC.md)."
+files:
+  # BEGIN generated:rule-files
+  - "**/reporting-service/core/src/**/*.rs"
+  - "**/reporting-service/service/src/**/*.rs"
+  # END generated:rule-files
+rule:
+  kind: call_expression
+  has:
+    field: function
+    any:
+      - { kind: field_expression, has: { field: field, regex: '^handle$' } }
+      - { kind: scoped_identifier, regex: '::handle$' }

@@ -1,6 +1,6 @@
 use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
-use reporting_core::application::{PortError, RunnerObservation, RunnerSource};
+use reporting_core::application::ports::{PortError, RunnerObservation, RunnerSource};
 use serde_json::Value;
 use std::time::Duration;
 

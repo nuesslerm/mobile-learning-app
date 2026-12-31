@@ -17,7 +17,7 @@ related_components: [frontend, service_layer, tooling, testing_framework]
 
 # Clean architecture
 
-**Status.** Layer names decided by the owner on 17 Dec 2026. Roles proposed on 17 Dec 2026 (issue 131, ring audit). This is the one reference the layer migration and its lint rules are built from. The code keeps its old folder names until each package moves; the checklist at the end lists what changes. Until a package has moved, [`hexagonal-architecture-by-package-type.md`](hexagonal-architecture-by-package-type.md) and `clis/pipeline/data/package-types.json` describe what is checked today. The retired "Clean architecture standard" under the archive is a different, older scheme.
+**Status.** Layer names decided by the owner on 17 Dec 2026. Roles proposed on 17 Dec 2026 (issue 131, ring audit). This is the one reference the layer migration and its lint rules are built from. The code keeps its old folder names until each package moves; the checklist at the end lists what changes. Until a package has moved, [`hexagonal-architecture-by-package-type.md`](hexagonal-architecture-by-package-type.md) and `clis/pipeline/data/package-types.json` describe what is checked today. The retired "Clean architecture standard" under the archive is a different, older scheme. The first roles that exist as code are message, handler and the binding that runs them ([`libraries/use-case`](../../../libraries/use-case/SPEC.md), issue 121 section 5): every run of a use case is a span. `reporting-service` is the first package converted to them.
 
 ## 1. The six layers
 
@@ -139,7 +139,7 @@ Python is the fuzzer under `clis/fuzzer` today (`wf fuzzer check-code` checks it
 | command | a request to change state; it names its answer | struct, `impl Message { type Output }` and `impl Command` | `Command<Output> & { kind: 'RecordCosts' }` | frozen dataclass | imperative verb + noun: `RecordCosts` |
 | query | a question that changes nothing; it names its answer | struct, `impl Message` and `impl Query` (its output is a read model) | `Query<ShardPlan> & { kind: 'PlanShards' }` | frozen dataclass | asking verb + noun: `PlanShards`, `CountShards` |
 | read model | what a query answers: a flat view, not a domain object | `impl ReadModel` | `ReadModel`: a `readonly` type of primitives | frozen dataclass | a noun of the answer: `ShardPlan` |
-| handler (use case) | the one use case of one message; the primary port; it can return only the message's answer | `impl Handler<M> for PlanShardsHandler<G, C>` (its ports are generic parameters, never borrowed fields) | `Handler<M>` built by `createPlanShardsHandler(ports)`; in the app a hook `usePlanShards()` calls it | a class with the ports in `__init__` and `__call__(message) -> Output` | message + `Handler`: `PlanShardsHandler`; hook `use` + message |
+| handler (use case) | the one use case of one message; the primary port; it can return only the message's answer | `impl Handler<M> for PlanShardsHandler` from the `use-case` crate; it owns its ports (an `Arc<dyn Port>` or a generic parameter, never a borrowed field) and is run only through the `UseCase` that `di/` binds it into, which traces it | `Handler<M>` built by `createPlanShardsHandler(ports)`; in the app a hook `usePlanShards()` calls it | a class with the ports in `__init__` and `__call__(message) -> Output` | message + `Handler`: `PlanShardsHandler`; hook `use` + message |
 | event handler (policy) | reacts to a domain event; the other way a use case starts | `impl EventHandler<E>` | `EventHandler<E>` | a callable class | event + `Policy`: `ShardsPlannedPolicy` |
 | store (TypeScript app only) | client state one or more screens share | none | a zustand store; when it persists, through a storage port that `di/` passes in | none | `use` + noun + `Store`: `useEditorSettingsStore` |
 | repository (driven port) | loads and saves one aggregate, in domain words | `trait JobRepository: Repository<Job>` | `type JobRepository = Repository<Job>` | `Protocol` | aggregate + `Repository` |
@@ -219,11 +219,11 @@ pub trait Factory { type Input; type Output: AggregateRoot; type Error: DomainEr
     fn create(&self, input: Self::Input) -> Result<Self::Output, Self::Error>; }
 pub trait Specification<T> { fn is_satisfied_by(&self, subject: &T) -> bool; /* and, or, not */ }
 // application/: use cases (primary ports) and, in application/ports/, the driven ports they own
-pub trait Message { type Output; }
+pub trait Message { type Output; type Error; }   // in the `use-case` crate, with the async `Handler`
 pub trait Command: Message {}
 pub trait ReadModel: Clone + Debug {}
 pub trait Query: Message<Output: ReadModel> {}
-pub trait Handler<M: Message> { fn handle(&self, message: M) -> Result<M::Output, AppError>; }
+pub trait Handler<M: Message> { fn handle(&self, message: M) -> impl Future<Output = Result<M::Output, M::Error>> + Send; }
 pub trait EventHandler<E: DomainEvent> { fn on(&self, event: &E) -> Result<(), AppError>; }
 pub trait Repository<A: AggregateRoot> { fn find(&self, id: &A::Id) -> Result<Option<A>, PortError>; fn save(&self, a: &A) -> Result<(), PortError>; }
 pub trait Gateway { type Request; type Response; fn send(&self, r: Self::Request) -> Result<Self::Response, PortError>; }

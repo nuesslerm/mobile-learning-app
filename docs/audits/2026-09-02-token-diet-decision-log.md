@@ -6816,3 +6816,11 @@ Keep the debug-only sender for repeatable headless verification. [Six CLI calls]
 - Decision: the viewer, its token gate and its feed are now a `Screen` port in `clis/wf-login` with two users of `wf_login::show`: `wf secret login show --cdp <endpoint> --until <address>` for any browser on this machine, and `wf design publish --sign-in` for the one in its container. The container's page is asked over the pipe the publish already uses, so no debugging port leaves the container.
 - Decision: the always-on rule "Act, don't ask" names `wf secret login show` as the way to hand over a browser sign-in; the paragraph was tightened to make room (rendered root rules 9,214 of 9,216 bytes). The help texts say never to build another viewer. `wf --help`, `wf secret --help` and `wf secret login --help` say "every sign-in a person has to do from their phone".
 - Measured on the Mac: a picture of Figma's sign-in page over the tailnet in 22 to 68 ms; 403 without the token; typing, backspace and Google's separate window work. The first try froze when that window opened, because a screenshot asked for mid-navigation is never answered; each call now has 3 s and a missed one reconnects.
+
+### 2026-12-31 — every use case is a span (#121, section 5)
+
+- Decision (owner): an `application` layer exports only use cases, their messages and answers, and ports, and every use case is traced. The span is opened in one place, `UseCase::run` of `libraries/use-case`; no handler names a span.
+- Measured before: 703 `pub fn` in 23 Rust application layers, 237 of them named nowhere outside the layer (by name, so approximate), and no `Handler` type.
+- Pilot, `reporting-service`: 18 public functions became 12 use cases; its API and its sweeps answer as before (the 9 earlier flow and 5 integration tests pass with only their imports changed), and a new flow test finds all 12 in the trace.
+- Two rules (`application-exports-only-use-cases`, `use-case-runs-through-its-binding`) cover a package from the day it sets `useCases = true`. The whole backend rule scan takes 1 s with them.
+- Kept out: a wrapper per function by hand (forgotten sooner or later) and a span on every public function (hundreds of helpers would hide the use cases).

@@ -1,0 +1,16 @@
+id: application-exports-only-use-cases
+language: rust
+severity: error
+message: "An application layer exports use cases, their messages and answers, and ports. Behaviour another layer needs is a `Handler` of its own message, which is traced; anything else here is private to the layer or a rule of the domain."
+note: "A handler is built with `new`. Covers the packages with `useCases = true` in their arch table (docs/solutions/architecture/clean-architecture.md, section 4)."
+files:
+  # BEGIN generated:rule-files
+  - "**/reporting-service/core/src/application/**/*.rs"
+  # END generated:rule-files
+ignores:
+  # A port's own types may carry a constructor or an accessor.
+  - "**/application/ports/**"
+rule:
+  kind: function_item
+  has: { kind: visibility_modifier, regex: '^pub$' }
+  not: { has: { field: name, regex: '^new$' } }

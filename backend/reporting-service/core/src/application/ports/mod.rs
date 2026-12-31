@@ -110,22 +110,3 @@ pub trait PlanSource: Send + Sync {
 pub trait Clock: Send + Sync {
     fn now_ms(&self) -> i64;
 }
-
-/// Everything the service reaches outside its own code.
-pub struct Ports {
-    pub store: std::sync::Arc<dyn MetricsStore>,
-    pub docker: std::sync::Arc<dyn DockerEngine>,
-    pub host: std::sync::Arc<dyn HostReaders>,
-    pub plans: std::sync::Arc<dyn PlanSource>,
-    pub clock: std::sync::Arc<dyn Clock>,
-    /// How full the metrics may fill the database before the oldest rows are cut.
-    pub policy: crate::domain::prune::StoragePolicy,
-    /// Told after every host sweep; `NoHeartbeat` when none is configured.
-    pub heartbeat: std::sync::Arc<dyn Heartbeat>,
-    /// Gets every sweep's samples after they are stored; `NoPublisher` when no metrics sink is configured.
-    pub publisher: std::sync::Arc<dyn SamplePublisher>,
-    /// The CI runner as GitHub sees it; none when GitHub is not configured.
-    pub runner: Option<std::sync::Arc<dyn RunnerSource>>,
-    /// The commit the image was built from; `/health` says `unknown` without one.
-    pub commit: Option<String>,
-}

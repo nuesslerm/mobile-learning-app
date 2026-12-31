@@ -1,7 +1,7 @@
 use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
-use reporting_core::application::{DockerEngine, PortError};
+use reporting_core::application::ports::{DockerEngine, PortError};
 use reporting_core::domain::container::{ContainerStats, ContainerSummary, DiskContainer};
 use reporting_core::domain::events::{parse_events, DockerEvent};
 use serde::de::DeserializeOwned;
