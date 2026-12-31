@@ -9,7 +9,7 @@ import { stateItem } from '../stateItem';
 const noop = () => undefined;
 
 /** One state per set of props of the same view. */
-function states<Props extends object>(View: ComponentType<Props>, all: readonly (Props & { id: string })[]): readonly ShowcaseState[] {
+export function states<Props extends object>(View: ComponentType<Props>, all: readonly (Props & { id: string })[]): readonly ShowcaseState[] {
   return all.map(({ id, ...props }) => ({ id, Component: () => <View {...(props as unknown as Props)} /> }));
 }
 

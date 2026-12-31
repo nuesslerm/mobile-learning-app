@@ -24,7 +24,8 @@ width, height} and, where they apply:
             placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
             either of those, whose box is the field's own and not the drawn text's, and whose `lines` is the
             lines a text area's box holds, 1 for a one-line field); `tabular` is there, true, on a font set in
-            tabular numerals
+            tabular numerals. A field that shows no text (a checkbox, a radio button, a slider) gives none, and a
+            password gives a dot for each of its characters
   svg       an svg's markup with its computed paints written as attributes
   src       an image's address
   components  the design system components this layer is the root of, outermost first: each marks its root with a

@@ -180,9 +180,12 @@ export function readLayers(spec: LayersSpec): LayersRead {
     const tops = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top)));
     return textLayer(characters, rect, tops.size, cs, cs.color, el);
   };
+  // A field of one of these types shows no text; a password shows a dot for each character.
+  const TEXTLESS = ['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'image'];
   const fieldText = (el: HTMLInputElement | HTMLTextAreaElement, cs: CSSStyleDeclaration): Layer | null => {
+    if (TEXTLESS.includes(el.type)) return null;
     const placeholder = !el.value && Boolean(el.placeholder);
-    const characters = el.value || el.placeholder;
+    const characters = el.type === 'password' ? '\u2022'.repeat(el.value.length) || el.placeholder : el.value || el.placeholder;
     if (!characters) return null;
     const r = el.getBoundingClientRect();
     const inner = {

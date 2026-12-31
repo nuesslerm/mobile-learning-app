@@ -590,6 +590,30 @@ mod tests {
     }
 
     #[test]
+    fn given_a_thumb_that_casts_a_soft_shadow_when_the_script_runs_then_the_canvas_draws_the_shadow_under_it() {
+        // Given a white thumb whose shadow falls 1 px below it, 3 px soft and half black
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-shadow-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 40, "height": 20, "children": [
+                { "type": "frame", "name": "thumb", "x": 20, "y": 0, "width": 20, "height": 20, "fill": { "hex": "#ffffff", "alpha": 1 },
+                  "radius": [10, 10, 10, 10], "shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px" }] } });
+        std::fs::write(layers.join("switch.on.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the thumb carries that shadow, outside its box
+        let thumb = &ran[2][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!(thumb["effects"], json!([{ "type": "DROP_SHADOW", "color": { "r": 0, "g": 0, "b": 0, "a": 0.5 }, "offset": { "x": 0, "y": 1 }, "radius": 3, "spread": 0, "visible": true, "blendMode": "NORMAL" }]), "{thumb}");
+    }
+
+    #[test]
     fn given_code_set_in_a_family_the_canvas_lacks_when_the_script_runs_then_it_is_set_in_the_stand_in_at_the_pages_width_and_the_answer_says_so() {
         // Given a line of code the page set in Menlo, 117.4 px wide, beside a label in the system font
         crate::register_help();

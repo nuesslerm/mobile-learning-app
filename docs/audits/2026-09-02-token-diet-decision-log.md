@@ -6728,6 +6728,15 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Measured on the Mac: capturing 80 states in 4 skins and 2 appearances takes 5 min 43 s (640 captures). All 640 pass at 0.2% or under; the worst is 0.08%. The 40 states recorded before kept their fingerprints through every change. `wf design coverage` counts 27 of 116 members drawn, up from 19.
 - Decision: keep all five. A full sheet of 80 states is judged for each skin and appearance, not only the new states, because the judge itself changed.
 
+### 2026-12-31 — what the six input and tab members needed, and a secure field the App skin showed in the clear (#141, C4)
+
+- Drawing TextField, Switch, SegmentedControl, Chip, RangePills and Tabs (21 states a skin) showed three gaps. Each has a test now.
+- A box shadow was named as skipped and never drawn. It is now a Figma effect, under the box or inside it, in the pair of colours the two appearances give it; a shadow neither appearance colours is left out. The Switch's thumb and a picked tab in two skins carry one.
+- The capture read a checkbox's hidden value as text, so every Switch held the word "on" in black Arial. A field that shows no text gives none now, and a password is read as a dot for each character.
+- The capture showed that the App skin's secure text field wrote its value in the clear on the web: the Tamagui web input ignores `secureTextEntry` and hides a value only by `type="password"`. The other three skins masked it. The App skin passes both now; a flow test fails without it.
+- Measured on the Mac: 808 captures (101 states, 4 skins, 2 appearances) take 6 min 37 s. All 808 pass at 0.2% or under; the worst is 0.15% (`segmented-control.compact`, App skin). The 80 states recorded before kept their fingerprints. `wf design coverage` counts 33 of 116 members drawn, up from 27.
+- Decision: keep all three. Assumed for now: a shadow under a box with no fill, or on an icon, stays named in `skipped`, since no state has one yet.
+
 ### 2026-12-31 — CMLA window capture under the recorder (#143, C2)
 
 - A paired Chrome hybrid press with Accessibility denied overlapped the reads by 1.05 ms. The image was ready at 190 ms, with a receipt at 207 ms and one 632,738-byte PNG. AX-only dropped in 24 ms without initiating image capture.

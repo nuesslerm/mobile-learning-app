@@ -21,6 +21,8 @@ interface Tree {
   tn?: 1;
   a?: 'c' | 'r';
   s?: Side | Side[];
+  // The shadows of the box, first on top: [x, y, blur, spread, colour, 1 where it falls inside the box].
+  e?: [number, number, number, number, Ink, 0 | 1][];
   r?: number | number[];
   o?: number;
   c?: 1;
@@ -53,7 +55,7 @@ interface Paint {
 }
 
 interface Effect {
-  type: 'INNER_SHADOW';
+  type: 'INNER_SHADOW' | 'DROP_SHADOW';
   color: { r: number; g: number; b: number; a: number };
   offset: { x: number; y: number };
   radius: number;
@@ -323,7 +325,7 @@ function sidesOf(tree: Tree): Side[] {
   return Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
 }
 
-type Inks = { ink: (colour: Ink) => Paint; shade: (colour: Ink, x: number, y: number) => Effect };
+type Inks = { ink: (colour: Ink) => Paint; shade: (colour: Ink, lengths: number[], inside: boolean) => Effect };
 // The way into a box from its top, right, bottom and left side.
 const INWARD = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 
@@ -335,7 +337,8 @@ function paintBorder(node: Frame, tree: Tree, { ink, shade }: Inks): void {
   node.strokes = first ? [ink(first[1])] : [];
   node.strokeAlign = 'INSIDE';
   [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight] = sides.map((side) => (side === 0 || apart(side) ? 0 : side[0]));
-  node.effects = sides.flatMap((side, at) => (apart(side) ? [shade(side[1], INWARD[at][0] * side[0], INWARD[at][1] * side[0])] : []));
+  const edges = sides.flatMap((side, at) => (apart(side) ? [shade(side[1], [INWARD[at][0] * side[0], INWARD[at][1] * side[0], 0, 0], true)] : []));
+  node.effects = [...edges, ...(tree.e ?? []).map(([x, y, blur, spread, colour, inside]) => shade(colour, [x, y, blur, spread], inside === 1))];
 }
 
 function paintFrame(node: Frame, tree: Tree, inks: Inks): void {
@@ -436,9 +439,9 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
   const dark = (colour: Ink): Colour => (typeof colour === 'number' ? pairs[colour][1] : colour);
   // The variable carries the pair's alpha in each mode, so the paint bound to it is opaque itself.
   const ink = (colour: Ink): Paint => (typeof colour === 'number' ? figma.variables.setBoundVariableForPaint({ ...paint(pairs[colour][1]), opacity: 1 }, 'color', scheme[colour]) : paint(colour));
-  const shade = (colour: Ink, x: number, y: number): Effect => {
+  const shade = (colour: Ink, [x, y, radius, spread]: number[], inside: boolean): Effect => {
     const { color, opacity } = paint(dark(colour));
-    const effect: Effect = { type: 'INNER_SHADOW', color: { ...color, a: opacity }, offset: { x, y }, radius: 0, spread: 0, visible: true, blendMode: 'NORMAL' };
+    const effect: Effect = { type: inside ? 'INNER_SHADOW' : 'DROP_SHADOW', color: { ...color, a: opacity }, offset: { x, y }, radius, spread, visible: true, blendMode: 'NORMAL' };
     return typeof colour === 'number' ? figma.variables.setBoundVariableForEffect(effect, 'color', scheme[colour]) : effect;
   };
   const pens: Inks = { ink, shade };
@@ -458,7 +461,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       return true;
     }
     if (tree.f !== undefined) node.fills = [ink(tree.f)];
-    if (tree.s !== undefined) paintBorder(node as Frame, tree, pens);
+    if (tree.s !== undefined || tree.e !== undefined) paintBorder(node as Frame, tree, pens);
     const [layers, drawn] = [tree.k ?? [], node.children ?? []];
     return layers.length === drawn.length && layers.every((layer, at) => rebind(drawn[at], layer));
   }

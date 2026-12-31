@@ -95,6 +95,8 @@ export function TextField(props: TextFieldProps) {
       autoCapitalize="none"
       autoCorrect={false}
       keyboardType={props.keyboard === 'url' ? 'url' : 'default'}
+      // The web input hides its value only by its type; the native one, given a keyboard type, only by this flag.
+      type={props.secure ? 'password' : undefined}
       secureTextEntry={props.secure}
       onSubmitEditing={props.onSubmit}
       testID={props.testID ?? 'skin-text-field'}

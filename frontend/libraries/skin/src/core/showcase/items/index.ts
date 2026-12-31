@@ -36,6 +36,7 @@ import {
   SwitchItem,
   TextFieldItem,
 } from './inputs';
+import { CHIP_STATES, RANGE_PILLS_STATES, SEGMENTED_CONTROL_STATES, SWITCH_STATES, TABS_STATES, TEXT_FIELD_STATES } from './inputStates';
 import { DrawerItem } from './navigation';
 import {
   CollectionHeroItem,
@@ -67,11 +68,11 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'spinner', group: 'basics', title: 'Spinner', Component: SpinnerItem, states: SPINNER_STATES },
   RowItem,
   StackItem,
-  { id: 'text-field', group: 'inputs', title: 'TextField', Component: TextFieldItem },
-  { id: 'switch', group: 'inputs', title: 'Switch', Component: SwitchItem },
-  { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', Component: SegmentedControlItem },
-  { id: 'chip', group: 'inputs', title: 'Chip', Component: ChipItem },
-  { id: 'range-pills', group: 'inputs', title: 'RangePills', Component: RangePillsItem },
+  { id: 'text-field', group: 'inputs', title: 'TextField', Component: TextFieldItem, states: TEXT_FIELD_STATES },
+  { id: 'switch', group: 'inputs', title: 'Switch', Component: SwitchItem, states: SWITCH_STATES },
+  { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', Component: SegmentedControlItem, states: SEGMENTED_CONTROL_STATES },
+  { id: 'chip', group: 'inputs', title: 'Chip', Component: ChipItem, states: CHIP_STATES },
+  { id: 'range-pills', group: 'inputs', title: 'RangePills', Component: RangePillsItem, states: RANGE_PILLS_STATES },
   { id: 'card', group: 'surfaces', title: 'Card', Component: CardItem },
   { id: 'list', group: 'surfaces', title: 'Lists', Component: ListItemsItem },
   { id: 'stat-tile', group: 'surfaces', title: 'StatTile', Component: StatTileItem },
@@ -91,7 +92,7 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   TabDockItem,
   CollectionHeroItem,
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
-  { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem },
+  { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem, states: TABS_STATES },
   { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem },
   { id: 'bar-chart', group: 'charts', title: 'BarChart', Component: BarChartItem },
   { id: 'sparkline', group: 'charts', title: 'Sparkline', Component: SparklineItem },

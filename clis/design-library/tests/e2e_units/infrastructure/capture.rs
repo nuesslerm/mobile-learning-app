@@ -15,6 +15,7 @@ if (asked.get('state') !== 'absent') {
   if (tall) document.body.style.overflow = 'hidden';
   box.style.cssText = `width:10px;height:${tall ? 3000 : 24}px;background:${light ? 'rgb(240,240,242)' : 'rgb(28,28,30)'}`;
   if (asked.get('state') === 'arc') box.innerHTML = '<div style="width:24px;height:24px"><svg viewBox="0 0 32 32" width="100%" height="100%"><circle cx="16" cy="16" r="14" fill="none" stroke="rgb(113,113,122)" stroke-width="4" style="stroke-dasharray:80;stroke-dashoffset:60"/></svg></div>';
+  if (asked.get('state') === 'fields') box.innerHTML = '<input type="checkbox" checked style="appearance:none;margin:0;width:10px;height:10px;display:block"><input type="password" value="two-sum" style="width:80px;display:block"><input value="Grace" style="width:80px;display:block">';
   document.body.appendChild(box);
   setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
 }
@@ -92,6 +93,31 @@ fn given_a_ring_of_which_a_dashed_stroke_shows_one_arc_when_captured_then_the_ar
     assert!(!text.contains("<circle") && !text.contains("dash"), "{text}");
     // And the size the page gave as a share of its box is the box's own 24 points.
     assert!(text.contains("height=\\\"24\\\"") && text.contains("width=\\\"24\\\"") && !text.contains('%'), "{text}");
+}
+
+#[test]
+fn given_a_checkbox_a_password_and_a_name_field_when_captured_then_only_what_each_shows_is_text() {
+    // Given a showcase whose state holds a checked box with no look of its own, a password of seven characters and a name.
+    let s = browser_session("wf-design-capture-fields-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'text-field', group: 'inputs', title: 'TextField', states: ['fields'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the box's value is no text, the password is a dot for each character, and the name is itself.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("text-field.fields.json")).unwrap()).unwrap();
+    fn said(layer: &Value, into: &mut Vec<String>) {
+        into.extend(layer["characters"].as_str().map(String::from));
+        layer["children"].as_array().into_iter().flatten().for_each(|child| said(child, into));
+    }
+    let mut texts = Vec::new();
+    said(&tree["root"], &mut texts);
+    assert_eq!(texts, ["\u{2022}".repeat(7), "Grace".to_string()], "{tree}");
 }
 
 #[test]

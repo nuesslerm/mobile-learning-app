@@ -49,6 +49,15 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
     expect(red < 128).toBe(scheme === 'light');
   });
 
+  it('Given a text field marked secure, When its state opens in isolated mode, Then the field hides what it holds', async () => {
+    await app.render('/showcase', { search: { item: 'text-field', state: 'secure' } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const field = specimen.querySelector('input') as HTMLInputElement;
+    expect(field.value).toBe('two-sum-42');
+    expect(field.type).toBe('password');
+  });
+
   it.each([
     { item: 'session-header', state: 'connected', shows: ['Mobile checkout', 'review', 'Review the changed files'] },
     { item: 'message-bubble', state: 'assistant', shows: ['Ready to review.'] },

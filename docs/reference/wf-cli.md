@@ -703,7 +703,8 @@ width, height} and, where they apply:
             placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
             either of those, whose box is the field's own and not the drawn text's, and whose `lines` is the
             lines a text area's box holds, 1 for a one-line field); `tabular` is there, true, on a font set in
-            tabular numerals
+            tabular numerals. A field that shows no text (a checkbox, a radio button, a slider) gives none, and a
+            password gives a dot for each of its characters
   svg       an svg's markup with its computed paints written as attributes
   src       an image's address
   components  the design system components this layer is the root of, outermost first: each marks its root with a
@@ -1448,9 +1449,11 @@ spaced out to the page's width, and the script's answer names it in `standIns`.
 A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
 it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
 switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
-another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A paint the
-script cannot carry yet (shadow, backdrop filter, background image, a border in two colours on a box with no fill, and a
-canvas, image, video or iframe) is named in `skipped`.
+another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A box's
+shadows are drawn as its effects, under it or inside it, each in the pair of colours its two appearances give it; one
+that neither appearance colours is left out. A paint the script cannot carry yet (backdrop filter, background image, a
+shadow under a box with no fill or on an icon, a border in two colours on a box with no fill, and a canvas, image,
+video or iframe) is named in `skipped`.
 
 With --light the run keeps a variable collection `Scheme` with the modes `Dark` and `Light`, and in it one colour
 variable `<skin>/<name>` per pair of a dark and a light colour, alpha included. A pair takes the name of the swatch

@@ -18,7 +18,7 @@ pub(crate) struct Batch {
 }
 
 /// The paint a Figma node cannot take from this tree yet; each is named in the verb's answer.
-const UNSUPPORTED: [&str; 3] = ["shadow", "backdropFilter", "backgroundImage"];
+const UNSUPPORTED: [&str; 2] = ["backdropFilter", "backgroundImage"];
 
 fn number(v: &Value) -> f64 {
     v.as_f64().unwrap_or_default()
@@ -69,9 +69,9 @@ pub(crate) struct Pairs {
     pub bound: std::collections::HashSet<String>,
 }
 
-/// A packed tree as only what paints it: each layer's fill, border and icon, in the tree's order.
+/// A packed tree as only what paints it: each layer's fill, border, shadows and icon, in the tree's order.
 fn paints(tree: &Value) -> Value {
-    let mut out: Map<String, Value> = ["f", "s", "v"].iter().filter(|key| !tree[**key].is_null()).map(|key| (key.to_string(), tree[*key].clone())).collect();
+    let mut out: Map<String, Value> = ["f", "s", "e", "v"].iter().filter(|key| !tree[**key].is_null()).map(|key| (key.to_string(), tree[*key].clone())).collect();
     if let Some(children) = tree["k"].as_array() {
         out.insert("k".into(), Value::Array(children.iter().map(paints).collect()));
     }
@@ -166,6 +166,22 @@ fn icon_colours(svg: &str) -> Vec<Value> {
         Some(json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "alpha": parts.get(3).copied().unwrap_or(1.0) }))
     };
     svg.split("rgb").skip(1).filter_map(one).collect()
+}
+
+/// The shadows of a computed `box-shadow`, in its order: each one's `[x, y, blur, spread]`, its colour, and whether it
+/// falls inside the box.
+fn shadows(css: &str) -> Vec<([f64; 4], Value, bool)> {
+    let one = |part: &str| {
+        let colour = icon_colours(part).into_iter().next()?;
+        let lengths: Vec<f64> = part.split_whitespace().filter_map(|word| word.strip_suffix("px")?.parse().ok()).collect();
+        Some((<[f64; 4]>::try_from(lengths).ok()?, colour, part.contains("inset")))
+    };
+    let mut depth = 0;
+    let between = |c: char| {
+        depth += i32::from(c == '(') - i32::from(c == ')');
+        c == ',' && depth == 0
+    };
+    css.split(between).filter_map(one).collect()
 }
 
 /// How a box holds on to its parent along one axis when the parent is resized: `s` both edges (`stretches`: it fills the
@@ -369,6 +385,27 @@ impl Packer<'_, '_> {
         }
     }
 
+    /// A shadow shows where one of the two appearances gives it a colour; a drop shadow needs a fill to fall from.
+    fn shade(&mut self, layer: &Value, light: &Value, out: &mut Map<String, Value>) {
+        let lit = shadows(light["shadow"].as_str().unwrap_or_default());
+        let mut all = Vec::new();
+        for (at, (lengths, dark, inset)) in shadows(layer["shadow"].as_str().unwrap_or_default()).into_iter().enumerate() {
+            let other = lit.get(at).map_or(&dark, |(_, colour, _)| colour);
+            if dark["alpha"].as_f64() == Some(0.0) && other["alpha"].as_f64() == Some(0.0) {
+                continue;
+            }
+            if !inset && layer["fill"].is_null() {
+                self.skipped.push(format!("{}: a shadow under a box with no fill", self.path));
+                continue;
+            }
+            let [x, y, blur, spread] = lengths.map(short);
+            all.push(json!([x, y, blur, spread, self.ink(&dark, other), u8::from(inset)]));
+        }
+        if !all.is_empty() {
+            out.insert("e".into(), Value::Array(all));
+        }
+    }
+
     fn auto_layout(&self, flow: &Flow, around: &Around, in_flow: &[&Value], resized: [bool; 2]) -> Value {
         // The box hugs its content along an axis when nothing else sizes it there and its content is exactly as large.
         let boxes: Vec<([f64; 4], [bool; 2])> = in_flow.iter().map(|c| (self.edges(c), around.filled(c, self.edges(c)))).collect();
@@ -412,6 +449,9 @@ impl Packer<'_, '_> {
                 self.skipped.push(format!("{}: {key}", self.path));
             }
         }
+        if kind != "frame" && !layer["shadow"].is_null() {
+            self.skipped.push(format!("{}: shadow on {kind}", self.path));
+        }
         if kind == "svg" {
             let markup = self.icon(layer["svg"].as_str().unwrap_or_default(), light["svg"].as_str().unwrap_or_default());
             let at = self.icons.iter().position(|i| *i == markup).unwrap_or_else(|| {
@@ -432,6 +472,7 @@ impl Packer<'_, '_> {
             self.skipped.push(format!("{}: {kind} drawn as an empty box", self.path));
         }
         self.stroke(layer, light, &mut out);
+        self.shade(layer, light, &mut out);
         if let Some(radii) = layer["radius"].as_array().filter(|r| r.iter().any(|v| number(v) != 0.0)) {
             let all: Vec<Value> = radii.iter().map(|v| short(number(v))).collect();
             out.insert("r".into(), if all.iter().all(|v| *v == all[0]) { all[0].clone() } else { Value::Array(all) });
@@ -635,22 +676,24 @@ mod tests {
         // Given a row with a bottom border only, a pill with one border all round and a translucent fill, and a label
         let side = json!({ "width": 1, "color": { "hex": "#242426", "alpha": 1 } });
         let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 370, "height": 82, "layout": { "direction": "row", "padding": [0, 0, 0, 0] },
-            "border": { "top": null, "right": null, "bottom": side, "left": null }, "shadow": "0 1px 2px #000",
+            "border": { "top": null, "right": null, "bottom": side, "left": null }, "backdropFilter": "blur(8px)",
             "children": [
                 { "type": "frame", "name": "Pill", "x": 0, "y": 0, "width": 320, "height": 41, "clip": true, "opacity": 0.4, "grow": 1,
                   "fill": { "hex": "#101012", "alpha": 0.82 }, "radius": [20.5, 20.5, 20.5, 20.5],
+                  "shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0) 0px 2px 4px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
                   "border": { "top": side, "right": side, "bottom": side, "left": side } },
                 { "type": "text", "name": "Easy", "x": 0, "y": 45, "width": 28, "height": 15, "characters": "Easy", "lines": 1,
                   "align": "center", "fill": { "hex": "#929297", "alpha": 1 }, "font": { "size": 13, "weight": 400 } }
             ] });
         // When the tree is packed
         let batch = &batches(&[state("dense-action-row", "comfortable", root)], "orca", 45_000, None).unwrap()[0];
-        // Then every value is there, and the shadow it cannot carry is named
+        // Then every value is there, the shadow no one sees is left out, and the blur it cannot carry is named
         let tree = &batch.data["sets"][0]["variants"][0]["tree"];
         assert_eq!(tree["s"], json!([0, 0, [1, "#242426"], 0]));
-        assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "p": "sl", "z": "f-", "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"], "r": 20.5, "o": 0.4, "c": 1 }), "it grows along the row: it stretches, and fills the row once that is auto-laid-out");
+        assert_eq!(tree["k"][0], json!({ "b": [0, 0, 320, 41], "p": "sl", "z": "f-", "n": "Pill", "f": ["#101012", 0.82], "s": [1, "#242426"],
+            "e": [[0, 1, 3, 0, ["#000000", 0.5], 0], [0, 0, 0, 1, "#ffffff", 1]], "r": 20.5, "o": 0.4, "c": 1 }), "it grows along the row: it stretches, and fills the row once that is auto-laid-out");
         assert_eq!(tree["k"][1], json!({ "b": [0, 45, 28, 15], "p": "cr", "n": "Easy", "f": "#929297", "tx": "Easy", "fs": [13, 400], "a": "c" }), "centred text nearer the bottom: it holds the middle and the bottom");
-        assert_eq!(batch.skipped, ["dense-action-row.comfortable: shadow"]);
+        assert_eq!(batch.skipped, ["dense-action-row.comfortable: backdropFilter"]);
     }
 
     #[test]
