@@ -1,0 +1,163 @@
+{
+  "stage": "B1 source preparation",
+  "engine": "Chromium, headless, desktop",
+  "screen": "1464x964",
+  "mode": null,
+  "reader": null,
+  "scored": false,
+  "runs": [
+    {
+      "case": "breaker",
+      "runId": "run-eea337ccab2846f8",
+      "baseRevision": "3ed2121a92fbfe1d6e0d922e2635868f74627dc9",
+      "started": "2026-12-31T03:48:39.239Z",
+      "seconds": 2.7,
+      "harnessPassed": true,
+      "review": "discarded",
+      "note": "Ctrl+End matched text without moving the editor.",
+      "imageHashes": {
+        "initial": "6add42d984b4deed13ac3b24374b15b7c64c91c1e39dec4ccd8bf542764adb4b",
+        "follow-up": "3ccd7ea39480ff0f3adb1459462ace71724751cd5da2ee9bc33156b28cbb29e9"
+      }
+    },
+    {
+      "case": "breaker",
+      "runId": "run-b2275b04c12504ce",
+      "baseRevision": "3ed2121a92fbfe1d6e0d922e2635868f74627dc9",
+      "started": "2026-12-31T03:51:04.836Z",
+      "seconds": 20.4,
+      "harnessPassed": false,
+      "review": "failed",
+      "note": "One wheel gesture moved only a few lines. The final line never came into view.",
+      "imageHashes": {
+        "initial": "f6485f524c627442b557b92c8b52fd2a11697a673c6d48c1b89120501e530320"
+      }
+    },
+    {
+      "case": "breaker",
+      "runId": "run-3828efd5cf38e6ff",
+      "baseRevision": "3ed2121a92fbfe1d6e0d922e2635868f74627dc9",
+      "started": "2026-12-31T03:51:26.649Z",
+      "seconds": 2.7,
+      "harnessPassed": true,
+      "review": "discarded",
+      "note": "The review notes appeared but the last statement was clipped.",
+      "imageHashes": {
+        "initial": "bf6de4917991e8789c11f8e20199a4c9c3f4c338587f55430e79270e75e974cf",
+        "follow-up": "fdfb03e61a62239a962909e5166c7d96840262fdafb05dd3c609fcff201b2a16"
+      }
+    },
+    {
+      "case": "breaker",
+      "runId": "run-029a771d95257df4",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:51:57.385Z",
+      "seconds": 3.2,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "Visible review notes and recovery call.",
+      "recording": "breaker.mp4",
+      "sha256": "9b97df2858194b06bfe0b1dfe95ffc7e95a2e15c617426520a4e7e0521dc8cf0",
+      "imageHashes": {
+        "initial": "7cab020908db702a8df4a2c6a8d38956fca23cb2e927e0d50d7c22d3da249fd4",
+        "follow-up": "b5d865564e8866cad11af82b406e891d72cb99601dcda3457e54da653b94d76c"
+      }
+    },
+    {
+      "case": "expiry",
+      "runId": "run-ac258e4b6e5180a7",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:52:03.908Z",
+      "seconds": 3.1,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "Visible failing assertions and replacement read.",
+      "recording": "expiry.mp4",
+      "sha256": "13fb152793b89111a892e67296cc7d3ec307a8844b414ea6d1b4f02a49fedecc",
+      "imageHashes": {
+        "initial": "0da9f3a0bfa48642db177c2f4c2cc7e9f57bb51e5274cee0af11dc43352c93ac",
+        "follow-up": "f949fa0c41531740d74956ee906db581f6a5d239f3b58968d8883264b2375232"
+      }
+    },
+    {
+      "case": "batches",
+      "runId": "run-8fa4c6ad9f11d4fe",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:52:01.012Z",
+      "seconds": 2.4,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "Visible mutation report and generator timing requirement.",
+      "recording": "batches.mp4",
+      "sha256": "bc44ddff208b82cf98fab67ed8060379ee4c5429d50769b9506c320fdcb3e01c",
+      "imageHashes": {
+        "initial": "49f726b17f1732528443985b2704f5f40046c42c251a9692b1ad8ed8642c96c2",
+        "follow-up": "e7b7d62422d08cfcfc5e305ea290b3cb5e1e9186dc4f9a67fb33a7c3e2a01f8e"
+      }
+    },
+    {
+      "case": "flight",
+      "runId": "run-7e3144d3f245d868",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:52:44.556Z",
+      "seconds": 1.5,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "The example output is revealed at the bottom. Most limits were already visible.",
+      "imageHashes": {
+        "initial": "442d00d935464677653538c1049c302695bdf5153936f60e63821e9ae975f02a",
+        "follow-up": "7363850cdb7da840896bccdf5b64418cb9c8cb5d821f4937d6b6e4c86cbb48c4"
+      }
+    },
+    {
+      "case": "workers",
+      "runId": "run-e4f2901f6025a2a6",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:52:46.519Z",
+      "seconds": 35.0,
+      "harnessPassed": false,
+      "review": "failed",
+      "note": "Waiting on a document canvas selector timed out.",
+      "imageHashes": {}
+    },
+    {
+      "case": "workers",
+      "runId": "run-10f9729ffba6968d",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:53:31.236Z",
+      "seconds": 3.0,
+      "harnessPassed": true,
+      "review": "partial",
+      "note": "Outline navigation exposed the options example. The full dictionary still requires more scrolling.",
+      "imageHashes": {
+        "initial": "6079e75421cf92a7ab533597bfe3f92c63ac77a317639ccfea4fc70355228887",
+        "follow-up": "251ff40fecdb1f39fc11c3a68695a4074791a97345206c3e9ad870bb54bc94aa"
+      }
+    },
+    {
+      "case": "workers",
+      "runId": "run-a0421a8eac948a1b",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:55:06.706Z",
+      "seconds": 3.3,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "Selecting the section and scrolling again exposed the classic default and the credentials across the page break.",
+      "imageHashes": {
+        "initial": "622225f10c5609a21f13228b430591056363fc078da4dc25afecf11aed7b0d31",
+        "follow-up": "c6287005fed962dd66072ebc6e2d671abccf6323a781c1de9e268f0ce5fbca26"
+      }
+    },
+    {
+      "case": "oranges",
+      "runId": "run-e3b536050e9911dc",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:53:22.019Z",
+      "seconds": 34.2,
+      "harnessPassed": false,
+      "review": "blocked",
+      "note": "The site showed verification instead of a problem in headless Chromium.",
+      "imageHashes": {}
+    }
+  ]
+}

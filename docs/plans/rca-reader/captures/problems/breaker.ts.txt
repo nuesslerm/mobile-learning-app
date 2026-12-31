@@ -1,0 +1,77 @@
+// Quotes service / resilience task
+// Implement Breaker.call in TypeScript. No dependencies.
+// Calls are synchronous. There must be no internal retries.
+//
+// After three consecutive provider timeouts block calls for
+// 30 seconds. Throw Unavailable without touching the service.
+// A successful call clears the timeout streak.
+// Let the next eligible call probe the service.
+// Explain the transitions and include deterministic tests.
+
+class ProviderTimeout extends Error {}
+class Unavailable extends Error {}
+
+type Clock = () => number; // seconds
+
+class Breaker {
+  constructor(private now: Clock) {}
+
+  call<T>(quote: () => T): T {
+    throw new Error("not implemented");
+  }
+}
+
+function quoteUsing(breaker: Breaker) {
+  const calls: number[] = [];
+  const price = (value: number) => breaker.call(() => {
+    calls.push(value);
+    if (value === -1) throw new ProviderTimeout();
+    if (value < 0) throw new RangeError();
+    return value;
+  });
+  return { calls, price };
+}
+
+// The dependency can also perform work before raising an
+// exception. The clock below is in whole seconds.
+function slowQuote(elapse: (duration: number) => void) {
+  return () => {
+    elapse(8);
+    throw new ProviderTimeout();
+  };
+}
+
+// A production caller treats a returned zero as a valid price.
+// Make sure the reported outcome distinguishes a blocked
+// request from an exception raised by the quote provider.
+
+// Review notes after integration
+//
+// * Only ProviderTimeout changes the failure count.
+//   Other errors leave the count intact. Rethrow the original.
+// * Start the 30 seconds when the failed call finishes.
+//   A rejected request must not extend that deadline.
+// * The probe is allowed exactly at the boundary. If the
+//   probe times out, reopen for a FULL 30 seconds immediately.
+//   A RangeError on a probe leaves the next call eligible.
+//
+// Reproduce this timeline with a fake clock.
+let seconds = 10;
+const client = new Breaker(() => seconds);
+const shop = quoteUsing(client);
+
+function attempt(price: number) {
+  try {
+    return shop.price(price);
+  } catch (error) {
+    return error instanceof Error ? error.constructor.name : "error";
+  }
+}
+
+const sequence = [-1, -1, -2, -1, 120].map(attempt);
+seconds = 40;
+const probe = attempt(-1);
+seconds = 69;
+const early = attempt(85);
+seconds = 70;
+const recovered = attempt(0);
