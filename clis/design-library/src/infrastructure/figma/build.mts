@@ -14,6 +14,8 @@ interface Tree {
   f?: Ink;
   tx?: string;
   fs?: [number, number];
+  // The family the page named, when it is not the system font.
+  ff?: string;
   ln?: number;
   bx?: 1;
   tn?: 1;
@@ -184,6 +186,8 @@ interface Built {
   page: string;
   sets: { name: string; id: string; created: boolean; variants: { name: string; id: string; created: boolean; width: number; height: number }[] }[];
   texts: TextFit[];
+  // Families this canvas could not load, each with the family its text is set in instead.
+  standIns: Record<string, string>;
   unbound: string[];
   // Frames now auto-laid-out, the frames that stay placed because a box left its device pixels (with how far a box
   // moved), the variants whose layers are not the tree's, and the farthest a box of a kept auto-layout moved.
@@ -194,15 +198,18 @@ declare const figma: Figma;
 
 const STYLES: Record<number, string[]> = {
   100: ['Thin'],
-  200: ['Extra Light', 'Ultralight'],
+  200: ['Extra Light', 'ExtraLight', 'Ultralight'],
   300: ['Light'],
   400: ['Regular'],
   500: ['Medium'],
-  600: ['Semi Bold', 'Semibold'],
+  600: ['Semi Bold', 'Semibold', 'SemiBold'],
   700: ['Bold'],
-  800: ['Extra Bold', 'Heavy'],
+  800: ['Extra Bold', 'ExtraBold', 'Heavy'],
   900: ['Black'],
 };
+
+// A fixed-width family a canvas may lack, with the one drawn in its place: such a text is spaced to the page's width.
+const STAND_INS: Record<string, string> = { Menlo: 'Roboto Mono', 'SF Mono': 'Roboto Mono', Monaco: 'Roboto Mono', 'ui-monospace': 'Roboto Mono', monospace: 'Roboto Mono' };
 
 // The system font spaces its letters by size (its `trak` table, in 1/2048 em); Figma's SF Pro does not.
 const TRACKING: Record<string, [number, number][]> = {
@@ -274,26 +281,39 @@ function tracking(family: string, size: number): number {
   const between = high === low ? units : before + ((units - before) * (size - low)) / (high - low);
   return (between * size) / 2048;
 }
-function weights(tree: Tree, into: Set<number>): Set<number> {
-  if (tree.fs) into.add(tree.fs[1]);
-  for (const child of tree.k ?? []) weights(child, into);
+const face = (family: string | undefined, weight: number) => `${family ?? ''}/${weight}`;
+
+function faces(tree: Tree, into: Map<string, [string | undefined, number]>): Map<string, [string | undefined, number]> {
+  if (tree.fs) into.set(face(tree.ff, tree.fs[1]), [tree.ff, tree.fs[1]]);
+  for (const child of tree.k ?? []) faces(child, into);
   return into;
 }
 
-async function loadFonts(data: LibraryData): Promise<Map<number, FontName>> {
-  const used = new Set<number>();
-  for (const set of data.sets) for (const variant of set.variants) weights(variant.tree, used);
-  const fonts = new Map<number, FontName>();
-  for (const weight of used) {
-    for (const style of STYLES[weight] ?? ['Regular']) {
-      const font = { family: data.font, style };
-      const loaded = await figma.loadFontAsync(font).then(() => true, () => false);
-      if (loaded) {
-        fonts.set(weight, font);
-        break;
-      }
-    }
-    if (!fonts.has(weight)) throw new Error(`the font ${data.font} has no style for weight ${weight} that this file can load`);
+async function loadFace(family: string, weight: number): Promise<FontName | undefined> {
+  for (const style of STYLES[weight] ?? ['Regular']) {
+    const font = { family, style };
+    if (await figma.loadFontAsync(font).then(() => true, () => false)) return font;
+  }
+  return undefined;
+}
+
+interface Fonts {
+  loaded: Map<string, FontName>;
+  standIns: Record<string, string>;
+}
+
+async function loadFonts(data: LibraryData): Promise<Fonts> {
+  const used = new Map<string, [string | undefined, number]>();
+  for (const set of data.sets) for (const variant of set.variants) faces(variant.tree, used);
+  const fonts: Fonts = { loaded: new Map(), standIns: {} };
+  for (const [key, [named, weight]] of used) {
+    const family = named ?? data.font;
+    const other = STAND_INS[family];
+    const own = await loadFace(family, weight);
+    const font = own ?? (other ? await loadFace(other, weight) : undefined);
+    if (!font) throw new Error(`the font ${family} has no style for weight ${weight} that this file can load`);
+    if (!own && other) fonts.standIns[family] = other;
+    fonts.loaded.set(key, font);
   }
   return fonts;
 }
@@ -455,9 +475,10 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     const [, , width, height] = tree.b;
     const lines = tree.ln ?? 1;
     const text = figma.createText();
-    text.fontName = fonts.get(weight) ?? { family: data.font, style: 'Regular' };
+    text.fontName = fonts.loaded.get(face(tree.ff, weight)) ?? { family: data.font, style: 'Regular' };
+    const standsIn = tree.ff !== undefined && text.fontName.family !== tree.ff;
     text.fontSize = size;
-    text.letterSpacing = { unit: 'PIXELS', value: tracking(data.font, size) };
+    text.letterSpacing = { unit: 'PIXELS', value: tracking(text.fontName.family, size) };
     text.characters = characters;
     text.lineHeight = { unit: 'PIXELS', value: height / lines };
     text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
@@ -465,8 +486,9 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
     text.textAutoResize = tree.bx ? 'NONE' : lines > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
     if (text.textAutoResize !== 'WIDTH_AND_HEIGHT') text.resize(width, height);
-    // The canvas cannot set figures tabular: such a text is spaced out to the width the page gave it.
-    else if (tree.tn && characters) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (width - text.width) / characters.length };
+    // The canvas cannot set figures tabular, and a stand-in is not as wide: such a text is spaced out to the page's width,
+    // in the whole points the canvas keeps a text's box on.
+    else if ((tree.tn || standsIn) && characters) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (Math.ceil(width - 0.01) - text.width) / characters.length };
     texts.push({ variant, text: characters, web: width, figma: Math.round(text.width * 100) / 100 });
     return text;
   }
@@ -494,7 +516,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
 
   const backdrop = data.sets.find((set) => set.backdrop !== null)?.backdrop ?? null;
   const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
-  const built: Built = { page: page.id, sets: [], texts, unbound: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
+  const built: Built = { page: page.id, sets: [], texts, standIns: fonts.standIns, unbound: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   // Brings one variant up to date; undefined where it was only to be changed and could not be.
   function drawVariant(variant: LibraryData['sets'][number]['variants'][number], kept: Frame | undefined, path: string): Frame | undefined {
@@ -531,8 +553,10 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
     set.resize(Math.min(row, SET_WIDTH), set.height);
   }
+  // A set stands on the page, or in the section `wf design structure` gave its component.
+  const held = [...page.children, ...page.children.filter((node) => node.type === 'SECTION').flatMap((section) => (section as Frame).children)];
   for (const spec of data.sets) {
-    const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
+    const found = held.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
     const fresh: Frame[] = [];
     const report: Built['sets'][number]['variants'] = [];
     for (const variant of spec.variants) {

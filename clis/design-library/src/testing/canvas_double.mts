@@ -47,6 +47,7 @@ interface DoubleNode {
   appendChild(child: DoubleNode): void;
   remove(): void;
   resize(width: number, height: number): void;
+  resizeWithoutConstraints(width: number, height: number): void;
   rescale(scale: number): void;
   createInstance(): DoubleNode;
   detachInstance(): DoubleNode;
@@ -54,10 +55,11 @@ interface DoubleNode {
   setExplicitVariableModeForCollection(collection: { id: string }, mode: string): void;
   setBoundVariable(field: string, variable: { id: string }): void;
   getMainComponentAsync?(): Promise<DoubleNode>;
+  loadAsync?(): Promise<void>;
 }
 
 // The spelling of semibold each family lacks, so the builder has to find the one it has.
-const MISSING_STYLE: Record<string, string> = { Inter: 'Semibold', 'SF Pro': 'Semi Bold' };
+const MISSING_STYLE: Record<string, string> = { Inter: 'Semibold', 'SF Pro': 'Semi Bold', 'Roboto Mono': 'Semi Bold' };
 
 let made = 0;
 
@@ -157,6 +159,9 @@ function node(type: string): DoubleNode {
       self.height = height;
       relaid();
     },
+    resizeWithoutConstraints(width, height) {
+      self.resize(width, height);
+    },
     rescale(scale) {
       // Figma lays auto-width text out again at its new size, in a narrower cut of the system font.
       const relaid = self.type === 'TEXT' && self.textAutoResize === 'WIDTH_AND_HEIGHT' ? 0.875 : 1;
@@ -229,7 +234,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
@@ -315,6 +320,7 @@ export function canvasDouble() {
     variables: stored.api,
     createPage: () => {
       const page = node('PAGE');
+      page.loadAsync = async () => undefined;
       root.appendChild(page);
       return page;
     },
@@ -324,6 +330,7 @@ export function canvasDouble() {
       if (!missing || font.style === missing) throw new Error('no such font');
     },
     createFrame: () => node('FRAME'),
+    createSection: () => node('SECTION'),
     createRectangle: () => node('RECTANGLE'),
     createComponent: () => node('COMPONENT'),
     createText: text,

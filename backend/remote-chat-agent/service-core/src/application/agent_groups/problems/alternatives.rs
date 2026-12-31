@@ -94,6 +94,7 @@ impl Alternative {
             text: other.clone(),
             at: sources.last().map_or(0, |s| s.at),
             image: None,
+            desktop: None,
         });
         let mut branch = Answer {
             problem: parent.problem.clone(),

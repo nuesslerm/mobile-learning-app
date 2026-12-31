@@ -1,6 +1,7 @@
 //! The two ports held in memory, so a use case is tested with no Figma, no browser and no file.
-use crate::application::ports::{Canvas, Plan, Record, Showcase, Shown};
+use crate::application::ports::{Canvas, Package, Plan, Record, Showcase, Shown};
 use crate::application::{failed, Failure};
+use crate::domain::library::publish::Change;
 use crate::domain::library::tree::State;
 use crate::domain::screen::reach::Crawl;
 use crate::domain::tokens::Tokens;
@@ -17,11 +18,14 @@ pub(crate) struct MemoryCanvas {
     pub(crate) stored: RefCell<Value>,
     /// Every program handed over, with where it was to go.
     pub(crate) handed: RefCell<Vec<(PathBuf, String)>>,
+    pub(crate) unpublished: RefCell<Vec<Change>>,
+    /// The description of each publish, oldest first.
+    pub(crate) history: RefCell<Vec<String>>,
 }
 
 impl MemoryCanvas {
     pub(crate) fn recorded(stored: Value) -> Self {
-        MemoryCanvas { stored: RefCell::new(stored), handed: RefCell::default() }
+        MemoryCanvas { stored: RefCell::new(stored), handed: RefCell::default(), unpublished: RefCell::default(), history: RefCell::default() }
     }
 }
 
@@ -32,6 +36,7 @@ impl Canvas for MemoryCanvas {
             Plan::Sheet(data) => ("sheet", data),
             Plan::Screens(data) => ("screens", data),
             Plan::Tokens(data) => ("tokens", data),
+            Plan::Structure(data) => ("structure", data),
         };
         Ok(json!({ "plan": kind, "data": data }).to_string())
     }
@@ -43,6 +48,22 @@ impl Canvas for MemoryCanvas {
     fn hand_over(&self, program: &str, to: &Path, _next: &'static str) -> Result<(), Failure> {
         self.handed.borrow_mut().push((to.to_path_buf(), program.to_string()));
         Ok(())
+    }
+
+    fn handed(&self, from: &Path, next: &'static str) -> Result<String, Failure> {
+        self.handed.borrow().iter().rev().find(|(to, _)| to == from).map(|(_, program)| program.clone()).ok_or_else(|| failed(format!("nothing at {}", from.display()), next))
+    }
+
+    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure> {
+        let step = |step: &str, name: &str| json!({ "step": step, "name": name }).to_string();
+        Ok(Package {
+            upload: json!(programs).to_string(),
+            file: "package.json",
+            kind: "application/json",
+            open: step("open", ""),
+            runs: programs.iter().map(|(name, _)| step("run", name)).collect(),
+            close: step("close", ""),
+        })
     }
 
     fn answer(&self, from: &Path, unread: &'static str, _unlike: &'static str) -> Result<Value, Failure> {
@@ -61,14 +82,39 @@ impl Canvas for MemoryCanvas {
         *self.stored.borrow_mut() = record.stored.clone();
         Ok(())
     }
+
+    fn unpublished(&self) -> Result<Vec<Change>, Failure> {
+        Ok(self.unpublished.borrow().clone())
+    }
+
+    fn publish(&self, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure> {
+        let changes = self.unpublished.take();
+        if changes.is_empty() {
+            return Ok((changes, None));
+        }
+        self.history.borrow_mut().push(describe(&changes));
+        Ok((changes, self.history.borrow().last().cloned()))
+    }
+
+    fn sign_in(&self) -> Result<String, Failure> {
+        Ok("memory".into())
+    }
 }
 
 /// A showcase of the captures it is given: `(item, state, the capture's root layer)` under every directory asked.
 #[derive(Default)]
 pub(crate) struct GivenShowcase {
     pub(crate) captures: Vec<(&'static str, &'static str, Value)>,
+    /// The same in the light appearance, where a test tells the two apart.
+    pub(crate) light: Vec<(&'static str, &'static str, Value)>,
     /// The token source's text.
     pub(crate) tokens: &'static str,
+    pub(crate) revision: &'static str,
+}
+
+fn states(captures: &[(&'static str, &'static str, Value)]) -> Vec<State> {
+    let screen = json!({ "width": 418, "height": 916, "dpr": 3 });
+    captures.iter().map(|(item, state, root)| State { item: item.to_string(), state: state.to_string(), capture: json!({ "screen": screen, "root": root }) }).collect()
 }
 
 impl Showcase for GivenShowcase {
@@ -76,17 +122,21 @@ impl Showcase for GivenShowcase {
         Ok(self.captures.iter().map(|(item, state, _)| (item.to_string(), state.to_string())).collect())
     }
 
+    fn titles(&self) -> Result<Vec<(String, String)>, Failure> {
+        Ok(Vec::new())
+    }
+
     fn capture(&self, _shown: &Shown, _skin: &str, _out: &Path) -> Result<(Vec<String>, u64), Failure> {
         Ok((self.captures.iter().map(|(item, state, _)| format!("{item}.{state}")).collect(), 0))
     }
 
-    fn capture_skins(&self, _export: &str, skins: &[String], _keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure> {
-        skins.iter().map(|_| self.captured(Path::new(""))).collect()
+    fn capture_skins(&self, _export: &str, skins: &[String], scheme: &str, _keep: Option<&Path>) -> Result<Vec<Vec<State>>, Failure> {
+        let shown = if scheme == "light" && !self.light.is_empty() { &self.light } else { &self.captures };
+        Ok(skins.iter().map(|_| states(shown)).collect())
     }
 
     fn captured(&self, _dir: &Path) -> Result<Vec<State>, Failure> {
-        let screen = json!({ "width": 418, "height": 916, "dpr": 3 });
-        Ok(self.captures.iter().map(|(item, state, root)| State { item: item.to_string(), state: state.to_string(), capture: json!({ "screen": screen, "root": root }) }).collect())
+        Ok(states(&self.captures))
     }
 
     fn shot(&self, _dir: &Path, _name: &str) -> Option<Result<Image, Failure>> {
@@ -107,6 +157,10 @@ impl Showcase for GivenShowcase {
 
     fn tokens(&self) -> Result<Tokens, Failure> {
         Tokens::read(self.tokens).map_err(|e| failed(e, NOT_GIVEN))
+    }
+
+    fn revision(&self) -> Result<String, Failure> {
+        Ok(self.revision.to_string())
     }
 
     fn screen(&self, file: &Path) -> Result<Value, Failure> {

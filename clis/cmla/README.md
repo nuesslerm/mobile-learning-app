@@ -1,24 +1,47 @@
 # CMLA
 
-CMLA is the macOS capture agent: a background menu-bar app that captures the main display on a customizable global shortcut, runs local Apple Vision OCR, and optionally adds the frontmost app's Accessibility (AX) text. It never writes the screenshot to disk.
+CMLA sends a Mac window capture to the paired RCA service on each global shortcut. Captured material can include text outside the viewport. Use only material you are allowed to send.
 
-## Build and install
+## Setup
+
+Build with a stable signing identity so macOS can recognize the app across rebuilds. Quit any existing CMLA instance before replacing it.
 
 ```sh
-export CMLA_SIGN_ID="Apple Development: <your identity>"   # keeps TCC grants across rebuilds
+export CMLA_SIGN_ID="Apple Development: <your identity>"
 clis/cmla/build.sh
-cp -R clis/cmla/dist/CMLA.app /Applications/CMLA.app
-open -a /Applications/CMLA.app
+ditto clis/cmla/dist/CMLA.app /Applications/CMLA.app
+open /Applications/CMLA.app
 ```
 
-`CMLA.app` is an `LSUIElement` app: it has no Dock icon or main window and runs only in the menu bar. Closing its settings/recorder windows keeps the process running in the background; only **Quit CMLA** stops it. Grant **Screen Recording** when prompted (menu: Grant Screen Recording…); optional **Accessibility** is needed only when **Include Frontmost App Text (AX)** is enabled.
+Open the CMLA menu or reopen the running app in Finder. Choose **Pair with RCA…** and enter the RCA HTTPS origin and a single-use code from `wf rca pair --service`. Local testing also accepts HTTP on loopback. CMLA stores the issued device token and its endpoint together in the login Keychain. Forgetting the server removes this local credential.
 
-## Menu
+Grant Accessibility for document text and Screen Recording for window images in System Settings. Each permission is independent. Choose a browser mode explicitly during the comparison. The menu lets you record or reset each shortcut separately.
 
-- **Capture Now** — runs the same action as the global shortcut (default `⌃⌥⌘S`).
-- **Shortcut ▸ Record Shortcut…** — press the desired key combination; requires `⌃`, `⌥`, `⌘` or a function key. Saved in `UserDefaults` and registered with Carbon `RegisterEventHotKey`.
-- **Include Frontmost App Text (AX)** — off by default; adds the frontmost app's accessibility tree text.
-- **Ingest Server…** — optional `POST` endpoint and device bearer (token in Keychain). With no endpoint set, captures are copied to the clipboard.
-- **Start at Login** — registers the app with `SMAppService.mainApp`.
+| Default keys | Action |
+| --- | --- |
+| ⌃⌥⌘S | Capture with the selected browser mode |
+| ⌃⌥⌘D | Window image only |
+| ⌃⌥⌘A | Accessibility text only |
+| ⌃⌥⌘N | Start a new problem with the selected mode |
 
-Diagnostics are appended to `~/Library/Logs/CMLA.log` (timings and error messages only; no screen text).
+Chrome and Firefox support all three modes. In other apps the configured shortcut takes an image. Explicit text capture uses the focused window. An unpaired installation sends nothing. The configured browser shortcut requires a mode selection.
+
+## Capture
+
+Each press starts a destination lookup and the requested reads. New problem skips the lookup. Hybrid returns as soon as both inputs resolve. The provisional deadline is one second from the press. A missing input can yield a partial hybrid capture. A missing window, lost target, failed lookup or two unusable inputs drop the attempt. CMLA sends once, with no disk queue or automatic retry. A later press can proceed immediately. The separate `wf rca capture` sender retains its queue.
+
+Read-only accessibility depends on what the app exposes. Editors and canvas content can be incomplete. macOS controls all permission prompts and recording indicators. Capture does no local OCR and leaves the clipboard alone.
+
+## Verification
+
+Run the following on macOS from the repository root.
+
+```sh
+mkdir -p clis/cmla/dist
+swiftc -swift-version 5 -parse-as-library \
+  clis/cmla/Sources/CMLA/{Press,CaptureEngine,AXTextExtractor,Log,IngestClient}.swift \
+  clis/cmla/Tests/CaptureTests.swift -o clis/cmla/dist/check
+clis/cmla/dist/check
+```
+
+A development build (`CMLA_DEBUG=1`) records timing, dimensions and failure metadata in `~/Library/Logs/CMLA.log`. Development launch arguments `-benchmarkDeadline 200` and `-benchmarkVisible YES` select the shorter deadline and a viewport filter. Verify actual fact equivalence before scoring a visible-only sample. The [installed run report](../../docs/plans/rca-reader/captures/installed/README.md) includes the observed limitations.

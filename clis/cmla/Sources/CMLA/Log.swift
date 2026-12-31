@@ -1,6 +1,19 @@
 import Foundation
 
-/// Small append-only diagnostic log at ~/Library/Logs/CMLA.log (no captured screen text).
+struct Trace {
+    let id: String
+    let start: ContinuousClock.Instant
+
+    func log(_ message: @autoclosure () -> String) {
+        #if DEBUG
+        let elapsed = start.duration(to: .now).components
+        let us = elapsed.seconds * 1_000_000 + elapsed.attoseconds / 1_000_000_000_000
+        AppLog.write("id=\(id) us=\(us) \(message())")
+        #endif
+    }
+}
+
+#if DEBUG
 enum AppLog {
     private static let lock = NSLock()
     private static let fileURL: URL = {
@@ -26,3 +39,4 @@ enum AppLog {
         }
     }
 }
+#endif

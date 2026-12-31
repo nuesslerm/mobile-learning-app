@@ -1,0 +1,549 @@
+{
+  "milestone": "B1",
+  "baseRevision": "ecc2d772ea236b083c005d98e266dc36e75b49a0",
+  "os": "27.2.1",
+  "sourceManifestSha256": "eba8b259e182ded3f64fcd187904450e61ec5d1050fac1e1a478baa27cd1a030",
+  "mode": "independent window acquisition",
+  "reader": null,
+  "items": [
+    {
+      "case": "oranges",
+      "browser": "chrome",
+      "publication": "reconstruction",
+      "directory": "chrome/oranges",
+      "window": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "x": 103,
+        "y": 70
+      },
+      "images": [
+        {
+          "step": "oranges/1",
+          "capturedAt": "2026-12-31T04:38:08.150+00:00",
+          "sha256": "9d707cd1abbae8e02fd6295586ba2a59006217f69a2cdcb16dbe6038965bce8c",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9881
+        },
+        {
+          "step": "oranges/2",
+          "capturedAt": "2026-12-31T04:38:12.706+00:00",
+          "sha256": "d543d9c5ecc6c45d53169c377baa8531bdf556625391d718b3b71205a0b87a24",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9898
+        }
+      ],
+      "recording": {
+        "sha256": "7df4b34513f6492021800c8c51e1a0669bd083579179764ab0546fd89dd64aaa",
+        "recordedAt": "2026-12-31T04:38:06.783+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "6.160000",
+        "nb_frames": "74"
+      }
+    },
+    {
+      "case": "flight",
+      "browser": "chrome",
+      "publication": "reconstruction",
+      "directory": "chrome/flight",
+      "window": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "flight/1",
+          "capturedAt": "2026-12-31T04:38:41.356+00:00",
+          "sha256": "8018915335e94cae75635e6e9e7e601fe5f40f4e0f01d62368af003f6d1f63e6",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9957
+        },
+        {
+          "step": "flight/2",
+          "capturedAt": "2026-12-31T04:38:46.652+00:00",
+          "sha256": "15b649d35379da1cd4342804ca4df28e1a780b3fab9efac0c0892534f16c2616",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.996
+        }
+      ],
+      "recording": {
+        "sha256": "88fe1aa9fc11a2cf84c6b44868951bb59ef1e8b6712ddcf964066ff3b5cf235b",
+        "recordedAt": "2026-12-31T04:38:40.455+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "6.490000",
+        "nb_frames": "78"
+      }
+    },
+    {
+      "case": "workers",
+      "browser": "chrome",
+      "publication": "reconstruction",
+      "directory": "chrome/workers",
+      "window": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "workers/1",
+          "capturedAt": "2026-12-31T04:39:48.139+00:00",
+          "sha256": "c942d700c803d6180e32165e1a179b250a1df9ea931072729ea42180223eecd1",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9934
+        },
+        {
+          "step": "workers/2",
+          "capturedAt": "2026-12-31T04:39:52.473+00:00",
+          "sha256": "b510a700890d69fd8e2ed6c3cc973e2fafb165a3fcbe5fb4154303428f8b443b",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9942
+        }
+      ],
+      "recording": {
+        "sha256": "9da28bb23ad40d4526da6ed69444fa595aeb7dd96f0c1789f52bf1e06b333ba7",
+        "recordedAt": "2026-12-31T04:39:46.855+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "5.866667",
+        "nb_frames": "70"
+      }
+    },
+    {
+      "case": "breaker",
+      "browser": "chrome",
+      "publication": "repository",
+      "directory": "chrome/breaker",
+      "window": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "breaker/1",
+          "capturedAt": "2026-12-31T04:40:22.696+00:00",
+          "sha256": "7160ca8ddf347dc64c147f0d0e6e828115cae63569f3af1a26eabcc438430e48",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9908
+        },
+        {
+          "step": "breaker/2",
+          "capturedAt": "2026-12-31T04:40:26.979+00:00",
+          "sha256": "2cd68cb0d2aacb024cfeaca241a0348bdf1263dbd5e4d72f6ca063ca1a2b7861",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9936
+        }
+      ],
+      "recording": {
+        "sha256": "43d3cb904a4418d147609f146677287d8404daed101102a96d014c202740c443",
+        "recordedAt": "2026-12-31T04:40:21.421+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "5.843333",
+        "nb_frames": "70"
+      }
+    },
+    {
+      "case": "expiry",
+      "browser": "chrome",
+      "publication": "repository",
+      "directory": "chrome/expiry",
+      "window": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "expiry/1",
+          "capturedAt": "2026-12-31T04:41:12.227+00:00",
+          "sha256": "9dd6a8f35e98ebef4e50f8e5e7acd6e5e4c337d2e40bc2a3689209f4dfca0377",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9917
+        },
+        {
+          "step": "expiry/2",
+          "capturedAt": "2026-12-31T04:41:16.535+00:00",
+          "sha256": "46437e695b1a11f614704bc63aa58da3bfcd1cc36fccb39087ede2271a7180a2",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9942
+        }
+      ],
+      "recording": {
+        "sha256": "1c763df055ff04d086d118e83447a00f7f8c1c51adddf3569511bf3fa78d9d96",
+        "recordedAt": "2026-12-31T04:41:10.824+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "6.010000",
+        "nb_frames": "72"
+      }
+    },
+    {
+      "case": "batches",
+      "browser": "chrome",
+      "publication": "repository",
+      "directory": "chrome/batches",
+      "window": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "batches/1",
+          "capturedAt": "2026-12-31T04:41:33.998+00:00",
+          "sha256": "933b7f5a4dfb713b49e4ac72777a3a4377e1b3d13faf6a1143223cfe16c2f8eb",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9918
+        },
+        {
+          "step": "batches/2",
+          "capturedAt": "2026-12-31T04:41:38.351+00:00",
+          "sha256": "877658173e97bb94d196c638abc4344c3eda72df958735aee5f239bd88b0ad2e",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9938
+        }
+      ],
+      "recording": {
+        "sha256": "5c9d9a4f9c6d19b0df0d0a32150e5b5d51bb08e9d6591d8b0e44cd02e9544c54",
+        "recordedAt": "2026-12-31T04:41:32.646+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "6.010000",
+        "nb_frames": "72"
+      }
+    },
+    {
+      "case": "oranges",
+      "browser": "firefox",
+      "publication": "reconstruction",
+      "directory": "firefox/oranges",
+      "window": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "oranges/1",
+          "capturedAt": "2026-12-31T04:38:33.702+00:00",
+          "sha256": "f78fa6db7da2dd1b7425cdbfd3f433ecbd91c1f10eda51eb48004e5647b31185",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9878
+        },
+        {
+          "step": "oranges/2",
+          "capturedAt": "2026-12-31T04:38:38.644+00:00",
+          "sha256": "d0a61edc1ab0c92af42826639ad3567561eca7fd65ef2cffde64a9faf3e52e61",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9859
+        }
+      ],
+      "recording": {
+        "sha256": "b3283011a804cc865ce0d397ead54195d33a8acfc718c6913cd3b4b895aa377e",
+        "recordedAt": "2026-12-31T04:38:32.381+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "6.708333",
+        "nb_frames": "80"
+      }
+    },
+    {
+      "case": "flight",
+      "browser": "firefox",
+      "publication": "reconstruction",
+      "directory": "firefox/flight",
+      "window": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "flight/1",
+          "capturedAt": "2026-12-31T04:39:19.597+00:00",
+          "sha256": "1a3de1190601a4e9449d1a8d12a489716a98dd7c1110885d14470d4b01c98f95",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9955
+        },
+        {
+          "step": "flight/2",
+          "capturedAt": "2026-12-31T04:39:23.404+00:00",
+          "sha256": "820c9f82e95e50c35ab6dc07f58358885c26f302feb66d4adaf9b1966c425d58",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9959
+        }
+      ],
+      "recording": {
+        "sha256": "15dc9d2a2972c7be50a2289cccb4c09adae808c9daf4f234b6933c5b8103762c",
+        "recordedAt": "2026-12-31T04:39:17.997+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "5.635000",
+        "nb_frames": "67"
+      }
+    },
+    {
+      "case": "workers",
+      "browser": "firefox",
+      "publication": "reconstruction",
+      "directory": "firefox/workers",
+      "window": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "workers/1",
+          "capturedAt": "2026-12-31T04:39:41.120+00:00",
+          "sha256": "631838f8861805964a81e8c4d0c1b49d4a2b4e87014043fce1b02f65b6dd6422",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9933
+        },
+        {
+          "step": "workers/2",
+          "capturedAt": "2026-12-31T04:39:45.776+00:00",
+          "sha256": "ceb2e53e71a6102d060a0ff8e890a1e1be9ff2add83d7db690062820f193fe29",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9936
+        }
+      ],
+      "recording": {
+        "sha256": "db2ba4b67d547971ba537560c4a948a8e218e65d673692fb7c51e6800eb31390",
+        "recordedAt": "2026-12-31T04:39:39.784+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "6.273333",
+        "nb_frames": "75"
+      }
+    },
+    {
+      "case": "breaker",
+      "browser": "firefox",
+      "publication": "repository",
+      "directory": "firefox/breaker",
+      "window": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "breaker/1",
+          "capturedAt": "2026-12-31T04:40:09.620+00:00",
+          "sha256": "cd969b8514f1fb45af73dcf107ce7349dabfdab07f52e8d873bf57b17415557a",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9909
+        },
+        {
+          "step": "breaker/2",
+          "capturedAt": "2026-12-31T04:40:20.296+00:00",
+          "sha256": "55479a9d91b04b17472d6bd6783b0d28e3cf9d254b1b1f50d5833c72c9fb71c0",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9938
+        }
+      ],
+      "recording": {
+        "sha256": "392bf7b189eb1c8455a7bd7089d711ed9b03ce5a610d67b8d831a6dd9284b5f7",
+        "recordedAt": "2026-12-31T04:40:08.305+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "12.283333",
+        "nb_frames": "146"
+      }
+    },
+    {
+      "case": "expiry",
+      "browser": "firefox",
+      "publication": "repository",
+      "directory": "firefox/expiry",
+      "window": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "expiry/1",
+          "capturedAt": "2026-12-31T04:40:50.955+00:00",
+          "sha256": "7e91da1f4dec1e93e4782af60cf39ff29673b06355905800a45d5c301d2ff241",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9912
+        },
+        {
+          "step": "expiry/2",
+          "capturedAt": "2026-12-31T04:41:00.276+00:00",
+          "sha256": "d3a68f6a51dcc25fe50ec0d451f6db7f1cda086dfc803d192642df27a4f28208",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.994
+        }
+      ],
+      "recording": {
+        "sha256": "84af3d1e742044d05b192fc879542e7db6100e3c5e7e93e92f38bf581b8d1f9a",
+        "recordedAt": "2026-12-31T04:40:49.600+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "10.960000",
+        "nb_frames": "130"
+      }
+    },
+    {
+      "case": "batches",
+      "browser": "firefox",
+      "publication": "repository",
+      "directory": "firefox/batches",
+      "window": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "x": 102,
+        "y": 72
+      },
+      "images": [
+        {
+          "step": "batches/1",
+          "capturedAt": "2026-12-31T04:41:40.743+00:00",
+          "sha256": "06b51166258e31bd9eee9338b73e60baf9d3ce63cf3ad906d4e337ea9846cf7e",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.991
+        },
+        {
+          "step": "batches/2",
+          "capturedAt": "2026-12-31T04:41:46.326+00:00",
+          "sha256": "cd4e0bb2f0f839553ffab0f06e4b035221daa1cff1822ec9f2b363d69650b8b1",
+          "width": 3024,
+          "height": 1900,
+          "recordingFrameSSIM": 0.9935
+        }
+      ],
+      "recording": {
+        "sha256": "2ceeaec7837c55b52ce12d2e0699732d439fe9a72f0e0f31951e25584fc23995",
+        "recordedAt": "2026-12-31T04:41:39.497+00:00",
+        "codec_name": "h264",
+        "width": 1512,
+        "height": 950,
+        "duration": "7.108333",
+        "nb_frames": "85"
+      }
+    }
+  ],
+  "installed": {
+    "version": "0.1.0",
+    "build": 1,
+    "binarySha256": "b400d5423c4a8f4993b92701ad8ba9cea1095fee17660b7d0a10cc280404a2fe",
+    "browser": "chrome",
+    "case": "batches",
+    "mode": "installed default",
+    "shortcut": "ctrl+option+command+s",
+    "endpointConfigured": false,
+    "clipboardChanged": false,
+    "clipboardObservationMs": 8044,
+    "toastVisibleInRecording": true,
+    "appLog": "[2026-12-31T04:44:45.967Z] capture.error The operation couldn’t be completed. (TextRecognition.CRImageReaderError error 1.)",
+    "recording": {
+      "sha256": "960ef4d91e47e818e3c1a0093766f02f9a196842dec2f4f1127c6262e9f9560e",
+      "recordedAt": "2026-12-31T04:44:40.873+00:00",
+      "codec_name": "h264",
+      "width": 1728,
+      "height": 1084,
+      "duration": "14.031667",
+      "nb_frames": "48"
+    }
+  }
+}

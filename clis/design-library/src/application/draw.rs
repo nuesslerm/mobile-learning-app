@@ -3,6 +3,7 @@
 use super::ports::{Canvas, Plan, Showcase};
 use super::{failed, Failure};
 use crate::domain::library::fingerprint::{fingerprint, hashed};
+use crate::domain::library::structure::{cells, plan};
 use crate::domain::library::tree::{arranging, drawn, drawn_placed, pairs, tiles, Arranged, State};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -30,13 +31,10 @@ fn text_family(layer: &Value) -> Option<&str> {
     layer["font"]["family"].as_str().or_else(|| layer["children"].as_array()?.iter().find_map(text_family))
 }
 
-/// The canvas font for what the captures were set in: the system font is SF Pro there, and no text at all is Inter.
+/// The canvas font for text set in the system font: SF Pro there, and Inter when the captures hold no text at all.
 fn family(all: &[State]) -> String {
-    match all.iter().find_map(|state| text_family(&state.capture["root"])) {
-        Some("-apple-system" | "system-ui" | "BlinkMacSystemFont") => "SF Pro".into(),
-        Some(named) => named.into(),
-        None => "Inter".into(),
-    }
+    let any = all.iter().any(|state| text_family(&state.capture["root"]).is_some());
+    if any { "SF Pro" } else { "Inter" }.into()
 }
 
 fn key(state: &State) -> String {
@@ -104,6 +102,18 @@ pub fn sheet(canvas: &dyn Canvas, showcase: &dyn Showcase, layers: &Path, skin: 
     let text = canvas.program(&Plan::Sheet(&json!({ "page": page, "sheet": SHEET_PAGE, "scale": scale, "scheme": scheme, "tiles": tiles(&all, skin) })))?;
     canvas.hand_over(&text, out, A_FILE)?;
     Ok(json!({ "script": out, "chars": text.chars().count(), "states": all.len(), "skin": skin, "page": page, "sheet": SHEET_PAGE, "scale": scale, "scheme": scheme }))
+}
+
+/// The library file's pages for the states captured in `layers`: `skins` in the order of their columns, `page` the one
+/// that holds the component sets. With `check` the program only reads the file back.
+pub fn structure(canvas: &dyn Canvas, showcase: &dyn Showcase, layers: &Path, skins: &[&str], page: &str, check: bool, out: &Path) -> Result<Value, Failure> {
+    let mut planned = plan(&showcase.captured(layers)?, skins, page);
+    let pages: Vec<Value> = planned["pages"].as_array().into_iter().flatten().map(|one| one["name"].clone()).collect();
+    let (components, cells) = (planned["items"].as_array().map_or(0, Vec::len), cells(&planned));
+    planned["check"] = json!(check);
+    let text = canvas.program(&Plan::Structure(&planned))?;
+    canvas.hand_over(&text, out, A_FILE)?;
+    Ok(json!({ "script": out, "chars": text.chars().count(), "pages": pages, "components": components, "cells": cells, "check": check }))
 }
 
 pub fn screens(canvas: &dyn Canvas, name: &str, page: &str, out: &Path) -> Result<Value, Failure> {

@@ -1018,7 +1018,7 @@ Stops the daemon and every session in it, or exits 1 when none runs. Frozen as s
 
 ### `wf design`
 
-The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and `unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
 
 Usage: `wf design <command>`
 
@@ -1033,7 +1033,8 @@ wf design script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out 
 ```text
 Usage: wf design <command>
 
-The design library, drawn on a canvas (Figma today) from the showcase: code is the source, nothing here talks to the canvas.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and
+`unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
 
 Commands:
   capture --export <dir> --skin <id> --out <dir>
@@ -1041,9 +1042,12 @@ Commands:
   script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
                          packs captured layer trees into the scripts that draw them as component sets, their
                          paints bound to Light and Dark colours when both appearances were captured
+  structure --layers <dir> --out <file> [--check]
+                         writes the script that lays the library file out as pages of strict grids, a named section
+                         a component, and reads it back
   stale --export <dir> [--write]
                          which showcase states were drawn in Figma from something the app no longer renders
-  coverage               which members of the skin contract no showcase item shows
+  coverage               which members of the skin contract are not shown in the showcase or not drawn in Figma
   undeclared --export <dir> --skin <id>
                          which states the fuzzer brings a showcase item into that its catalog entry does not declare
   sheet --layers <dir> --skin <id> --out <file>
@@ -1058,6 +1062,12 @@ Commands:
   tokens --out <file> [--page <name>]
                          writes the script that makes the app's spacing, radii and font sizes Figma variables and
                          binds a page's equal values to them
+  pack <script>... --out <dir>
+                         packs written scripts into one file to upload and a short script a script that runs it
+                         from the canvas, so an agent uploads a file where it would write every script out
+  publish                publishes the library file from a container's browser, the commit and the changed names in
+                         the description
+  unpublished            what the library file holds that its published library does not
 ```
 
 </details>
@@ -1093,9 +1103,13 @@ The first state that never shows, or never settles within 10 seconds, ends the r
   --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
              <item>.<state>.png, the screen shot of the same page; for a state taller than the screen the screen is
              grown to the state's last row for the shot, since an app page cuts off what its screen does not show
-  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>). Without it a state
-             shows in the appearance the app prefers, which is dark; the browser's own colour scheme does not decide it.
-  --device   the browser session (default: the only open one)
+  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>, and the run's own
+             session shows it). Without it a state shows in the appearance the app prefers, which is dark.
+  --device   a browser session someone else opened, used as it is. Without it the run opens a headless session of the
+             page alone, in the asked appearance, and closes it: the safe way. A session of your own must show the
+             page alone (wf browser start-device --plain), or the run ends at the first state: in a phone frame the
+             screen shot is of the frame. Open it in the asked appearance too (--color-scheme), since a browser
+             follows its own colour scheme wherever a page asks the system for it.
   --catalog  the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in the
              repository); an item's states are read from its `states: [...]`
   --timeout  how long a state may take to show its specimen, in ms (default 20000)
@@ -1109,9 +1123,9 @@ their layers added up. The directory is what --layers takes in `wf design stale`
 
 ### `wf design coverage`
 
-Which members of the skin contract no showcase item shows, so they cannot be used in a Figma screen yet. It reports and never fails on a finding.
+Which members of the skin contract no showcase item shows, and which are shown and not drawn in the Figma library. It reads files only and never fails on a finding.
 
-Usage: `wf design coverage [--contract <file>] [--showcase <dir>]`
+Usage: `wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]`
 
 Examples:
 
@@ -1122,16 +1136,21 @@ wf design coverage
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf design coverage [--contract <file>] [--showcase <dir>]
+Usage: wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]
 
-Which members of the skin contract no showcase item shows. A component enters the Figma library only through a showcase
-item, so a missing member cannot be used in a Figma screen yet. A member counts as shown when an item's source names it
-as `skin.<Member>`. It reports and never fails on a finding.
+How far the skin contract has come into the Figma library: which members no showcase item shows, and which are shown
+and not drawn. A component enters the library only through a showcase item, so a missing member cannot be used in a
+Figma screen yet. A member counts as shown when an item's source names it as `skin.<Member>`. It counts as drawn when
+the catalog holds an item titled with its name that declares states, and the record holds every one of them as drawn,
+for each recorded skin in the dark and the light appearance. It reads files only and never fails on a finding.
 
-  --contract  the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
-  --showcase  the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+  --contract      the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
+  --showcase      the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+  --catalog       the file that declares SHOWCASE_CATALOG (default: the showcase's own)
+  --fingerprints  the record of what was drawn (default: frontend/libraries/skin/figma/fingerprints.json)
 
-Result: {members, shown, missing}: the counts, and the names of the members without an item in contract order.
+Result: {members, shown, drawn, missing, undrawn}: the three counts, the names of the members without an item, and the
+names of the members shown and not drawn, both in contract order.
 ```
 
 </details>
@@ -1161,8 +1180,10 @@ fails above the recorded threshold; the check passes when none fails and none is
 Text is judged by its box, not its glyphs, as a golden test with a block font judges it: two renderers never draw the
 same glyphs alike. Before the count, every text is painted over as a block of its own colour on both pictures: the
 capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a text's box on whole
-points, so the web's box grows to whole points the same way. So a text that moved, changed size or colour, or wrapped
-differently counts, and how its letters were drawn does not.
+points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides of
+a centred text. Half a device pixel is nothing a block can show: a web text whose corner is within that of its Figma
+text's stands on the same pixel. So a text that moved, changed size or colour, or wrapped differently counts, and how
+its letters were drawn does not.
 
   --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
                   layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
@@ -1252,6 +1273,76 @@ boxes holds {component, figma, app, off} for each instance: the box of its compo
 component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`
 is the largest `off`. `unmatched` counts, by component, what the real screen has beyond the frame (rows further down a
 list). pass: no defect row, one skin in the frame, and worst within `limits.box` points.
+```
+
+</details>
+
+### `wf design pack`
+
+Packs scripts already written into one file an agent uploads, with a short script per script that runs it from the canvas: the agent writes about 1,500 characters a script into a call where it would otherwise write the script itself, up to 45,000.
+
+Usage: `wf design pack <script>... --out <dir>`
+### `wf design publish`
+
+Publishes the library file from a browser inside a Linux container, so that no window can show on the screen, with the commit and the changed names in the description. Figma has no call for publishing; the version-history entry is the version.
+
+Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--sign-in]`
+
+Examples:
+
+```sh
+wf design pack .context/tmp/figma/scripts/tamagui-01.js .context/tmp/figma/scripts/tamagui-02.js .context/tmp/figma/structure.js --out .context/tmp/figma/packed
+wf design publish
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design pack <script>... --out <dir>
+
+Packs scripts already written (wf design script, structure, sheet, tokens) into one file that is uploaded, so an agent
+uploads a file where it would otherwise have to write every script out in a call of its own. Figma imports the upload
+as text layers on a page of its own, `.transport`, and a short script a script runs each from there.
+
+  <script>  the scripts, in the order they are to run
+  --out     the directory the package and its scripts go to
+
+In the directory:
+
+  open.js        makes the page `.transport`, or empties it, and answers {page}: its id
+  package.svg    the upload: ask the connector's upload_assets for one address with that page as currentPageId, and POST
+                 the file there as image/svg+xml
+  NN-<name>.js   runs the script of that name from the page and answers what the script answers; it fails when the
+                 page holds no such script, or another one than was packed
+  close.js       removes the page
+
+Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
+each with the script it runs.
+Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--sign-in]
+
+Publishes the library file: opens it in a browser inside a Linux container, opens Assets > Libraries > Publish, reads
+the changes the dialog lists, writes the commit and the changed names into the description and presses Publish. It then
+waits for the entry in the file's version history that opens with that description. No window can show on the screen:
+the browser is windowed on a screen of the container's own (Figma refuses a headless browser), and the run ends by
+quitting it, which removes the container. Figma has no call for publishing and gives no version number: the history
+entry is the version, and rolling back is restoring an older entry and publishing again. With nothing unpublished it
+presses nothing.
+
+It needs a container runtime (OrbStack or Docker) and runs the stock image mcr.microsoft.com/playwright as it is; no
+image is built. The Figma sign-in is saved in the browser's profile, a volume of the runtime named wf-design-<profile>,
+outside the repository. A signed-out browser ends the run with "sign in once".
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, serve its screen to a
+                  web viewer and print `sign in to Figma at <link>` on stderr (a tailnet https link when this machine
+                  is on a tailnet, so a phone reaches it; else http://127.0.0.1:16080), wait up to thirty minutes
+                  until Figma is signed in there, then quit it. Nothing is attached to the page while its owner signs in
+
+Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
+{group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
+nothing to publish `published` is 0 and `description` and `history` are null. With --sign-in: {signed_in}, the profile.
 ```
 
 </details>
@@ -1351,7 +1442,9 @@ up. A frame that fails stays placed with its pins and is named: the page held so
 margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
 auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
 
-SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out.
+SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. Text the page
+set in a named family keeps it; a fixed-width family the canvas cannot load (Menlo, SF Mono) is set in Roboto Mono and
+spaced out to the page's width, and the script's answer names it in `standIns`.
 A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
 it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
 switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
@@ -1370,8 +1463,8 @@ that differs ends the run with its name. Fingerprints are of the dark capture al
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, with --light {colours, bound}: the names
 of the pairs, and the states that are only bound; with --arrange {arranged}: the states that are only arranged. A
 script returns {page, sets: [{name, id, created, variants: [{name, id, created, width, height}]}], texts: [{variant,
-text, web, figma}], unbound, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in the web
-render beside its width in Figma, the variants --bind could not bind because Figma holds other layers than the capture
+text, web, figma}], standIns, unbound, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
+the web render beside its width in Figma, the families stood in for, the variants --bind could not bind because Figma holds other layers than the capture
 (draw those without --bind), and the auto-layouts: how many frames have one now, the frames that stay placed as
 `<set>/<variant>/<layer path> <points a box moved>`, the variants --arrange found with other layers than the capture
 (draw those), and the farthest a box of a kept auto-layout moved, in points. The builder is TypeScript: Node 22.13
@@ -1439,17 +1532,19 @@ wf design stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf design stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]
-       wf design stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]
+Usage: wf design stale --export <dir> [--skin <id>] [--scheme light|dark] [--out <dir>] [--fingerprints <file>] [--write]
+       wf design stale --layers <dir> --skin <id> [--scheme light|dark] [--fingerprints <file>] [--write]
        wf design stale --sources [--fingerprints <file>]
 
 Which showcase states the Figma library is behind on. Each captured state gets a fingerprint of everything it would
-draw; a state is stale when its fingerprint differs from the recorded one, new when none is recorded, gone when it is
-recorded but no longer captured. It reports and never fails on a finding.
+draw, one in the dark appearance and one in the light; a state is stale when its fingerprint differs from the recorded
+one, new when none is recorded, gone when it is recorded but no longer captured. It reports and never fails on a
+finding.
 
-With --export the check is one call and needs no browser session: it serves the web export, opens a headless dark
-session of its own, captures every declared state in each recorded skin as `wf design capture` does, compares, and
-closes the session. With --layers it compares captures already on disk, one skin a call.
+With --export the check is one call and needs no browser session: it serves the web export and, for the dark
+appearance and then the light, opens a headless session of its own that shows it, captures every declared state in
+each recorded skin as `wf design capture --scheme` does, compares, and closes the session. With --layers it compares
+captures already on disk, one skin in one appearance a call.
 
 With --sources nothing is captured: it says whether the files the showcase is rendered from changed since the library
 was recorded, by one hash over the record's `sources.roots` (tests and build output aside). That answer is the same on
@@ -1459,18 +1554,70 @@ Figma is drawn with (a Mac) can name the stale states. CI runs this one and repo
   --export        a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`). Nothing else may
                   replace the directory during the run: an EAS Update exports into the same one.
   --skin          the skin the captures show; with --export, the one skin to capture instead of every recorded one
-  --out           with --export, a directory that keeps the captures, as <out>/<skin> (default: a temporary one)
+  --scheme        light or dark: the appearance the captures show (default: dark); with --export, the one appearance
+                  to capture instead of both
+  --out           with --export, a directory that keeps the captures, as <out>/<scheme>/<skin> (default: a temporary
+                  one)
   --layers        a directory of <item>.<state>.json, as `wf design capture` or `wf browser layers --out` writes them
   --fingerprints  the record (default: frontend/libraries/skin/figma/fingerprints.json in the repository); it also
                   holds `threshold`, the share of pixels a Figma component may differ from the web render
-  --write         record the captures as drawn, after their states were redrawn in Figma; with --export and no --skin
-                  it records the source hash too
+  --write         record the captures as drawn, after their states were redrawn in Figma; with --export and neither
+                  --skin nor --scheme it records the source hash too
   --catalog, --timeout   with --export, as in `wf design capture`
 
-Result with --export: {behind, skins: [{skin, states, stale, new, gone}], sources, fingerprints, written}: `behind`
-counts the stale, new and gone states of all skins. With --layers: {skin, states, stale, new, gone, sources,
-fingerprints, written}. stale, new and gone list <item>.<state>. `sources` is {changed, hash, recorded, files}, there
+Result with --export: {behind, skins: [{skin, scheme, states, stale, new, gone}], sources, fingerprints, written}: one
+entry a skin in each appearance, dark first, and `behind` counts the stale, new and gone states of all of them. With
+--layers: {skin, scheme, states, stale, new, gone, sources, fingerprints, written}. stale, new and gone list
+<item>.<state>. The record holds the dark fingerprints under `skins` and the light ones under `light`. `sources` is {changed, hash, recorded, files}, there
 when the record names roots, and all that --sources returns besides fingerprints and written.
+```
+
+</details>
+
+### `wf design structure`
+
+Writes the script that lays the library file out and reads it back: a named section per component holding a strict grid, its showcase states the rows, the page deciding the columns (skins on the sets page and the two Compare pages, Dark beside Light on a skin's page).
+
+Usage: `wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]`
+
+Examples:
+
+```sh
+wf design structure --layers .context/tmp/layers/tamagui-dark --out .context/tmp/figma/structure.js
+wf design structure --layers .context/tmp/layers/tamagui-dark --out .context/tmp/figma/check.js --check
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]
+
+Writes the script that lays the library file out and reads it back. Every component becomes a named section holding a
+strict grid: its showcase states are the rows, and the page decides the columns.
+
+  the sets page       the component set itself, a column a skin (App, Orca, RN, shadcn), each column on its skin's
+                      backdrop; the variants keep their names, `Skin=<id>, State=<state>`
+  a page a skin       instances of that skin's variants, Dark beside Light
+  Compare · Dark,     instances of every skin's variants in that appearance, a column a skin
+  Compare · Light
+
+A section's heading links to the same component on every other page. An instance stands in a frame set to its skin's
+mode of the collection `Skin` and its appearance's mode of `Scheme`, so the page needs the sets drawn from both
+appearances first (wf design script --light). Run it after every `wf design script` run: a redrawn set is laid out as a
+strip again, and a new one stands outside a section.
+
+  --layers  one skin's captured states (wf design capture): they name the components and their states, in order
+  --out     where the script goes
+  --skins   the skins, in the order of their columns (default: tamagui,orca,rn,shadcn)
+  --page    the page that holds the component sets (default: Components)
+  --check   the script lays nothing out and only reads the file back
+
+Result: {script, chars, pages, components, cells, check}: the pages in their order, and how many components and grid
+cells the plan holds. The script answers {drawn, pages: [{name, sections, cells}], findings: [{page, section, what}]}:
+what it found on each page, and everything that is not as planned, such as a missing page, section, cell, label or
+link, a cell that shows another variant or stands in another mode, a column or row that is not one line or runs into
+the next, a set outside a section, and a section that is no component of the plan. It reports and never fails on a
+finding.
 ```
 
 </details>
@@ -1560,6 +1707,37 @@ Result: {skin, states, screens, undeclared, left, untried, out}. `states` counts
 declared state the crawl started from, the controls it used in order, and the fuzzer's name for the screen. `left`
 are the controls that led off the showcase page. `untried` counts the controls a crawl did not get to try: covered
 by an open menu, or beyond --max-actions.
+```
+
+</details>
+
+### `wf design unpublished`
+
+What the library file holds that its published library does not, read from the file's publish dialog. It reports and never fails on a finding.
+
+Usage: `wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]`
+
+Examples:
+
+```sh
+wf design unpublished
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]
+
+What the library file holds that its published library does not: opens the file's publish dialog in the container's
+browser, as `wf design publish` does and with no window on the screen, reads the changes it lists and cancels.
+It reports and never fails on a finding.
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+
+Result: {unpublished, changes}: the count, and each change as {group, name, change}, for example
+{"group": "Variable collections", "name": "Space", "change": "Added"}.
 ```
 
 </details>

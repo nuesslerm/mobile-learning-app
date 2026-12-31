@@ -1,0 +1,137 @@
+{
+  "target": "hosted",
+  "model": "minimax/MiniMax-M3.1-Flash",
+  "backup": "minimax/MiniMax-M3",
+  "inputs": {
+    "route.png": "3b523e0fa443f9df56840c087399cfa92092c36939e3147d06a2e38312617bd0",
+    "document.json": "4daa21d912d760e16b36b03cf656c1a39fa3c00b3e880eae854eb629b646db05"
+  },
+  "steps": [
+    {
+      "mode": "ax",
+      "runId": "run-69c48ce47fb920af",
+      "videoSha256": "0fd4e15314d36f9d9238b4b911d9da67597fc5a8c1374b9dc5eb73a360fc6322",
+      "recording": "hosted-ax.mp4",
+      "receipt": {
+        "thread": "2d012b3e-7952-40a3-99be-f2be0b3553bb",
+        "turn": "hosted-ax-1798694922539363000-1",
+        "id": "hosted-ax-1798694922539363000",
+        "problem": "hosted-ax-1798694922539363000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax"
+      ],
+      "generation": 1,
+      "events": 21,
+      "status": "complete",
+      "receiptMs": 35,
+      "settledMs": 14680,
+      "answer": "Use Dijkstra’s algorithm on the undirected, non-negative fare graph, excluding Station B. The route-map node and fare data were not captured, so the concrete stops and total fare cannot be determined; the baseline assumes each adjacency entry is `(neighbor, fare)`.",
+      "assistantSha256": "a3999cd83d31614c6cfcca32929eb4bea68d3bfdf8e079c36015124d7360ba7c",
+      "baseMs": 14679
+    },
+    {
+      "mode": "screenshot",
+      "runId": "run-e9c8686c527444ad",
+      "videoSha256": "95f47f8556df467af18929ef00032876880d9e6d6df43acd5937fcde979df5bc",
+      "recording": "hosted-screenshot.mp4",
+      "receipt": {
+        "thread": "9b241bf1-4881-47bf-b4ed-d41192357451",
+        "turn": "hosted-screenshot-1798694922539957000-1",
+        "id": "hosted-screenshot-1798694922539957000",
+        "problem": "hosted-screenshot-1798694922539957000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "image"
+      ],
+      "generation": 1,
+      "events": 16,
+      "status": "complete",
+      "receiptMs": 29,
+      "settledMs": 24699,
+      "answer": "The cheapest route is **A → B → D**, with a total fare of **€5**. Each line can be used in either direction, and the fare is the sum of the fares on the selected lines.",
+      "assistantSha256": "c6e7b9650104bfc85830a1b78639afa33210111a1942b1e31ae029b0b71a815f",
+      "baseMs": 8373
+    },
+    {
+      "mode": "hybrid",
+      "runId": "run-93b45588677198a6",
+      "videoSha256": "954332334d61737cc91934abc6fea6570a50a4e1d276e19b0eac6b89d97f3b3e",
+      "recording": "hosted-hybrid.mp4",
+      "receipt": {
+        "thread": "62089129-749c-41d0-a92a-349419c22836",
+        "turn": "hosted-hybrid-1798694922540504000-1",
+        "id": "hosted-hybrid-1798694922540504000",
+        "problem": "hosted-hybrid-1798694922540504000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 27,
+      "status": "complete",
+      "receiptMs": 29,
+      "settledMs": 16325,
+      "answer": "The cheapest valid route is A → C → D, with a total fare of €11.  \nAssume the fare shown on each edge is the cost of traveling between its endpoints and that closed station B cannot be visited.",
+      "assistantSha256": "f6386a4a10990a0af69e8540caaf274a463a4d6bb68c062230b7a6344bc52a6c",
+      "baseMs": 10311
+    },
+    {
+      "mode": "repeat",
+      "runId": "run-d65ff0c368121383",
+      "videoSha256": "8411977a6179a01be77f09012ea6e2da0c7d64b670f5fb87825089250be998d4",
+      "recording": "hosted-repeat.mp4",
+      "receipt": {
+        "thread": "62089129-749c-41d0-a92a-349419c22836",
+        "turn": "hosted-hybrid-1798694922540504000-1",
+        "id": "hosted-hybrid-1798694922540504000",
+        "problem": "hosted-hybrid-1798694922540504000"
+      },
+      "sourceCount": 1,
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "generation": 1,
+      "events": 0,
+      "status": "complete",
+      "receiptMs": 23,
+      "settledMs": 27,
+      "answer": "The cheapest valid route is A → C → D, with a total fare of €11.  \nAssume the fare shown on each edge is the cost of traveling between its endpoints and that closed station B cannot be visited.",
+      "assistantSha256": "f6386a4a10990a0af69e8540caaf274a463a4d6bb68c062230b7a6344bc52a6c"
+    },
+    {
+      "mode": "sources",
+      "runId": "run-3ab39d05a2925133",
+      "videoSha256": "e519c57acb56e7a1da7a7dabffbae8c5b198818f66182767cf99cfac5eca3d0f",
+      "recording": "hosted-sources.mp4"
+    }
+  ],
+  "service": {
+    "health": {
+      "status": "ok",
+      "wsProtocolVersion": 1,
+      "commit": "73e66430ef72b4e2d34f44190844483d94c6e65b"
+    },
+    "secondNodeHealthMatches": true,
+    "platform": "linux/arm64",
+    "image": "sha256:0d258eb6cff8991c112b9d28c43ab353b9ef47e2a86adcdbd1970fd6d8b3b184",
+    "executorRevision": "0757f8ed08ecfd32eabde79d1adf416adad49a56"
+  },
+  "pairing": [
+    {
+      "stage": "paired",
+      "runId": "run-532d9d5a92fe5614",
+      "ok": false
+    },
+    {
+      "stage": "isolated",
+      "runId": "run-efb05d86b342d5c5",
+      "ok": true
+    }
+  ]
+}

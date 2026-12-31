@@ -4,7 +4,9 @@ pub mod check_screen;
 pub mod coverage;
 pub mod draw;
 pub mod fidelity;
+pub mod pack;
 pub mod ports;
+pub mod publish;
 pub mod stale;
 
 /// Why a use case stopped, and what its caller does next.

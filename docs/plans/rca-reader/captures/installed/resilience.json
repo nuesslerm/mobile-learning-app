@@ -1,0 +1,584 @@
+{
+  "outage": {
+    "imageSha256": null,
+    "milestone": "C2",
+    "revision": "952ecf3fb8c4af45dac4533b7e2467cdac6cd561",
+    "window": {
+      "app": "com.google.Chrome",
+      "builtIn": true,
+      "height": 950,
+      "pid": 50465,
+      "scale": 2,
+      "version": "159.0.8154.113",
+      "width": 1512,
+      "windowId": 62271,
+      "x": 102,
+      "y": 72
+    },
+    "case": "batches",
+    "target": "landscape web iPhone 15 Pro",
+    "runId": "run-0cf8dd8fc7e334d9",
+    "readerHarnessStartMs": 1798696281699,
+    "readerStartRecordingMs": 1798696281844,
+    "timeline": [
+      {
+        "at": 1798696282414,
+        "data": "desktop ready"
+      },
+      {
+        "at": 1798696284640,
+        "data": "private deployment stopped"
+      },
+      {
+        "at": 1798696284770,
+        "data": "1798696284708 N 62271"
+      },
+      {
+        "at": 1798696284899,
+        "data": "attempts returned"
+      },
+      {
+        "at": 1798696285105,
+        "data": "restored"
+      },
+      {
+        "at": 1798696285413,
+        "data": "restarted"
+      }
+    ],
+    "events": {
+      "00A2F6DA-8F0F-4A4F-8D3B-298C959E57F1": [
+        {
+          "us": 22,
+          "event": "shortcut action=4"
+        },
+        {
+          "us": 4337,
+          "event": "press seq=1798696284753 action=4 mode=hybrid budget=1000"
+        },
+        {
+          "us": 6701,
+          "event": "ax.start"
+        },
+        {
+          "us": 6888,
+          "event": "image.start"
+        },
+        {
+          "us": 8245,
+          "event": "ax.end blocks=0 bytes=0"
+        },
+        {
+          "us": 127312,
+          "event": "image.end bytes=631996"
+        },
+        {
+          "us": 128884,
+          "event": "ready"
+        },
+        {
+          "us": 129502,
+          "event": "submit"
+        },
+        {
+          "us": 132897,
+          "event": "delivery.failed code=-1004"
+        }
+      ]
+    },
+    "before": {
+      "selected": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+      "seq": 154,
+      "rows": 29
+    },
+    "after": {
+      "selected": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+      "seq": 153,
+      "rows": 29
+    },
+    "outcomes": {},
+    "recordings": {
+      "outage-desktop.mp4": "dbfb8b12f6c2dcd3881aef567ee2530deb3903040061aa2a490ae46f909555c7",
+      "outage-reader.mp4": "98e1bf4d8f74fe34da822c58536f74fc18a6d762d772c5461c9c5e5a54b29974"
+    }
+  },
+  "rapid": {
+    "imageSha256": null,
+    "milestone": "C2",
+    "revision": "952ecf3fb8c4af45dac4533b7e2467cdac6cd561",
+    "window": {
+      "app": "com.google.Chrome",
+      "builtIn": true,
+      "height": 950,
+      "pid": 50465,
+      "scale": 2,
+      "version": "159.0.8154.113",
+      "width": 1512,
+      "windowId": 62271,
+      "x": 102,
+      "y": 72
+    },
+    "case": "batches",
+    "target": "landscape web iPhone 15 Pro",
+    "runId": "run-630e1926760944d0",
+    "readerHarnessStartMs": 1798696300983,
+    "readerStartRecordingMs": 1798696301215,
+    "timeline": [
+      {
+        "at": 1798696302411,
+        "data": "desktop ready"
+      },
+      {
+        "at": 1798696302696,
+        "data": "1798696302527 D 62271"
+      },
+      {
+        "at": 1798696303057,
+        "data": "1798696302917 N 62271"
+      },
+      {
+        "at": 1798696314922,
+        "data": "attempts returned"
+      },
+      {
+        "at": 1798696333683,
+        "data": "observed"
+      }
+    ],
+    "events": {
+      "B371B8AB-3D40-44DD-82B6-A6BCF5B51DA2": [
+        {
+          "us": 19,
+          "event": "shortcut action=2"
+        },
+        {
+          "us": 10595,
+          "event": "press seq=1798696302678 action=2 mode=screenshot budget=1000"
+        },
+        {
+          "us": 14027,
+          "event": "image.start"
+        },
+        {
+          "us": 239390,
+          "event": "image.end bytes=631996"
+        },
+        {
+          "us": 241300,
+          "event": "ready"
+        },
+        {
+          "us": 242059,
+          "event": "submit"
+        },
+        {
+          "us": 12237339,
+          "event": "receipt"
+        }
+      ],
+      "9B9AFDF5-2936-48D8-8BA4-6E97950F6193": [
+        {
+          "us": 3,
+          "event": "shortcut action=4"
+        },
+        {
+          "us": 2460,
+          "event": "press seq=1798696303067 action=4 mode=hybrid budget=1000"
+        },
+        {
+          "us": 3037,
+          "event": "ax.start"
+        },
+        {
+          "us": 3061,
+          "event": "image.start"
+        },
+        {
+          "us": 4474,
+          "event": "ax.end blocks=0 bytes=0"
+        },
+        {
+          "us": 116203,
+          "event": "image.end bytes=632048"
+        },
+        {
+          "us": 117924,
+          "event": "ready"
+        },
+        {
+          "us": 118486,
+          "event": "submit"
+        },
+        {
+          "us": 128588,
+          "event": "receipt"
+        }
+      ]
+    },
+    "before": {
+      "selected": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+      "seq": 153,
+      "rows": 29
+    },
+    "after": {
+      "selected": "9B9AFDF5-2936-48D8-8BA4-6E97950F6193",
+      "seq": 180,
+      "rows": 35
+    },
+    "outcomes": {
+      "B371B8AB-3D40-44DD-82B6-A6BCF5B51DA2": {
+        "id": "B371B8AB-3D40-44DD-82B6-A6BCF5B51DA2",
+        "problem": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+        "previous": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+        "status": "failed",
+        "level": 0,
+        "thread": "868b78c5-6235-4628-8d81-190409f8b994",
+        "sources": [
+          {
+            "id": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+            "requested": "hybrid",
+            "sequence": 1798696056419,
+            "kind": "image"
+          },
+          {
+            "id": "B371B8AB-3D40-44DD-82B6-A6BCF5B51DA2",
+            "requested": "screenshot",
+            "sequence": 1798696302678,
+            "kind": "image"
+          }
+        ]
+      },
+      "9B9AFDF5-2936-48D8-8BA4-6E97950F6193": {
+        "id": "9B9AFDF5-2936-48D8-8BA4-6E97950F6193",
+        "problem": "9B9AFDF5-2936-48D8-8BA4-6E97950F6193",
+        "previous": null,
+        "status": "complete",
+        "level": 0,
+        "thread": "0d667acf-ff54-42e9-8b8b-6ce438084a4f",
+        "sources": [
+          {
+            "id": "9B9AFDF5-2936-48D8-8BA4-6E97950F6193",
+            "requested": "hybrid",
+            "sequence": 1798696303067,
+            "kind": "image"
+          }
+        ]
+      }
+    },
+    "recordings": {
+      "rapid-desktop.mp4": "dbbc0b15fcce0b0e3a9b1820ab1ad1c61fa683736914ae95150cbe3896c1d14a",
+      "rapid-reader.mp4": "4c99426f6e187e5fea605c8781008bb16c38fda83d1110d33de398fc59044a3b"
+    }
+  },
+  "switch": {
+    "imageSha256": null,
+    "milestone": "C2",
+    "revision": "952ecf3fb8c4af45dac4533b7e2467cdac6cd561",
+    "window": {
+      "app": "com.google.Chrome",
+      "builtIn": true,
+      "height": 950,
+      "pid": 50465,
+      "scale": 2,
+      "version": "159.0.8154.113",
+      "width": 1512,
+      "windowId": 62271,
+      "x": 102,
+      "y": 72
+    },
+    "case": "batches",
+    "target": "landscape web iPhone 15 Pro",
+    "runId": "run-3b793c68e6780606",
+    "readerHarnessStartMs": 1798696427895,
+    "readerStartRecordingMs": 1798696427975,
+    "timeline": [
+      {
+        "at": 1798696428572,
+        "data": "desktop ready"
+      },
+      {
+        "at": 1798696428847,
+        "data": "1798696428792 S 62271\nchanged to test Firefox 1798696428844"
+      },
+      {
+        "at": 1798696428905,
+        "data": "attempts returned"
+      },
+      {
+        "at": 1798696429044,
+        "data": "observed"
+      }
+    ],
+    "events": {
+      "98ABFF3E-6C75-4964-8D2E-A7B4242A79F6": [
+        {
+          "us": 18,
+          "event": "shortcut action=1"
+        },
+        {
+          "us": 3374,
+          "event": "press seq=1798696428830 action=1 mode=hybrid budget=1000"
+        },
+        {
+          "us": 4354,
+          "event": "ax.start"
+        },
+        {
+          "us": 4368,
+          "event": "image.start"
+        },
+        {
+          "us": 5573,
+          "event": "ax.end blocks=0 bytes=0"
+        },
+        {
+          "us": 52004,
+          "event": "image.end bytes=0"
+        },
+        {
+          "us": 57319,
+          "event": "target.changed"
+        }
+      ]
+    },
+    "before": {
+      "selected": "9B9AFDF5-2936-48D8-8BA4-6E97950F6193",
+      "seq": 180,
+      "rows": 35
+    },
+    "after": {
+      "selected": "9B9AFDF5-2936-48D8-8BA4-6E97950F6193",
+      "seq": 180,
+      "rows": 35
+    },
+    "outcomes": {},
+    "recordings": {
+      "switch-desktop.mp4": "a619bafd63eb855cb1637fbdcb3e55a8eb57bc4beaa450b3c403530c8cd16daf",
+      "switch-reader.mp4": "cef3762be8b6040cb3d752a4d013b40384f9bab14db3b328f9ca0e634624e36a"
+    }
+  },
+  "editing": {
+    "imageSha256": "ccd3bf636f96b3bb5bd32b1e7a12011c7b0998666b61b026f92b93ed99ebcad3",
+    "milestone": "C2",
+    "revision": "952ecf3fb8c4af45dac4533b7e2467cdac6cd561",
+    "window": {
+      "app": "com.google.Chrome",
+      "builtIn": true,
+      "height": 950,
+      "pid": 50465,
+      "scale": 2,
+      "version": "159.0.8154.113",
+      "width": 1512,
+      "windowId": 62429,
+      "x": 102,
+      "y": 72
+    },
+    "case": "editing-control",
+    "target": "landscape web iPhone 15 Pro",
+    "runId": "run-183846845dff5d94",
+    "readerHarnessStartMs": 1798696558072,
+    "readerStartRecordingMs": 1798696558191,
+    "timeline": [
+      {
+        "at": 1798696558911,
+        "data": "desktop ready"
+      },
+      {
+        "at": 1798696560107,
+        "data": "1798696559170 N 62429"
+      },
+      {
+        "at": 1798696560107,
+        "data": "unchanged front PID, window, cursor and clipboard count at receipt 1798696559403"
+      },
+      {
+        "at": 1798696560298,
+        "data": "unchanged after edit"
+      },
+      {
+        "at": 1798696560300,
+        "data": "attempts returned"
+      },
+      {
+        "at": 1798696577603,
+        "data": "observed"
+      }
+    ],
+    "events": {
+      "89729F01-C16A-4906-A911-221E82CD137B": [
+        {
+          "us": 18,
+          "event": "shortcut action=4"
+        },
+        {
+          "us": 3470,
+          "event": "press seq=1798696559221 action=4 mode=hybrid budget=1000"
+        },
+        {
+          "us": 4543,
+          "event": "ax.start"
+        },
+        {
+          "us": 4567,
+          "event": "image.start"
+        },
+        {
+          "us": 5576,
+          "event": "ax.end blocks=0 bytes=0"
+        },
+        {
+          "us": 148889,
+          "event": "image.end bytes=313471"
+        },
+        {
+          "us": 157767,
+          "event": "ready"
+        },
+        {
+          "us": 163582,
+          "event": "submit"
+        },
+        {
+          "us": 177975,
+          "event": "receipt"
+        }
+      ]
+    },
+    "before": {
+      "selected": "246E4BBC-F194-4868-87B4-F4B230C8DF33",
+      "seq": 197,
+      "rows": 38
+    },
+    "after": {
+      "selected": "89729F01-C16A-4906-A911-221E82CD137B",
+      "seq": 214,
+      "rows": 41
+    },
+    "outcomes": {
+      "89729F01-C16A-4906-A911-221E82CD137B": {
+        "id": "89729F01-C16A-4906-A911-221E82CD137B",
+        "problem": "89729F01-C16A-4906-A911-221E82CD137B",
+        "previous": null,
+        "status": "complete",
+        "level": 0,
+        "thread": "b657a03c-3a77-436a-9aed-cde6b3e5f34d",
+        "sources": [
+          {
+            "id": "89729F01-C16A-4906-A911-221E82CD137B",
+            "requested": "hybrid",
+            "sequence": 1798696559221,
+            "kind": "image"
+          }
+        ]
+      }
+    },
+    "recordings": {
+      "editing-desktop.mp4": "34034358e3d845723ee9e0f02c3149d0891d306a2018fe2d51bc14e6c7496403",
+      "editing-reader.mp4": "c487b28cb20ea21ee7fc19cb9d9f0dd3d508e7c633c6c27396ed243097abefb8"
+    }
+  },
+  "firefox": {
+    "imageSha256": "8b9615530ac010679afed0ae4e6108660fae43d8ced2445e7f7005d56af6956b",
+    "milestone": "C2",
+    "revision": "952ecf3fb8c4af45dac4533b7e2467cdac6cd561",
+    "window": {
+      "app": "org.mozilla.firefox",
+      "builtIn": true,
+      "height": 950,
+      "pid": 59633,
+      "scale": 2,
+      "version": "162.0.2",
+      "width": 1512,
+      "windowId": 62028,
+      "x": 102,
+      "y": 72
+    },
+    "case": "batches",
+    "target": "landscape web iPhone 15 Pro",
+    "runId": "run-37905257631170ce",
+    "readerHarnessStartMs": 1798696819743,
+    "readerStartRecordingMs": 1798696819883,
+    "timeline": [
+      {
+        "at": 1798696820641,
+        "data": "desktop ready"
+      },
+      {
+        "at": 1798696820785,
+        "data": "1798696820719 N 62028"
+      },
+      {
+        "at": 1798696820951,
+        "data": "attempts returned"
+      },
+      {
+        "at": 1798696851092,
+        "data": "observed"
+      }
+    ],
+    "events": {
+      "747DFD74-256E-404B-A7AC-1A02369D502C": [
+        {
+          "us": 20,
+          "event": "shortcut action=4"
+        },
+        {
+          "us": 3427,
+          "event": "press seq=1798696820775 action=4 mode=screenshot budget=1000"
+        },
+        {
+          "us": 6359,
+          "event": "image.start"
+        },
+        {
+          "us": 130027,
+          "event": "image.end bytes=867015"
+        },
+        {
+          "us": 132034,
+          "event": "ready"
+        },
+        {
+          "us": 132924,
+          "event": "submit"
+        },
+        {
+          "us": 144260,
+          "event": "receipt"
+        }
+      ]
+    },
+    "before": {
+      "selected": "89729F01-C16A-4906-A911-221E82CD137B",
+      "seq": 214,
+      "rows": 41
+    },
+    "after": {
+      "selected": "747DFD74-256E-404B-A7AC-1A02369D502C",
+      "seq": 243,
+      "rows": 44
+    },
+    "outcomes": {
+      "747DFD74-256E-404B-A7AC-1A02369D502C": {
+        "id": "747DFD74-256E-404B-A7AC-1A02369D502C",
+        "problem": "747DFD74-256E-404B-A7AC-1A02369D502C",
+        "previous": null,
+        "status": "failed",
+        "level": 0,
+        "thread": "33952021-7b99-4c94-9bbe-31393741f22b",
+        "sources": [
+          {
+            "id": "747DFD74-256E-404B-A7AC-1A02369D502C",
+            "requested": "screenshot",
+            "sequence": 1798696820775,
+            "kind": "image"
+          }
+        ]
+      }
+    },
+    "recordings": {
+      "firefox-desktop.mp4": "d12b87b0e2b2d8d5fdda6fd2108f552a97063cf2c2e86eb002d9544f59a9df5a",
+      "firefox-reader.mp4": "53e0effad67179ca88d1a13ff2ea8df35c82ae199d3b0abb5fcd875aab5c74d9"
+    }
+  }
+}

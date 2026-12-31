@@ -1,0 +1,27 @@
+
+import assert from "node:assert/strict";
+
+// Given the supplied timeline, when calls span two lockouts, then only eligible calls reach the provider.
+assert.deepEqual(sequence, ["ProviderTimeout", "ProviderTimeout", "RangeError", "ProviderTimeout", "Unavailable"], "timeout streak");
+assert.deepEqual([probe, early, recovered], ["ProviderTimeout", "Unavailable", 0], "probe deadline");
+assert.deepEqual(shop.calls, [-1, -1, -2, -1, -1, 0]);
+
+// Given a success after two failures, when another two fail, then the circuit is still closed.
+let time = 7;
+const subject = new Breaker(() => time);
+const timeout = new ProviderTimeout();
+const fail = () => subject.call(() => { throw timeout; });
+for (let i = 0; i < 2; i++) assert.throws(fail, error => error === timeout);
+assert.equal(subject.call(() => false), false);
+for (let i = 0; i < 2; i++) assert.throws(fail, error => error === timeout);
+
+// Given a slow third timeout, when time advances from 7 to 12, then the first probe is due at 42.
+assert.throws(() => subject.call(() => { time = 12; throw timeout; }), error => error === timeout);
+time = 41;
+let calls = 0;
+assert.throws(() => subject.call(() => ++calls), Unavailable);
+assert.equal(calls, 0);
+time = 42;
+const invalid = new RangeError();
+assert.throws(() => subject.call(() => { throw invalid; }), error => error === invalid);
+assert.equal(subject.call(() => ++calls), 1);

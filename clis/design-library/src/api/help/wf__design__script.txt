@@ -37,7 +37,9 @@ up. A frame that fails stays placed with its pins and is named: the page held so
 margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
 auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
 
-SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out.
+SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. Text the page
+set in a named family keeps it; a fixed-width family the canvas cannot load (Menlo, SF Mono) is set in Roboto Mono and
+spaced out to the page's width, and the script's answer names it in `standIns`.
 A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
 it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
 switch on, is spaced out to the width the page gave it. A border takes one stroke colour, its first side's; a side in
@@ -56,8 +58,8 @@ that differs ends the run with its name. Fingerprints are of the dark capture al
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, with --light {colours, bound}: the names
 of the pairs, and the states that are only bound; with --arrange {arranged}: the states that are only arranged. A
 script returns {page, sets: [{name, id, created, variants: [{name, id, created, width, height}]}], texts: [{variant,
-text, web, figma}], unbound, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in the web
-render beside its width in Figma, the variants --bind could not bind because Figma holds other layers than the capture
+text, web, figma}], standIns, unbound, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
+the web render beside its width in Figma, the families stood in for, the variants --bind could not bind because Figma holds other layers than the capture
 (draw those without --bind), and the auto-layouts: how many frames have one now, the frames that stay placed as
 `<set>/<variant>/<layer path> <points a box moved>`, the variants --arrange found with other layers than the capture
 (draw those), and the farthest a box of a kept auto-layout moved, in points. The builder is TypeScript: Node 22.13

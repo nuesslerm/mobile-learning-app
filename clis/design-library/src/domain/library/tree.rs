@@ -464,10 +464,16 @@ impl Packer<'_, '_> {
     }
 }
 
+/// The names a page gives the system font: text set in one of them is drawn in the canvas's own.
+const SYSTEM_FAMILIES: [&str; 3] = ["-apple-system", "system-ui", "BlinkMacSystemFont"];
+
 /// What a text layer says and how it is set.
 fn letters(layer: &Value, out: &mut Map<String, Value>) {
     out.insert("tx".into(), layer["characters"].clone());
     out.insert("fs".into(), json!([layer["font"]["size"], layer["font"]["weight"]]));
+    if let Some(named) = layer["font"]["family"].as_str().filter(|family| !SYSTEM_FAMILIES.contains(family)) {
+        out.insert("ff".into(), json!(named));
+    }
     if layer["lines"].as_u64().unwrap_or(1) > 1 {
         out.insert("ln".into(), layer["lines"].clone());
     }

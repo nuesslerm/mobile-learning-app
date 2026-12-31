@@ -2,7 +2,7 @@
 //! is from its web render.
 use super::Wiring;
 use crate::application::fidelity::Fidelity;
-use crate::application::ports::Sources;
+use crate::application::ports::{Place, Sources};
 use crate::application::{draw, failed, fidelity as compare, Failure};
 use serde_json::Value;
 use std::path::Path;
@@ -23,7 +23,7 @@ pub(super) fn sheet(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         None => None,
     };
     let page = p.val("page").unwrap_or(super::library::PAGE);
-    draw::sheet(&*wired.canvas(None), &*wired.showcase(Sources::default()), Path::new(layers), skin, page, scheme, Path::new(out))
+    draw::sheet(&*wired.canvas(Place::default()), &*wired.showcase(Sources::default()), Path::new(layers), skin, page, scheme, Path::new(out))
 }
 
 pub(super) fn fidelity(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -32,7 +32,7 @@ pub(super) fn fidelity(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure>
         return Err(failed("want --layers <dir>, --sheet <png> and --boxes <file>", usage));
     };
     let ask = Fidelity { layers: Path::new(layers), sheet: Path::new(sheet), boxes: Path::new(boxes), out: p.val("out").map(Path::new), usage };
-    compare::fidelity(&*wired.canvas(p.val("fingerprints")), &*wired.showcase(Sources::default()), &ask)
+    compare::fidelity(&*wired.canvas(super::recorded(p)), &*wired.showcase(Sources::default()), &ask)
 }
 
 #[cfg(test)]

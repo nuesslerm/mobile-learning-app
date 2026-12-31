@@ -424,6 +424,7 @@ impl Group for ChatThreads {
                     kind: "chat".into(),
                     at: parent.sources.last().map_or(1, |s| s.at.saturating_add(1)),
                     image: None,
+                    desktop: None,
                 };
                 return response(
                     call.id,

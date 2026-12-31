@@ -1,5 +1,6 @@
+import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useSkin } from '../SkinContext';
 import type { SkinId } from '../skinSelection';
@@ -13,11 +14,15 @@ export interface IsolatedShowcaseStateProps {
   SkinWrap: ComponentType<{ name: SkinId; children: ReactNode }>;
 }
 
+/** Web: every animation is over at once, so a state that spins is the same picture on every read and one that fades in is in. */
+const STILL = '[data-testid="ShowcaseIsolated"] *{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}';
+
 /** Isolated mode: one showcase state alone on a bare page at its natural size, the reference a Figma component is compared with. */
 export function IsolatedShowcaseState({ itemId, stateId, skinName, SkinWrap }: IsolatedShowcaseStateProps) {
   const state = SHOWCASE_ITEMS.find((item) => item.id === itemId)?.states?.find((entry) => entry.id === stateId);
   return (
     <View style={styles.page} testID="ShowcaseIsolated">
+      {Platform.OS === 'web' ? createElement('style', null, STILL) : null}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <SkinWrap name={skinName}>
           <Backdrop />

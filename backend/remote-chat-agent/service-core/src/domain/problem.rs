@@ -1,3 +1,4 @@
+pub mod desktop;
 pub mod examples;
 pub mod parts;
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,14 @@ pub struct Source {
     pub at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desktop: Option<desktop::Desktop>,
+}
+
+impl Source {
+    pub fn ax(&self) -> Option<&desktop::Document> {
+        self.desktop.as_ref()?.ax.as_ref()
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -93,8 +102,21 @@ impl Capture {
             return Err("Missing or invalid capture".into());
         }
         for source in &self.sources {
+            if let Some(press) = &source.desktop {
+                let image = source.image.is_some();
+                if self.sources.len() != 1
+                    || source.id != self.id
+                    || source.at == 0
+                    || !press.valid(image)
+                    || source.kind != if image { "image" } else { "ax" }
+                {
+                    return Err("Invalid desktop capture".into());
+                }
+            } else if source.kind == "ax" {
+                return Err("Missing accessibility document".into());
+            }
             if !valid_id(&source.id)
-                || !matches!(source.kind.as_str(), "chat" | "speech" | "image")
+                || !matches!(source.kind.as_str(), "chat" | "speech" | "image" | "ax")
                 || source.text.len() > 32768
                 || source.text.trim().is_empty()
             {

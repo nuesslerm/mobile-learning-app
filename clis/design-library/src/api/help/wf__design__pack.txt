@@ -1,0 +1,20 @@
+Usage: wf design pack <script>... --out <dir>
+
+Packs scripts already written (wf design script, structure, sheet, tokens) into one file that is uploaded, so an agent
+uploads a file where it would otherwise have to write every script out in a call of its own. Figma imports the upload
+as text layers on a page of its own, `.transport`, and a short script a script runs each from there.
+
+  <script>  the scripts, in the order they are to run
+  --out     the directory the package and its scripts go to
+
+In the directory:
+
+  open.js        makes the page `.transport`, or empties it, and answers {page}: its id
+  package.svg    the upload: ask the connector's upload_assets for one address with that page as currentPageId, and POST
+                 the file there as image/svg+xml
+  NN-<name>.js   runs the script of that name from the page and answers what the script answers; it fails when the
+                 page holds no such script, or another one than was packed
+  close.js       removes the page
+
+Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
+each with the script it runs.

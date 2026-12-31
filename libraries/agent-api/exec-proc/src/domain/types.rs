@@ -91,8 +91,10 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 
 /// The actions that stay open and take a thread of their own at the executor.
 pub const LONG: &[&str] = &[SESSION_OPEN];
-/// The longest line `session_send` writes, and the most sessions one executor keeps open at once.
+/// Stdin and non-image bytes retain the ordinary line limit.
 pub const SESSION_LINE_MAX: usize = 1 << 20;
+/// Leave room for the envelope in a 16 MiB WebSocket frame.
+pub const SESSION_PROMPT_MAX: usize = 15 << 20;
 pub const SESSIONS_MAX: usize = 64;
 /// What an agent CLI is started with by `session_open`, by program: the arguments are the CLI's own. The caller adds only the per-session flags of
 /// `SESSION_FLAGS`, each checked.
@@ -532,11 +534,34 @@ pub struct SessionSend {
     pub line: String,
 }
 
+fn image_prompt_fits(line: &str) -> bool {
+    let Ok(request) = SessionHttp::parse(line) else { return false };
+    let route = request.path.split('?').next().unwrap_or_default();
+    let session = route.strip_prefix("/session/").and_then(|path| path.strip_suffix("/prompt_async"));
+    if request.method != "POST" || !session.is_some_and(|id| !id.is_empty() && !id.contains('/')) {
+        return false;
+    }
+    let Some(body) = request.body else { return false };
+    let Some(parts) = body["parts"].as_array() else { return false };
+    let images: usize = parts.iter().filter_map(|part| {
+        let mime = part["mime"].as_str()?;
+        if part["type"] != "file" || !matches!(mime, "image/png" | "image/jpeg" | "image/webp") {
+            return None;
+        }
+        let bytes = part["url"].as_str()?.strip_prefix(&format!("data:{mime};base64,"))?;
+        bytes.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=')).then_some(bytes.len())
+    }).sum();
+    line.len().saturating_sub(images) <= SESSION_LINE_MAX
+}
+
 impl SessionSend {
     pub fn parse(args: &Value) -> ExecResult<SessionSend> {
         let line = string(args, "line")?;
-        if line.len() > SESSION_LINE_MAX || line.contains('\n') {
+        if line.contains('\n') {
             return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes")));
+        }
+        if line.len() > SESSION_PROMPT_MAX || (line.len() > SESSION_LINE_MAX && !image_prompt_fits(&line)) {
+            return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes, up to {SESSION_PROMPT_MAX} with inline prompt images")));
         }
         Ok(SessionSend { session: string(args, "session")?, line })
     }
@@ -895,6 +920,30 @@ mod tests {
         assert_eq!(sent.line, "{\"id\":1}");
         assert!(two_lines.code == Code::InvalidArgs && two_lines.message.contains("one line"));
         assert_eq!(LONG, [SESSION_OPEN]);
+    }
+
+    #[test]
+    fn given_a_large_window_capture_when_sending_a_prompt_then_only_image_bytes_get_a_bounded_allowance() {
+        let image = |n: usize| json!({"type":"file","mime":"image/png","url":format!("data:image/png;base64,{}", "AQID".repeat(n / 4))});
+        let send = |path, parts: Value| {
+            let line = json!({"id":7,"method":"POST","path":path,"body":{"parts":parts}}).to_string();
+            SessionSend::parse(&json!({"session":"s1","line":line}))
+        };
+        let prompt = "/session/s1/prompt_async?directory=/work";
+        let pair = json!([image(710_000), image(800_000)]);
+        assert!(send(prompt, pair.clone()).is_ok());
+        assert!(send("/session/s1/message", pair).is_err());
+        assert!(send(prompt, json!([image(512), {"type":"text","text":"x".repeat(SESSION_LINE_MAX)}])).is_err());
+        assert!(send(prompt, json!([image(16 << 20)])).is_err());
+        assert!(SessionSend::parse(&json!({"session":"s1","line":"x".repeat(SESSION_LINE_MAX+1)})).is_err());
+    }
+
+    #[test]
+    fn given_multiple_lines_when_sending_plain_text_then_the_recorded_refusal_is_preserved() {
+        let input = json!({"session":"s1", "line":"first\nsecond"});
+        let error = SessionSend::parse(&input).unwrap_err();
+        assert_eq!(error.code, Code::InvalidArgs);
+        assert_eq!(error.message, "`line` is one line of at most 1048576 bytes");
     }
 
     #[test]

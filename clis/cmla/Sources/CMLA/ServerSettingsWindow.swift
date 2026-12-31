@@ -14,7 +14,7 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
             backing: .buffered,
             defer: false
         )
-        panel.title = "CMLA Ingest Server"
+        panel.title = "CMLA Pair with RCA"
         panel.isReleasedWhenClosed = false
         panel.level = .floating
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
@@ -25,30 +25,28 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         root.wantsLayer = true
         root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
 
-        let heading = NSTextField(labelWithString: "Ingest Server")
+        let heading = NSTextField(labelWithString: "Pair with RCA")
         heading.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
         heading.frame = NSRect(x: 24, y: 204, width: 412, height: 20)
         root.addSubview(heading)
 
-        let endpointLabel = NSTextField(labelWithString: "Endpoint URL (leave empty to copy captures to the clipboard)")
+        let endpointLabel = NSTextField(labelWithString: "RCA address (HTTPS or localhost)")
         endpointLabel.font = NSFont.systemFont(ofSize: 12)
         endpointLabel.textColor = .secondaryLabelColor
         endpointLabel.frame = NSRect(x: 24, y: 176, width: 412, height: 16)
         root.addSubview(endpointLabel)
 
-        endpointField.placeholderString = "https://host.example/v1/capture"
-        endpointField.stringValue = SettingsStore.ingestEndpoint
+        endpointField.placeholderString = "https://host.example"
         endpointField.frame = NSRect(x: 24, y: 146, width: 412, height: 24)
         root.addSubview(endpointField)
 
-        let tokenLabel = NSTextField(labelWithString: "Bearer token (stored in Keychain)")
+        let tokenLabel = NSTextField(labelWithString: "Single-use pairing code from RCA")
         tokenLabel.font = NSFont.systemFont(ofSize: 12)
         tokenLabel.textColor = .secondaryLabelColor
         tokenLabel.frame = NSRect(x: 24, y: 118, width: 412, height: 16)
         root.addSubview(tokenLabel)
 
-        tokenField.placeholderString = "Optional device bearer"
-        tokenField.stringValue = KeychainStore.readIngestToken()
+        tokenField.placeholderString = "Pairing code"
         tokenField.frame = NSRect(x: 24, y: 88, width: 412, height: 24)
         root.addSubview(tokenField)
 
@@ -62,7 +60,7 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         cancelButton.frame = NSRect(x: 262, y: 18, width: 82, height: 30)
         root.addSubview(cancelButton)
 
-        let saveButton = NSButton(title: "Save", target: self, action: #selector(savePressed))
+        let saveButton = NSButton(title: "Pair", target: self, action: #selector(savePressed))
         saveButton.bezelStyle = .rounded
         saveButton.keyEquivalent = "\r"
         saveButton.frame = NSRect(x: 350, y: 18, width: 86, height: 30)
@@ -87,22 +85,22 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         dismiss()
     }
 
-    @objc private func savePressed() {
-        let endpoint = endpointField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !endpoint.isEmpty {
-            guard
-                let url = URL(string: endpoint),
-                let scheme = url.scheme?.lowercased(),
-                (scheme == "http" || scheme == "https"),
-                url.host != nil
-            else {
-                errorLabel.stringValue = "Enter an http(s) URL, or leave empty for clipboard."
-                return
+    @objc private func savePressed(_ sender: NSButton) {
+        let address = endpointField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let code = tokenField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        sender.isEnabled = false
+        errorLabel.stringValue = "Pairing…"
+        Task { @MainActor in
+            defer { sender.isEnabled = true }
+            do {
+                let client = try await IngestClient.pair(address, code: code)
+                guard window?.isVisible == true else { return }
+                try KeychainStore.save(client)
+                dismiss()
+            } catch {
+                errorLabel.stringValue = "Pairing failed. Check the address and use a fresh code."
             }
         }
-        SettingsStore.ingestEndpoint = endpoint
-        KeychainStore.saveIngestToken(tokenField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
-        dismiss()
     }
 
     private func dismiss() {
