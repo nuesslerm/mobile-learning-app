@@ -2,33 +2,33 @@ import Foundation
 import Security
 
 enum KeychainStore {
-    private static let service = "com.pangyo.cmla"
-    private static let tokenAccount = "ingest-token"
-
-    static func readIngestToken() -> String {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: tokenAccount,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else { return "" }
-        return String(data: data, encoding: .utf8) ?? ""
+    private static var item: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "com.pangyo.cmla",
+         kSecAttrAccount as String: "rca-device"]
     }
 
-    static func saveIngestToken(_ token: String) {
-        let base: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: tokenAccount,
-        ]
-        SecItemDelete(base as CFDictionary)
-        guard !token.isEmpty, let data = token.data(using: .utf8) else { return }
-        var item = base
-        item[kSecValueData as String] = data
-        SecItemAdd(item as CFDictionary, nil)
+    static func load() -> IngestClient? {
+        var query = item
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode(IngestClient.self, from: data)
+    }
+
+    static func save(_ device: IngestClient?) throws {
+        guard let device else {
+            let status = SecItemDelete(item as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw IngestClient.Failure.invalid }
+            return
+        }
+        let data = try JSONEncoder().encode(device)
+        let update = [kSecValueData as String: data]
+        var status = SecItemUpdate(item as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(item.merging(update) { _, value in value } as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw IngestClient.Failure.invalid }
     }
 }

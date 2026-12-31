@@ -21,7 +21,6 @@ enum WindowPlacement {
     static func activateForPanel() {
         NSApp.setActivationPolicy(.regular)
         NSApp.unhide(nil)
-        NSRunningApplication.current.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 }

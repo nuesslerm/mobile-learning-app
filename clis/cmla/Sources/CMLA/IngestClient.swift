@@ -1,59 +1,97 @@
 import Foundation
 
-struct IngestMetadata: Codable {
-    let captured_at: String
-    let display: String
-    let app_name: String?
-    let ocr_lines: Int
-    let ax_lines: Int
-}
-
-struct IngestPayload: Codable {
-    let ocr_text: String
-    let ax_text: String?
-    let metadata: IngestMetadata
-}
-
-enum IngestError: LocalizedError {
-    case invalidEndpoint
-    case server(status: Int, body: String)
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidEndpoint:
-            return "Invalid ingest endpoint URL"
-        case .server(let status, let body):
-            let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? "Server returned HTTP \(status)" : "Server returned HTTP \(status): \(trimmed)"
-        }
+private final class SameHost: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }
 
-enum IngestClient {
-    static func send(endpoint: String, token: String?, payload: IngestPayload) async throws {
-        guard
-            let url = URL(string: endpoint),
-            let scheme = url.scheme?.lowercased(),
-            scheme == "http" || scheme == "https",
-            url.host != nil
-        else {
-            throw IngestError.invalidEndpoint
-        }
-        var request = URLRequest(url: url)
+struct IngestClient: Codable {
+    let endpoint: URL
+    private let token: String
+
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.timeoutIntervalForRequest = 35
+        return URLSession(configuration: config, delegate: SameHost(), delegateQueue: nil)
+    }()
+
+    enum Failure: Error { case invalid, refused, disconnected }
+
+    static func pair(_ address: String, code: String) async throws -> Self {
+        guard var url = URLComponents(string: address), let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              url.path.isEmpty || url.path == "/",
+              url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1", "localhost", "[::1]"].contains(host)),
+              !code.isEmpty else { throw Failure.invalid }
+        url.path = "/agent/v1/pair/redeem"
+        guard let redeem = url.url else { throw Failure.invalid }
+        var request = URLRequest(url: redeem, timeoutInterval: 8)
         request.httpMethod = "POST"
-        request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let token, !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONEncoder().encode(["code": code])
+        let (data, response) = try await session.data(for: request)
+        struct Pair: Decodable { let token: String }
+        guard let status = response as? HTTPURLResponse, (200..<300).contains(status.statusCode),
+              let pair = try? JSONDecoder().decode(Pair.self, from: data), !pair.token.isEmpty else {
+            throw Failure.refused
         }
-        request.httpBody = try JSONEncoder().encode(payload)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw IngestError.server(status: 0, body: "No HTTP response")
+        url.scheme = url.scheme == "https" ? "wss" : "ws"
+        url.path = "/agent/v1/socket"
+        guard let endpoint = url.url else { throw Failure.invalid }
+        return Self(endpoint: endpoint, token: pair.token)
+    }
+
+    private struct Call<Params: Encodable>: Encodable {
+        let id = 1
+        let method: String
+        let params: Params
+    }
+
+    private struct Reply: Decodable {
+        struct Result: Decodable {
+            let selected: String?
+            let id: String?
         }
-        guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data.prefix(300), encoding: .utf8) ?? ""
-            throw IngestError.server(status: http.statusCode, body: body)
+        let id: Int
+        let result: Result?
+    }
+
+    private func call<T: Encodable>(_ method: String, _ params: T) async throws -> Reply.Result {
+        var request = URLRequest(url: endpoint)
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let socket = Self.session.webSocketTask(with: request)
+        socket.resume()
+        defer { socket.cancel(with: .normalClosure, reason: nil) }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(method == "problem.destination" ? 4 : 40))
+            socket.cancel()
         }
+        defer { timeout.cancel() }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let bytes = try encoder.encode(Call(method: method, params: params))
+        try await socket.send(.string(String(decoding: bytes, as: UTF8.self)))
+        let data: Data
+        switch try await socket.receive() {
+        case .string(let s): data = Data(s.utf8)
+        case .data(let d): data = d
+        @unknown default: throw Failure.disconnected
+        }
+        let reply = try JSONDecoder().decode(Reply.self, from: data)
+        guard reply.id == 1, let result = reply.result else { throw Failure.refused }
+        return result
+    }
+
+    func destination() async throws -> String? {
+        try await call("problem.destination", [String: String]()).selected
+    }
+
+    func submit(_ capture: Press.Request) async throws {
+        guard try await call("problem.capture", capture).id != nil else { throw Failure.refused }
     }
 }

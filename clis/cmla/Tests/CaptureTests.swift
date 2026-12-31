@@ -1,0 +1,99 @@
+import Foundation
+
+private actor Rendezvous {
+    private var waiting: CheckedContinuation<Void, Never>?
+
+    func meet() async {
+        if let waiting {
+            waiting.resume()
+            self.waiting = nil
+        } else {
+            await withCheckedContinuation { waiting = $0 }
+        }
+    }
+}
+
+@main
+struct CaptureTests {
+    private static let doc = Document(scope: "document", blocks: [
+        .init(role: "AXHeading", text: "Loop"),
+        .init(role: "AXStaticText", text: "    tick()"),
+        .init(role: "AXStaticText", text: "    tick()")
+    ])
+    private static let png = Data([137, 80, 78, 71])
+
+    private static func press(_ mode: InputMode, new: Bool = false) -> Press {
+        Press(id: "press", at: 1245, sequence: 3, requested: mode, newProblem: new)
+    }
+
+    static func main() async throws {
+        // Given explicit shortcuts, when used in another app, then only explicit AX reads text.
+        precondition(Shortcut.ax.mode(browser: false, selected: .screenshot) == .ax)
+        precondition(Shortcut.screenshot.mode(browser: true, selected: .ax) == .screenshot)
+        precondition(Shortcut.configured.mode(browser: false, selected: .ax) == .screenshot)
+        precondition(Shortcut.newProblem.mode(browser: true, selected: .hybrid) == .hybrid)
+        precondition(Shortcut.configured.mode(browser: true, selected: nil) == nil)
+
+        // Given a sharing label, when resolving the active target, then require a containing browser.
+        func window(_ id: UInt32, _ frame: CGRect, _ title: String) -> WindowTarget {
+            WindowTarget(pid: 7, id: id, frame: frame, title: title, browser: true)
+        }
+        let label = window(1, CGRect(x: 112, y: 83, width: 66, height: 20), "Window")
+        let browser = window(2, CGRect(x: 102, y: 72, width: 1512, height: 950), "Playground")
+        let other = window(3, CGRect(x: 1700, y: 0, width: 1512, height: 950), "Other")
+        precondition(WindowTarget.active(in: [label, browser, other]) == browser)
+        precondition(WindowTarget.active(in: [label, other]) == nil)
+        precondition(WindowTarget.active(in: [browser, other]) == browser)
+        precondition(WindowTarget.active(in: []) == nil)
+
+        // Given only one permission, when selecting one input, then never touch the other.
+        let ax = await press(.ax).read(until: .now + .seconds(1), text: { doc }, image: { fatalError() })
+        precondition(ax?.desktop.ax == doc && ax?.kind == "ax" && ax?.image == nil)
+        let shot = await press(.screenshot).read(until: .now + .seconds(1), text: { fatalError() }, image: { png })
+        precondition(shot?.image == "data:image/png;base64,iVBORw==" && shot?.desktop.ax == nil)
+
+        // Given two dependent reads, when both start concurrently, then one source contains both.
+        let barrier = Rendezvous()
+        let hybrid = press(.hybrid)
+        let source = await hybrid.read(until: .now + .seconds(1), text: {
+            await barrier.meet()
+            return doc
+        }, image: {
+            await barrier.meet()
+            return png
+        })!
+        precondition(source.desktop.ax == doc && source.image == shot?.image && source.desktop.requested == .hybrid)
+
+        // Given a captured destination, when encoding, then one press retains its identity and sequence.
+        let request = hybrid.submission(source, selected: "older")
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as! [String: Any]
+        let sources = json["sources"] as! [[String: Any]]
+        precondition(sources.count == 1 && sources[0]["id"] as? String == json["id"] as? String)
+        precondition(request.mode == "continue" && request.parent == "older")
+        precondition(request.sources[0].desktop.sequence == 3 && request.sources[0].at == 1245)
+        precondition(press(.hybrid, new: true).submission(source, selected: "older").parent == nil)
+        precondition(hybrid.submission(source, selected: nil).mode == "new")
+
+        // Given no readable input, when both fail, then there is no request.
+        let empty = await hybrid.read(until: .now + .seconds(1), text: { nil }, image: { nil })
+        precondition(empty == nil)
+        let partial = await hybrid.read(until: .now + .seconds(1), text: { doc }, image: { nil })
+        precondition(partial?.kind == "ax" && partial?.desktop.requested == .hybrid)
+
+        // Given a non-cancellable late read, when time runs out, then deliver only the ready image.
+        let late = Rendezvous()
+        let timeout = await hybrid.read(until: .now + .milliseconds(50), text: {
+            await late.meet()
+            return doc
+        }, image: { png })
+        precondition(timeout?.desktop.ax == nil && timeout?.image == shot?.image)
+        await late.meet()
+
+        // Given an insecure remote host, when pairing, then reject it before sending a code.
+        do {
+            _ = try await IngestClient.pair("http://example.invalid", code: "unused")
+            fatalError()
+        } catch IngestClient.Failure.invalid {}
+        FileHandle.standardOutput.write(Data("8 CMLA behavior groups passed\n".utf8))
+    }
+}

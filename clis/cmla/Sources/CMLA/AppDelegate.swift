@@ -1,327 +1,173 @@
 import AppKit
-import Carbon.HIToolbox
-import CoreGraphics
-import Foundation
-import os
 import ServiceManagement
 
-enum CaptureOutcome {
-    case success(ocrLines: [String], ax: AXExtraction?, capture: ScreenCapture, durationMs: Int)
-    case failure(String)
-}
-
-enum CaptureRunner {
-    static func run(includeAX: Bool) async -> CaptureOutcome {
-        let start = CFAbsoluteTimeGetCurrent()
-        do {
-            let capture = try await CaptureEngine.captureMainDisplay()
-            let afterCapture = CFAbsoluteTimeGetCurrent()
-            let ocrLines = try CaptureEngine.recognizeText(in: capture.image)
-            let afterOCR = CFAbsoluteTimeGetCurrent()
-            var ax: AXExtraction?
-            if includeAX, AXTextExtractor.isTrusted(prompt: false) {
-                ax = AXTextExtractor.frontmostApp()
-            }
-            let afterAX = CFAbsoluteTimeGetCurrent()
-            let elapsed = Int((afterAX - start) * 1000)
-            AppLog.write("capture.ok ocr_lines=\(ocrLines.count) ax_lines=\(ax?.lines.count ?? 0) capture_ms=\(Int((afterCapture - start) * 1000)) ocr_ms=\(Int((afterOCR - afterCapture) * 1000)) ax_ms=\(Int((afterAX - afterOCR) * 1000)) total_ms=\(elapsed)")
-            return .success(ocrLines: ocrLines, ax: ax, capture: capture, durationMs: elapsed)
-        } catch {
-            AppLog.write("capture.error \(error.localizedDescription)")
-            return .failure(error.localizedDescription)
-        }
-    }
-}
-
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let logger = Logger(subsystem: "com.pangyo.cmla", category: "app")
     private var statusItem: NSStatusItem!
-    private var menu: NSMenu!
-    private var shortcut: KeyCombo = SettingsStore.loadShortcut()
-    private var busy = false
-    private var lastCaptureText: String?
-    private var lastCaptureSummary = "No captures yet"
-    private var recorderController: ShortcutRecorderWindowController?
-    private var serverController: ServerSettingsWindowController?
+    private var unavailable = Set<Shortcut>()
+    private var recorder: ShortcutRecorderWindowController?
+    private var settings: ServerSettingsWindowController?
+    private var client: IngestClient?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = statusItem.button {
-            button.title = "CMLA"
-            button.toolTip = "CMLA — capture screen text"
-        }
-        menu = NSMenu()
+        statusItem.button?.title = "CMLA"
+        let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
         statusItem.menu = menu
-        rebuildMenu()
-        installHotKey()
-
-        if !CaptureEngine.screenRecordingGranted() && !SettingsStore.didPromptScreenRecording {
-            SettingsStore.didPromptScreenRecording = true
-            CaptureEngine.requestScreenRecording()
+        client = KeychainStore.load()
+        HotKeyManager.shared.onPress = { [weak self] in self?.capture($0) }
+        for action in Shortcut.allCases {
+            if !HotKeyManager.shared.register(action, combo: SettingsStore.shortcut(action)) {
+                unavailable.insert(action)
+            }
         }
-        logger.info("cmla.launched shortcut=\(self.shortcut.displayString, privacy: .public)")
-        AppLog.write("launched shortcut=\(self.shortcut.displayString) screen_recording=\(CaptureEngine.screenRecordingGranted()) ax=\(AXTextExtractor.isTrusted(prompt: false))")
+        #if DEBUG
+        AppLog.write("setup paired=\(client != nil) screen=\(CGPreflightScreenCaptureAccess()) ax=\(AXIsProcessTrusted()) shortcuts=\(4 - unavailable.count)")
+        #endif
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
-    }
-
-    // MARK: - Menu
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        rebuildMenu()
-    }
-
-    private func makeItem(_ title: String, _ action: Selector?, enabled: Bool = true, state: NSControl.StateValue = .off) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        item.target = self
-        item.isEnabled = enabled
-        item.state = state
-        return item
-    }
-
-    private func rebuildMenu() {
-        guard let menu else { return }
-        menu.removeAllItems()
-
-        menu.addItem(makeItem("Capture Now   \(shortcut.displayString)", #selector(captureAction)))
-
-        let shortcutMenu = NSMenu(title: "Shortcut")
-        shortcutMenu.autoenablesItems = false
-        shortcutMenu.addItem(makeItem("Current: \(shortcut.displayString)", nil, enabled: false))
-        shortcutMenu.addItem(makeItem("Record Shortcut…", #selector(recordShortcutAction)))
-        shortcutMenu.addItem(makeItem("Reset to Default (\(KeyCombo.default.displayString))", #selector(resetShortcutAction)))
-        let shortcutItem = NSMenuItem(title: "Shortcut", action: nil, keyEquivalent: "")
-        shortcutItem.submenu = shortcutMenu
-        menu.addItem(shortcutItem)
-
-        menu.addItem(makeItem("Include Frontmost App Text (AX)", #selector(toggleAXAction), state: SettingsStore.includeAX ? .on : .off))
-        if SettingsStore.includeAX && !AXTextExtractor.isTrusted(prompt: false) {
-            menu.addItem(makeItem("Grant Accessibility…", #selector(grantAccessibilityAction)))
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows {
+            let point = NSEvent.mouseLocation
+            let screen = NSScreen.screens.first { $0.frame.contains(point) }
+            let top = screen.map { NSPoint(x: point.x, y: max(point.y, $0.visibleFrame.minY + 420)) }
+            statusItem.menu?.popUp(positioning: nil, at: top ?? point, in: nil)
         }
-        menu.addItem(.separator())
-
-        if CaptureEngine.screenRecordingGranted() {
-            menu.addItem(makeItem("Screen Recording: Granted", nil, enabled: false))
-        } else {
-            menu.addItem(makeItem("Grant Screen Recording…", #selector(grantScreenRecordingAction)))
-        }
-
-        let endpoint = SettingsStore.ingestEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        menu.addItem(makeItem(endpoint.isEmpty ? "Ingest Server: Clipboard" : "Ingest Server…", #selector(openServerSettingsAction)))
-
-        menu.addItem(makeItem("Copy Last Capture", #selector(copyLastCaptureAction), enabled: lastCaptureText != nil))
-        menu.addItem(makeItem(lastCaptureSummary, nil, enabled: false))
-        menu.addItem(.separator())
-
-        let loginOn = SMAppService.mainApp.status == .enabled
-        menu.addItem(makeItem("Start at Login", #selector(toggleLoginAction), state: loginOn ? .on : .off))
-        menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit CMLA", action: #selector(quitAction), keyEquivalent: "q")
-        quit.target = self
-        quit.keyEquivalentModifierMask = [.command]
-        menu.addItem(quit)
+        return true
     }
 
-    // MARK: - Hotkey
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    private func installHotKey() {
-        let status = HotKeyManager.shared.register(shortcut) { [weak self] in
-            self?.captureNow()
-        }
-        AppLog.write("hotkey.register combo=\(shortcut.displayString) status=\(status)")
-        if status != noErr {
-            logger.error("hotkey.register_failed status=\(status, privacy: .public)")
-            Toast.show("Shortcut \(shortcut.displayString) could not be registered", isError: true)
-        }
-    }
-
-    // MARK: - Capture
-
-    @objc private func captureAction() {
-        captureNow()
-    }
-
-    private func captureNow() {
-        guard !busy else { return }
-        guard CaptureEngine.screenRecordingGranted() else {
-            CaptureEngine.requestScreenRecording()
-            Toast.show("Grant Screen Recording to CMLA", isError: true)
+    private func capture(_ action: Shortcut) {
+        let start = ContinuousClock.now
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let trace = Trace(id: UUID().uuidString, start: start)
+        trace.log("shortcut action=\(action.rawValue)")
+        guard let client else { trace.log("unpaired"); return }
+        guard let target = WindowTarget.focused() else { trace.log("no.window"); return }
+        guard let mode = action.mode(browser: target.browser, selected: SettingsStore.mode) else {
+            trace.log("no.mode")
             return
         }
-        busy = true
-        statusItem.button?.title = "CMLA…"
-        let includeAX = SettingsStore.includeAX
-        Task.detached(priority: .userInitiated) { [weak self] in
-            let outcome = await CaptureRunner.run(includeAX: includeAX)
-            DispatchQueue.main.async {
-                self?.handleOutcome(outcome)
+        let press = Press(id: trace.id, at: now, sequence: SettingsStore.sequence(at: now),
+                          requested: mode, newProblem: action == .newProblem)
+        let budget = SettingsStore.budget
+        let visible = SettingsStore.visible
+        trace.log("press seq=\(press.sequence) action=\(action.rawValue) mode=\(mode.rawValue) budget=\(budget)")
+        Task.detached(priority: .userInitiated) { () async -> Void in
+            async let destination = press.newProblem ? nil : try client.destination()
+            guard let source = await CaptureEngine.capture(press, from: target, start: start,
+                                                            budget: budget, visible: visible) else { return }
+            do {
+                let request = press.submission(source, selected: try await destination)
+                trace.log("submit")
+                try await client.submit(request)
+                trace.log("receipt")
+            } catch {
+                trace.log("delivery.failed code=\((error as NSError).code)")
             }
         }
     }
 
-    private func handleOutcome(_ outcome: CaptureOutcome) {
-        busy = false
-        statusItem.button?.title = "CMLA"
-        switch outcome {
-        case .failure(let message):
-            lastCaptureSummary = "Last capture: failed"
-            logger.error("capture.failed \(message, privacy: .public)")
-            Toast.show("Capture failed: \(message)", isError: true)
-        case .success(let ocrLines, let ax, let capture, let durationMs):
-            let ocrText = ocrLines.joined(separator: "\n")
-            var fullText = ocrText
-            if let ax, !ax.lines.isEmpty {
-                fullText += "\n\n--- Frontmost app text (\(ax.appName)) ---\n" + ax.lines.joined(separator: "\n")
-            }
-            lastCaptureText = fullText
-            let formatter = DateFormatter()
-            formatter.dateFormat = "HH:mm:ss"
-            let stamp = formatter.string(from: capture.capturedAt)
-            let lineCount = ocrLines.count
-            let axLineCount = ax?.lines.count ?? 0
-            logger.info("capture.succeeded ocr_lines=\(lineCount, privacy: .public) ax_lines=\(axLineCount, privacy: .public) duration_ms=\(durationMs, privacy: .public)")
+    private func item(_ title: String, _ action: Selector? = nil, tag: Int = 0) -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        entry.target = self
+        entry.tag = tag
+        entry.isEnabled = action != nil
+        return entry
+    }
 
-            let endpoint = SettingsStore.ingestEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-            if endpoint.isEmpty {
-                copyToClipboard(fullText)
-                lastCaptureSummary = "Last capture \(stamp): \(lineCount) lines, \(durationMs) ms — copied"
-                Toast.show("Captured \(lineCount) lines — copied to clipboard")
-                return
-            }
-
-            let payload = IngestPayload(
-                ocr_text: ocrText,
-                ax_text: (ax?.lines.isEmpty == false) ? ax?.lines.joined(separator: "\n") : nil,
-                metadata: IngestMetadata(
-                    captured_at: ISO8601DateFormatter().string(from: capture.capturedAt),
-                    display: "main",
-                    app_name: ax?.appName,
-                    ocr_lines: lineCount,
-                    ax_lines: axLineCount
-                )
-            )
-            let token = KeychainStore.readIngestToken()
-            lastCaptureSummary = "Last capture \(stamp): \(lineCount) lines — sending…"
-            Task.detached(priority: .userInitiated) {
-                do {
-                    try await IngestClient.send(endpoint: endpoint, token: token, payload: payload)
-                    DispatchQueue.main.async { [weak self] in
-                        self?.lastCaptureSummary = "Last capture \(stamp): \(lineCount) lines — sent"
-                        Toast.show("Captured \(lineCount) lines — sent to server")
-                    }
-                } catch {
-                    let message = error.localizedDescription
-                    DispatchQueue.main.async { [weak self] in
-                        self?.copyToClipboard(fullText)
-                        self?.lastCaptureSummary = "Last capture \(stamp): \(lineCount) lines — upload failed, copied"
-                        Toast.show("Upload failed: \(message) — copied to clipboard", isError: true)
-                    }
-                }
-            }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(item(SettingsStore.mode == nil ? "Choose a browser capture mode" : "Browser capture mode"))
+        for (index, mode) in InputMode.allCases.enumerated() {
+            let entry = item(mode.title, #selector(selectMode), tag: index)
+            entry.state = SettingsStore.mode == mode ? .on : .off
+            menu.addItem(entry)
         }
-    }
-
-    private func copyToClipboard(_ text: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-    }
-
-    // MARK: - Actions
-
-    @objc private func recordShortcutAction() {
-        DispatchQueue.main.async { [weak self] in
-            self?.presentShortcutRecorder()
+        menu.addItem(.separator())
+        for action in Shortcut.allCases {
+            let combo = SettingsStore.shortcut(action)
+            let label = action.title + "    " + combo.displayString + (unavailable.contains(action) ? " (unavailable)" : "")
+            let submenu = NSMenu(title: action.title)
+            submenu.addItem(item("Record shortcut…", #selector(recordShortcut), tag: action.rawValue))
+            submenu.addItem(item("Reset to \(SettingsStore.standard(action).displayString)", #selector(resetShortcut), tag: action.rawValue))
+            let entry = item(label)
+            entry.isEnabled = true
+            entry.submenu = submenu
+            menu.addItem(entry)
         }
+        menu.addItem(.separator())
+        menu.addItem(item(client == nil ? "Pair with RCA…" : "Pair another RCA…", #selector(pair)))
+        if let client {
+            menu.addItem(item("Forget \(client.endpoint.host ?? "RCA")", #selector(forget)))
+        }
+        menu.addItem(AXIsProcessTrusted() ? item("Accessibility granted") : item("Grant Accessibility…", #selector(accessibility)))
+        menu.addItem(CGPreflightScreenCaptureAccess() ? item("Screen Recording granted") : item("Grant Screen Recording…", #selector(screenRecording)))
+        menu.addItem(.separator())
+        let login = item("Start at Login", #selector(toggleLogin))
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
+        menu.addItem(item("Quit CMLA", #selector(quit)))
     }
 
-    private func presentShortcutRecorder() {
-        guard recorderController == nil else { return }
-        let controller = ShortcutRecorderWindowController(
-            initial: shortcut,
-            onRecord: { [weak self] combo in
-                self?.applyShortcut(combo)
-            },
-            onClose: { [weak self] in
-                self?.recorderController = nil
-            }
+    @objc private func selectMode(_ sender: NSMenuItem) {
+        SettingsStore.mode = InputMode.allCases[sender.tag]
+    }
+
+    @objc private func recordShortcut(_ sender: NSMenuItem) {
+        guard recorder == nil, let action = Shortcut(rawValue: sender.tag) else { return }
+        recorder = ShortcutRecorderWindowController(
+            initial: SettingsStore.shortcut(action),
+            onRecord: { [weak self] in self?.configure(action, $0) },
+            onClose: { [weak self] in self?.recorder = nil }
         )
-        recorderController = controller
-        controller.present()
+        recorder?.present()
     }
 
-    private func applyShortcut(_ combo: KeyCombo) {
-        AppLog.write("shortcut.changed \(combo.displayString)")
-        shortcut = combo
-        SettingsStore.saveShortcut(combo)
-        installHotKey()
-        Toast.show("Shortcut set to \(combo.displayString)")
-        logger.info("shortcut.changed \(combo.displayString, privacy: .public)")
-    }
-
-    @objc private func resetShortcutAction() {
-        applyShortcut(.default)
-    }
-
-    @objc private func toggleAXAction() {
-        SettingsStore.includeAX.toggle()
-        if SettingsStore.includeAX, !AXTextExtractor.isTrusted(prompt: true) {
-            Toast.show("Grant Accessibility to CMLA to include app text", isError: true)
+    private func configure(_ action: Shortcut, _ combo: KeyCombo) {
+        if SettingsStore.shortcut(action) == combo && !unavailable.contains(action) { return }
+        guard !Shortcut.allCases.contains(where: { $0 != action && SettingsStore.shortcut($0) == combo }),
+              HotKeyManager.shared.register(action, combo: combo) else {
+            Toast.show("Shortcut unavailable", isError: true)
+            return
         }
+        unavailable.remove(action)
+        SettingsStore.save(combo, for: action)
     }
 
-    @objc private func grantAccessibilityAction() {
-        _ = AXTextExtractor.isTrusted(prompt: true)
+    @objc private func resetShortcut(_ sender: NSMenuItem) {
+        guard let action = Shortcut(rawValue: sender.tag) else { return }
+        configure(action, SettingsStore.standard(action))
     }
 
-    @objc private func grantScreenRecordingAction() {
-        CaptureEngine.requestScreenRecording()
-    }
+    @objc private func accessibility() { AXTextExtractor.requestAccess() }
+    @objc private func screenRecording() { _ = CGRequestScreenCaptureAccess() }
 
-    @objc private func openServerSettingsAction() {
-        DispatchQueue.main.async { [weak self] in
-            self?.presentServerSettings()
+    @objc private func pair() {
+        guard settings == nil else { return }
+        settings = ServerSettingsWindowController { [weak self] in
+            self?.settings = nil
+            self?.client = KeychainStore.load()
         }
+        settings?.present()
     }
 
-    private func presentServerSettings() {
-        guard serverController == nil else { return }
-        let controller = ServerSettingsWindowController { [weak self] in
-            self?.serverController = nil
-        }
-        serverController = controller
-        controller.present()
+    @objc private func forget() {
+        do {
+            try KeychainStore.save(nil)
+            client = nil
+        } catch { Toast.show("Could not remove pairing", isError: true) }
     }
 
-    @objc private func copyLastCaptureAction() {
-        guard let text = lastCaptureText else { return }
-        copyToClipboard(text)
-        Toast.show("Copied last capture to clipboard")
-    }
-
-    @objc private func toggleLoginAction() {
+    @objc private func toggleLogin() {
         let service = SMAppService.mainApp
         do {
-            if service.status == .enabled {
-                try service.unregister()
-                Toast.show("Start at Login off")
-            } else {
-                try service.register()
-                Toast.show("Start at Login on")
-            }
-        } catch {
-            logger.error("login_item.failed \(error.localizedDescription, privacy: .public)")
-            Toast.show("Start at Login failed: \(error.localizedDescription)", isError: true)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-        }
+            if service.status == .enabled { try service.unregister() }
+            else { try service.register() }
+        } catch { Toast.show("Could not change Start at Login", isError: true) }
     }
 
-    @objc private func quitAction() {
-        NSApp.terminate(nil)
-    }
+    @objc private func quit() { NSApp.terminate(nil) }
 }

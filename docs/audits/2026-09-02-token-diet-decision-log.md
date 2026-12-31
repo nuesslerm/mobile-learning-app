@@ -6716,3 +6716,8 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Measured on the Mac against the web export, 4 skins of 40 states: both appearances take 3 min 1 s in one call (320 captures). Dark alone (`--scheme dark`) is the old cost, about half.
 - Pinning `&scheme=dark` in the link changed no Dark fingerprint: 0 of 160 behind. The 160 Light captures were byte for byte the ones the library file was drawn from, so they were recorded as drawn. After that both appearances read 0 behind in every skin.
 - Decision: keep both appearances as the default of `--export`. CI still runs `--sources` only, which is one hash and no browser.
+
+### 2026-12-31 — CMLA window capture under the recorder (#143, C2)
+
+- A paired Chrome hybrid press with Accessibility denied overlapped the reads by 1.05 ms. The image was ready at 190 ms, with a receipt at 207 ms and one 632,738-byte PNG. AX-only dropped in 24 ms without initiating image capture.
+- An earlier attempt selected a 66 × 20 sharing label. Keeping the same recorder and resolving its containing window recovered 3024 × 1900 pixels. Keep the label regression test and confirm the dimensions via RCA. This single [installed trial](../plans/rca-reader/captures/installed/README.md) leaves the mode and wait budget open.

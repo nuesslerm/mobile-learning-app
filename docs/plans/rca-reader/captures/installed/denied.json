@@ -1,0 +1,142 @@
+{
+  "milestone": "C2",
+  "client": "Installed CMLA 0.2.0 development",
+  "case": "batches",
+  "window": {
+    "app": "com.google.Chrome",
+    "builtIn": true,
+    "height": 950,
+    "pid": 50465,
+    "scale": 2,
+    "version": "159.0.8154.113",
+    "width": 1512,
+    "windowId": 62271,
+    "x": 102,
+    "y": 72
+  },
+  "reader": "landscape web iPhone 15 Pro",
+  "permissions": {
+    "screenRecording": true,
+    "accessibility": false
+  },
+  "service": {
+    "deployment": "Dedicated Mac OrbStack, loopback from installed app, HTTPS from Reader",
+    "rca": "73e66430ef72b4e2d34f44190844483d94c6e65b",
+    "executor": "8ea0769deb40def84edbbfb34876f0b326c421f5"
+  },
+  "presses": {
+    "3554BD26-5B58-43BC-B90E-5ACE46472DB1": [
+      {
+        "us": 7,
+        "event": "shortcut action=3"
+      },
+      {
+        "us": 12150,
+        "event": "press seq=1798696056261 action=3 mode=ax budget=1000"
+      },
+      {
+        "us": 19386,
+        "event": "ax.start"
+      },
+      {
+        "us": 20791,
+        "event": "ax.end blocks=0 bytes=0"
+      },
+      {
+        "us": 24304,
+        "event": "empty"
+      }
+    ],
+    "5C9907F8-A1D0-489C-9725-0596D4EC4F0D": [
+      {
+        "us": 4,
+        "event": "shortcut action=4"
+      },
+      {
+        "us": 3450,
+        "event": "press seq=1798696056419 action=4 mode=hybrid budget=1000"
+      },
+      {
+        "us": 4801,
+        "event": "ax.start"
+      },
+      {
+        "us": 4992,
+        "event": "image.start"
+      },
+      {
+        "us": 6045,
+        "event": "ax.end blocks=0 bytes=0"
+      },
+      {
+        "us": 189637,
+        "event": "image.end bytes=632738"
+      },
+      {
+        "us": 191152,
+        "event": "ready"
+      },
+      {
+        "us": 191727,
+        "event": "submit"
+      },
+      {
+        "us": 206564,
+        "event": "receipt"
+      }
+    ]
+  },
+  "recording": {
+    "readerHarnessStartMs": 1798696055519,
+    "readerReadyMs": 1798696055858,
+    "desktopReadyMs": 1798696056153,
+    "lastObservationMs": 1798696087154,
+    "hashes": {
+      "pair.mp4": "b590ae1f79f13ea58858801dff49eba4fd329f13f394f3283f7c4dd1c7c7c087",
+      "chrome-batches-denied-desktop.mp4": "a091127605489a5d4a7e5f3850f4e3d9c4f204b2b3bb67d42630c9c8bc6af88d",
+      "chrome-batches-denied-reader.mp4": "53da32a163ebc4134b0e85049bfcad28c4943f4572213a2088ae1e653ea8cef0"
+    }
+  },
+  "returnedImage": {
+    "width": 3024,
+    "height": 1900,
+    "bytes": 632738,
+    "sha256": "6aecc5bbd12339950f48cbd9ed7090b01eb17383df55d55721ec01ae03977be2"
+  },
+  "source": {
+    "id": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+    "kind": "image",
+    "text": "Window capture",
+    "at": 1798696056419,
+    "desktop": {
+      "sequence": 1798696056419,
+      "requested": "hybrid"
+    }
+  },
+  "problem": "5C9907F8-A1D0-489C-9725-0596D4EC4F0D",
+  "thread": "868b78c5-6235-4628-8d81-190409f8b994",
+  "approaches": [
+    {
+      "level": 0,
+      "status": "complete"
+    },
+    {
+      "level": 1,
+      "status": "failed"
+    },
+    {
+      "level": 2,
+      "status": "failed"
+    }
+  ],
+  "answerExcerpt": "## Question\nAdd TypeScript tests for batches without changing the function.",
+  "answerSha256": "eafaa181c88386c952315ab0dee261cbeb96025c24b850f83fea1b17dc80b322",
+  "publications": {
+    "denied-chrome": "run-8b99d1d86bcc0032",
+    "denied-paired": "run-ff6f3785b83a17d8",
+    "denied-frame": "run-ef8d86cadfe941e2",
+    "denied-window": "run-a1782a1af168c787",
+    "full-cold": "run-d6a0b8a83438d8ed",
+    "full-constraint": "run-a3ff766c8325c765"
+  }
+}

@@ -1,102 +1,110 @@
 import AppKit
 import ApplicationServices
-import Foundation
 
-struct AXExtraction {
-    let appName: String
-    let bundleId: String
-    let lines: [String]
-    let nodeCount: Int
-    let truncated: Bool
-}
-
-/// Reads the frontmost app's accessibility tree without Screen Recording. Used only when the user
-/// enables "Include Frontmost App Text (AX)"; it cannot see shared-screen video pixels.
 enum AXTextExtractor {
-    static func isTrusted(prompt: Bool) -> Bool {
-        if prompt {
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            return AXIsProcessTrustedWithOptions(options)
-        }
-        return AXIsProcessTrusted()
+    static func requestAccess() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
         var value: CFTypeRef?
-        let status = AXUIElementCopyAttributeValue(element, name as CFString, &value)
-        return status == .success ? value : nil
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+        return value
     }
 
-    private static func stringAttribute(_ element: AXUIElement, _ name: String) -> String? {
-        guard let raw = attribute(element, name) else { return nil }
-        if let text = raw as? String { return text }
-        if let text = raw as? NSAttributedString { return text.string }
+    private static func frame(_ element: AXUIElement) -> CGRect? {
+        guard let pos = attribute(element, kAXPositionAttribute),
+              let size = attribute(element, kAXSizeAttribute),
+              CFGetTypeID(pos) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        var origin = CGPoint.zero
+        var extent = CGSize.zero
+        guard AXValueGetValue(pos as! AXValue, .cgPoint, &origin),
+              AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+        return CGRect(origin: origin, size: extent)
+    }
+
+    private static func window(_ app: AXUIElement, target: WindowTarget) -> AXUIElement? {
+        guard let ref = attribute(app, kAXFocusedWindowAttribute),
+              CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+        let result = ref as! AXUIElement
+        guard let bounds = frame(result),
+              target.frame.insetBy(dx: -2, dy: -2).contains(bounds),
+              bounds.insetBy(dx: -2, dy: -2).contains(target.frame) else { return nil }
+        return result
+    }
+
+    private static func document(_ window: AXUIElement, until deadline: ContinuousClock.Instant) -> AXUIElement? {
+        var queue = [window]
+        var cursor = 0
+        while cursor < min(500, queue.count), !Task.isCancelled, .now < deadline {
+            let item = queue[cursor]
+            cursor += 1
+            let role = attribute(item, kAXRoleAttribute) as? String
+            if role == "AXWebArea" { return item }
+            if ["AXToolbar", "AXTabGroup", "AXMenuBar", "AXButton", "AXMenu"].contains(role) { continue }
+            if let children = attribute(item, kAXChildrenAttribute) as? [AXUIElement] {
+                queue.append(contentsOf: children)
+            }
+        }
         return nil
     }
 
-    private static let textRoles: Set<String> = [
-        "AXStaticText", "AXTextArea", "AXTextField", "AXHeading", "AXLink",
-        "AXRow", "AXCell", "AXWebArea", "AXGroup",
-    ]
+    private static let fields = ["AXRole", "AXSubrole", "AXValue", "AXTitle", "AXDescription",
+                                 "AXSelectedText", "AXChildren", "AXHidden", "AXVisibleCharacterRange"]
+    private static let roles: Set<String> = ["AXStaticText", "AXTextArea", "AXTextField", "AXHeading",
+        "AXLink", "AXRow", "AXCell", "AXParagraph", "AXCode", "AXImage", "AXColumnHeader", "AXListItem"]
 
-    static func frontmostApp() -> AXExtraction? {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
-        let appName = app.localizedName ?? "unknown"
-        let bundleId = app.bundleIdentifier ?? ""
-        let axApp = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(axApp, 1.0)
-
-        var roots: [AXUIElement] = []
-        if let focused = attribute(axApp, kAXFocusedWindowAttribute) {
-            roots.append(focused as! AXUIElement)
-        } else {
-            roots.append(axApp)
+    static func read(_ target: WindowTarget, visible: Bool, until deadline: ContinuousClock.Instant) -> Document? {
+        guard AXIsProcessTrusted(), !Task.isCancelled else { return nil }
+        let app = AXUIElementCreateApplication(target.pid)
+        AXUIElementSetMessagingTimeout(app, 0.15)
+        guard let focused = window(app, target: target),
+              let root = target.browser ? document(focused, until: deadline) : focused else { return nil }
+        let url = attribute(root, "AXURL") as? URL
+        let viewport = frame(root)?.intersection(target.frame) ?? target.frame
+        var stack = [root]
+        var blocks = [Document.Block]()
+        var bytes = 0
+        var count = 0
+        func append(_ role: String, _ text: String?) {
+            guard let text, !text.isEmpty, blocks.count < 2048 else { return }
+            bytes += role.utf8.count + text.utf8.count
+            if bytes <= 128 * 1024 { blocks.append(.init(role: role, text: text)) }
         }
 
-        let deadline = CFAbsoluteTimeGetCurrent() + 2.5
-        let maxNodes = 6_000
-        let maxChars = 80_000
-        var lines: [String] = []
-        var seen = Set<String>()
-        var nodes = 0
-        var totalChars = 0
-        var truncated = false
-        var stack: [(AXUIElement, Int)] = roots.map { ($0, 0) }.reversed()
-
-        while let (element, depth) = stack.popLast() {
-            if nodes >= maxNodes || CFAbsoluteTimeGetCurrent() > deadline {
-                truncated = true
-                break
-            }
-            nodes += 1
-            let role = stringAttribute(element, kAXRoleAttribute) ?? ""
-            let candidates = [
-                stringAttribute(element, kAXValueAttribute),
-                stringAttribute(element, kAXTitleAttribute),
-                stringAttribute(element, kAXDescriptionAttribute),
-                stringAttribute(element, kAXPlaceholderValueAttribute),
-            ]
-            if textRoles.contains(role) {
-                for candidate in candidates {
-                    guard let raw = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { continue }
-                    let key = role + "\u{1F}" + raw
-                    if seen.contains(key) { continue }
-                    seen.insert(key)
-                    if totalChars + raw.count > maxChars {
-                        truncated = true
-                        break
+        while let element = stack.popLast(), count < 6000, blocks.count < 2048,
+              bytes < 128 * 1024, !Task.isCancelled, .now < deadline {
+            count += 1
+            var raw: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(element, fields as CFArray, [], &raw) == .success,
+                  let row = raw as? [Any], row.count == fields.count,
+                  let role = row[0] as? String, row[1] as? String != "AXSecureTextField",
+                  row[7] as? Bool != true else { continue }
+            let children = row[6] as? [AXUIElement] ?? []
+            if roles.contains(role), !visible || frame(element)?.intersects(viewport) == true {
+                var value = row[2] as? String ?? (row[2] as? NSAttributedString)?.string
+                if children.isEmpty || role == "AXHeading" {
+                    value = value ?? row[3] as? String ?? row[4] as? String
+                }
+                if visible, let original = value, CFGetTypeID(row[8] as CFTypeRef) == AXValueGetTypeID() {
+                    var r = CFRange()
+                    if AXValueGetValue(row[8] as! AXValue, .cfRange, &r), r.location >= 0, r.length >= 0,
+                       r.location + r.length <= original.utf16.count {
+                        value = (original as NSString).substring(with: NSRange(location: r.location, length: r.length))
                     }
-                    totalChars += raw.count
-                    lines.append(raw)
+                }
+                append(role, value)
+                if let selection = row[5] as? String, !visible || value?.contains(selection) == true {
+                    append("AXSelectedText", selection)
                 }
             }
-            if truncated { break }
-            if depth < 60, let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] {
-                for child in children.reversed() {
-                    stack.append((child, depth + 1))
-                }
-            }
+            stack.append(contentsOf: children.reversed())
         }
-        return AXExtraction(appName: appName, bundleId: bundleId, lines: lines, nodeCount: nodes, truncated: truncated)
+        guard !Task.isCancelled, blocks.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+              let latest = window(app, target: target), CFEqual(focused, latest),
+              let active = target.browser ? document(latest, until: deadline) : latest,
+              CFEqual(active, root), attribute(active, "AXURL") as? URL == url else { return nil }
+        return Document(scope: visible ? "visible" : "document", blocks: blocks)
     }
 }
