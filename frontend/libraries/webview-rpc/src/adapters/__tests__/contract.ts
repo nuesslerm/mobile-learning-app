@@ -133,7 +133,7 @@ export function rpcContract(name: string, makePair: () => Pair): void {
 
       // Then the waiting call fails as closed, and so does a new one
       expect(await waiting).toMatchObject({ code: 'closed' });
-      expect(await client.call('later').catch((e: unknown) => e)).toMatchObject({ code: 'closed' });
+      expect(await client.call('later').catch((e: unknown) => e)).toMatchObject({ code: 'closed', message: 'the channel is closed: later was not sent' });
     });
 
     it('given messages that are not this protocol, when they arrive, then both sides ignore them and carry on', async () => {
