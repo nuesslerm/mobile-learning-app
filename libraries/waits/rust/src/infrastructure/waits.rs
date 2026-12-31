@@ -1,9 +1,13 @@
 use std::fmt;
+#[cfg(feature = "tokio-process")]
+use std::future::Future;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::panic::Location;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
+#[cfg(feature = "tokio-process")]
+use tracing::Instrument;
 
 const FIRST_POLL: Duration = Duration::from_millis(1);
 const LONGEST_POLL: Duration = Duration::from_millis(50);
@@ -50,9 +54,9 @@ pub fn wait_until<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Op
 }
 
 /// The span of a child process. It names the program and never its arguments, which may hold a secret.
-fn process_span(kind: &str, command: &Command, caller: &Location<'_>) -> tracing::span::EnteredSpan {
+fn process_span(kind: &str, command: &Command, caller: &Location<'_>) -> tracing::Span {
     let program = Path::new(command.get_program()).file_name().unwrap_or_default().to_string_lossy();
-    tracing::info_span!("process", otel.name = %format!("process.{kind}.{program}"), caller.file = caller.file(), caller.line = caller.line(), api.outcome = "error", process.exit_code = tracing::field::Empty).entered()
+    tracing::info_span!("process", otel.name = %format!("process.{kind}.{program}"), caller.file = caller.file(), caller.line = caller.line(), api.outcome = "error", process.exit_code = tracing::field::Empty)
 }
 
 fn record_exit(span: &tracing::Span, status: ExitStatus) {
@@ -67,7 +71,7 @@ fn record_exit(span: &tracing::Span, status: ExitStatus) {
 /// Starts `command` like `Command::spawn`, for a child the caller itself follows and ends; the span covers the start.
 #[track_caller]
 pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
-    let span = process_span("start", command, Location::caller());
+    let span = process_span("start", command, Location::caller()).entered();
     let child = command.spawn()?;
     span.record("api.outcome", "ok");
     Ok(child)
@@ -110,7 +114,7 @@ pub fn output(command: &mut Command, within: Duration) -> std::io::Result<std::p
 pub fn output_with_input(command: &mut Command, input: Option<&[u8]>, within: Duration) -> std::io::Result<std::process::Output> {
     use std::io::{Error, ErrorKind, Read, Write};
     use std::process::Stdio;
-    let span = process_span("run", command, Location::caller());
+    let span = process_span("run", command, Location::caller()).entered();
     let spawned = command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
     let mut child = spawned?;
     if let (Some(bytes), Some(mut pipe)) = (input.map(<[u8]>::to_vec), child.stdin.take()) {
@@ -144,7 +148,7 @@ pub fn output_with_input(command: &mut Command, input: Option<&[u8]>, within: Du
 /// Runs `command` with inherited stdio like `Command::status`, but kills the child and fails with `TimedOut` after `within`.
 #[track_caller]
 pub fn status(command: &mut Command, within: Duration) -> std::io::Result<ExitStatus> {
-    let span = process_span("run", command, Location::caller());
+    let span = process_span("run", command, Location::caller()).entered();
     let mut child = command.spawn()?;
     match wait_until("the child to exit", within, || child.try_wait().transpose()) {
         Ok(status) => {
@@ -220,6 +224,48 @@ pub fn retry<T, E>(what: &str, policy: Backoff, mut attempt: impl FnMut() -> Res
             }
         }
     }
+}
+
+/// `spawn` for a tokio child: one the caller follows and ends itself, however long it lives.
+#[cfg(feature = "tokio-process")]
+#[track_caller]
+pub fn spawn_async(command: &mut tokio::process::Command) -> std::io::Result<tokio::process::Child> {
+    let span = process_span("start", command.as_std(), Location::caller()).entered();
+    let child = command.spawn()?;
+    span.record("api.outcome", "ok");
+    Ok(child)
+}
+
+/// Starts `command` and hands the child to `follow`, which reads it and ends it its own way. The span covers all of that; the exit status `follow`
+/// saw, if any, says how it ended.
+#[cfg(feature = "tokio-process")]
+#[track_caller]
+pub fn run_async<T, F: Future<Output = (T, Option<ExitStatus>)>>(command: &mut tokio::process::Command, follow: impl FnOnce(tokio::process::Child) -> F) -> impl Future<Output = std::io::Result<T>> {
+    let span = process_span("run", command.as_std(), Location::caller());
+    let started = span.in_scope(|| command.spawn());
+    async move {
+        let (answer, status) = follow(started?).instrument(span.clone()).await;
+        if let Some(status) = status {
+            record_exit(&span, status);
+        }
+        Ok(answer)
+    }
+}
+
+/// `output` for a tokio child: stdin closed, stdout and stderr captured, killed with `TimedOut` once `within` has passed or the caller goes away.
+#[cfg(feature = "tokio-process")]
+#[track_caller]
+pub fn output_async(command: &mut tokio::process::Command, within: Duration) -> impl Future<Output = std::io::Result<std::process::Output>> {
+    use std::io::{Error, ErrorKind};
+    use std::process::Stdio;
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    let run = run_async(command, move |child| async move {
+        let ended = tokio::time::timeout(within, child.wait_with_output()).await;
+        let output = ended.unwrap_or_else(|_| Err(Error::new(ErrorKind::TimedOut, Missed { what: "the child to exit".to_string(), within })));
+        let status = output.as_ref().ok().map(|output| output.status);
+        (output, status)
+    });
+    async { run.await? }
 }
 
 /// `wait_until` for async probes on tokio.
