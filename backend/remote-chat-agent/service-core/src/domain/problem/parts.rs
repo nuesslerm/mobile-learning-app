@@ -279,11 +279,75 @@ pub fn fresh_defaults(text: &str) -> Option<String> {
         let start = fixed.find("from dataclasses import ")?;
         fixed.insert_str(start, "from dataclasses import field\n");
     }
+    code_patch(text, code, &fixed)
+}
+
+fn code_patch(text: &str, code: &str, fixed: &str) -> Option<String> {
     let section = body(text, "Code")?;
     let offset = section.find(code)?;
     let mut patch = section.to_string();
-    patch.replace_range(offset..offset + code.len(), &fixed);
+    patch.replace_range(offset..offset + code.len(), fixed);
     Some(format!("## Code\n{patch}"))
+}
+
+// Some exercise sites inject typing names. A standalone interpreter evaluates them
+// at function definition time, before the learner can call the solution.
+pub fn deferred_hints(text: &str) -> Option<String> {
+    let code = python(text)?;
+    if !code.contains("class Solution")
+        || !code.contains('[')
+        || code.contains("from __future__ import annotations")
+    {
+        return None;
+    }
+    let parsed = ruff_python_parser::parse_module(code).ok()?;
+    let body = &parsed.syntax().body;
+    let classes = body.iter().filter_map(|s| s.as_class_def_stmt());
+    let imports: Vec<_> = body
+        .iter()
+        .filter_map(|s| s.as_import_from_stmt())
+        .flat_map(|s| &s.names)
+        .map(|alias| alias.asname.as_ref().unwrap_or(&alias.name).as_str())
+        .collect();
+    let mut changes = Vec::new();
+    for method in classes
+        .clone()
+        .filter(|class| class.name.as_str() == "Solution")
+        .flat_map(|class| &class.body)
+        .filter_map(|s| s.as_function_def_stmt())
+    {
+        for hint in method
+            .parameters
+            .iter()
+            .filter_map(|p| p.annotation())
+            .chain(method.returns.as_deref())
+        {
+            let Some(sub) = hint.as_subscript_expr() else {
+                continue;
+            };
+            let Some(name) = sub.value.as_name_expr().map(|n| n.id.as_str()) else {
+                continue;
+            };
+            if matches!(
+                name,
+                "List" | "Optional" | "Dict" | "Set" | "Tuple" | "Union"
+            ) && !imports.contains(&name)
+                && !imports.contains(&"*")
+                && !classes.clone().any(|c| c.name.as_str() == name)
+            {
+                changes.push(sub.range.start().to_usize()..sub.range.end().to_usize());
+            }
+        }
+    }
+    if changes.is_empty() {
+        return None;
+    }
+    let mut fixed = code.to_owned();
+    for range in changes.into_iter().rev() {
+        let quoted = serde_json::to_string(&code[range.clone()]).ok()?;
+        fixed.replace_range(range, &quoted);
+    }
+    code_patch(text, code, &fixed)
 }
 
 pub fn design_summary(text: &str, previous: &str) -> Option<String> {
@@ -352,6 +416,7 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
             }
             if python(text)
                 .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v).is_err())
+                || (!design(text) && deferred_hints(text).is_some())
             {
                 invalid.push("Code");
             }
@@ -545,6 +610,37 @@ mod tests {
         assert!(problems(&supplied, false).is_empty());
         let multiline = replace(draft, "## Example\nInput:\n7\nOutput:\n3", &["Example"]);
         assert!(problems(&multiline, false).is_empty());
+    }
+
+    #[test]
+    fn given_unimported_type_hints_when_settling_a_solution_then_defer_only_missing_annotations() {
+        let task = "## Question\nWords\n## Answer\nMatch words\n## Code\n~~~python\nfrom typing import List\nclass Solution:\n  def path(self, root: Optional[TreeNode]) -> List[int]:\n    return []\n~~~\n## Example\nEmpty tree\n## Takeaway\nStop\n## Walkthrough\nReturn empty\n## Cost\nO(1)";
+        assert_eq!(problems(task, true), ["Code"]);
+        let corrected = super::deferred_hints(task).unwrap();
+        let fixed = replace(task, &corrected, &["Code"]);
+        assert_eq!(
+            super::python(&fixed).unwrap(),
+            super::python(task)
+                .unwrap()
+                .replace("Optional[TreeNode]", "\"Optional[TreeNode]\"")
+        );
+        assert!(problems(&fixed, true).is_empty());
+        let words = task
+            .replace("from typing import List\n", "")
+            .replace("Optional[TreeNode]", "List[str]");
+        let fixed = replace(&words, &super::deferred_hints(&words).unwrap(), &["Code"]);
+        assert_eq!(
+            super::python(&fixed).unwrap(),
+            super::python(&words)
+                .unwrap()
+                .replace("List[str]", "\"List[str]\"")
+                .replace("List[int]", "\"List[int]\"")
+        );
+        assert!(problems(&fixed, true).is_empty());
+        let imported = task
+            .replace("import List", "import Optional, List")
+            .replace("TreeNode", "int");
+        assert!(problems(&imported, true).is_empty());
     }
 
     #[test]

@@ -76,8 +76,13 @@ impl Problems {
         requires_code: bool,
         start: Instant,
     ) -> Option<(String, String)> {
-        if missing == ["Code"] && parts::design(published) {
-            if let Some(patch) = parts::fresh_defaults(published) {
+        if missing == ["Code"] {
+            let patch = if parts::design(published) {
+                parts::fresh_defaults(published)
+            } else {
+                parts::deferred_hints(published)
+            };
+            if let Some(patch) = patch {
                 let updated = parts::replace(published, &patch, missing);
                 if parts::problems(&updated, requires_code).is_empty() {
                     return Some((updated, patch));
