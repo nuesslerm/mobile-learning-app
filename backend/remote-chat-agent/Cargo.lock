@@ -2142,10 +2142,12 @@ dependencies = [
  "rca-agent-core",
  "rca-cli-driver",
  "rca-exec-channel",
+ "rca-group-agent",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
+ "use-case",
  "uuid",
  "waits 0.3.4",
 ]
@@ -2546,6 +2548,7 @@ dependencies = [
  "async-trait",
  "futures-util",
  "rca-ladder",
+ "remote-chat-agent-core",
  "serde",
  "serde_json",
  "time",
@@ -2553,6 +2556,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "url",
+ "use-case",
  "waits 0.3.4",
 ]
 

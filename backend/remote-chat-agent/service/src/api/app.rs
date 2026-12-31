@@ -15,7 +15,7 @@ use rca_agent_core::DeviceBearers;
 use rca_service_core::application::agent_groups::EngineThreads;
 use rca_exec_channel::mcp::ServiceTools;
 use rca_exec_channel::Registry;
-use remote_chat_agent_core::application::reactor::Orchestrator;
+use remote_chat_agent_core::infrastructure::orchestrator::Orchestrator;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -33,7 +33,7 @@ pub struct AgentApi {
     pub tools: Arc<dyn ServiceTools>,
     pub groups: rca_agent_core::AgentApi,
     /// A model turn run on the thread backend: the agent group's methods, the lifecycle group that deletes the thread afterwards, and the engine whose log they write.
-    pub ask_threads: (Arc<rca_group_agent::AgentThreadsGroup>, Arc<rca_group_agent::AgentLifecycleGroup>, Arc<dyn rca_group_agent::port::ThreadEngine>),
+    pub ask_threads: (Arc<rca_group_agent::AgentThreadsGroup>, Arc<rca_group_agent::AgentLifecycleGroup>, Arc<dyn rca_group_agent::ThreadEngine>),
     /// The schedules the `schedules` groups answer for, which the clock tick and the webhook route reach too.
     pub schedules: Arc<rca_service_core::application::agent_groups::Schedules>,
     /// The model gateway `/gateway` answers for.

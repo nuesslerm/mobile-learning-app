@@ -3,7 +3,7 @@
 use super::engine_threads::view;
 use agent_api_agent::lifecycle::{self, HitSource, Lineage, Resting, SearchHit, Settle, Shelf, ShelfResult, ThreadState};
 use agent_api_agent::queue::QueueItem;
-use remote_chat_agent_core::application::engine::NeutralView;
+use remote_chat_agent_core::application::threads::NeutralView;
 use remote_chat_agent_core::domain::ids::ms_from_iso;
 use remote_chat_agent_core::domain::lifecycle::{self as rules, QueuedPrompt, SettleTo};
 use remote_chat_agent_core::domain::queries::{self, ShelfPage};

@@ -2,8 +2,8 @@ use super::{turns::turn, Library, Problems};
 use crate::domain::problem::{heading, Answer, Capture, Mode, Source};
 use agent_api_proto::Event;
 use remote_chat_agent_core::{
-    application::engine::Engine,
     domain::types::{Body, Command, Message, Summary, Thread},
+    infrastructure::engine::Engine,
 };
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};

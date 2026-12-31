@@ -1,7 +1,7 @@
 //! `turn.start`'s attachments, placed by the attachments group: the agent group's port over the group's `attachment.stage`.
 use agent_api_attachments::StageParams;
 use async_trait::async_trait;
-use rca_group_agent::{refusal::Refusal, AttachmentStaging};
+use rca_group_agent::{AttachmentStaging, Refusal};
 use rca_group_attachments::{Attachments, StageAttachments};
 use std::sync::Arc;
 

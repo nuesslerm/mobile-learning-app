@@ -106,7 +106,7 @@ mod tests {
         Arc::new(HostedProjectGroup::new(executors.clone())),
             Arc::new(HostedCloneGroup::new(executors.clone())),
             Arc::new(HostedAuthGroup::new(executors.clone(), Arc::new(ExecutorCredentials::new(executors.clone())))),
-            Arc::new(rca_group_agent::AgentThreadsGroup::with_runner(runner.clone())),
+            Arc::new(rca_group_agent::AgentThreadsGroup::new(runner.clone(), None)),
             Arc::new(rca_group_agent::AgentRequestsGroup::new(runner.clone())),
             Arc::new(rca_group_agent::AgentQueueGroup::new(runner.clone())),
             Arc::new(rca_group_agent::AgentLifecycleGroup::new(runner)),

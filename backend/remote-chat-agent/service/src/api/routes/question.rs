@@ -40,7 +40,7 @@ fn find(app: &App, directory: &str, request_id: &str) -> Result<Option<(String, 
         if summary.cwd != directory {
             continue;
         }
-        let Some(thread) = app.orch.engine.get_thread(&summary.id)? else { continue };
+        let Some(thread) = app.orch.engine.with_thread(&summary.id, |thread| thread.cloned())? else { continue };
         if let Some(open) = open_request(&thread, request_id) {
             return Ok(Some((summary.id, open)));
         }

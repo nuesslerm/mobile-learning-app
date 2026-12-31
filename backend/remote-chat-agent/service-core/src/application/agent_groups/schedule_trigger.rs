@@ -4,7 +4,7 @@ use agent_api_agent::{events::FinishReason, ThreadView, THREAD_CREATE, TURN_STAR
 use agent_api_proto::{Method, Response};
 use async_trait::async_trait;
 use rca_agent_core::{Build, Call, Connection, Group};
-use rca_group_agent::port::ThreadEngine;
+use rca_group_agent::ThreadEngine;
 use rca_group_agent::AgentThreadsGroup;
 use rca_group_schedules::{Refusal, RunRequest, Started, TurnTrigger};
 use serde_json::{json, Map, Value};

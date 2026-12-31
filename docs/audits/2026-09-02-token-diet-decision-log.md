@@ -6871,3 +6871,11 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - The live sessions of a CLI (`claude_sessions`, `codex_sessions`, `opencode_sessions`) each speak one tool's protocol behind the `SessionDriver` port, so they moved from `application` to `infrastructure`. What stays in `application` is the action on a turn and which CLI it reaches.
 - What only reads memory and is asked in loops (`alive`, `can_allow_edits`, `form_len`) stays a plain method of the front door and opens no span.
 - All tests of the five packages were kept. The service's flow suite fails the same 7 tests on a Mac before and after (paths under `/private`, `/proc`, no Chromium), so the hosted run decides.
+
+### 2026-12-31: use cases for the thread engine and the agent groups (#121, U3.5)
+
+- 53 use cases: `core` 16 (ten on threads, six on turns), `rca-group-agent` 37 (threads 9, requests 5, queue 8, lifecycle 15).
+- One event of a running turn is recorded with `Engine::record`, the same path as `DispatchCommand` with no span: a turn streams hundreds of them, and the turn itself is already one span.
+- The engine, the orchestrator and the turn runner's front door moved to `infrastructure`, so `application` holds actions and what they share. The tests that go through a front door moved with it, and none was dropped.
+- `AgentThreadsGroup::new` takes the shared `Runner` and the optional staging. The two builder methods it had are gone.
+- The service's flow suite fails the same 7 tests on a Mac as before (177 pass), so the hosted run decides.
