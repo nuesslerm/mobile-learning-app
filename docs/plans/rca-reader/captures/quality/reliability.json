@@ -19,7 +19,10 @@
         "first_ms": 13563,
         "end_ms": 15926,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001541715,
+        "output_tokens": 545,
+        "input_tokens": 2389
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -27,7 +30,10 @@
         "first_ms": null,
         "end_ms": 15082,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -51,7 +57,10 @@
         "first_ms": 20303,
         "end_ms": 25420,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00281544,
+        "output_tokens": 933,
+        "input_tokens": 5736
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -59,7 +68,10 @@
         "first_ms": null,
         "end_ms": 23554,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -83,7 +95,10 @@
         "first_ms": 13412,
         "end_ms": 15156,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001384065,
+        "output_tokens": 425,
+        "input_tokens": 1926
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -91,7 +106,10 @@
         "first_ms": null,
         "end_ms": 14106,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -123,7 +141,10 @@
         "first_ms": null,
         "end_ms": 30081,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -131,7 +152,10 @@
         "first_ms": null,
         "end_ms": 30083,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -155,7 +179,10 @@
         "first_ms": 8960,
         "end_ms": 11294,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.000864465,
+        "output_tokens": 410,
+        "input_tokens": 2386
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -163,7 +190,10 @@
         "first_ms": null,
         "end_ms": 9847,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -195,7 +225,10 @@
         "first_ms": null,
         "end_ms": 30162,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -203,7 +236,10 @@
         "first_ms": null,
         "end_ms": 30163,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -227,7 +263,10 @@
         "first_ms": 11024,
         "end_ms": 13255,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001222215,
+        "output_tokens": 461,
+        "input_tokens": 1931
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -235,7 +274,10 @@
         "first_ms": null,
         "end_ms": 11888,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -259,7 +301,10 @@
         "first_ms": 19748,
         "end_ms": 22547,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00159042,
+        "output_tokens": 529,
+        "input_tokens": 4094
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -267,7 +312,10 @@
         "first_ms": null,
         "end_ms": 20952,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -291,7 +339,10 @@
         "first_ms": 6428,
         "end_ms": 8889,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.000959565,
+        "output_tokens": 498,
+        "input_tokens": 2388
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -299,7 +350,10 @@
         "first_ms": null,
         "end_ms": 7503,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -331,7 +385,10 @@
         "first_ms": null,
         "end_ms": 30182,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -339,7 +396,10 @@
         "first_ms": null,
         "end_ms": 30182,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -363,7 +423,10 @@
         "first_ms": 15884,
         "end_ms": 18396,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001687215,
+        "output_tokens": 481,
+        "input_tokens": 1927
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -371,7 +434,10 @@
         "first_ms": null,
         "end_ms": 17195,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -403,7 +469,10 @@
         "first_ms": 29478,
         "end_ms": 30032,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -411,7 +480,10 @@
         "first_ms": null,
         "end_ms": 30033,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -435,7 +507,10 @@
         "first_ms": 6695,
         "end_ms": 8798,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00117099,
+        "output_tokens": 520,
+        "input_tokens": 3821
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -443,7 +518,10 @@
         "first_ms": null,
         "end_ms": 7710,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -467,7 +545,10 @@
         "first_ms": 22936,
         "end_ms": 29198,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.002980185,
+        "output_tokens": 1139,
+        "input_tokens": 5067
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -475,7 +556,10 @@
         "first_ms": null,
         "end_ms": 27589,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -499,7 +583,10 @@
         "first_ms": 9154,
         "end_ms": 11280,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001157265,
+        "output_tokens": 450,
+        "input_tokens": 1930
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -507,7 +594,10 @@
         "first_ms": null,
         "end_ms": 10058,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -531,7 +621,10 @@
         "first_ms": 23005,
         "end_ms": 25545,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00239187,
+        "output_tokens": 607,
+        "input_tokens": 4077
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -539,7 +632,10 @@
         "first_ms": null,
         "end_ms": 24673,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -571,7 +667,10 @@
         "first_ms": null,
         "end_ms": 30074,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -579,7 +678,10 @@
         "first_ms": null,
         "end_ms": 30075,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -607,7 +709,10 @@
         "first_ms": 27910,
         "end_ms": 30088,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -615,7 +720,10 @@
         "first_ms": null,
         "end_ms": 29122,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -639,7 +747,10 @@
         "first_ms": 16741,
         "end_ms": 19052,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001821315,
+        "output_tokens": 472,
+        "input_tokens": 1926
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -647,7 +758,10 @@
         "first_ms": null,
         "end_ms": 17880,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -679,7 +793,10 @@
         "first_ms": null,
         "end_ms": 30253,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -687,7 +804,10 @@
         "first_ms": null,
         "end_ms": 30253,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -715,7 +835,10 @@
         "first_ms": 28076,
         "end_ms": 30094,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -723,7 +846,10 @@
         "first_ms": null,
         "end_ms": 29533,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -755,7 +881,10 @@
         "first_ms": null,
         "end_ms": 30206,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -763,7 +892,10 @@
         "first_ms": null,
         "end_ms": 30206,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -787,7 +919,10 @@
         "first_ms": 5867,
         "end_ms": 7937,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00081681,
+        "output_tokens": 356,
+        "input_tokens": 2276
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -795,7 +930,10 @@
         "first_ms": null,
         "end_ms": 6482,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -822,7 +960,10 @@
         "first_ms": 27174,
         "end_ms": 30093,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -830,7 +971,10 @@
         "first_ms": null,
         "end_ms": 29100,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -854,7 +998,10 @@
         "first_ms": 10377,
         "end_ms": 11671,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.000868365,
+        "output_tokens": 241,
+        "input_tokens": 2388
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -862,7 +1009,10 @@
         "first_ms": null,
         "end_ms": 10795,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -886,7 +1036,10 @@
         "first_ms": 9888,
         "end_ms": 11202,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00119583,
+        "output_tokens": 265,
+        "input_tokens": 4868
       }
     ]
   },
@@ -910,7 +1063,10 @@
         "first_ms": 18351,
         "end_ms": 20892,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001763265,
+        "output_tokens": 467,
+        "input_tokens": 1930
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -918,7 +1074,10 @@
         "first_ms": null,
         "end_ms": 19441,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -950,7 +1109,10 @@
         "first_ms": null,
         "end_ms": 30277,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -958,7 +1120,10 @@
         "first_ms": null,
         "end_ms": 30278,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -990,7 +1155,10 @@
         "first_ms": null,
         "end_ms": 30278,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -998,7 +1166,10 @@
         "first_ms": null,
         "end_ms": 30280,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1030,7 +1201,10 @@
         "first_ms": 29410,
         "end_ms": 30147,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -1038,7 +1212,10 @@
         "first_ms": null,
         "end_ms": 30148,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1062,7 +1239,10 @@
         "first_ms": 15199,
         "end_ms": 19168,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00154374,
+        "output_tokens": 459,
+        "input_tokens": 4026
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -1070,7 +1250,10 @@
         "first_ms": null,
         "end_ms": 16944,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1094,7 +1277,10 @@
         "first_ms": 22761,
         "end_ms": 24741,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.00225942,
+        "output_tokens": 479,
+        "input_tokens": 4102
       },
       {
         "model": "minimax/MiniMax-M3",
@@ -1102,7 +1288,10 @@
         "first_ms": null,
         "end_ms": 23538,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1126,7 +1315,10 @@
         "first_ms": 21265,
         "end_ms": 23331,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.001843815,
+        "output_tokens": 427,
+        "input_tokens": 2639
       },
       {
         "model": "opencode-go/gpt-6-luna",
@@ -1134,7 +1326,10 @@
         "first_ms": null,
         "end_ms": 22245,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1158,7 +1353,10 @@
         "first_ms": 19810,
         "end_ms": 22219,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.002393475,
+        "output_tokens": 576,
+        "input_tokens": 4979
       },
       {
         "model": "opencode-go/gpt-6-luna",
@@ -1166,7 +1364,10 @@
         "first_ms": null,
         "end_ms": 20864,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1190,7 +1391,10 @@
         "first_ms": 13025,
         "end_ms": 14298,
         "provider_finished": true,
-        "repair": false
+        "repair": false,
+        "reported_cost": 0.0015204,
+        "output_tokens": 372,
+        "input_tokens": 2360
       },
       {
         "model": "opencode-go/gpt-6-luna",
@@ -1198,7 +1402,10 @@
         "first_ms": null,
         "end_ms": 13460,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   },
@@ -1230,7 +1437,10 @@
         "first_ms": null,
         "end_ms": 30320,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       },
       {
         "model": "opencode-go/gpt-6-luna",
@@ -1238,7 +1448,10 @@
         "first_ms": null,
         "end_ms": 30320,
         "provider_finished": false,
-        "repair": false
+        "repair": false,
+        "reported_cost": null,
+        "output_tokens": null,
+        "input_tokens": null
       }
     ]
   }

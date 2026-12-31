@@ -1,0 +1,300 @@
+[
+  {
+    "prior": "d-chrome-words-hybrid-1",
+    "tag": "hintfix-chrome-words-hybrid-1",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "hybrid",
+    "step": 1,
+    "target": "local",
+    "route": "root",
+    "codeSha256": "2a7652de900c843741d8c52c340ed7758cd744a17195b4e00fa3f9440e7778ab",
+    "answerSha256": "79d1233c1c7f29804d68449dd7b81d847e1285f8eabd22e6dfbc076b93ccf61d",
+    "harness": {
+      "runId": "run-c7b008b17febdcf5",
+      "verdict": "pass",
+      "videoSha256": "f037aebb5d1409a0a45e486d71470d810323f2a2d0c432dc356c738826bb189c"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 12
+    }
+  },
+  {
+    "prior": "d-chrome-words-hybrid-2",
+    "tag": "hintfix-chrome-words-hybrid-2",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "hybrid",
+    "step": 2,
+    "target": "local",
+    "route": "repeat",
+    "codeSha256": "2a7652de900c843741d8c52c340ed7758cd744a17195b4e00fa3f9440e7778ab",
+    "answerSha256": "79d1233c1c7f29804d68449dd7b81d847e1285f8eabd22e6dfbc076b93ccf61d",
+    "harness": {
+      "runId": "run-12892700379ed4b8",
+      "verdict": "pass",
+      "videoSha256": "3aca97d93c8313bb11182f2caf57a1ec63871213fbb84e523bd0b4c2838ed6a9"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 12
+    }
+  },
+  {
+    "prior": "t-firefox-tree-ax-1",
+    "tag": "hintfix-firefox-tree-ax-1",
+    "status": "complete",
+    "checks": [
+      "NameError: name 'deque' is not defined",
+      "NameError: name 'deque' is not defined",
+      "pass",
+      "NameError: name 'deque' is not defined"
+    ],
+    "mode": "ax",
+    "step": 1,
+    "target": "local",
+    "route": "root",
+    "codeSha256": "019582dbfc8f8d3feed53c572b2ffc1ff4d0f8105315dd9bfd46d8a139422782",
+    "answerSha256": "cbab15dc6406e34203beaf3559375de9cb6c9ecca9a311390b02fbba7d3450ec",
+    "harness": {
+      "runId": "run-696aa372ef415167",
+      "verdict": "pass",
+      "videoSha256": "f63986d08468ad59be637ef8976ffce1a7ff4098061127ca2847c2c2e9bcc4aa"
+    },
+    "stress": null
+  },
+  {
+    "prior": "t-firefox-tree-ax-2",
+    "tag": "hintfix-firefox-tree-ax-2",
+    "status": "complete",
+    "checks": [
+      "NameError: name 'deque' is not defined",
+      "NameError: name 'deque' is not defined",
+      "pass",
+      "NameError: name 'deque' is not defined"
+    ],
+    "mode": "ax",
+    "step": 2,
+    "target": "local",
+    "route": "repeat",
+    "codeSha256": "019582dbfc8f8d3feed53c572b2ffc1ff4d0f8105315dd9bfd46d8a139422782",
+    "answerSha256": "cbab15dc6406e34203beaf3559375de9cb6c9ecca9a311390b02fbba7d3450ec",
+    "harness": {
+      "runId": "run-eabe37abb749643a",
+      "verdict": "pass",
+      "videoSha256": "f3a2d316aca7dbfffe35c32834e7be015ff8ce245cbf85667f551506595b8dbb"
+    },
+    "stress": null
+  },
+  {
+    "prior": "d-chrome-words-ax-1",
+    "tag": "hintmatrix-chrome-words-ax-1",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "ax",
+    "step": 1,
+    "target": "hosted",
+    "route": "root",
+    "codeSha256": "b86e2f74d6d48649bd480665cf696e1a9cc0f7e23773759362bb62408f1b4000",
+    "answerSha256": "3d64d8dda246047dd79b2cdb42ccdd06cd39e70841ed8574d1f32a82be69f085",
+    "harness": {
+      "runId": "run-604612927afe2ef0",
+      "verdict": "pass",
+      "videoSha256": "bc6f53d47707ef2f9284f4b01fcf157146b9df0f0c017e954f8eaf0f73880778"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 13
+    }
+  },
+  {
+    "prior": "d-chrome-words-ax-2",
+    "tag": "hintmatrix-chrome-words-ax-2",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "ax",
+    "step": 2,
+    "target": "hosted",
+    "route": "repeat",
+    "codeSha256": "b86e2f74d6d48649bd480665cf696e1a9cc0f7e23773759362bb62408f1b4000",
+    "answerSha256": "3d64d8dda246047dd79b2cdb42ccdd06cd39e70841ed8574d1f32a82be69f085",
+    "harness": {
+      "runId": "run-fb732429a98e1631",
+      "verdict": "pass",
+      "videoSha256": "bb4a8744b29d0dfc2f355c9120d10ade402c3792741152e7c072c7aeb5b73ccc"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 13
+    }
+  },
+  {
+    "prior": "d-chrome-words-image-1",
+    "tag": "hintmatrix-chrome-words-image-1",
+    "status": "failed",
+    "checks": [],
+    "mode": "screenshot",
+    "step": 1,
+    "target": "hosted",
+    "route": "root",
+    "codeSha256": null,
+    "answerSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness": {
+      "runId": "run-50866fc55263d4c2",
+      "verdict": "pass",
+      "videoSha256": "872aaa62fceba4e64521944fe9e5e0133ea569821bf8fa0ccd69c176765e4c20"
+    },
+    "stress": null
+  },
+  {
+    "prior": "d-chrome-words-image-2",
+    "tag": "hintmatrix-chrome-words-image-2",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "screenshot",
+    "step": 2,
+    "target": "hosted",
+    "route": "revision",
+    "codeSha256": "6ef19dd061f744b8500027189deca63b30b0ae8c4ae18556913c61256704f516",
+    "answerSha256": "5428c7c9dfddb5ec2fe60c7574b8d9c9e28a3ec85b317bd35a8eccd6673c9462",
+    "harness": {
+      "runId": "run-ffbd3873754214bd",
+      "verdict": "pass",
+      "videoSha256": "4f98ca37c39b02ce72091c01a6144a308c5dc6c97217b3ffe9b036969cc7a7e7"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 10
+    }
+  },
+  {
+    "prior": "t-firefox-tree-hybrid-1",
+    "tag": "hintmatrix-firefox-tree-hybrid-1",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "hybrid",
+    "step": 1,
+    "target": "hosted",
+    "route": "root",
+    "codeSha256": "4edf7bd98647ee1cc1686815c17e517b4a003753d136b2b6d2fda1c03585029c",
+    "answerSha256": "1f4dd950334698b67737a6de5409bb145551dfca446a3203ae2c8245cdf718d3",
+    "harness": {
+      "runId": "run-4a676594a437da4a",
+      "verdict": "pass",
+      "videoSha256": "da5852102cd63faab4948335188f57c9f5d4e5ceccdca22a5e6a7387ba2dbeb6"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 10
+    }
+  },
+  {
+    "prior": "t-firefox-tree-hybrid-2",
+    "tag": "hintmatrix-firefox-tree-hybrid-2",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "hybrid",
+    "step": 2,
+    "target": "hosted",
+    "route": "revision",
+    "codeSha256": "9d3db7dbc5b77974fc7d49dc9d27d654237085a86dcaa16b771458f3207062a3",
+    "answerSha256": "e4814d64bcc358e61bc2c10a5ba73ce786abfe4d05e4da73447da5519d9614fc",
+    "harness": {
+      "runId": "run-8cdc898a50163f8f",
+      "verdict": "pass",
+      "videoSha256": "d4f56ee6ccc425f16432275a81377c04c58a02b3c8346a87122e07607f55646b"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 25
+    }
+  },
+  {
+    "prior": "t-firefox-tree-image-1",
+    "tag": "hintmatrix-firefox-tree-image-1",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "screenshot",
+    "step": 1,
+    "target": "hosted",
+    "route": "root",
+    "codeSha256": "f861166f7f1b3db632c62ba9a9496168d50a1fcc6378ddf326e839b1a6be165f",
+    "answerSha256": "c87e8935fce69dbd2301066b1a0b77f01758c21ee94727a6c77cc82d42fe9964",
+    "harness": {
+      "runId": "run-a42df18eeb11e512",
+      "verdict": "pass",
+      "videoSha256": "2e085696c32a08a3eab1e85e7a2b2b1c8d0911cd02c2f6e9d963524a7234bd35"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 10
+    }
+  },
+  {
+    "prior": "t-firefox-tree-image-2",
+    "tag": "hintmatrix-firefox-tree-image-2",
+    "status": "complete",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mode": "screenshot",
+    "step": 2,
+    "target": "hosted",
+    "route": "revision",
+    "codeSha256": "1aa98f2e0d5327c237a44afbd1f5f9ba820c14a8342cdbaf0f73e9dfcc552346",
+    "answerSha256": "8c5989bb7202d727de6ab619ab6968fc6fc30375bc425ae5fa27f7cc0ce09247",
+    "harness": {
+      "runId": "run-3229a018e875aea6",
+      "verdict": "pass",
+      "videoSha256": "41b012773d4e30a8766295348873d678d9ba1051c9b3007d7cb673cc5e1edd35"
+    },
+    "stress": {
+      "result": "pass",
+      "ms": 15
+    }
+  }
+]

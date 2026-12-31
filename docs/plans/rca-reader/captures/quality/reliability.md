@@ -6,7 +6,7 @@ The [36 submission records](reliability.json) cover two views of the same Worker
 
 Across the earlier 346 scored dashboard submissions, 54 timed out. Both solution models ran in 51. Three lacked traces. Among 35 traced follow-up timeouts, the median solver start was 12.6 seconds after submission. That left under 20 seconds in 23 cases. Among 234 two-model base races, Flash finished 182 times, M3 once and neither finished 51 times. Finishing the stream does not prove the program or explanation is correct.
 
-The new trials use service-relative timings in milliseconds. Each first_ms marks that attempt's first output, which can precede usable code or a visible frame. Null means no output observed. End times include cancellation and logging overhead. The 30-second budget applies to the whole submission. Each row lists primary and fallback solution attempts only. Routing, other optimization levels and billing are excluded. There was no monetary cost signal. Count both attempts when comparing overhead.
+The new trials use service-relative timings in milliseconds. Each first_ms marks that attempt's first output, which can precede usable code or a visible frame. Null means no output observed. End times include cancellation and logging overhead. The 30-second budget applies to the whole submission. Each row lists primary and fallback solution attempts only. Routing, other optimization levels and billing are excluded. Only 22 of 71 attempts reported a price, totaling $0.035792. The other 49 have unknown cost, so this is not a full price estimate. Count both attempts when comparing overhead.
 
 ## Hosted service
 
@@ -45,3 +45,14 @@ A standalone interpreter needs names that a coding site may inject. Using the se
 | 6cb6e81afaf2690e6d2db538e1dd92dce024e025ea55611542f3286b90ad9012 | 6/6 | Give each parent a fresh options object |
 
 The Python checks ran in a network-disabled, read-only Docker container as an unprivileged user. The repairs do not prove later generated programs correct. In particular a fresh Right Side View answer omitted deque and visited left children first while taking the first value per level.
+
+## Fresh Python check on d4da8836f
+
+The [12 submission records](signatures.json) match the original recorded case and press by prior tag. The exported web Reader used local RCA for Chrome hybrid and Firefox AX, and hosted RCA for the other four pairs. A green harness verdict means the interaction ran. Score the program separately on four small cases and one larger input. Count replayed answers for how often a learner sees a correct result, and only once when comparing unique programs.
+
+| Problem | AX | Screenshot | Hybrid |
+| --- | --- | --- | --- |
+| Word Break on Chrome | Pass, repeated | Timeout, pass | Pass, repeated |
+| Right Side View on Firefox | Missing deque, repeated | Pass, pass | Pass, pass |
+
+Four of six initial answers and five of six latest answers passed. Word Break used a 300-character input ending in an unmatchable letter with 20 overlapping prefixes. Right Side View used a 100-node tree. These checks cover correctness and a larger example, without proving asymptotic complexity. The screenshot failure was a timeout on initial generation. The AX failure was an execution error compounded by incorrect traversal order.
