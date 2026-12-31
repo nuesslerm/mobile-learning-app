@@ -16,6 +16,7 @@ Pre-2026-10 history: [archive](archive/README.md).
 - browser-e2e · A browser script cannot read a whole long buffer back from the web editor · 40d · [web-editor-dom-holds-only-viewport-lines](gaps/web-editor-dom-holds-only-viewport-lines.md)
 - browser-harness · A browser-harness screenshot once came back as the frame's chrome tiled 22 times · 78d · [browser-harness-screenshot-tiled-chrome](gaps/browser-harness-screenshot-tiled-chrome.md)
 - browser-harness · video-check finds no tap dot in a recording made while the machine is CPU-starved · 73d · [video-check-misses-tap-dot-under-load](gaps/video-check-misses-tap-dot-under-load.md)
+- browser-harness · The harness's Chromium paints a non-scaling stroke 1/dpr wide · 0d · [harness-chromium-thins-non-scaling-strokes](gaps/harness-chromium-thins-non-scaling-strokes.md)
 - ci · The record-references trigger is a commit marker, not a dispatch, and has not run live · 54d · [record-trigger-without-dispatch](gaps/record-trigger-without-dispatch.md)
 - ci · A few CLI flow tests still assert against the wall clock · 40d · [wall-clock-assertions-in-cli-flow-tests](gaps/wall-clock-assertions-in-cli-flow-tests.md)
 - ci · The Android e2e shard fails on an STT model download · 38d · [ci-stt-model-download-503-fails-android-shard](gaps/ci-stt-model-download-503-fails-android-shard.md)

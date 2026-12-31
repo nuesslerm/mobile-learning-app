@@ -170,15 +170,65 @@ export function readLayers(spec: LayersSpec): LayersRead {
     if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) out.truncated = true;
     return out;
   };
-  const textOf = (node: Node, el: Element, cs: CSSStyleDeclaration): Layer | null => {
-    const characters = transform((node.nodeValue ?? '').replace(/\s+/g, ' ').trim(), cs);
-    if (!characters) return null;
+  // Code keeps its spaces and line breaks (`white-space: pre` and its kin); other text shows a run of them as one space.
+  const keepsSpaces = (cs: CSSStyleDeclaration) => ['pre', 'pre-wrap', 'break-spaces'].includes(cs.whiteSpace) || ['preserve', 'break-spaces'].includes(cs.getPropertyValue('white-space-collapse'));
+  const said = (text: string, cs: CSSStyleDeclaration) => transform(keepsSpaces(cs) && text.trim() ? text.replace(/\r\n?/g, '\n').trimEnd() : text.replace(/\s+/g, ' ').trim(), cs);
+  // Where the shown characters of a text start and end in it: the spaces that end a text show nothing and take no part
+  // in its box, nor do those that start one unless the page keeps them.
+  const shown = (text: string, cs: CSSStyleDeclaration): [number, number] => [keepsSpaces(cs) ? 0 : text.length - text.trimStart().length, text.trimEnd().length];
+  // The boxes a line break cuts something into, one a line.
+  const rows = (rects: Iterable<DOMRect>): Edges[] => {
+    const lines = new Map<number, { left: number; top: number; right: number; bottom: number }>();
+    for (const r of rects) {
+      if (r.width === 0 || r.height === 0) continue;
+      const line = lines.get(Math.round(r.top));
+      if (line) [line.left, line.right, line.bottom] = [Math.min(line.left, r.left), Math.max(line.right, r.right), Math.max(line.bottom, r.bottom)];
+      else lines.set(Math.round(r.top), { left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+    return Array.from(lines.values(), (line) => ({ left: line.left, top: line.top, width: line.right - line.left, height: line.bottom - line.top }));
+  };
+  // An inline box with a fill or a border that a line break cuts is painted a line at a time; else nothing.
+  const broken = (el: Element, cs: CSSStyleDeclaration): Edges[] => {
+    const painted = color(cs.backgroundColor) || ['top', 'right', 'bottom', 'left'].some((name) => side(cs, name));
+    const lines = cs.display === 'inline' && painted ? rows(el.getClientRects()) : [];
+    return lines.length > 1 ? lines : [];
+  };
+  // The words of each line of a text, with the line's own box.
+  const linesOf = (node: Node, range: Range, cs: CSSStyleDeclaration, el: Element): Layer[] => {
+    const text = node.nodeValue ?? '';
+    const spans: { from: number; to: number; top: number }[] = [];
+    const kept = keepsSpaces(cs);
+    for (let at = 0; at < text.length; at += 1) {
+      if (kept ? /[\r\n]/.test(text[at]) : /\s/.test(text[at])) continue;
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      const top = Math.round(range.getBoundingClientRect().top);
+      const last = spans[spans.length - 1];
+      if (last?.top === top) last.to = at + 1;
+      else spans.push({ from: at, to: at + 1, top });
+    }
+    return spans.flatMap(({ from, to }) => {
+      const end = from + text.slice(from, to).trimEnd().length;
+      if (end === from) return [];
+      range.setStart(node, from);
+      range.setEnd(node, end);
+      return [textLayer(said(text.slice(from, end), cs), range.getBoundingClientRect(), 1, cs, cs.color, el)];
+    });
+  };
+  const textOf = (node: Node, el: Element, cs: CSSStyleDeclaration): Layer[] => {
+    const characters = said(node.nodeValue ?? '', cs);
+    if (!characters) return [];
     const range = document.createRange();
-    range.selectNodeContents(node);
+    const [from, to] = shown(node.nodeValue ?? '', cs);
+    range.setStart(node, from);
+    range.setEnd(node, to);
     const rect = range.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    const tops = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top)));
-    return textLayer(characters, rect, tops.size, cs, cs.color, el);
+    if (rect.width === 0 || rect.height === 0) return [];
+    const lines = rows(range.getClientRects());
+    // A run that starts part-way along a line is no box of wrapped text: the canvas would start it at the line's edge.
+    const startsWithin = ['start', 'left'].includes(cs.textAlign) && lines.slice(1).some((line) => line.left < lines[0].left - 0.5);
+    if (lines.length > 1 && (startsWithin || broken(el, cs).length)) return linesOf(node, range, cs, el);
+    return [textLayer(characters, rect, lines.length, cs, cs.color, el)];
   };
   // A field of one of these types shows no text; a password shows a dot for each character.
   const TEXTLESS = ['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'image'];
@@ -202,6 +252,7 @@ export function readLayers(spec: LayersSpec): LayersRead {
     return out;
   };
   const DASH_STEP = 0.5;
+  const SVG_PLACE = ['x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry'];
   const SVG_PAINT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'stroke-opacity'];
   // A canvas draws no dash offset, so a dashed stroke is written as the lines of the dashes that show.
   const dashes = (node: Element, cs: CSSStyleDeclaration): string | null => {
@@ -223,7 +274,97 @@ export function readLayers(spec: LayersSpec): LayersRead {
     }
     return lines.join('');
   };
+  type Spot = [number, number];
+  const SVG = 'http://www.w3.org/2000/svg';
+  const fixedStroke = (cs: CSSStyleDeclaration) => cs.getPropertyValue('vector-effect') === 'non-scaling-stroke';
+  // The corners of a shape in its own units, and whether it closes; a curve is walked along in steps `scale` makes fine.
+  const corners = (node: SVGGeometryElement, scale: number): [{ x: number; y: number }[], boolean] => {
+    if (node instanceof SVGLineElement) {
+      const [x1, y1, x2, y2] = [node.x1, node.y1, node.x2, node.y2].map((end) => end.baseVal.value);
+      return [[{ x: x1, y: y1 }, { x: x2, y: y2 }], false];
+    }
+    if (node instanceof SVGPolylineElement || node instanceof SVGPolygonElement) {
+      return [Array.from({ length: node.points.numberOfItems }, (_, at) => node.points.getItem(at)), node instanceof SVGPolygonElement];
+    }
+    if (node instanceof SVGRectElement && !node.rx.baseVal.value && !node.ry.baseVal.value) {
+      const [x, y, width, height] = [node.x, node.y, node.width, node.height].map((part) => part.baseVal.value);
+      return [[{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }], true];
+    }
+    const whole = node.getTotalLength();
+    const steps = Math.max(1, Math.ceil((whole * scale) / DASH_STEP));
+    return [Array.from({ length: steps + 1 }, (_, step) => node.getPointAtLength((whole * step) / steps)), false];
+  };
+  // The parts of a line of points that a dash pattern shows.
+  const cut = (points: Spot[], pattern: number[], offset: number): Spot[][] => {
+    const period = pattern.reduce((sum, length) => sum + length, 0);
+    const shown: Spot[][] = [];
+    let [at, left, skip] = [0, pattern[0], ((offset % period) + period) % period];
+    while (skip >= left && skip > 0) [skip, at, left] = [skip - left, at + 1, pattern[(at + 1) % pattern.length]];
+    left -= skip;
+    let run: Spot[] | null = at % 2 === 0 ? [points[0]] : null;
+    for (let next = 1; next < points.length; next += 1) {
+      const to = points[next];
+      let from = points[next - 1];
+      let length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      // A dash that ends where the line does is whole: no sliver of the next one follows it.
+      while (length > left + 0.005) {
+        const turn: Spot = [from[0] + ((to[0] - from[0]) * left) / length, from[1] + ((to[1] - from[1]) * left) / length];
+        if (run) shown.push([...run, turn]);
+        [run, length, from, at] = [run ? null : [turn], length - left, turn, at + 1];
+        left = pattern[at % pattern.length];
+      }
+      left -= length;
+      run?.push(to);
+    }
+    if (run && run.length > 1) shown.push(run);
+    return shown;
+  };
+  const traced = (runs: Spot[][], closed: boolean) =>
+    runs.map((run) => run.map(([x, y], at) => `${at ? 'L' : 'M'}${round(x)} ${round(y)}`).join('') + (closed ? 'Z' : '')).join('');
+  // A canvas scales a stroke with its drawing, so a drawing stretched unevenly, or one whose strokes keep their width
+  // whatever its scale, is written in the page's own pixels: each shape as the path of where its corners fall.
+  const flatMarkup = (el: Element, box: { width: number; height: number }) => {
+    const edge = el.getBoundingClientRect();
+    const copy = el.cloneNode(true) as Element;
+    for (const name of ['preserveAspectRatio', 'x', 'y']) copy.removeAttribute(name);
+    copy.setAttribute('width', String(box.width));
+    copy.setAttribute('height', String(box.height));
+    copy.setAttribute('viewBox', `0 0 ${round(box.width)} ${round(box.height)}`);
+    const from = [el, ...Array.from(el.querySelectorAll('*'))];
+    const to = [copy, ...Array.from(copy.querySelectorAll('*'))];
+    from.forEach((node, i) => {
+      const cs = getComputedStyle(node);
+      for (const name of SVG_PAINT) to[i].setAttribute(name, cs.getPropertyValue(name));
+      for (const name of ['class', 'style', 'transform', 'vector-effect']) to[i].removeAttribute(name);
+      const lens = node instanceof SVGGeometryElement ? node.getScreenCTM() : null;
+      if (!(node instanceof SVGGeometryElement) || !lens) return;
+      const grown = fixedStroke(cs) ? 1 : Math.sqrt(Math.abs(lens.a * lens.d - lens.b * lens.c));
+      const [at, closed] = corners(node, Math.max(Math.hypot(lens.a, lens.b), Math.hypot(lens.c, lens.d)));
+      const points = at.map(({ x, y }): Spot => [lens.a * x + lens.c * y + lens.e - edge.left, lens.b * x + lens.d * y + lens.f - edge.top]);
+      const lengths = cs.strokeDasharray.split(/[\s,]+/).map((length) => parseFloat(length) * grown).filter((length) => length >= 0);
+      const dashed = cs.stroke !== 'none' && lengths.some((length) => length > 0);
+      const path = (d: string, paints: Record<string, string>) => {
+        const shape = document.createElementNS(SVG, 'path');
+        for (const name of SVG_PAINT) shape.setAttribute(name, paints[name] ?? to[i].getAttribute(name) ?? '');
+        shape.setAttribute('stroke-width', String(round(px(cs.strokeWidth) * grown)));
+        shape.setAttribute('d', d);
+        to[i].before(shape);
+      };
+      // A line holds no room to fill, whatever fill it names.
+      const filled = cs.fill !== 'none' && !(node instanceof SVGLineElement);
+      if (!dashed || filled) path(traced([points], closed), { ...(dashed ? { stroke: 'none' } : {}), ...(filled ? {} : { fill: 'none' }) });
+      if (dashed) {
+        const outline = closed ? [...points, points[0]] : points;
+        path(traced(cut(outline, lengths.length % 2 ? [...lengths, ...lengths] : lengths, (parseFloat(cs.strokeDashoffset) || 0) * grown), false), { fill: 'none' });
+      }
+      to[i].remove();
+    });
+    return new XMLSerializer().serializeToString(copy);
+  };
   const svgMarkup = (el: Element, box: { width: number; height: number }) => {
+    const lens = el instanceof SVGGraphicsElement ? el.getScreenCTM() : null;
+    const uneven = lens !== null && Math.abs(Math.abs(lens.a) - Math.abs(lens.d)) > 0.001 * Math.abs(lens.a);
+    if (uneven || Array.from(el.querySelectorAll('*')).some((node) => fixedStroke(getComputedStyle(node)))) return flatMarkup(el, box);
     const copy = el.cloneNode(true) as Element;
     // A share of the page's box means nothing off the page: such a size is written as the box's own.
     for (const side of ['width', 'height'] as const) if (copy.getAttribute(side)?.endsWith('%')) copy.setAttribute(side, String(box[side]));
@@ -234,6 +375,11 @@ export function readLayers(spec: LayersSpec): LayersRead {
       for (const name of SVG_PAINT) to[i].setAttribute(name, cs.getPropertyValue(name));
       to[i].removeAttribute('class');
       to[i].removeAttribute('style');
+      // A place given as a share of the drawing is written as the length it comes to there.
+      for (const name of i ? SVG_PLACE : []) {
+        const length = (node as unknown as Record<string, { baseVal?: { value: number } } | undefined>)[name]?.baseVal;
+        if (length && to[i].getAttribute(name)?.endsWith('%')) to[i].setAttribute(name, String(round(length.value)));
+      }
       const shown = dashes(node, cs);
       if (shown === null) return;
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -255,10 +401,11 @@ export function readLayers(spec: LayersSpec): LayersRead {
         collect(node, inner, name ? [...names, name] : names, into);
         continue;
       }
-      const child = node instanceof Element ? layer(node, false) : node.nodeType === Node.TEXT_NODE ? textOf(node, el, cs) : null;
-      if (!child) continue;
-      if (names.length) child.components = names;
-      into.push(child);
+      const held = node instanceof Element ? pieces(node) : node.nodeType === Node.TEXT_NODE ? textOf(node, el, cs) : [];
+      for (const child of held) {
+        if (names.length) child.components = names;
+        into.push(child);
+      }
     }
   };
   const hidden = (cs: CSSStyleDeclaration) => cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0;
@@ -309,6 +456,25 @@ export function readLayers(spec: LayersSpec): LayersRead {
     count += 1;
     if (children.length) out.children = children;
     return out;
+  };
+  // A painted inline box a line break cuts, as one box a line: each holds what lies on its line, the first keeps the
+  // start's corners and edge, the last the end's.
+  const pieces = (el: Element): Layer[] => {
+    const whole = layer(el, false);
+    const lines = whole?.type === 'frame' ? broken(el, getComputedStyle(el)) : [];
+    if (!whole || lines.length === 0) return whole ? [whole] : [];
+    count += lines.length - 1;
+    return lines.map((line, at) => {
+      const [first, last] = [at === 0, at === lines.length - 1];
+      const piece: Layer = { ...whole, ...box(line) };
+      const limit = Math.min(piece.width, piece.height) / 2;
+      if (whole.radius) piece.radius = whole.radius.map((r, corner) => ((corner === 0 || corner === 3 ? first : last) ? round(Math.min(r, limit)) : 0));
+      if (whole.border) piece.border = { ...whole.border, left: first ? whole.border.left : null, right: last ? whole.border.right : null };
+      const held = (whole.children ?? []).filter((child) => child.y + child.height / 2 >= piece.y && child.y + child.height / 2 < piece.y + piece.height);
+      if (held.length) piece.children = held;
+      else delete piece.children;
+      return piece;
+    });
   };
   const tree = layer(root, true);
   if (count >= LIMIT) return { error: `${called} holds more than ${LIMIT} layers` };

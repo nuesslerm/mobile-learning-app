@@ -55,6 +55,9 @@ import {
 import { AlertDialogItem, PromptDialogItem } from './overlays';
 import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
+import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, SPARKLINE_STATES } from './chartStates';
+import { CODE_BLOCK_STATES, DIFF_VIEW_STATES, MARKDOWN_STATES } from './codeStates';
+import { CARD_STATES, InsetGroupItem, ListItemItem, STAT_TILE_STATES } from './surfaceStates';
 
 export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   ColorsItem,
@@ -73,9 +76,11 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', Component: SegmentedControlItem, states: SEGMENTED_CONTROL_STATES },
   { id: 'chip', group: 'inputs', title: 'Chip', Component: ChipItem, states: CHIP_STATES },
   { id: 'range-pills', group: 'inputs', title: 'RangePills', Component: RangePillsItem, states: RANGE_PILLS_STATES },
-  { id: 'card', group: 'surfaces', title: 'Card', Component: CardItem },
+  { id: 'card', group: 'surfaces', title: 'Card', Component: CardItem, states: CARD_STATES },
   { id: 'list', group: 'surfaces', title: 'Lists', Component: ListItemsItem },
-  { id: 'stat-tile', group: 'surfaces', title: 'StatTile', Component: StatTileItem },
+  ListItemItem,
+  InsetGroupItem,
+  { id: 'stat-tile', group: 'surfaces', title: 'StatTile', Component: StatTileItem, states: STAT_TILE_STATES },
   { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog', Component: AlertDialogItem },
   { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog', Component: PromptDialogItem },
   { id: 'sheet', group: 'overlays', title: 'Bottom sheet', frame: 'screen', Component: SheetExamples },
@@ -93,13 +98,13 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   CollectionHeroItem,
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
   { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem, states: TABS_STATES },
-  { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem },
-  { id: 'bar-chart', group: 'charts', title: 'BarChart', Component: BarChartItem },
-  { id: 'sparkline', group: 'charts', title: 'Sparkline', Component: SparklineItem },
-  { id: 'lane-chart', group: 'charts', title: 'LaneChart', Component: LaneChartItem },
-  { id: 'code-block', group: 'coding-agent', title: 'CodeBlock', Component: CodeBlockItem },
-  { id: 'markdown', group: 'coding-agent', title: 'Markdown', Component: MarkdownItem },
-  { id: 'diff-view', group: 'coding-agent', title: 'DiffView', Component: DiffViewItem },
+  { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem, states: LINE_CHART_STATES },
+  { id: 'bar-chart', group: 'charts', title: 'BarChart', Component: BarChartItem, states: BAR_CHART_STATES },
+  { id: 'sparkline', group: 'charts', title: 'Sparkline', Component: SparklineItem, states: SPARKLINE_STATES },
+  { id: 'lane-chart', group: 'charts', title: 'LaneChart', Component: LaneChartItem, states: LANE_CHART_STATES },
+  { id: 'code-block', group: 'coding-agent', title: 'CodeBlock', Component: CodeBlockItem, states: CODE_BLOCK_STATES },
+  { id: 'markdown', group: 'coding-agent', title: 'Markdown', Component: MarkdownItem, states: MARKDOWN_STATES },
+  { id: 'diff-view', group: 'coding-agent', title: 'DiffView', Component: DiffViewItem, states: DIFF_VIEW_STATES },
   { id: 'composer', group: 'coding-agent', title: 'Composer', Component: ComposerItem, states: COMPOSER_STATES },
   ComposerAddButtonItem,
   ComposerSendButtonItem,

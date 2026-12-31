@@ -8,6 +8,9 @@ import { stateItem } from '../stateItem';
 
 const noop = () => undefined;
 
+/** The same states, each taking the width it is given. */
+export const fill = (all: readonly ShowcaseState[]): readonly ShowcaseState[] => all.map((state) => ({ ...state, width: 'fill' }));
+
 /** One state per set of props of the same view. */
 export function states<Props extends object>(View: ComponentType<Props>, all: readonly (Props & { id: string })[]): readonly ShowcaseState[] {
   return all.map(({ id, ...props }) => ({ id, Component: () => <View {...(props as unknown as Props)} /> }));

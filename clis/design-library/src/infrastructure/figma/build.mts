@@ -19,6 +19,8 @@ interface Tree {
   ln?: number;
   bx?: 1;
   tn?: 1;
+  // The space the page sets between letters, in pixels, on top of the font's own.
+  ls?: number;
   a?: 'c' | 'r';
   s?: Side | Side[];
   // The shadows of the box, first on top: [x, y, blur, spread, colour, 1 where it falls inside the box].
@@ -52,6 +54,7 @@ interface Paint {
   visible?: boolean;
   color: { r: number; g: number; b: number };
   opacity: number;
+  boundVariables?: { color?: unknown };
 }
 
 interface Effect {
@@ -191,6 +194,8 @@ interface Built {
   // Families this canvas could not load, each with the family its text is set in instead.
   standIns: Record<string, string>;
   unbound: string[];
+  // Shapes whose fill and stroke are fainter than their colours by different amounts: they stay as drawn, unbound.
+  uneven: string[];
   // Frames now auto-laid-out, the frames that stay placed because a box left its device pixels (with how far a box
   // moved), the variants whose layers are not the tree's, and the farthest a box of a kept auto-layout moved.
   arranged: { frames: number; placed: string[]; unlike: string[]; off: number };
@@ -437,28 +442,48 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
   const pairs = data.colours ?? [];
   const scheme = await schemeColours(data.skin, pairs);
   const dark = (colour: Ink): Colour => (typeof colour === 'number' ? pairs[colour][1] : colour);
-  // The variable carries the pair's alpha in each mode, so the paint bound to it is opaque itself.
-  const ink = (colour: Ink): Paint => (typeof colour === 'number' ? figma.variables.setBoundVariableForPaint({ ...paint(pairs[colour][1]), opacity: 1 }, 'color', scheme[colour]) : paint(colour));
+  // The canvas draws a bound paint at its variable's alpha in the mode it stands in, whatever opacity it was given.
+  const ink = (colour: Ink): Paint => (typeof colour === 'number' ? figma.variables.setBoundVariableForPaint(paint(pairs[colour][1]), 'color', scheme[colour]) : paint(colour));
   const shade = (colour: Ink, [x, y, radius, spread]: number[], inside: boolean): Effect => {
     const { color, opacity } = paint(dark(colour));
     const effect: Effect = { type: inside ? 'INNER_SHADOW' : 'DROP_SHADOW', color: { ...color, a: opacity }, offset: { x, y }, radius, spread, visible: true, blendMode: 'NORMAL' };
     return typeof colour === 'number' ? figma.variables.setBoundVariableForEffect(effect, 'color', scheme[colour]) : effect;
   };
   const pens: Inks = { ink, shade };
-  function bindIcon(node: CanvasNode, inks: Record<string, number>): void {
-    for (const key of ['fills', 'strokes'] as const) {
-      const paints = node[key];
-      // The frame the canvas makes around an icon holds a white fill that is switched off: it stays off.
-      if (Array.isArray(paints)) node[key] = paints.map((one: Paint) => (one.type === 'SOLID' && one.visible !== false && inks[hex(one.color)] !== undefined ? ink(inks[hex(one.color)]) : one));
+  // A shape fainter than its colour is faded as a layer, since its bound paints follow their variables' alpha: false
+  // where its fill and stroke are faint by different amounts, which no layer can be.
+  function bindIcon(node: CanvasNode, inks: Record<string, number>): boolean {
+    // The frame the canvas makes around an icon holds a white fill that is switched off: it stays off.
+    const colourOf = (one: Paint): number | undefined => (one.type === 'SOLID' && one.visible !== false ? inks[hex(one.color)] : undefined);
+    const strength = (one: Paint, colour: number): number => {
+      const alpha = paint(dark(colour)).opacity;
+      return one.boundVariables?.color || alpha === 0 ? 1 : Math.round(Math.min(1, (one.opacity ?? 1) / alpha) * 1000) / 1000;
+    };
+    const kinds = (['fills', 'strokes'] as const).filter((key) => Array.isArray(node[key]));
+    const strengths = new Set<number>();
+    for (const key of kinds) {
+      for (const one of node[key] as Paint[]) {
+        const colour = colourOf(one);
+        if (colour !== undefined) strengths.add(strength(one, colour));
+      }
     }
-    for (const child of node.children ?? []) bindIcon(child, inks);
+    const even = strengths.size <= 1;
+    if (even) {
+      for (const key of kinds) {
+        node[key] = (node[key] as Paint[]).map((one) => {
+          const colour = colourOf(one);
+          return colour === undefined ? one : ink(colour);
+        });
+      }
+      for (const faint of strengths) node.opacity = (node.opacity ?? 1) * faint;
+    }
+    return (node.children ?? []).map((child) => bindIcon(child, inks)).every(Boolean) && even;
   }
   // Sets the paints of a variant that is already drawn, layer for layer; false where its layers are not the tree's.
   function rebind(node: CanvasNode, tree: Tree): boolean {
     if (tree.v !== undefined) {
       const icon = data.icons[tree.v];
-      if (icon && typeof icon !== 'string') bindIcon(node, icon[1]);
-      return true;
+      return !icon || typeof icon === 'string' || bindIcon(node, icon[1]);
     }
     if (tree.f !== undefined) node.fills = [ink(tree.f)];
     if (tree.s !== undefined || tree.e !== undefined) paintBorder(node as Frame, tree, pens);
@@ -466,10 +491,10 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     return layers.length === drawn.length && layers.every((layer, at) => rebind(drawn[at], layer));
   }
 
-  function drawIcon(tree: Tree, place: number): CanvasNode {
+  function drawIcon(tree: Tree, place: number, variant: string): CanvasNode {
     const icon = data.icons[place] ?? '<svg/>';
     const node = figma.createNodeFromSvg(typeof icon === 'string' ? icon : icon[0]);
-    if (typeof icon !== 'string') bindIcon(node, icon[1]);
+    if (typeof icon !== 'string' && !bindIcon(node, icon[1])) built.uneven.push(`${variant}/${tree.n ?? 'icon'}`);
     node.name = tree.n ?? 'icon';
     return node;
   }
@@ -481,7 +506,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     text.fontName = fonts.loaded.get(face(tree.ff, weight)) ?? { family: data.font, style: 'Regular' };
     const standsIn = tree.ff !== undefined && text.fontName.family !== tree.ff;
     text.fontSize = size;
-    text.letterSpacing = { unit: 'PIXELS', value: tracking(text.fontName.family, size) };
+    text.letterSpacing = { unit: 'PIXELS', value: tracking(text.fontName.family, size) + (tree.ls ?? 0) };
     text.characters = characters;
     text.lineHeight = { unit: 'PIXELS', value: height / lines };
     text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
@@ -507,7 +532,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
 
   function draw(tree: Tree, parent: Parent, originX: number, originY: number, variant: string): void {
     const [x, y, width] = tree.b;
-    const node = tree.v !== undefined ? drawIcon(tree, tree.v)
+    const node = tree.v !== undefined ? drawIcon(tree, tree.v, variant)
       : tree.tx !== undefined && tree.fs ? drawText(tree, tree.tx, tree.fs, variant) : drawBox(tree, variant);
     parent.appendChild(node);
     const spare = tree.tx !== undefined ? width - node.width : 0;
@@ -519,7 +544,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
 
   const backdrop = data.sets.find((set) => set.backdrop !== null)?.backdrop ?? null;
   const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
-  const built: Built = { page: page.id, sets: [], texts, standIns: fonts.standIns, unbound: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
+  const built: Built = { page: page.id, sets: [], texts, standIns: fonts.standIns, unbound: [], uneven: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   // Brings one variant up to date; undefined where it was only to be changed and could not be.
   function drawVariant(variant: LibraryData['sets'][number]['variants'][number], kept: Frame | undefined, path: string): Frame | undefined {

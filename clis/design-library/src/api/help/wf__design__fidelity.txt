@@ -7,9 +7,9 @@ fails above the recorded threshold; the check passes when none fails and none is
 
 Text is judged by its box, not its glyphs, as a golden test with a block font judges it: two renderers never draw the
 same glyphs alike. Before the count, every text is painted over as a block of its own colour on both pictures: the
-capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a text's box on whole
-points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides of
-a centred text. Half a device pixel is nothing a block can show: a web text whose corner is within that of its Figma
+capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a one-line text's box on
+whole points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both
+sides of a centred text; a wrapped text is drawn in the page's own box, so the web's stays as it is. Half a device pixel is nothing a block can show: a web text whose corner is within that of its Figma
 text's stands on the same pixel. So a text that moved, changed size or colour, or wrapped differently counts, and how
 its letters were drawn does not.
 

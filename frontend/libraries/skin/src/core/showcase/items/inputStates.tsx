@@ -1,10 +1,8 @@
 import type { ChipProps, RangePillsProps, SegmentedControlProps, SwitchProps, TabsProps, TextFieldProps } from '../../../ports/Controls';
 import { useSkin } from '../../SkinContext';
-import type { ShowcaseState } from '../catalog';
-import { states } from './basicStates';
+import { fill, states } from './basicStates';
 
 const noop = () => undefined;
-const fill = (all: readonly ShowcaseState[]): readonly ShowcaseState[] => all.map((state) => ({ ...state, width: 'fill' }));
 
 type Field = Omit<TextFieldProps, 'onChangeText'>;
 

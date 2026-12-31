@@ -683,7 +683,8 @@ One element as a tree of drawn layers, so a design tool can redraw it: the eleme
 visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design
 system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface.
 Boxes are CSS px relative to the element's own top left corner.
-An element that paints nothing and holds nothing is left out; at most 2000 layers.
+An element that paints nothing and holds nothing is left out; at most 2000 layers. An inline element with a fill or
+a border that a line break cuts is one frame a line, each holding what lies on its line.
 
 Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
 corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the element's top left corner
@@ -704,8 +705,15 @@ width, height} and, where they apply:
             either of those, whose box is the field's own and not the drawn text's, and whose `lines` is the
             lines a text area's box holds, 1 for a one-line field); `tabular` is there, true, on a font set in
             tabular numerals. A field that shows no text (a checkbox, a radio button, a slider) gives none, and a
-            password gives a dot for each of its characters
-  svg       an svg's markup with its computed paints written as attributes
+            password gives a dot for each of its characters. A run that starts part-way along a line and
+            wraps is one text layer a line, each with the words and the box of its line. Text keeps its spaces
+            and line breaks where the page does (`white-space: pre` and its kin); elsewhere a run of them is
+            one space. The spaces that end a text are no part of it or its box, nor are those that start one
+            unless the page keeps them
+  svg       an svg's markup with its computed paints written as attributes, and a place given as a share of
+            the drawing (x1="50%") as the length it comes to. One stretched unevenly to its box,
+            or with strokes that keep their width whatever its scale (non-scaling-stroke), is written in the
+            box's own px: each shape as the path of where its corners fall, dashes as the lines that show
   src       an image's address
   components  the design system components this layer is the root of, outermost first: each marks its root with a
             `display: contents` wrapper carrying data-ds-root; such a wrapper has no box and is never a layer itself
@@ -1180,9 +1188,9 @@ fails above the recorded threshold; the check passes when none fails and none is
 
 Text is judged by its box, not its glyphs, as a golden test with a block font judges it: two renderers never draw the
 same glyphs alike. Before the count, every text is painted over as a block of its own colour on both pictures: the
-capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a text's box on whole
-points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides of
-a centred text. Half a device pixel is nothing a block can show: a web text whose corner is within that of its Figma
+capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a one-line text's box on
+whole points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both
+sides of a centred text; a wrapped text is drawn in the page's own box, so the web's stays as it is. Half a device pixel is nothing a block can show: a web text whose corner is within that of its Figma
 text's stands on the same pixel. So a text that moved, changed size or colour, or wrapped differently counts, and how
 its letters were drawn does not.
 
@@ -1443,7 +1451,8 @@ up. A frame that fails stays placed with its pins and is named: the page held so
 margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
 auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
 
-SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out. Text the page
+SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out, and on top of
+it the letter spacing the page set. A shape of an icon fainter than its colour is faded as a layer, since a bound paint is drawn at its variable's alpha; a shape whose fill and stroke are faint by different amounts stays unbound and is listed in uneven. Text the page
 set in a named family keeps it; a fixed-width family the canvas cannot load (Menlo, SF Mono) is set in Roboto Mono and
 spaced out to the page's width, and the script's answer names it in `standIns`.
 A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
@@ -1466,9 +1475,9 @@ that differs ends the run with its name. Fingerprints are of the dark capture al
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, with --light {colours, bound}: the names
 of the pairs, and the states that are only bound; with --arrange {arranged}: the states that are only arranged. A
 script returns {page, sets: [{name, id, created, variants: [{name, id, created, width, height}]}], texts: [{variant,
-text, web, figma}], standIns, unbound, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
+text, web, figma}], standIns, unbound, uneven, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
 the web render beside its width in Figma, the families stood in for, the variants --bind could not bind because Figma holds other layers than the capture
-(draw those without --bind), and the auto-layouts: how many frames have one now, the frames that stay placed as
+(draw those without --bind), the icons that hold an uneven shape as `<set>/<variant>/<layer>`, and the auto-layouts: how many frames have one now, the frames that stay placed as
 `<set>/<variant>/<layer path> <points a box moved>`, the variants --arrange found with other layers than the capture
 (draw those), and the farthest a box of a kept auto-layout moved, in points. The builder is TypeScript: Node 22.13
 or later (WF_NODE, else node on the PATH) reads it.

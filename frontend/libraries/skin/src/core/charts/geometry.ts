@@ -73,7 +73,7 @@ export const plainNumber = (value: number): string => {
   return Number(value.toFixed(2)).toString();
 };
 
-/** The polyline of the values in a 100 by 100 box, y down. */
-export function linePoints(values: readonly number[], scale: AxisScale): string {
-  return values.map((v, i) => `${leftPct(i, values.length).toFixed(2)},${(100 - heightPct(v, scale)).toFixed(2)}`).join(' ');
+/** The corners of the line through the values in a 100 by 100 box, y down. */
+export function lineCorners(values: readonly number[], scale: AxisScale): [number, number][] {
+  return values.map((v, i) => [Number(leftPct(i, values.length).toFixed(2)), Number((100 - heightPct(v, scale)).toFixed(2))]);
 }

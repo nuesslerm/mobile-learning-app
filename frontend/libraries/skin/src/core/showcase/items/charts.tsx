@@ -3,17 +3,17 @@ import { useState } from 'react';
 import { useSkin } from '../../SkinContext';
 import { ShowcaseCompare } from '../showcaseEnv';
 
-const FRAMES = [18.2, 17.9, 21.4, 19.8, 24.6, 22.1, 20.3, 26.8, 23.4, 21.9, 19.5, 18.8];
-const STAMPS = FRAMES.map((_, i) => `0${1 + Math.floor(i / 2)} Dec ${i % 2 === 0 ? '09' : '17'}:00`);
-const RUNTIME = [
+export const FRAMES = [18.2, 17.9, 21.4, 19.8, 24.6, 22.1, 20.3, 26.8, 23.4, 21.9, 19.5, 18.8];
+export const STAMPS = FRAMES.map((_, i) => `0${1 + Math.floor(i / 2)} Dec ${i % 2 === 0 ? '09' : '17'}:00`);
+export const RUNTIME = [
   { label: 'Mon', value: 24.5 },
   { label: 'Tue', value: 31.2 },
   { label: 'Wed', value: 27.8 },
   { label: 'Thu', value: 38.4 },
   { label: 'Fri', value: 29.1 },
 ];
-const ms = (v: number) => `${v.toFixed(1)} ms`;
-const min = (v: number) => `${v.toFixed(0)}m`;
+export const ms = (v: number) => `${v.toFixed(1)} ms`;
+export const min = (v: number) => `${v.toFixed(0)}m`;
 
 export function TabsItem() {
   const skin = useSkin();
@@ -116,7 +116,7 @@ export function SparklineItem() {
 }
 
 const T0 = 1_796_820_000;
-const TRACE_LANES = [
+export const TRACE_LANES = [
   { key: 'plan', label: 'plan', group: 'Jobs' },
   { key: 'build', label: 'build', group: 'Jobs' },
   { key: 'e2e', label: 'e2e-tests', group: 'Jobs' },
@@ -124,7 +124,7 @@ const TRACE_LANES = [
   { key: 'boot', label: 'Boot the simulator', color: 'accent', group: 'Steps of e2e-tests' },
   { key: 'run', label: 'Run journeys', color: 'accent', group: 'Steps of e2e-tests' },
 ] as const;
-const TRACE = [
+export const TRACE = [
   { key: 'plan', lane: 'plan', start: T0, end: T0 + 60, label: 'plan' },
   { key: 'build', lane: 'build', start: T0 + 62, end: T0 + 540, label: 'build' },
   { key: 'e2e', lane: 'e2e', start: T0 + 545, end: T0 + 2400, label: 'e2e-tests' },

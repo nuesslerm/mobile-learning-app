@@ -44,12 +44,13 @@ pub(crate) fn block([x, y, width, height]: [f64; 4], scale: f64, colour: [u8; 3]
 /// A text's box in device pixels, before its edges are put on whole pixels, and its colour.
 pub(crate) type Placed = ([f64; 4], [u8; 3]);
 
-/// Every text of a captured tree, in device pixels from the element's corner. Figma keeps a text's box on whole points,
-/// so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides of a
-/// centred text. A field's text has the field's box and keeps its place.
+/// Every text of a captured tree, in device pixels from the element's corner. Figma keeps a one-line text's box on whole
+/// points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides
+/// of a centred text. A field's text has the field's box and keeps its place; a wrapped text is drawn in the page's box.
 pub(crate) fn web_texts(layer: &Value, dpr: f64, into: &mut Vec<Placed>) {
     if layer["type"] == "text" {
-        let whole = |side: f64| (side - 0.01).ceil();
+        let wrapped = layer["lines"].as_u64().unwrap_or(1) > 1 && layer["field"] != true;
+        let whole = |side: f64| if wrapped { side } else { (side - 0.01).ceil() };
         let kept = match layer["align"].as_str() {
             _ if layer["field"] == true => 0.0,
             Some("center") => 0.5,
@@ -130,6 +131,20 @@ mod tests {
         // Then each is 55 points wide: grown to the right, on both sides, to the left, and the field's text where it was
         let across: Vec<[usize; 2]> = on_web.iter().map(|([x, _, width, _], _)| [*x, *width]).collect();
         assert_eq!(across, [[42, 165], [41, 165], [40, 165], [42, 165]]);
+    }
+
+    #[test]
+    fn given_a_wrapped_text_set_to_the_right_when_it_becomes_a_block_then_it_keeps_the_box_the_page_gave_it() {
+        // Given three line numbers set to the right in a box 7.23 points wide and 47.67 tall, 9 points in
+        let tree = json!({ "type": "text", "x": 9, "y": 42.67, "width": 7.23, "height": 47.67, "lines": 3, "align": "right", "fill": { "hex": "#898989" } });
+
+        // When it becomes a block at three device pixels a point
+        let mut texts = Vec::new();
+        web_texts(&tree, 3.0, &mut texts);
+        let (on_web, _) = blocks(&texts, &[]);
+
+        // Then the block is the page's box on whole device pixels, not grown to whole points
+        assert_eq!(on_web[0].0, [27, 128, 22, 143]);
     }
 
     #[test]

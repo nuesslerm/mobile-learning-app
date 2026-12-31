@@ -524,6 +524,9 @@ fn letters(layer: &Value, out: &mut Map<String, Value>) {
     if layer["font"]["tabular"] == json!(true) {
         out.insert("tn".into(), json!(1));
     }
+    if layer["font"]["letterSpacing"].as_f64().is_some_and(|spacing| spacing != 0.0) {
+        out.insert("ls".into(), layer["font"]["letterSpacing"].clone());
+    }
     if let Some(align @ ("center" | "right" | "end")) = layer["align"].as_str() {
         out.insert("a".into(), json!(if align == "center" { "c" } else { "r" }));
     }

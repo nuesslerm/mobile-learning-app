@@ -84,7 +84,8 @@ describe(`Charts through the skin port (${flowSkin})`, () => {
     expect(screen.getByTestId('Line-Threshold-0').textContent).toBe('60 Hz · 16.7 ms');
     expect(screen.getAllByTestId(/^Line-Point-\d$/)).toHaveLength(4);
     expect(screen.getByText('20.0 ms')).toBeTruthy();
-    expect(screen.getByTestId('Line').querySelector('polyline')).toBeTruthy();
+    // the line joins its four values: three strokes, round where they meet
+    expect(screen.getByTestId('Line').querySelectorAll('line[stroke-linecap="round"]')).toHaveLength(3);
     expect(screen.getByTestId('Line-Summary').textContent).toBe('4 runs');
   });
 
@@ -125,7 +126,8 @@ describe(`Charts through the skin port (${flowSkin})`, () => {
   it('Given a sparkline, When it renders, Then it draws its line and reads its label aloud', () => {
     render(<Sparkline values={[3, 5, 4, 6]} accessibilityLabel="Build time over 4 runs" testID="Spark" />);
 
-    expect(screen.getByTestId('Spark').querySelector('polyline')).toBeTruthy();
+    // the line joins its four values: three strokes, round where they meet
+    expect(screen.getByTestId('Spark').querySelectorAll('line[stroke-linecap="round"]')).toHaveLength(3);
     expect(screen.getByLabelText('Build time over 4 runs')).toBeTruthy();
   });
 });

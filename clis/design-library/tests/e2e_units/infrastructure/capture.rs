@@ -16,6 +16,10 @@ if (asked.get('state') !== 'absent') {
   box.style.cssText = `width:10px;height:${tall ? 3000 : 24}px;background:${light ? 'rgb(240,240,242)' : 'rgb(28,28,30)'}`;
   if (asked.get('state') === 'arc') box.innerHTML = '<div style="width:24px;height:24px"><svg viewBox="0 0 32 32" width="100%" height="100%"><circle cx="16" cy="16" r="14" fill="none" stroke="rgb(113,113,122)" stroke-width="4" style="stroke-dasharray:80;stroke-dashoffset:60"/></svg></div>';
   if (asked.get('state') === 'fields') box.innerHTML = '<input type="checkbox" checked style="appearance:none;margin:0;width:10px;height:10px;display:block"><input type="password" value="two-sum" style="width:80px;display:block"><input value="Grace" style="width:80px;display:block">';
+  if (asked.get('state') === 'chart') box.innerHTML = '<div style="width:200px;height:50px"><svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><rect x="0" y="20" width="100" height="20" fill="rgb(0,145,255)" fill-opacity="0.12"/><line x1="0" x2="100" y1="50" y2="50" stroke="rgb(142,142,147)" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="0,100 50,0 100,100" fill="none" stroke="rgb(0,145,255)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>';
+  if (asked.get('state') === 'prose') box.innerHTML = '<div style="width:15ch;font:16px/20px monospace;color:rgb(240,240,242)">Look up <span style="background:rgb(44,44,46);border-radius:4px">target minus n</span>.</div>';
+  if (asked.get('state') === 'shares') box.innerHTML = '<div style="width:200px;height:50px"><svg width="100%" height="100%"><rect x="0%" y="20%" width="100%" height="20%" fill="rgb(0,145,255)" fill-opacity="0.12"/><line x1="0%" y1="100%" x2="50%" y2="0%" stroke="rgb(0,145,255)" stroke-width="1.5" stroke-linecap="round"/></svg></div>';
+  if (asked.get('state') === 'code') box.innerHTML = '<pre style="margin:0;font:12px/16px monospace;color:rgb(240,240,242)">if (a) {\n  return 1;\n}  \n</pre>';
   document.body.appendChild(box);
   setTimeout(() => { box.style.width = asked.get('state') === 'filled' ? '60px' : '40px'; box.dataset.skin = asked.get('skin'); }, 150);
 }
@@ -93,6 +97,111 @@ fn given_a_ring_of_which_a_dashed_stroke_shows_one_arc_when_captured_then_the_ar
     assert!(!text.contains("<circle") && !text.contains("dash"), "{text}");
     // And the size the page gave as a share of its box is the box's own 24 points.
     assert!(text.contains("height=\\\"24\\\"") && text.contains("width=\\\"24\\\"") && !text.contains('%'), "{text}");
+}
+
+#[test]
+fn given_a_chart_stretched_to_its_box_with_strokes_that_keep_their_width_when_captured_then_it_is_written_in_the_boxs_own_pixels() {
+    // Given a showcase whose state is a chart drawn on a 100 by 100 grid and stretched to 200 by 50: a faint band, a line
+    // dashed 4 on 4 off across its middle and a peak, both of which keep their width whatever the stretch.
+    let s = browser_session("wf-design-capture-chart-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'line-chart', group: 'charts', title: 'LineChart', states: ['chart'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the drawing's grid is its box, with nothing left that a canvas would stretch or scale a stroke by.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("line-chart.chart.json")).unwrap()).unwrap();
+    let chart = tree["root"]["children"][0]["children"][0]["svg"].as_str().unwrap_or_else(|| panic!("no drawing in {tree}"));
+    assert!(chart.contains("viewBox=\"0 0 200 50\"") && !chart.contains("preserveAspectRatio") && !chart.contains("vector-effect"), "{chart}");
+    // And each shape is the path of where it falls: the band still faint, the peak at its own width.
+    assert!(chart.contains("fill-opacity=\"0.12\"") && chart.contains("d=\"M0 10L200 10L200 20L0 20Z\""), "{chart}");
+    assert!(chart.contains("stroke-width=\"1.5\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" opacity=\"1\" fill-opacity=\"1\" stroke-opacity=\"1\" d=\"M0 50L100 0L200 50\""), "{chart}");
+    // And the dashes are 4 of the page's pixels long, not 4 of the grid's: 25 of them cross the 200.
+    assert!(chart.contains("d=\"M0 25L4 25M8 25L12 25M16 25") && chart.contains("M192 25L196 25\""), "{chart}");
+    assert!(!chart.contains("<line") && !chart.contains("<rect") && !chart.contains("dasharray"), "{chart}");
+}
+
+#[test]
+fn given_a_chart_placed_in_shares_of_its_box_when_captured_then_each_share_is_the_length_it_comes_to() {
+    // Given a showcase whose state is a chart 200 by 50 with no grid of its own: a band from a fifth to two fifths of
+    // its height, and a line from its bottom left corner to the middle of its top.
+    let s = browser_session("wf-design-capture-shares-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'sparkline', group: 'charts', title: 'Sparkline', states: ['shares'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the drawing is as large as its box and no place in it is a share: a canvas has no box to take one of.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("sparkline.shares.json")).unwrap()).unwrap();
+    let chart = tree["root"]["children"][0]["children"][0]["svg"].as_str().unwrap_or_else(|| panic!("no drawing in {tree}"));
+    assert!(chart.contains("width=\"200\" height=\"50\"") && !chart.contains('%'), "{chart}");
+    assert!(chart.contains("<rect x=\"0\" y=\"10\" width=\"200\" height=\"10\""), "{chart}");
+    assert!(chart.contains("<line x1=\"0\" y1=\"50\" x2=\"100\" y2=\"0\""), "{chart}");
+}
+
+#[test]
+fn given_a_highlighted_run_that_starts_within_a_line_and_wraps_when_captured_then_each_line_holds_its_own_words_and_box() {
+    // Given a showcase whose state is a sentence 15 characters wide: `Look up `, a highlighted `target minus n` that the
+    // line's end cuts after `target`, and a full stop.
+    let s = browser_session("wf-design-capture-prose-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'markdown', group: 'code', title: 'Markdown', states: ['prose'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the sentence is four texts, the highlighted run one a line.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("markdown.prose.json")).unwrap()).unwrap();
+    let parts = tree["root"]["children"][0]["children"].as_array().unwrap_or_else(|| panic!("no sentence in {tree}"));
+    let said: Vec<&str> = parts.iter().map(|part| part["characters"].as_str().or(part["children"][0]["characters"].as_str()).unwrap_or_default()).collect();
+    assert_eq!(said, ["Look up", "target", "minus n", "."], "{tree}");
+    // And the highlight is a box a line: the first after `Look up ` with the run's start rounded, the second at the
+    // line's edge below it with the run's end rounded, each as wide as its own words.
+    let (first, second) = (&parts[1], &parts[2]);
+    let number = |value: &Value| value.as_f64().unwrap_or(f64::NAN);
+    assert_eq!((&first["fill"]["hex"], &second["fill"]["hex"]), (&json!("#2c2c2e"), &json!("#2c2c2e")), "{tree}");
+    assert_eq!((&first["radius"], &second["radius"]), (&json!([4, 0, 0, 4]), &json!([0, 4, 4, 0])), "{tree}");
+    assert!(number(&first["x"]) > number(&parts[0]["width"]) && number(&second["x"]) == 0.0 && number(&second["y"]) > number(&first["y"]), "{tree}");
+    // And the space after `Look up` is no part of its box: its seven characters are as wide as seven of the run's.
+    assert!((number(&parts[0]["width"]) * 6.0 - number(&first["width"]) * 7.0).abs() < 0.5, "{tree}");
+    for piece in [first, second] {
+        assert_eq!((&piece["x"], &piece["width"], &piece["children"][0]["lines"]), (&piece["children"][0]["x"], &piece["children"][0]["width"], &json!(1)), "{piece}");
+    }
+}
+
+#[test]
+fn given_code_on_three_lines_with_an_indent_when_captured_then_its_text_keeps_the_indent_and_the_line_breaks() {
+    // Given a showcase whose state is code set as written: three lines, the second indented by two spaces, the last
+    // followed by two more.
+    let s = browser_session("wf-design-capture-code-", &serve_page(SHOWCASE_PAGE));
+    s.open("show", json!({ "renderMode": "plain" }));
+    let catalog = s.root.path().join("catalog.ts");
+    std::fs::write(&catalog, "[{ id: 'code-block', group: 'code', title: 'CodeBlock', states: ['code'] }]").unwrap();
+    let out = s.root.path().join("orca-dark");
+    let at = |path: &std::path::Path| path.display().to_string();
+
+    // When the skin is captured.
+    let ran = s.noun("design", &["capture", "--url", &s.base, "--skin", "orca", "--out", &at(&out), "--catalog", &at(&catalog), "--device", "show"], &[]);
+
+    // Then the text is the code as written, on its three lines, without the spaces and the line break that end it.
+    assert_eq!(ran.exit_code, 0, "{}{}", ran.stdout, ran.stderr);
+    let tree: Value = serde_json::from_str(&std::fs::read_to_string(out.join("code-block.code.json")).unwrap()).unwrap();
+    let code = &tree["root"]["children"][0]["children"][0];
+    assert_eq!((&code["characters"], &code["lines"]), (&json!("if (a) {\n  return 1;\n}"), &json!(3)), "{tree}");
 }
 
 #[test]

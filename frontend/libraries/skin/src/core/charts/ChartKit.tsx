@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
-import { PanResponder, Pressable, View, type AccessibilityActionEvent, type TextProps, type TextStyle } from 'react-native';
+import { PanResponder, Platform, Pressable, View, type AccessibilityActionEvent, type TextProps, type TextStyle } from 'react-native';
 import Svg, { Line, Polyline, Rect } from 'react-native-svg';
 
 import type { BarChartProps, ChartColor, ChartHeader, LineChartProps, SparklineProps } from '../../ports/Charts';
 import type { SkinColors } from '../../ports/SkinTheme';
 import { useSkinTheme } from '../SkinThemeContext';
 
-import { axisScale, barIndex, chartSummary, heightPct, leftPct, linePoints, nearestIndex, plainNumber, type AxisScale } from './geometry';
+import { axisScale, barIndex, chartSummary, heightPct, leftPct, lineCorners, nearestIndex, plainNumber, type AxisScale } from './geometry';
 
 /** What a skin adds to the shared chart drawing beyond its theme colors: its own placed text, in its typeface. */
 export interface ChartInk {
@@ -14,6 +14,34 @@ export interface ChartInk {
 }
 
 const AXIS_W = 56;
+// Chromium 151 paints a non-scaling stroke 1/dpr wide (159 does not): the web draws in shares of the plot with plain
+// strokes, native stretches a 100 by 100 view box and keeps the strokes' width.
+const SHARES = Platform.OS === 'web';
+const share = (value: number) => (SHARES ? `${value}%` : value);
+const KEPT = SHARES ? {} : ({ vectorEffect: 'non-scaling-stroke' } as const);
+
+/** The drawing layer of a plot, as large as the plot, on a 100 by 100 grid. */
+function PlotSvg({ children }: { children: ReactNode }) {
+  return (
+    <Svg width="100%" height="100%" {...(SHARES ? {} : { viewBox: '0 0 100 100', preserveAspectRatio: 'none' })} style={{ position: 'absolute' }}>
+      {children}
+    </Svg>
+  );
+}
+
+/** The line through the corners, round where it turns and ends. */
+function Trace({ corners, color, width }: { corners: [number, number][]; color: string; width: number }) {
+  if (!SHARES) {
+    return <Polyline points={corners.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')} fill="none" stroke={color} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
+  }
+  return (
+    <>
+      {corners.slice(1).map(([x, y], i) => (
+        <Line key={`${i}-${x}`} x1={share(corners[i]![0])} y1={share(corners[i]![1])} x2={share(x)} y2={share(y)} stroke={color} strokeWidth={width} strokeLinecap="round" />
+      ))}
+    </>
+  );
+}
 const DOTS_UP_TO = 16;
 const DOT = 6;
 
@@ -117,11 +145,11 @@ function Grid({ scale, rules, color, ruleColor }: { scale: AxisScale; rules: Lin
     <>
       {scale.ticks.map((t) => {
         const y = 100 - heightPct(t, scale);
-        return <Line key={`grid-${t}`} x1={0} x2={100} y1={y} y2={y} stroke={color} strokeWidth={1} vectorEffect="non-scaling-stroke" />;
+        return <Line key={`grid-${t}`} x1={share(0)} x2={share(100)} y1={share(y)} y2={share(y)} stroke={color} strokeWidth={1} {...KEPT} />;
       })}
       {(rules ?? []).map((rule) => {
         const y = 100 - heightPct(rule.value, scale);
-        return <Line key={`rule-${rule.label}`} x1={0} x2={100} y1={y} y2={y} stroke={ruleColor} strokeWidth={1} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />;
+        return <Line key={`rule-${rule.label}`} x1={share(0)} x2={share(100)} y1={share(y)} y2={share(y)} stroke={ruleColor} strokeWidth={1} strokeDasharray="4 4" {...KEPT} />;
       })}
     </>
   );
@@ -222,14 +250,14 @@ export function LineChartView({ ink, ...props }: LineChartProps & { ink: ChartIn
       testID={`${testID}-Plot`}
       style={{ flex: 1, outlineStyle: 'none' } as never}
     >
-      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute' }}>
+      <PlotSvg>
         {band ? (
-          <Rect testID={`${testID}-Band`} x={0} width={100} y={100 - heightPct(band.high, scale)} height={Math.max(0.5, heightPct(band.high, scale) - heightPct(band.low, scale))} fill={line} fillOpacity={0.12} />
+          <Rect testID={`${testID}-Band`} x={share(0)} width={share(100)} y={share(100 - heightPct(band.high, scale))} height={share(Math.max(0.5, heightPct(band.high, scale) - heightPct(band.low, scale)))} fill={line} fillOpacity={0.12} />
         ) : null}
         <Grid scale={scale} rules={props.thresholds} color={colors.borderSubtle} ruleColor={colors.textMuted} />
-        {active === null ? null : <Line x1={leftPct(active, values.length)} x2={leftPct(active, values.length)} y1={0} y2={100} stroke={colors.textMuted} strokeWidth={1} vectorEffect="non-scaling-stroke" />}
-        {values.length > 1 ? <Polyline points={linePoints(values, scale)} fill="none" stroke={line} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /> : null}
-      </Svg>
+        {active === null ? null : <Line x1={share(leftPct(active, values.length))} x2={share(leftPct(active, values.length))} y1={share(0)} y2={share(100)} stroke={colors.textMuted} strokeWidth={1} {...KEPT} />}
+        {values.length > 1 ? <Trace corners={lineCorners(values, scale)} color={line} width={2} /> : null}
+      </PlotSvg>
       {values.map((v, i) => {
         const dot = values.length <= DOTS_UP_TO || i === values.length - 1 || i === active;
         const size = i === active ? DOT + 4 : DOT;
@@ -274,9 +302,9 @@ export function BarChartView({ ink, ...props }: BarChartProps & { ink: ChartInk 
   const barLabel = barLabelStyle(colors);
   const plot = (
     <View {...scrub.plotProps} accessibilityLabel={summary} accessibilityValue={readout ? { text: `${readout.label}: ${readout.value}` } : undefined} testID={`${testID}-Plot`} style={{ flex: 1, outlineStyle: 'none' } as never}>
-      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute' }}>
+      <PlotSvg>
         <Grid scale={scale} rules={props.thresholds} color={colors.borderSubtle} ruleColor={colors.textMuted} />
-      </Svg>
+      </PlotSvg>
       <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-end', gap: thin ? 1 : 4, paddingHorizontal: 2 }}>
         {props.data.map((bar, i) => {
           const dim = active !== null ? i !== active : thin && i !== tallest;
@@ -314,7 +342,7 @@ function barLabelStyle(colors: SkinColors): TextStyle {
   return { fontSize: 11, color: colors.textMuted };
 }
 
-/** A thin line scaled to its own range with its last value dotted; it draws in a view box, so it needs no measured width. */
+/** A thin line scaled to its own range with its last value dotted; it draws in shares of its box, so it needs no measured width. */
 export function SparklineView(props: SparklineProps) {
   const { colors } = useSkinTheme();
   const values = props.values;
@@ -329,9 +357,9 @@ export function SparklineView(props: SparklineProps) {
     <View style={{ width, height, paddingVertical: 3 }} testID={props.testID} accessible accessibilityLabel={props.accessibilityLabel ?? `${values.length} points`}>
       {values.length < 2 ? null : (
         <View style={{ flex: 1 }}>
-          <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute' }}>
-            <Polyline points={linePoints(values, used)} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          </Svg>
+          <PlotSvg>
+            <Trace corners={lineCorners(values, used)} color={color} width={1.5} />
+          </PlotSvg>
           {last === undefined ? null : (
             <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: `${heightPct(last, used)}%`, width: 5, height: 5, marginRight: -2.5, marginBottom: -2.5, borderRadius: 2.5, backgroundColor: color }} />
           )}

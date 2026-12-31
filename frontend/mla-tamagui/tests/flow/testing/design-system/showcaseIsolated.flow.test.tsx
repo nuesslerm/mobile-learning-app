@@ -59,6 +59,21 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
   });
 
   it.each([
+    { item: 'sparkline', state: 'default', strokes: ['1.5'] },
+    { item: 'line-chart', state: 'with-threshold-and-band', strokes: ['1', '2'] },
+  ])('Given $item is drawn on the web, When its state $state opens in isolated mode, Then its lines are plain strokes placed in shares of the plot', async ({ item, state, strokes }) => {
+    await app.render('/showcase', { search: { item, state } });
+
+    const specimen = await screen.findByTestId('ShowcaseSpecimen');
+    const lines = Array.from(specimen.querySelectorAll('svg:not([width="16"]) line'));
+    expect(lines.length).toBeGreaterThan(1);
+    // No browser has a scale to keep a stroke's width against: the drawing is not stretched from a grid of its own.
+    expect(specimen.querySelectorAll('[vector-effect], svg[viewBox][preserveAspectRatio="none"], polyline')).toHaveLength(0);
+    for (const line of lines) expect(['x1', 'y1', 'x2', 'y2'].every((end) => line.getAttribute(end)?.endsWith('%'))).toBe(true);
+    expect([...new Set(lines.map((line) => line.getAttribute('stroke-width')))].sort()).toEqual(strokes);
+  });
+
+  it.each([
     { item: 'session-header', state: 'connected', shows: ['Mobile checkout', 'review', 'Review the changed files'] },
     { item: 'message-bubble', state: 'assistant', shows: ['Ready to review.'] },
     { item: 'message-bubble', state: 'user', shows: ['Why is the resume test flaky?'] },

@@ -127,6 +127,20 @@ function settle(frame: DoubleNode): void {
   }
 }
 
+// A paint newly bound to a variable is drawn at that variable's alpha in the first mode, as the canvas does; an opacity
+// set on a paint already bound to it stays.
+const variables = new Map<string, DoubleVariable>();
+const variableOf = (one: unknown): string | undefined => (one as { boundVariables?: { color?: { id?: string } } } | undefined)?.boundVariables?.color?.id;
+function alphaOf(id: string): number | undefined {
+  const [value] = Object.values(variables.get(id)?.valuesByMode ?? {}) as { a?: number; type?: string; id?: string }[];
+  return value?.type === 'VARIABLE_ALIAS' && value.id ? alphaOf(value.id) : value?.a;
+}
+function settled(one: unknown, was: unknown): unknown {
+  const id = variableOf(one);
+  const alpha = id === undefined || id === variableOf(was) ? undefined : alphaOf(id);
+  return alpha === undefined ? one : { ...(one as object), opacity: alpha };
+}
+
 function node(type: string): DoubleNode {
   made += 1;
   const self: DoubleNode = {
@@ -210,6 +224,17 @@ function node(type: string): DoubleNode {
       },
     });
   for (const key of Object.keys(LAYOUT)) held(key, false);
+  for (const key of ['fills', 'strokes'] as const) {
+    let kept: unknown;
+    Object.defineProperty(self, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => kept,
+      set: (value: unknown) => {
+        kept = Array.isArray(value) ? value.map((one, at) => settled(one, Array.isArray(kept) ? kept[at] : undefined)) : value;
+      },
+    });
+  }
   return self;
 }
 
@@ -293,6 +318,7 @@ function variableStore() {
         remove: () => { held.splice(held.indexOf(self), 1); },
       };
       held.push(self);
+      variables.set(self.id, self);
       return self;
     },
     setBoundVariableForPaint: bound,
@@ -334,7 +360,8 @@ export function canvasDouble() {
     createRectangle: () => node('RECTANGLE'),
     createComponent: () => node('COMPONENT'),
     createText: text,
-    // Each shape becomes a vector painted with its own `rgb()` fill and stroke, or the root's where it names none.
+    // Each shape becomes a vector painted with its own `rgb()` fill and stroke, or the root's where it names none,
+    // at the colour's alpha times the shape's own `fill-opacity` or `stroke-opacity`.
     // The frame around them carries a white fill that is switched off, as the canvas makes it.
     createNodeFromSvg: (svg: string) => {
       const icon = node('FRAME');
@@ -343,8 +370,9 @@ export function canvasDouble() {
       const [root = '', ...shapes] = svg.match(/<[a-z][^>]*>/g) ?? [];
       const solid = (shape: string, name: string) => {
         const named = (tag: string) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
-        const rgb = /rgba?\((\d+), (\d+), (\d+)/.exec(named(shape) ?? named(root) ?? '');
-        return rgb ? [{ type: 'SOLID', color: { r: Number(rgb[1]) / 255, g: Number(rgb[2]) / 255, b: Number(rgb[3]) / 255 }, opacity: 1 }] : [];
+        const rgb = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/.exec(named(shape) ?? named(root) ?? '');
+        const opacity = Number(rgb?.[4] ?? 1) * Number(new RegExp(` ${name}-opacity="([^"]*)"`).exec(shape)?.[1] ?? 1);
+        return rgb ? [{ type: 'SOLID', color: { r: Number(rgb[1]) / 255, g: Number(rgb[2]) / 255, b: Number(rgb[3]) / 255 }, opacity }] : [];
       };
       for (const shape of shapes) {
         const vector = node('VECTOR');

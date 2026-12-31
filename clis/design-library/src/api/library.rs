@@ -376,11 +376,11 @@ mod tests {
         assert_eq!(held("orca/colors/bgRaised")["values"], json!({ "Dark": { "r": 28.0 / 255.0, "g": 28.0 / 255.0, "b": 30.0 / 255.0, "a": 1 }, "Light": shade(255.0, 1.0) }));
         assert_eq!(held("orca/unnamed/ffffff-50_000000-50")["values"], json!({ "Dark": shade(255.0, 0.5), "Light": shade(0.0, 0.5) }));
 
-        // And each paint is bound to its colour, opaque itself: the fill, the border, the label and the icon's line
+        // And each paint is bound to its colour and drawn at that colour's alpha: the fill, the half-strength border, the label and the icon's line
         let badge = ran[2][0]["children"].as_array().unwrap().iter().find(|set| set["name"] == "Badge").cloned().unwrap_or_default()["children"][0].clone();
         let bound = |paint: &Value| (paint["boundVariables"]["color"]["id"].clone(), paint["opacity"].clone());
         assert_eq!(bound(&badge["fills"][0]), (held("orca/colors/bgRaised")["id"].clone(), json!(1)));
-        assert_eq!(bound(&badge["strokes"][0]), (held("orca/unnamed/ffffff-50_000000-50")["id"].clone(), json!(1)));
+        assert_eq!(bound(&badge["strokes"][0]), (held("orca/unnamed/ffffff-50_000000-50")["id"].clone(), json!(0.5)));
         assert_eq!(bound(&badge["children"][0]["fills"][0]), (held("orca/unnamed/f5f5f7_171719")["id"].clone(), json!(1)));
         assert_eq!(bound(&badge["children"][1]["children"][0]["strokes"][0]), (held("orca/unnamed/ffffff_171719")["id"].clone(), json!(1)));
         // while the white fill the canvas keeps switched off on an icon's frame stays off, though the line is white too
@@ -529,6 +529,64 @@ mod tests {
         assert_eq!(texts[0]["letterSpacing"], json!({ "unit": "PIXELS", "value": -40.0 * 16.0 / 2048.0 }));
         assert_eq!(texts[1]["letterSpacing"], json!({ "unit": "PIXELS", "value": -50.0 * 18.0 / 2048.0 }));
         assert_eq!(ran[0]["texts"][0]["figma"], json!(15.38), "two characters, each 8 wide less 0.3125");
+    }
+
+    #[test]
+    fn given_a_chart_band_drawn_faint_when_its_script_runs_then_the_band_follows_its_colour_and_stays_faint() {
+        // Given a chart whose band is the line's blue at an eighth of its strength, captured dark and light
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-band-{}", std::process::id()));
+        let captured = |scheme: &str, blue: &str| {
+            let layers = dir.join(scheme);
+            std::fs::create_dir_all(&layers).unwrap();
+            let chart = format!("<svg width=\"100\" height=\"40\" fill=\"none\"><path fill=\"{blue}\" fill-opacity=\"0.12\" stroke=\"none\" d=\"M0 0L100 0L100 10L0 10Z\"/><path fill=\"none\" stroke=\"{blue}\" d=\"M0 20L100 5\"/></svg>");
+            let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": { "hex": "#0a0a0b", "alpha": 1 }, "root": {
+                "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 100, "height": 40, "children": [
+                    { "type": "svg", "name": "svg", "x": 0, "y": 0, "width": 100, "height": 40, "svg": chart }] } });
+            std::fs::write(layers.join("line-chart.band.json"), capture.to_string()).unwrap();
+            layers
+        };
+        let (dark, light) = (captured("dark", "rgb(10, 132, 255)"), captured("light", "rgb(0, 122, 255)"));
+
+        // When the script is written from both and run twice
+        let out = dir.join("out");
+        let args: Vec<String> = ["--layers", dark.to_str().unwrap(), "--light", light.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the band and the line follow the one blue, the band faded as a layer since its paint follows the blue's alpha
+        let shapes = &ran[2][0]["children"][0]["children"][0]["children"][0]["children"];
+        let (band, line) = (&shapes[0]["fills"][0], &shapes[1]["strokes"][0]);
+        assert_eq!(band["boundVariables"]["color"]["id"], line["boundVariables"]["color"]["id"], "{shapes}");
+        assert_eq!((&band["opacity"], &line["opacity"]), (&json!(1), &json!(1)), "{shapes}");
+        assert_eq!((&shapes[0]["opacity"], shapes[1]["opacity"].as_f64().unwrap_or(1.0)), (&json!(0.12), 1.0), "{shapes}");
+        assert_eq!(ran[0]["uneven"], json!([]), "{}", ran[0]);
+    }
+
+    #[test]
+    fn given_a_caption_the_page_spaces_out_when_its_script_runs_then_the_canvas_spaces_it_by_as_much_more() {
+        // Given two captions at 12 px, one the page spaces out by half a pixel a letter
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-spaced-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let text = |y: u32, spacing: f64| json!({ "type": "text", "name": "TESTS", "x": 0, "y": y, "width": 60, "height": 17, "characters": "TESTS", "lines": 1,
+            "fill": { "hex": "#8e8e93", "alpha": 1 }, "font": { "family": "system-ui", "size": 12, "weight": 400, "letterSpacing": spacing } });
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 60, "height": 40, "children": [text(0, 0.0), text(20, 0.5)] } });
+        std::fs::write(layers.join("stat-tile.default.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the spaced caption holds half a pixel more between its letters than the font's own spacing
+        let texts = &ran[2][0]["children"][0]["children"][0]["children"];
+        let spacing = |at: usize| texts[at]["letterSpacing"]["value"].as_f64().unwrap();
+        assert!((spacing(1) - spacing(0) - 0.5).abs() < 1e-9, "{texts}");
     }
 
     #[test]
