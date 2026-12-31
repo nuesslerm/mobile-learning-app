@@ -22,52 +22,44 @@ const svgString = (path: unknown) =>
 // Each primitive is also drawn as SVG (path, circle, text, group), so a golden of a flow test shows what the canvas holds:
 // the guide letter and any stroke the test drew.
 const SVG_TAG: Record<string, string> = { Image: 'image', Path: 'path', Circle: 'circle', Text: 'text', Group: 'g', Rect: 'rect', LinearGradient: 'linearGradient', RadialGradient: 'radialGradient', Shadow: 'filter' };
+const DATA_PROPS = ['cx', 'cy', 'r', 'x', 'y', 'width', 'height', 'p1', 'p2', 'text'];
+
+/** The geometry a test reads, as data attributes. */
+function dataAttributes(name: string, props: PrimitiveProps): Attrs {
+  const attrs: Attrs = { 'data-skia': name };
+  const named = { 'data-testid': props.testID, 'data-path': props.path == null ? null : svgString(props.path), 'data-color': props.color, 'data-stroke-width': props.strokeWidth };
+  for (const [key, value] of Object.entries(named)) if (value != null) attrs[key] = value;
+  for (const key of DATA_PROPS) {
+    const value = props[key];
+    if (value != null) attrs[`data-${key}`] = typeof value === 'object' ? JSON.stringify(value) : value;
+  }
+  return attrs;
+}
+
+function pathShape({ path, color, style, strokeWidth, strokeCap, strokeJoin, children }: PrimitiveProps): Attrs {
+  const paint = color ?? 'black';
+  const d = svgString(path) ?? '';
+  if (style === 'stroke')
+    return { d, fill: 'none', stroke: paint, strokeWidth: strokeWidth ?? 1, ...(strokeCap ? { strokeLinecap: strokeCap } : {}), ...(strokeJoin ? { strokeLinejoin: strokeJoin } : {}) };
+  return color != null || !children ? { d, fill: paint } : { d };
+}
+
+const box = ({ x, y, width, height }: PrimitiveProps): Attrs => ({ x, y, width, height });
+
+/** What the SVG element of a primitive draws. */
+const SHAPE: Record<string, (props: PrimitiveProps) => Attrs> = {
+  path: pathShape,
+  circle: ({ cx, cy, r, color = 'black' }) => ({ cx, cy, r, fill: color }),
+  rect: (props) => ({ ...box(props), fill: props.color ?? 'black' }),
+  image: (props) => ({ ...box(props), href: (props.image as { src?: unknown } | null)?.src }),
+  text: ({ x, y, color = 'black' }) => ({ x, y, fill: color }),
+};
+
 const primitive = (name: string) => {
-  const Comp = ({ children, testID, path, color, strokeWidth, style, opacity, strokeCap, strokeJoin, ...rest }: PrimitiveProps) => {
-    const attrs: Attrs = { 'data-skia': name };
-    if (testID != null) attrs['data-testid'] = testID;
-    if (path != null) attrs['data-path'] = svgString(path);
-    if (color != null) attrs['data-color'] = color;
-    if (strokeWidth != null) attrs['data-stroke-width'] = strokeWidth;
-    for (const key of [
-      'cx',
-      'cy',
-      'r',
-      'x',
-      'y',
-      'width',
-      'height',
-      'p1',
-      'p2',
-      'text',
-    ]) {
-      if (rest[key] != null) {
-        attrs[`data-${key}`] =
-          typeof rest[key] === 'object' ? JSON.stringify(rest[key]) : rest[key];
-      }
-    }
-    const tag = SVG_TAG[name] ?? 'g';
-    const paint = color ?? 'black';
-    if (tag === 'path') {
-      attrs.d = svgString(path) ?? '';
-      if (style === 'stroke') {
-        Object.assign(attrs, { fill: 'none', stroke: paint, strokeWidth: strokeWidth ?? 1 });
-        if (strokeCap) attrs.strokeLinecap = strokeCap;
-        if (strokeJoin) attrs.strokeLinejoin = strokeJoin;
-      } else if (color != null || !children) {
-        attrs.fill = paint;
-      }
-    } else if (tag === 'circle') {
-      Object.assign(attrs, { cx: rest.cx, cy: rest.cy, r: rest.r, fill: paint });
-    } else if (tag === 'rect') {
-      Object.assign(attrs, { x: rest.x, y: rest.y, width: rest.width, height: rest.height, fill: paint });
-    } else if (tag === 'image') {
-      Object.assign(attrs, { x: rest.x, y: rest.y, width: rest.width, height: rest.height, href: (rest.image as { src?: unknown } | null)?.src });
-    } else if (tag === 'text') {
-      Object.assign(attrs, { x: rest.x, y: rest.y, fill: paint });
-    }
-    if (opacity != null) attrs.opacity = opacity;
-    return createElement(tag, attrs, (tag === 'text' ? rest.text : children) as ReactNode);
+  const tag = SVG_TAG[name] ?? 'g';
+  const Comp = (props: PrimitiveProps) => {
+    const attrs = { ...dataAttributes(name, props), ...SHAPE[tag]?.(props), ...(props.opacity != null ? { opacity: props.opacity } : {}) };
+    return createElement(tag, attrs, (tag === 'text' ? props.text : props.children) as ReactNode);
   };
   Comp.displayName = `Skia(${name})`;
   return Comp;

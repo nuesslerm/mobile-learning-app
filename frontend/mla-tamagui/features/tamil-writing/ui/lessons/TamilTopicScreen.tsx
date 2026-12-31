@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
-import { exerciseCount, matchesTask, nextTask, reviewExercises } from '../../domain/lessons/course';
+import { exerciseCount, matchesTask, taskOverview } from '../../domain/lessons/course';
 import { useCourse } from '../../state/lessons/useCourse';
 import { backTo, CourseLayout, CourseMessage } from '../library/CourseLayout';
 
@@ -15,18 +15,8 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
   const { course, error, reload, open } = useCourse();
   const [query, setQuery] = useState('');
   const opening = useRef(false);
-  const sections = course?.sections.filter((section) => !sectionId || section.id === sectionId);
-  const topics = (sections?.flatMap((section) => section.topics) ?? [])
-    .filter((topic) => topicId === undefined || topic.id === topicId);
-  const title = topicId ? topics[0]?.title : sectionId ? sections?.[0]?.title : 'All Topics';
-  const tasks = topics.flatMap((topic) => topic.tasks.map((task) => ({ topic, task })));
   const progress = course?.progress;
-  const completed = tasks.filter(({ task }) => progress?.tasks[task.id]?.completed).length;
-  const next = topics.map((topic) => ({
-    topic, task: progress && nextTask(topic.tasks, progress.tasks, progress.active[topic.id]),
-  })).find((row) => row.task);
-  const review = tasks.find(({ task }) => reviewExercises(task, progress?.tasks[task.id]).length > 0) ?? tasks[0];
-  const practice = next?.task ? { topic: next.topic, task: next.task } : review;
+  const { topics, tasks, completed, title, finished: allDone, practice } = taskOverview(course?.sections ?? [], progress, { topicId, sectionId });
   const filtered = tasks.filter(({ task }) => matchesTask(task, query));
   function openTask(groupId: string, id: string) {
     const opened = tasks.find(({ task }) => task.id === id);
@@ -54,7 +44,7 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
             <CollectionHero testID="TamilTopicHero" title={title ?? ''} artwork={<Icon name="book-open" color={colors.gold} size={43} />}
               meta={[`${completed}/${tasks.length} tasks completed · ${exerciseCount(topics).toLocaleString('en-US')} exercises`]}
               progress={{ done: completed, total: tasks.length }}
-              action={{ label: next ? 'Practice' : 'Review', testID: 'TamilPractice', onPress: () => { if (practice) openTask(practice.topic.id, practice.task.id); } }} />
+              action={{ label: allDone ? 'Review' : 'Practice', testID: 'TamilPractice', onPress: () => { if (practice) openTask(practice.topic.id, practice.task.id); } }} />
             )}
             ListEmptyComponent={<CourseMessage text="No tasks match your search." />}
             renderItem={({ item: { topic, task } }) => {

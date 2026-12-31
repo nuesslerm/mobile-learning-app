@@ -241,6 +241,40 @@
         }
       ]
     },
+    "build:editor-bundle": {
+      "cache": true,
+      "metadata": { "local": "writes a committed file; its check:editor-bundle runs in CI" },
+      "outputs": ["{projectRoot}/features/leetcode/data/editor/cm6/cm6Bundle.ts"],
+      "inputs": [
+        {
+          "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
+        },
+        "!{projectRoot}/features/leetcode/data/editor/cm6/cm6Bundle.ts",
+        {
+          "fileset": "{projectRoot}/features/leetcode/domain/editor/**"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
+        },
+        {
+          "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
+        },
+        {
+          "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
+        },
+        {
+          "fileset": "{projectRoot}/package.json"
+        },
+        {
+          "externalDependencies": [
+            "esbuild"
+          ]
+        }
+      ]
+    },
     "check:pyodide": {
       "cache": true,
       "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
@@ -265,6 +299,33 @@
         }
       ]
     },
+    "build:pyodide": {
+      "cache": true,
+      "metadata": { "local": "writes a committed file; its check:pyodide runs in CI" },
+      "outputs": ["{projectRoot}/features/leetcode/data/pyodide/pyodidePage.ts", "{projectRoot}/features/leetcode/data/pyodide/assets"],
+      "inputs": [
+        {
+          "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
+        },
+        "!{projectRoot}/features/leetcode/data/pyodide/pyodidePage.ts",
+        "!{projectRoot}/features/leetcode/data/pyodide/assets/**",
+        {
+          "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
+        },
+        {
+          "fileset": "{projectRoot}/package.json"
+        },
+        {
+          "externalDependencies": [
+            "esbuild",
+            "pyodide"
+          ]
+        }
+      ]
+    },
     "check:js-runner": {
       "cache": true,
       "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
@@ -272,6 +333,38 @@
         {
           "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
         },
+        "!{projectRoot}/features/leetcode/data/javascript/__tests__/**",
+        {
+          "fileset": "{projectRoot}/features/leetcode/data/runner/judgeProtocol.ts"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
+        },
+        {
+          "fileset": "{projectRoot}/scripts/js-runner-build.mts"
+        },
+        {
+          "fileset": "{projectRoot}/scripts/js-runner-bundle.mts"
+        },
+        {
+          "fileset": "{projectRoot}/package.json"
+        },
+        {
+          "externalDependencies": [
+            "esbuild"
+          ]
+        }
+      ]
+    },
+    "build:js-runner": {
+      "cache": true,
+      "metadata": { "local": "writes a committed file; its check:js-runner runs in CI" },
+      "outputs": ["{projectRoot}/features/leetcode/data/javascript/jsPage.ts"],
+      "inputs": [
+        {
+          "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
+        },
+        "!{projectRoot}/features/leetcode/data/javascript/jsPage.ts",
         "!{projectRoot}/features/leetcode/data/javascript/__tests__/**",
         {
           "fileset": "{projectRoot}/features/leetcode/data/runner/judgeProtocol.ts"

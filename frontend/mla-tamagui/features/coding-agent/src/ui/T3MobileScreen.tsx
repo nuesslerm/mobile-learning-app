@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAgentNav, useAgentParams } from '../state/agentNav';
 import { Text } from '@lib/skin/layout';
-import { Button, ChatSurface, Chip, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader } from '@lib/skin/ui';
+import { Button, ChatSurface, Chip, Composer, HostWorkspaceList, PairedDesktops } from '@lib/skin/ui';
 import { WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
 import { useCodingAgentPorts } from '../state/ports';
 import { ChatKeyboardArea } from './ChatKeyboardArea';
@@ -32,17 +32,172 @@ export function T3MobileScreen({ threadId }: { threadId?: string }) {
   );
 }
 
+type MobileState = ReturnType<typeof useT3Mobile>;
+
+/** The desktop this phone is paired with, before a chat of it is open. */
+function PairedHome({ api, state, pair, onPairDesktop }: { api: T3MobilePort; state: MobileState; pair: NonNullable<MobileState['pair']>; onPairDesktop: () => void }) {
+  const nav = useAgentNav();
+  const { home, offline, error, retry } = state;
+  const online = home && { name: home.host.name, summary: desktopSummary(home) };
+  return (
+    <ChatSurface>
+      <OrcaHome
+        computer={home?.host.name}
+        api={api}
+        pair={pair}
+        feed={
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>
+            <PairedDesktops
+              desktop={offline
+                ? { name: home?.host.name ?? new URL(pair.endpoint).hostname, summary: 'Offline · Reconnecting…', offline: true }
+                : online}
+              onOpen={() => nav.push('/coding-agent?host=1')}
+              onPair={onPairDesktop}
+            />
+            {offline ? <AvailabilityNotice reconnecting onAction={retry} /> : error ? (
+              <View>
+                <View role="alert">
+                  <Text>{error}</Text>
+                </View>
+                <Button label="Try again" onPress={retry} />
+              </View>
+            ) : (
+              !home && <Text>Loading workspaces…</Text>
+            )}
+          </ScrollView>
+        }
+      />
+    </ChatSurface>
+  );
+}
+
+function ThreadNotice({ state }: { state: MobileState }) {
+  const nav = useAgentNav();
+  if (state.offline) return <AvailabilityNotice reconnecting onAction={state.retry} />;
+  if (state.worktreeMissing) return <AvailabilityNotice missing onAction={() => nav.replace('/coding-agent?host=1')} />;
+  if (!state.error) return null;
+  return (
+    <View role="alert">
+      <Text>{state.error}</Text>
+    </View>
+  );
+}
+
+function ThreadChat({ api, state, checkoutMissing }: { api: T3MobilePort; state: MobileState; checkoutMissing: boolean }) {
+  const discussion = readerDiscussion.usePending();
+  const pageElement = usePageContextStore((store) => store.element);
+  const { snapshot, imageSession } = state;
+  const hasWorktree = !checkoutMissing && !state.worktreeMissing;
+  return (
+    <ChatKeyboardArea>
+      <ChatScroll>
+        {snapshot && <T3Transcript snapshot={snapshot} session={imageSession} newId={api.newId} />}
+      </ChatScroll>
+      {discussion && (
+        <Chip testID="ReaderContext" label="Reader answer  ✕" size="sm" onPress={() => readerDiscussion.set()} />
+      )}
+      {pageElement && (
+        <Chip
+          testID="ComposerPageContext"
+          label={`${summarizePageElement(pageElement)}  ✕`}
+          icon="hand"
+          size="sm"
+          onPress={pageContext.clear}
+        />
+      )}
+      <Composer
+        suggestions={imageSession}
+        leadingControls={
+          snapshot && imageSession && (
+            <T3ComposerOptions
+              thread={snapshot.thread}
+              session={imageSession}
+              newId={api.newId}
+              visible={state.modelPickerOpen}
+              effortPicker={state.effortPicker}
+              onVisibleChange={state.setModelPickerOpen}
+            />
+          )
+        }
+        value={state.draft}
+        onChangeText={state.changeDraft}
+        notice={state.notice}
+        onPickSuggestion={state.pickSuggestion}
+        onSend={() => { if (hasWorktree) void state.send(); }}
+        sendLabel="Send message"
+        canSend={state.connected && hasWorktree && !!state.draft.trim()}
+        sending={state.busy}
+        placeholder="Ask anything, @ to mention files, / for commands"
+      />
+    </ChatKeyboardArea>
+  );
+}
+
+function Thread({ api, threadId, state, onBack }: { api: T3MobilePort; threadId: string; state: MobileState; onBack: () => void }) {
+  const { checkout, checkoutId } = useAgentParams();
+  const focused = useRouteFocus();
+  const resolvedCheckout = useThreadCheckout(api, state.pair, threadId, checkoutId, focused && state.connected);
+  const checkoutMissing = resolvedCheckout.error instanceof WorktreeMissing && !resolvedCheckout.isFetching;
+  const { snapshot } = state;
+  return (
+    <ChatSurface>
+      <T3SessionNavigation
+        key={threadId}
+        session={state.imageSession}
+        api={api}
+        pair={state.pair}
+        id={threadId}
+        checkout={checkout}
+        checkoutId={checkoutId}
+        title={snapshot?.thread.id === threadId ? snapshot.thread.title : 'Thread'}
+        connected={state.connected}
+        onBack={onBack}
+        onReconnect={state.retry}
+        currentCheckout={resolvedCheckout.isError ? undefined : resolvedCheckout.data}
+        missing={checkoutMissing}
+        focused={focused}
+      />
+      <ThreadNotice state={state} />
+      {state.pair === undefined ? <Text>Opening connection…</Text> : <ThreadChat api={api} state={state} checkoutMissing={checkoutMissing} />}
+    </ChatSurface>
+  );
+}
+
+/** The workspaces of the paired desktop, or what stands in for them until they are read. */
+function HostWorkspaces({ api, state, onBack }: { api: T3MobilePort; state: MobileState; onBack: () => void }) {
+  const { pair, catalog, offline, error, retry } = state;
+  if (pair && catalog)
+    return (
+      <T3HostWorkspaces
+        key={pair.endpoint}
+        api={api}
+        pair={pair}
+        catalog={catalog}
+        offline={offline}
+        onReconnect={retry}
+        onUpdated={state.updateCheckout}
+        onCatalogUpdated={state.replaceCatalog}
+        onBack={onBack}
+      />
+    );
+  return (
+    <HostWorkspaceList
+      title="Workspaces"
+      sections={[]}
+      notice={offline ? undefined : error || 'Loading workspaces…'}
+      availability={offline && <AvailabilityNotice reconnecting onAction={retry} />}
+      retry={!offline && error ? retry : undefined}
+      onBack={onBack}
+    />
+  );
+}
+
 function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
   const nav = useAgentNav();
   const { workspace: workspaceMode, newTab, host, checkout, checkoutId } = useAgentParams();
   const { workspaceTabs } = useCodingAgentPorts();
   const hostOpen = host === '1' && !threadId;
   const state = useT3Mobile(api, hostOpen, threadId, checkoutId);
-  const discussion = readerDiscussion.usePending();
-  const pageElement = usePageContextStore((state) => state.element);
-  const focused = useRouteFocus();
-  const resolvedCheckout = useThreadCheckout(api, state.pair, threadId, checkoutId, focused && state.connected);
-  const checkoutMissing = resolvedCheckout.error instanceof WorktreeMissing && !resolvedCheckout.isFetching;
   const [pairing, setPairing] = useState(false);
   const goBack = () =>
     nav.canGoBack() ? nav.back() : nav.replace('/coding-agent');
@@ -56,164 +211,20 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
         }}
       />
     );
-  if (workspaceMode === '1' && checkoutId && workspaceTabs && state.pair)
-    return <WorkspaceTabsScreen key={checkoutId} api={workspaceTabs} mobile={api} pair={state.pair} checkout={checkoutId} name={checkout ?? checkoutId} showNew={newTab==='1'} onBack={goBack}/>;
-  if (hostOpen && state.pair !== null && !state.catalog)
-    return (
-      <HostWorkspaceList
-        title="Workspaces"
-        sections={[]}
-        notice={state.offline ? undefined : state.error || 'Loading workspaces…'}
-        availability={state.offline && <AvailabilityNotice reconnecting onAction={state.retry} />}
-        retry={!state.offline && state.error ? state.retry : undefined}
-        onBack={goBack}
-      />
-    );
-  if (state.pair === null || (!threadId && state.pair === undefined)) {
+  const { pair } = state;
+  if (workspaceMode === '1' && checkoutId && workspaceTabs && pair)
+    return <WorkspaceTabsScreen key={checkoutId} api={workspaceTabs} mobile={api} pair={pair} checkout={checkoutId} name={checkout ?? checkoutId} showNew={newTab==='1'} onBack={goBack}/>;
+  if (hostOpen && pair !== null) return <HostWorkspaces api={api} state={state} onBack={goBack} />;
+  if (pair === null || (!threadId && !pair)) {
     return (
       <ChatSurface>
         <OrcaHome
-          computer={state.pair}
-          feed={state.pair === null && <UnpairedFeed onPairDesktop={() => setPairing(true)} />}
+          computer={pair}
+          feed={pair === null && <UnpairedFeed onPairDesktop={() => setPairing(true)} />}
         />
       </ChatSurface>
     );
   }
-  if (!threadId && state.pair) {
-    if (host === '1' && state.catalog)
-      return (
-        <T3HostWorkspaces
-          key={state.pair.endpoint}
-          api={api}
-          pair={state.pair}
-          catalog={state.catalog}
-          offline={state.offline}
-          onReconnect={state.retry}
-          onUpdated={state.updateCheckout}
-          onCatalogUpdated={state.replaceCatalog}
-          onBack={goBack}
-        />
-      );
-    return (
-      <ChatSurface>
-        <OrcaHome
-          computer={state.home?.host.name}
-          api={api}
-          pair={state.pair}
-          feed={
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>
-              <PairedDesktops
-                desktop={state.offline
-                  ? { name: state.home?.host.name ?? new URL(state.pair.endpoint).hostname, summary: 'Offline · Reconnecting…', offline: true }
-                  : state.home && { name: state.home.host.name, summary: desktopSummary(state.home) }}
-                onOpen={() => nav.push('/coding-agent?host=1')}
-                onPair={() => setPairing(true)}
-              />
-              {state.offline ? <AvailabilityNotice reconnecting onAction={state.retry} /> : state.error ? (
-                <View>
-                  <View role="alert">
-                    <Text>{state.error}</Text>
-                  </View>
-                  <Button label="Try again" onPress={state.retry} />
-                </View>
-              ) : (
-                !state.home && <Text>Loading workspaces…</Text>
-              )}
-            </ScrollView>
-          }
-        />
-      </ChatSurface>
-    );
-  }
-  return (
-    <ChatSurface>
-      {threadId ? (
-        <T3SessionNavigation
-          key={threadId}
-          session={state.imageSession}
-          api={api}
-          pair={state.pair}
-          id={threadId}
-          checkout={checkout}
-          checkoutId={checkoutId}
-          title={
-            state.snapshot?.thread.id === threadId
-              ? state.snapshot.thread.title
-              : 'Thread'
-          }
-          connected={state.connected}
-          onBack={goBack}
-          onReconnect={state.retry}
-          currentCheckout={resolvedCheckout.isError ? undefined : resolvedCheckout.data}
-          missing={checkoutMissing}
-          focused={focused}
-        />
-      ) : (
-        <ScreenHeader
-          testID="MobileT3Header"
-          title="Workspaces"
-          onBack={goBack}
-        />
-      )}
-      {state.offline ? <AvailabilityNotice reconnecting onAction={state.retry} /> :
-        state.worktreeMissing ? <AvailabilityNotice missing onAction={() => nav.replace('/coding-agent?host=1')} /> :
-        state.error ? (
-          <View role="alert">
-            <Text>{state.error}</Text>
-          </View>
-        ) : null}
-      {state.pair === undefined ? (
-        <Text>Opening connection…</Text>
-      ) : (
-        <ChatKeyboardArea>
-          <ChatScroll>
-            {state.snapshot && (
-              <T3Transcript
-                snapshot={state.snapshot}
-                session={state.imageSession}
-                newId={api.newId}
-              />
-            )}
-          </ChatScroll>
-          {discussion && (
-            <Chip testID="ReaderContext" label="Reader answer  ✕" size="sm" onPress={() => readerDiscussion.set()} />
-          )}
-          {pageElement && (
-            <Chip
-              testID="ComposerPageContext"
-              label={`${summarizePageElement(pageElement)}  ✕`}
-              icon="hand"
-              size="sm"
-              onPress={pageContext.clear}
-            />
-          )}
-          <Composer
-            suggestions={state.imageSession}
-            leadingControls={
-              state.snapshot &&
-              state.imageSession && (
-                <T3ComposerOptions
-                  thread={state.snapshot.thread}
-                  session={state.imageSession}
-                  newId={api.newId}
-                  visible={state.modelPickerOpen}
-                  effortPicker={state.effortPicker}
-                  onVisibleChange={state.setModelPickerOpen}
-                />
-              )
-            }
-            value={state.draft}
-            onChangeText={state.changeDraft}
-            notice={state.notice}
-            onPickSuggestion={state.pickSuggestion}
-            onSend={() => { if (!checkoutMissing && !state.worktreeMissing) void state.send(); }}
-            sendLabel="Send message"
-            canSend={state.connected && !checkoutMissing && !state.worktreeMissing && !!state.draft.trim()}
-            sending={state.busy}
-            placeholder="Ask anything, @ to mention files, / for commands"
-          />
-        </ChatKeyboardArea>
-      )}
-    </ChatSurface>
-  );
+  if (threadId) return <Thread api={api} threadId={threadId} state={state} onBack={goBack} />;
+  return pair && <PairedHome api={api} state={state} pair={pair} onPairDesktop={() => setPairing(true)} />;
 }

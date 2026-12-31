@@ -114,6 +114,11 @@ async function rpc(
 
 import { voiceRecording } from '../../domain/workspaceTabs/voiceRecording';
 
+type TerminalEvent =
+  | { type: 'snapshot'; snapshot: { status: string; history: string } }
+  | { type: 'output'; data: string }
+  | { type: 'exited' | 'closed' };
+
 export function createWorkspaceTabsApi(): WorkspaceTabsPort {
   return {
     async terminalImage(pair, checkout, jpeg) {
@@ -282,34 +287,30 @@ export function createWorkspaceTabsApi(): WorkspaceTabsPort {
         });
         return requestId;
       };
+      const onEvent = (event: TerminalEvent) => {
+        if (event.type === 'snapshot') {
+          attached = event.snapshot.status === 'running';
+          output(event.snapshot.history, true);
+          if (attached && size) call('terminal.resize', size);
+        }
+        if (event.type === 'output') output(event.data, false);
+        if (event.type === 'exited' || event.type === 'closed') {
+          attached = false;
+          failed('Shell exited. Reconnect to start a new shell.');
+        }
+      };
+      const onExit = (requestId: string, result: string | undefined) => {
+        if (result === 'Failure') failed('The terminal request failed. Reopen the tab to reconnect.');
+        if (result === 'Success' && requestId === openId) call('terminal.attach', location);
+      };
       ws.onmessage = ({ data }) => {
         try {
           const payload = JSON.parse(String(data));
           for (const frame of Array.isArray(payload) ? payload : [payload]) {
             if (frame._tag === 'Ping') send(ws, { _tag: 'Pong' });
-            if (frame._tag === 'Exit' && frame.exit?._tag === 'Failure')
-              failed(
-                'The terminal request failed. Reopen the tab to reconnect.'
-              );
-            if (
-              frame._tag === 'Exit' &&
-              frame.requestId === openId &&
-              frame.exit?._tag === 'Success'
-            )
-              call('terminal.attach', location);
+            if (frame._tag === 'Exit') onExit(frame.requestId, frame.exit?._tag);
             if (frame._tag !== 'Chunk') continue;
-            for (const event of frame.values ?? []) {
-              if (event.type === 'snapshot') {
-                attached = event.snapshot.status === 'running';
-                output(event.snapshot.history, true);
-                if (attached && size) call('terminal.resize', size);
-              }
-              if (event.type === 'output') output(event.data, false);
-              if (event.type === 'exited' || event.type === 'closed') {
-                attached = false;
-                failed('Shell exited. Reconnect to start a new shell.');
-              }
-            }
+            for (const event of frame.values ?? []) onEvent(event);
             send(ws, { _tag: 'Ack', requestId: frame.requestId });
           }
         } catch (cause) {

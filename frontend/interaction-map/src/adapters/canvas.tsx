@@ -68,6 +68,12 @@ function overview(groups: RouteGroup[], visible: RouteGroup[]): Scene {
   return { tiles, lanes, wires: [...links.values()], width: Math.max(420, column * 242 + 24), height: Math.max(440, height) };
 }
 
+function outcomeTile(id: string, action: Action, group: string, top: number): Tile {
+  const tile = { id, left: 562, top, label: outcome(action), meta: action.edge.resolution };
+  if (action.to?.state.kind === 'base') return { ...tile, kind: 'route', selection: { route: groupKey(action.to) } };
+  return { ...tile, kind: action.to ? 'state' : 'unresolved', selection: { route: group, action: action.id } };
+}
+
 function focus(group: RouteGroup, actions: Action[], branchTriggers: ReadonlyMap<string, string[]>): Scene {
   const lanes = [{ label: 'Screen', left: 26, top: 26 }, { label: 'Actions', left: 294, top: 26 },
     { label: 'Destination or state', left: 562, top: 26 }];
@@ -84,14 +90,7 @@ function focus(group: RouteGroup, actions: Action[], branchTriggers: ReadonlyMap
     const origin = action.from.state.branch;
     wires.push({ from: origin && views.has(origin) ? origin : 'root', to: action.id });
     const target = action.to?.id ?? 'unresolved';
-    if (!outcomes.has(target)) {
-      const route = action.to?.state.kind === 'base' ? groupKey(action.to) : undefined;
-      outcomes.set(target, {
-        id: target, left: 562, top, label: outcome(action), meta: action.edge.resolution,
-        kind: route ? 'route' : action.to ? 'state' : 'unresolved',
-        selection: route ? { route } : { route: group.id, action: action.id },
-      });
-    }
+    if (!outcomes.has(target)) outcomes.set(target, outcomeTile(target, action, group.id, top));
     wires.push({ from: action.id, to: target, unresolved: !action.to });
   }
   tiles.push(...outcomes.values());

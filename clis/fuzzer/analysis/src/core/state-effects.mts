@@ -1,4 +1,5 @@
 import type * as ts from 'typescript';
+import { constInitializer } from './source.mts';
 import type { Compiler, Declaration } from './source.mts';
 
 type StateLiteral = string | number | boolean | null;
@@ -52,6 +53,16 @@ function argumentValue(ts: Compiler, argument: ts.Node | undefined, declaration?
   };
 }
 
+function stateOf(ts: Compiler, setter: ts.Node | undefined): (ts.BindingElement & { name: ts.Identifier }) | undefined {
+  if (!setter || !ts.isBindingElement(setter) || !ts.isArrayBindingPattern(setter.parent)) return;
+  const [state, writer] = setter.parent.elements;
+  if (writer !== setter || !state || !ts.isBindingElement(state) || !ts.isIdentifier(state.name)) return;
+  const owner = setter.parent.parent;
+  if (!ts.isVariableDeclaration(owner) || !owner.initializer || !ts.isCallExpression(owner.initializer) ||
+      !/(?:^|\.)useState$/.test(owner.initializer.expression.getText())) return;
+  return state as ts.BindingElement & { name: ts.Identifier };
+}
+
 export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declaration,
                            argument?: ts.Node, input?: StateInput, followAliases = true): StateEffect | undefined {
   let setter = declaration(callee);
@@ -60,13 +71,8 @@ export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declarati
     aliases.add(setter);
     setter = declaration(setter);
   }
-  if (!setter || !ts.isBindingElement(setter) || !ts.isArrayBindingPattern(setter.parent)) return;
-  const [state, writer] = setter.parent.elements;
-  if (writer !== setter || !state || !ts.isBindingElement(state) || !ts.isIdentifier(state.name)) return;
-  const owner = setter.parent.parent;
-  if (!ts.isVariableDeclaration(owner) || !owner.initializer || !ts.isCallExpression(owner.initializer) ||
-      !/(?:^|\.)useState$/.test(owner.initializer.expression.getText())) return;
-
+  const state = stateOf(ts, setter);
+  if (!state) return;
   const value = argument && unparenthesized(ts, argument);
   const clears = value && ts.isIdentifier(value) && value.text === 'undefined' && !declaration(value);
   return { storage: 'local', state: state.name.text, declaration: state,
@@ -91,10 +97,9 @@ export function refWrite(ts: Compiler, assignment: ts.BinaryExpression, declarat
   if (assignment.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isPropertyAccessExpression(target) ||
       target.name.text !== 'current') return;
   const binding = declaration(target.expression);
+  const created = constInitializer(ts, binding);
   if (!binding || !ts.isVariableDeclaration(binding) || !ts.isIdentifier(binding.name) ||
-      !ts.isVariableDeclarationList(binding.parent) || !(binding.parent.flags & ts.NodeFlags.Const) ||
-      !binding.initializer || !ts.isCallExpression(binding.initializer) ||
-      !isUseRef?.(binding.initializer.expression)) return;
+      !created || !ts.isCallExpression(created) || !isUseRef?.(created.expression)) return;
   return { storage: 'ref', declaration: binding, state: binding.name.text, value: argumentValue(ts, assignment.right) };
 }
 
@@ -146,34 +151,49 @@ function storeFactory(ts: Compiler, store: ts.VariableDeclaration): ts.CallExpre
   return imported ? creation : undefined;
 }
 
-function selectedStoreOperation(ts: Compiler, callee: ts.Node, declaration: Declaration):
-  { store: ts.VariableDeclaration; operation: string; fromWholeStore?: true } | undefined {
-  if (ts.isPropertyAccessExpression(callee) && ts.isCallExpression(callee.expression)) {
-    const access = callee.expression.expression;
-    if (ts.isPropertyAccessExpression(access) && access.name.text === 'getState') {
-      const store = declaration(access.expression);
-      if (store && ts.isVariableDeclaration(store)) return { store, operation: callee.name.text };
-    }
-  }
-  const alias = declaration(callee);
-  if (alias && ts.isBindingElement(alias) && !alias.dotDotDotToken &&
-      !alias.initializer && ts.isObjectBindingPattern(alias.parent)) {
-    const owner = alias.parent.parent;
-    const key = alias.propertyName ?? alias.name;
-    if (ts.isVariableDeclaration(owner) && ts.isVariableDeclarationList(owner.parent) &&
-        (owner.parent.flags & ts.NodeFlags.Const) && owner.initializer && ts.isCallExpression(owner.initializer) &&
-        owner.initializer.arguments.length === 0 && (ts.isIdentifier(key) || ts.isStringLiteralLike(key))) {
-      const store = declaration(owner.initializer.expression);
-      if (store && ts.isVariableDeclaration(store)) return { store, operation: key.text, fromWholeStore: true };
-    }
-  }
-  if (!alias || !ts.isVariableDeclaration(alias) || !alias.initializer || !ts.isCallExpression(alias.initializer)) return;
+type StoreOperation = { store: ts.VariableDeclaration; operation: string; fromWholeStore?: true };
+
+function storeNamed(ts: Compiler, expression: ts.Node, declaration: Declaration): ts.VariableDeclaration | undefined {
+  const store = declaration(expression);
+  return store && ts.isVariableDeclaration(store) ? store : undefined;
+}
+
+/** `useStore.getState().operation` */
+function operationOfGetState(ts: Compiler, callee: ts.Node, declaration: Declaration): StoreOperation | undefined {
+  if (!ts.isPropertyAccessExpression(callee) || !ts.isCallExpression(callee.expression)) return;
+  const access = callee.expression.expression;
+  if (!ts.isPropertyAccessExpression(access) || access.name.text !== 'getState') return;
+  const store = storeNamed(ts, access.expression, declaration);
+  return store && { store, operation: callee.name.text };
+}
+
+/** `const { operation } = useStore()` */
+function destructuredOperation(ts: Compiler, alias: ts.Node, declaration: Declaration): StoreOperation | undefined {
+  if (!ts.isBindingElement(alias) || alias.dotDotDotToken || alias.initializer || !ts.isObjectBindingPattern(alias.parent)) return;
+  const whole = constInitializer(ts, alias.parent.parent);
+  const key = alias.propertyName ?? alias.name;
+  if (!whole || !ts.isCallExpression(whole) || whole.arguments.length > 0 ||
+      (!ts.isIdentifier(key) && !ts.isStringLiteralLike(key))) return;
+  const store = storeNamed(ts, whole.expression, declaration);
+  return store && { store, operation: key.text, fromWholeStore: true };
+}
+
+/** `const operation = useStore(state => state.operation)` */
+function selectedOperation(ts: Compiler, alias: ts.Node, declaration: Declaration): StoreOperation | undefined {
+  if (!ts.isVariableDeclaration(alias) || !alias.initializer || !ts.isCallExpression(alias.initializer)) return;
   const selection = alias.initializer.arguments[0];
   if (!selection || !ts.isArrowFunction(selection)) return;
   const selected = unparenthesized(ts, selection.body);
   if (!ts.isPropertyAccessExpression(selected) || selected.expression.getText() !== selection.parameters[0]?.name.getText()) return;
-  const store = declaration(alias.initializer.expression);
-  if (store && ts.isVariableDeclaration(store)) return { store, operation: selected.name.text };
+  const store = storeNamed(ts, alias.initializer.expression, declaration);
+  return store && { store, operation: selected.name.text };
+}
+
+function selectedStoreOperation(ts: Compiler, callee: ts.Node, declaration: Declaration): StoreOperation | undefined {
+  const direct = operationOfGetState(ts, callee, declaration);
+  if (direct) return direct;
+  const alias = declaration(callee);
+  return alias && (destructuredOperation(ts, alias, declaration) ?? selectedOperation(ts, alias, declaration));
 }
 
 export function zustandRead(ts: Compiler, node: ts.Node, declaration: Declaration):

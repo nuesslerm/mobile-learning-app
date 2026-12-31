@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 Object.assign(globalThis, { __DEV__: true, expect });
 
 const localRequire = createRequire(import.meta.url);
-const stubPath = localRequire.resolve('./vitest.react-native.stub.cjs');
+const stubPath = localRequire.resolve('./vitest.react-native.stub.cts');
 localRequire(stubPath);
 const stubModule = localRequire.cache[stubPath];
 if (!stubModule) {

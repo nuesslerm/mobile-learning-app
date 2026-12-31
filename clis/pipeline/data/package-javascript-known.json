@@ -61,7 +61,6 @@
   "frontend/feature-kit/fixtures/planted/oxlintArch/dirty/src/ui/toAdapter.mjs": "51b2d1550321ad94292d60c334d51eccdbb36286",
   "frontend/feature-kit/vitest.expo-router.stub.cjs": "5a86199a94ffbff8bc26066ac09c48bda993ec24",
   "frontend/feature-kit/vitest.lucide.stub.cjs": "03f28f41bc1744ed2d35a0cc5d7276aa34c0161c",
-  "frontend/feature-kit/vitest.react-native.stub.cjs": "ed34d1cf8d861491b7e6a7071d7cd967293f2de8",
   "frontend/feature-kit/vitest.safe-area.stub.cjs": "a47d2a4b5bdbf776e4c4b8022169c86a89db5516",
   "frontend/feature-kit/vitest.svg.stub.cjs": "bfdfbe2b8eaa805f7499fe95c935be7cc35a033d",
   "frontend/libraries/flow-test-harness/src/adapters/stubs/lucide-react-native.cjs": "4391511980049fc809fec3b51626fedf13393c86",

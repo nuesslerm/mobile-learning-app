@@ -118,74 +118,75 @@ function isSingleton(moduleName: string) {
 // the graph, on every platform). The app only uses WheelPicker, so the picker's own date-fns import resolves to nothing.
 const WHEEL_PICKER_DIR = `${path.sep}@quidone${path.sep}react-native-wheel-picker${path.sep}`;
 
-config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string, platform: string | null) => {
-  if (
-    platform !== 'web' &&
-    moduleName === 'expo-router/build/global-state/router-store' &&
-    context.originModulePath.includes(`${path.sep}@buoy-gg${path.sep}route-events${path.sep}`)
-  ) {
-    return {
-      type: 'sourceFile',
-      filePath: require.resolve('@lib/app-platform/buoyRouterStore'),
-    };
-  }
+type ModuleRequest = { context: ResolutionContext; moduleName: string; platform: string | null };
+const sourceFile = (filePath: string) => ({ type: 'sourceFile' as const, filePath });
+/** Resolves `target` as if the app itself had imported it. */
+const fromApp = ({ context, platform }: ModuleRequest, target: string) =>
+  context.resolveRequest({ ...context, originModulePath: path.join(__dirname, 'package.json') }, target, platform);
+
+/** Whether the bundle carries every skin, for the skin picker, or only the one EXPO_PUBLIC_SKIN names. */
+function carriesEverySkin(platform: string | null): boolean {
+  const { NODE_ENV, EXPO_PUBLIC_APP_ENV, EXPO_PUBLIC_DEVICE_LAB, EXPO_PUBLIC_SINGLE_SKIN } = process.env;
+  const deviceLab = EXPO_PUBLIC_DEVICE_LAB === '1';
   // Production releases keep the single EXPO_PUBLIC_SKIN statically resolved for the Tamagui compiler.
   // Native staging previews carry every skin so the Buoy picker can switch between them.
-  const stagingPreview = (platform === 'ios' || platform === 'android') && process.env.EXPO_PUBLIC_APP_ENV === 'staging';
+  const stagingPreview = (platform === 'ios' || platform === 'android') && EXPO_PUBLIC_APP_ENV === 'staging';
   // EXPO_PUBLIC_SINGLE_SKIN=1 keeps a dev build on its one EXPO_PUBLIC_SKIN, so the compiler sees the screens (no skin picker).
-  const singleSkinDev = process.env.EXPO_PUBLIC_SINGLE_SKIN === '1' && process.env.EXPO_PUBLIC_DEVICE_LAB !== '1';
-  const multiSkin = !onlyFeature && !singleSkinDev && (process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1' || stagingPreview);
-  const labSkinsPath = path.join(__dirname, 'features/shell/src/ui/skin/labSkins.ts');
-  const isLabSkinsImport =
+  const singleSkinDev = EXPO_PUBLIC_SINGLE_SKIN === '1' && !deviceLab;
+  return !onlyFeature && !singleSkinDev && (NODE_ENV !== 'production' || deviceLab || stagingPreview);
+}
+
+function buoyRouterStore({ context, moduleName, platform }: ModuleRequest) {
+  const asked = platform !== 'web' && moduleName === 'expo-router/build/global-state/router-store';
+  if (!asked || !context.originModulePath.includes(`${path.sep}@buoy-gg${path.sep}route-events${path.sep}`)) return undefined;
+  return sourceFile(require.resolve('@lib/app-platform/buoyRouterStore'));
+}
+
+const SKIN_DIR = path.join(__dirname, 'features/shell/src/ui/skin');
+
+function labSkins({ context, moduleName, platform }: ModuleRequest) {
+  const asked =
     moduleName === '@feature/shell/labSkins' ||
     (moduleName.startsWith('.') &&
-      path.resolve(path.dirname(context.originModulePath), `${moduleName.replace(/\.tsx?$/, '')}.ts`) === labSkinsPath);
-  if (!multiSkin && isLabSkinsImport) {
-    return {
-      type: 'sourceFile',
-      filePath: path.join(__dirname, 'features/shell/src/ui/skin/labSkins.empty.ts'),
-    };
-  }
-  if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout') {
-    const buildSkin = ['orca', 'rn', 'shadcn'].find((skin) => skin === process.env.EXPO_PUBLIC_SKIN) ?? 'tamagui';
-    // The full shell wraps headers with drawer destinations. A build of one feature has no drawer.
-    if (onlyFeature) {
-      return context.resolveRequest(
-        { ...context, originModulePath: path.join(__dirname, 'package.json') },
-        moduleName.replace('@lib/skin', `@lib/${buildSkin}-skin`),
-        platform
-      );
-    }
-    const target = multiSkin
-      ? `@feature/shell/${moduleName === '@lib/skin/ui' ? 'multiUi' : 'multiLayout'}`
-      : moduleName === '@lib/skin/ui'
-        ? `@feature/shell/single${buildSkin[0]!.toUpperCase()}${buildSkin.slice(1)}Ui`
-        : moduleName.replace('@lib/skin', `@lib/${buildSkin}-skin`);
-    return context.resolveRequest(
-      { ...context, originModulePath: path.join(__dirname, 'package.json') },
-      target,
-      platform
-    );
-  }
-  if (moduleName === 'date-fns' && context.originModulePath.includes(WHEEL_PICKER_DIR)) {
-    return { type: 'empty' };
-  }
-  if (isSingleton(moduleName) && !context.originModulePath.startsWith(__dirname + path.sep)) {
-    return context.resolveRequest(
-      { ...context, originModulePath: path.join(__dirname, 'package.json') },
-      moduleName,
-      platform
-    );
-  }
+      path.resolve(path.dirname(context.originModulePath), `${moduleName.replace(/\.tsx?$/, '')}.ts`) === path.join(SKIN_DIR, 'labSkins.ts'));
+  return asked && !carriesEverySkin(platform) ? sourceFile(path.join(SKIN_DIR, 'labSkins.empty.ts')) : undefined;
+}
 
-  // Native react-native-webview renders a red unsupported-platform placeholder
-  // on web, so the CodeMirror editor would be an empty box there. Route web to
-  // an iframe shim and leave iOS/Android on the native package.
-  if (platform === 'web' && moduleName === 'react-native-webview') {
-    return {
-      type: 'sourceFile',
-      filePath: path.join(__dirname, 'lib/webview/ReactNativeWebView.web.tsx'),
-    };
+function skinModule(request: ModuleRequest) {
+  const { moduleName, platform } = request;
+  const ui = moduleName === '@lib/skin/ui';
+  if (!ui && moduleName !== '@lib/skin/layout') return undefined;
+  if (carriesEverySkin(platform)) return fromApp(request, `@feature/shell/${ui ? 'multiUi' : 'multiLayout'}`);
+  const buildSkin = ['orca', 'rn', 'shadcn'].find((skin) => skin === process.env.EXPO_PUBLIC_SKIN) ?? 'tamagui';
+  // The full shell wraps headers with drawer destinations. A build of one feature has no drawer.
+  if (ui && !onlyFeature) return fromApp(request, `@feature/shell/single${buildSkin[0]!.toUpperCase()}${buildSkin.slice(1)}Ui`);
+  return fromApp(request, moduleName.replace('@lib/skin', `@lib/${buildSkin}-skin`));
+}
+
+function wheelPickerDates({ context, moduleName }: ModuleRequest) {
+  return moduleName === 'date-fns' && context.originModulePath.includes(WHEEL_PICKER_DIR) ? { type: 'empty' as const } : undefined;
+}
+
+function singleton(request: ModuleRequest) {
+  const outside = !request.context.originModulePath.startsWith(__dirname + path.sep);
+  return isSingleton(request.moduleName) && outside ? fromApp(request, request.moduleName) : undefined;
+}
+
+// Native react-native-webview renders a red unsupported-platform placeholder
+// on web, so the CodeMirror editor would be an empty box there. Route web to
+// an iframe shim and leave iOS/Android on the native package.
+function webWebView({ moduleName, platform }: ModuleRequest) {
+  return platform === 'web' && moduleName === 'react-native-webview'
+    ? sourceFile(path.join(__dirname, 'lib/webview/ReactNativeWebView.web.tsx'))
+    : undefined;
+}
+
+const REPLACEMENTS = [buoyRouterStore, labSkins, skinModule, wheelPickerDates, singleton, webWebView];
+
+config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string, platform: string | null) => {
+  for (const replace of REPLACEMENTS) {
+    const replaced = replace({ context, moduleName, platform });
+    if (replaced) return replaced;
   }
 
   try {

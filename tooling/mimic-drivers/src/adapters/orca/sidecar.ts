@@ -85,6 +85,31 @@ export function sidecar(deps: Deps) {
     client?.close()
     client = undefined
   }
+  const connect = async (input: Extract<Message, { op: 'connect' }>['input']): Promise<Json> => {
+    drop()
+    const { DirectRpcClient } = await deps.load()
+    const host = await target()
+    const token = input?.device_token ?? host.deviceToken
+    installCloseTap()
+    ;(globalThis as { __mimicHandshakeTap?: unknown }).__mimicHandshakeTap = wantHandshake
+      ? (e: { stage: string; dir: string; payload: unknown }) => deps.emit({ event: 'handshake', stage: e.stage, dir: e.dir, payload: maskHandshake(e.payload, token) })
+      : undefined
+    closeTap = wantClose
+      ? (code, reason) => {
+          deps.emit({ event: 'close', code, reason })
+          closeSeen = true
+        }
+      : undefined
+    client = new DirectRpcClient(host.endpoint, token, input?.server_public_key_b64 ?? host.serverPublicKeyB64, {})
+    return { state: await connected(client, input?.timeout_ms ?? 10_000) }
+  }
+  const request = async (phone: PhoneClient, { method, params, timeout_ms }: Extract<Message, { op: 'request' }>['input']): Promise<Json> => {
+    try {
+      return { response: maskPaths(withoutId(await phone.sendRequest(method, params ?? undefined, { timeoutMs: timeout_ms ?? 10_000 }))) }
+    } catch (e) {
+      return { client_error: (e as Error).message }
+    }
+  }
   return {
     async handle(message: Message): Promise<Json> {
       switch (message.op) {
@@ -99,33 +124,10 @@ export function sidecar(deps: Deps) {
           wantHandshake = message.input?.handshake === true
           wantClose = message.input?.close === true
           return {}
-        case 'connect': {
-          drop()
-          const { DirectRpcClient } = await deps.load()
-          const host = await target()
-          const token = message.input?.device_token ?? host.deviceToken
-          installCloseTap()
-          ;(globalThis as { __mimicHandshakeTap?: unknown }).__mimicHandshakeTap = wantHandshake
-            ? (e: { stage: string; dir: string; payload: unknown }) => deps.emit({ event: 'handshake', stage: e.stage, dir: e.dir, payload: maskHandshake(e.payload, token) })
-            : undefined
-          closeTap = wantClose
-            ? (code, reason) => {
-                deps.emit({ event: 'close', code, reason })
-                closeSeen = true
-              }
-            : undefined
-          client = new DirectRpcClient(host.endpoint, token, message.input?.server_public_key_b64 ?? host.serverPublicKeyB64, {})
-          return { state: await connected(client, message.input?.timeout_ms ?? 10_000) }
-        }
-        case 'request': {
-          if (!client) return { client_error: 'not connected' }
-          try {
-            const { method, params, timeout_ms } = message.input
-            return { response: maskPaths(withoutId(await client.sendRequest(method, params ?? undefined, { timeoutMs: timeout_ms ?? 10_000 }))) }
-          } catch (e) {
-            return { client_error: (e as Error).message }
-          }
-        }
+        case 'connect':
+          return connect(message.input)
+        case 'request':
+          return client ? request(client, message.input) : { client_error: 'not connected' }
         case 'subscribe': {
           if (!client) return { client_error: 'not connected' }
           const sub = `s${counter++}`

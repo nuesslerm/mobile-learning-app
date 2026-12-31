@@ -24,54 +24,61 @@ const TYPE_NAMES = new Set(['int', 'str', 'float', 'bool', 'bytes', 'list', 'dic
 // One alternative per token class, tried in order at each position; anything else is one plain character.
 const TOKEN = /("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$))|(#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?)|(\b\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?\b)|([A-Za-z_$][\w$]*)|([()[\]{}:;,.=+\-*/%<>!&|^~@?])/g;
 
+type Place = { afterDef: boolean; inSignature: boolean; inAnnotation: boolean };
+const NOWHERE: Place = { afterDef: false, inSignature: false, inAnnotation: false };
+
+const isCapitalised = (word: string) => word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase();
+
+/** The kind of a name that is neither a literal nor a keyword, from what stands around it. */
+function nameKind(word: string, source: string, at: number, place: Place): OverlayTokenKind {
+  if (place.afterDef) return isCapitalised(word) && source.slice(0, at).trimEnd().endsWith('class') ? 'type' : 'function';
+  if (place.inAnnotation || TYPE_NAMES.has(word)) return 'type';
+  return /^\s*\(/.test(source.slice(at + word.length)) ? 'function' : 'text';
+}
+
+function afterPunctuation(mark: string, before: string | undefined, place: Place): Place {
+  if (mark === '>' && before === '-') return { ...place, inAnnotation: true };
+  if (mark === ':') return { ...place, inAnnotation: place.inSignature };
+  if (mark === ',' || mark === ')' || mark === '=') return { ...place, inAnnotation: false };
+  return place;
+}
+
 /** Cuts `source` into coloured pieces by simple lexical rules; it is a stand-in for the page's parser, not a copy of it. Joined, the pieces are `source`. */
 export function highlightForOverlay(source: string, language: OverlayLanguage): OverlayToken[] {
   const tokens: OverlayToken[] = [];
   const keywords = KEYWORDS[language];
   const comments = language === 'python' ? /^#/ : /^\/[/*]/;
   let last = 0;
-  let afterDef = false;
-  let inSignature = false;
-  let inAnnotation = false;
+  let place = NOWHERE;
   const push = (text: string, kind: OverlayTokenKind) => {
     if (!text) return;
     const previous = tokens[tokens.length - 1];
     if (previous && previous.kind === kind && kind === 'text') previous.text += text;
     else tokens.push({ text, kind });
   };
+  const pushWord = (word: string, at: number) => {
+    if (LITERALS.has(word)) push(word, 'literal');
+    else if (keywords.has(word)) {
+      const afterDef = word === 'def' || word === 'class' || word === 'function';
+      place = { ...place, afterDef, inSignature: word === 'def' };
+      push(word, 'keyword');
+      return;
+    } else push(word, nameKind(word, source, at, place));
+    place = { ...place, afterDef: false };
+  };
   for (const match of source.matchAll(TOKEN)) {
     const [text, triple, comment, string, number, word, punctuation] = match;
     const at = match.index ?? 0;
     push(source.slice(last, at), 'text');
     last = at + text.length;
-    if (triple) push(text, 'string');
+    if (triple || string) push(text, 'string');
     else if (comment) push(text, comments.test(text) ? 'comment' : 'punctuation');
-    else if (string) push(text, 'string');
     else if (number) push(text, 'literal');
     else if (punctuation) {
-      if (punctuation === '>' && source[at - 1] === '-') inAnnotation = true;
-      else if (punctuation === ':') inAnnotation = inSignature;
-      else if (punctuation === ',' || punctuation === ')' || punctuation === '=') inAnnotation = false;
+      place = afterPunctuation(punctuation, source[at - 1], place);
       push(text, 'punctuation');
-    } else if (word) {
-      const next = source.slice(last).match(/^\s*\(/);
-      if (LITERALS.has(word)) push(word, 'literal');
-      else if (keywords.has(word)) {
-        afterDef = word === 'def' || word === 'class' || word === 'function';
-        inSignature = word === 'def';
-        push(word, 'keyword');
-        continue;
-      } else if (afterDef) push(word, word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase() && source.slice(0, at).trimEnd().endsWith('class') ? 'type' : 'function');
-      else if (inAnnotation || TYPE_NAMES.has(word)) push(word, 'type');
-      else if (next) push(word, 'function');
-      else push(word, 'text');
-      afterDef = false;
-    }
-    if (text.includes('\n')) {
-      afterDef = false;
-      inSignature = false;
-      inAnnotation = false;
-    }
+    } else if (word) pushWord(word, at);
+    if (text.includes('\n')) place = NOWHERE;
   }
   push(source.slice(last), 'text');
   return tokens;

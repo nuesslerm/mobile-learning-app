@@ -137,6 +137,49 @@ type TurnStats = Omit<ClientEditStat, 'outcome' | 'error'> & {
   sent: boolean;
 };
 
+type SpeculativePlan = {
+  transcript: string;
+  code: string;
+  basis: EditBasis | null;
+  language: string;
+  promise: Promise<Timed<VoiceEditResponse>>;
+};
+
+function plannedFrom(plan: SpeculativePlan, basis: EditBasis | null, currentCode: string): boolean {
+  if (basis && plan.basis)
+    return plan.basis.revision === basis.revision && plan.basis.instance === basis.instance;
+  return !basis && !plan.basis && plan.code === currentCode;
+}
+
+/**
+ * The backend validates each alternative against the code it was sent,
+ * with whatever version of the DSL rules that deployment carries. The
+ * client holds the actual buffer and the current rules, so its verdict
+ * is the one that decides what can be applied -- otherwise an
+ * alternative this app could apply perfectly well stays greyed out
+ * until the backend ships, which is the difference between a voice
+ * session that can continue and one that is stuck.
+ */
+function revalidate(
+  planned: EditAlternative[],
+  code: string,
+  transcript: string,
+  editId: string | undefined
+): EditAlternative[] {
+  const alternatives = planned.map((alt) => validateAlternative(alt, code, editSizeLimitsFor(transcript)));
+  const rescued = alternatives.filter((alt, i) => alt.valid && planned[i]?.valid === false).length;
+  if (rescued > 0) Logger.info('voice_edit.plan.revalidated', { rescued });
+  if (alternatives.every((alt) => alt.valid === false)) {
+    const reason = alternatives.find((alt) => alt.invalidReason)?.invalidReason;
+    Logger.warn('voice_edit.plan.none_valid', {
+      editId,
+      alternatives: alternatives.length,
+      invalidReason: reason ? compactVoiceError(reason) : undefined,
+    });
+  }
+  return alternatives;
+}
+
 export function useVoiceEdit(
   currentCode: string,
   language: string,
@@ -219,13 +262,7 @@ export function useVoiceEdit(
    * back to a fresh request rather than quietly planning against words the
    * user rejected.
    */
-  const speculativePlanRef = useRef<{
-    transcript: string;
-    code: string;
-    basis: EditBasis | null;
-    language: string;
-    promise: Promise<Timed<VoiceEditResponse>>;
-  } | null>(null);
+  const speculativePlanRef = useRef<SpeculativePlan | null>(null);
 
   const start = useCallback(async () => {
     speculativePlanRef.current = null;
@@ -429,10 +466,7 @@ export function useVoiceEdit(
         pending !== null &&
         pending.transcript === transcript &&
         pending.language === language &&
-        (basis && pending.basis
-          ? pending.basis.revision === basis.revision &&
-            pending.basis.instance === basis.instance
-          : !basis && !pending.basis && pending.code === currentCode);
+        plannedFrom(pending, basis, currentCode);
       speculativePlanRef.current = null;
       Logger.info('voice_edit.plan.speculative_hit', { reused: reusable });
       const response = await (reusable
@@ -459,33 +493,7 @@ export function useVoiceEdit(
         editSource: source,
         editId,
       });
-      // The backend validates each alternative against the code it was sent,
-      // with whatever version of the DSL rules that deployment carries. The
-      // client holds the actual buffer and the current rules, so its verdict
-      // is the one that decides what can be applied -- otherwise an
-      // alternative this app could apply perfectly well stays greyed out
-      // until the backend ships, which is the difference between a voice
-      // session that can continue and one that is stuck.
-      const alternatives = response.alternatives.map((alt) => {
-        const validated = validateAlternative(alt, code, editSizeLimitsFor(transcript));
-        return validated;
-      });
-      const rescued = alternatives.filter(
-        (alt, i) => alt.valid && response.alternatives[i]?.valid === false
-      ).length;
-      if (rescued > 0) {
-        Logger.info('voice_edit.plan.revalidated', { rescued });
-      }
-      if (alternatives.every((alt) => alt.valid === false)) {
-        const reason = alternatives.find((alt) => alt.invalidReason)
-          ?.invalidReason;
-        Logger.warn('voice_edit.plan.none_valid', {
-          editId,
-          alternatives: alternatives.length,
-          invalidReason: reason ? compactVoiceError(reason) : undefined,
-        });
-      }
-
+      const alternatives = revalidate(response.alternatives, code, transcript, editId);
       const autoApply = selectAutoApplyAlternative(alternatives);
 
       if (autoApply) {

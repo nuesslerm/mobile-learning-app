@@ -156,6 +156,63 @@ function snapToIdentifier(text: string, offset: number): number {
   return offset;
 }
 
+type InsertCommand = Extract<OffsetCommand, { type: 'insertAt' }>;
+
+function insertAtLineStart(text: string, command: InsertCommand): InsertCommand {
+  // Already at the start of a line: a leading newline in the block only
+  // opens a blank line, and a block without a trailing newline glues
+  // the line it lands in front of onto its last line (`return True
+  // right -= 1`, live).
+  const trimmed = reindentBareFirstLine(text, command.position, command.text.replace(/^\n+/, ''));
+  const followedByContent = command.position < text.length && text[command.position] !== '\n';
+  const needsTrailing = followedByContent && !trimmed.endsWith('\n');
+  return { ...command, text: needsTrailing ? `${trimmed}\n` : trimmed };
+}
+
+function snapInsert(text: string, command: InsertCommand): InsertCommand {
+  if (!command.text.includes('\n')) return command;
+  const lineStart = lineStartOf(text, command.position);
+  const lineEnd = lineEndOf(text, command.position);
+  if (lineEnd > lineStart && /^[ \t]*$/.test(text.slice(lineStart, lineEnd))) {
+    // A whitespace-only line -- the starter's indented stub body. The
+    // planner points into that indentation and writes its first line
+    // bare, expecting the indentation to carry it: fill the line, and
+    // do not start on a fresh one (that put `left = 0` in column 0).
+    // A first line that brings its own indentation (insertAfterLine on
+    // the stub, live) gives up as much as the line already has.
+    const block = command.text.replace(/^\n/, '');
+    const own = /^[ \t]*/.exec(block)?.[0].length ?? 0;
+    return { ...command, position: lineEnd, text: block.slice(Math.min(own, lineEnd - lineStart)) };
+  }
+  if (command.position === 0 || text[command.position - 1] === '\n') return insertAtLineStart(text, command);
+  if (
+    !atLineBoundary(text, command.position) &&
+    /^[ \t]*$/.test(text.slice(lineStart, command.position))
+  ) {
+    // Only indentation before the position: the planner pointed at the
+    // first token of a line ("before the while loop" planned as an insert
+    // right before `while`). The block belongs above that line, not
+    // below it -- snapping to the line end put a reassignment of `s`
+    // inside the loop header, live.
+    return {
+      ...command,
+      position: lineStart,
+      text: command.text.endsWith('\n') ? command.text : `${command.text}\n`,
+    };
+  }
+  const position = atLineBoundary(text, command.position)
+    ? command.position
+    : lineEndOf(text, command.position);
+  // A block that lands at the END of a line (after `pass`, after
+  // `right -= 1`) is only on its own line if it brings the newline with
+  // it. Without this, "replace pass with an if ..." planned as an insert
+  // at the end of the pass line came out as `passif s[left] != s[right]:`
+  // -- twice, live, from a bundle that already had the boundary snap.
+  const afterLineContent = position > 0 && text[position - 1] !== '\n';
+  const needsNewline = afterLineContent && !command.text.startsWith('\n');
+  return { ...command, position, text: needsNewline ? `\n${command.text}` : command.text };
+}
+
 export function snapCommand(text: string, command: OffsetCommand): OffsetCommand {
   switch (command.type) {
     case 'renameSymbol':
@@ -173,59 +230,8 @@ export function snapCommand(text: string, command: OffsetCommand): OffsetCommand
     // seen live. A block REPLACE means "these whole lines": start goes back to
     // its line start, end forward to its line end. A block INSERT that lands
     // mid-line goes after the statement it landed in, never before it.
-    case 'insertAt': {
-      if (!command.text.includes('\n')) return command;
-      const lineStart = lineStartOf(text, command.position);
-      const lineEnd = lineEndOf(text, command.position);
-      if (lineEnd > lineStart && /^[ \t]*$/.test(text.slice(lineStart, lineEnd))) {
-        // A whitespace-only line -- the starter's indented stub body. The
-        // planner points into that indentation and writes its first line
-        // bare, expecting the indentation to carry it: fill the line, and
-        // do not start on a fresh one (that put `left = 0` in column 0).
-        // A first line that brings its own indentation (insertAfterLine on
-        // the stub, live) gives up as much as the line already has.
-        const block = command.text.replace(/^\n/, '');
-        const own = /^[ \t]*/.exec(block)?.[0].length ?? 0;
-        return { ...command, position: lineEnd, text: block.slice(Math.min(own, lineEnd - lineStart)) };
-      }
-      const startsLine = command.position === 0 || text[command.position - 1] === '\n';
-      if (startsLine) {
-        // Already at the start of a line: a leading newline in the block only
-        // opens a blank line, and a block without a trailing newline glues
-        // the line it lands in front of onto its last line (`return True
-        // right -= 1`, live).
-        const trimmed = reindentBareFirstLine(text, command.position, command.text.replace(/^\n+/, ''));
-        const followedByContent = command.position < text.length && text[command.position] !== '\n';
-        const needsTrailing = followedByContent && !trimmed.endsWith('\n');
-        return { ...command, text: needsTrailing ? `${trimmed}\n` : trimmed };
-      }
-      if (
-        !atLineBoundary(text, command.position) &&
-        /^[ \t]*$/.test(text.slice(lineStart, command.position))
-      ) {
-        // Only indentation before the position: the planner pointed at the
-        // first token of a line ("before the while loop" planned as an insert
-        // right before `while`). The block belongs above that line, not
-        // below it -- snapping to the line end put a reassignment of `s`
-        // inside the loop header, live.
-        return {
-          ...command,
-          position: lineStart,
-          text: command.text.endsWith('\n') ? command.text : `${command.text}\n`,
-        };
-      }
-      const position = atLineBoundary(text, command.position)
-        ? command.position
-        : lineEndOf(text, command.position);
-      // A block that lands at the END of a line (after `pass`, after
-      // `right -= 1`) is only on its own line if it brings the newline with
-      // it. Without this, "replace pass with an if ..." planned as an insert
-      // at the end of the pass line came out as `passif s[left] != s[right]:`
-      // -- twice, live, from a bundle that already had the boundary snap.
-      const afterLineContent = position > 0 && text[position - 1] !== '\n';
-      const needsNewline = afterLineContent && !command.text.startsWith('\n');
-      return { ...command, position, text: needsNewline ? `\n${command.text}` : command.text };
-    }
+    case 'insertAt':
+      return snapInsert(text, command);
     case 'replaceRange': {
       if (!command.newText.includes('\n')) return command;
       const start = atLineBoundary(text, command.start) ? command.start : lineStartOf(text, command.start);

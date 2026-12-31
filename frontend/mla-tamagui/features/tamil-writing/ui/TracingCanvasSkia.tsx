@@ -12,31 +12,23 @@ import {
   type ComponentProps,
   createContext,
   useContext,
-  useCallback,
-  useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Platform, StyleSheet, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 
-import type { GlyphContour } from '../domain/glyphGeometry';
 import {
-  appendPoint,
   pointsToPath,
   pointsToSmoothPath,
-  type CanvasSize,
   type Point,
-  type Stroke,
 } from '../domain/strokes';
 
 import { GuideGlyph } from './GuideGlyph';
-import { traceGuideValue } from './traceGuideValue';
-import type { TracingCanvasProps } from './TracingCanvasSvg';
+import { arrowPoints, outlinePath } from './tracingPaths';
+import { useTracingPad, type TracingCanvasProps } from './useTracingPad';
 
 const STROKE_WIDTH = 8;
 const GUIDE_WIDTH = 10;
-const ARROW = 11;
 const TEMPLATE_SCALE = 0.82;
 
 // The web path is a CanvasKit WASM bundle loaded by LoadSkiaWeb, the same way
@@ -151,61 +143,7 @@ function SkiaTracingCanvas(): React.ReactElement {
   const { colors } = useSkinTheme();
   const inkColor = colors.accentBlue;
   const guideColor = colors.statusGreen;
-  const [size, setSize] = useState<CanvasSize>({
-    width: 0,
-    height: 0,
-  });
-  const pendingStroke = useRef<Stroke | null>(null);
-  const [current, setCurrent] = useState<Stroke | null>(null);
-
-  const handleLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const next = {
-        width: event.nativeEvent.layout.width,
-        height: event.nativeEvent.layout.height,
-      };
-      setSize(next);
-      onSizeChange?.(next);
-    },
-    [onSizeChange]
-  );
-
-  const beginStroke = useCallback((point: Point) => {
-    pendingStroke.current = [point];
-    setCurrent(pendingStroke.current);
-  }, []);
-
-  const extendStroke = useCallback((point: Point) => {
-    pendingStroke.current = pendingStroke.current ? appendPoint(pendingStroke.current, point) : [point];
-    setCurrent(pendingStroke.current);
-  }, []);
-
-  const endStroke = useCallback(() => {
-    const completed = pendingStroke.current;
-    pendingStroke.current = null;
-    setCurrent(null);
-    if (completed?.length) onStroke(completed);
-  }, [onStroke]);
-
-  // runOnJS(true) keeps every callback on the JS thread: the stroke lives in
-  // React state, and a worklet cannot call setState.
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .minDistance(0)
-    .maxPointers(1)
-    .onBegin((event) => beginStroke({ x: event.x, y: event.y }))
-    .onUpdate((event) => extendStroke({ x: event.x, y: event.y }))
-    .onEnd(endStroke)
-    .onFinalize(endStroke);
-
-
-  /** Reference paths are pad fractions; the pad is pixels. */
-  const toPad = (point: Point): Point => ({
-    x: point.x * size.width,
-    y: point.y * size.height,
-  });
-
-  const activePath = activeGuide?.points.map(toPad) ?? [];
+  const { size, onLayout, current, pan, toPad, activePath, surfaceProps } = useTracingPad({ onStroke, onSizeChange, activeGuide, strokes });
   const activeStart = activePath[0];
   const activeEnd = activePath[activePath.length - 1];
   const activePrevious = activePath[activePath.length - 2];
@@ -214,7 +152,7 @@ function SkiaTracingCanvas(): React.ReactElement {
     <View
       testID={testID}
       style={[styles.pad, styles.fill, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
-      onLayout={handleLayout}
+      onLayout={onLayout}
     >
       {showGuide && !outline ? (
         <GuideGlyph
@@ -230,13 +168,7 @@ function SkiaTracingCanvas(): React.ReactElement {
         <View
           style={styles.fill}
           testID={`${testID}Surface`}
-          {...(Platform.OS === 'ios' && process.env.EXPO_PUBLIC_NATIVE_SUITE === '1' ? {
-            accessible: true,
-            accessibilityLabel: 'Tracing surface',
-            accessibilityValue: { text: traceGuideValue(activePath) },
-          } : {})}
-          // react-native-web writes dataSet as data-* attributes, which the browser tests read
-          {...{ dataSet: { 'active-guide': activePath.length > 1 ? pointsToPath(activePath) : '', 'ink-count': strokes.length } }}
+          {...surfaceProps}
         >
           <Canvas>
             {showGuide && outline ? (
@@ -322,33 +254,6 @@ function SkiaTracingCanvas(): React.ReactElement {
       </GestureDetector>
     </View>
   );
-}
-
-/** The glyph's rings as one even-odd path, scaled into the pad. */
-function outlinePath(
-  contours: readonly GlyphContour[],
-  size: CanvasSize
-): string {
-  return contours
-    .map((contour) => {
-      const points = contour.map(
-        (point) =>
-          `${(point.x * size.width).toFixed(1)} ${(point.y * size.height).toFixed(1)}`
-      );
-      return points.length > 0 ? `M ${points.join(' L ')} Z` : '';
-    })
-    .filter(Boolean)
-    .join(' ');
-}
-
-/** A triangle at `tip`, pointing the way the stroke was travelling. */
-function arrowPoints(from: Point, tip: Point): string {
-  const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
-  const corner = (offset: number): string => {
-    const a = angle + offset;
-    return `${tip.x - Math.cos(a) * ARROW},${tip.y - Math.sin(a) * ARROW}`;
-  };
-  return `${tip.x},${tip.y} ${corner(0.5)} ${corner(-0.5)}`;
 }
 
 /** The direction arrow as a fillable path (Skia has no Polygon primitive). */

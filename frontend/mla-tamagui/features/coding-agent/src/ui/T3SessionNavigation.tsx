@@ -28,6 +28,41 @@ function ReaderDestination({ id, session, onError }: {
   return null;
 }
 
+const sourceControlRoute = (thread: string, checkoutId: string | undefined) =>
+  `/coding-agent/source-control?thread=${encodeURIComponent(thread)}${checkoutId ? '&checkoutId=' + encodeURIComponent(checkoutId) : ''}` as const;
+
+/** The chats and the other tabs of the workspace a chat runs in, this chat among them even before the desktop lists it. */
+function useSessionTabs({ api, pair, id, title, connected, focused, checkoutId }: {
+  api: T3MobilePort;
+  pair?: Pairing | null;
+  id: string;
+  title: string;
+  connected: boolean;
+  focused: boolean;
+  checkoutId?: string;
+}) {
+  const { workspaceTabs } = useCodingAgentPorts();
+  const context = useSessionContext(api, pair, id, connected);
+  const resources = useChatResourceTabs(workspaceTabs, pair, checkoutId, connected && focused);
+  const tabs = context.data?.sessions ?? [];
+  const own = tabs.find((tab) => tab.id === id);
+  const others = resources.data ?? [];
+  return {
+    tabs,
+    resources: others,
+    all: [...(own ? tabs : [...tabs, { id, title }]), ...others],
+    title: own?.title ?? title,
+    receivesCaptures: focused && connected && Boolean(own?.reader),
+    workspace: context.data?.workspace,
+    error: context.isError && !context.isFetching ? 'Could not load workspace tabs.' : '',
+    refetch() {
+      if (!pair || !connected) return;
+      void context.refetch();
+      if (workspaceTabs && checkoutId && focused) void resources.refetch();
+    },
+  };
+}
+
 export function T3SessionNavigation({
   session,
   api,
@@ -62,12 +97,9 @@ export function T3SessionNavigation({
   const [actionError, setError] = useState('');
   const [open, setOpen] = useState(false);
   const { workspaceTabs } = useCodingAgentPorts();
-  const contextQuery = useSessionContext(api, pair, id, connected);
-  const context = contextQuery.data;
   const resourceCheckout = currentCheckout?.id;
-  const resourceQuery = useChatResourceTabs(workspaceTabs, pair, resourceCheckout, connected && focused);
-  const resources = resourceQuery.data ?? [];
-  const error = actionError || (contextQuery.isError && !contextQuery.isFetching ? 'Could not load workspace tabs.' : '');
+  const known = useSessionTabs({ api, pair, id, title, connected, focused, checkoutId: resourceCheckout });
+  const { tabs, resources } = known;
   const selection = useRef(0);
   const currentSession = useRef(session);
   currentSession.current = session;
@@ -80,17 +112,9 @@ export function T3SessionNavigation({
   };
   function refresh() {
     setError('');
-    if (!pair || !connected) return;
-    void contextQuery.refetch();
-    if (workspaceTabs && resourceCheckout && focused) void resourceQuery.refetch();
+    known.refetch();
   }
-
-  const tabs = context?.sessions ?? [];
-  const isReader = tabs.some((tab) => tab.id === id && tab.reader);
-  const sessions = tabs.some((tab) => tab.id === id)
-    ? tabs
-    : [...tabs, { id, title }];
-  const workspace = currentCheckout?.name ?? checkout ?? context?.workspace ?? 'Terminal';
+  const workspace = currentCheckout?.name ?? checkout ?? known.workspace ?? 'Terminal';
   async function selectTab(next: string) {
     const request = ++selection.current;
     const isCurrent = () => request === selection.current && session === currentSession.current;
@@ -125,28 +149,29 @@ export function T3SessionNavigation({
       nav.replace(chatRoute(next, checkout, checkoutId));
   }
 
+  const canOpen = currentCheckout && !missing;
   return (
     <View ref={invalidateSelection}>
-      {focused && isReader && connected && session && (
+      {known.receivesCaptures && session && (
         <ReaderDestination key={id} id={id} session={session} onError={setError} />
       )}
       <SessionHeader
         files={session}
         onOpenTextSettings={() => nav.push('/coding-agent/native-chat-settings')}
         workspace={workspace}
-        title={sessions.find((s) => s.id === id)?.title ?? title}
+        title={known.title}
         directory={currentCheckout?.directory}
         branch={currentCheckout?.branch}
         connected={connected}
         topInset={top}
-        tabs={resources.length ? [...sessions,...resources] : undefined}
+        tabs={resources.length ? known.all : undefined}
         activeId={id}
         onSelectTab={(next)=>void selectTab(next)}
-        tabCount={sessions.length + resources.length}
+        tabCount={known.all.length}
         onBack={onBack}
         onReconnect={onReconnect}
-        onOpenSourceControl={pair && !missing ? () => nav.push(`/coding-agent/source-control?thread=${encodeURIComponent(id)}${checkoutId ? '&checkoutId=' + encodeURIComponent(checkoutId) : ''}`) : undefined}
-        onNewTab={currentCheckout && !missing ? () => nav.push(workspaceTabRoute(currentCheckout.id, workspace, true)) : undefined}
+        onOpenSourceControl={pair && !missing ? () => nav.push(sourceControlRoute(id, checkoutId)) : undefined}
+        onNewTab={canOpen ? () => nav.push(workspaceTabRoute(currentCheckout.id, workspace, true)) : undefined}
         onShowTabs={() => {
           setOpen(true);
           refresh();
@@ -158,9 +183,9 @@ export function T3SessionNavigation({
           visible
           workspace={workspace}
           activeId={id}
-          sessions={[...sessions, ...resources]}
+          sessions={known.all}
           bottomInset={bottom}
-          error={error || undefined}
+          error={actionError || known.error || undefined}
           onRetry={refresh}
           onClose={dismiss}
           onSelect={(next) => { void selectTab(next); }}

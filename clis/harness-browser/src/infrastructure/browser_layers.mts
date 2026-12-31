@@ -226,40 +226,49 @@ export function readLayers(spec: LayersSpec): LayersRead {
       into.push(child);
     }
   };
+  const hidden = (cs: CSSStyleDeclaration) => cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0;
+  const named = (el: Element, tag: string, isRoot: boolean): Layer => {
+    const [testId, label, role] = ['data-testid', 'aria-label', 'role'].map((name) => el.getAttribute(name));
+    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || label || tag, ...box(el.getBoundingClientRect()) };
+    if (testId && !isRoot) out.id = testId;
+    if (label && label !== out.name) out.label = label;
+    if (role) out.role = role;
+    return out;
+  };
+  // What is one layer whatever it holds; undefined for a box whose children are layers of their own.
+  const leaf = (el: Element, tag: string, out: Layer): Layer | undefined => {
+    if (el instanceof HTMLImageElement) return { ...out, type: 'image', src: el.currentSrc || el.src };
+    return tag === 'canvas' || tag === 'video' || tag === 'iframe' ? { ...out, type: tag } : undefined;
+  };
+  const childrenOf = (el: Element, cs: CSSStyleDeclaration): Layer[] => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const text = fieldText(el, cs);
+      return text ? [text] : [];
+    }
+    const children: Layer[] = [];
+    collect(el, cs, [], children);
+    return children;
+  };
   const layer = (el: Element, isRoot: boolean): Layer | null => {
     if (count >= LIMIT) return null;
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return null;
+    if (hidden(cs)) return null;
     const tag = el.tagName.toLowerCase();
-    const rect = el.getBoundingClientRect();
-    const [testId, label] = [el.getAttribute('data-testid'), el.getAttribute('aria-label')];
-    const out: Layer = { type: 'frame', name: isRoot ? asked : testId || label || tag, ...box(rect) };
-    if (testId && !isRoot) out.id = testId;
-    if (label && label !== out.name) out.label = label;
-    const role = el.getAttribute('role');
-    if (role) out.role = role;
+    const out = named(el, tag, isRoot);
     if (tag === 'svg') {
-      if (rect.width === 0 || rect.height === 0) return null;
+      const { width, height } = el.getBoundingClientRect();
+      if (width === 0 || height === 0) return null;
       count += 1;
       return { ...out, type: 'svg', svg: svgMarkup(el) };
     }
     paint(cs, out);
     layout(el, cs, out);
-    if (el instanceof HTMLImageElement) {
+    const whole = leaf(el, tag, out);
+    if (whole) {
       count += 1;
-      return { ...out, type: 'image', src: el.currentSrc || el.src };
+      return whole;
     }
-    if (tag === 'canvas' || tag === 'video' || tag === 'iframe') {
-      count += 1;
-      return { ...out, type: tag };
-    }
-    const children: Layer[] = [];
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-      const text = fieldText(el, cs);
-      if (text) children.push(text);
-    } else {
-      collect(el, cs, [], children);
-    }
+    const children = childrenOf(el, cs);
     const painted = out.fill || out.backgroundImage || out.border || out.shadow || out.backdropFilter;
     if (!isRoot && !painted && children.length === 0) return null;
     count += 1;

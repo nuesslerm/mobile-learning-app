@@ -79,6 +79,25 @@ function SymbolGroupBlock({
   );
 }
 
+function railLook(compact: boolean, canvasColor: string | undefined) {
+  if (!compact) return { railProps: {}, keyProps: {} };
+  const canvas = canvasColor !== undefined;
+  return {
+    railProps: {
+      density: 'compact' as const,
+      style: canvas ? { backgroundColor: canvasColor, borderTopWidth: 0 } : undefined,
+      contentContainerStyle: styles.compactRail,
+    },
+    keyProps: {
+      density: 'compact' as const,
+      stretch: true,
+      style: canvas ? styles.canvasButton : styles.compactButton,
+      labelStyle: canvas ? styles.canvasLabel : styles.compactLabel,
+      iconColor: canvas ? CANVAS_LABEL : undefined,
+    },
+  };
+}
+
 /** The recording's symbol bar: Tab, the groups in the person's order as 2x2 blocks, and a key that puts the keyboard away. Every character is typed, so brackets close themselves, a closer is stepped over and a selection is wrapped. */
 export function SymbolBarRail({
   editorRef,
@@ -99,18 +118,7 @@ export function SymbolBarRail({
   const tab = BUILTIN_KEYS.Tab;
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const canvas = compact && backgroundColor !== undefined;
-  const railProps = compact ? {
-    density: 'compact' as const,
-    style: canvas ? { backgroundColor, borderTopWidth: 0 } : undefined,
-    contentContainerStyle: styles.compactRail,
-  } : {};
-  const keyProps = compact ? {
-    density: 'compact' as const,
-    stretch: true,
-    style: canvas ? styles.canvasButton : styles.compactButton,
-    labelStyle: canvas ? styles.canvasLabel : styles.compactLabel,
-    iconColor: canvas ? CANVAS_LABEL : undefined,
-  } : {};
+  const { railProps, keyProps } = railLook(compact, canvas ? backgroundColor : undefined);
   const expanded = compact ? shown.find((group) => group.id === expandedId) : undefined;
   const typeSymbol = (group: SymbolGroup, index: number, char: string) => {
     Logger.info('symbol_bar.key_press', { group: group.id, index, char });

@@ -104,6 +104,45 @@ const envelopeSchema = z.object({
     .optional(),
 });
 
+type SnapshotEvent = NonNullable<z.infer<typeof chunkSchema>['event']>;
+
+/** The turn items with `row` in them. A tool seen for the first time is placed in the answer it interrupts, at the text written so far. */
+function withTurnItem(snapshot: T3Snapshot, row: z.infer<typeof turnItemSchema>): T3Snapshot {
+  const existing = snapshot.turnItems ?? [];
+  let offsets = snapshot.toolTextOffsets;
+  if (row.type === 'command_execution' && !existing.some((t) => t.id === row.id)) {
+    const preceding = [...existing].reverse().find((t) => t.type === 'assistant_message' && t.runId === row.runId);
+    offsets = { ...offsets, [row.id]: preceding?.text?.length ?? 0 };
+  }
+  return { ...snapshot, turnItems: upsert(existing, row), toolTextOffsets: offsets };
+}
+
+/** The snapshot after `event`, undefined for an event it does not follow. */
+function afterEvent(snapshot: T3Snapshot, event: SnapshotEvent): T3Snapshot | undefined {
+  switch (event.type) {
+    case 'message.updated':
+      return { ...snapshot, messages: upsert(snapshot.messages, messageSchema.parse(event.payload)) };
+    case 'message.removed': {
+      const { id } = z.object({ id: z.string() }).parse(event.payload);
+      return {
+        ...snapshot,
+        messages: snapshot.messages.filter((message) => message.id !== id),
+        turnItems: snapshot.turnItems?.filter((row) => row.messageId !== id),
+      };
+    }
+    case 'run.created':
+    case 'run.updated':
+      return { ...snapshot, runs: upsert(snapshot.runs ?? [], runSchema.parse(event.payload)) };
+    case 'turn-item.updated':
+      return withTurnItem(snapshot, turnItemSchema.parse(event.payload));
+    case 'thread.metadata-updated':
+    case 'thread.model-selection-updated':
+    case 'thread.runtime-mode-updated':
+      return { ...snapshot, thread: threadSchema.parse(event.payload) };
+  }
+  return undefined;
+}
+
 export function openConversation(
   socket: WebSocket,
   base: string,
@@ -170,54 +209,9 @@ export function openConversation(
       item.sequence > sequence
     ) {
       sequence = item.sequence;
-      if (item.event?.type === 'message.updated') {
-        snapshot = {
-          ...snapshot,
-          messages: upsert(
-            snapshot.messages,
-            messageSchema.parse(item.event.payload)
-          ),
-        };
-      } else if (item.event?.type === 'message.removed') {
-        const { id } = z.object({ id: z.string() }).parse(item.event.payload);
-        snapshot = {
-          ...snapshot,
-          messages: snapshot.messages.filter((message) => message.id !== id),
-          turnItems: snapshot.turnItems?.filter((row) => row.messageId !== id),
-        };
-      } else if (item.event?.type === 'run.created' || item.event?.type === 'run.updated') {
-        snapshot = {
-          ...snapshot,
-          runs: upsert(snapshot.runs ?? [], runSchema.parse(item.event.payload)),
-        };
-      } else if (item.event?.type === 'turn-item.updated') {
-        const row = turnItemSchema.parse(item.event.payload);
-        const existing = snapshot.turnItems ?? [];
-        let offsets = snapshot.toolTextOffsets;
-        if (
-          row.type === 'command_execution' &&
-          !existing.some((t) => t.id === row.id)
-        ) {
-          const preceding = [...existing]
-            .reverse()
-            .find(
-              (t) => t.type === 'assistant_message' && t.runId === row.runId
-            );
-          offsets = { ...offsets, [row.id]: preceding?.text?.length ?? 0 };
-        }
-        snapshot = {
-          ...snapshot,
-          turnItems: upsert(existing, row),
-          toolTextOffsets: offsets,
-        };
-      } else if (item.event?.type === 'thread.metadata-updated' ||
-                 item.event?.type === 'thread.model-selection-updated' ||
-                 item.event?.type === 'thread.runtime-mode-updated') {
-        snapshot = {
-          ...snapshot,
-          thread: threadSchema.parse(item.event.payload),
-        };
-      } else return;
+      const next = item.event && afterEvent(snapshot, item.event);
+      if (!next) return;
+      snapshot = next;
     } else return;
     update(snapshot);
   }

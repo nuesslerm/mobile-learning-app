@@ -644,6 +644,37 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
       if (report) Logger.info('editor.cold_start', report);
     };
 
+    // The view hydrated from whatever `initialText` was when it
+    // mounted; the document may have moved since. Reconcile to it
+    // -- a queued programmatic write first (it carries a selection),
+    // otherwise the current value -- so the editor never shows code
+    // other than what Run Local will run.
+    const reconcileHydrated = (pageText: string) => {
+      appliedLanguageRef.current = initLanguageRef.current;
+      if (queuedTextRef.current != null) {
+        const { text, sel, focus } = queuedTextRef.current;
+        queuedTextRef.current = null;
+        syncDocument('page');
+        void writeDocument({ next: () => ({ text, selection: sel }), label: 'react.queued', focus });
+        return;
+      }
+      const { webViewText } = document.getSnapshot();
+      if (pageText !== webViewText) Logger.info('editor.hydrated.reconciled', {
+        viewLength: pageText.length,
+        valueLength: webViewText.length,
+      });
+      syncDocument('screen');
+    };
+
+    const flushQueued = () => {
+      const selection = queuedSelectionRef.current;
+      queuedSelectionRef.current = null;
+      if (selection != null) sendMessage({ type: 'setSelection', start: selection.start, end: selection.end });
+      const focus = queuedFocusRef.current;
+      queuedFocusRef.current = false;
+      if (focus) sendMessage({ type: 'focus' });
+    };
+
     const handleEditorMessage = useCallback(
       (m: FromEditorMessage) => {
         switch (m.type) {
@@ -669,45 +700,11 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             clearHydrationTimer();
             coldStartRef.current?.mark('hydrated');
             logColdStart();
-            // The view hydrated from whatever `initialText` was when it
-            // mounted; the document may have moved since. Reconcile to it
-            // -- a queued programmatic write first (it carries a selection),
-            // otherwise the current value -- so the editor never shows code
-            // other than what Run Local will run.
-            appliedLanguageRef.current = initLanguageRef.current;
-            if (queuedTextRef.current != null) {
-              const { text, sel, focus } = queuedTextRef.current;
-              queuedTextRef.current = null;
-              syncDocument('page');
-              void writeDocument({ next: () => ({ text, selection: sel }), label: 'react.queued', focus });
-            } else {
-              const { webViewText } = document.getSnapshot();
-              if (m.text !== webViewText) Logger.info('editor.hydrated.reconciled', {
-                viewLength: m.text.length,
-                valueLength: webViewText.length,
-              });
-              syncDocument('screen');
-            }
+            reconcileHydrated(m.text);
             sentCompletionRef.current = null;
             sendCompletion();
             listenForCompletion();
-            if (queuedSelectionRef.current != null) {
-              const selection = queuedSelectionRef.current;
-              queuedSelectionRef.current = null;
-              sendMessage({
-                type: 'setSelection',
-                start: selection.start,
-                end: selection.end,
-              });
-            } else {
-              queuedSelectionRef.current = null;
-            }
-            if (queuedFocusRef.current) {
-              queuedFocusRef.current = false;
-              sendMessage({ type: 'focus' });
-            } else {
-              queuedFocusRef.current = false;
-            }
+            flushQueued();
             onSelectionChange(m.selection);
             break;
           case 'highlighted': {

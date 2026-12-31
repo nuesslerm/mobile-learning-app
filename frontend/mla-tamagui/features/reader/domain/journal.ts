@@ -50,6 +50,22 @@ export function sequence(path: Path): Position[] {
     }),
   ];
 }
+/** Where the reader is in a path, and which answers there are still unread. */
+export function progress(book: Journal, path: Path | undefined, cursor: Position | undefined) {
+  const steps = path ? sequence(path) : [];
+  const index = steps.findIndex((s) => s.turn === cursor?.turn);
+  const replies = book.paths.filter(
+    (p) =>
+      cursor &&
+      p.parent?.turn === cursor.turn &&
+      p.parent.option === cursor.option &&
+      !book.turns[p.local[0]].seen &&
+      !steps.some((step) => step.turn === p.local[0])
+  );
+  const unread = steps.filter((p) => !book.turns[p.turn].seen).length + replies.length;
+  return { steps, index, replies, unread };
+}
+
 export function solution(book: Journal, pos: Position) {
   const turn = book.turns[pos.turn];
   const option = turn.alternatives?.find((a) => a.id === pos.option);

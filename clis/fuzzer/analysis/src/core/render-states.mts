@@ -49,6 +49,30 @@ function lengthOperand(ts: Compiler, node: ts.Node): boolean {
   return ts.isPropertyAccessExpression(node) && node.name.text === 'length';
 }
 
+function isReference(ts: Compiler, node: ts.Node): node is ts.Identifier | ts.PropertyAccessExpression {
+  return ts.isIdentifier(node) || ts.isPropertyAccessExpression(node);
+}
+
+function comparedStatus(ts: Compiler, { left, operatorToken: { kind }, right }: ts.BinaryExpression, when: boolean): StatusGuard[] {
+  const strictEqual = kind === ts.SyntaxKind.EqualsEqualsEqualsToken;
+  const strictUnequal = kind === ts.SyntaxKind.ExclamationEqualsEqualsToken;
+  const equal = strictEqual || kind === ts.SyntaxKind.EqualsEqualsToken;
+  if (!equal && !strictUnequal && kind !== ts.SyntaxKind.ExclamationEqualsToken) return [];
+  const matchesValue = equal === when;
+  for (const [binding, value] of [[left, right], [right, left]]) {
+    if (matchesValue && lengthOperand(ts, binding) && ts.isNumericLiteral(value) && Number(value.text) === 0) {
+      return [{ status: 'empty' }];
+    }
+    const text = literal(ts, value);
+    const status = text && statusOperand(ts, binding) && VALUES.get(text);
+    if (matchesValue && status && text) return [{ status, binding, match: { kind: 'equals', value: text } }];
+    if ((strictEqual || strictUnequal) && text !== null && isReference(ts, binding)) {
+      return [{ status: 'selection', binding, match: { kind: matchesValue ? 'equals' : 'not-equals', value: text } }];
+    }
+  }
+  return [];
+}
+
 export function classifyRender(ts: Compiler, branch: GuardBranch): StatusGuard[] {
   const { when } = branch;
   const expression = unwrap(ts, branch.expression);
@@ -57,39 +81,11 @@ export function classifyRender(ts: Compiler, branch: GuardBranch): StatusGuard[]
     return classifyRender(ts, { expression: expression.operand, when: !when });
   }
   if (ts.isBinaryExpression(expression)) {
-    const { left, operatorToken, right } = expression;
-    if ((operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && when) ||
-        (operatorToken.kind === ts.SyntaxKind.BarBarToken && !when)) {
-      return [
-        ...classifyRender(ts, { expression: left, when }),
-        ...classifyRender(ts, { expression: right, when }),
-      ];
-    }
-    if (operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
-        operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-      return [left, right].flatMap(operand => classifyRender(ts, { expression: operand, when }))
-        .filter(match => match.status === 'selection');
-    }
-    const equal = operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
-      operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken;
-    const unequal = operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
-      operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken;
-    if (!equal && !unequal) return [];
-    const matchesValue = equal === when;
-    const strict = operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
-      operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken;
-    for (const [binding, value] of [[left, right], [right, left]]) {
-      if (matchesValue && lengthOperand(ts, binding) && ts.isNumericLiteral(value) && Number(value.text) === 0) {
-        return [{ status: 'empty' }];
-      }
-      const text = literal(ts, value);
-      const status = text && statusOperand(ts, binding) && VALUES.get(text);
-      if (matchesValue && status && text) return [{ status, binding, match: { kind: 'equals', value: text } }];
-      if (strict && text !== null && (ts.isIdentifier(binding) || ts.isPropertyAccessExpression(binding))) {
-        return [{ status: 'selection', binding, match: { kind: matchesValue ? 'equals' : 'not-equals', value: text } }];
-      }
-    }
-    return [];
+    const { left, operatorToken: { kind }, right } = expression;
+    const and = kind === ts.SyntaxKind.AmpersandAmpersandToken;
+    if (!and && kind !== ts.SyntaxKind.BarBarToken) return comparedStatus(ts, expression, when);
+    const operands = [left, right].flatMap(operand => classifyRender(ts, { expression: operand, when }));
+    return and === when ? operands : operands.filter(match => match.status === 'selection');
   }
   if (!when && lengthOperand(ts, expression)) return [{ status: 'empty' }];
   const status = when && flag(ts, expression);
@@ -128,7 +124,7 @@ export function renderBindings(ts: Compiler, expression: ts.Node, match: RenderM
       ...renderBindings(ts, node.right, match, declaration, visited),
     ];
   }
-  if (!ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node)) return [];
+  if (!isReference(ts, node)) return [];
   const selected = zustandRead(ts, node, declaration);
   if (selected) return [selected];
   const binding = declaration(node);

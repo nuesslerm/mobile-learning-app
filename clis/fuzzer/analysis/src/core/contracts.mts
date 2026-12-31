@@ -54,6 +54,38 @@ function reference(action: Interaction): Reference {
   return { candidate: action.id, selector, source: action.source };
 }
 
+type Entered = { route: string; entry: Reference; routes: ReadonlyMap<string, Route> };
+
+/** What a screen the sidebar opens has to keep true of the screens it leads to. */
+function childReturn({ route, entry, routes }: Entered, child: Interaction) {
+  const destination = targetRoute(child);
+  if (!NAVIGATION.has(child.action) || !destination || destination === route) return [];
+  const interaction = reference(child);
+  const canGoBack = child.action !== 'replace' && routes.get(destination)?.dynamic === false;
+  return [contract({
+    kind: 'sidebar-child-return', route, entry, interaction, target: destination,
+    runnable: Boolean(entry.selector && interaction.selector && canGoBack),
+    expect: 'Back returns to the sidebar destination and its menu reopens the sidebar',
+  })];
+}
+
+function screenChecks({ route, dynamic }: Route, actions: readonly Interaction[]) {
+  const checks = [contract({
+    kind: 'deep-link', route, runnable: !dynamic, parametersRequired: dynamic,
+    expect: 'a direct entry resolves and supplies the expected header controls',
+  })];
+  for (const action of actions) {
+    if (!SHEET_OPENS.has(action.action) || !action.target) continue;
+    const interaction = reference(action);
+    checks.push(contract({
+      kind: 'sheet-dismiss', route, interaction, target: action.target,
+      runnable: Boolean(interaction.selector && !dynamic),
+      expect: 'the sheet can be dismissed and the source screen remains usable',
+    }));
+  }
+  return checks;
+}
+
 export function plan(mapping: InteractionMap) {
   if (mapping?.schema !== SCHEMA || !Array.isArray(mapping.routes) || !Array.isArray(mapping.interactions)) {
     throw new Error(`Expected a ${SCHEMA} document`);
@@ -79,38 +111,16 @@ export function plan(mapping: InteractionMap) {
       expect: 'the destination opens and its menu reopens the sidebar',
     }));
     for (const child of byRoute.get(route) ?? []) {
-      const destination = targetRoute(child);
       if (child.event === 'onBack' && child.action === 'back') {
         risks.push({
           kind: 'sidebar-root-can-expose-back', route, entry, interaction: reference(child),
-          possibleTarget: destination, certainty: 'runtime-dependent',
+          possibleTarget: targetRoute(child), certainty: 'runtime-dependent',
         });
       }
-      if (!NAVIGATION.has(child.action) || !destination || destination === route) continue;
-      const interaction = reference(child);
-      const canGoBack = child.action !== 'replace' && routes.get(destination)?.dynamic === false;
-      checks.push(contract({
-        kind: 'sidebar-child-return', route, entry, interaction, target: destination,
-        runnable: Boolean(entry.selector && interaction.selector && canGoBack),
-        expect: 'Back returns to the sidebar destination and its menu reopens the sidebar',
-      }));
+      checks.push(...childReturn({ route, entry, routes }, child));
     }
   }
 
-  for (const [route, metadata] of routes) {
-    checks.push(contract({
-      kind: 'deep-link', route, runnable: !metadata.dynamic, parametersRequired: metadata.dynamic,
-      expect: 'a direct entry resolves and supplies the expected header controls',
-    }));
-    for (const action of byRoute.get(route) ?? []) {
-      if (!SHEET_OPENS.has(action.action) || !action.target) continue;
-      const interaction = reference(action);
-      checks.push(contract({
-        kind: 'sheet-dismiss', route, interaction, target: action.target,
-        runnable: Boolean(interaction.selector && !metadata.dynamic),
-        expect: 'the sheet can be dismissed and the source screen remains usable',
-      }));
-    }
-  }
+  for (const screen of routes.values()) checks.push(...screenChecks(screen, byRoute.get(screen.route) ?? []));
   return { schema: CONTRACT_SCHEMA, checks, risks };
 }

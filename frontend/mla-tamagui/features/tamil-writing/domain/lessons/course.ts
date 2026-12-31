@@ -78,3 +78,18 @@ export function reviewExercises(task: Task, progress?: TaskProgress) {
     return outcome === 'missed' || outcome === 'skipped';
   });
 }
+
+/** The tasks of one topic, one section or the whole course, how many are done and which one to practise. */
+export function taskOverview(sections: readonly Section[], progress: CourseProgress | undefined, { topicId, sectionId }: { topicId?: string; sectionId?: string }) {
+  const shown = sections.filter((section) => !sectionId || section.id === sectionId);
+  const topics = shown.flatMap((section) => section.topics).filter((topic) => topicId === undefined || topic.id === topicId);
+  const tasks = topics.flatMap((topic) => topic.tasks.map((task) => ({ topic, task })));
+  const next = topics.flatMap((topic) => {
+    const task = progress && nextTask(topic.tasks, progress.tasks, progress.active[topic.id]);
+    return task ? [{ topic, task }] : [];
+  })[0];
+  const review = tasks.find(({ task }) => reviewExercises(task, progress?.tasks[task.id]).length > 0) ?? tasks[0];
+  const completed = tasks.filter(({ task }) => progress?.tasks[task.id]?.completed).length;
+  const only = topicId ? topics[0] : shown[0];
+  return { topics, tasks, completed, title: topicId || sectionId ? only?.title : 'All Topics', finished: !next, practice: next ?? review };
+}

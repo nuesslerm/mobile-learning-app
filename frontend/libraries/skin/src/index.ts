@@ -34,6 +34,7 @@ export {
 } from './core/SkinContext';
 export { ROOT_MARKER, markRoot, markRoots } from './core/rootMarker';
 export { TabDock } from './core/tabDock';
+export { parseMarkdownBlocks, type MarkdownBlock } from './core/markdownBlocks';
 export { CollectionHero } from './core/collectionHero';
 
 export type { ChatTextPreference, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerSuggestion, ComposerSuggestions, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ports/ChatComponents';
@@ -69,7 +70,7 @@ export { PanZoomImage } from './core/image/PanZoomImage';
 export { IMAGE_ACTIONS, useImageActions, type ImageAction } from './core/imageActions';
 export { useComposerOptions } from './core/composerOptions';
 export { useHeldTouchGuard, useWorkspaceRename } from './core/workspaceActions';
-export { commitAge, fileReviewHeading, fileStatusLetter, fileTotals, foldedRows, pullRequestFacts, sourceControlHeading, useLinkPullRequest } from './core/sourceControl';
+export { commitAge, fileReviewHeading, fileStatusLetter, fileTotals, foldedRows, pullRequestFacts, changedFilesLabel, commitsLabel, sourceControlHeading, sourceControlLists, useLinkPullRequest } from './core/sourceControl';
 export type { FoldedRow, SourcePullRequest } from './core/sourceControl';
 export { fileName, sessionStatus, tabCountLabel, useFilePreview, useFileTree, useSessionMenu, useTabStrip } from './core/sessionHeader';
 export type { FileTreeRow, SessionFileEntry, SessionFileSource, SessionMenuPage } from './core/sessionHeader';

@@ -9,7 +9,7 @@ const shared = (file: string): string => path.join(featuresDir, file);
 const stubAliases = [
   {
     find: /^react-native$/,
-    replacement: shared('./vitest.react-native.stub.cjs'),
+    replacement: shared('./vitest.react-native.stub.cts'),
   },
   {
     find: /^lucide-react-native$/,

@@ -43,73 +43,100 @@ const isPos = (value: number, length: number) => Number.isInteger(value) && valu
 const fail = (error: EditorError): Planned => ({ ok: false, error });
 const rank = (entry: Entry) => (entry.to > entry.from ? 1 : 0);
 
+type Edit = Omit<Entry, 'step' | 'seq'>;
+/** What one step adds to the batch: its edits, and which of them holds the step's own text; without one it rests at `idle`. */
+type Added = { readonly edits: readonly Edit[]; readonly landed: { readonly edit: number; readonly from: number; readonly to: number } | null; readonly idle: Range | null };
+type AddedStep = { readonly ok: true; readonly added: Added } | { readonly ok: false; readonly error: EditorError };
+
+const idleAt = (range: Range): AddedStep => ({ ok: true, added: { edits: [], landed: null, idle: range } });
+
+function outside(range: Range, length: number, step: number): { ok: false; error: EditorError } | null {
+  if (isPos(range.from, length) && isPos(range.to, length) && range.from <= range.to) return null;
+  return { ok: false, error: { code: 'out-of-range', message: `step ${step} names a range outside the document (length ${length})`, length, step } };
+}
+
+function addSplice(resolved: Extract<ResolvedStep, { readonly op: 'splice' }>, step: number, length: number): AddedStep {
+  for (const edit of resolved.edits) {
+    const refused = outside(edit, length, step);
+    if (refused) return refused;
+  }
+  const { landed } = resolved;
+  const isNothing = (edit: Change) => edit.from === edit.to && edit.insert === '';
+  const edits = resolved.edits.filter((edit) => !isNothing(edit));
+  if (!landed) {
+    const first = Math.min(...resolved.edits.map((edit) => edit.from));
+    return { ok: true, added: { edits, landed: null, idle: resolved.edits.length > 0 ? { from: first, to: first } : null } };
+  }
+  const chosen = resolved.edits[landed.edit];
+  if (!chosen || isNothing(chosen) || landed.from < 0 || landed.from > landed.to || landed.to > chosen.insert.length) {
+    return { ok: false, error: { code: 'internal', message: `step ${step} names text that its edits do not insert` } };
+  }
+  return { ok: true, added: { edits, landed: { ...landed, edit: edits.indexOf(chosen) }, idle: null } };
+}
+
+function addMove(doc: DocView, { range, to }: Extract<ResolvedStep, { readonly op: 'move' }>, step: number): AddedStep {
+  const { length } = doc;
+  if (!isPos(to, length)) return { ok: false, error: { code: 'out-of-range', message: `step ${step} moves to a position outside the document (length ${length})`, length, step } };
+  if (range.from < to && to < range.to) return { ok: false, error: { code: 'invalid', message: 'a range cannot move into itself', path: `steps[${step}].to` } };
+  if (range.from === range.to || to === range.from || to === range.to) return idleAt(range);
+  const insert = doc.slice(range.from, range.to);
+  return { ok: true, added: { edits: [{ ...range, insert: '' }, { from: to, to, insert }], landed: { edit: 1, from: 0, to: insert.length }, idle: null } };
+}
+
+function addStep(doc: DocView, resolved: Exclude<ResolvedStep, { readonly op: 'select' }>, step: number): AddedStep {
+  if (resolved.op === 'splice') return addSplice(resolved, step, doc.length);
+  const { range } = resolved;
+  const refused = outside(range, doc.length, step);
+  if (refused) return refused;
+  if (resolved.op === 'move') return addMove(doc, resolved, step);
+  if (range.from === range.to && resolved.text === '') return idleAt(range);
+  return { ok: true, added: { edits: [{ from: range.from, to: range.to, insert: resolved.text }], landed: { edit: 0, from: 0, to: resolved.text.length }, idle: null } };
+}
+
+/** The pair of neighbours in the sorted `entries` that touch the same text. */
+function overlap(entries: readonly Entry[]): EditorError | null {
+  for (const [i, current] of entries.entries()) {
+    const previous = entries[i - 1];
+    if (previous && previous.to > current.from) return { code: 'overlap', message: `steps ${previous.step} and ${current.step} touch the same text`, steps: [previous.step, current.step] };
+  }
+  return null;
+}
+
+/** Per step, the hull of its inserts in the result. */
+function writtenBy(entries: readonly Entry[], startOf: ReadonlyMap<Entry, number>, steps: number): (Range | null)[] {
+  const written = Array.from({ length: steps }, (): Range | null => null);
+  for (const entry of entries) {
+    if (entry.insert === '') continue;
+    const start = startOf.get(entry) as number;
+    const soFar = written[entry.step];
+    written[entry.step] = { from: Math.min(soFar?.from ?? start, start), to: Math.max(soFar?.to ?? 0, start + entry.insert.length) };
+  }
+  return written;
+}
+
 export function planBatch(doc: DocView, steps: readonly ResolvedStep[]): Planned {
   const { length } = doc;
   const entries: Entry[] = [];
   const idle: { step: number; range: Range }[] = [];
   const producer = new Map<number, { entry: Entry; from: number; to: number }>(); // the entry whose insert holds a step's text, and where in it
   let selectAt = -1;
-  let seq = 0;
   for (const [step, resolved] of steps.entries()) {
     if (resolved.op === 'select') {
       if (selectAt >= 0) return fail({ code: 'invalid', message: 'a batch holds at most one select step', path: `steps[${step}]` });
       selectAt = step;
       continue;
     }
-    if (resolved.op === 'splice') {
-      const own: (Entry | null)[] = [];
-      for (const edit of resolved.edits) {
-        if (!isPos(edit.from, length) || !isPos(edit.to, length) || edit.from > edit.to) {
-          return fail({ code: 'out-of-range', message: `step ${step} names a range outside the document (length ${length})`, length, step });
-        }
-        const added: Entry | null = edit.from === edit.to && edit.insert === '' ? null : { from: edit.from, to: edit.to, insert: edit.insert, step, seq: (seq += 1) };
-        if (added) entries.push(added);
-        own.push(added);
-      }
-      const { landed } = resolved;
-      const chosen = landed ? own[landed.edit] : null;
-      if (landed && (!chosen || landed.from < 0 || landed.from > landed.to || landed.to > chosen.insert.length)) {
-        return fail({ code: 'internal', message: `step ${step} names text that its edits do not insert` });
-      }
-      if (landed && chosen) producer.set(step, { entry: chosen, from: landed.from, to: landed.to });
-      else if (resolved.edits.length > 0) {
-        const first = Math.min(...resolved.edits.map((edit) => edit.from));
-        idle.push({ step, range: { from: first, to: first } });
-      }
-      continue;
-    }
-    const range = resolved.range;
-    if (!isPos(range.from, length) || !isPos(range.to, length) || range.from > range.to) {
-      return fail({ code: 'out-of-range', message: `step ${step} names a range outside the document (length ${length})`, length, step });
-    }
-    if (resolved.op === 'replace') {
-      if (range.from === range.to && resolved.text === '') idle.push({ step, range });
-      else {
-        const added: Entry = { from: range.from, to: range.to, insert: resolved.text, step, seq: (seq += 1) };
-        entries.push(added);
-        producer.set(step, { entry: added, from: 0, to: added.insert.length });
-      }
-      continue;
-    }
-    if (!isPos(resolved.to, length)) return fail({ code: 'out-of-range', message: `step ${step} moves to a position outside the document (length ${length})`, length, step });
-    if (range.from < resolved.to && resolved.to < range.to) return fail({ code: 'invalid', message: 'a range cannot move into itself', path: `steps[${step}].to` });
-    if (range.from === range.to || resolved.to === range.from || resolved.to === range.to) {
-      idle.push({ step, range });
-      continue;
-    }
-    entries.push({ from: range.from, to: range.to, insert: '', step, seq: (seq += 1) });
-    const added: Entry = { from: resolved.to, to: resolved.to, insert: doc.slice(range.from, range.to), step, seq: (seq += 1) };
-    entries.push(added);
-    producer.set(step, { entry: added, from: 0, to: added.insert.length });
+    const result = addStep(doc, resolved, step);
+    if (!result.ok) return result;
+    const { edits, landed, idle: rests } = result.added;
+    const own = edits.map((edit, at): Entry => ({ from: edit.from, to: edit.to, insert: edit.insert, step, seq: entries.length + at }));
+    entries.push(...own);
+    if (landed) producer.set(step, { entry: own[landed.edit] as Entry, from: landed.from, to: landed.to });
+    if (rests) idle.push({ step, range: rests });
   }
   entries.sort((a, b) => a.from - b.from || rank(a) - rank(b) || a.step - b.step || a.seq - b.seq);
-  for (let i = 1; i < entries.length; i += 1) {
-    const previous = entries[i - 1] as Entry;
-    const current = entries[i] as Entry;
-    if (previous.to > current.from) {
-      return fail({ code: 'overlap', message: `steps ${previous.step} and ${current.step} touch the same text`, steps: [previous.step, current.step] });
-    }
-  }
+  const touching = overlap(entries);
+  if (touching) return fail(touching);
   const changes: Change[] = [];
   const startOf = new Map<Entry, number>();
   let delta = 0;
@@ -124,16 +151,9 @@ export function planBatch(doc: DocView, steps: readonly ResolvedStep[]): Planned
     landed[step] = { from: start + from, to: start + to };
   }
   for (const { step, range } of idle) landed[step] = mapRange(range, changes);
-  const written: (Range | null)[] = steps.map(() => null);
-  for (const entry of entries) {
-    if (entry.insert === '') continue;
-    const start = startOf.get(entry) as number;
-    const soFar = written[entry.step];
-    written[entry.step] = { from: Math.min(soFar?.from ?? start, start), to: Math.max(soFar?.to ?? 0, start + entry.insert.length) };
-  }
   const select = selectAt < 0 ? null : resolveSelect(steps[selectAt] as Extract<ResolvedStep, { op: 'select' }>, selectAt, changes, landed, length);
   if (select !== null && 'code' in select) return fail(select);
-  return { ok: true, plan: { changes, landed, written, select } };
+  return { ok: true, plan: { changes, landed, written: writtenBy(entries, startOf, steps.length), select } };
 }
 
 function resolveSelect(step: Extract<ResolvedStep, { op: 'select' }>, index: number, changes: readonly Change[], landed: readonly (Range | null)[], length: number): SelRange | EditorError {

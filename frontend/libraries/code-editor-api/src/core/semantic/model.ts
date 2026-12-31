@@ -62,8 +62,48 @@ export function endsLine(rest: string, language: Language): boolean {
 
 function isCommentLine(rest: string, language: Language): boolean {
   if (language === 'python') return rest.startsWith('#');
-  const trimmed = rest.trimEnd();
-  return rest.startsWith('//') || (rest.startsWith('/*') && trimmed.endsWith('*/') && trimmed.indexOf('*/') === trimmed.length - 2);
+  const body = rest.trimEnd();
+  return rest.startsWith('//') || (rest.startsWith('/*') && body.endsWith('*/') && body.indexOf('*/') === body.length - 2);
+}
+
+type Refusal = { readonly reason: NotANodeReason; readonly message: string };
+
+/** `range` without the whitespace at its two ends. */
+function trimmed(text: string, range: Range): Range {
+  let { from, to } = range;
+  while (from < to && isSpace(text[from])) from += 1;
+  while (to > from && isSpace(text[to - 1])) to -= 1;
+  return { from, to };
+}
+
+type Siblings = { readonly hit: Hit; readonly index: number; readonly run: readonly SyntaxNode[] };
+
+/** The sibling statements that start and end exactly at the ends of `range`. */
+function siblingsAt(text: string, language: Language, tree: SyntaxNode, range: Range): Siblings | Refusal {
+  const hit = hitAt(language, tree, range.from);
+  if (!hit || !['simple', 'compound', 'comment'].includes(classify(language, hit.node))) return { reason: 'no-statement', message: 'the range does not start at a statement' };
+  if (!['block', 'root'].includes(classify(language, hit.parent))) return { reason: 'not-in-block', message: 'the statement is not in a block: it is a braceless body or an else-if' };
+  const siblings = hit.parent.children ?? [];
+  const index = siblings.indexOf(hit.node);
+  const last = siblings.findIndex((sibling, at) => at >= index && contentEnd(text, sibling) === range.to);
+  if (last < 0) return { reason: 'no-statement', message: 'the range ends inside a statement' };
+  const run = siblings.slice(index, last + 1);
+  const kinds = run.map((node) => classify(language, node));
+  if (kinds.includes('clause') || !kinds.some((one) => one === 'simple' || one === 'compound')) return { reason: 'no-statement', message: 'the range holds no whole statement' };
+  return { hit, index, run };
+}
+
+/** The start of the comment lines right above `firstLine` at the same indent, `firstLine` when there are none. */
+function leadingComments({ text, root, language }: RunInput, firstLine: Pos, indentPrefix: string): Pos {
+  const frozen = frozenLines(text, root, language);
+  let start = firstLine;
+  while (start > 0) {
+    const lineAbove = lineStartOf(text, start - 1);
+    const rest = text.slice(lineAbove, start - 1);
+    if (frozen.has(lineAbove) || !rest.startsWith(indentPrefix) || !isCommentLine(rest.slice(indentPrefix.length), language)) break;
+    start = lineAbove;
+  }
+  return start;
 }
 
 /**
@@ -74,31 +114,20 @@ export function locateRun(input: RunInput, range: Range, options: { readonly car
   const { text, language } = input;
   const tree = outline(language, input.root);
   const refuse = (reason: NotANodeReason, message: string): Located => ({ ok: false, error: { code: 'not-a-node', message, range, reason } });
-  let { from, to } = range;
-  if (options.caret && from === to) {
-    const statement = statementAt({ language, parsedTo: text.length, root: tree }, from);
+  let named = range;
+  if (options.caret && range.from === range.to) {
+    const statement = statementAt({ language, parsedTo: text.length, root: tree }, range.from);
     if (!statement) return refuse('no-statement', 'there is no statement at the caret');
-    ({ from, to } = statement);
+    named = statement;
   }
-  while (from < to && isSpace(text[from])) from += 1;
-  while (to > from && isSpace(text[to - 1])) to -= 1;
-  if (from === to) return refuse('no-statement', 'the range holds no text');
+  named = trimmed(text, named);
+  if (named.from === named.to) return refuse('no-statement', 'the range holds no text');
 
-  const hit = hitAt(language, tree, from);
-  const kind = hit ? classify(language, hit.node) : 'error';
-  if (!hit || (kind !== 'simple' && kind !== 'compound' && kind !== 'comment')) return refuse('no-statement', 'the range does not start at a statement');
-  const parentKind = classify(language, hit.parent);
-  if (parentKind !== 'block' && parentKind !== 'root') return refuse('not-in-block', 'the statement is not in a block: it is a braceless body or an else-if');
-  const siblings = hit.parent.children ?? [];
-  const index = siblings.indexOf(hit.node);
-  const last = siblings.findIndex((sibling, at) => at >= index && contentEnd(text, sibling) === to);
-  if (last < 0) return refuse('no-statement', 'the range ends inside a statement');
-  const run = siblings.slice(index, last + 1);
-  const kinds = run.map((node) => classify(language, node));
-  if (kinds.includes('clause') || !kinds.some((one) => one === 'simple' || one === 'compound')) return refuse('no-statement', 'the range holds no whole statement');
-
+  const found = siblingsAt(text, language, tree, named);
+  if ('reason' in found) return refuse(found.reason, found.message);
+  const { hit, index, run } = found;
   const above = hit.grandparent && ['compound', 'clause'].includes(classify(language, hit.grandparent)) ? hit.grandparent : null;
-  const unclosed = familyOf(language) === 'braces' && parentKind === 'block' && text[hit.parent.to - 1] !== '}';
+  const unclosed = familyOf(language) === 'braces' && classify(language, hit.parent) === 'block' && text[hit.parent.to - 1] !== '}';
   if (unclosed || isDamaged(hit.parent) || (above !== null && isDamaged(above)) || run.some((node) => errorRanges(node).length > 0)) {
     return refuse('damaged', 'the statement or the block around it has a syntax error');
   }
@@ -106,19 +135,10 @@ export function locateRun(input: RunInput, range: Range, options: { readonly car
   const first = run[0] as SyntaxNode;
   const firstLine = lineStartOf(text, first.from);
   const indentPrefix = text.slice(firstLine, first.from);
-  if (indentPrefix.trim() !== '' || !endsLine(text.slice(to, lineEndOf(text, to)), language)) return refuse('shares-line', 'another statement is on the same line');
+  if (indentPrefix.trim() !== '' || !endsLine(text.slice(named.to, lineEndOf(text, named.to)), language)) return refuse('shares-line', 'another statement is on the same line');
 
-  let start = firstLine;
-  if (kinds[0] !== 'comment') {
-    const frozen = frozenLines(text, input.root, language);
-    while (start > 0) {
-      const lineAbove = lineStartOf(text, start - 1);
-      const rest = text.slice(lineAbove, start - 1);
-      if (frozen.has(lineAbove) || !rest.startsWith(indentPrefix) || !isCommentLine(rest.slice(indentPrefix.length), language)) break;
-      start = lineAbove;
-    }
-  }
-  const end = lineEndOf(text, to);
+  const start = classify(language, first) === 'comment' ? firstLine : leadingComments(input, firstLine, indentPrefix);
+  const end = lineEndOf(text, named.to);
   return { ok: true, value: { run, parent: hit.parent, owner: above, index, extent: { from: start, to: end < text.length ? end + 1 : end }, indentPrefix, unterminated: end >= text.length } };
 }
 
@@ -135,9 +155,7 @@ export type LocatedCompound = { readonly ok: true; readonly value: CompoundHit }
 export function locateCompound(input: RunInput, range: Range): LocatedCompound {
   const { text, language } = input;
   const refuse = (reason: NotANodeReason, message: string): LocatedCompound => ({ ok: false, error: { code: 'not-a-node', message, range, reason } });
-  let { from, to } = range;
-  while (from < to && isSpace(text[from])) from += 1;
-  while (to > from && isSpace(text[to - 1])) to -= 1;
+  const { from, to } = trimmed(text, range);
   const hit = from === to ? null : hitAt(language, outline(language, input.root), from);
   if (!hit || classify(language, hit.node) !== 'compound' || contentEnd(text, hit.node) !== to) return refuse('no-statement', 'the range does not name a whole compound statement');
   const blocks = blocksOf(language, hit.node);

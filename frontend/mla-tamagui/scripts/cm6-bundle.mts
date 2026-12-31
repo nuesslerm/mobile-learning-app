@@ -57,6 +57,6 @@ console.log(
   JSON.stringify({ path: OUTPUT, bytes: next.length, fresh, written: !check && !fresh })
 );
 if (check && !fresh) {
-  console.error(`${OUTPUT} is stale: run pnpm --filter mla-tamagui run build:editor-bundle`);
+  console.error(`${OUTPUT} is stale: run wf run mla-tamagui:build:editor-bundle`);
   process.exit(1);
 }

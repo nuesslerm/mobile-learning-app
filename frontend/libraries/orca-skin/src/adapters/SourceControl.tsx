@@ -1,12 +1,16 @@
 import {
+  changedFilesLabel,
   commitAge,
+  commitsLabel,
   fileStatusLetter,
   fileTotals,
   sourceControlHeading,
+  sourceControlLists,
   type SourceControlProps,
   type SourceCommit,
   type SourceFile,
 } from '@lib/skin';
+import type { ReactElement } from 'react';
 import GitBranch from 'lucide-react-native/dist/esm/icons/git-branch.mjs';
 import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down.mjs';
 import GitCommit from 'lucide-react-native/dist/esm/icons/git-commit-horizontal.mjs';
@@ -128,102 +132,149 @@ function FileRow({ file, onPress }: { file: SourceFile; onPress: () => void }) {
   );
 }
 
-export function SourceControl(props: SourceControlProps) {
+type SkinText = { text: { color: string }; muted: { color: string } };
+
+function useSkinText(): SkinText {
   const c = useChatPalette();
-  const { page, selected, detail, comparison } = props;
-  const { title, subtitle, backLabel, branch } = sourceControlHeading(props);
-  const text = { color: c.textPrimary };
-  const muted = { color: c.textSecondary };
-  const notice = props.error ? (
+  return { text: { color: c.textPrimary }, muted: { color: c.textSecondary } };
+}
+
+function Notice(props: SourceControlProps) {
+  const c = useChatPalette();
+  const { text, muted } = useSkinText();
+  if (!props.error) return <ActivityIndicator style={s.notice} color={c.textSecondary} />;
+  return (
     <View style={s.notice}>
       <Text style={muted}>{props.error}</Text>
       <Pressable accessibilityRole="button" onPress={props.onRefresh}>
         <Text style={text}>Retry</Text>
       </Pressable>
     </View>
-  ) : props.loading ? (
-    <ActivityIndicator style={s.notice} color={c.textSecondary} />
-  ) : undefined;
-  const files = page === 'changes' ? comparison?.files : detail?.files;
-  const total = fileTotals(detail?.files);
-  const ahead = comparison?.ahead;
-  const header =
-    page === 'changes' ? (
-      <>
-        <View style={s.branchRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Switch Branch" disabled={props.switchingBranch} onPress={props.openBranches} style={s.branchButton}>
-            <GitBranch size={15} strokeWidth={2.1} color={c.textSecondary} />
-            <Text style={[s.branchLabel, text]} numberOfLines={1}>{branch ?? 'No branch'}</Text>
-            <ChevronDown size={14} strokeWidth={2.2} color={c.textMuted} />
-          </Pressable>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Commits"
-          onPress={props.openHistory}
-          style={[
-            s.summaryRow,
-            { borderBottomWidth: 1, borderColor: c.borderSubtle },
-          ]}
-        >
-          <GitCommit size={16} color={c.textSecondary} />
-          <Text style={[s.flex, text]}>
-            {ahead === undefined
-              ? 'Commits'
-              : ahead + (ahead === 1 ? ' commit' : ' commits')}
-          </Text>
-          <ChevronRightIcon size={16} color={c.textMuted} />
+  );
+}
+
+function BranchHeader(props: SourceControlProps) {
+  const c = useChatPalette();
+  const { text, muted } = useSkinText();
+  const { comparison } = props;
+  const { branch } = sourceControlHeading(props);
+  return (
+    <>
+      <View style={s.branchRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Switch Branch" disabled={props.switchingBranch} onPress={props.openBranches} style={s.branchButton}>
+          <GitBranch size={15} strokeWidth={2.1} color={c.textSecondary} />
+          <Text style={[s.branchLabel, text]} numberOfLines={1}>{branch ?? 'No branch'}</Text>
+          <ChevronDown size={14} strokeWidth={2.2} color={c.textMuted} />
         </Pressable>
-        {comparison && (
-          <View style={s.summaryRow}>
-            <Text style={[s.flex, muted]}>
-              On this branch {comparison.files.length}
-              {comparison.limited ? '+' : ''}
-            </Text>
-            <Text style={muted}>vs {comparison.base}</Text>
-          </View>
-        )}
-      </>
-    ) : (
-      selected && (
-        <>
-          <Text style={[s.subject, text]}>{selected.subject}</Text>
-          {!!detail?.body && (
-            <Text selectable style={[s.body, text]}>
-              {detail.body.trim()}
-            </Text>
-          )}
-          <View style={[s.fact, { borderColor: c.borderSubtle }]}>
-            <Text style={text}>Author</Text>
-            <Text style={muted}>{selected.author}</Text>
-          </View>
-          <View style={s.fact}>
-            <Text style={text}>Date</Text>
-            <Text style={muted}>
-              {new Date(selected.authoredAtMs).toLocaleString(undefined, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
-            </Text>
-          </View>
-          {detail && (
-            <View style={s.summaryRow}>
-              <Text style={[s.flex, muted]}>
-                {detail.initial
-                  ? 'Initial commit'
-                  : detail.files.length +
-                    (detail.limited
-                      ? '+ files'
-                      : detail.files.length === 1
-                        ? ' file'
-                        : ' files')}
-              </Text>
-              <FileStats added={total?.added} removed={total?.removed} />
-            </View>
-          )}
-        </>
-      )
-    );
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Commits"
+        onPress={props.openHistory}
+        style={[
+          s.summaryRow,
+          { borderBottomWidth: 1, borderColor: c.borderSubtle },
+        ]}
+      >
+        <GitCommit size={16} color={c.textSecondary} />
+        <Text style={[s.flex, text]}>
+          {commitsLabel(comparison?.ahead)}
+        </Text>
+        <ChevronRightIcon size={16} color={c.textMuted} />
+      </Pressable>
+      {comparison && (
+        <View style={s.summaryRow}>
+          <Text style={[s.flex, muted]}>
+            On this branch {comparison.files.length}
+            {comparison.limited ? '+' : ''}
+          </Text>
+          <Text style={muted}>vs {comparison.base}</Text>
+        </View>
+      )}
+    </>
+  );
+}
+
+function CommitHeader({ selected, detail }: { selected: SourceCommit; detail: SourceControlProps['detail'] }) {
+  const c = useChatPalette();
+  const { text, muted } = useSkinText();
+  const total = fileTotals(detail?.files);
+  return (
+    <>
+      <Text style={[s.subject, text]}>{selected.subject}</Text>
+      {!!detail?.body && (
+        <Text selectable style={[s.body, text]}>
+          {detail.body.trim()}
+        </Text>
+      )}
+      <View style={[s.fact, { borderColor: c.borderSubtle }]}>
+        <Text style={text}>Author</Text>
+        <Text style={muted}>{selected.author}</Text>
+      </View>
+      <View style={s.fact}>
+        <Text style={text}>Date</Text>
+        <Text style={muted}>
+          {new Date(selected.authoredAtMs).toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })}
+        </Text>
+      </View>
+      {detail && (
+        <View style={s.summaryRow}>
+          <Text style={[s.flex, muted]}>
+            {changedFilesLabel(detail)}
+          </Text>
+          <FileStats added={total?.added} removed={total?.removed} />
+        </View>
+      )}
+    </>
+  );
+}
+
+function CommitList({ notice, ...props }: SourceControlProps & { notice: ReactElement | undefined }) {
+  const c = useChatPalette();
+  const { muted } = useSkinText();
+  const { onEndReached } = sourceControlLists(props);
+  return (
+    <FlatList
+      key="commits"
+      data={props.commits}
+      keyExtractor={(item) => item.sha}
+      renderItem={({ item, index }) => (
+        <CommitRow
+          commit={item}
+          first={index === 0}
+          last={index === props.commits.length - 1 && !props.onLoadMore}
+          onPress={() => props.openCommit(item)}
+        />
+      )}
+      onEndReached={onEndReached}
+      onEndReachedThreshold={0.5}
+      refreshing={props.loading && props.commits.length > 0}
+      onRefresh={props.onRefresh}
+      ListEmptyComponent={
+        notice ?? <Text style={[s.notice, muted]}>No commits.</Text>
+      }
+      ListFooterComponent={
+        props.loadingMore ? (
+          <ActivityIndicator color={c.textSecondary} />
+        ) : props.commits.length && props.error ? (
+          notice
+        ) : undefined
+      }
+    />
+  );
+}
+
+export function SourceControl(props: SourceControlProps) {
+  const c = useChatPalette();
+  const { page, selected, detail } = props;
+  const { title, subtitle, backLabel } = sourceControlHeading(props);
+  const { text, muted } = useSkinText();
+  const { files, showsFiles, showsPullRequest } = sourceControlLists(props);
+  const notice = props.error || props.loading ? <Notice {...props} /> : undefined;
+  const commitHeader = selected ? <CommitHeader selected={selected} detail={detail} /> : undefined;
   return (
     <SafeAreaView
       style={[s.screen, { backgroundColor: c.bgBase }]}
@@ -247,46 +298,13 @@ export function SourceControl(props: SourceControlProps) {
           </View>
         </View>
         {page === 'changes' && <SourceControlTabs selected={props.tab} select={props.selectTab} />}
-        {page === 'changes' && props.tab === 'pr' && <PullRequestPanel panel={props.prPanel} />}
+        {showsPullRequest && <PullRequestPanel panel={props.prPanel} />}
         {page !== 'changes' && (
           <View style={page === 'detail' ? { display: 'none' } : s.flex}>
-            <FlatList
-              key="commits"
-              data={props.commits}
-              keyExtractor={(item) => item.sha}
-              renderItem={({ item, index }) => (
-                <CommitRow
-                  commit={item}
-                  first={index === 0}
-                  last={index === props.commits.length - 1 && !props.onLoadMore}
-                  onPress={() => props.openCommit(item)}
-                />
-              )}
-              onEndReached={
-                page !== 'commits' ||
-                props.error ||
-                props.loading ||
-                props.loadingMore
-                  ? undefined
-                  : props.onLoadMore
-              }
-              onEndReachedThreshold={0.5}
-              refreshing={props.loading && props.commits.length > 0}
-              onRefresh={props.onRefresh}
-              ListEmptyComponent={
-                notice ?? <Text style={[s.notice, muted]}>No commits.</Text>
-              }
-              ListFooterComponent={
-                props.loadingMore ? (
-                  <ActivityIndicator color={c.textSecondary} />
-                ) : props.commits.length && props.error ? (
-                  (notice ?? undefined)
-                ) : undefined
-              }
-            />
+            <CommitList {...props} notice={notice} />
           </View>
         )}
-        {page !== 'commits' && (page !== 'changes' || props.tab === 'changes') && (
+        {showsFiles && (
           <FlatList
             key={page}
             data={files ?? []}
@@ -297,8 +315,8 @@ export function SourceControl(props: SourceControlProps) {
             )}
             refreshing={props.loading && !!files}
             onRefresh={props.onRefresh}
-            ListHeaderComponent={header}
-            ListFooterComponent={notice ?? undefined}
+            ListHeaderComponent={page === 'changes' ? <BranchHeader {...props} /> : commitHeader}
+            ListFooterComponent={notice}
           />
         )}
       </View>

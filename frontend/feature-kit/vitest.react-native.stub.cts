@@ -65,6 +65,7 @@ module.exports = {
     getColorScheme: () => 'light',
     addChangeListener: subscription,
   },
+  useColorScheme: () => 'light',
   AppState: { currentState: 'active', addEventListener: subscription },
   Keyboard: { addListener: subscription, dismiss: noop },
   Linking: { openURL: () => Promise.resolve(), addEventListener: subscription },

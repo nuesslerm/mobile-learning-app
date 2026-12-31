@@ -443,37 +443,47 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     return layers.length === drawn.length && layers.every((layer, at) => rebind(drawn[at], layer));
   }
 
+  function drawIcon(tree: Tree, place: number): CanvasNode {
+    const icon = data.icons[place] ?? '<svg/>';
+    const node = figma.createNodeFromSvg(typeof icon === 'string' ? icon : icon[0]);
+    if (typeof icon !== 'string') bindIcon(node, icon[1]);
+    node.name = tree.n ?? 'icon';
+    return node;
+  }
+
+  function drawText(tree: Tree, characters: string, [size, weight]: NonNullable<Tree['fs']>, variant: string): CanvasNode {
+    const [, , width, height] = tree.b;
+    const lines = tree.ln ?? 1;
+    const text = figma.createText();
+    text.fontName = fonts.get(weight) ?? { family: data.font, style: 'Regular' };
+    text.fontSize = size;
+    text.letterSpacing = { unit: 'PIXELS', value: tracking(data.font, size) };
+    text.characters = characters;
+    text.lineHeight = { unit: 'PIXELS', value: height / lines };
+    text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
+    text.name = tree.n ?? characters;
+    // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
+    text.textAutoResize = tree.bx ? 'NONE' : lines > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
+    if (text.textAutoResize !== 'WIDTH_AND_HEIGHT') text.resize(width, height);
+    // The canvas cannot set figures tabular: such a text is spaced out to the width the page gave it.
+    else if (tree.tn && characters) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (width - text.width) / characters.length };
+    texts.push({ variant, text: characters, web: width, figma: Math.round(text.width * 100) / 100 });
+    return text;
+  }
+
+  function drawBox(tree: Tree, variant: string): CanvasNode {
+    const [x, y] = tree.b;
+    const frame = figma.createFrame();
+    frame.name = tree.n ?? 'box';
+    paintFrame(frame, tree, pens);
+    for (const child of tree.k ?? []) draw(child, frame, x, y, variant);
+    return frame;
+  }
+
   function draw(tree: Tree, parent: Parent, originX: number, originY: number, variant: string): void {
-    const [x, y, width, height] = tree.b;
-    let node: CanvasNode;
-    if (tree.v !== undefined) {
-      const icon = data.icons[tree.v] ?? '<svg/>';
-      node = figma.createNodeFromSvg(typeof icon === 'string' ? icon : icon[0]);
-      if (typeof icon !== 'string') bindIcon(node, icon[1]);
-      node.name = tree.n ?? 'icon';
-    } else if (tree.tx !== undefined && tree.fs) {
-      const text = figma.createText();
-      text.fontName = fonts.get(tree.fs[1]) ?? { family: data.font, style: 'Regular' };
-      text.fontSize = tree.fs[0];
-      text.letterSpacing = { unit: 'PIXELS', value: tracking(data.font, tree.fs[0]) };
-      text.characters = tree.tx;
-      text.lineHeight = { unit: 'PIXELS', value: height / (tree.ln ?? 1) };
-      text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
-      text.name = tree.n ?? tree.tx;
-      // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
-      text.textAutoResize = tree.bx ? 'NONE' : (tree.ln ?? 1) > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
-      if (text.textAutoResize !== 'WIDTH_AND_HEIGHT') text.resize(width, height);
-      // The canvas cannot set figures tabular: such a text is spaced out to the width the page gave it.
-      else if (tree.tn && tree.tx) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (width - text.width) / tree.tx.length };
-      texts.push({ variant, text: tree.tx, web: width, figma: Math.round(text.width * 100) / 100 });
-      node = text;
-    } else {
-      const frame = figma.createFrame();
-      frame.name = tree.n ?? 'box';
-      paintFrame(frame, tree, pens);
-      for (const child of tree.k ?? []) draw(child, frame, x, y, variant);
-      node = frame;
-    }
+    const [x, y, width] = tree.b;
+    const node = tree.v !== undefined ? drawIcon(tree, tree.v)
+      : tree.tx !== undefined && tree.fs ? drawText(tree, tree.tx, tree.fs, variant) : drawBox(tree, variant);
     parent.appendChild(node);
     const spare = tree.tx !== undefined ? width - node.width : 0;
     node.x = x - originX + (tree.a === 'c' ? spare / 2 : tree.a === 'r' ? spare : 0);
@@ -486,34 +496,51 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
   const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
   const built: Built = { page: page.id, sets: [], texts, unbound: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
+  // Brings one variant up to date; undefined where it was only to be changed and could not be.
+  function drawVariant(variant: LibraryData['sets'][number]['variants'][number], kept: Frame | undefined, path: string): Frame | undefined {
+    const run = (root: Frame) => ({ report: built.arranged, root, dpr: data.dpr ?? 1 });
+    if (variant.bind) {
+      if (kept && rebind(kept, variant.tree)) return kept;
+      built.unbound.push(path);
+      return undefined;
+    }
+    if (variant.arrange) {
+      if (kept) arrange(kept, variant.tree, path, run(kept));
+      else built.arranged.unlike.push(path);
+      return kept;
+    }
+    const component = kept ?? figma.createComponent();
+    for (const child of [...component.children]) child.remove();
+    component.name = variant.name;
+    // A variant redrawn in place may be an auto-layout from its last run: its boxes are placed first, as drawn.
+    component.layoutMode = 'NONE';
+    paintFrame(component, variant.tree, pens);
+    for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], path);
+    arrange(component, variant.tree, path, run(component));
+    return component;
+  }
+  function layOut(set: Frame, colour: Ink | null): void {
+    const fill = colour !== null ? paint(dark(colour)) : null;
+    set.fills = fill ? [onSkin ? figma.variables.setBoundVariableForPaint(fill, 'color', onSkin) : fill] : [];
+    set.layoutMode = 'HORIZONTAL';
+    set.layoutWrap = 'WRAP';
+    set.itemSpacing = set.counterAxisSpacing = 24;
+    set.paddingLeft = set.paddingRight = set.paddingTop = set.paddingBottom = 24;
+    set.primaryAxisSizingMode = 'FIXED';
+    set.counterAxisSizingMode = 'AUTO';
+    const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
+    set.resize(Math.min(row, SET_WIDTH), set.height);
+  }
   for (const spec of data.sets) {
     const found = page.children.find((node) => node.type === 'COMPONENT_SET' && node.name === spec.name) as Frame | undefined;
     const fresh: Frame[] = [];
     const report: Built['sets'][number]['variants'] = [];
     for (const variant of spec.variants) {
       const kept = found?.children.find((node) => node.name === variant.name) as Frame | undefined;
-      if (variant.bind) {
-        if (kept && rebind(kept, variant.tree)) report.push({ name: variant.name, id: kept.id, created: false, width: kept.width, height: kept.height });
-        else built.unbound.push(`${spec.name}/${variant.name}`);
-        continue;
-      }
-      if (variant.arrange) {
-        if (kept) {
-          arrange(kept, variant.tree, `${spec.name}/${variant.name}`, { report: built.arranged, root: kept, dpr: data.dpr ?? 1 });
-          report.push({ name: variant.name, id: kept.id, created: false, width: kept.width, height: kept.height });
-        } else built.arranged.unlike.push(`${spec.name}/${variant.name}`);
-        continue;
-      }
-      const component = kept ?? figma.createComponent();
-      for (const child of [...component.children]) child.remove();
-      component.name = variant.name;
-      // A variant redrawn in place may be an auto-layout from its last run: its boxes are placed first, as drawn.
-      component.layoutMode = 'NONE';
-      paintFrame(component, variant.tree, pens);
-      for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], `${spec.name}/${variant.name}`);
-      arrange(component, variant.tree, `${spec.name}/${variant.name}`, { report: built.arranged, root: component, dpr: data.dpr ?? 1 });
-      if (!kept) fresh.push(component);
-      report.push({ name: variant.name, id: component.id, created: !kept, width: component.width, height: component.height });
+      const drawn = drawVariant(variant, kept, `${spec.name}/${variant.name}`);
+      if (!drawn) continue;
+      if (!kept) fresh.push(drawn);
+      report.push({ name: variant.name, id: drawn.id, created: !kept, width: drawn.width, height: drawn.height });
     }
     let set = found;
     if (!set && !fresh.length) continue;
@@ -526,17 +553,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       stack.push(set);
     }
     built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
-    if (spec.variants.every((variant) => variant.arrange)) continue;
-    const fill = spec.backdrop !== null ? paint(dark(spec.backdrop)) : null;
-    set.fills = fill ? [onSkin ? figma.variables.setBoundVariableForPaint(fill, 'color', onSkin) : fill] : [];
-    set.layoutMode = 'HORIZONTAL';
-    set.layoutWrap = 'WRAP';
-    set.itemSpacing = set.counterAxisSpacing = 24;
-    set.paddingLeft = set.paddingRight = set.paddingTop = set.paddingBottom = 24;
-    set.primaryAxisSizingMode = 'FIXED';
-    set.counterAxisSizingMode = 'AUTO';
-    const row = set.children.reduce((sum, node) => sum + node.width + 24, 24);
-    set.resize(Math.min(row, SET_WIDTH), set.height);
+    if (!spec.variants.every((variant) => variant.arrange)) layOut(set, spec.backdrop);
   }
   let top = 0;
   for (const set of stack) {

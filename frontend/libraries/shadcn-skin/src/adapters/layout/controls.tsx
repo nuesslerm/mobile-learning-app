@@ -33,12 +33,19 @@ function useColors() {
   return shadcnPalettes[useShadcnScheme()];
 }
 
-export function Button(props: ButtonProps) {
-  const colors = useColors();
-  const emphasis = props.emphasis ?? CONTROL.defaultEmphasis;
-  const danger = props.tone === 'danger';
-  const look = props.look;
-  const chosen = props.selected === true;
+type Colors = ReturnType<typeof useColors>;
+
+function buttonInk({ look, emphasis = CONTROL.defaultEmphasis, tone }: ButtonProps, colors: Colors) {
+  const danger = tone === 'danger';
+  if (look?.color) return look.color;
+  if (emphasis === 'primary') return danger ? colors.inkOnFill : colors.onAccent;
+  if (emphasis === 'success') return colors.inkOnFill;
+  if (danger) return colors.dangerText;
+  return emphasis === 'plain' ? colors.accentStrong : colors.textPrimary;
+}
+
+function buttonStyle({ look, emphasis = CONTROL.defaultEmphasis, tone, selected, size, shape }: ButtonProps, colors: Colors): ViewStyle {
+  const danger = tone === 'danger';
   const surface = {
     primary: danger ? colors.statusRed : colors.accentBlue,
     secondary: colors.bgRaised,
@@ -46,32 +53,31 @@ export function Button(props: ButtonProps) {
     outline: 'transparent',
     plain: 'transparent',
   }[emphasis];
-  const ink = (() => {
-    if (look?.color) return look.color;
-    if (emphasis === 'primary') return danger ? colors.inkOnFill : colors.onAccent;
-    if (emphasis === 'success') return colors.inkOnFill;
-    if (danger) return colors.dangerText;
-    if (emphasis === 'plain') return colors.accentStrong;
-    return colors.textPrimary;
-  })();
-  const height = look?.height ?? (props.size === 'regular' ? CONTROL.heightRegular : CONTROL.heightCompact);
-  const style: ViewStyle = {
+  const height = look?.height ?? (size === 'regular' ? CONTROL.heightRegular : CONTROL.heightCompact);
+  return {
     minHeight: height,
     minWidth: look?.minWidth,
     paddingHorizontal: look?.paddingHorizontal ?? (emphasis === 'plain' ? 4 : CONTROL.paddingX),
-    borderRadius: look?.radius ?? (props.shape === 'pill' ? shadcnRadii.pill : CONTROL.radius),
+    borderRadius: look?.radius ?? (shape === 'pill' ? shadcnRadii.pill : CONTROL.radius),
     gap: look?.gap ?? 8,
     backgroundColor: surface,
-    borderWidth: emphasis === 'outline' || chosen ? 1 : 0,
-    borderColor: chosen ? colors.accentBlue : danger ? colors.statusRed : colors.borderSubtle,
+    borderWidth: emphasis === 'outline' || selected ? 1 : 0,
+    borderColor: selected ? colors.accentBlue : danger ? colors.statusRed : colors.borderSubtle,
     ...look?.style,
   };
+}
+
+export function Button(props: ButtonProps) {
+  const colors = useColors();
+  const { look } = props;
+  const ink = buttonInk(props, colors);
+  const style = buttonStyle(props, colors);
   return (
     <Pressable
       accessibilityRole={props.selected === undefined ? 'button' : 'radio'}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       aria-checked={props.selected}
-      accessibilityState={props.selected === undefined ? { disabled: !!props.disabled } : { checked: chosen, disabled: !!props.disabled }}
+      accessibilityState={props.selected === undefined ? { disabled: !!props.disabled } : { checked: props.selected, disabled: !!props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
       hitSlop={look?.hitSlop}

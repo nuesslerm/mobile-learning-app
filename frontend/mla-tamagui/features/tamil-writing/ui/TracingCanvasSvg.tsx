@@ -1,49 +1,19 @@
 import { useSkinTheme } from '@lib/skin';
-import { useCallback, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
 
-import type { GlyphContour } from '../domain/glyphGeometry';
-import type { ReferenceStroke } from '../domain/strokeGuide';
 import {
-  appendPoint,
   pointsToPath,
   pointsToSmoothPath,
-  type CanvasSize,
-  type Point,
-  type Stroke,
 } from '../domain/strokes';
 
 import { GuideGlyph } from './GuideGlyph';
-import { traceGuideValue } from './traceGuideValue';
-
-export type TracingCanvasProps = {
-  /** The letter shown faintly underneath, for the finger to follow. */
-  glyph: string;
-  /** Strokes to render. The parent owns them, so it can refuse one. */
-  strokes: readonly Stroke[];
-  pen?: { color: string; width: number };
-  strokePens?: readonly { color: string; width: number }[];
-  /** A finished stroke. The parent decides whether to keep it. */
-  onStroke: (stroke: Stroke) => void;
-  onSizeChange?: (size: CanvasSize) => void;
-  showGuide?: boolean;
-  /** Reference strokes already written, drawn faintly behind the ink. */
-  completedGuides?: readonly ReferenceStroke[];
-  /** The stroke being asked for: drawn as a line with a start dot and an arrow. */
-  activeGuide?: ReferenceStroke;
-  /** The letter's own outline. Filled instead of drawing the glyph as text, so
-   * the printed letter and the stroke guide are the same geometry. */
-  outline?: readonly GlyphContour[];
-  /** Fraction of the pad used by the font template. */
-  templateScale?: number;
-  testID?: string;
-};
+import { arrowPoints, outlinePath } from './tracingPaths';
+import { useTracingPad, type TracingCanvasProps } from './useTracingPad';
 
 const STROKE_WIDTH = 8;
 const GUIDE_WIDTH = 10;
-const ARROW = 11;
 const TEMPLATE_SCALE = 0.82;
 
 /**
@@ -76,58 +46,7 @@ export function TracingCanvasSvg({
   const { colors } = useSkinTheme();
   const inkColor = colors.accentBlue;
   const guideColor = colors.statusGreen;
-  const [size, setSize] = useState<CanvasSize>({
-    width: 0,
-    height: 0,
-  });
-  const [current, setCurrent] = useState<Stroke | null>(null);
-  const drawing = useRef<Stroke | null>(null);
-
-  const handleLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const next = {
-        width: event.nativeEvent.layout.width,
-        height: event.nativeEvent.layout.height,
-      };
-      setSize(next);
-      onSizeChange?.(next);
-    },
-    [onSizeChange]
-  );
-
-  const draw = (stroke: Stroke | null) => {
-    drawing.current = stroke;
-    setCurrent(stroke);
-  };
-  const beginStroke = (point: Point) => draw([point]);
-  const extendStroke = (point: Point) => draw(drawing.current ? appendPoint(drawing.current, point) : [point]);
-  // onEnd and onFinalize both fire for one release: the first hands the stroke to the parent, the second finds none
-  const endStroke = () => {
-    const stroke = drawing.current;
-    if (stroke === null) return;
-    draw(null);
-    if (stroke.length > 0) onStroke(stroke);
-  };
-
-  // runOnJS(true) keeps every callback on the JS thread: the stroke lives in
-  // React state, and a worklet cannot call setState.
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .minDistance(0)
-    .maxPointers(1)
-    .onBegin((event) => beginStroke({ x: event.x, y: event.y }))
-    .onUpdate((event) => extendStroke({ x: event.x, y: event.y }))
-    .onEnd(endStroke)
-    .onFinalize(endStroke);
-
-
-  /** Reference paths are pad fractions; the pad is pixels. */
-  const toPad = (point: Point): Point => ({
-    x: point.x * size.width,
-    y: point.y * size.height,
-  });
-
-  const activePath = activeGuide?.points.map(toPad) ?? [];
+  const { size, onLayout, current, pan, toPad, activePath, surfaceProps } = useTracingPad({ onStroke, onSizeChange, activeGuide, strokes });
   const activeStart = activePath[0];
   const activeEnd = activePath[activePath.length - 1];
   const activePrevious = activePath[activePath.length - 2];
@@ -136,7 +55,7 @@ export function TracingCanvasSvg({
     <View
       testID={testID}
       style={[styles.pad, styles.fill, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
-      onLayout={handleLayout}
+      onLayout={onLayout}
     >
       {showGuide && !outline ? (
         <GuideGlyph
@@ -152,13 +71,7 @@ export function TracingCanvasSvg({
         <View
           style={styles.fill}
           testID={`${testID}Surface`}
-          {...(Platform.OS === 'ios' && process.env.EXPO_PUBLIC_NATIVE_SUITE === '1' ? {
-            accessible: true,
-            accessibilityLabel: 'Tracing surface',
-            accessibilityValue: { text: traceGuideValue(activePath) },
-          } : {})}
-          // react-native-web writes dataSet as data-* attributes, which the browser tests read
-          {...{ dataSet: { 'active-guide': activePath.length > 1 ? pointsToPath(activePath) : '', 'ink-count': strokes.length } }}
+          {...surfaceProps}
         >
           <Svg width="100%" height="100%">
             {showGuide && outline ? (
@@ -244,33 +157,6 @@ export function TracingCanvasSvg({
       </GestureDetector>
     </View>
   );
-}
-
-/** The glyph's rings as one even-odd path, scaled into the pad. */
-function outlinePath(
-  contours: readonly GlyphContour[],
-  size: CanvasSize
-): string {
-  return contours
-    .map((contour) => {
-      const points = contour.map(
-        (point) =>
-          `${(point.x * size.width).toFixed(1)} ${(point.y * size.height).toFixed(1)}`
-      );
-      return points.length > 0 ? `M ${points.join(' L ')} Z` : '';
-    })
-    .filter(Boolean)
-    .join(' ');
-}
-
-/** A triangle at `tip`, pointing the way the stroke was travelling. */
-function arrowPoints(from: Point, tip: Point): string {
-  const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
-  const corner = (offset: number): string => {
-    const a = angle + offset;
-    return `${tip.x - Math.cos(a) * ARROW},${tip.y - Math.sin(a) * ARROW}`;
-  };
-  return `${tip.x},${tip.y} ${corner(0.5)} ${corner(-0.5)}`;
 }
 
 // 9 points is the design system's radius 4.
