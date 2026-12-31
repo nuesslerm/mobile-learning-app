@@ -30,8 +30,8 @@
       <h1>Latency &amp; accuracy</h1>
       <p id="coverage"></p>
       <nav>
-        <a href="#comparison">Compare</a><a href="#traces">Trace latency</a
-        ><a href="#modes">Input comparison</a
+        <a href="#outcomes">Outcomes</a><a href="#comparison">Compare</a
+        ><a href="#traces">Trace latency</a><a href="#modes">Input comparison</a
         ><a href="#revisions">Experiments</a
         ><a href="#answers">Changed answers</a
         ><a href="#results">Run details</a>
@@ -74,6 +74,22 @@
         <button id="reset">Reset</button>
       </div>
       <section id="totals" aria-label="All filtered runs"></section>
+      <section id="outcomes" aria-label="Scored answers">
+        <article>
+          <h2>Accuracy by input</h2>
+          <small id="scoreCount"></small>
+          <div id="inputBars"></div>
+          <small
+            >Each scored press counts once. Use Input comparison for matched
+            cases.</small
+          >
+        </article>
+        <article>
+          <h2>Why answers failed</h2>
+          <small id="failureCount"></small>
+          <div id="reasonBars"></div>
+        </article>
+      </section>
       <section>
         <h2 id="comparison">Compare changes</h2>
         <div class="filters">
@@ -119,13 +135,20 @@
         <div id="changes" class="card"></div>
       </section>
       <section>
-        <h2 id="results">Run details</h2>
-        <label
-          >Filter by task or run ID<input
-            type="search"
-            id="search"
-            placeholder="Oranges, Flight, run-…"
-        /></label>
+        <h2 id="results">Run details <small id="detailCount"></small></h2>
+        <div class="filters">
+          <label
+            >Failure cause<select id="cause">
+              <option value="">All outcomes</option>
+            </select></label
+          >
+          <label
+            >Filter by task or run ID<input
+              type="search"
+              id="search"
+              placeholder="Oranges, Flight, run-…"
+          /></label>
+        </div>
         <div id="details" class="card"></div>
       </section>
     </main>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { match, percentile, metrics, measure, accuracy, sequences } from './distribution.mts';
+import { match, percentile, metrics, measure, accuracy, sequences, outcomeCounts } from './distribution.mts';
 
 const sample = {
   task: 'flight',
@@ -11,6 +11,49 @@ const sample = {
   passed: true,
 };
 const run = { device: 'browser', sample, spans: [] };
+
+test('Given scored and unscored runs, when grouping outcomes, then each failed press has one cause', () => {
+  const rows = [
+    run,
+    { sample: null },
+    { sample: { mode: 'ax', finding: 'unknown' } },
+    {
+      sample: {
+        ...sample,
+        passed: false,
+        finding: 'Reused the initial answer. Code checks failed. wrong output',
+      },
+    },
+    {
+      sample: {
+        ...sample,
+        passed: false,
+        mode: 'hybrid',
+        finding: 'Base generation did not finish in the deadline.',
+      },
+    },
+    {
+      sample: {
+        ...sample,
+        passed: false,
+        mode: 'hybrid',
+        finding: 'RCA reached its 30 s limit before finishing.',
+      },
+    },
+  ];
+  assert.deepEqual(outcomeCounts(rows), {
+    inputs: [
+      { mode: 'ax', count: 2, passed: 1, rate: 50 },
+      { mode: 'screenshot', count: 0, passed: 0, rate: undefined },
+      { mode: 'hybrid', count: 2, passed: 0, rate: 0 },
+    ],
+    reasons: [
+      ['Generation timeout', 2],
+      ['Wrong result or complexity', 1],
+    ],
+  });
+  assert.deepEqual(outcomeCounts([run]).reasons, []);
+});
 
 test('Given sparse timings, when measuring p95, then missing values are excluded and nearest rank is used', () => {
   const values = Array.from({ length: 20 }, (_, i) => 20 - i);

@@ -229,3 +229,72 @@ nav {
 h2 {
   scroll-margin: 12px;
 }
+#outcomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(465px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  scroll-margin: 12px;
+}
+#outcomes h2 {
+  margin: 0 0 4px;
+}
+#inputBars,
+#reasonBars {
+  margin: 14px 0;
+}
+.outcome {
+  display: grid;
+  grid-template-columns: 31% 1fr 54px 60px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  font-size: 14px;
+  color: inherit;
+}
+.outcome strong {
+  font-size: 15px;
+  letter-spacing: normal;
+  margin: 0;
+}
+.outcome strong,
+.quantity {
+  text-align: right;
+}
+.quantity {
+  color: var(--muted);
+}
+.outcome .track {
+  border-radius: 4px;
+  height: 15px;
+  background: #293343;
+}
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mint);
+}
+#reasonBars .outcome {
+  grid-template-columns: 43% 1fr 54px 31px;
+  padding: 6px 0;
+}
+#reasonBars .track span {
+  background: var(--red);
+}
+#reasonBars .outcome:hover,
+#reasonBars .outcome:focus-visible {
+  background: #202a37;
+  text-decoration: none;
+}
+@media (max-width: 550px) {
+  #outcomes .outcome {
+    grid-template-columns: 1fr 52px 56px;
+    gap: 5px;
+  }
+  .outcome .track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 8px;
+  }
+}

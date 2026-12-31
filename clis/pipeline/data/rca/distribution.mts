@@ -40,6 +40,35 @@ export function accuracy(rows) {
     rate: scored.length ? (100 * passed) / scored.length : undefined,
   };
 }
+export function failureCause(sample) {
+  if (sample?.passed !== false) return;
+  const reason = sample.finding ?? '';
+  if (/deadline|reached its .*limit|timed out/i.test(reason)) return 'Generation timeout';
+  if (/TypeScript/i.test(reason)) return 'Missing TypeScript solution';
+  if (/document body missing|AX exposed interface/i.test(reason)) return 'Missing source text';
+  if (/design constraints|module loading|inclusive validity/i.test(reason)) return 'Missed requirements';
+  if (/wrong output|quadratic time/i.test(reason)) return 'Wrong result or complexity';
+  if (/\w+Error:/.test(reason)) return 'Runtime error';
+  if (sample.status === 'failed' || sample.missing?.length) return 'Incomplete answer';
+  if (sample.checks?.total > sample.checks?.passed) return 'Other failed checks';
+  return 'Unclassified';
+}
+
+export function outcomeCounts(rows) {
+  const reasons = new Map();
+  for (const { sample } of rows) {
+    const cause = failureCause(sample);
+    if (cause) reasons.set(cause, (reasons.get(cause) ?? 0) + 1);
+  }
+  return {
+    inputs: modes.map((mode) => ({
+      mode,
+      ...accuracy(rows.filter((r) => r.sample?.mode === mode)),
+    })),
+    reasons: [...reasons].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)),
+  };
+}
+
 export function metrics(r) {
   const values = new Map();
   const first = (name, value) => {
