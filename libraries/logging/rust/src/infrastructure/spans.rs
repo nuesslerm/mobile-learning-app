@@ -1,5 +1,8 @@
 //! Span names and attribute keys of `libraries/logging/spans.json`, the contract shared with the TypeScript tracing library.
 
+pub const LLM_CHAT: &str = "llm.chat";
+pub const ATTR_INFERENCE_KIND: &str = "openinference.span.kind";
+pub const ATTR_MODEL: &str = "llm.model_name";
 pub const UI_FCP: &str = "ui.fcp";
 pub const UI_LCP: &str = "ui.lcp";
 

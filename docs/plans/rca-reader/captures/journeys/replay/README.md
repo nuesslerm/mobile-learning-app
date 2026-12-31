@@ -24,6 +24,41 @@ For a controlled local debug run on Unix, set `RCA_PRIVATE_REPLAY_DIR` to an abs
 
 The updated browser check took 6.0 s at 1464 × 964 and verified the wait and L3 marker in addition to scrubbing and playback (`run-35a08519f85c4509`). A local-only browser check opened a newly recorded Flight request and found the actual tutor instructions and task context in 1.7 s (`run-256b1e235be7f0cd`).
 
+## Compare two-press runs
+
+Choose the experiment, expand the matched count and select a press from the task table. Give scored runs an explicit `sample` in `rca.json`. Use a separate experiment for every tested build, corpus, language and control group. The harness revision can differ from the service revision. Specify the service revision explicitly. If it is unavailable, the dashboard separates recordings by harness revision. A run with neither revision stays outside matched counts.
+
+```json
+{
+  "sample": {
+    "experiment": "Python · verification",
+    "revision": "fe6249650",
+    "task": "flight",
+    "browser": "chrome",
+    "target": "hosted",
+    "mode": "hybrid",
+    "step": 1,
+    "passed": false
+  }
+}
+```
+
+Record the verdict on the answer available after that press. A repeated answer retains its score. Use `ax`, `screenshot` and `hybrid` as modes and 1 or 2 as steps. Missing or duplicate entries exclude that case from the matched comparison. Keep them in the task list for diagnosis. Model work adds call durations, including hedges. Overlapping calls make that sum larger than wall time. Timings use only the first press and show how many observations were available.
+
+The [verification matrix](../../quality/matrix.md) has 12 complete groups and eight partial groups across deployments. All three inputs passed ten first presses in the matched set. AX passed 11 latest answers, screenshot 12 and hybrid ten. `run-a9a6a855bf3bf9cd` exercised the summary and opened one press in 9.3 s. This sample alone cannot justify a default.
+
+## Investigate a harness report
+
+Open **Harness report** and expand an event in chronological order. Each model row loads its request on demand on the local machine. The media fragment starts at submission and ends one second after the last result observation when both ends are known. The original video stays available. A capture driver must write screenshots inside the harness output folder so every link travels with its report. Never resolve arbitrary outside paths while publishing.
+
+On December 31 a private replay rebuild copied 830 images onto hard links to themselves. All 830 were restored from independent harness bundles. Another 226 references pointed to sibling folders. Those originals were repackaged with relative links. Fetching and decoding all 1,132 PNGs from 472 local reports took 64 seconds. The publisher now stages each copy before replacing the output. The regression test also edits the published copy to verify independence. Local run `run-be27ae5598be77e8` expanded a model row in the Oranges report and checked both instructions and context in 3.2 s.
+
+## Correlate with OpenTelemetry
+
+Each `reader.generate` span owns one `llm.chat` client span per attempted model. The [OpenInference LLM convention](https://openinf.dev/spec/spans/llm.html) supplies the span kind and model name. Usage uses the numeric fields `reader.usage.input` and `reader.usage.output` because shared logging redacts keys containing “token”. No collector-specific SDK is required. Join the `reader.model_attempt` log to the span by trace and span IDs, then use its opaque request ID in the private viewer.
+
+The local OTLP sink received 26 matching logs and spans under 17 generation parents. Seven had first text and five had usage. Timed-out and cancelled calls can have neither. First text measures the first nonempty text chunk of that attempt. The recorded Reader observations come from sampling and can lag actual video frames. Do not infer frame timestamps from a sampled label.
+
 ## Reproduce the site
 
 From the repository root, set OUT to an empty directory and run the following.
@@ -35,3 +70,25 @@ done
 ```
 
 The original headless harness run took 4.8 s at 1464 × 964. Its published ID is `run-bedc71ee4f2ea19d`. The first test incorrectly assumed that a swipe to the left produced a negative wheel event. The desktop device scrolls forward in that case. The test now checks the amount moved and the exact positions of the two event jumps. The iOS simulator stores a portrait video of the landscape window. Both the filmstrip and the player use the screen dimensions to rotate it.
+
+## Playback checks
+
+Run [the desktop test](dashboard.lua) on the desktop screen preset and [the phone test](narrow.lua) on the portrait phone preset. Pass the same published page as `url` and the test recording directory as `out`. Both check the initial submission clock and the full recording link. The narrow test scrolls down across the video to a wait condition and back up across the chart after selecting a model. Vertical scrolling must preserve the selected 24.346 s event. A horizontal drag scrubs the timeline. On wider screens a vertical wheel over the video still scrubs.
+
+The first phone run could not reach row five below the fold. Allowing vertical scrolling fixed this but initially changed the selected event when the swipe started. The corrected interaction chooses a row on a tap and only scrubs during a horizontal drag. The phone check took 7.6 s (`run-5795c64886d05239`). All video shown inside this example comes from the two public, masked recordings above.
+
+Local review recordings were retired on December 31 at the owner’s request. The observations and run IDs remain for comparison.
+
+## Latency and accuracy across runs
+
+Open `trends.html` in the same output directory as `rca.html`. Use a separate output directory for each visibility boundary. The publisher keeps `metrics-only.json` there across runs, even as the replay index rolls over. It stores timing, score, run identity and display labels. Use only public labels in a public directory. Never copy a private directory into a Pages build.
+
+- Filters apply across experiments. The overview includes incomplete responses and excludes missing observations from each percentile. Accuracy counts only explicit boolean answer scores. The recording verdict says whether the harness worked.
+- Select a baseline and candidate. Comparisons match one unique submission on each side per task, source browser, input mode, press, service target and Reader device. A trace needs a measurement on both sides. A score needs two evaluations. The denominator can differ between rows. Check the underlying evaluation method before attributing a change to the backend.
+- Trace times start at submission. The first model text is the earliest nonempty text event. Model and harness durations give one observation per run, the longest call of that kind. The nearest-rank p95 is the slowest sample when there are fewer than 20. Simultaneous calls can overlap.
+- The input comparison uses only candidate groups with all six unique scores. Leave all inputs and both presses selected. Call time sums recorded durations including overlapping attempts. It measures work and can exceed elapsed time.
+- Run details link to available replays. Follow-ups are labelled separately. Times use Europe/Berlin, including daylight saving time. Browser Back and Forward restore changes of selection and filter.
+
+The December 31 local reset kept 478 historical measurements with 446 scores. In the 84 matched Python submissions the baseline passed 68 and the candidate passed 71. Twelve recovered and nine regressed. Completion p95 rose from 30.191 s to 30.844 s. Code appeared sooner at p95 in the 38 pairs with both observations, from 24.86 s to 23.71 s. Only 12 of 20 candidate groups matched across all six scores. These exploratory results do not settle the default.
+
+The desktop browser check `run-bad89054dc9394bf` verified the totals, matching, first trace label and p95, candidate input counts and AX follow-up filter. Reproduce the distribution checks with `node --test clis/pipeline/data/rca/distribution.test.mts`.

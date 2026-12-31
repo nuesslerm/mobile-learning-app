@@ -1,0 +1,111 @@
+const modes = ['ax', 'screenshot', 'hybrid'];
+export const labels = ['AX', 'Screenshot', 'Hybrid'];
+const keyOf = (r) => {
+  const s = r.sample;
+  if (!r.device || !s?.task || !s.target || !s.browser || !modes.includes(s.mode) || ![1, 2].includes(s.step))
+    return;
+  return JSON.stringify([s.task, s.browser, s.target, r.device, s.mode, s.step]);
+};
+export const groupName = (r) =>
+  [
+    r.sample?.experiment || 'Reader journeys',
+    r.sample?.revision
+      ? 'RCA ' + r.sample.revision.slice(0, 9)
+      : r.sha
+        ? 'Harness ' + r.sha.slice(0, 9)
+        : 'Unknown revision',
+  ].join(' · ');
+function unique(items) {
+  const map = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (key) map.set(key, map.has(key) ? null : item);
+  }
+  return map;
+}
+export function match(a, b) {
+  const ref = unique(a);
+  return [...unique(b)].flatMap(([key, run]) => (run && ref.get(key) ? [[ref.get(key), run]] : []));
+}
+export function percentile(values, p = 0.95) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  return sorted[Math.ceil(sorted.length * p) - 1];
+}
+export function accuracy(rows) {
+  const scored = rows.filter((r) => typeof r.sample?.passed === 'boolean');
+  const passed = scored.filter((r) => r.sample.passed).length;
+  return {
+    passed,
+    count: scored.length,
+    rate: scored.length ? (100 * passed) / scored.length : undefined,
+  };
+}
+export function metrics(r) {
+  const values = new Map();
+  const first = (name, value) => {
+    if (Number.isFinite(value) && value >= 0) values.set(name, Math.min(value, values.get(name) ?? Infinity));
+  };
+  const last = (name, value) => {
+    if (Number.isFinite(value) && value >= 0) values.set(name, Math.max(value, values.get(name) ?? 0));
+  };
+  for (const s of r.spans) {
+    const duration = s.endMs - s.startMs;
+    if (s.kind === 'model') {
+      const role = s.route || s.detail?.includes(' · route · ') ? 'Routing' : 'Generation';
+      last(role + ' · longest call', duration);
+      last(role + ' · ' + s.name, duration);
+    }
+    if (s.kind === 'device') last('Harness · ' + s.name, duration);
+    if (!Number.isFinite(r.origin)) continue;
+    const t = s.startMs - r.origin;
+    if (s.kind === 'capture' && s.name === 'RCA receipt') first('RCA receipt', s.endMs - r.origin);
+    if (s.kind === 'token') first('First model text', t);
+    if (s.kind === 'delta') first('First RCA delta', t);
+    if (s.kind === 'stream') first('Stream · ' + s.name, t);
+    if (s.kind === 'paint') first('Reader observed', t);
+    if (s.kind === 'reader') first(s.name, t);
+    if (s.kind === 'settle') last('RCA settled', s.endMs - r.origin);
+  }
+  return values;
+}
+export function measure(pairs, name) {
+  const valid = pairs.filter(([a, b]) => a.metrics.has(name) && b.metrics.has(name));
+  return [0, 1].map((i) => {
+    const xs = valid.map((pair) => pair[i].metrics.get(name));
+    return { n: xs.length, p50: percentile(xs, 0.5), p95: percentile(xs) };
+  });
+}
+
+// An input comparison needs both submissions for all three modes on the same deployment.
+export function sequences(items) {
+  const cases = new Map();
+  for (const r of items) {
+    if (!keyOf(r)) continue;
+    const s = r.sample;
+    const key = JSON.stringify([s.task, s.browser, s.target, r.device]);
+    if (!cases.has(key)) cases.set(key, new Map());
+    const group = cases.get(key);
+    const slot = s.mode + s.step;
+    group.set(slot, group.has(slot) || typeof s.passed !== 'boolean' ? null : r);
+  }
+  const complete = [...cases.values()].filter((g) => g.size === 6 && [...g.values()].every(Boolean));
+  return {
+    total: cases.size,
+    complete: complete.length,
+    rows: modes.map((mode) => {
+      const first = complete.map((g) => g.get(mode + 1));
+      const last = complete.map((g) => g.get(mode + 2));
+      const passed = (r) => r.sample.passed;
+      const calls = [...first, ...last].flatMap((r) => r.spans.filter((s) => s.kind === 'model'));
+      return {
+        first: accuracy(first),
+        last: accuracy(last),
+        recovered: last.filter((r, i) => passed(r) && !passed(first[i])).length,
+        lost: last.filter((r, i) => !passed(r) && passed(first[i])).length,
+        unsolved: last.filter((r, i) => !passed(r) && !passed(first[i])).length,
+        calls: calls.length,
+        duration: calls.reduce((sum, c) => sum + c.endMs - c.startMs, 0),
+      };
+    }),
+  };
+}

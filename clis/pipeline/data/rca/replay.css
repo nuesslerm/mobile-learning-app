@@ -120,11 +120,26 @@ button:disabled {
   font: 12px var(--mono);
   flex-wrap: wrap;
 }
+#verdict,
 #status {
-  background: #15352e;
-  color: var(--accent);
+  background: var(--panel);
+  color: var(--muted);
   border-radius: 5px;
   padding: 4px 8px;
+}
+#verdict.miss,
+#recentRuns .miss {
+  color: #ff99a7;
+}
+#verdict.pass,
+#recentRuns .pass {
+  color: var(--accent);
+}
+#reason {
+  margin: -5px 0 16px;
+  line-height: 1.5;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 #status.bad {
   background: #431f28;
@@ -386,6 +401,9 @@ article p {
   border-top: 8px solid var(--marker);
 }
 @media (max-width: 850px) {
+  .scrub {
+    touch-action: pan-y pinch-zoom;
+  }
   .grid {
     grid-template-columns: 1fr;
   }
@@ -475,4 +493,117 @@ article p {
 }
 #source {
   color: var(--accent);
+}
+
+#groups {
+  margin-top: 12px;
+}
+#recent {
+  margin-bottom: 12px;
+}
+#recentRuns {
+  max-height: 250px;
+  overflow: auto;
+}
+#recentRuns a {
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  display: grid;
+  grid-template-columns: 220px 1fr auto;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 6px 12px;
+  padding: 9px 12px;
+  margin: 3px 0;
+  height: auto;
+  white-space: normal;
+}
+#recentRuns time,
+#recentRuns small {
+  color: #a7b5ca;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  #recentRuns a {
+    grid-template-columns: 1fr;
+  }
+}
+#experiment {
+  margin-left: 8px;
+  max-width: 70%;
+}
+#summary {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.scroll {
+  max-height: 260px;
+  overflow: auto;
+  margin: 10px 0;
+}
+#groups table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+}
+#groups th,
+#groups td {
+  padding: 7px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#groups th {
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+}
+#cases td a,
+#cases td span {
+  display: block;
+  padding: 5px;
+  font-size: 13px;
+}
+#cases td a:hover,
+#recentRuns a:hover {
+  background: #243248;
+}
+#groups p,
+#events p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pass {
+  color: var(--accent);
+}
+.miss {
+  color: #ff889b;
+}
+#events {
+  padding: 12px;
+}
+#events details {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+#events summary {
+  font: 13px var(--mono);
+}
+#events pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#events img {
+  max-width: 100%;
 }

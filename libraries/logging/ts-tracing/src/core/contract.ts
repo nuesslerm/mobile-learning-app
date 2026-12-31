@@ -1,7 +1,10 @@
+export const LLM_CHAT = 'llm.chat';
 export const UI_FCP = 'ui.fcp';
 export const UI_LCP = 'ui.lcp';
 
 export const ATTR = {
+  inferenceKind: 'openinference.span.kind',
+  model: 'llm.model_name',
   useCase: 'app.use_case',
   outcome: 'app.outcome',
   dbStore: 'db.store',

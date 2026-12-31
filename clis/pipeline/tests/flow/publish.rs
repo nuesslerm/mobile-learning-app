@@ -84,12 +84,21 @@ fn a_run_is_published_as_a_local_bundle_and_a_metrics_row() {
     assert!(row["run_id"] == run_id.as_str() && row["note"].as_str().unwrap().starts_with(&format!("bundle {run_id}/bundle.json")), "{row}");
     assert!(posted[0].auth.as_deref().is_some_and(|a| a.starts_with("Basic ")));
 
+    // Given a space-saving mirror with a hard link to an original screenshot
+    let original = dir.join("out/step.png");
+    let copy = folder.join("out/step.png");
+    std::fs::remove_file(&copy).unwrap();
+    std::fs::hard_link(&original, &copy).unwrap();
     // When the same run is published again and the table already holds its run_id
     ords.clear();
     ords.queue(vec![MockReply::text(400, "ORA-00001: unique constraint (HEALTH_RPT.TEST_RUNS_RUN_ID) violated RUN_ID"), MockReply::json(200, json!({ "items": [{ "id": 41 }] })), MockReply::json(200, json!({})), MockReply::json(201, json!({}))], false);
     let again = s.run(&["test", "publish", &path, "--ran-on", "sandbox", "--out", &out_arg], &env);
     // Then the run is listed once and first, and its row is replaced: looked up by run_id, deleted by id, inserted again
     assert_eq!(again.exit_code, 0, "{}{}", again.stdout, again.stderr);
+    // Then the screenshot survives and the new bundle can be edited independently.
+    assert_eq!(std::fs::read(&copy).unwrap(), b"png");
+    std::fs::write(&copy, b"edited").unwrap();
+    assert_eq!(std::fs::read(&original).unwrap(), b"png");
     let index = read_json(&out_dir.join("index.json"));
     assert_eq!(index["runs"].as_array().unwrap().iter().map(|r| r["runId"].as_str().unwrap()).collect::<Vec<_>>(), [run_id.as_str(), "run-older"]);
     let calls: Vec<String> = ords.requests().iter().map(|q| format!("{} {}", q.method, q.url.split('?').next().unwrap())).collect();
@@ -232,16 +241,22 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         let mut report = run_report(&dir);
         report["script"] = json!(script);
         report["timing"]["timeline"] = json!([{"kind":"call","name":"tap_on","t0":105,"ms":42,"outcome":"ok"},
-            {"kind":"call","name":"extended_wait_until:condition","t0":148,"ms":1200,"outcome":"ok"}]);
+            {"kind":"call","name":"extended_wait_until:condition","t0":148,"ms":1200,"outcome":"ok"},
+            {"kind":"call","name":"take_screenshot","t0":2400,"ms":200,"outcome":"ok"},
+            {"kind":"call","name":"take_screenshot","t0":5200,"ms":200,"outcome":"ok"}]);
+        report["screenshots"] = json!([{"href":"review-1-explanation-1.png"},{"href":"sources.png"}]);
         s.file(&format!("{name}/report.json"), report.to_string());
-        s.file(&format!("{name}/report.html"), "original");
+        s.file(&format!("{name}/report.html"), r#"<main><video src="run.mp4"></video></main>"#);
         s.file(&format!("{name}/run.mp4"), "clip");
         if trace {
             s.file(&format!("{name}/rca.json"), json!({
                 "title":"Flight </script><script>unexpected()",
+                "originMs":300, "videoStartMs":100,
+                "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":1,"passed":false,"status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
                 "waits":[{"name":"Wait for all approaches","detail":"Press 1 settled"}],
                 "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555,"requestId":"../UNUSED_SECRET"},
-                         {"name":"M3","kind":"model","startMs":303,"endMs":601,"requestId":"1ad87397-7c19-48ff-acdd-dd1e82be5748","prompt":"UNUSED_SECRET"}],
+                         {"name":"M3","kind":"model","startMs":303,"endMs":601,"requestId":"1ad87397-7c19-48ff-acdd-dd1e82be5748","prompt":"UNUSED_SECRET"},
+                         {"name":"Finished","kind":"settle","startMs":720,"endMs":720}],
                 "private":"UNUSED_SECRET"
             }).to_string());
         }
@@ -249,6 +264,7 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         assert_eq!(r.exit_code, 0, "{}", r.stderr);
         last_json(&r)
     };
+    s.file("out/metrics-only.json", json!([{"id":"run-archived","spans":[]}]).to_string());
     // When both are published, including the first again.
     let first = publish("first", "capture.lua", true);
     let next = publish("second", "e2e/reader.lua", false);
@@ -257,13 +273,21 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     assert_eq!(first["replay"], "rca.html");
     assert_eq!(next["replay"], "rca.html");
     let dir = out.join(first["runId"].as_str().unwrap());
-    assert_eq!(std::fs::read_to_string(dir.join("report.html")).unwrap(), "original");
+    let report = std::fs::read_to_string(dir.join("report.html")).unwrap();
+    assert!(report.contains("rca.html?trace=1"));
+    // Then playback includes the scrolled explanation, without extending into Sources.
+    assert!(report.contains("run.mp4#t=0.200,3.500"));
+    assert!(!report.contains("UNUSED_SECRET"));
     let replay = std::fs::read_to_string(dir.join("rca.html")).unwrap();
     for token in ["First delta", "tap_on", "run.mp4", "report.html"] { assert!(replay.contains(token)); }
     assert!(!replay.contains("UNUSED_SECRET") && !replay.contains("<script>unexpected()"));
     let trace = read_json(&dir.join("replay.json"));
-    assert_eq!(trace["spans"][3]["name"], "Wait for all approaches");
-    assert_eq!(trace["spans"][3]["detail"], "Press 1 settled");
+    assert_eq!(trace["sample"]["passed"], false);
+    assert_eq!(trace["sample"]["revision"], "fe6249650");
+    assert_eq!(trace["spans"][4]["name"], "Wait for all approaches");
+    assert_eq!(trace["spans"][4]["detail"], "Press 1 settled");
+    assert_eq!(trace["spans"][5]["kind"], "review");
+    assert_eq!(trace["spans"][6]["kind"], "device");
     assert_eq!(trace["spans"][1]["requestId"], "1ad87397-7c19-48ff-acdd-dd1e82be5748");
     assert!(trace["spans"][0]["requestId"].is_null());
     let bundle = read_json(&dir.join("bundle.json"));
@@ -273,7 +297,20 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     assert_eq!(index["runs"].as_array().unwrap().len(), 2);
     assert_eq!(index["runs"][0]["replay"], "rca.html");
     let catalog = std::fs::read_to_string(out.join("rca.html")).unwrap();
+    let trends = std::fs::read_to_string(out.join("trends.html")).unwrap();
+    let metrics = read_json(&out.join("metrics-only.json"));
+    assert_eq!(metrics.as_array().unwrap().len(), 3);
+    assert_eq!(metrics[0]["id"], "run-archived");
+    assert!(!catalog.contains("run-archived"));
+    assert!(trends.contains("run-archived"));
+    assert_eq!(metrics[1]["sample"]["finding"], "RCA timed out before finishing the answer.");
+    assert_eq!(metrics[1]["sample"]["missing"], json!(["Cost"]));
+    assert_eq!(metrics[1]["sample"]["checks"], json!({"passed":2,"total":3}));
+    assert!(catalog.contains("trends.html"));
+    assert!(!trends.contains("UNUSED_SECRET") && !trends.contains("<script>unexpected()"));
+    assert!(!trends.contains("1ad87397-7c19-48ff-acdd-dd1e82be5748"));
     for item in [first, next] {
+        assert!(trends.contains(item["runId"].as_str().unwrap()));
         assert!(catalog.contains(&format!("{}/run.mp4", item["runId"].as_str().unwrap())));
     }
 }

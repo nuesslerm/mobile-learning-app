@@ -21,6 +21,7 @@ fn builds_every_example_name_of_the_contract() {
             "db" => spans::db(text(with, "store"), text(with, "op")),
             "http.client" => spans::http_client(text(with, "method"), text(with, "route")),
             "http.server" => spans::http_server(text(with, "method"), text(with, "route")),
+            "llm" => spans::LLM_CHAT.to_string(),
             "ui.fcp" => spans::UI_FCP.to_string(),
             "ui.lcp" => spans::UI_LCP.to_string(),
             other => panic!("the contract has a span Rust does not build: {other}"),
@@ -39,6 +40,8 @@ fn names_exactly_the_attribute_keys_of_the_contract() {
         .flat_map(|s| s["attributes"].as_array().expect("attributes").iter().map(|a| a.as_str().expect("key")))
         .collect();
     let rust: BTreeSet<&str> = [
+        spans::ATTR_INFERENCE_KIND,
+        spans::ATTR_MODEL,
         spans::ATTR_USE_CASE,
         spans::ATTR_OUTCOME,
         spans::ATTR_DB_STORE,

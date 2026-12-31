@@ -39,6 +39,26 @@ impl Attempt {
             .as_millis() as u64
     }
 
+    pub fn span(&self, model: &str, index: usize) -> tracing::Span {
+        tracing::info_span!(
+            "llm.chat",
+            otel.kind = "client",
+            openinference.span.kind = "LLM",
+            llm.model_name = model,
+            reader.answer = %self.answer,
+            reader.generation = self.generation,
+            reader.level = self.level,
+            reader.role = self.role,
+            reader.repair = self.repair,
+            reader.attempt = index,
+            reader.request_id = tracing::field::Empty,
+            reader.provider_finished = tracing::field::Empty,
+            reader.first_text_ms = tracing::field::Empty,
+            reader.usage.input = tracing::field::Empty,
+            reader.usage.output = tracing::field::Empty,
+        )
+    }
+
     pub fn begin(&self, model: &str) -> Measurement<'_> {
         Measurement {
             attempt: self,
@@ -165,6 +185,12 @@ impl Drop for Measurement<'_> {
     fn drop(&mut self) {
         let a = self.attempt;
         let parts = serde_json::json!(&self.parts.times);
+        tracing::Span::current()
+            .record("reader.request_id", self.request_id.as_deref())
+            .record("reader.provider_finished", self.finished)
+            .record("reader.first_text_ms", self.first.map(|t| t.saturating_sub(self.started)))
+            .record("reader.usage.input", self.usage.input)
+            .record("reader.usage.output", self.usage.output);
         tracing::info!(
             event = "reader.model_attempt",
             request_id = self.request_id.as_deref(),

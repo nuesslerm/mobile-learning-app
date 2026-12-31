@@ -25,8 +25,39 @@
             <path d="M3 5h9M7 11h11M13 17h10M14 23h3" /></svg
           >RCA <span>/</span> Reader replay
         </div>
+        <button id="latest">Latest runs</button>
+        <!-- performance -->
+        <a id="original" target="_blank" rel="noopener">Full video ↗</a>
         <a id="report">Harness report ↗</a>
       </header>
+      <section id="groups">
+        <details id="recent">
+          <summary id="recentCount"></summary>
+          <div id="recentRuns"></div>
+        </details>
+        <label
+          >Experiment
+          <select id="experiment"></select
+        ></label>
+        <details id="summary">
+          <summary id="cohort"></summary>
+          <div class="scroll"><table id="comparison"></table></div>
+          <p>
+            Recovered counts cases needing a second press to get a correct
+            answer. Lost counts regressions on that press. Times show median /
+            p95 and sample count for the first press. Model work sums recorded
+            calls across both presses, including overlapping attempts. Matching
+            requires the same task, source browser, RCA deployment and Reader
+            device.
+          </p>
+          <p>
+            Each input shows the initial capture first, then its follow-up.
+            Results score the answer. Incomplete means RCA stopped before
+            finishing. Select a result for details.
+          </p>
+          <div class="scroll"><table id="cases"></table></div>
+        </details>
+      </section>
       <section class="choose">
         <button id="prev" title="Previous run" aria-label="Previous run">
           ‹
@@ -36,9 +67,10 @@
         <span id="count"></span>
       </section>
       <div class="meta">
-        <span id="status"></span><span id="revision"></span
-        ><span id="date"></span><span id="id"></span>
+        <strong id="verdict"></strong><span id="status"></span
+        ><span id="revision"></span><span id="date"></span><span id="id"></span>
       </div>
+      <div id="reason" role="status" hidden></div>
       <section id="metrics" aria-label="Time from first submission"></section>
       <section class="toolbar">
         <button id="play">▶ Play</button>
@@ -111,6 +143,11 @@
         </section>
       </div>
     </main>
+    <section id="events" hidden>
+      <h2>Events and model requests</h2>
+      <p>Times relative to submission. Expand a row for details.</p>
+      <div id="entries"></div>
+    </section>
     <dialog id="context" aria-labelledby="contextTitle">
       <div class="top">
         <h2 id="contextTitle">Prompt &amp; context</h2>

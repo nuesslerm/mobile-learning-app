@@ -6737,6 +6737,16 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Measured on the Mac: 808 captures (101 states, 4 skins, 2 appearances) take 6 min 37 s. All 808 pass at 0.2% or under; the worst is 0.15% (`segmented-control.compact`, App skin). The 80 states recorded before kept their fingerprints. `wf design coverage` counts 33 of 116 members drawn, up from 27.
 - Decision: keep all three. Assumed for now: a shadow under a box with no fill, or on an icon, stays named in `skipped`, since no state has one yet.
 
+### 2026-12-31 — Reader replay and landscape device (#143, D2 and E1b)
+
+- A private report rebuild recovered 830 original screenshots and repackaged 226 sibling links. All 1,132 PNGs across 472 reports decoded over loopback HTTP in 64 s. Keep the staged file replacement so a hard-linked output cannot truncate its input. Four publisher flow tests passed in 4.12 s including independent modification after republishing.
+- The matched comparison opened one recording from 96 Python submissions in 4.2 s (`run-6b6ccd354cd39aec`). The phone trace inspector fetched the actual model instructions and task context in 3.2 s (`run-be27ae5598be77e8`). The OTLP sink linked 26 model logs and spans to 17 parents. Keep bodies outside shared telemetry.
+- The desktop playback check took 7.4 s (`run-d4cae909f1041edd`). On a narrow viewport two earlier checks exposed a trapped vertical swipe and a changed selection. The final phone run took 7.6 s (`run-5795c64886d05239`) and retained the L3 timestamp at 24.346 s. Keep horizontal drag for seeking and vertical touch for navigation.
+- Building the device frame took 815 ms. Four headless 14 Pro landscape runs took 8.9, 8.7, 7.4 and 7.8 s. The first inset check caught the action rail colliding with the island. Keep the cutout and safe areas in recordings. See the [full-frame judgments](../plans/rca-reader/captures/journeys/review/README.md).
+- For a 4.6 MB journal, replaying all 15 Oranges deltas produced identical projected state. Median rebuild time changed from 33.43 to 0.17 ms. Use incremental projection on a single in-flight root and full reconciliation on branches, revisions and settlement.
+- On 478 measurements the desktop dashboard checked the trace labels, p95, 84 paired submissions, 12 complete input groups and AX follow-ups in 6.6 s (`run-bad89054dc9394bf`). Rechecking on 481 after three new replays took 3.4 s (`run-0101635617d7013d`). A separate 3.2 s history check (`run-acea2bc53b343af7`) restored the correct video with Back twice and Forward. Retain the measurements independently of media.
+- The full-screen Oranges browser review took 27.2 s including navigation and the symbol key (`run-8dbb2e04e9a89c16`). Use the two-column explanation with steps under the diagram to recover vertical space. The initial browser swipe was trapped inside the formula. Returning through the example fixed it.
+
 ### 2026-12-31 — CMLA window capture under the recorder (#143, C2)
 
 - A paired Chrome hybrid press with Accessibility denied overlapped the reads by 1.05 ms. The image was ready at 190 ms, with a receipt at 207 ms and one 632,738-byte PNG. AX-only dropped in 24 ms without initiating image capture.

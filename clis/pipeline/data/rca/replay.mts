@@ -1,12 +1,276 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const runs = JSON.parse($('data').textContent);
+const archive = JSON.parse($('data').textContent);
+const berlin = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Berlin',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+const startedAt = (item) => Date.parse(item.started) || 0;
+const berlinTime = (item) =>
+  startedAt(item) ? berlin.format(startedAt(item)) + ' Berlin' : 'Time unavailable';
+archive.sort((a, b) => startedAt(b) - startedAt(a));
+let runs;
+const experiments = new Map();
+for (const item of archive) {
+  const rev = item.sample?.revision || item.sha;
+  const name = item.sample
+    ? item.sample.experiment + ' · ' + (rev ? rev.slice(0, 12) : 'unknown revision')
+    : 'Reader journeys';
+  if (!experiments.has(name)) experiments.set(name, []);
+  experiments.get(name).push(item);
+}
+const modes = ['ax', 'screenshot', 'hybrid'];
+const displayMode = (mode) => ({ ax: 'AX', screenshot: 'Screenshot', hybrid: 'Hybrid' })[mode] || mode;
+function distribution(values) {
+  const data = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!data.length) return '—';
+  return (
+    duration((data[(data.length - 1) >> 1] + data[data.length >> 1]) / 2) +
+    ' / ' +
+    duration(data[Math.ceil(0.95 * data.length) - 1]) +
+    ' (' +
+    data.length +
+    ')'
+  );
+}
+function modelWork(pairs) {
+  const calls = pairs.flatMap((pair) => pair.flatMap((item) => item.spans.filter((s) => s.kind === 'model')));
+  if (!calls.length) return '—';
+  const work = calls.reduce((sum, span) => sum + span.endMs - span.startMs, 0);
+  return calls.length + ' calls · ' + duration(work);
+}
+
+function pressTimes(pairs, kind) {
+  return distribution(
+    pairs.map(([first]) => {
+      const events = first.spans.filter((e) => e.kind === kind);
+      if (!events.length || first.origin == null) return;
+      return Math.min(...events.map((e) => e.startMs)) - first.origin;
+    })
+  );
+}
+
+function groupCases(items) {
+  const cases = new Map();
+  for (const item of items) {
+    const s = item.sample;
+    if (!s || !(s.revision || item.sha) || !modes.includes(s.mode) || ![1, 2].includes(s.step)) continue;
+    const id = [s.task, s.browser, s.target, item.device].join(' · ');
+    if (!cases.has(id)) cases.set(id, new Map());
+    const row = cases.get(id);
+    const key = s.mode + s.step;
+    row.set(key, row.has(key) ? null : item);
+  }
+  return cases;
+}
+function compare(items) {
+  const table = $('comparison');
+  table.replaceChildren();
+  const cases = groupCases(items);
+  $('summary').hidden = !cases.size;
+  if (!cases.size) return;
+  const complete = [...cases.values()].filter((row) =>
+    modes.every((mode) => [1, 2].every((step) => typeof row.get(mode + step)?.sample.passed === 'boolean'))
+  );
+  $('cohort').textContent =
+    complete.length +
+    ' of ' +
+    cases.size +
+    ' task and target groups matched across all modes and both presses';
+  const columns = (target, headings) => {
+    const header = make('tr', make('thead', target));
+    for (const title of headings) make('th', header, title);
+    return make('tbody', target);
+  };
+  if (complete.length) {
+    const body = columns(table, [
+      'Input',
+      'First correct',
+      'Latest correct',
+      'Lost',
+      'Recovered',
+      'Never correct',
+      'First text',
+      'Reader observed',
+      'Settled',
+      'Model work',
+    ]);
+    for (const mode of modes) {
+      const row = make('tr', body);
+      const pairs = complete.map((c) => [c.get(mode + 1), c.get(mode + 2)]);
+      const count = (test) => pairs.filter(([a, b]) => test(a.sample.passed, b.sample.passed)).length;
+      for (const value of [
+        displayMode(mode),
+        count((a) => a) + ' / ' + pairs.length,
+        count((a, b) => b) + ' / ' + pairs.length,
+        count((a, b) => a && !b),
+        count((a, b) => !a && b),
+        count((a, b) => !a && !b),
+        pressTimes(pairs, 'token'),
+        pressTimes(pairs, 'paint'),
+        pressTimes(pairs, 'settle'),
+        modelWork(pairs),
+      ])
+        make('td', row, value);
+    }
+  }
+  const drill = $('cases');
+  drill.replaceChildren();
+  const body = columns(drill, ['Task · browser · service · Reader', ...modes.map(displayMode)]);
+  for (const [title, entries] of [...cases].sort(([a], [b]) => a.localeCompare(b))) {
+    const row = make('tr', body);
+    make('td', row, title);
+    for (const mode of modes) {
+      const cell = make('td', row);
+      for (const step of [1, 2]) {
+        const item = entries.get(mode + step);
+        const label = step === 1 ? 'Initial' : 'Follow-up';
+        if (!item) {
+          make('span', cell, label + (item === null ? ' · Duplicate' : ' · No run'));
+          continue;
+        }
+        const b = runLink(cell, item);
+        const result = outcome(item);
+        b.textContent = label + ' · ' + result.label;
+        b.title = result.detail || result.label;
+        b.className = result.tone;
+      }
+    }
+  }
+}
+
+function explanation(sample, settled, partial, missing, count) {
+  if (sample?.finding) return sample.finding;
+  if (missing) return '';
+  if (partial) {
+    return settled?.detail && !/^failed$/i.test(settled.detail)
+      ? settled.detail
+      : 'RCA did not finish. No cause was recorded.';
+  }
+  return sample?.passed === false && !count ? 'The evaluation recorded no failure reason.' : '';
+}
+
+function outcome(item) {
+  const sample = item.sample;
+  const settled = item.spans.find((s) => s.kind === 'settle' && s.failed);
+  const partial = settled || sample?.status === 'failed';
+  const checks = sample?.checks;
+  const count = checks?.total ? checks.passed + '/' + checks.total + ' code checks passed.' : '';
+  const missing = sample?.missing?.length ? 'Missing sections: ' + sample.missing.join(', ') + '.' : '';
+  const reason = explanation(sample, settled, partial, missing, count);
+  const detail = [reason, missing, count].filter(Boolean).join(' ');
+  if (partial) return { label: 'Incomplete', tone: 'miss', detail };
+  if (sample?.passed === false) return { label: 'Failed', tone: 'miss', detail };
+  if (sample?.passed === true) return { label: 'Passed', tone: 'pass', detail };
+  return { label: 'Unscored', tone: '', detail };
+}
+
+function runLink(parent, item) {
+  const link = make('a', parent);
+  link.href = '#' + item.id;
+  link.onclick = (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(item.id);
+  };
+  return link;
+}
+
+function navigate(hash) {
+  if (location.hash.slice(1) !== hash) {
+    history.replaceState(
+      {
+        recent: $('recent').open,
+        summary: $('summary').open,
+        y: scrollY,
+        recentTop: $('recentRuns').scrollTop,
+        casesTop: $('cases').parentElement.scrollTop,
+        casesLeft: $('cases').parentElement.scrollLeft,
+        cursor,
+        selection,
+      },
+      ''
+    );
+    history.pushState(null, '', '#' + hash);
+  }
+  renderRoute();
+}
+
+function renderRoute(saved) {
+  const hash = location.hash.slice(1);
+  const group = [...experiments].find(
+    ([name, entries]) => hash === 'compare=' + encodeURIComponent(name) || entries.some((r) => r.id === hash)
+  );
+  const overview = !group;
+  const compareGroup = group && hash.startsWith('compare=');
+  const name = group?.[0] ?? experiments.keys().next().value;
+  $('recent').open = saved?.recent ?? (overview && archive.length > 2);
+  selectGroup(name, hash);
+  $('summary').open = saved?.summary ?? (overview || Boolean(compareGroup));
+  if (saved) {
+    $('recentRuns').scrollTop = saved.recentTop;
+    $('cases').parentElement.scrollTop = saved.casesTop;
+    $('cases').parentElement.scrollLeft = saved.casesLeft;
+    cursor = clamp(saved.cursor, limit);
+    selection = saved.selection;
+  }
+  scrollTo(0, saved?.y || 0);
+}
+
+function selectGroup(name, id) {
+  runs = experiments.get(name);
+  $('experiment').value = name;
+  $('runs').replaceChildren();
+  runs.forEach((r) => make('option', $('runs'), r.title + ' · ' + r.device + ' · ' + berlinTime(r)));
+  compare(runs);
+  selectRun(
+    Math.max(
+      0,
+      runs.findIndex((r) => r.id === id)
+    )
+  );
+}
+function startArchive() {
+  $('recent').hidden = archive.length <= 1;
+  $('recentCount').textContent = 'Latest recordings · ' + archive.length + ' total';
+  for (const item of archive.slice(0, 10)) {
+    const row = runLink($('recentRuns'), item);
+    make('time', row, berlinTime(item)).title = item.started || '';
+    make('span', row, item.title + ' · ' + item.device);
+    const result = outcome(item);
+    const status = make('small', row, [item.sample?.experiment, result.label].filter(Boolean).join(' · '));
+    status.className = result.tone;
+    row.title = result.detail;
+  }
+  for (const [group, items] of experiments) {
+    const option = make(
+      'option',
+      $('experiment'),
+      group + ' · ' + items.length + ' recordings · ' + berlinTime(items[0])
+    );
+    option.value = group;
+  }
+  $('groups').hidden = archive.length === 1 && !archive[0]?.sample;
+  $('experiment').onchange = (e) => navigate('compare=' + encodeURIComponent(e.target.value));
+  $('latest').onclick = () => navigate('latest');
+  history.scrollRestoration = 'manual';
+  window.addEventListener('popstate', (event) => renderRoute(event.state));
+  renderRoute(history.state);
+}
+
 const video = $('video');
 const colors = {
   capture: '#65baff',
   model: '#af9afa',
   stream: '#61dcb8',
   reader: '#f6c777',
+  review: '#81ded1',
   device: '#758ba8',
   error: '#ff889b',
 };
@@ -15,12 +279,12 @@ const labels = {
   model: 'Model',
   stream: 'RCA stream',
   reader: 'Reader',
+  review: 'Review',
   device: 'Harness',
   error: 'Failure',
 };
 const clock = (value) => (value / 1000).toFixed(3) + 's';
-const duration = (value) =>
-  value < 1000 ? Math.round(value) + 'ms' : (value / 1000).toFixed(2) + 's';
+const duration = (value) => (value < 1000 ? Math.round(value) + 'ms' : (value / 1000).toFixed(2) + 's');
 const clamp = (x, max) => Math.max(0, Math.min(x, max));
 const make = (tag, parent, text = '') => {
   const node = document.createElement(tag);
@@ -33,6 +297,7 @@ let run,
   limit,
   cursor,
   origin,
+  playbackEnd,
   offset,
   scale,
   zoom,
@@ -43,11 +308,7 @@ let run,
   pointer,
   request,
   preview;
-const seconds = (ms) =>
-  clamp(
-    (ms - offset) / 1000,
-    Number.isFinite(video.duration) ? video.duration : 0
-  );
+const seconds = (ms) => clamp((ms - offset) / 1000, Number.isFinite(video.duration) ? video.duration : 0);
 const first = (kind) => spans.find((s) => s.kind === kind);
 const width = () => Math.max(1, $('track').clientWidth);
 const color = (s) => colors[s.failed ? 'error' : s.kind] || colors.device;
@@ -74,14 +335,7 @@ function timeline(run) {
         const { route, group, n, press } = order.get(s);
         const model = s.name.split(' · ')[0];
         const label = [group, n > 1 ? '#' + n : ''].filter(Boolean).join(' ');
-        const detail = [
-          'Press ' + (press || 1),
-          model,
-          'Attempt ' + n,
-          s.detail,
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        const detail = ['Press ' + (press || 1), model, 'Attempt ' + n, s.detail].filter(Boolean).join(' · ');
         attempt = {
           model,
           label,
@@ -97,29 +351,23 @@ function timeline(run) {
           detail,
         };
       }
-      if (
-        attempt &&
-        (s.kind === 'token' || s.kind === 'stream') &&
-        s.detail === attempt.model
-      ) {
+      if (attempt && (s.kind === 'token' || s.kind === 'stream') && s.detail === attempt.model) {
         const text = s.kind === 'token';
         const phase = text ? 'First text' : attempt.route ? 'Decision' : s.name;
-        const meaning = text
-          ? 'First nonempty text chunk from this call'
-          : 'RCA section · ' + phase;
+        const meaning = text ? 'First nonempty text chunk from this call' : 'RCA section · ' + phase;
         return {
           ...s,
           call: true,
           name: [attempt.label, phase].filter(Boolean).join(' · '),
           requestId: attempt.id,
-          detail: [
-            meaning,
-            duration(s.startMs - attempt.start) + ' after call start',
-            attempt.detail,
-          ].join(' · '),
+          detail: [meaning, duration(s.startMs - attempt.start) + ' after call start', attempt.detail].join(
+            ' · '
+          ),
         };
       }
       attempt = undefined;
+      if (s.kind === 'settle' && s.failed && /^failed$/i.test(s.detail || 'failed'))
+        return { ...s, name: 'RCA incomplete', detail: outcome(run).detail };
       if (s.kind === 'device' && s.name.startsWith('extended_wait_until')) {
         return {
           ...s,
@@ -145,6 +393,10 @@ $('inspect').onclick = async () => {
   box.textContent = 'Loading request…';
   $('source').textContent = call.detail;
   dialog.showModal();
+  await loadBody(call, box, () => dialog.open && call === selectedCall);
+};
+async function loadBody(call, box, visible) {
+  box.textContent = 'Loading request…';
   try {
     const res = await fetch('/requests/' + call.requestId + '.json', {
       cache: 'no-store',
@@ -153,7 +405,7 @@ $('inspect').onclick = async () => {
     });
     if (!res.ok) throw new Error('Missing request');
     const { parts, ...settings } = await res.json();
-    if (!dialog.open || call !== selectedCall) return;
+    if (!visible()) return;
     box.replaceChildren();
     make('h3', box, 'RCA request settings');
     make('pre', box, JSON.stringify(settings, null, 2));
@@ -167,10 +419,9 @@ $('inspect').onclick = async () => {
       } else make('pre', box, JSON.stringify(part, null, 2));
     }
   } catch {
-    if (dialog.open && call === selectedCall)
-      box.textContent = 'This private request is unavailable on this machine.';
+    if (visible()) box.textContent = 'This private request is unavailable on this machine.';
   }
-};
+}
 
 function inspect(index) {
   const s = spans[index];
@@ -189,7 +440,7 @@ function inspect(index) {
   $('detail').textContent = s
     ? [
         s.detail,
-        s.failed ? 'Failed' : '',
+        s.failed && !s.detail ? 'Failed' : '',
         s.endMs > s.startMs ? duration(s.endMs - s.startMs) : '',
       ]
         .filter(Boolean)
@@ -205,13 +456,10 @@ function draw() {
   scale = width() / win;
   $('surface').style.transform = 'translateX(' + -start * scale + 'px)';
   $('cursor').style.left = (cursor - start) * scale + 'px';
-  $('film').style.transform =
-    'translateX(' + (-cursor / limit) * $('film').offsetWidth + 'px)';
+  $('film').style.transform = 'translateX(' + (-cursor / limit) * $('film').offsetWidth + 'px)';
   let active;
   spans.forEach((s, i) => {
-    const on =
-      (s.startMs <= cursor && cursor <= Math.max(s.startMs + 40, s.endMs)) ||
-      selection === i;
+    const on = (s.startMs <= cursor && cursor <= Math.max(s.startMs + 40, s.endMs)) || selection === i;
     if (on && active === undefined) active = i;
     rows[i].classList.toggle('on', on);
     bars[i].classList.toggle('on', on);
@@ -235,10 +483,14 @@ function play() {
     pause();
     return;
   }
-  if (video.ended || cursor >= limit) seek(offset);
+  if (video.ended || cursor >= playbackEnd) seek(Math.max(origin, offset));
   selection = undefined;
   const tick = () => {
     cursor = clamp(video.currentTime * 1000 + offset, limit);
+    if (cursor >= playbackEnd) {
+      seek(playbackEnd);
+      return;
+    }
     draw();
     if (!video.paused) request = requestAnimationFrame(tick);
   };
@@ -249,8 +501,7 @@ function play() {
       tick();
     })
     .catch((err) => {
-      if (err.name !== 'AbortError')
-        $('detail').textContent = 'Playback unavailable. ' + err.message;
+      if (err.name !== 'AbortError') $('detail').textContent = 'Playback unavailable. ' + err.message;
     });
 }
 function chart() {
@@ -260,18 +511,9 @@ function chart() {
   bars = [];
   const w = width() * zoom;
   const step = Math.pow(10, Math.floor(Math.log10((limit * 84) / w)));
-  const interval =
-    [1, 2, 5, 10].find((i) => (i * step * w) / limit >= 72) * step;
-  for (
-    let t = origin - Math.floor(origin / interval) * interval;
-    t < limit;
-    t += interval
-  ) {
-    const tick = make(
-      'div',
-      $('surface'),
-      +((t - origin) / 1000).toFixed(3) + 's'
-    );
+  const interval = [1, 2, 5, 10].find((i) => (i * step * w) / limit >= 72) * step;
+  for (let t = origin - Math.floor(origin / interval) * interval; t < limit; t += interval) {
+    const tick = make('div', $('surface'), +((t - origin) / 1000).toFixed(3) + 's');
     tick.className = 'tick';
     tick.style.left = (t * w) / limit + 'px';
   }
@@ -279,13 +521,7 @@ function chart() {
     const label = make('button', $('rows'));
     label.title = [s.name, s.detail].filter(Boolean).join(' · ');
     make('span', label, s.name);
-    make(
-      'small',
-      label,
-      s.startMs === s.endMs
-        ? clock(s.startMs - origin)
-        : duration(s.endMs - s.startMs)
-    );
+    make('small', label, s.startMs === s.endMs ? clock(s.startMs - origin) : duration(s.endMs - s.startMs));
     label.onclick = () => seek(s.startMs, i);
     rows.push(label);
     const bar = make('div', $('surface'));
@@ -333,10 +569,7 @@ function thumbnails() {
   let index = 0;
   const capture = () => {
     if (preview !== source || index >= n) return;
-    source.currentTime = Math.min(
-      Math.max(0, source.duration - 0.04),
-      seconds(((index + 0.5) * limit) / n)
-    );
+    source.currentTime = Math.min(Math.max(0, source.duration - 0.04), seconds(((index + 0.5) * limit) / n));
   };
   source.onloadedmetadata = capture;
   source.onseeked = () => {
@@ -367,15 +600,14 @@ function metrics() {
     first('paint')
       ? ['Reader observed', 'paint']
       : [sampled ? 'Reader sampled' : 'Reader observed', 'reader'],
-    ['RCA settled', 'settle'],
+    [first('settle')?.failed ? 'RCA incomplete' : 'RCA settled', 'settle'],
   ];
   for (const [name, kind] of cards) {
     const event = first(kind);
     const b = make('button', $('metrics'), name);
     b.disabled = !event;
     make('strong', b, event ? duration(event.startMs - origin) : '—');
-    b.title =
-      event?.detail || (event ? 'Jump to ' + name : 'No observation recorded');
+    b.title = event?.detail || (event ? 'Jump to ' + name : 'No observation recorded');
     if (event) b.onclick = () => seek(event.startMs, spans.indexOf(event));
   }
 }
@@ -390,16 +622,25 @@ function legend() {
 function selectRun(index) {
   pause();
   run = runs[index];
-  if (location.protocol !== 'file:')
-    history.replaceState(null, '', '#' + run.id);
   $('runs').selectedIndex = index;
   $('prev').disabled = index === 0;
   $('next').disabled = index === runs.length - 1;
   $('count').textContent = index + 1 + ' / ' + runs.length;
-  $('status').textContent = 'Recording test · ' + run.status;
+  const verdict = outcome(run);
+  $('verdict').textContent = 'Answer · ' + verdict.label;
+  $('verdict').className = verdict.tone;
+  $('reason').textContent = verdict.detail;
+  $('reason').hidden = !verdict.detail;
+  $('status').textContent = 'Harness · ' + run.status;
   $('status').classList.toggle('bad', run.status !== 'pass');
-  $('revision').textContent = run.sha?.slice(0, 9) || '';
-  $('date').textContent = run.started || '';
+  $('revision').textContent = [
+    run.sample?.revision && 'RCA ' + run.sample.revision.slice(0, 9),
+    run.sha && 'Harness ' + run.sha.slice(0, 9),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  $('date').textContent = berlinTime(run);
+  $('date').title = run.started || '';
   $('id').textContent = run.id;
   $('device').textContent = run.device;
   $('report').hidden = !run.report;
@@ -413,15 +654,17 @@ function selectRun(index) {
   $('mask').hidden = !run.masked;
   spans = timeline(run);
   limit = Math.max(1, (run.duration || 0) * 1000, ...spans.map((s) => s.endMs));
-  const initial =
-    first('paint') || first('reader') || first('settle') || first('delta');
-  cursor = clamp(initial?.startMs ?? origin, limit);
+  const result = Math.max(
+    0,
+    ...spans.filter((s) => ['settle', 'reader', 'paint', 'review'].includes(s.kind)).map((s) => s.endMs)
+  );
+  cursor = clamp(Math.max(origin, offset), limit);
+  playbackEnd = run.origin != null && result > cursor ? Math.min(limit, result + 1000) : limit;
+  $('original').href = run.video;
   $('total').textContent = clock(limit - origin);
   $('seek').max = limit;
   $('note').textContent =
-    (run.origin == null
-      ? 'Times from harness start. '
-      : 'Zero is the first submission. ') +
+    (run.origin == null ? 'Times from harness start. ' : 'Zero is the first submission. ') +
     (run.offset == null ? 'Video start estimated from harness start. ' : '') +
     'Dashes indicate missing measurements.';
   legend();
@@ -464,9 +707,9 @@ $('speed').onchange = () => {
   video.playbackRate = parseFloat($('speed').value);
 };
 $('seek').oninput = (e) => seek(Number(e.target.value));
-$('prev').onclick = () => selectRun($('runs').selectedIndex - 1);
-$('next').onclick = () => selectRun($('runs').selectedIndex + 1);
-$('runs').onchange = (e) => selectRun(e.target.selectedIndex);
+$('prev').onclick = () => navigate(runs[$('runs').selectedIndex - 1].id);
+$('next').onclick = () => navigate(runs[$('runs').selectedIndex + 1].id);
+$('runs').onchange = (e) => navigate(runs[e.target.selectedIndex].id);
 $('zoomIn').onclick = () => {
   zoom = Math.min(16, zoom * 2);
   chart();
@@ -500,6 +743,7 @@ for (const zone of document.querySelectorAll('.scrub')) {
     'wheel',
     (e) => {
       if (e.ctrlKey || e.metaKey) return;
+      if (matchMedia('(max-width: 850px)').matches && Math.abs(e.deltaY) > Math.abs(e.deltaX)) return;
       e.preventDefault();
       let delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (e.deltaMode) delta *= e.deltaMode === 1 ? 16 : zone.clientWidth;
@@ -508,28 +752,34 @@ for (const zone of document.querySelectorAll('.scrub')) {
     { passive: false }
   );
   zone.onpointerdown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary) return;
     zone.setPointerCapture(e.pointerId);
-    pause();
+    pointer = {
+      x: e.clientX,
+      y: e.clientY,
+      at: cursor,
+      row: e.target.dataset.index,
+      dragging: false,
+    };
+  };
+  zone.onpointerup = (e) => {
+    if (!pointer || !zone.hasPointerCapture(e.pointerId) || pointer.dragging) return;
     const x = e.clientX - zone.getBoundingClientRect().left;
     if (zone.id === 'track') {
-      const row = e.target.dataset.index;
+      const row = pointer.row;
       if (row !== undefined) seek(spans[row].startMs, Number(row));
       else seek(start + x / scale);
     } else if (zone.id === 'strip')
-      seek(
-        cursor +
-          ((x - zone.clientWidth / 2) * limit) /
-            Math.max(1, $('film').offsetWidth)
-      );
-    pointer = { x: e.clientX, at: cursor };
+      seek(cursor + ((x - zone.clientWidth / 2) * limit) / Math.max(1, $('film').offsetWidth));
+    else pause();
   };
   zone.onpointermove = (e) => {
     if (pointer && zone.hasPointerCapture(e.pointerId)) {
+      if (!pointer.dragging && Math.abs(e.clientX - pointer.x) < Math.max(5, Math.abs(e.clientY - pointer.y)))
+        return;
+      pointer.dragging = true;
       const ratio =
-        zone.id === 'strip'
-          ? -limit / Math.max(1, $('film').offsetWidth)
-          : limit / (zone.clientWidth * zoom);
+        zone.id === 'strip' ? -limit / Math.max(1, $('film').offsetWidth) : limit / (zone.clientWidth * zoom);
       seek(pointer.at + (e.clientX - pointer.x) * ratio);
     }
   };
@@ -537,12 +787,41 @@ for (const zone of document.querySelectorAll('.scrub')) {
     pointer = undefined;
   };
 }
-runs.forEach((r) => make('option', $('runs'), r.title + ' · ' + r.device));
-selectRun(
-  Math.max(
-    0,
-    runs.findIndex((r) => r.id === location.hash.slice(1))
-  )
-);
-new ResizeObserver(orient).observe($('frame'));
-new ResizeObserver(chart).observe($('track'));
+async function traceList() {
+  document.querySelector('main').hidden = true;
+  $('events').hidden = false;
+  const item = archive[0];
+  const events = timeline(item);
+  for (const e of events) {
+    const row = make('details', $('entries'));
+    const title = [
+      clock(e.startMs - (item.origin || 0)),
+      e.kind,
+      e.name,
+      e.failed && !e.detail ? 'Failed' : '',
+      e.endMs > e.startMs ? duration(e.endMs - e.startMs) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    make('summary', row, title);
+    make('p', row, e.detail || 'No further details recorded.');
+    if (e.call && e.kind === 'model') {
+      if (!local || !validId.test(e.requestId))
+        make('small', row, local ? 'Request not recorded.' : 'Private request omitted.');
+      else {
+        const container = make('div', row);
+        row.ontoggle = () => {
+          if (!row.open) container.replaceChildren();
+          else void loadBody(e, container, () => row.open);
+        };
+      }
+    }
+  }
+}
+
+if (new URLSearchParams(location.search).has('trace') && archive.length === 1) void traceList();
+else {
+  startArchive();
+  new ResizeObserver(orient).observe($('frame'));
+  new ResizeObserver(chart).observe($('track'));
+}

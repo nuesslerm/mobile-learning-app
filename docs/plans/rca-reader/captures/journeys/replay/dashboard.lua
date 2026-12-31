@@ -10,6 +10,8 @@ end
 local function shot(name) device:take_screenshot(env.out.."/"..name..".png") end
 device:open_link(env.url)
 device:extended_wait_until{visible={css="#play:enabled"},timeout=26000}
+assert(math.abs(clock())<0.001)
+device:assert_visible({css="#original[href]"})
 tap("#rows button:nth-child(5)")
 assert(device:get_element({css='#detail'}).text:find('settled1'))
 device:scroll_until_visible{element={css="#rows button:nth-child(23)"},direction="DOWN",timeout=5000}

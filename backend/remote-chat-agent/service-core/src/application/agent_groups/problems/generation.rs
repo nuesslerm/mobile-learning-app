@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::mpsc;
 use tokio::sync::OnceCell;
 use tokio::time::{Duration, Instant};
+use tracing::Instrument;
 
 #[derive(Clone)]
 pub struct Task {
@@ -218,6 +219,7 @@ impl Models {
         models.race(task, start, emit).await
     }
 
+    #[tracing::instrument(name = "reader.generate", skip_all, fields(otel.kind = "internal"))]
     pub async fn race(
         &self,
         mut task: Task,
@@ -263,6 +265,7 @@ impl Models {
             if attempt != 0 {
                 task.steering = None;
             }
+            let span = task.attempt.span(&model, attempt);
             async move {
                 let (parts, mut stream) = mpsc::channel(32);
                 let mut run = Box::pin(provider.generate(task, &model, parts));
@@ -279,6 +282,7 @@ impl Models {
                 }
                 let _ = tx.send((attempt, done.map(|_| None))).await;
             }
+            .instrument(span)
         };
         let primary = workers.spawn(launch(self.primary.clone(), 0));
         let mut alternate = None;

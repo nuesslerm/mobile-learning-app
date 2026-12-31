@@ -277,7 +277,10 @@ pub fn publish(dir: &Path, ran_on: &str, record: bool, out: Option<&str>) -> Res
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
-        std::fs::copy(dir.join(rel), &to).map_err(|e| format!("{rel}: {e}"))?;
+        // A previous bundle can share an inode with the original recording or screenshot.
+        let staged = tempfile::NamedTempFile::new_in(to.parent().unwrap()).map_err(|e| format!("{rel}: {e}"))?;
+        std::fs::copy(dir.join(rel), staged.path()).map_err(|e| format!("{rel}: {e}"))?;
+        staged.persist(&to).map_err(|e| format!("{rel}: {e}"))?;
         bytes += n;
     }
     if let Some(report) = harness {
