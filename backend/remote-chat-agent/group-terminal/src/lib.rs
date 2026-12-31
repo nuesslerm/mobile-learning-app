@@ -6,8 +6,8 @@
 
 mod application;
 mod domain;
+mod infrastructure;
 
-pub use application::group::{TerminalGroup, SERVED};
-pub use application::sleep::{MemorySleep, SleepStore};
-pub use application::terminal::Clock;
-
+pub use application::ports::{Clock, SleepStore};
+pub use infrastructure::group::{TerminalGroup, SERVED};
+pub use infrastructure::memory_sleep::MemorySleep;

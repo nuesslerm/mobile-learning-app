@@ -3,9 +3,6 @@ description: >-
   What a test job of the GitHub-hosted flavor of the CI (ci-compiled-graph.yml) needs before its own steps: node and
   pnpm, the Rust toolchain, bws, and the `wf` the job `wf` built, put on PATH. The caller has checked the repository out.
 inputs:
-  job:
-    description: The job's name (the report job skips the live comment; setup-job has started the runner sampler under it)
-    required: true
   install:
     description: Run pnpm install
     default: "true"
@@ -83,10 +80,3 @@ runs:
         if [ -f "$RUNNER_TEMP/clis-bin/cache-usage.json" ]; then
           echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"
         fi
-    # beside the job's next steps: it takes 5 s and nothing waits for it
-    - name: Update the live comment on the pull request
-      if: ${{ inputs.job != 'report' }}
-      shell: bash
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-      run: env -u RUNNER_TRACKING_ID setsid nohup "$RUNNER_TEMP/clis-bin/wf" ci live > /dev/null 2>&1 &

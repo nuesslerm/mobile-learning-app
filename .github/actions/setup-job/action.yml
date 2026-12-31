@@ -62,7 +62,6 @@ runs:
     - uses: ./.github/actions/hosted-setup
       if: ${{ inputs.wf-source != 'none' }}
       with:
-        job: ${{ inputs.job }}
         install: ${{ inputs.install }}
         clis-artifact: ${{ inputs.artifact }}
         await-clis: ${{ inputs.await-clis }}

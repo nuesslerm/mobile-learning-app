@@ -1,5 +1,5 @@
 //! The relay over doubles of the executors' channels, and the tabs and their stream over a clock and ids that move when told.
-use crate::{PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews, group};
+use crate::{PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews};
 use crate::testing::{CountingIds, FakeClock};
 use agent_api_preview as api;
 use agent_api_preview::sessions::{self as tabs, AdjustParams, CloseParams, Clear, ColorScheme, ListParams, Nav, OpenParams, ReportParams, ResizeParams, Viewport};
@@ -35,15 +35,6 @@ fn previews() -> (Arc<Previews>, Arc<FakeClock>) {
 
 fn open(p: &Previews, thread: &str, url: Option<&str>) -> tabs::SessionView {
     p.open(OpenParams { workspace: None, runtime: None, thread: thread.into(), url: url.map(str::to_string), viewport: None, profile: None, reveal: None }).unwrap()
-}
-
-#[test]
-fn given_the_served_rows_when_compared_with_the_contract_then_each_method_has_one_in_order_naming_the_action_of_its_spec() {
-    let rows: Vec<(Method, Vec<&str>)> = group::SERVED.iter().map(|s| (s.method, s.actions.to_vec())).collect();
-    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), api::METHODS);
-    for spec in &api::SPECS {
-        assert_eq!(rows.iter().find(|r| r.0 == spec.method).unwrap().1, [spec.action]);
-    }
 }
 
 #[tokio::test]
@@ -206,7 +197,7 @@ async fn given_the_recorded_exchanges_of_the_contract_when_replayed_on_a_service
         for exchange in &fixture.exchanges {
             // When an exchange's setup and request are made on a service whose clock and ids count from one
             let previews = Previews::new(Arc::new(FakeClock::at(1)), Arc::new(CountingIds::default()), 0);
-            let groups: Vec<Arc<dyn Group>> = vec![Arc::new(PreviewSessionGroup::new(previews.clone())), Arc::new(PreviewWatchGroup::new(previews))];
+            let groups: Vec<Arc<dyn Group>> = vec![Arc::new(PreviewSessionGroup::new(previews.clone(), None)), Arc::new(PreviewWatchGroup::new(previews))];
             let api = AgentApi::new(groups).unwrap();
             for before in &exchange.before {
                 let setup = api.dispatch_text(BUILD, &before.to_string()).await;

@@ -207,7 +207,7 @@ fn rig_keeping(store: Arc<dyn SleepStore>, host: Arc<Host>) -> Rig {
     let channel = Connection1::new(&host);
     let executors: Arc<Registry> = Arc::default();
     executors.open_executor("e1", "w1", channel.clone()).unwrap();
-    let group: Arc<dyn Group> = Arc::new(TerminalGroup::new(executors.clone(), Arc::new(Tick(AtomicU64::new(1000)))).with_sleep_store(store));
+    let group: Arc<dyn Group> = Arc::new(TerminalGroup::new(executors.clone(), Arc::new(Tick(AtomicU64::new(1000))), store));
     Rig { api: AgentApi::new(vec![group]).unwrap(), host, executors, channel }
 }
 
@@ -404,15 +404,6 @@ async fn given_bad_requests_when_asked_then_each_is_refused_with_its_code_before
     assert_eq!(first["result"]["cwd"], json!("apps/web/src"));
     assert_eq!((again["result"]["opened"].clone(), again["result"]["pid"].clone()), (json!(false), json!(4242)));
     assert_eq!(rig.host.asked.lock().unwrap().iter().filter(|(t, _)| t == "pty_open").count(), 1);
-}
-
-#[test]
-fn given_the_rows_of_the_group_when_compared_with_the_contract_then_each_method_has_one_in_the_contracts_order_and_every_action_is_a_pty_action() {
-    // Given the rows
-    // Then there is one for each method of the contract, in its order, and each names pty actions only
-    assert_eq!(crate::SERVED.iter().map(|s| s.method).collect::<Vec<_>>(), api::METHODS);
-    let pty: Vec<&str> = exec_pty::ACTIONS.iter().map(|a| a.name).collect();
-    assert!(crate::SERVED.iter().flat_map(|s| s.actions).all(|a| pty.contains(a)));
 }
 
 fn asked(host: &Host, tool: &str) -> Vec<Value> {

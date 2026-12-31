@@ -6,7 +6,7 @@ use crate::api::app::App;
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::response::Response;
-use rca_service_core::application::agent_groups::{WebhookOutcome, WebhookRequest};
+use rca_service_core::application::agent_groups::{WebhookRefusal, WebhookRequest};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -19,10 +19,10 @@ const WITHHELD: [&str; 4] = ["authorization", "cookie", "x-bot-secret", "proxy-a
 pub async fn webhook(State(app): State<Arc<App>>, Path((id, token)): Path<(String, String)>, req: Req, body: Bytes) -> Response {
     let headers = req.headers.iter().filter(|(name, _)| !WITHHELD.contains(&name.as_str())).filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string()))).collect();
     let request = WebhookRequest { body: String::from_utf8_lossy(&body).into_owned(), query: req.query, headers };
-    match app.schedules.webhook(&id, &token, &request).await {
-        WebhookOutcome::Accepted(run) => respond(202, &json!({ "run": run })),
-        WebhookOutcome::Rejected => respond(401, &json!({ "error": "unauthorized" })),
-        WebhookOutcome::Disabled => respond(409, &json!({ "error": "schedule_disabled" })),
-        WebhookOutcome::Failed(refusal) => respond(if refusal.code == "TURN_RUNNING" { 409 } else { 502 }, &json!({ "error": refusal.code, "message": refusal.message })),
+    match app.schedules.webhook(&id, &token, request).await {
+        Ok(run) => respond(202, &json!({ "run": run })),
+        Err(WebhookRefusal::Rejected) => respond(401, &json!({ "error": "unauthorized" })),
+        Err(WebhookRefusal::Disabled) => respond(409, &json!({ "error": "schedule_disabled" })),
+        Err(WebhookRefusal::Failed(refusal)) => respond(if refusal.code == "TURN_RUNNING" { 409 } else { 502 }, &json!({ "error": refusal.code, "message": refusal.message })),
     }
 }

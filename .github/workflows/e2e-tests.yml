@@ -73,10 +73,6 @@ permissions:
   contents: read
   id-token: write
 
-# a called workflow does not inherit the caller's env: without this its jobs' `wf ci live` rebuilt the full report comment (about 9 API calls a job) instead of skipping
-env:
-  WF_CI_DASHBOARD_URL: ${{ vars.CI_DASHBOARD_URL }}
-
 jobs:
   e2e-tests:
     name: ${{ inputs.job || format('{0} e2e tests', inputs.platform) }}

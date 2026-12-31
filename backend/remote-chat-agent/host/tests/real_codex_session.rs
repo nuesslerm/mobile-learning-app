@@ -4,7 +4,7 @@
 //! binary in `MIMIC_REAL_CLI_DIR`, and the refreshed login written back to the vault afterwards. With `RCA_REAL_RESULT_OUT` set a finished run also
 //! writes its shape (events seen per turn, never the reply) there.
 
-use rca_cli_driver::application::codex_sessions::CodexSessions;
+use rca_cli_driver::infrastructure::codex_sessions::CodexSessions;
 use rca_cli_driver::application::ports::SessionDriver;
 use rca_cli_driver::domain::{ExecEvent, TurnRequest, Verdict};
 use remote_chat_agent_host::Processes;

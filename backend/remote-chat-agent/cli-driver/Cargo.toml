@@ -20,9 +20,14 @@ async-trait.workspace = true
 futures-util.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+use-case.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+rca-cli-driver = { path = ".", features = ["testing"] }
+use-case = { workspace = true, features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-service"
 pure = true
-[dev-dependencies]
+useCases = true

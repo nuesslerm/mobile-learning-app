@@ -103,6 +103,9 @@ struct Workspace {
     stub: tempfile::TempDir,
 }
 
+/// A gate run is 5 to 8 s of git calls and budgets on an idle Mac, and three times that beside other builds.
+const GATE_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 impl Workspace {
     fn new() -> Self {
         let w = Self { repo: tempfile::Builder::new().prefix("wf-flow-staged-").tempdir().unwrap(), stub: tempfile::Builder::new().prefix("wf-flow-staged-stub-").tempdir().unwrap() };
@@ -156,7 +159,7 @@ impl Workspace {
         full.extend_from_slice(args);
         let stub = self.stub.path().display().to_string();
         let node = self.stub.path().join("bin/node").display().to_string();
-        let mut opts = RunOpts::default().bin_dir(&self.stub.path().join("bin")).cwd(self.repo.path()).clean_env().env("STUB_DIR", &stub).env("WF_NODE", &node);
+        let mut opts = RunOpts::default().bin_dir(&self.stub.path().join("bin")).cwd(self.repo.path()).clean_env().env("STUB_DIR", &stub).env("WF_NODE", &node).timeout(GATE_LIMIT);
         for (key, value) in env {
             opts = opts.env(key, value);
         }

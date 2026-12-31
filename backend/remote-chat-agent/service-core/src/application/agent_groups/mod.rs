@@ -33,7 +33,7 @@ pub use rca_group_git::GitGroup;
 pub use rca_group_hosted::{ExecutorCredentials, HostCredentials, HostedAuthGroup, HostedCloneGroup, HostedIssueGroup, HostedProjectGroup, HostedPrGroup};
 pub use rca_group_browser::BrowserGroup;
 pub use rca_group_preview::{Clock as PreviewClock, Ids as PreviewIds, PreviewGroup, PreviewSessionGroup, PreviewWatchGroup, Previews};
-pub use rca_group_schedules::{Clock as ScheduleClock, Ids as ScheduleIds, ScheduleGroup, ScheduleStore, ScheduleWatchGroup, Schedules, Stored as StoredSchedule, WebhookOutcome, WebhookRequest};
+pub use rca_group_schedules::{Clock as ScheduleClock, Ids as ScheduleIds, ScheduleGroup, ScheduleStore, ScheduleWatchGroup, Schedules, Stored as StoredSchedule, WebhookRefusal, WebhookRequest};
 pub use agent_api_terminal::{SleepingWorkspace, SleptTerminal};
 pub use rca_group_terminal::{MemorySleep, SleepStore, TerminalGroup};
 pub use schedule_trigger::ThreadsTrigger;
@@ -99,7 +99,7 @@ mod tests {
             Arc::new(FilesEditGroup::new(executors.clone())),
             Arc::new(WorkspaceGroup::new(executors.clone())),
             Arc::new(WorktreesGroup::new(executors.clone())),
-            Arc::new(TerminalGroup::new(executors.clone(), Arc::new(TestClock))),
+            Arc::new(TerminalGroup::new(executors.clone(), Arc::new(TestClock), Arc::new(MemorySleep::default()))),
             Arc::new(GitGroup::new(executors.clone())),
             Arc::new(HostedPrGroup::new(executors.clone())),
             Arc::new(HostedIssueGroup::new(executors.clone())),
@@ -113,7 +113,7 @@ mod tests {
             Arc::new(AttachmentsGroup::new(Attachments::new(Arc::new(rca_group_attachments::testing::MemoryBlobs::default()), Arc::new(rca_group_attachments::testing::FixedClock(1)), Arc::new(rca_group_attachments::testing::CountingIds::default()), executors.clone()))),
             Arc::new(CatalogGroup::new(executors.clone(), Arc::new(rca_group_catalog::testing::SetClock::at(1)), Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), None)),
             Arc::new(PreviewGroup::new(executors.clone())),
-            Arc::new(PreviewSessionGroup::new(previews.clone()).with_browser(browser.clone())),
+            Arc::new(PreviewSessionGroup::new(previews.clone(), Some(browser.clone()))),
             Arc::new(PreviewWatchGroup::new(previews)),
             browser,
             Arc::new(NotificationsGroup::new(Notifications::new(Arc::new(TestClock), "test-epoch".into()))),

@@ -1,6 +1,8 @@
 //! One terminal as the service keeps it: its metadata and the tail of its output, numbered by the pty's byte offset, fed by a pump that
 //! attaches to the executor's pty and attaches again, from the offset it reached, whenever the executor's channel is replaced. The tail is
 //! bounded and never persisted: a reader older than it is handed a snapshot.
+use super::ports::Clock;
+use super::refusal::{refuse, Refusal};
 use crate::domain::meta::MetaLog;
 use agent_api_proto::Event;
 use agent_api_terminal::{self as api, Status, TerminalInfo, CHUNK, RETAIN};
@@ -16,10 +18,6 @@ use tokio::task::AbortHandle;
 /// How long the pump waits for an executor to attach again before it asks the registry once more.
 /// A pty whose executor is away, or whose attach ended without its exit, is attached again after this pause, for as long as it runs.
 const REATTACH: Duration = Duration::from_millis(100);
-
-pub trait Clock: Send + Sync {
-    fn now_ms(&self) -> u64;
-}
 
 pub(crate) struct State {
     pub base: u64,
@@ -37,12 +35,12 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub fn end(&self) -> u64 {
+    pub(crate) fn end(&self) -> u64 {
         self.base + self.tail.len() as u64
     }
 
     /// The bytes kept from `offset` (at least the oldest kept byte) on, and where they start.
-    pub fn tail_from(&self, offset: u64, cap: usize) -> (u64, &[u8]) {
+    pub(crate) fn tail_from(&self, offset: u64, cap: usize) -> (u64, &[u8]) {
         let start = offset.max(self.base);
         let at = (start - self.base) as usize;
         (start, &self.tail[at..at.saturating_add(cap).min(self.tail.len())])
@@ -96,7 +94,7 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Terminal {
-    pub fn new(workspace: &str, terminal: &str, pty: &str, start: Start, meta: Arc<MetaLog>, clock: Arc<dyn Clock>) -> Arc<Terminal> {
+    pub(crate) fn new(workspace: &str, terminal: &str, pty: &str, start: Start, meta: Arc<MetaLog>, clock: Arc<dyn Clock>) -> Arc<Terminal> {
         let (status, exit_code) = match start.exited {
             Some(code) => (Status::Exited, code),
             None => (Status::Running, None),
@@ -105,11 +103,11 @@ impl Terminal {
         Arc::new(Terminal { workspace: workspace.into(), terminal: terminal.into(), pty: pty.into(), state: Mutex::new(state), changed: watch::channel(0).0, abort: Mutex::new(None), meta, clock })
     }
 
-    pub fn state(&self) -> std::sync::MutexGuard<'_, State> {
+    pub(crate) fn state(&self) -> std::sync::MutexGuard<'_, State> {
         lock(&self.state)
     }
 
-    pub fn watch(&self) -> watch::Receiver<u64> {
+    pub(crate) fn watch(&self) -> watch::Receiver<u64> {
         self.changed.subscribe()
     }
 
@@ -117,13 +115,13 @@ impl Terminal {
         self.changed.send_modify(|v| *v += 1);
     }
 
-    pub fn info(&self) -> TerminalInfo {
+    pub(crate) fn info(&self) -> TerminalInfo {
         let s = self.state();
         TerminalInfo { workspace: self.workspace.clone(), terminal: self.terminal.clone(), title: s.title.clone(), cwd: s.cwd.clone(), cols: s.cols, rows: s.rows, status: s.status, exit_code: s.exit_code, pid: s.pid, offset: s.end(), base_offset: s.base, updated_at: s.updated_at }
     }
 
     /// Records a change of the metadata and tells the metadata stream and the attached readers.
-    pub fn changed(&self, edit: impl FnOnce(&mut State)) {
+    pub(crate) fn changed(&self, edit: impl FnOnce(&mut State)) {
         {
             let mut s = self.state();
             edit(&mut s);
@@ -133,7 +131,7 @@ impl Terminal {
         self.bump();
     }
 
-    pub fn clear(&self) {
+    pub(crate) fn clear(&self) {
         {
             let mut s = self.state();
             let end = s.end();
@@ -144,7 +142,7 @@ impl Terminal {
         self.bump();
     }
 
-    pub fn close(&self) {
+    pub(crate) fn close(&self) {
         if let Some(abort) = lock(&self.abort).take() {
             abort.abort();
         }
@@ -153,7 +151,7 @@ impl Terminal {
         self.bump();
     }
 
-    pub fn is_closed(&self) -> bool {
+    pub(crate) fn is_closed(&self) -> bool {
         self.state().closed
     }
 
@@ -174,7 +172,7 @@ impl Terminal {
     }
 
     /// Starts the pump on the runtime: it attaches to the pty at the executor of the workspace until the pty ends or the terminal is closed.
-    pub fn spawn_pump(self: &Arc<Self>, executors: Arc<dyn Executors>) {
+    pub(crate) fn spawn_pump(self: &Arc<Self>, executors: Arc<dyn Executors>) {
         let term = self.clone();
         let task = tokio::spawn(async move { term.pump(executors).await });
         *lock(&self.abort) = Some(task.abort_handle());
@@ -221,6 +219,14 @@ impl Terminal {
         }
     }
 
+    /// Whether a reader that has the output up to `after` must start over because the tail no longer reaches back to it.
+    pub(crate) fn must_reset(info: &TerminalInfo, after: Option<u64>) -> Result<bool, Refusal> {
+        match after {
+            Some(after) if after > info.offset => Err(refuse(api::code::OFFSET_AHEAD, format!("after_offset {after} is past the end of the stream, {}", info.offset))),
+            after => Ok(after.is_some_and(|after| after < info.base_offset)),
+        }
+    }
+
     fn take(&self, item: Streamed) {
         if let Streamed::Bytes { offset, data } = item {
             self.feed(offset, &data);
@@ -228,7 +234,7 @@ impl Terminal {
     }
 
     /// What a reader at `cursor` is owed next, and the cursor after it. `seen_cleared` and `announced` are the reader's own marks.
-    pub fn next_for(&self, cursor: u64, seen_cleared: &mut u64, announced: &mut bool) -> Option<(Event, u64, bool)> {
+    pub(crate) fn next_for(&self, cursor: u64, seen_cleared: &mut u64, announced: &mut bool) -> Option<(Event, u64, bool)> {
         let info = self.info();
         let s = self.state();
         let event = |e: Event, end: u64, done: bool| Some((e, end, done));
