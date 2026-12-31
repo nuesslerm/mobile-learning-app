@@ -208,6 +208,29 @@ fn a_person_logs_a_tool_in_through_the_shared_desktop_and_drives_its_capture() {
     assert!(evil.exit_code == 1 && evil.stderr.contains("Failed to launch url: auth/launch-url failed: 403: origin not allowed"), "{}", evil.stderr);
 }
 
+#[test]
+fn show_refuses_a_browser_it_cannot_reach_and_one_that_is_not_on_this_machine_and_opens_no_link() {
+    // Given a machine on a tailnet, whose `tailscale` notes each call
+    let d = Desk::new();
+    let calls = d.dir.path().join("tailscale.log");
+    d.stub("tailscale", &format!("echo \"$@\" >> '{}'", calls.display()));
+
+    // When a browser that does not run, then one on another machine, is to be shown
+    let absent = d.login(&["show", "--cdp", "http://127.0.0.1:9", "--until", "https://example.com/home"], &[]);
+    let elsewhere = d.login(&["show", "--cdp", "http://10.0.0.9:9222", "--until", "https://example.com/home"], &[]);
+    let endless = d.login(&["show", "--cdp", "http://127.0.0.1:9"], &[]);
+
+    // Then each line says why and what to give instead, and nothing was put on the tailnet
+    let line = |r: &RunResult| serde_json::from_str::<Value>(r.stdout.trim()).unwrap_or_else(|e| panic!("{e}: {}{}", r.stdout, r.stderr));
+    let (absent_line, elsewhere_line) = (line(&absent), line(&elsewhere));
+    assert_eq!((absent.exit_code, elsewhere.exit_code), (1, 1));
+    assert!(absent_line["error"].as_str().unwrap().starts_with("cannot reach the browser at http://127.0.0.1:9") && absent_line["next"].as_str().unwrap().contains("--cdp http://127.0.0.1:9222"), "{absent_line}");
+    assert_eq!(elsewhere_line["error"], json!("CDP needs a loopback host"));
+    // And without the address that means signed in, it is a usage error
+    assert!(endless.exit_code != 0 && !endless.stdout.contains("\"link\""), "{}{}", endless.stdout, endless.stderr);
+    assert!(!calls.exists(), "{}", std::fs::read_to_string(&calls).unwrap_or_default());
+}
+
 // ---- the listener ------------------------------------------------------------------------------------------------------------------
 
 #[test]

@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use std::net::TcpListener;
 use std::time::Duration;
 use crate::rig::*;
+use crate::support::{spawn_wf, RunOpts};
 
 fn chrome() -> Option<String> {
     cdp::launch::find_chromium().map(|p| p.display().to_string())
@@ -107,4 +108,73 @@ fn the_listener_drives_a_real_desktop_browser_through_a_login_and_delivers_the_c
         assert!(!everything.contains(secret), "{secret} reached the log");
     }
     kill_chrome();
+}
+
+/// A headless Chromium on `url` with its debugging port, killed at the end of the test.
+struct Browser {
+    child: std::process::Child,
+    endpoint: String,
+}
+
+impl Browser {
+    fn on(url: &str, profile: &std::path::Path) -> Browser {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let mut command = std::process::Command::new(chrome().expect("no Chromium: set WF_CHROMIUM or install one under PLAYWRIGHT_BROWSERS_PATH "));
+        command.args(["--headless=new", "--no-sandbox", "--disable-gpu", &format!("--remote-debugging-port={port}"), &format!("--user-data-dir={}", profile.display()), url]);
+        let child = command.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+        let endpoint = format!("http://127.0.0.1:{port}");
+        waits::wait_until("the browser's debugging port", Duration::from_secs(60), || cdp::attached::browser_ws_url(&endpoint).ok()).unwrap();
+        Browser { child, endpoint }
+    }
+}
+
+impl Drop for Browser {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn a_running_browser_is_shown_to_whoever_has_the_link_until_its_page_is_signed_in_or_the_run_is_stopped() {
+    // Given a browser on this machine at a site's sign-in page, where one tap anywhere signs in
+    let c = Container::new();
+    let site = Recorder::start(|req| Answer {
+        status: 200,
+        headers: vec![("content-type".into(), "text/html".into())],
+        body: if req.url.starts_with("/home") { b"home".to_vec() } else { b"<!doctype html><body style=\"height:100vh\" onclick=\"location.href='/home?session=s3cret'\">sign in</body>".to_vec() },
+    });
+    let home = format!("http://127.0.0.1:{}/home", site.port);
+    let browser = Browser::on(&format!("http://127.0.0.1:{}/login", site.port), &c.dir.path().join("profile"));
+    let log = c.dir.path().join("tailscale.log");
+    c.stub("tailscale", &format!("case \"$1\" in status) echo '{{\"Self\":{{\"DNSName\":\"mac.tail1234.ts.net.\"}}}}';; *) echo \"$@\" >> '{}';; esac", log.display()));
+    let show = || spawn_wf(&["secret", "login", "show", "--cdp", &browser.endpoint, "--until", &home], &RunOpts::default().bin_dir(&c.bin).cwd(c.dir.path()));
+    let line = |out: &str, key: &str| logs_of(out).into_iter().find(|l| l.get(key).is_some());
+    let opened = |run: &crate::support::Spawned| {
+        let link = waits::wait_until("the link", Duration::from_secs(30), || line(&run.out(), "link")).unwrap_or_else(|e| panic!("{e}: {}", run.out()))["link"].clone();
+        let port: u16 = link.as_str().and_then(|l| l.strip_prefix("https://mac.tail1234.ts.net:")).and_then(|l| l.split('/').next()).and_then(|p| p.parse().ok()).unwrap_or_else(|| panic!("{link}"));
+        (port, token_of(&link))
+    };
+
+    // When it is shown, and the run is stopped before anyone signed in
+    let mut stopped = show();
+    let (first, _) = opened(&stopped);
+    stopped.signal("TERM");
+    // Then the run ends, and its route is closed
+    assert_eq!(stopped.wait(Duration::from_secs(20)), Some(143), "{}", stopped.out());
+    assert_eq!(c.tailscale_calls(), [format!("serve --bg --https={first} http://127.0.0.1:{first}"), format!("serve --https={first} off")]);
+
+    // When it is shown again, and a person opens the link and taps the page
+    let mut run = show();
+    let (port, token) = opened(&run);
+    let refused = fetch(port, "GET", "/frame", &[], None).status;
+    let frame = fetch(port, "GET", &format!("/frame?t={token}"), &[], None);
+    let tapped = fetch(port, "POST", &format!("/input?t={token}"), &[], Some(r#"{"type":"tap","x":60,"y":60}"#)).status;
+    // Then the page was a picture for the link alone, and the tap reached it
+    assert_eq!((refused, frame.status, &frame.body[..3], tapped), (403, 200, &[0xFF, 0xD8, 0xFF][..], 204));
+    // And the run ends saying where the page is, without what its address carries, and the route is closed
+    assert_eq!(run.wait(Duration::from_secs(30)), Some(0), "{}", run.out());
+    assert_eq!(line(&run.out(), "at").unwrap()["at"], json!(home), "{}", run.out());
+    assert!(!run.out().contains("s3cret"), "{}", run.out());
+    assert_eq!(c.tailscale_calls().last(), Some(&format!("serve --https={port} off")));
 }

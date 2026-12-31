@@ -14,7 +14,7 @@ Before the first tool call, check the request's shape. One known file and at mos
 
 ## Act, don't ask
 
-Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`wf secret get`; on the Mac the vault tokens are Keychain items named `BWS_*_ACCESS_TOKEN`, not shell env vars; `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
+Before asking the user for anything, try it; ask only after an attempt failed with a real error. Look for the credential (`wf secret get`; on the Mac the vault tokens are Keychain items named `BWS_*_ACCESS_TOKEN`, not shell env vars; `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once. The user works from a phone: a link beats a handover (a browser sign-in: `wf secret login show`), `https://` beats a custom scheme, say when a step needs a desktop.
 
 ## Code architecture
 

@@ -1,13 +1,13 @@
 // The container's browser, doubled: started on an address with a screen size, it speaks the browser's lines over a
 // Figma editor held in state.json beside this file. Each control's ref is its name, so a click says what it pressed.
-// Its owner signs in on the second look at the tabs when the state says `signsIn`.
+// A signed-out one is signed in by a tap on its page.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const file = new URL('./state.json', import.meta.url);
 const state = JSON.parse(readFileSync(file, 'utf8'));
 const [url, width, height] = process.argv.slice(2);
-Object.assign(state, { url, phase: 'editor', screen: `${width}x${height}`, viewed: Boolean(process.env.VIEW), profile: process.env.WF_DESIGN_PROFILE, browser: 'running' });
+Object.assign(state, { url, phase: 'editor', screen: `${width}x${height}`, profile: process.env.WF_DESIGN_PROFILE, browser: 'running' });
 
 const say = (line: object) => process.stdout.write(`${JSON.stringify(line)}\n`);
 const control = (role: string, name: string) => ({ role, name, ref: name });
@@ -58,13 +58,12 @@ const answers: Record<string, (args: { ref: string; text: string }) => object> =
     state.typed = typed;
     return { typed: typed.length };
   },
-  where: () => {
-    state.looks += 1;
-    if (state.signedOut && state.signsIn && state.looks > 1) {
-      state.signedOut = false;
-      state.url = 'https://www.figma.com/files/recent';
-    }
-    return { urls: [state.url] };
+  where: () => ({ urls: [state.url] }),
+  frame: () => ({ jpeg: Buffer.from(state.signedOut ? 'the sign-in page' : 'the files').toString('base64'), editable: state.signedOut }),
+  tap: () => {
+    state.signedOut = false;
+    state.url = 'https://www.figma.com/files/recent';
+    return {};
   },
   quit: () => {
     state.browser = 'quit';

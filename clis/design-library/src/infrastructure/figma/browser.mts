@@ -1,7 +1,7 @@
 // The browser `wf design publish` drives, run by Node (which strips the types) inside a Linux container: a windowed Chromium on a screen of its
 // own (Figma refuses a headless one), so no window can reach the owner's screen. It answers one JSON line for each line
-// asked: state, click, type, where, quit. With VIEW set the screen is also served to a web viewer, for one sign-in.
-import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+// asked: state, click, type and where for a publish; frame, tap, scroll, write and key for its owner's sign-in; quit.
+import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
@@ -9,13 +9,21 @@ const [url, width = '1600', height = '1200'] = process.argv.slice(2);
 const PORT = 9222;
 const STARTED_MS = 60_000;
 const CALL_MS = 30_000;
+const FRONT_MS = 3_000;
 const QUIT_MS = 30_000;
+const EDITABLE = '(() => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)); })()';
+// The keys the login viewer sends beside text.
+const KEYS: Record<string, { code: number; text?: string; command?: string }> = {
+  Enter: { code: 13, text: '\r' },
+  Backspace: { code: 8, command: 'deleteBackward' },
+  Tab: { code: 9 },
+  Escape: { code: 27 },
+};
 const NAMED = new Set(['InlineTextBox', 'none', 'generic']);
 
 type Json = Record<string, any>;
 
 const say = (line: Json) => process.stdout.write(`${JSON.stringify(line)}\n`);
-const run = (program: string, args: string[], env: Record<string, string> = {}) => spawn(program, args, { stdio: 'ignore', env: { ...process.env, ...env } });
 
 // The first line `readable` gives that `wanted` accepts: a server says when it listens. Refused when `within` passes first.
 function said<T>(readable: NodeJS.ReadableStream, what: string, within: number, wanted: (line: string) => T | undefined | false): Promise<T> {
@@ -38,16 +46,9 @@ function chromium(): string {
   return `${root}/${build}/${folder}/chrome`;
 }
 
-function viewer() {
-  const packages = ['x11vnc', 'novnc', 'websockify', 'openbox'];
-  execFileSync('sh', ['-c', `apt-get update -qq && apt-get install -y -qq --no-install-recommends ${packages.join(' ')}`], { stdio: 'ignore', env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive' } });
-  run('openbox', []);
-  run('x11vnc', ['-display', process.env.DISPLAY as string, '-forever', '-shared', '-nopw', '-rfbport', '5900', '-quiet']);
-  run('websockify', ['--web', '/usr/share/novnc', process.env.VIEW as string, 'localhost:5900']);
-}
-
-// One connection to a debugging address: `send` answers with the method's result.
-async function connected(address: string) {
+// One connection to a debugging address: `send` answers with the method's result, or refuses once `within` has passed. A
+// page that is just opening can swallow a call.
+async function connected(address: string, within = CALL_MS) {
   const socket = new WebSocket(address);
   await new Promise<unknown>((open, refuse) => {
     socket.addEventListener('open', open);
@@ -63,10 +64,14 @@ async function connected(address: string) {
     if (answer.error) asked.refuse(new Error(answer.error.message));
     else asked.answer(answer.result);
   });
+  // A page can close under a call: the window a sign-in opened, once it is done.
+  socket.addEventListener('close', () => waiting.forEach(({ refuse }) => refuse(new Error('the page closed'))));
   const send = (method: string, params: Json = {}): Promise<any> =>
     new Promise((answer, refuse) => {
+      if (socket.readyState !== WebSocket.OPEN) return refuse(new Error('the page closed'));
       last += 1;
-      waiting.set(last, { answer, refuse });
+      const late = setTimeout(() => refuse(new Error(`${method} got no answer within ${within} ms`)), within);
+      waiting.set(last, { answer: (result) => (clearTimeout(late), answer(result)), refuse: (why) => (clearTimeout(late), refuse(why)) });
       socket.send(JSON.stringify({ id: last, method, params }));
     });
   return { send, close: () => socket.close() };
@@ -102,6 +107,27 @@ async function tools(chrome: ChildProcess, address: string): Promise<Record<stri
     await page.send('Accessibility.enable');
     return page;
   };
+  let shown: { id: string; page: Awaited<ReturnType<typeof connected>> } | undefined;
+  // `work` on the page in front: the browser lists the one used last first. A page that fails is connected to afresh next time.
+  const front = async (work: (page: Awaited<ReturnType<typeof connected>>) => Promise<Json>) => {
+    const tab = (await listed('/json/list')).find((one: Json) => one.type === 'page');
+    if (!tab) throw new Error('the browser shows no page');
+    if (shown?.id !== tab.id) {
+      shown?.page.close();
+      shown = { id: tab.id, page: await connected(tab.webSocketDebuggerUrl, FRONT_MS) };
+    }
+    const { page } = shown!;
+    return work(page).catch((error: Error) => {
+      page.close();
+      shown = undefined;
+      throw error;
+    });
+  };
+  const pressed = async (at: Awaited<ReturnType<typeof connected>>, point: { x: number; y: number }) => {
+    await at.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+    for (const type of ['mousePressed', 'mouseReleased']) await at.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+    return {};
+  };
   const middle = async (ref: string) => {
     const at = await attached();
     const backendNodeId = Number(ref);
@@ -118,10 +144,7 @@ async function tools(chrome: ChildProcess, address: string): Promise<Record<stri
       return { ...outlined(nodes), page: { url: result.value } };
     },
     click: async ({ ref }) => {
-      const point = await middle(ref);
-      const at = await attached();
-      await at.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
-      for (const type of ['mousePressed', 'mouseReleased']) await at.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+      await pressed(await attached(), await middle(ref));
       return { clicked: ref };
     },
     type: async ({ ref, text }) => {
@@ -131,6 +154,24 @@ async function tools(chrome: ChildProcess, address: string): Promise<Record<stri
       await at.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
       await at.send('Input.insertText', { text });
       return { typed: text.length };
+    },
+    frame: () =>
+      front(async (at) => {
+        const { data } = await at.send('Page.captureScreenshot', { format: 'jpeg', quality: 60 });
+        const { result } = await at.send('Runtime.evaluate', { expression: EDITABLE });
+        return { jpeg: data, editable: result.value === true };
+      }),
+    tap: ({ x, y }) => front((at) => pressed(at, { x, y })),
+    scroll: ({ x, y, dy }) => front((at) => at.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy })),
+    write: ({ text }) => front((at) => at.send('Input.insertText', { text })),
+    key: async ({ key }) => {
+      if (!KEYS[key]) throw new Error(`unsupported key ${key}`);
+      const { code, text, command } = KEYS[key];
+      const held = { key, code: key, windowsVirtualKeyCode: code };
+      return front(async (at) => {
+        await at.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...held, ...(text && { text }), ...(command && { commands: [command] }) });
+        return at.send('Input.dispatchKeyEvent', { type: 'keyUp', ...held });
+      });
     },
     // Closed through the browser itself, so it saves its cookies; the process is gone before this answers.
     quit: async () => {
@@ -150,7 +191,6 @@ async function main() {
   // The screen writes its number to the descriptor it is given once it takes connections.
   const screen = spawn('Xvfb', [':99', '-screen', '0', `${width}x${height}x24`, '-nolisten', 'tcp', '-displayfd', '3'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
   await said(screen.stdio[3], 'the screen', STARTED_MS, (line) => line.trim() === '99');
-  if (process.env.VIEW) viewer();
   // A profile last used by a container that was removed still names that container as its holder.
   for (const lock of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(`/profile/${lock}`, { force: true });
   const flags = ['--no-sandbox', '--user-data-dir=/profile', '--password-store=basic', '--no-first-run', '--no-default-browser-check', '--start-maximized', `--window-size=${width},${height}`, `--remote-debugging-port=${PORT}`];

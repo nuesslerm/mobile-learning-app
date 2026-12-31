@@ -87,7 +87,8 @@ secret                       Manage secrets (macOS Keychain locally; Bitwarden i
   env                        Print KEY=value lines for all available secrets (eval-safe)
   get                        Print raw value (exits 1 if missing)
   list                       Show all registered secrets and their sources
-  login                      Capture interactive tool logins (claude, codex, ...): `wf secret login <tool>` r
+  login                      Every sign-in a person does from their phone: a tool's, or a web page in any browser here
+    show                     Hand a browser that runs on this machine to a person, by a link for their phone
     capture                  Run an ARBITRARY interactive login on the shared VNC desktop from a JSON spec: o
     done                     Signal that an interactive login is finished
     launch-url               Navigate the shared VNC desktop's browser to <url> (e.g. a magic-link URL copied
@@ -1346,10 +1347,11 @@ outside the repository. A signed-out browser ends the run with "sign in once".
   --file          the library file's key (default: `file` in the record)
   --profile       the browser profile that holds the sign-in (default: figma-student)
   --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
-  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, serve its screen to a
-                  web viewer and print `sign in to Figma at <link>` on stderr (a tailnet https link when this machine
-                  is on a tailnet, so a phone reaches it; else http://127.0.0.1:16080), wait up to thirty minutes
-                  until Figma is signed in there, then quit it. Nothing is attached to the page while its owner signs in
+  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, show it through the
+                  viewer of `wf secret login show` and print `sign in to Figma at <link>` on stderr (a tailnet https
+                  link when this machine is on a tailnet, so a phone reaches it), wait up to twelve hours until
+                  Figma is signed in there, then close the link and quit the browser. The link holds its own token:
+                  give it to the owner, never to an issue, a commit or a log
 
 Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
 {group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
@@ -7729,8 +7731,10 @@ Commands:
                                         in place, keeping its key, value, note
                                         and id. DRY RUN unless --apply
   registry                              Secrets registry maintenance
-  login                                 Capture a tool's own login (claude, codex,
-                                        ...): `wf secret login <tool>`
+  login                                 Every sign-in a person does from their
+                                        phone: a tool's (`wf secret login
+                                        <tool>`), or a web page in any browser
+                                        here (`wf secret login show`)
   help [command]                        display help for command
 ```
 
@@ -8024,6 +8028,8 @@ Options:
 
 Run `wf secret login cf` or `wf secret login az` for local provider sign-in. These commands require the corresponding CLI on PATH and use device sign-in by default. Add `--browser` to open a browser. The provider CLI stores the session locally, and CI credentials live in Bitwarden Secrets Manager.
 
+Every sign-in only a person can do, done from their phone. For a web page in any browser on this machine: `wf secret login show`. Never build a viewer for it.
+
 Log a tool in (claude, codex, ...) by its own link: `wf secret login <tool>` runs the tool's login here, prints the link to open on any device (a phone is enough) and, where the tool shows one, the one-time code, waits until the login finished and stores the credential in the vault: codex and codex-ci the base64 of `auth.json`, claude the token `claude setup-token` prints as the plain string (both need the vault write token and the secret to exist, else create it with `wf secret create`). Neither the token nor the file is ever printed; the login's private directory (owner-only, in memory) is removed afterwards. `claude` asks for the code its web page shows: paste it when run in a terminal, or run `wf secret login claude --code <code>` from another shell, which hands it to the waiting login through a private control file. A tool with no link login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in through the shared VNC desktop's browser instead: the login stays on the VM and agent-shell gets its credential. `--copy` also writes the files the tool's config declares copyable to this machine's home. `--clear` empties the tool's vault secrets first (and removes its copyable files here).
 
 Usage: `wf secret login [options] [command]`
@@ -8051,6 +8057,9 @@ wf secret login az --browser
 
 ```text
 Usage: wf secret login [options] [command]
+
+Every sign-in only a person can do, done from their phone. For a web page in any
+browser on this machine: `wf secret login show`. Never build a viewer for it.
 
 Log a tool in (claude, codex, ...) by its own link: `wf secret login <tool>`
 runs the tool's login here, prints the link to open on any device (a phone is
@@ -8089,6 +8098,8 @@ Options:
 
 Commands:
   list        List login tools, their mode (link, vnc or local) and any vault key
+  show        Hand a browser that runs on this machine to a person, by a link for
+              their phone, until they are signed in
   capture     Run an ARBITRARY interactive login on the shared VNC desktop from a
               JSON spec and capture the credential out of the browser
   done        Signal that an interactive login is finished (what actually
@@ -8096,6 +8107,54 @@ Commands:
   launch-url  Navigate the shared VNC desktop's browser to an allowlisted URL
   listener    Run the auth-session listener (inside the shared desktop)
   help [command]  display help for command
+```
+
+</details>
+
+#### `wf secret login show`
+
+Hand a browser to a person for a sign-in only they can do: the page of a browser that runs on this machine, through a page made for a phone, behind a link that works on the tailnet and with its token only. The run waits until the page's address starts with `--until`, then closes the link. A command of ours calls `wf_login::show`.
+
+Usage: `wf secret login show --cdp <endpoint> --until <address> [--minutes <n>]`
+
+| Option | Meaning |
+|---|---|
+| `--cdp <endpoint>` | debugging address, as in `http://127.0.0.1:9222` |
+| `--until <address>` | what the page's address starts with once signed in |
+| `--minutes <n>` | how long the link works (default and most: 720) |
+
+Examples:
+
+```sh
+wf secret login show --cdp http://127.0.0.1:9222 --until https://example.com/home
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf secret login show --cdp <endpoint> --until <address> [--minutes <n>]
+
+Hand a browser to a person for a sign-in only they can do. It shows the page of
+a browser that runs on this machine (its debugging address, from
+`--remote-debugging-port`; headless will do, except for Google's sign-in, which
+refuses it) through a page made for a phone: a picture of it, taps, scrolling, a keyboard and paste.
+The first line holds the link. It works on the tailnet only, or on this machine
+alone where there is no tailnet, and for nobody without its token, so give it to
+the person and never put it in an issue, a commit or a log. The run waits until
+the page's address starts with --until, prints a second line and closes the
+link; a stopped run closes it too. The sign-in stays in that browser's profile.
+
+For a command of ours, call `wf_login::show` instead, as
+`wf design publish --sign-in` does for the browser in its container.
+
+Options:
+  --cdp <endpoint>   debugging address, as in http://127.0.0.1:9222
+  --until <address>  what the page's address starts with once signed in
+  --minutes <n>      how long the link works (default and most: 720)
+  -h, --help         display help for command
+
+Result: {ok, command, link, minutes}, then {ok, command, at}: the address
+without its query. A failure is {ok: false, error, next}.
 ```
 
 </details>
@@ -8125,7 +8184,8 @@ Usage: wf secret login capture [options]
 Run an ARBITRARY interactive login on the shared VNC desktop from a JSON spec:
 open a URL, let a human finish it on their phone, then capture the credential
 out of the browser and deliver it wherever the spec says. Nothing about the
-spec's tool needs to exist in this codebase.
+spec's tool needs to exist in this codebase. It needs the listener of
+clis/vnc-auth-capture deployed; without one, use `wf secret login show`.
 
 Options:
   --spec <path>       Path to a JSON spec file

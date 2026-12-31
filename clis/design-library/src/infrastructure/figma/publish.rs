@@ -4,18 +4,21 @@
 use crate::application::{failed, Failure};
 use crate::domain::library::publish::Change;
 use harness_browser::browser::{CONTAINER_BROWSERS, CONTAINER_IMAGE};
+use base64::Engine as _;
 use serde_json::{json, Value};
-use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
+use wf_login::{Frame, Input, Screen};
 
 const BROWSER: &str = include_str!("browser.mts");
 pub(super) const PROFILE: &str = "figma-student";
-/// Where the container's web viewer answers on this machine during a sign-in, and on the tailnet when there is one.
-const VIEW: u16 = 16080;
+/// The container's screen, wide enough for the editor's panels, or for a sign-in the narrowest a window can be.
+const EDITOR: [&str; 2] = ["1600", "1200"];
+const PHONE: [&str; 2] = ["500", "1000"];
 const LIBRARIES: [&str; 2] = ["Libraries", "Review unpublished changes"];
 const DIALOG: &str = "dialog \"Publish library\"";
 const DESCRIPTION: &str = "Description of changes (optional)";
@@ -24,11 +27,10 @@ const STARTED: Duration = Duration::from_secs(300);
 const LOADED: Duration = Duration::from_secs(90);
 const SHOWN: Duration = Duration::from_secs(30);
 const PUBLISHED: Duration = Duration::from_secs(180);
-const SIGNED_IN: Duration = Duration::from_secs(1800);
 const QUIT: Duration = Duration::from_secs(60);
 
 const INSTALL: &str = "wf design publish runs where a container runtime is (OrbStack or Docker on the Mac): start it; if the first start was too slow, pull the image once that wf design publish --help names";
-const SIGN_IN: &str = "sign in once: wf design publish --sign-in prints a link to the container's browser on Figma's sign-in page and waits thirty minutes for the sign-in; then run this again";
+const SIGN_IN: &str = "sign in once: wf design publish --sign-in prints a link that shows Figma's sign-in page on any device, a phone is enough, and waits for the sign-in; then run this again";
 const HELD: &str = "another publish may be running, or one was cut off: docker rm -f wf-design-<profile>, then run this again";
 const LOOK: &str = "look at the page yourself: wf design publish --sign-in shows the container's browser; Figma may have renamed a control this verb presses";
 
@@ -100,9 +102,24 @@ pub(super) struct Container {
 
 /// The browser of one visit: a line asked, a line answered.
 struct Tab {
-    child: RefCell<Child>,
-    asks: RefCell<Option<ChildStdin>>,
+    child: Mutex<Child>,
+    line: Mutex<Line>,
+}
+
+struct Line {
+    asks: Option<ChildStdin>,
     answers: Receiver<String>,
+}
+
+fn held<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
+    one.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Line {
+    fn answer(&self, within: Duration) -> Result<Value, String> {
+        let line = self.answers.recv_timeout(within).map_err(|_| format!("no answer within {} s.", within.as_secs()))?;
+        serde_json::from_str(&line).map_err(|_| format!("it answered {line}"))
+    }
 }
 
 impl Container {
@@ -114,84 +131,64 @@ impl Container {
         format!("wf-design-{}", self.profile)
     }
 
-    /// The command that runs the browser on `url`; `shown` also serves its screen to the web viewer.
-    fn command(&self, url: &str, shown: bool) -> Command {
-        let (width, height) = if shown { ("760", "1100") } else { ("1600", "1200") };
+    /// The command that runs the browser on `url`, on a screen of that size.
+    fn command(&self, url: &str, [width, height]: [&str; 2]) -> Command {
         let Some(stand_in) = &self.stand_in else {
             let mut docker = Command::new("docker");
             docker.args(["run", "--rm", "-i", "--ipc=host", "--name", &self.name(), "-v", &format!("{}:/profile", self.name()), "-e", "WF_BROWSER_JS", "-e", &format!("BROWSERS={CONTAINER_BROWSERS}")]).env("WF_BROWSER_JS", BROWSER);
-            if shown {
-                docker.args(["-e", "VIEW=6080", "-p", &format!("127.0.0.1:{VIEW}:6080")]);
-            }
             docker.args([CONTAINER_IMAGE, "sh", "-c", r#"printf %s "$WF_BROWSER_JS" > /browser.mts && exec node /browser.mts "$@""#, "sh", url, width, height]);
             return docker;
         };
         let mut program = Command::new(stand_in);
         program.args([url, width, height]).env("WF_DESIGN_PROFILE", &self.profile);
-        if shown {
-            program.env("VIEW", "6080");
-        }
         program
     }
 
-    fn open(&self, url: &str, shown: bool) -> Result<Tab, Failure> {
-        let mut child = waits::spawn(self.command(url, shown).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())).map_err(|e| failed(format!("cannot start the container's browser: {e}"), INSTALL))?;
+    fn open(&self, url: &str, screen: [&str; 2]) -> Result<Tab, Failure> {
+        let mut child = waits::spawn(self.command(url, screen).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())).map_err(|e| failed(format!("cannot start the container's browser: {e}"), INSTALL))?;
         let (asks, said) = (child.stdin.take().expect("a piped stdin"), child.stdout.take().expect("a piped stdout"));
         let (tell, answers) = channel();
         std::thread::spawn(move || BufReader::new(said).lines().map_while(Result::ok).try_for_each(|line| tell.send(line)));
-        let tab = Tab { child: RefCell::new(child), asks: RefCell::new(Some(asks)), answers };
-        match tab.answer(STARTED) {
+        let tab = Tab { child: Mutex::new(child), line: Mutex::new(Line { asks: Some(asks), answers }) };
+        let started = held(&tab.line).answer(STARTED);
+        match started {
             Ok(ready) if ready["ready"] == json!(true) => Ok(tab),
             Ok(refused) => Err(failed(format!("the container's browser did not start: {}", refused["error"].as_str().unwrap_or("it gave no reason")), INSTALL)),
             Err(why) => {
                 let mut said = String::new();
-                let _ = tab.child.borrow_mut().kill();
-                if let Some(mut errors) = tab.child.borrow_mut().stderr.take() {
+                let _ = held(&tab.child).kill();
+                if let Some(mut errors) = held(&tab.child).stderr.take() {
                     let _ = std::io::Read::read_to_string(&mut errors, &mut said);
                 }
-                let held = said.contains("is already in use");
-                Err(failed(format!("the container's browser did not start: {why} {}", said.trim()), if held { HELD } else { INSTALL }))
+                let taken = said.contains("is already in use");
+                Err(failed(format!("the container's browser did not start: {why} {}", said.trim()), if taken { HELD } else { INSTALL }))
             }
         }
     }
 
     /// `work` on the browser opened on `url`. Whatever comes of it, the browser is quit, which saves its sign-in.
-    fn visit<T>(&self, url: &str, shown: bool, work: impl FnOnce(&Tab) -> Result<T, Failure>) -> Result<T, Failure> {
-        let tab = self.open(url, shown)?;
+    fn visit<T>(&self, url: &str, screen: [&str; 2], work: impl FnOnce(&Arc<Tab>) -> Result<T, Failure>) -> Result<T, Failure> {
+        let tab = Arc::new(self.open(url, screen)?);
         let done = work(&tab);
         let quit = tab.quit();
         done.and_then(|done| quit.map(|()| done))
     }
-
-    /// The address the owner opens to see the container's browser: over the tailnet when this machine is on one, so a
-    /// phone reaches it, else on this machine alone. `true` when the tailnet serves it and has to stop after.
-    fn link(&self) -> (String, bool) {
-        let seen = "/vnc.html?autoconnect=1&resize=scale";
-        let local = (format!("http://127.0.0.1:{VIEW}{seen}"), false);
-        if self.stand_in.is_some() {
-            return local;
-        }
-        let status = waits::output(Command::new("tailscale").args(["status", "--json"]), CALL).ok().and_then(|ran| serde_json::from_slice::<Value>(&ran.stdout).ok());
-        let Some(name) = status.as_ref().and_then(|status| status["Self"]["DNSName"].as_str()).map(|name| name.trim_end_matches('.').to_string()).filter(|name| !name.is_empty()) else { return local };
-        let served = waits::output(Command::new("tailscale").args(["serve", "--bg", &format!("--https={VIEW}"), &format!("http://127.0.0.1:{VIEW}")]), CALL).is_ok_and(|ran| ran.status.success());
-        if served { (format!("https://{name}:{VIEW}{seen}"), true) } else { local }
-    }
 }
 
 impl Tab {
-    fn answer(&self, within: Duration) -> Result<Value, String> {
-        let line = self.answers.recv_timeout(within).map_err(|_| format!("no answer within {} s.", within.as_secs()))?;
-        serde_json::from_str(&line).map_err(|_| format!("it answered {line}"))
-    }
-
     fn call(&self, tool: &str, args: Value) -> Result<Value, Failure> {
-        let line = json!({ "tool": tool, "args": args });
-        let asked = self.asks.borrow_mut().as_mut().map_or(Err("it was quit".to_string()), |asks| writeln!(asks, "{line}").map_err(|e| e.to_string()));
-        let answer = asked.and_then(|()| self.answer(CALL)).map_err(|why| failed(format!("the container's browser did not answer {tool}: {why}"), HELD))?;
+        let asked = json!({ "tool": tool, "args": args });
+        let mut line = held(&self.line);
+        let sent = line.asks.as_mut().map_or(Err("it was quit".to_string()), |asks| writeln!(asks, "{asked}").map_err(|e| e.to_string()));
+        let answer = sent.and_then(|()| line.answer(CALL)).map_err(|why| failed(format!("the container's browser did not answer {tool}: {why}"), HELD))?;
         if answer["ok"] != json!(true) {
             return Err(failed(format!("the container's browser refused {tool}: {}", answer["error"].as_str().unwrap_or_default()), LOOK));
         }
         Ok(answer["result"].clone())
+    }
+
+    fn ended(&self) -> bool {
+        held(&self.child).try_wait().is_ok_and(|status| status.is_some())
     }
 
     fn page(&self) -> Result<Page, Failure> {
@@ -214,10 +211,10 @@ impl Tab {
     /// Quits the browser through itself, so it saves its cookies, and waits until the container is gone.
     fn quit(&self) -> Result<(), Failure> {
         let asked = self.call("quit", json!({}));
-        drop(self.asks.borrow_mut().take());
-        let gone = waits::wait_until("the container's browser to quit", QUIT, || self.child.borrow_mut().try_wait().ok().flatten().map(|_| ()));
+        drop(held(&self.line).asks.take());
+        let gone = waits::wait_until("the container's browser to quit", QUIT, || held(&self.child).try_wait().ok().flatten().map(|_| ()));
         if gone.is_err() {
-            let _ = self.child.borrow_mut().kill();
+            let _ = held(&self.child).kill();
         }
         asked.map(|_| ())
     }
@@ -255,12 +252,31 @@ impl Tab {
     }
 }
 
+/// The browser as the login viewer shows it: whichever window is in front, since a sign-in may open one of its own.
+impl Screen for Tab {
+    fn frame(&self) -> Result<Frame, String> {
+        let shot = self.call("frame", json!({})).map_err(|failure| failure.error)?;
+        let jpeg = base64::engine::general_purpose::STANDARD.decode(shot["jpeg"].as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+        Ok(Frame { jpeg, editable: shot["editable"] == json!(true) })
+    }
+
+    fn input(&self, input: &Input) -> Result<(), String> {
+        let (tool, args) = match input {
+            Input::Tap { x, y } => ("tap", json!({ "x": x, "y": y })),
+            Input::Scroll { x, y, dy } => ("scroll", json!({ "x": x, "y": y, "dy": dy })),
+            Input::Text(text) => ("write", json!({ "text": text })),
+            Input::Key(key) => ("key", json!({ "key": key })),
+        };
+        self.call(tool, args).map(|_| ()).map_err(|failure| failure.error)
+    }
+}
+
 fn address(file: &str) -> String {
     format!("https://www.figma.com/design/{file}")
 }
 
 pub(super) fn unpublished(container: &Container, file: &str) -> Result<Vec<Change>, Failure> {
-    container.visit(&address(file), false, |tab| {
+    container.visit(&address(file), EDITOR, |tab| {
         let dialog = tab.dialog()?;
         let found = changes(&dialog.outline).map_err(|e| failed(e, LOOK))?;
         tab.press(&dialog, "button", "Cancel")?;
@@ -269,7 +285,7 @@ pub(super) fn unpublished(container: &Container, file: &str) -> Result<Vec<Chang
 }
 
 pub(super) fn publish(container: &Container, file: &str, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure> {
-    container.visit(&address(file), false, |tab| {
+    container.visit(&address(file), EDITOR, |tab| {
         let dialog = tab.dialog()?;
         let found = changes(&dialog.outline).map_err(|e| failed(e, LOOK))?;
         if found.is_empty() {
@@ -286,19 +302,26 @@ pub(super) fn publish(container: &Container, file: &str, describe: &dyn Fn(&[Cha
     })
 }
 
-/// Shows the container's browser on Figma's sign-in page through a web viewer, says where, and waits until Figma is
-/// signed in there; answers the profile that now holds the sign-in.
+/// Shows Figma's sign-in page, in the container's browser, through the login viewer of `wf secret login show`, says where,
+/// and waits until Figma is signed in there; answers the profile that now holds the sign-in.
 pub(super) fn sign_in(container: &Container) -> Result<String, Failure> {
-    container.visit("https://www.figma.com/login", true, |tab| {
-        let (link, served) = container.link();
-        eprintln!("wf design publish: sign in to Figma at {link}");
-        let at_home = |at: Value| at["urls"].as_array().is_some_and(|urls| urls.iter().filter_map(Value::as_str).any(|url| url.starts_with("https://www.figma.com/files")));
-        // Asked for the tabs' addresses alone: nothing is attached to the page while its owner signs in.
-        let signed_in = waits::wait_until("Figma to be signed in, in the container's browser", SIGNED_IN, || tab.call("where", json!({})).ok().filter(|at| at_home(at.clone())).map(|_| ()));
-        if served {
-            let _ = waits::output(Command::new("tailscale").args(["serve", &format!("--https={VIEW}"), "off"]), CALL);
-        }
-        signed_in.map_err(|missed| failed(missed.to_string(), SIGN_IN))?;
+    let at_home = |at: &Value| at["urls"].as_array().is_some_and(|urls| urls.iter().filter_map(Value::as_str).any(|url| url.starts_with("https://www.figma.com/files")));
+    // Claimed first, so a stopped run closes the link and quits the browser.
+    wf_kit::stop::claim();
+    container.visit("https://www.figma.com/login", PHONE, |tab| {
+        let shown = wf_login::show(tab.clone(), wf_login::LINK_LIFE).map_err(|e| failed(e, "tailscale status says whether this machine is on the tailnet"))?;
+        eprintln!("wf design publish: sign in to Figma at {}", shown.link);
+        let signed_in = waits::wait_until("Figma to be signed in, in the container's browser", wf_login::LINK_LIFE, || {
+            if wf_kit::stop::requested() {
+                return Some(Err(failed("the sign-in was stopped", SIGN_IN)));
+            }
+            match tab.call("where", json!({})) {
+                Ok(at) => at_home(&at).then_some(Ok(())),
+                Err(gone) if tab.ended() => Some(Err(gone)),
+                Err(_) => None,
+            }
+        });
+        signed_in.map_err(|missed| failed(missed.to_string(), SIGN_IN))??;
         Ok(container.profile.clone())
     })
 }
