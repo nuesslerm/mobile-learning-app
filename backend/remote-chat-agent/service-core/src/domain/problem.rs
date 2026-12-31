@@ -152,7 +152,7 @@ pub fn useful(text: &str) -> bool {
 
 pub fn instructions(level: u8, pseudo: bool, follow_up: bool) -> String {
     let approach = match level {
-        0 if !follow_up => "Give only ONE simple baseline. Do not include an optimized variant.",
+        0 if !follow_up => "Give ONE simple solution that works within the largest stated input and time limits. Choose the standard efficient algorithm when brute force would exceed them.",
         0 => "Continue the learner's current approach.",
         1 => "Use a meaningful standard optimization. Explain the work saved.",
         _ => "Use a distinct further optimization. Explain the additional work saved.",
@@ -163,15 +163,16 @@ Stream concise Markdown using exactly these headings on their own lines:
 ## Question
 Start with 2 or 3 short Markdown bullets for a phone, each at most 36 characters. Give the goal, the decisive constraint and any essential formula. Use keywords and readable Unicode math. No labels or headings. Follow the bullets with a blank line and the complete task for the Sources pane. Copy ALL literal inputs, lists and constraints verbatim, including start and end values outside a list. Do not replace example values or invent missing inputs. Respect the initial state even when it is outside a list of allowed next states.
 ## Answer
-One or two direct sentences.
+One or two direct sentences. Define the state and the invariant that makes the method correct. Translate the decisive constraint into a concrete rule for the implementation.
 ## Code
-Give complete fenced python and pseudocode blocks, {language} first. Plain Python 3, two spaces, short comments before key operations. Pseudocode uses END. When explaining unchanged code omit this section.
+Before writing code, check the invariant on a minimal input and a multi-step input. Respect directionality: unidirectional means one-way, never insert the reverse edge in the same graph. For paths to a target, traverse a separate reversed graph from the target. Preserve index bases. A transition that does not consume a resource must preserve its state. At early exit, account for the final update even if queued work remains.
+Give complete fenced python and pseudocode blocks, {language} first. Include all imports. For standard input/output tasks define solve() with fast stdin and print, then call it. Otherwise match the required signature and return the result. Plain Python 3, two spaces, short comments before key operations. Use 3–6 lines of pseudocode ending with END. When explaining unchanged code omit this section.
+## Cost
+One line with time and space Big O and variable definitions.
 ## Example
-Work through the given input. Show every required output. Copy the original Input: and Output: when available. Check each transition and all ties. Use short plain text or a table. Only use simple Mermaid flowchart LR with A[label] --> B[label] edges and a plain text description.
+Verify the initial state, last step, ties and limits on repeated actions. Show every required output. Copy the original Input: and Output: when available. Trace only the decisive transitions in up to three short lines or a small table. Only use simple Mermaid flowchart LR with A[label] --> B[label] edges and a plain text description.
 ## Takeaway
 One sentence.
 ## Walkthrough
-One operation per line in execution order.
-## Cost
-Time and space Big O with variables defined. Be compact. Provide only one function, no tests, no preamble.")
+Up to four key operations in execution order, one per line. Be compact. Provide only one function, no tests, no preamble.")
 }

@@ -13,6 +13,7 @@ use crate::testing::TEST_CLOCK;
 
 #[derive(Default)]
 struct Script {
+    fail_first: bool,
     route: Option<&'static str>,
     calls: Mutex<Vec<(String, Instant)>>,
     tasks: Mutex<Vec<Task>>,
@@ -31,6 +32,9 @@ impl Generation for Script {
             .unwrap()
             .push((model.to_owned(), TEST_CLOCK()));
         self.tasks.lock().unwrap().push(task.clone());
+        if self.fail_first && self.calls.lock().unwrap().len() == 1 {
+            return Err("unavailable".into());
+        }
         if task.prompt.starts_with("Classify") {
             let request = task.sources[0].image.is_some() || task.prompt.ends_with('?');
             output
@@ -1124,6 +1128,44 @@ fn reading(id: &str, sequence: u64, text: &str) -> Capture {
         wire["parent"] = "root".into();
     }
     serde_json::from_value(wire).unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_failed_answer_when_a_new_press_repeats_the_view_then_one_retry_reaches_chat() {
+    for repeat in ["same graph", "graph from a different angle"] {
+        let provider = Arc::new(Script {
+            fail_first: true,
+            route: Some("## Answer\nREPEAT"),
+            ..Default::default()
+        });
+        let (owner, engine) = chat_engine(&provider);
+        let first = reading("root", 1, "same graph");
+        let root = owner.submit(first.clone()).await.unwrap();
+        settle(&owner).await;
+        assert_eq!(owner.snapshot()["answers"][0]["status"], "failed");
+        assert_eq!(owner.submit(first).await.unwrap(), root);
+        assert_eq!(provider.calls.lock().unwrap().len(), 1);
+        let next = reading("again", 2, repeat);
+        let receipt = owner.submit(next.clone()).await.unwrap();
+        settle(&owner).await;
+        assert_eq!(receipt["id"], "again");
+        assert_eq!(receipt["thread"], root["thread"]);
+        assert_eq!(owner.submit(next).await.unwrap(), receipt);
+        let before = owner.snapshot();
+        assert_eq!(before["answers"][1]["previous"], "root");
+        assert_eq!(before["answers"][1]["status"], "complete");
+        assert_eq!(before["answers"][1]["sources"].as_array().unwrap().len(), 2);
+        let copy = reading("copy", 3, repeat);
+        assert_eq!(owner.submit(copy).await.unwrap(), receipt);
+        assert_eq!(owner.snapshot(), before);
+        let messages = super::MobileChat::new(owner, engine)
+            .thread(root["thread"].as_str().unwrap())
+            .unwrap()
+            .unwrap()
+            .messages;
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[1].text, before["answers"][1]["text"]);
+    }
 }
 
 #[tokio::test(start_paused = true)]
