@@ -9,7 +9,7 @@ module: workflow
 
 ## Context
 
-`.agents/` is the one source for every agent tool: `instructions/` (each area's `AGENTS.md` + `CLAUDE.md`), `config/*.json` (hooks, permissions, MCPs, plugins, sources), `commands/`, `skills/`, `setup.sh`. `clis/agent-config-sync` renders them into real files (no symlinks) in Claude Code, Codex and opencode's native locations.
+`.agents/` is the one source for every agent tool: `instructions/` (the only source of rules: a file's path is the folder it applies to, and it becomes that folder's `AGENTS.md` + `CLAUDE.md`), `config/*.json` (hooks, permissions, MCPs, plugins, sources), `commands/`, `skills/`, `setup.sh`. `clis/agent-config-sync` renders them into real files (no symlinks) in Claude Code, Codex and opencode's native locations.
 
 ## Guidance
 
@@ -36,3 +36,46 @@ pnpm run sync:agent-config
 # Verify generated files are in sync before committing
 pnpm run sync:check
 ```
+
+## The parts in detail
+
+### Generated agent config
+
+`clis/agent-config-sync` (`pnpm run sync:agent-config`, also every SessionStart) renders the `.agents/` contract into real files, never symlinks:
+- Contract (zod-validated): `config/sources.json` (instruction dir, command/skill sources, setup script), `config/{hooks,permissions,mcps,plugins,claude-settings}.json`, `instructions/<area>.md` (`root.md` = repo root), `commands/*.md`, `skills/<name>/SKILL.md`.
+- Every instruction source becomes `<area>/AGENTS.md` (Codex, opencode) and `<area>/CLAUDE.md` (Claude Code).
+- Claude: `.claude/settings.json`, `.claude/{skills,commands}/`, `.claude/setup.sh`, `.mcp.json`. Codex: `.codex/{config.toml,hooks.json,execpolicy/project.rules}`; it reads `.agents/skills/` natively, so skills sourced elsewhere are copied in. opencode: `opencode.json`, `.opencode/{hooks.json,commands/}`; skills from `.agents/skills/`.
+- `pnpm run sync:check` (lefthook post-land) fails on any drifted, stale or symlinked output; generated files carry a header where the format allows comments.
+- Bootstrap: `.agents/setup.sh` (tool-agnostic). Claude runs it via the SessionStart hook (`.agents/hooks/session-setup.sh`); Codex cloud: set the environment's setup script to `bash .agents/setup.sh`.
+- Skills from `skills-lock.json` restore with `pnpm run skills:install` (overwrites local edits; manage skills with `npx skills add|update|remove|list`).
+
+### Basic Memory
+
+Basic Memory reads and writes Markdown in `.agents/tmp/basic-memory/`. Session setup runs `wf agent-config sync` to restore notes from `.agents/basic-memory.enc`. It resolves `BASIC_MEMORY_ENCRYPTION_KEY` through Bitwarden. Checkouts without key access can still sync agent configuration. `sync --check` only checks generated configuration.
+
+`.agents/config/memory.json` (`{ "basicMemory": true }`) makes Basic Memory the memory of this checkout, over the tool's own store that stays on elsewhere. Sync then writes `.claude/settings.local.json` with `autoMemoryDirectory` pointing at `.agents/tmp/basic-memory/claude` (an absolute path, so it stays out of the committed settings; other keys in that file are kept), and adds `[memories] use_memories = false, generate_memories = false` to `.codex/config.toml`: Codex has one machine-wide store with no setting to move it, so here it neither reads nor writes it. Remove the file or set the value false to hand memory back; a stale `autoMemoryDirectory` is left for the person to delete.
+
+After adding, editing, renaming or deleting notes, run `wf agent-config save-memory` and commit the changed `.agents/basic-memory.enc`. An unchanged collection produces identical archive bytes. The encrypted archive includes note paths and Markdown content. Attachments, the search database and MCP settings stay local.
+
+Sync preserves independent local edits. If the same note changed differently on both sides, sync reports the path before applying either version. To reconcile, move your local notes and `.agents/tmp/basic-memory.base` to a private directory, sync the Git version, then reapply the local edits and save. Keep the vault key available to read historical commits.
+
+### Adding hooks
+
+Add hooks to `.agents/config/hooks.json`, permissions to `.agents/config/permissions.json`, plugins to `.agents/config/plugins.json`, then `pnpm run sync:agent-config`.
+
+**Reducing manual approval prompts.** `claude.permissions.allow` in `.agents/config/permissions.json` is a living list, not a one-time setup. Every time a human has to manually approve a **Bash command** mid-session that was safe to run, add a `Bash(<tool>:*)` prefix entry and run `pnpm run sync:agent-config` before ending the turn. Never add a manual entry that would defeat `shared.deny` (`gh pr merge`, pushes to `main`/`master`, `LEFTHOOK=0`) — those stay hard-blocked via `claude.includeShared: true` regardless of how broad `allow` gets.
+
+**MCP tool permissions are fully automatic — never add an `mcp__*` line to `permissions.json` by hand.** Three tiers:
+- **Repo-declared servers** (`.agents/config/mcps.json`, e.g. `agentation`) get full access, auto-added as `mcp__<server>` (`deriveMcpServerAllowEntries` in `clis/agent-config-sync`) — add a server there and it's trusted on the next sync, no `permissions.json` edit.
+- **`FIRST_PARTY_TRUSTED_SERVERS`** (`clis/agent-config-sync/src/infrastructure/contract.rs`: `Claude_Code_Remote`, `github`, `ccd_session`, `Claude_Docs`) also get full access. These are Claude Code Remote's own infrastructure, not opt-in account connectors — confirmed absent from `ListConnectors`' org connector list (which does list Notion/Slack/Linear/Miro/Google Drive) — and they have no repo-side spawn command, so they can't be declared in `mcps.json` the normal way. This is a small, reviewed, deliberate exception list; it is not the place to re-add a connector just because a session happens to use it.
+- **Every other MCP server** (real opt-in account connectors — Notion, Slack, Linear, Miro, Google Drive, and any future one) is read-only by a PreToolUse hook (matcher `mcp__.*`, `clis/agent-config-sync/src/infrastructure/guard.rs`, wired via `wf agent-config mcp-guard`): a tool name that looks read-shaped (`get_`/`list_`/`search_`/`read_`/`fetch_`/… ) is auto-allowed, anything else is denied with a reason. This can't be expressed as a static `permissions.json` rule — Claude Code's `deny`/`ask` rules accept a full server wildcard (`mcp__*`) but always win over a more specific `allow`, and `allow` rules can't span servers via wildcard — so a hook is the only way to say "trust these, read-only for everyone else" without naming every non-trusted connector.
+- The read/write split is a naming-convention heuristic (fails closed on an unfamiliar verb), not a semantic one — MCP has no "this mutates" flag Claude Code's permissions consult. If a real opt-in connector needs full access, it either becomes a genuinely reviewed addition to `FIRST_PARTY_TRUSTED_SERVERS`, or (if it's repo-spawnable) a real server in `mcps.json` — there's no other place to grant it.
+- Covered by `clis/agent-config-sync/tests/flow.rs` (drives the real guard over stdin/stdout for every tier; no real MCP tool is ever called).
+
+### Project opencode agents
+
+`.opencode/agents/{implementer,researcher,reviewer}.md` are source files (not generated, not symlinked: opencode 1.18 does not read a symlinked `agents/` dir). Each pins `mode: subagent`, `model: minimax/MiniMax-M3` (deepseek-v4.1-flash is the fall-through when minimax is exhausted, decision 34), a `steps` budget and a `permission` map (implementer edits and runs commands; researcher and reviewer are read-only). Reach them with `wf rca ask --agent <name> …`; `opencode agent list` must show all three after an edit. `opencode run --model` overrides the agent's pin, so the harness rotation would hand a pinned agent to another provider on a timeout; a caller passes `opencodeDispatch({ models: [<the pinned model>] })` to keep the pin (decision 27). A read-only agent cannot write files: the document it produces is its final message, which the caller saves (decision 28).
+
+### Cua Driver (desktop automation MCP)
+
+macOS only. `.agents/setup.sh` installs the pinned `cua-driver` into `.agents/tmp/bin` (the app itself lands in `/Applications/CuaDriver.app`); `mcps.json` wires `cua-driver mcp` for Claude, Codex, opencode and Antigravity. Antigravity (`agy`, which replaced Gemini CLI here) reads the generated `.agents/mcp_config.json` (gitignored, rendered from `mcps.json` by `clis/agent-config-sync`, `env` included) and `.agents/skills/` directly; leave `~/.gemini/` alone. Grant Accessibility and Screen Recording once with `.agents/tmp/bin/cua-driver permissions grant`. Never run `cua-driver connect`, `mcp-config` or `skills install`: they write user-level configs.

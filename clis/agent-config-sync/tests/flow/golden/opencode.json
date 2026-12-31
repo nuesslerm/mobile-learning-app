@@ -15,8 +15,5 @@
   },
   "plugin": [
     "file://{ROOT}/plugin.js"
-  ],
-  "instructions": [
-    "vendor/rules/rule.md"
   ]
 }

@@ -1,4 +1,4 @@
-//! The executor channel: how rca asks the workspace's executor (`rca-exec`) to perform the actions a model takes (`docs/plans/rca-client/protocol.md`).
+//! The executor channel: how rca asks the workspace's executor (`rca-exec`) to perform the actions a model takes (`docs/solutions/architecture/rca-executor-channel.md`).
 //! `ExecutorChannel` is the port the MCP bridge and the agent API's file methods call; `Channel` is its implementation over a `FrameSink` (the
 //! transport, a WebSocket in the service) that matches result and stream frames to the requests by id.
 use async_trait::async_trait;

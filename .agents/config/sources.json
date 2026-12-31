@@ -6,8 +6,5 @@
   "skills": [
     ".agents/skills"
   ],
-  "rules": [
-    ".agents/rules/delegation.md"
-  ],
   "setup": ".agents/setup.sh"
 }

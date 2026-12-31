@@ -1,6 +1,6 @@
 # Features
 
-Loaded on demand when working under `frontend/mla-tamagui/features/`. The always-on rules live in the root `AGENTS.md`; this file carries the how-to for this area, moved here verbatim so the root stays small (known-gaps #51).
+Loaded on demand when working under `frontend/mla-tamagui/features/`. The always-on rules live in the root `AGENTS.md`; this file carries the how-to for this area.
 
 ## Features live in the app's features directory
 
@@ -24,12 +24,6 @@ Nx project of its own: kept here, they would make every package depend on the ap
 (`packages.ts` lists them for the app's configs; `tsconfig.json` names them). pnpm and Nx give each file to the
 innermost package or project, so an edit to a package reruns that package's tasks and its dependents', not the app's own.
 There are no `-mocks`/`-impl` sibling packages.
-
-## Flow tests
-
-Feature flow tests mount whole routes via `createFlowApp` with `useDependencyOverrides` overrides; how it works and how a feature opts in: `docs/solutions/testing/flow-tests-mount-whole-routes.md`.
-
-Never `vi.mock` in a flow test (oxlint rejects it). Interact through the `FlowSession` (`tap`, `type`, `layout`, `stroke`, `editor()`). A new fake for a port ships from the port owner's `testing` entry, never from the harness; only a native package is a harness stub (`frontend/libraries/flow-test-harness/README.md`, "Adding a double or a stub"). Where doubles live: `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`.
 
 ## Feature flags
 

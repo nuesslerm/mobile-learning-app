@@ -58,6 +58,14 @@ impl Checkout {
         run_in(&args, &mut stdin.as_bytes(), &|| root.clone())
     }
 
+    pub fn git(&self, args: &[&str]) -> bool {
+        let mut command = std::process::Command::new("git");
+        for inherited in ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"] {
+            command.env_remove(inherited);
+        }
+        command.args(args).current_dir(&self.root).status().unwrap().success()
+    }
+
     /// The PreToolUse hook's answer to a call of `tool`: exit code and stdout.
     pub fn guard(&self, tool: &str) -> (i32, String) {
         let out = self.run_with_stdin(&["mcp-guard"], &format!("{{\"tool_name\":\"{tool}\",\"tool_input\":{{}}}}"));

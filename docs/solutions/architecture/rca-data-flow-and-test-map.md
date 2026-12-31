@@ -227,7 +227,7 @@ One workflow, `.github/workflows/ci-compiled-graph.yml`, runs on every push to `
 
 How a test becomes a job:
 
-- `setup` runs `wf ci plan jobs`: every test whose inputs hash like no earlier pass gets a place in a job, the rest do not (`docs/solutions/ci/ci-pipeline-on-the-vm.md`).
+- `setup` runs `wf ci plan jobs`: every test whose inputs hash like no earlier pass gets a place in a job, the rest do not (`docs/solutions/ci/ci-pipeline.md`).
 - Every test stage replays through the Nx cache. A task whose inputs are unchanged replays its last pass.
 
 The local gate, `wf check --staged` in lefthook pre-commit, runs lint, clippy and unit tests of the packages the staged files belong to and the type check of every package that reads them, Rust and TypeScript alike. Flow and integration tests run in CI.
@@ -292,7 +292,7 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 - **`AGENT_PUBLIC_URL` in production.** The service reads it, but `backend/remote-chat-agent/docker-compose.prod.yml` does not set it. Without it the MCP URL given to a remote CLI is a loopback address. Whether the executor shares the service's host, or the value is set elsewhere, is unknown.
 - **Whether `backend/remote-chat-agent/docker-compose.prod.yml` is current.** It carries comments from the earlier Node service. Its values are indicative only.
 - **`Ports.spawner`** (direct `Processes`) is built in `main.rs` and stored, but no non-test consumer was found. It may be dead wiring.
-- **Two docs are partly stale.** `rca-service-executor-and-mappers.md` "Open" says provider logins run at the service; code routes them through the executor. `docs/plans/rca-client/architecture.md` describes the turn running in the service and the path `/exec/v2/channel?thread=`; code runs the CLI at the host and uses `/exec/v2/executors?workspace=`.
+- **Two docs are partly stale.** `rca-service-executor-and-mappers.md` "Open" says provider logins run at the service; code routes them through the executor. `docs/solutions/architecture/rca-client-parts.md` describes the turn running in the service and the path `/exec/v2/channel?thread=`; code runs the CLI at the host and uses `/exec/v2/executors?workspace=`.
 - **`@app/remote-chat-agent-contracts` (TS).** The plan lists unit, lint and typecheck for it. What it contains was not read.
 
 ## 7. Keeping this doc true

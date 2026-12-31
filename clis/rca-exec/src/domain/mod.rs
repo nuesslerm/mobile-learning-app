@@ -1,4 +1,4 @@
-//! The pure core of `rca-exec`: the executor port with the actions every model uses (`docs/plans/rca-client/protocol.md`), and the one function
+//! The pure core of `rca-exec`: the executor port with the actions every model uses (`docs/solutions/architecture/rca-executor-channel.md`), and the one function
 //! that maps a wire request `{tool, args}` onto it. The arguments and results are the contract crates' (`libraries/agent-api`). No I/O;
 //! paths are relative to the executor's root.
 use exec_fs::{BytesTo, BytesToResult, RemovePath, RemovePathResult, Browse, BrowseResult, ChunkResult, CreateFile, EntriesResult, Entry, ListDir, ListResult, MakeDir, MakeDirResult, PutBlob, PutBlobResult, PutTemp, PutTempResult, ReadChunk, ReadFile, ReadResult, SearchEntries, SecretFilePut, SecretFilePutResult, ArtifactRead, ArtifactStat, ArtifactStatResult, ArtifactWrite, ArtifactWriteResult, SessionScan, SessionsFound, SkillScan, SkillsFound, Stat, StatResult, WriteFile, WriteResult};

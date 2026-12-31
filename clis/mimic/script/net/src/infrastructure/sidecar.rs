@@ -1,4 +1,4 @@
-//! The phone behind a child process: one JSON object per line on its stdin and stdout (`docs/plans/mimic/orca-phone-protocol.md`). The child
+//! The phone behind a child process: one JSON object per line on its stdin and stdout (`docs/solutions/testing/mimic-orca-phone-protocol.md`). The child
 //! is the codec sidecar that wraps the real client's sealed session (Orca's `DirectRpcClient`), so the keys and the handshake stay in the
 //! client's own code. A control line carries an `id` and is answered `{id, ok}` or `{id, error}`; frames of an open stream, handshake steps
 //! and the end of the connection are unsolicited `{event}` lines. A reader thread splits the two, so an event that arrives while a call waits

@@ -1,3 +1,12 @@
+---
+title: Delegating work to cheap models
+date: 2026-12-31
+category: workflow
+tags: [delegation, rca, opencode, cost]
+problem_type: knowledge
+module: workflow
+---
+
 # Delegation to cheap models
 
 Check every user request against this table before your first tool call.

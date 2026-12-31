@@ -1,5 +1,5 @@
 // The Orca codec sidecar of the step interpreter: the phone's own pinned `DirectRpcClient` (keys, e2ee handshake, request tracker) behind one
-// JSON object per line on stdio (docs/plans/mimic/orca-phone-protocol.md). The host comes from the environment as for the `script` driver
+// JSON object per line on stdio (docs/solutions/testing/mimic-orca-phone-protocol.md). The host comes from the environment as for the `script` driver
 // (target.ts), or is an orcad provisioned at the pin. Control lines carry an `id` and are answered `{id, ok}` or `{id, error}`; frames of an open
 // stream and the end of the connection are unsolicited `{event}` lines in arrival order. Every decision (windows, ordering, masking, step
 // shapes) is the Rust interpreter's; this process only reports what crossed the client.

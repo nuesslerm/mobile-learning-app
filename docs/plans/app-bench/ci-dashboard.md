@@ -1,6 +1,6 @@
 # CI and app performance dashboard
 
-> Replaced on 30 Dec 2026: the dashboards of the app are published in its place (`docs/solutions/ci/ci-pipeline-on-the-vm.md`). This plan is kept as history.
+> Replaced on 30 Dec 2026: the dashboards of the app are published in its place (`docs/solutions/ci/ci-pipeline.md`). This plan is kept as history.
 
 1. Add `wf ci db dashboard` to export a versioned, bounded public snapshot from the encrypted CI ledger. Allowlist aggregated CI timings, cache counts and Tamil Review frames and commits. Exclude memory, raw samples, device identifiers, arbitrary labels and run logs. Keep the existing whole-file encryption and local `wf perf history --share` workflow.
 2. Build the static React dashboard under `tooling/ci-dashboard`. Show workflow status and jobs from the public GitHub API, with historical data from the published JSON. Give native lanes and React skins independent series. Provide date controls, chart tooltips, a sortable run table and reduced-motion support. Produce a locally verified preview using real benchmark data.

@@ -3230,7 +3230,7 @@ Lua only: `device:add_network_stub`, `device:get_network_stub_hits`, `device:get
 
 ### `wf exec`
 
-The executor of an rca workspace (docs/plans/rca-client/architecture.md). It runs
+The executor of an rca workspace (docs/solutions/architecture/rca-client-parts.md). It runs
 
 Usage: `wf exec [options] [command]`
 
@@ -3239,10 +3239,10 @@ Usage: `wf exec [options] [command]`
 ```text
 Usage: wf exec [options] [command]
 
-The executor of an rca workspace (docs/plans/rca-client/architecture.md). It runs
+The executor of an rca workspace (docs/solutions/architecture/rca-client-parts.md). It runs
 at the workspace, connects out to the rca service and performs every action a
 model takes there: run a command, read, write, edit, list, search and cancel,
-each confined to --root (docs/plans/rca-client/protocol.md). The agent CLIs run
+each confined to --root (docs/solutions/architecture/rca-executor-channel.md). The agent CLIs run
 in the rca service; this is the only part that touches the workspace.
 
 This is the separate binary rca-exec: `wf exec ...` runs `rca-exec exec ...` in
@@ -5605,7 +5605,7 @@ mimic.toml (paths relative to the file):
   driver = "stdio"                 command = ["node", "driver.mjs"]
   driver = "wire"                  a server observed through `wf mimic proxy record`: it names no command, and its
                                    pin stamps what was recorded through the proxy as recorded
-  driver = "script"                the step interpreter plays the corpus's `script` cases itself (docs/plans/mimic/step-language.md):
+  driver = "script"                the step interpreter plays the corpus's `script` cases itself (docs/solutions/testing/mimic-step-language.md):
   [reference.script]               target = "spawn" (the release the pin names, verified by sha256, started in a hermetic host)
                                    or "url" (addr = "127.0.0.1:7000", workspace = "/w", mint = ["cmd"] prints a credential)
                                    or "orca" (the phone's own client in a sidecar: sidecar = ["node", "cli.ts", "sidecar", "orca"],

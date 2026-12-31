@@ -312,7 +312,7 @@ fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &st
         .args(args)
         .current_dir(cwd)
         .envs(env.iter().map(|(k, v)| (k, v)))
-        // opencode never holds an Anthropic credential of any kind (infra/oracle-cloud/AGENTS.md).
+        // opencode never holds an Anthropic credential of any kind (clis/secrets/AGENTS.md).
         .env_remove("ANTHROPIC_API_KEY")
         .env_remove("ANTHROPIC_AUTH_TOKEN")
         .stdin(Stdio::null())

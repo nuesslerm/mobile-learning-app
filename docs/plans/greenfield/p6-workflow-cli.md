@@ -16,7 +16,7 @@ Callers were counted outside `clis/workflow-cli`, `dist/`, `bundle/` and `docs/a
 
 | Group / subs | Src LOC (use-cases + data it alone uses + cli.ts section) | Tests | Live callers | Verdict |
 |---|---|---|---|---|
-| `work`, `status [slug]` | ~90 cli (delegates to `clis/wf/bin/wf-worker.js`) | – | skills cf-work, cf-lfg, cf-plan; `.agents/rules/delegation.md` | KEEP |
+| `work`, `status [slug]` | ~90 cli (delegates to `clis/wf/bin/wf-worker.js`) | – | skills cf-work, cf-lfg, cf-plan; `docs/solutions/workflow/delegation.md` | KEEP |
 | `status all` | 78 `status-all.ts` + 66 | small | skill only | DROP |
 | `worker`, `caveat-guard`, `agent-config-sync` (passthroughs via `src/data/cliRegistry.ts`) | ~60 | – | `.agents/config/hooks.json` (caveat-guard, agent-config-sync sync) | KEEP, rename to `caveat` and `agents sync` |
 | `dispatch`, `opencode dispatch/batch/stats/savings/pricing/clear-cooldown` | 457 `dispatchCommands.ts` + 73 | – | 8 skills, 2 runbooks, `.agents/CLAUDE.md` | KEEP `dispatch`; fold the `opencode` subcommands into `dispatch --stats` etc. |

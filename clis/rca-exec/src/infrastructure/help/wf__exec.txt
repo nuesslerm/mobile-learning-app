@@ -1,9 +1,9 @@
 Usage: wf exec [options] [command]
 
-The executor of an rca workspace (docs/plans/rca-client/architecture.md). It runs
+The executor of an rca workspace (docs/solutions/architecture/rca-client-parts.md). It runs
 at the workspace, connects out to the rca service and performs every action a
 model takes there: run a command, read, write, edit, list, search and cancel,
-each confined to --root (docs/plans/rca-client/protocol.md). The agent CLIs run
+each confined to --root (docs/solutions/architecture/rca-executor-channel.md). The agent CLIs run
 in the rca service; this is the only part that touches the workspace.
 
 This is the separate binary rca-exec: `wf exec ...` runs `rca-exec exec ...` in

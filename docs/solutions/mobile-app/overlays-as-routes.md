@@ -1,3 +1,12 @@
+---
+title: Overlays as routes
+date: 2026-12-31
+category: mobile-app
+tags: [overlays, routes, sheets, deep-links]
+problem_type: knowledge
+module: frontend/mla-tamagui
+---
+
 # Overlays as router-addressable routes
 
 Bottom sheets and alert/prompt dialogs used to be imperative, ref-driven

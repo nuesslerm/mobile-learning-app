@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 # What a published crate holds: tests and fixtures stay out unless named here (`wf lib release` refuses a manifest without it).
 include = ["src/**", "Cargo.toml"]
-description = "The executor channel's wire (`docs/plans/rca-client/protocol.md`): request, result, output and subscribe frames, the error codes, the close code of a replaced channel, and the shape of an action"
+description = "The executor channel's wire (`docs/solutions/architecture/rca-executor-channel.md`): request, result, output and subscribe frames, the error codes, the close code of a replaced channel, and the shape of an action"
 
 [lib]
 doctest = false

@@ -1,13 +1,22 @@
+---
+title: rca client: three parts and one abstract API
+date: 2026-12-31
+category: architecture
+tags: [rca, executor, agent-api]
+problem_type: knowledge
+module: backend/remote-chat-agent
+---
+
 # rca client: three parts and one abstract API
 
-Owner direction, 2 Nov. Supersedes the placement in `protocol.md` where the executor sat inside `t3 serve`; the executor wire contract in `protocol.md` still holds.
+Owner direction, 2 Nov. Supersedes the placement in `rca-executor-channel.md` where the executor sat inside `t3 serve`; the executor wire contract in `rca-executor-channel.md` still holds.
 
 Owner direction, 18 Nov: **the agent CLIs (Claude Code, Codex, opencode) must be installed on the workspace host with their credentials; a turn runs the CLI there with its own native tools.** Nothing intercepts, proxies or replaces a tool call: no tool swap (`command_for_remote`), no MCP bridge of file and shell tools, no hook, no mirror. This supersedes the service-hosted placement and the executor-forwarded tool calls of the bullets below, which stay until the change lands (`docs/plans/rca-parity/plan.md`): `rca-exec` spawns the CLI for a turn and streams its events to the service, which keeps the thread, the neutral events and the agent API. Research behind it: Codex has an experimental remote exec-server and opencode overrides built-ins by name, but Claude Code has no remote tool backend, so one rule for all three is simpler than three seams.
 
 ## Parts
 
 - **rca service** (`backend/remote-chat-agent`): orchestrates turns (since 18 Nov the agent CLIs and their credentials are at the workspace host, started by the executor) and holds the extra model APIs. Exposes the **rca agent API** (below). Invokes the executor to act on a workspace.
-- **`rca-exec`** (new CLI, `clis/rca-exec`): the executor. Runs at the workspace, connects out to the rca service, and performs every action a model takes there (run a command, read, write, edit, list, search, cancel) through the executor contract of `protocol.md`. It is not part of `t3 serve` and is usable by anything that serves a workspace.
+- **`rca-exec`** (new CLI, `clis/rca-exec`): the executor. Runs at the workspace, connects out to the rca service, and performs every action a model takes there (run a command, read, write, edit, list, search, cancel) through the executor contract of `rca-executor-channel.md`. It is not part of `t3 serve` and is usable by anything that serves a workspace.
 - **`t3 serve`** (`clis/t3-serve`): a mapper only. T3 requests in, rca agent API calls out; the streamed rca events come back and are mapped to T3's events for parity. It holds no executor, no file access, no CLI and no credential.
 - **Other mappers** (the owner's second target is Orca, `github.com/stablyai/orca`, MIT: a React Native mobile companion that speaks a WebSocket RPC with NaCl end-to-end encryption, a per-device token from pairing and a `status.get` version handshake, protocol 3 with 2 as the minimum; its worktrees map onto the executor's `workspace`; it is built mainly around terminal streaming, so mapping rca's structured events needs the RPC list read first (`mobile/src/transport/direct-rpc-client.ts`, `mobile/scripts/mock-server.ts`, the v2 framing and the relay contract in `cloud/packages/relay-contract`), or any app that speaks a different protocol) are small adapters over the same rca agent API; the service does not change.
 
@@ -23,7 +32,7 @@ One WebSocket per client, `GET /agent/v1/socket`, bearer-authenticated (T3's pai
 
 ## Executor attachment
 
-- `rca-exec serve --rca-url <url> --workspace <id> --root <dir>` opens `GET /exec/v2/executors?workspace=<id>[&executor=<id>]` (the channel of `protocol.md`). Since M6 the registry is keyed by executor (`--executor`, default the workspace id), and each executor owns its root workspace plus the ones made later (`workspace.create`, `worktree.create`, routed to the executor that owns the repository); a second executor with the same id replaces the first with close code 4001 and keeps its workspaces, and a workspace another executor owns is refused with 409. `--worktree-base <dir>` widens confinement to the worktree base and `--browse-allow <dirs>` lists where `browse` may read (decision 8, proposed default awaiting owner confirmation).
+- `rca-exec serve --rca-url <url> --workspace <id> --root <dir>` opens `GET /exec/v2/executors?workspace=<id>[&executor=<id>]` (the channel of `rca-executor-channel.md`). Since M6 the registry is keyed by executor (`--executor`, default the workspace id), and each executor owns its root workspace plus the ones made later (`workspace.create`, `worktree.create`, routed to the executor that owns the repository); a second executor with the same id replaces the first with close code 4001 and keeps its workspaces, and a workspace another executor owns is refused with 409. `--worktree-base <dir>` widens confinement to the worktree base and `--browse-allow <dirs>` lists where `browse` may read (decision 8, proposed default awaiting owner confirmation).
 - `turn.start` names the `workspace`; the service fails with `NO_EXECUTOR` if no executor is attached for it. The MCP bridge of that turn forwards the CLI's tool calls to that executor.
 - The service holds no workspace and runs no turn outside this API: `/exec/v1` (its turns, `fs/*` and catalog, which read and wrote the service's own disk) and `POST /exec/v2/turns` were retired in M3, so a turn is `turn.start` and its files are the executor's (`file.list`, `file.read`, and since M6 `file.write`, `file.create`, `file.readChunk`, `file.stat`, `file.search`, `file.browse`, `turn.diff`, `thread.diff` of the `files.edit` group; `worktree.*` and `workspace.create/remove` make and forget workspaces, each owned by the executor that made it). A mapper opens the socket with a device bearer and holds no service secret: `t3 serve` reads `T3_RCA_BEARER` and names its workspace with `--rca-workspace`.
 
@@ -52,7 +61,7 @@ Owner direction, 3 Nov: the rca interface serves the Orca and the T3 mobile apps
 | `state` | `state.get/set {scope, key}` per paired device (quick commands, UI state, settings) | its settings | `settings.*`, `ui.get/set` |
 | `service` | `service.status` (versions, protocol, groups, uptime), liveness ping | `server.getConfig` | `status.get` and the capability negotiation |
 
-- **Executor additions**: `workspace`, `files` and `terminal` run at the workspace, so `rca-exec` gains `git_worktree`, `git_diff` and `pty` actions beside the existing six (contract in `protocol.md`, one flow test each against a real git repo and a real pty). Nothing in the service touches a workspace filesystem.
+- **Executor additions**: `workspace`, `files` and `terminal` run at the workspace, so `rca-exec` gains `git_worktree`, `git_diff` and `pty` actions beside the existing six (contract in `rca-executor-channel.md`, one flow test each against a real git repo and a real pty). Nothing in the service touches a workspace filesystem.
 - **Mappers own their wire**: `t3 serve` keeps T3 pairing and event shapes; a new `clis/orca-serve` owns the NaCl handshake, device token and RPC envelope and maps each Orca method to one group method. Neither wire leaks into the service; the service has one auth (a bearer per paired device) and one event model.
 - **Parity as a table**: each mapper ships a generated coverage table (app method -> group method or "not offered"), and a test fails when the app's method list (T3: the pinned conformance goldens; Orca: the mock server's handler list at a pinned commit) names a method with no row. `ssh.*` is "not offered" and stays out of `catalog.get`.
 - **Built (3 Nov, later)**: `files` (`file.read`, `file.list`, `file.diff` over the workspace's attached `rca-exec`; `git_diff` is its new action) and `workspace.list` (the attached workspaces; the rest of the `workspace` group is not built, so the group is not listed). `t3 serve --rca-url` asks `service.status` at startup and refuses another protocol or a missing group.
@@ -61,8 +70,8 @@ Owner direction, 3 Nov: the rca interface serves the Orca and the T3 mobile apps
 
 ## A real Orca host as the parity oracle (researched 3 Nov, not yet run)
 
-- Orca ships a headless host: `orca serve` (Linux `orca-ide serve`) runs orcad, a pure-Node server with no display or GPU, `--port`, `--json` and `--mobile-pairing` (prints the pairing URL). Upstream CI builds orcad (`pnpm build:orcad`) and runs it on ubuntu-24.04-arm without xvfb. Read at stablyai/orca `9f1b14d9` (v1.4.214).
+- Orca ships a headless host: `orca serve` (Linux `orca-ide serve`) runs orcad, a pure-Node server with no display or GPU, `--port`, `--json` and `--mobile-pairing` (prints the pairing URL). Upstream CI builds orcad (its `build:orcad` script) and runs it on ubuntu-24.04-arm without xvfb. Read at stablyai/orca `9f1b14d9` (v1.4.214).
 - Needs Node 24 and pnpm 12.14.0 (the sandbox has 22 and 10.28) and a C++ toolchain for the patched `node-pty` and `cpu-features`. The install footprint is unmeasured; the sandbox's 1.7 GB free is likely too little, so the oracle runs on the VM runner.
 - Oracle test: start orcad and `orca serve` side by side, pair the same test client with both, run the E2EE v2 handshake (`e2ee_hello` -> `e2ee_ready` -> `e2ee_auth` -> `e2ee_authenticated`), call `status.get` and every method the mapper offers, and diff the responses (ids and timestamps normalised). The method list comes from the host's `defineMethod` registry at the pinned SHA, so a new upstream method fails the coverage table.
 - Fallback when orcad cannot run on the VM: the owner pairs a phone to a real host once and the decrypted frames are pinned as goldens; they go stale per Orca release, so the SHA is pinned with them.
-- First step: on the VM runner, `pnpm build:orcad` and Orca's `smoke:orcad-terminal`, measuring disk and time.
+- First step: on the VM runner, its `build:orcad` script and Orca's `smoke:orcad-terminal`, measuring disk and time.

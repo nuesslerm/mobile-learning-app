@@ -126,7 +126,7 @@ await withServedApp(
       return;
     }
 
-    // The overlays are routes of their own (docs/overlays-as-routes.md), so
+    // The overlays are routes of their own (docs/solutions/mobile-app/overlays-as-routes.md), so
     // "the file exists" says nothing about whether the editor can reach one.
     await tapInApp('[data-testid="ProblemEditorInfoButton"]');
     let description = null;

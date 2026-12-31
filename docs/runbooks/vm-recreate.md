@@ -7,7 +7,7 @@ maxAgeDays: 90
 
 # vm-recreate
 
-The VM (`oci_core_instance.main`, A1.Flex 2 OCPU / 12 GB, 150 GB boot volume) is cattle. A recreate is one command after one preflight; cloud-init brings every project of `infra/oracle-cloud/vm-apps.json` back from the vault. Downtime is not a concern (`infra/oracle-cloud/AGENTS.md`). What matters is that nothing irreplaceable is lost and that the recreate can be repeated without a human. Run it from a session that reaches the Actions API, Bitwarden, the OCI API and the tailnet (a laptop or a cloud session).
+The VM (`oci_core_instance.main`, A1.Flex 2 OCPU / 12 GB, 150 GB boot volume) is cattle. A recreate is one command after one preflight; cloud-init brings every project of `infra/oracle-cloud/vm-apps.json` back from the vault. Downtime is not a concern (`docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md`). What matters is that nothing irreplaceable is lost and that the recreate can be repeated without a human. Run it from a session that reaches the Actions API, Bitwarden, the OCI API and the tailnet (a laptop or a cloud session).
 
 ## What a recreate destroys, and how each piece comes back
 
@@ -104,7 +104,7 @@ openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n' | wf secret create VM_STATE
 
 4. **Rebuilt agent-shell and `wf-bin`.** Cloud-init pulled the images at `latest`. The agent-shell image with the storage guard and `cpu_shares: 128` is built and shipped by the first CI run; to do it before that, redeploy the tag CI pushed: `wf ship agent-shell --ref <sha> --redeploy-only --tag sha-<8>` (agent-shell is deployed by hand), then check below.
 
-5. **`VM_HOST`.** The public IP changed. Update the CI vault project's `VM_HOST` (`ubuntu@<ip>`, from `wf vm terraform exec infra/oracle-cloud output -raw vm_host`) with the command in `infra/oracle-cloud/AGENTS.md` ("CI secrets live in Bitwarden"). It is not a GitHub Actions secret.
+5. **`VM_HOST`.** The public IP changed. Update the CI vault project's `VM_HOST` (`ubuntu@<ip>`, from `wf vm terraform exec infra/oracle-cloud output -raw vm_host`) with the command in `docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md` ("CI secrets live in Bitwarden"). It is not a GitHub Actions secret.
 
 6. **Check the restored state.** Nothing to run: cloud-init already restored every state volume from its newest verified snapshot before it started the first app (see "State backup", "Restore on a fresh VM"). Read `/home/ubuntu/provision-apps.log` (through `wf vm exec`) for one `state <volume>: restored (...)` line per volume; `none (no snapshot...)` is the first boot ever. A `FAILED` line names the volume that was not restored and the app that was therefore **not started**: fix the cause it names (the restic password in the vault, the bucket, a snapshot that never verified: `wf vm state verify`), then re-run `HOST_LABEL=main node /home/ubuntu/provision-apps.js` over `wf vm exec`, which restores into the still empty volume and starts the app. Then:
 
@@ -134,7 +134,7 @@ Stop at the first failure and take its rollback.
 - **Apply failed after the destroy.** The VM is already out of the state, so `--recreate` refuses (it would strand nothing, but it checks the state holds the VM). Run the guarded apply instead, which creates it: `wf vm terraform apply infra/oracle-cloud "$(wf secret get OCI_COMPARTMENT_OCID)"`. A post-apply plan that still shows changes is rolled back to the pre-apply state by `wf` itself. Capacity errors: step 3.
 - **State damaged.** `wf vm terraform exec infra/oracle-cloud state push -force <backup file from the preflight>`, then `plan`. The bucket also keeps object versions.
 - **A project does not come up.** `wf vm recover` health-sweeps every app and redeploys the unhealthy ones; for one project `wf ship --redeploy-only <app> --ref dev --tag <tag>`. A node that came up as `-1`: `wf vm net device retire --apply` (the old record is stale by then), then restart that project's sidecar.
-- **Nothing of the VM works at all.** Recreate again; there is no in-place repair of a boot volume to attempt first (break-glass via the dummy box is in `infra/oracle-cloud/AGENTS.md`).
+- **Nothing of the VM works at all.** Recreate again; there is no in-place repair of a boot volume to attempt first (break-glass via the dummy box is in `docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md`).
 
 ## After the recreate
 

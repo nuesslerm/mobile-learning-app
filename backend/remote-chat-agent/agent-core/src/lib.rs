@@ -1,4 +1,4 @@
-//! The rca agent API (`/agent/v1`, `docs/plans/rca-client/architecture.md`) without its groups: one JSON request/response socket that every
+//! The rca agent API (`/agent/v1`, `docs/solutions/architecture/rca-client-parts.md`) without its groups: one JSON request/response socket that every
 //! app mapper (`t3 serve`, an Orca mapper) speaks. A capability group implements `Group` (its methods, and how it answers them), and the
 //! composition root registers the groups on an `AgentApi`, which finds the group that serves a request's method and has it answer. This
 //! crate names no group, so adding one changes no line of it. `service.status` lists a group only when every method of it is served

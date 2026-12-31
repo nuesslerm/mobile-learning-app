@@ -107,5 +107,5 @@ Per `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`:
 
 - Secrets never leave the VM.
 - Every new secret use needs a catalogue entry and a policy rule, which is the point and the cost.
-- The broker is a single point of failure for deploys and secret-using CI; the VM's own recoverability rules (`infra/oracle-cloud/AGENTS.md`) apply to it.
+- The broker is a single point of failure for deploys and secret-using CI; the VM's own recoverability rules (`docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md`) apply to it.
 - Open: whether `build-env` signatures are verified by the workflow or by `wf`; decide in the implementation plan.

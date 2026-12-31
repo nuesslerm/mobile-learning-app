@@ -1,3 +1,12 @@
+---
+title: Which design-system component for which pattern
+date: 2026-12-31
+category: conventions
+tags: [design-system, components]
+problem_type: knowledge
+module: frontend/libraries/tamagui-design-system
+---
+
 # Component → Use-Case Catalog
 
 Quick reference for mapping common UI patterns to existing design-system primitives.

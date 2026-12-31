@@ -6645,6 +6645,14 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Benchmark (n=3, debug build on the Mac, no model): one thread took 7.9–10.4 s; sharing the files out over the processors takes 1.5–2.0 s, most of it listing the files.
 - Decision: keep. Next step down is 20, after splitting 62 functions.
 
+### 2026-12-31 — one source of agent rules, applied by path (#131, item 4.2)
+
+- `.agents/instructions/` is the only source. A file's path is the folder it applies to. The delegation table was a second source, loaded beside the root rules by Claude and opencode, never by Codex, and outside the size limit. Its short form is now in the root rules and the rest in `docs/solutions/workflow/delegation.md`.
+- Always loaded by Claude: 13,145 bytes before, 9,211 after. Rules loaded under `.agents/`: 10,688 bytes before, 2,059 after. A new budget holds each folder's rules under 4,096 bytes.
+- Benchmark (n=1 each, Haiku 5.5, no tools, six requests to route): before, the bulk rename in 14 files was "delegate" and the change to an unread file "self"; after, "decompose" and "delegate", as the table says. The other four answers are the same. 0.76 cents before, 0.55 after, with a partly warm cache in the second run.
+- `wf agent-config sync` now removes a generated rule file whose source is gone. The rules of the retired Oracle folder would otherwise have stayed in force.
+- Decision: keep.
+
 ### 2026-12-30 — reuse generated media across device input sessions (#142)
 
 - One macOS CLI run per case with a fresh cache, a debug build and no model. Generating “Why do we need a queue?” took 1,194 ms. Repeating it took 53 ms with the same 12,861 bytes. Changing the sentence took 1,072 ms and produced a different digest. A PNG took 689 ms and a two-second video using that frame took 166 ms.

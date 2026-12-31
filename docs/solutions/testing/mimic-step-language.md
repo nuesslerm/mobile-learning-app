@@ -1,3 +1,12 @@
+---
+title: The wf mimic step language
+date: 2026-12-31
+category: testing
+tags: [mimic, replay, step-language]
+problem_type: knowledge
+module: clis/mimic
+---
+
 # The `wf mimic` step language and interpreter
 
 One interpreter runs a case's `script` for both the reference (recording) and the candidate (replay); only the `Policy` differs. It lives in
@@ -10,9 +19,9 @@ Written by the design workflow of 15 Nov 2026; where the code differs, the code 
 
 ## 0. Scope and decisions (resolving the readers' contradictions)
 
-One interpreter in Rust runs the `script` op for BOTH recording (reference = real T3 / real orcad) and replay (candidate = t3-serve / orca-serve). Reference and candidate run identical code; the only difference is the `Policy` value (section 5). The op name stays `script` (clis/mimic/core/src/t3_golden.rs:18), so every committed cassette input stays valid.
+One interpreter in Rust runs the `script` op for BOTH recording (reference = real T3 / real orcad) and replay (candidate = t3-serve / orca-serve). Reference and candidate run identical code; the only difference is the `Policy` value (section 5). The op name stays `script` (clis/mimic/core/src/domain/t3_golden.rs), so every committed cassette input stays valid.
 
-Drift decisions (TS = tooling/mimic-drivers/src/t3/client.ts, RS = clis/t3-serve/tests/flow/support/mimic_t3.rs):
+Drift decisions (TS = the T3 client the drivers had until the Rust interpreter replaced it, RS = clis/t3-serve/tests/flow/support/mimic_t3.rs):
 - Op key: the entry must have exactly one key that is not `await`/`capture`; that key is the op. 0 or 2+ such keys is a request error. (TS takes the first key, client.ts:56; RS skips only `await`, mimic_t3.rs:213, which breaks on key-sorted cassette files carrying `capture`.)
 - await order: TS order. After a ws-send with `await:"exit"`: wait for the Exit, THEN quiet window. (RS settled first, mimic_t3.rs:247-254.)
 - Plain ws-send of a `_tag:"Request"` frame without await: wait up to `first_answer_ms` for the first s2c frame, then quiet window (RS behaviour, adopted for both sides; TS had none). Other frames: quiet window only.
@@ -33,7 +42,7 @@ Entry = JSON object: one op key + optional `capture` (all ops) + optional `await
 
 ## 2. T3 dialect: steps
 
-Output step shape and key order: `{dir, channel, kind, rid?, payload}` (client.ts:29-37). Built only through `mimic_core::wire::{WireEvent, raw_steps}` (clis/mimic/core/src/wire.rs:61), never by hand in the interpreter, except `driver` steps.
+Output step shape and key order: `{dir, channel, kind, rid?, payload}` (client.ts:29-37). Built only through `mimic_core::wire::{WireEvent, raw_steps}` (clis/mimic/core/src/domain/wire.rs), never by hand in the interpreter, except `driver` steps.
 
 | op | arg fields (defaults) | semantics | emits |
 |---|---|---|---|

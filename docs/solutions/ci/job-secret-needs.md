@@ -13,7 +13,7 @@ applies_when:
 tags: [ci, secrets, vault, bitwarden, runners, scopes]
 ---
 
-> Historical: this page describes the reusable `pipeline.yml` pipeline and its callers, removed on 16 Dec 2026. The only CI workflow now is `ci-compiled-graph.yml` (`ci-pipeline-on-the-vm.md`).
+> Historical: this page describes the reusable `pipeline.yml` pipeline and its callers, removed on 16 Dec 2026. The only CI workflow now is `ci-compiled-graph.yml` (`ci-pipeline.md`).
 
 # Which vault keys each CI job reads
 
