@@ -1,7 +1,7 @@
 //! The LeetCode session as stored, the cookie string it is made from, and the registry of the one login capture that may run.
 
 use serde_json::{json, Map, Value};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 /// A session as stored; fields this service does not know survive a rewrite.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,14 +80,17 @@ pub const LOGIN_CAPTURE_TTL_MS: u64 = 5 * 60 * 1000;
 pub struct CaptureRegistry(Mutex<Option<u64>>);
 
 impl CaptureRegistry {
+    fn expires(&self) -> MutexGuard<'_, Option<u64>> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub fn status(&self, now: u64) -> Option<u64> {
-        let expires = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        expires.filter(|&at| now < at)
+        self.expires().filter(|&at| now < at)
     }
 
     /// `(started, expires_at)`: a running capture is never replaced.
     pub fn try_start(&self, ttl_ms: u64, now: u64) -> (bool, u64) {
-        let mut expires = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut expires = self.expires();
         if let Some(at) = expires.filter(|&at| now < at) {
             return (false, at);
         }
