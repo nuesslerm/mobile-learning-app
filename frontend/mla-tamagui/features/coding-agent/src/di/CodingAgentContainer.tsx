@@ -1,4 +1,4 @@
-import { ContextBoundary } from '@lib/app-platform';
+import { ContextBoundary, type DeviceInputs } from '@lib/app-platform';
 import { tracedPort } from '@lib/tracing';
 import { createWorkspaceTabsApi } from '../data/t3/workspaceTabs';
 import { ChatTextGate } from './ChatTextGate';
@@ -50,6 +50,7 @@ export function createDefaultPorts(
     imageActionsFor: overrides.imageActionsFor ?? imageActionsFor,
     copyMessage: overrides.copyMessage ?? copyMessage,
     pairingCamera: overrides.pairingCamera ?? pairingCamera,
+    pastePairingLink: overrides.pastePairingLink,
     workspaceTabs: traceOptional(overrides.workspaceTabs ?? (overrides.t3Mobile ? undefined : createWorkspaceTabsApi()), 'workspace_tabs'),
     t3Mobile: tracedPort(overrides.t3Mobile ?? createT3MobileApi(), 't3_mobile'),
     mobile: traceOptional(
@@ -83,10 +84,21 @@ function AppearanceGate({ children }: { children: ReactNode }) {
 
 export function CodingAgentContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(CODING_AGENT_OVERRIDES);
+  const { inputs } = useDependencyOverrides<{ inputs: DeviceInputs }>('deviceInputs');
   const { ports, queryClient } = useMemo(() => ({
-    ports: createDefaultPorts(overrides),
+    ports: createDefaultPorts(inputs ? {
+      pairingCamera: {
+        get: async () => ({ granted: false, canAskAgain: false }),
+        request: async () => ({ granted: false, canAskAgain: false }),
+      },
+      pastePairingLink: async () => {
+        const item = await inputs.paste();
+        return 'text' in item ? item.text : '';
+      },
+      ...overrides,
+    } : overrides),
     queryClient: createCodingAgentQueryClient(),
-  }), [overrides]);
+  }), [overrides, inputs]);
   return (
     <ContextBoundary name="coding-agent">
       <CodingAgentPortsProvider value={ports}>

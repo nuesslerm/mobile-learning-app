@@ -377,13 +377,12 @@ export function useJournal({
       const target = prior && selected;
       const fromExample = prior?.sources[0]?.kind === 'example';
       const parent = fromExample ? undefined : target?.id ?? prior?.revision;
-      const revise = mode === 'continue' && fresh.every((s) => s.kind === 'image');
       void feed.current
         .submit({
           id,
           parent,
           pseudo,
-          mode: !prior || fromExample ? 'new' : revise ? 'revise' : mode,
+          mode: !prior || fromExample ? 'new' : mode,
           sources: fromExample
             ? [{ id: 'example-' + order, kind: 'chat', at: order - 1, text: contextText(prior) }, ...fresh]
             : fresh,

@@ -194,6 +194,7 @@ export function Capture({
               <Item id="ReaderPaste" label="Clipboard" press={() => void capture('clipboard')} />
               {mode === 'continue' && chat && !s.demo && s.answer?.code && (
                 <Item
+                  id="ReaderChat"
                   label="Discuss this answer in chat"
                   press={() => {
                     const thread = s.share();

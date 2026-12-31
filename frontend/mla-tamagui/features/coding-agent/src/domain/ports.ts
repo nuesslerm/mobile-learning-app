@@ -140,6 +140,7 @@ export type CodingAgentPorts = {
   imageActionsFor(image: ChatImageFile, signal: AbortSignal): ImageActions | Promise<ImageActions>;
   copyMessage(text: string): Promise<boolean>;
   pairingCamera: PairingCameraPort;
+  pastePairingLink?: () => Promise<string>;
   t3Mobile?: T3MobilePort;
   workspaceTabs?: WorkspaceTabsPort;
   mobile?: MobilePort;

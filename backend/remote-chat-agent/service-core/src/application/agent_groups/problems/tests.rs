@@ -30,6 +30,21 @@ impl Generation for Script {
             .unwrap()
             .push((model.to_owned(), TEST_CLOCK()));
         self.tasks.lock().unwrap().push(task.clone());
+        if task.prompt.starts_with("Classify") {
+            let request = task.sources[0].image.is_some() || task.prompt.ends_with('?');
+            output
+                .send(
+                    if request {
+                        "## Answer\nREQUEST"
+                    } else {
+                        "## Answer\nEVIDENCE"
+                    }
+                    .into(),
+                )
+                .await
+                .unwrap();
+            return Ok(());
+        }
         if task.prompt.starts_with("Repair only") {
             if self.calls.lock().unwrap().len() >= 3 {
                 output
@@ -397,6 +412,53 @@ async fn given_a_failed_repair_when_retried_then_only_the_bad_part_is_requested_
         .prompt
         .starts_with("Repair only these incomplete or malformed sections: Example.")
         && t.sources.is_empty()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_two_answers_when_a_photo_asks_and_speech_clarifies_then_only_the_request_branches() {
+    let provider = Arc::new(Script::default());
+    let owner = real_threads(&provider);
+    let first = owner.submit(input("q1", None, Mode::New)).await.unwrap();
+    settle(&owner).await;
+    let mut next = input("q2", Some("q1"), Mode::Continue);
+    next.sources[0].kind = "speech".into();
+    next.sources[0].text = "Why BFS?".into();
+    let second = owner.submit(next).await.unwrap();
+    assert_eq!(first["thread"], second["thread"]);
+    settle(&owner).await;
+    let tip = owner
+        .lock()
+        .answers
+        .iter()
+        .find(|a| a.id == "q2")
+        .unwrap()
+        .text
+        .clone();
+    let mut camera = photo("photo", Some("q1"), "YWJj");
+    camera.mode = Mode::Continue;
+    let branch = owner.submit(camera).await.unwrap();
+    assert_ne!(first["thread"], branch["thread"]);
+    settle(&owner).await;
+    let mut evidence = input("constraint", Some("q1"), Mode::Continue);
+    evidence.sources[0].kind = "speech".into();
+    evidence.sources[0].text = "The words contain only lowercase letters.".into();
+    let updated = owner.submit(evidence.clone()).await.unwrap();
+    assert_eq!(updated["thread"], first["thread"]);
+    settle(&owner).await;
+    let before = provider.calls.lock().unwrap().len();
+    assert_eq!(owner.submit(evidence).await.unwrap(), updated);
+    assert_eq!(provider.calls.lock().unwrap().len(), before);
+    let library = owner.lock();
+    let correction = library
+        .answers
+        .iter()
+        .find(|a| a.id == "constraint")
+        .unwrap();
+    assert_eq!(correction.question, "q1");
+    assert_eq!(correction.previous.as_deref(), Some("q1"));
+    let current = library.tip(first["thread"].as_str().unwrap()).unwrap();
+    assert_eq!(current.id, "q2");
+    assert_eq!(current.text, tip);
 }
 
 #[tokio::test(start_paused = true)]

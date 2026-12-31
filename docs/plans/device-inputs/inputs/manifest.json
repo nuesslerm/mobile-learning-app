@@ -1,0 +1,98 @@
+{
+  "problem": {
+    "kind": "image",
+    "text": "Shortest path in an unweighted graph\nThere are n vertices numbered 0 to n-1.\nGiven undirected edges, source s and target t, return the\nminimum number of edges from s to t, or -1 if unreachable.\nUse breadth first search (BFS).\nExample: n=4, edges=[[0,1],[1,2],[0,3]], s=0, t=2. Output: 2.",
+    "file": "problem.png",
+    "sha256": "456f6e71b29e2c6dfe36c41ff79b353718924944d1a7980ff435dbba7c4828c1"
+  },
+  "spoken": {
+    "kind": "speech",
+    "text": "Why do we need a queue?",
+    "file": "spoken.m4a",
+    "sha256": "1bd0d7151e0e2b43cd6a1a0ad40f1d5af9a19f95071ca43f9ddcd8b5fb6bcb53"
+  },
+  "photographed": {
+    "kind": "image",
+    "text": "Follow-up question\nWhy should we mark a vertex visited when we enqueue it?",
+    "file": "photographed.png",
+    "sha256": "e0f7bbf6c3322d9255f01aa601b51424659905d946f745272a867ee7ae9e7405"
+  },
+  "constraint": {
+    "kind": "speech",
+    "text": "One more constraint. The graph may contain up to one hundred thousand vertices.",
+    "file": "constraint.m4a",
+    "sha256": "321a35d9a3d539c2efe7c8fe4853340f941a1d620d92315b384ff374e16f7092"
+  },
+  "page1": {
+    "kind": "image",
+    "text": "Two Sum. Given an array of integers find two distinct indices.",
+    "file": "page1.png",
+    "sha256": "e111fe7429b0db52e87e710d8815adf73be02391b006e546ef32566ade05a444"
+  },
+  "page2": {
+    "kind": "image",
+    "text": "The two values must add up to target. Exactly one solution exists.",
+    "file": "page2.png",
+    "sha256": "17e7750616d4fbe1cb9c17470f4e56739126a86adb08d5adce85d4da514e1edf"
+  },
+  "clipboard": {
+    "kind": "image",
+    "text": "Additional constraint: Input integers can be negative.",
+    "file": "clipboard.png",
+    "sha256": "f9dc8c9397ecc2967aede72707f124acf17958bf2c63cab94d9bfac594da79d2"
+  },
+  "pasted": {
+    "kind": "text",
+    "text": "Additional constraint: the array may contain duplicate numbers.",
+    "file": "pasted.txt",
+    "sha256": "3b007ae85f930a817b9953dbe6a4c61157e76e482e1d405fe12995ef827f343e"
+  },
+  "desktop": {
+    "kind": "image",
+    "text": "Additional constraint: The graph may have disconnected vertices.",
+    "file": "desktop.png",
+    "sha256": "41f84a119b6401288cd99895f67ccfcc8ae286b9b49d077d05ab0eb0577ad673"
+  },
+  "offline": {
+    "kind": "image",
+    "text": "Additional constraint: The input can contain parallel edges.",
+    "file": "offline.png",
+    "sha256": "510fd0e1ca511112d65d86504ae679737387c0b813c954c6bc1d200768e77277"
+  },
+  "later": {
+    "kind": "image",
+    "text": "Additional constraint: A vertex may have a self-loop.",
+    "file": "later.png",
+    "sha256": "b29d7e56e40b3f0411b2dab0dd09ea5736273011b8397fcedef158634268a983"
+  },
+  "explicit": {
+    "kind": "text",
+    "text": "How much memory does breadth first search need?",
+    "file": "explicit.txt",
+    "sha256": "09e41aa810c018f61a2a59469e2b1bc3fde2887ec4cdaf8f0682f91a4616f815"
+  },
+  "new": {
+    "kind": "image",
+    "text": "Constraint: source and target can be identical.",
+    "file": "new.png",
+    "sha256": "059793e9af37561139119b1464f9c13d28b2e2e4f897105b3ab581feb24f4d6e"
+  },
+  "fork": {
+    "kind": "image",
+    "text": "Constraint: all vertices are numbered from zero.",
+    "file": "fork.png",
+    "sha256": "6e3d2c16a02908452cb876b7e30f7547aef7bad3ad135a0f1320e40633b34728"
+  },
+  "continue": {
+    "kind": "image",
+    "text": "Constraint: isolated vertices are allowed.",
+    "file": "continue.png",
+    "sha256": "b7601392ca1df1248ca68140c97c2db20d28a4ed0ff6f788e2546880c9956319"
+  },
+  "override": {
+    "kind": "image",
+    "text": "Example to explain: the queue contains two vertices at distance 1.",
+    "file": "override.png",
+    "sha256": "35a09cdb2aea418e18637c3246e97f8e7b8933e16be95948e822f9ee3d1fa7e0"
+  }
+}
