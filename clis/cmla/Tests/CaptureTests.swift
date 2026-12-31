@@ -27,6 +27,35 @@ struct CaptureTests {
     }
 
     static func main() async throws {
+        // Given a selection only on the document, when reading it, then preserve the exact selected text.
+        let selection = "  x <= 2\n  x <= 2"
+        let selected = AXTextExtractor.blocks(role: "AXWebArea", value: nil, selection: selection,
+                                              visible: false, range: nil)
+        let full = AXTextExtractor.blocks(role: "AXTextArea", value: selection, selection: nil,
+                                          visible: false, range: CFRange(location: 0, length: 1))
+
+        // Given a clipped editor, when the reported range is invalid, then never emit offscreen content.
+        let raw = "🦊  ab\nnot visible"
+        func clipped(_ offset: Int, _ count: Int) -> [Document.Block] {
+            AXTextExtractor.blocks(role: "AXTextArea", value: raw, selection: "not visible",
+                                   visible: true, range: CFRange(location: offset, length: count))
+        }
+        let cases = [
+            ("document selection", selected == [.init(role: "AXSelectedText", text: selection)]),
+            ("full lines and indentation", full == [.init(role: "AXTextArea", text: selection)]),
+            ("UTF-16 clipping", clipped(2, 4) == [.init(role: "AXTextArea", text: "  ab")]),
+            ("unavailable range", clipped(-1, 0).isEmpty),
+            ("stale range", clipped(5, 800).isEmpty),
+            ("split surrogate", clipped(1, 4).isEmpty),
+            ("overflowing range", clipped(8, Int.max).isEmpty),
+            ("unbounded editor", AXTextExtractor.blocks(role: "AXTextArea", value: raw, selection: nil,
+                                                       visible: true, range: nil).isEmpty),
+            ("unlocated selection", AXTextExtractor.blocks(role: "AXWebArea", value: nil, selection: selection,
+                                                           visible: true, range: nil).isEmpty)
+        ]
+        for (name, passed) in cases where !passed { FileHandle.standardError.write(Data("failed: \(name)\n".utf8)) }
+        guard cases.allSatisfy({ $0.1 }) else { exit(1) }
+
         // Given explicit shortcuts, when used in another app, then only explicit AX reads text.
         precondition(Shortcut.ax.mode(browser: false, selected: .screenshot) == .ax)
         precondition(Shortcut.screenshot.mode(browser: true, selected: .ax) == .screenshot)
@@ -94,6 +123,6 @@ struct CaptureTests {
             _ = try await IngestClient.pair("http://example.invalid", code: "unused")
             fatalError()
         } catch IngestClient.Failure.invalid {}
-        FileHandle.standardOutput.write(Data("8 CMLA behavior groups passed\n".utf8))
+        FileHandle.standardOutput.write(Data("10 CMLA behavior groups passed\n".utf8))
     }
 }

@@ -40,3 +40,11 @@ CMLA used the same signature, server and permissions as the first trial. The bro
 The outage trial initially compared the global event sequence. The counter fell from 154 to 153 after service restart. RCA saves the library before incrementing the notification counter. Comparing all 29 saved answers, the selected ID and every source before and after the restart showed identical state. Further snapshots after the next two presses also excluded the failed ID. Keep the counter discontinuity visible for reconnect testing.
 
 The [editor control](editing.html) is a local interaction test. It is outside the ranked corpus. Open it in Chrome at 1512 × 950 without changing the selection. Capture, then type `<`. The output under the editor shows the result. An initial keyboard driver returned before the character was visible. The recorded trial used a normal System Events keystroke and waited for the document to report that the edit landed. Only the test driver types or switches windows.
+
+## AX selection and visible text
+
+An isolated Swift test supplied accessibility values directly. Four checks failed before the change. The document's own selection was lost. Unavailable and stale ranges returned the entire editor. Starting inside a surrogate pair produced a partial character. Full-document capture now keeps selected text, indentation and repeated lines. In visible mode, the collector rejects invalid boundaries, unbounded editor values and selections it cannot place in visible text. Both signed builds verified and all ten [Swift behavior groups](../../../../../clis/cmla/Tests/CaptureTests.swift) passed.
+
+[Chrome batches desktop](ax-denied-desktop.mp4) · [landscape web Reader](ax-denied-reader.mp4) · published run `run-d42d071d03eb4d8e`
+
+After installing that build, the actual AX-only shortcut still had no Accessibility grant. The Reader harness started at 1798697447701 ms UTC, with the desktop recording ready 762 ms later. Press `D46D149D-A250-4421-A04F-82883D8F4D37` began at 1798697448582 ms. It ended empty after 27 ms with zero text blocks, no image read and no submission. The 44-answer state, selection and event sequence 242 were byte-identical across the press. This exercises the permission guard only. Granted document reads and successful paired captures still require macOS consent.

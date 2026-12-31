@@ -55,6 +55,33 @@ enum AXTextExtractor {
     private static let roles: Set<String> = ["AXStaticText", "AXTextArea", "AXTextField", "AXHeading",
         "AXLink", "AXRow", "AXCell", "AXParagraph", "AXCode", "AXImage", "AXColumnHeader", "AXListItem"]
 
+    static func blocks(role: String, value: String?, selection: String?,
+                       visible: Bool, range: CFRange?) -> [Document.Block] {
+        let acceptsValue = roles.contains(role)
+        guard acceptsValue || role == "AXWebArea" else { return [] }
+        var result = [Document.Block]()
+        var text = acceptsValue ? value : nil
+        if visible, let original = text {
+            if let range {
+                let units = original.utf16
+                guard range.location >= 0, range.location <= units.count,
+                      range.length >= 0, range.length <= units.count - range.location else { return [] }
+                let lower = units.index(units.startIndex, offsetBy: range.location)
+                let upper = units.index(lower, offsetBy: range.length)
+                guard let start = String.Index(lower, within: original),
+                      let end = String.Index(upper, within: original) else { return [] }
+                text = String(original[start..<end])
+            } else if role == "AXTextArea" || role == "AXTextField" {
+                return []
+            }
+        }
+        if let text, !text.isEmpty { result.append(.init(role: role, text: text)) }
+        if let selection, !selection.isEmpty, !visible || text?.contains(selection) == true {
+            result.append(.init(role: "AXSelectedText", text: selection))
+        }
+        return result
+    }
+
     static func read(_ target: WindowTarget, visible: Bool, until deadline: ContinuousClock.Instant) -> Document? {
         guard AXIsProcessTrusted(), !Task.isCancelled else { return nil }
         let app = AXUIElementCreateApplication(target.pid)
@@ -64,16 +91,10 @@ enum AXTextExtractor {
         let url = attribute(root, "AXURL") as? URL
         let viewport = frame(root)?.intersection(target.frame) ?? target.frame
         var stack = [root]
-        var blocks = [Document.Block]()
+        var evidence = [Document.Block]()
         var bytes = 0
         var count = 0
-        func append(_ role: String, _ text: String?) {
-            guard let text, !text.isEmpty, blocks.count < 2048 else { return }
-            bytes += role.utf8.count + text.utf8.count
-            if bytes <= 128 * 1024 { blocks.append(.init(role: role, text: text)) }
-        }
-
-        while let element = stack.popLast(), count < 6000, blocks.count < 2048,
+        while let element = stack.popLast(), count < 6000, evidence.count < 2048,
               bytes < 128 * 1024, !Task.isCancelled, .now < deadline {
             count += 1
             var raw: CFArray?
@@ -82,29 +103,29 @@ enum AXTextExtractor {
                   let role = row[0] as? String, row[1] as? String != "AXSecureTextField",
                   row[7] as? Bool != true else { continue }
             let children = row[6] as? [AXUIElement] ?? []
-            if roles.contains(role), !visible || frame(element)?.intersects(viewport) == true {
+            if (roles.contains(role) || role == "AXWebArea"), !visible || frame(element)?.intersects(viewport) == true {
                 var value = row[2] as? String ?? (row[2] as? NSAttributedString)?.string
                 if children.isEmpty || role == "AXHeading" {
                     value = value ?? row[3] as? String ?? row[4] as? String
                 }
-                if visible, let original = value, CFGetTypeID(row[8] as CFTypeRef) == AXValueGetTypeID() {
+                var range: CFRange?
+                if visible, CFGetTypeID(row[8] as CFTypeRef) == AXValueGetTypeID() {
                     var r = CFRange()
-                    if AXValueGetValue(row[8] as! AXValue, .cfRange, &r), r.location >= 0, r.length >= 0,
-                       r.location + r.length <= original.utf16.count {
-                        value = (original as NSString).substring(with: NSRange(location: r.location, length: r.length))
-                    }
+                    if AXValueGetValue(row[8] as! AXValue, .cfRange, &r) { range = r }
                 }
-                append(role, value)
-                if let selection = row[5] as? String, !visible || value?.contains(selection) == true {
-                    append("AXSelectedText", selection)
+                for block in blocks(role: role, value: value, selection: row[5] as? String,
+                                    visible: visible, range: range) {
+                    bytes += block.role.utf8.count + block.text.utf8.count
+                    guard bytes <= 128 * 1024, evidence.count < 2048 else { break }
+                    evidence.append(block)
                 }
             }
             stack.append(contentsOf: children.reversed())
         }
-        guard !Task.isCancelled, blocks.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+        guard !Task.isCancelled, evidence.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               let latest = window(app, target: target), CFEqual(focused, latest),
               let active = target.browser ? document(latest, until: deadline) : latest,
               CFEqual(active, root), attribute(active, "AXURL") as? URL == url else { return nil }
-        return Document(scope: visible ? "visible" : "document", blocks: blocks)
+        return Document(scope: visible ? "visible" : "document", blocks: evidence)
     }
 }
