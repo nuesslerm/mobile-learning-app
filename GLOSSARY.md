@@ -122,7 +122,7 @@ The learner’s choice of how a capture relates to the current **problem**. **Ne
 
 **Capture source**
 
-Where a learner gets material for a **problem** or **follow-up question**. The desktop shortcut supplies screenshots. The microphone, camera, photo library and clipboard belong to the device running the reader.
+Where a learner gets material for a **problem** or **follow-up question**. The desktop shortcut supplies **desktop captures**. The microphone, camera, photo library and clipboard belong to the device running the reader.
 
 **Capture context**
 
@@ -130,11 +130,19 @@ The **problem**, conversation path, selected **explanation entry** and **solutio
 
 **Active capture context**
 
-The shared **capture context** that receives a new screenshot when the learner has not chosen another destination for it.
+The shared **capture context** that receives a **desktop capture** when the learner has not chosen another destination for it.
+
+**Desktop capture**
+
+Material the learner sends with one use of the desktop shortcut. It can be **accessibility text** or a **desktop screenshot**. The reader’s Screenshot hint leaves the destination unchanged.
+
+**Accessibility text**
+
+The text a browser exposes to assistive technology for the page the learner is viewing. It can include offscreen content and omit information drawn in a diagram.
 
 **Desktop screenshot**
 
-A capture sent by the desktop shortcut to the **active capture context** or a destination selected on the desktop. The reader's Screenshot menu item explains the shortcut and leaves its destination unchanged.
+An image of the browser window the learner captures. It preserves the spatial relationships between text, code and diagrams at that moment.
 
 ### Solutions and explanations
 
