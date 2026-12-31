@@ -6827,3 +6827,11 @@ One local invocation each of `wf test publish --no-record` on the same iPhone fl
 - **The publish dialog holds only the rows near the ones in sight**: 26 of 72 changes at first. The verb now brings the last row it read into sight until it has as many as the dialog counts, and fails when it cannot. Real library: 72 of 72 (69 components, 3 variable collections) in 36 s, start and quit included.
 - **A finished link answered "404 page not found"**, which reads as a failure to the person who just signed in. Decision: `tailscale serve` itself holds the text "Signed in. You can close this page." on that port, so it answers after our process has ended, on a reload too. The next link shown removes it. A viewer still open shows the same words.
 - Not covered: pressing Publish on the real file. That run is the next one, recorded.
+
+### 2026-12-31 — every use case is a span (#121, section 5)
+
+- Decision (owner): an `application` layer exports only use cases, their messages and answers, and ports, and every use case is traced. The span is opened in one place, `UseCase::run` of `libraries/use-case`; no handler names a span.
+- Measured before: 703 `pub fn` in 23 Rust application layers, 237 of them named nowhere outside the layer (by name, so approximate), and no `Handler` type.
+- Pilot, `reporting-service`: 18 public functions became 12 use cases; its API and its sweeps answer as before (the 9 earlier flow and 5 integration tests pass with only their imports changed), and a new flow test finds all 12 in the trace.
+- Two rules (`application-exports-only-use-cases`, `use-case-runs-through-its-binding`) cover a package from the day it sets `useCases = true`. The whole backend rule scan takes 1 s with them.
+- Kept out: a wrapper per function by hand (forgotten sooner or later) and a span on every public function (hundreds of helpers would hide the use cases).

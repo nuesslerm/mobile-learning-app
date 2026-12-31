@@ -5,4 +5,5 @@ pub mod host;
 pub mod plans;
 pub mod prune;
 pub mod sample;
+pub mod schedule;
 pub mod window;

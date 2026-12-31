@@ -2,7 +2,7 @@
 //! Its image keeps `cargo-chef` and the registry layer cache: a compiler cache built it in 223 s cold and 99 s warm, against 174-192 s and 14 s (decision log, 26 Oct).
 use axum::serve::ListenerExt;
 use clap::Parser;
-use reporting_core::application::{Heartbeat, NoHeartbeat, NoPublisher, RunnerSource, SamplePublisher};
+use reporting_core::application::ports::{Heartbeat, NoHeartbeat, NoPublisher, RunnerSource, SamplePublisher};
 use reporting_service::api::{App, Ports};
 use reporting_service::infrastructure::config::Config;
 use reporting_service::infrastructure::{DockerSocket, GithubRunner, HttpHeartbeat, OrdsStore, PlanFiles, ProcHost, SinkPublisher, SystemClock};

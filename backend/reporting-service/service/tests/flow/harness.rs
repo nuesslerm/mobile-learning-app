@@ -7,7 +7,7 @@ use axum::http::{header, Method, Request, StatusCode, Uri};
 use axum::Json;
 use http_body_util::BodyExt;
 use percent_encoding::percent_decode_str;
-use reporting_core::application::{Clock, Heartbeat, HostReaders, MetricsStore, NoPublisher, PortError, RunnerObservation, RunnerSource, SamplePublisher};
+use reporting_core::application::ports::{Clock, Heartbeat, HostReaders, MetricsStore, NoPublisher, PortError, RunnerObservation, RunnerSource, SamplePublisher};
 use reporting_core::domain::prune::StoragePolicy;
 use reporting_core::domain::sample::{Sample, SeriesPoint, SeriesQuery};
 use reporting_core::domain::window::granularity_for;
@@ -170,6 +170,10 @@ impl Default for Doubles {
     fn default() -> Self {
         Self { proc: Proc::new(false, vec![], None), clock: TestClock::new(NOW, 0), commit: None, socket: None, policy: StoragePolicy::FREE_TIER, beats: Arc::new(Beats::default()), publisher: Arc::new(NoPublisher), runner: None, bytes_per_row: 100 }
     }
+}
+
+pub fn observed(listener_up: bool, busy: bool, queued_jobs: u64) -> Option<RunnerObservation> {
+    Some(RunnerObservation { listener_up, busy, queued_jobs })
 }
 
 /// GitHub's view of the runner as a script: each observation is answered once, the last one repeating; `None` is GitHub not answering.

@@ -24,8 +24,9 @@ serde.workspace = true
 serde_json.workspace = true
 service-kit = { version = "0.1", registry = "mla", features = ["outbound"] }
 telemetry = { version = "0.1", registry = "mla", features = ["metrics"] }
-tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing.workspace = true
+use-case.workspace = true
 
 [dev-dependencies]
 waits = { version = "0.2", registry = "mla", features = ["tokio"] }
@@ -34,6 +35,8 @@ service-kit = { version = "0.1", registry = "mla", features = ["e2e", "blackbox"
 http-body-util.workspace = true
 tempfile.workspace = true
 tower = { workspace = true, features = ["util"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [package.metadata.arch]
 type = "rust-service"
+useCases = true

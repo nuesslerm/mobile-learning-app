@@ -1,0 +1,9 @@
+id: use-case-runs-through-its-binding
+valid:
+  - "async fn f(count: UseCase<CountSamples>) { count.run(CountSamples).await; }"
+  - "impl Handler<CountSamples> for CountSamplesHandler { async fn handle(&self, _: CountSamples) {} }"
+  - "fn f() { tokio::runtime::Handle::current(); }"
+invalid:
+  - "async fn f(handler: CountSamplesHandler) { handler.handle(CountSamples).await; }"
+  - "async fn f(h: CountSamplesHandler) { Handler::handle(&h, CountSamples).await; }"
+  - "async fn f(h: CountSamplesHandler) { <CountSamplesHandler as Handler<CountSamples>>::handle(&h, CountSamples).await; }"

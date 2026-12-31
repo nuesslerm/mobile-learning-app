@@ -1,35 +1,27 @@
 //! Five periodic jobs (the runner one only with a runner to watch). A job whose previous run is still going skips its tick (and says so) instead of piling up.
-use crate::application::sampler::Sampler;
-use std::future::Future;
+use reporting_core::application::ports::PortError;
+use reporting_core::application::sampling::{SampleContainers, SampleHost, SampleRunner, SampleStorage};
+use reporting_core::application::storage::PruneSamples;
+use reporting_core::domain::schedule::Intervals;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
+use use_case::{Message, UseCase};
 
 /// How late a tick may fire before it is reported.
 const LATE_TICK: Duration = Duration::from_secs(5);
 
-#[derive(Debug, Clone, Copy)]
-pub struct Intervals {
-    pub containers: Duration,
-    pub host: Duration,
-    pub runner: Duration,
-    pub storage: Duration,
-    pub prune: Duration,
-}
-
-impl Default for Intervals {
-    fn default() -> Self {
-        Self {
-            containers: Duration::from_secs(15),
-            host: Duration::from_secs(15),
-            runner: Duration::from_secs(15),
-            storage: Duration::from_secs(15 * 60),
-            prune: Duration::from_secs(6 * 3600),
-        }
-    }
+/// What runs on a timer; the runner's only with a runner to watch.
+#[derive(Clone)]
+pub struct Sweeps {
+    pub containers: UseCase<SampleContainers>,
+    pub host: UseCase<SampleHost>,
+    pub storage: UseCase<SampleStorage>,
+    pub runner: Option<UseCase<SampleRunner>>,
+    pub prune: UseCase<PruneSamples>,
 }
 
 pub struct Scheduler {
@@ -44,12 +36,7 @@ struct Running {
     idle: Notify,
 }
 
-fn job<F, Fut>(label: &'static str, every: Duration, running: Arc<Running>, run: F) -> JoinHandle<()>
-where
-    F: Fn() -> Fut + Send + Sync + 'static,
-    Fut: Future<Output = Result<(), crate::application::PortError>> + Send + 'static,
-{
-    let run = Arc::new(run);
+fn job<M: Message<Error = PortError> + Default>(label: &'static str, every: Duration, running: Arc<Running>, use_case: UseCase<M>) -> JoinHandle<()> {
     let in_flight = Arc::new(AtomicBool::new(false));
     tokio::spawn(async move {
         // The first run is one interval after start, like a timer, not at start.
@@ -66,10 +53,10 @@ where
                 tracing::warn!(job = label, "scheduler.tick_skipped");
                 continue;
             }
-            let (run, in_flight, running) = (run.clone(), in_flight.clone(), running.clone());
+            let (use_case, in_flight, running) = (use_case.clone(), in_flight.clone(), running.clone());
             running.count.fetch_add(1, Ordering::AcqRel);
             tokio::spawn(async move {
-                if let Err(error) = run().await {
+                if let Err(error) = use_case.run(M::default()).await {
                     tracing::error!(job = label, error = %error, "scheduler.job_failed");
                 }
                 in_flight.store(false, Ordering::Release);
@@ -82,49 +69,15 @@ where
 }
 
 impl Scheduler {
-    pub fn start(sampler: Arc<Sampler>, intervals: Intervals) -> Self {
-        let containers = sampler.clone();
-        let host = sampler.clone();
-        let storage = sampler.clone();
-        let runner = sampler.clone();
-        let prune = sampler;
+    pub fn start(sweeps: Sweeps, intervals: Intervals) -> Self {
         let running = Arc::new(Running::default());
         let mut handles = vec![
-            job("containers", intervals.containers, running.clone(), move || {
-                let sampler = containers.clone();
-                async move {
-                    let samples = sampler.containers(sampler.now()).await;
-                    sampler.store(samples).await
-                }
-            }),
-            job("host", intervals.host, running.clone(), move || {
-                let sampler = host.clone();
-                async move {
-                    let samples = sampler.host(sampler.now()).await;
-                    sampler.store(samples).await
-                }
-            }),
-            job("storage", intervals.storage, running.clone(), move || {
-                let sampler = storage.clone();
-                async move {
-                    let samples = sampler.storage(sampler.now()).await;
-                    sampler.store(samples).await
-                }
-            }),
-            job("prune", intervals.prune, running.clone(), move || {
-                let sampler = prune.clone();
-                async move { sampler.prune().await.map(|_| ()) }
-            }),
+            job("containers", intervals.containers, running.clone(), sweeps.containers),
+            job("host", intervals.host, running.clone(), sweeps.host),
+            job("storage", intervals.storage, running.clone(), sweeps.storage),
+            job("prune", intervals.prune, running.clone(), sweeps.prune),
         ];
-        if runner.runner.is_some() {
-            handles.push(job("runner", intervals.runner, running.clone(), move || {
-                let sampler = runner.clone();
-                async move {
-                    let samples = sampler.runner(sampler.now()).await;
-                    sampler.store(samples).await
-                }
-            }));
-        }
+        handles.extend(sweeps.runner.map(|runner| job("runner", intervals.runner, running.clone(), runner)));
         Self { handles, running }
     }
 
