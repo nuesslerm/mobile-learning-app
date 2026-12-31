@@ -245,7 +245,7 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
         },
       },
     ],
-    text: '## Question\nFind every pair\n## Answer\nCollect the matches.\n## Code\n~~~python\nreturn matches\n~~~',
+    text: '## Question\n- Find every pair\n- Distinct indices\n\nFind all matching pairs in the list.\n## Answer\nCollect the matches.\n## Code\n~~~python\nreturn matches\n~~~\n## Example\n~~~mermaid\ngraph LR\nA[Start] --> B[Match]\n~~~',
   };
   const selected: string[] = [];
   let send: (s: Snapshot) => void = () => {
@@ -284,8 +284,13 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
   expect(screen.queryByTestId('ReaderStatus')).toBeNull();
   expect(selected.at(-1)).toBe(revised.id);
   await session.tap('ReaderToggle');
+  expect(screen.getByTestId('ReaderQuestion').textContent).toContain('Distinct indices');
+  expect(screen.getByTestId('ReaderExplanation').textContent).not.toContain('Find all matching');
+  expect(screen.getByTestId('ReaderDiagram').textContent).toContain('Match');
   await session.tap('ReaderSources');
   const sources = () => screen.getByTestId('ReaderSourceList').textContent;
+  await session.tap('ReaderFullProblem');
+  expect(sources()).toContain('Find all matching pairs in the list.');
   expect(sources()).toContain('2 captures');
   expect(sources()).toContain('Image and accessibility text');
   expect(sources()).toContain('Return every pair');

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { notation } from './presentation';
 import type { CodeSection } from './answer';
 import {
   append,
@@ -164,14 +165,25 @@ function codeLanguage(label: string, known: ReadonlyMap<string, unknown>) {
 function readStream(text: string) {
   const fields = new Map<string, string>();
   const blocks = new Map<string, string[]>();
+  let fenceInProse: string | undefined;
   let section = '',
     block = '';
+  const appendLine = (line: string) => fields.set(section, (fields.get(section) ?? '') + line + '\n');
   for (const line of text.split('\n')) {
     const fence = /^\s*(?:```|~~~)([\w-]*)\s*$/.exec(line);
     if (block) {
       if (fence) block = '';
       else if (!/^`{1,2}$/.test(line)) blocks.get(block)?.push(line);
       continue;
+    }
+    if (fenceInProse !== undefined) {
+      if (fenceInProse === 'mermaid' || !fence) appendLine(line);
+      if (fence) fenceInProse = undefined;
+      continue;
+    }
+    if (fence && section && section !== 'code') {
+      fenceInProse = fence[1].toLowerCase();
+      if (fenceInProse !== 'mermaid') continue;
     }
     if (fence && section === 'code') {
       block = codeLanguage(fence[1], blocks);
@@ -180,17 +192,23 @@ function readStream(text: string) {
     }
     const name = /^##\s+(Question|Answer|Code|Example|Takeaway|Walkthrough|Cost)\s*$/i.exec(line);
     if (name) section = name[1].toLowerCase();
-    else if (section && !partialHeading.test(line)) fields.set(section, (fields.get(section) ?? '') + line + '\n');
+    else if (section && !partialHeading.test(line)) appendLine(line);
   }
   return { fields, blocks };
 }
 
 function plainText(markdown = '') {
-  return markdown
+  return notation(markdown)
     .trim()
+    .replace(/^#{1,6}[ \t]+/gm, '')
+    .replace(/^>[ \t]+/gm, '')
+    .replace(/\[([^\]\n]+)\]\(https?:\/\/[^)]+\)/g, '$1')
+    .replace(/^([ \t]*)[*-][ \t]+/gm, '$1• ')
+    .replace(/(?<![\w\x60])__([^_\n]+)__(?![\w\x60])/g, '$1')
+    .replace(/(?<![\w*\x60])\*([^*\s][^*\n]*?)\*(?![\w*\x60])/g, '$1')
     .replace(/`([^`\n]+)`/g, '$1')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
-    .replace(/^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/gm, '')
+    .replace(/^[ \t]*\|(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t]*(?:\n|$)/gm, '')
     .replace(/^\|(.+)\|[ \t]*$/gm, (_, row: string) => row.split('|').map((cell) => cell.trim()).join('  ·  '))
     .replace(/\n{3,}/g, '\n\n');
 }

@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlacedText } from '@lib/skin/ui';
 
 import type { ReaderAnswer } from '../domain/answer';
+import { cues } from '../domain/presentation';
 import { hasFork } from '../domain/journal';
 import { Action, type RailProps } from './Action';
 import { Capture, Recovery, Sources } from './Capture';
@@ -20,15 +21,20 @@ type RailGroup = RailProps['groups'][number];
 function ExplanationPane({
   answer,
   besideRail,
+  screen,
   position,
   remember,
 }: {
   answer: ReaderAnswer;
   besideRail: boolean;
+  screen: WorkspaceState['screen'];
   position: number;
   remember: (offset: number) => void;
 }) {
-  const { question, explanation } = answer;
+  const { question = '', explanation } = answer;
+  const summary = cues(question);
+  const { height, fontScale } = screen;
+  const lines = Math.max(1, Math.min(3, Math.floor((height / 5 - 12) / (18 * fontScale))));
   const insets = useSafeAreaInsets();
   const inset = besideRail ? 0 : insets.left;
   return (
@@ -40,15 +46,21 @@ function ExplanationPane({
       onScroll={(e) => remember(e.nativeEvent.contentOffset.y)}
       contentContainerStyle={[styles.content, { paddingLeft: 7 + inset }]}
     >
-      <PlacedText style={styles.question}>{question}</PlacedText>
+      <View testID="ReaderQuestion">
+        {summary.length ? summary.slice(0, lines).map((text, i) => (
+          <PlacedText key={i} style={styles.question} numberOfLines={1}>• {text}</PlacedText>
+        )) : (
+          <PlacedText style={styles.question} numberOfLines={lines}>{question}</PlacedText>
+        )}
+      </View>
       {explanation && (
         <>
           <PlacedText style={styles.answer}>{explanation.answer}</PlacedText>
           {!!explanation.examples.length && <Examples lines={explanation.examples} inset={inset} />}
           <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
           <View style={[styles.walkthrough, besideRail && styles.nearActions]}>
-            {explanation.walkthrough.map((step) => (
-              <PlacedText key={step} style={styles.detail}>
+            {explanation.walkthrough.map((step, index) => (
+              <PlacedText key={index} style={styles.detail}>
                 {step}
               </PlacedText>
             ))}
@@ -105,6 +117,7 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
         <ExplanationPane
           key={active}
           answer={answer}
+          screen={screen}
           besideRail={options.side === 'Right'}
           position={anchor?.explanation ?? 0}
           remember={(explanation) => reading.remember({ explanation })}

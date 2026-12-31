@@ -4,6 +4,8 @@ import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Glass, GlassMenu } from './GlassMenu';
+import { statement } from '../domain/presentation';
+import { parseStream } from '../domain/problems';
 import type { useJournal } from '../state/useJournal';
 
 type Session = ReturnType<typeof useJournal>;
@@ -364,8 +366,10 @@ export function Recovery({ session, close }: { session: Session; close: () => vo
 
 export function Sources({ session, add }: { session: Session; add: () => void }) {
   const [selected, setSelected] = useState('');
+  const [showProblem, setShowProblem] = useState(false);
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
+  const problem = previous ? parseStream(previous.text).question : session.answer?.question;
   const sources = previous?.sources ?? session.answer?.sources ?? [];
   const captures = sources.filter((s) => s.kind === 'image' || s.kind === 'ax').length;
   const labels = { ax: 'Accessibility text', image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
@@ -379,6 +383,21 @@ export function Sources({ session, add }: { session: Session; add: () => void })
           <PlacedText style={styles.sourceLabel}>Add context</PlacedText>
         </Pressable>
       </View>
+      {!!problem && (
+        <View style={styles.sourceCard}>
+          <Pressable
+            testID="ReaderFullProblem"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showProblem }}
+            onPress={() => setShowProblem(!showProblem)}
+            style={styles.sourceHeader}
+          >
+            <PlacedText style={styles.sourceLabel}>Full problem</PlacedText>
+            <Icon name={showProblem ? 'chevron-up' : 'chevron-down'} color="#dce8f8" size={16} />
+          </Pressable>
+          {showProblem && <PlacedText style={styles.sourceText}>{statement(problem)}</PlacedText>}
+        </View>
+      )}
       {!previous && !!session.answer?.attempt && (
         <View>
           <PlacedText style={styles.warning}>Captured attempt</PlacedText>
