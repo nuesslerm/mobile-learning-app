@@ -15,6 +15,7 @@ pub struct GenerateAnswer {
     pub(super) entry: Answer,
     pub(super) task: Task,
     pub(super) schedule: Schedule,
+    pub(super) draft: Option<super::schedule::RevisionDraft>,
     pub(super) start: Instant,
 }
 
@@ -34,7 +35,16 @@ impl GenerateAnswerHandler {
 }
 
 impl Handler<GenerateAnswer> for GenerateAnswerHandler {
-    async fn handle(&self, GenerateAnswer { entry, task, schedule, start }: GenerateAnswer) -> Result<(), String> {
+    async fn handle(
+        &self,
+        GenerateAnswer {
+            entry,
+            task,
+            schedule,
+            draft,
+            start,
+        }: GenerateAnswer,
+    ) -> Result<(), String> {
         let owner = &self.problems;
         let requires_code = entry.parent.is_none() || entry.previous.is_some();
         let repairing = entry.generation > 1
@@ -50,30 +60,43 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
         let mut result = if repairing {
             Ok(())
         } else {
-            owner.models.race(task,start,|text|{
-            let mut library=owner.lock();
-            let index=library.position(&entry).ok_or("expired answer")?;
-            if !started && useful(text) {
-                owner.begin(&entry,&library)?;
-                started=true;
-                if let Some(alternate) = alternative.take() {
-                    alternate.start(owner, &entry, text, start);
+            let emit = |text: &str| {
+                let mut library = owner.lock();
+                let index = library.position(&entry).ok_or("expired answer")?;
+                if !started && useful(text) {
+                    owner.begin(&entry, &library)?;
+                    started = true;
+                    if let Some(alternate) = alternative.take() {
+                        alternate.start(owner, &entry, text, start);
+                    }
                 }
+                if started && useful(text) {
+                    let delta = text.strip_prefix(&published).ok_or("conflicting answer")?;
+                    owner
+                        .engine
+                        .record(
+                            &entry.thread,
+                            Some(&turn(&entry)),
+                            ThreadEvent::message_delta(Role::Assistant, delta.into()),
+                        )
+                        .map_err(|e| e.0)?;
+                    published = text.into();
+                }
+                let a = &mut library.answers[index];
+                let offset = a.text.len();
+                let (offset, delta) = text
+                    .strip_prefix(&a.text)
+                    .map_or((0, text), |v| (offset, v));
+                let edits = parts::edits(&a.text, text);
+                let event = json!({"id":entry.id,"generation":entry.generation,"thread":entry.thread,"question":entry.question,"level":entry.level,"offset":offset,"text":delta,"edits":edits});
+                a.text = text.into();
+                owner.notify(&mut library, "problem.delta", event);
+                Ok(())
+            };
+            match draft {
+                Some(draft) => draft.publish(emit).await,
+                None => owner.models.race(task, start, emit).await,
             }
-            if started && useful(text) {
-                let delta=text.strip_prefix(&published).ok_or("conflicting answer")?;
-                owner.engine.record(&entry.thread,Some(&turn(&entry)),ThreadEvent::message_delta(Role::Assistant,delta.into())).map_err(|e|e.0)?;
-                published=text.into();
-            }
-            let a=&mut library.answers[index];
-            let offset=a.text.len();
-            let (offset,delta)=text.strip_prefix(&a.text).map_or((0,text),|v|(offset,v));
-            let edits=parts::edits(&a.text,text);
-            let event=json!({"id":entry.id,"generation":entry.generation,"thread":entry.thread,"question":entry.question,"level":entry.level,"offset":offset,"text":delta,"edits":edits});
-            a.text=text.into();
-            owner.notify(&mut library,"problem.delta",event);
-            Ok(())
-        }).await
         };
         let mut fixed = None;
         let mut missing = parts::problems(&published, requires_code);

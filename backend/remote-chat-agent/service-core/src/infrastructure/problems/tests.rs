@@ -37,6 +37,7 @@ impl Asked for Arc<Problems> {
 #[derive(Default)]
 struct Script {
     fail_first: bool,
+    route_delay: u64,
     route: Option<&'static str>,
     calls: Mutex<Vec<(String, Instant)>>,
     tasks: Mutex<Vec<Task>>,
@@ -59,6 +60,9 @@ impl Generation for Script {
             return Err("unavailable".into());
         }
         if task.prompt.starts_with("Classify") {
+            if self.route_delay != 0 {
+                waits::pace_async("scripted classification", Duration::from_secs(self.route_delay)).await;
+            }
             let request = task.sources[0].image.is_some() || task.prompt.ends_with('?');
             output
                 .send(
@@ -1423,4 +1427,94 @@ async fn given_a_large_window_when_solving_then_the_model_sees_a_preview_and_sou
     let reader = ImageReader::with_format(Cursor::new(data), ImageFormat::Png);
     assert_eq!(reader.into_dimensions().unwrap(), (1512, 950));
     assert!(tasks[0].prompt.contains("Shortest route"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_slow_route_when_a_window_adds_evidence_then_solving_overlaps_without_publishing_early(
+) {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nEVIDENCE"),
+        route_delay: 12,
+        ..Default::default()
+    });
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "late", None),
+        "/work".into(),
+    )
+    .unwrap();
+    owner
+        .submit(reading("root", 1, "B is closed"))
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let before = owner.snapshot();
+    let mut wire = desktop("scroll", "screenshot", true, false);
+    wire["parent"] = "root".into();
+    wire["mode"] = "continue".into();
+    let start = TEST_CLOCK();
+    let request = owner.submit(serde_json::from_value(wire).unwrap());
+    tokio::pin!(request);
+    tokio::select! {
+        _ = waits::pace_async("before route decision", Duration::from_secs(11)) => {},
+        _ = &mut request => panic!("published before classification"),
+    }
+    assert_eq!(owner.snapshot(), before);
+    request.await.unwrap();
+    let mut events = owner.changes();
+    loop {
+        let snapshot = owner.snapshot();
+        let scroll = &snapshot["answers"][1];
+        if scroll["status"] != "working" {
+            assert_eq!(scroll["status"], "complete");
+            assert_eq!(scroll["previous"], "root");
+            assert_eq!(scroll["sources"].as_array().unwrap().len(), 2);
+            break;
+        }
+        events.recv().await.unwrap();
+    }
+    assert!(TEST_CLOCK() - start < Duration::from_secs(14));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_slow_repeat_when_the_draft_is_pending_then_no_backup_or_chat_is_created_for_it() {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nREPEAT"),
+        route_delay: 8,
+        ..Default::default()
+    });
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "late", Some("alternate")),
+        "/work".into(),
+    )
+    .unwrap();
+    let receipt = owner
+        .submit(reading("root", 1, "B is closed"))
+        .await
+        .unwrap();
+    settle(&owner).await;
+    let before = owner.snapshot();
+    let mut wire = desktop("repeat", "screenshot", true, false);
+    wire["parent"] = "root".into();
+    wire["mode"] = "continue".into();
+    assert_eq!(
+        owner
+            .submit(serde_json::from_value(wire).unwrap())
+            .await
+            .unwrap(),
+        receipt
+    );
+    tokio::task::yield_now().await;
+    let tasks = provider.tasks.lock().unwrap();
+    let solvers = tasks
+        .iter()
+        .filter(|task| {
+            !task.prompt.starts_with("Classify") && task.sources.iter().any(|s| s.id == "repeat")
+        })
+        .count();
+    assert_eq!(solvers, 1);
+    assert_eq!(owner.snapshot(), before);
 }

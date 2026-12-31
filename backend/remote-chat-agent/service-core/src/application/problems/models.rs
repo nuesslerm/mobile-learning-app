@@ -2,7 +2,7 @@
 use crate::application::ports::generation::{Generation, Task};
 use crate::domain::problem::{desktop, useful};
 use std::sync::Arc;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Duration, Instant};
 use tracing::Instrument;
 
@@ -39,11 +39,21 @@ impl Models {
         models.race(task, start, emit).await
     }
 
-    #[tracing::instrument(name = "reader.generate", skip_all, fields(otel.kind = "internal"))]
     pub(crate) async fn race(
+        &self,
+        task: Task,
+        start: Instant,
+        emit: impl FnMut(&str) -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.race_when_ready(task, start, None, emit).await
+    }
+
+    #[tracing::instrument(name = "reader.generate", skip_all, fields(otel.kind = "internal"))]
+    pub(super) async fn race_when_ready(
         &self,
         mut task: Task,
         start: Instant,
+        mut ready: Option<oneshot::Receiver<()>>,
         mut emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let remaining =
@@ -124,7 +134,11 @@ impl Models {
             tokio::select! {
                 biased;
                 _=&mut deadline=>return Err("reader deadline".into()),
-                _=&mut hedge, if winner.is_none() && fallback.is_some()=>{
+                confirmed = async { ready.as_mut().expect("guarded").await }, if ready.is_some() => {
+                    confirmed.map_err(|_| "discarded revision")?;
+                    ready = None;
+                }
+                _=&mut hedge, if ready.is_none() && winner.is_none() && fallback.is_some()=>{
                     if let Some(model)=fallback.take(){alternate=Some(workers.spawn(launch(model,1)));}
                 }
                 Some((attempt,event))=rx.recv()=>{
@@ -151,6 +165,9 @@ impl Models {
                         done=>{
                             finished[attempt]=true;
                             if winner==Some(attempt){return done.map(|_|());}
+                            if attempt == 0 && fallback.is_some() && ready.is_some() {
+                                continue;
+                            }
                             if let Some(model)=fallback.take_if(|_|attempt==0) {
                                 alternate=Some(workers.spawn(launch(model,1)));
                             }
