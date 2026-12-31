@@ -7,8 +7,8 @@ paths:
   - "backend/remote-chat-agent/group-accounts/src/**"
   - "libraries/agent-api/agent-api-accounts/**"
   - "clis/orca-serve/map-accounts/src/**"
-  - "clis/t3-serve/core/src/application/usecases/prepare.rs"
-  - "clis/t3-serve/core/src/application/usecases/triage.rs"
+  - "clis/t3-serve/core/src/application/threads/prepare.rs"
+  - "clis/t3-serve/core/src/application/threads/triage.rs"
 opened: 2026-11-20
 last_verified: 2026-11-20
 links:

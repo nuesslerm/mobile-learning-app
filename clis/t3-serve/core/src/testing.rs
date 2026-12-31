@@ -1,8 +1,15 @@
 //! Doubles of every port: an in-memory store, a clock that moves when told, ids from a counter, a log that remembers.
+use crate::application::engine::{Dispatched, Engine, Failure};
 use crate::application::ports::*;
+use crate::application::runner::Runner;
+use crate::domain::command::Family;
+use crate::domain::decider::RunStep;
+use crate::domain::state::State;
+use crate::infrastructure::service::Service;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 pub struct FixedClock(AtomicI64);
 
@@ -580,5 +587,55 @@ impl AgentApi for ScriptedAgent {
         }
         self.wait("the follower stops", std::time::Duration::MAX, &mut || sink(serde_json::Value::Null) == Follow::Stop);
         Ok(())
+    }
+}
+
+/// The event engine behind a server, as a test looks into it and drives it past the front door.
+pub struct EngineDoor<'a>(&'a Engine);
+
+impl EngineDoor<'_> {
+    pub fn read<R>(&self, f: impl FnOnce(&State) -> R) -> R {
+        self.0.read(f)
+    }
+
+    pub fn dispatch(&self, family: Family, raw: &Value) -> Result<Dispatched, Failure> {
+        self.0.dispatch(family, raw)
+    }
+
+    pub fn record(&self, thread: &str, run: &str, step: &RunStep) -> Result<(), StoreError> {
+        self.0.record(thread, run, step)
+    }
+
+    pub fn active_run(&self, thread: &str) -> Option<String> {
+        self.0.active_run(thread)
+    }
+
+    pub fn next_queued(&self, thread: &str) -> Option<String> {
+        self.0.next_queued(thread)
+    }
+}
+
+impl Service {
+    pub fn engine(&self) -> EngineDoor<'_> {
+        EngineDoor(self.0.engine())
+    }
+}
+
+/// The run driver over an engine of its own.
+pub struct RunnerDoor(Arc<Engine>, Runner);
+
+impl RunnerDoor {
+    pub fn new(engine: Engine, agent: Arc<dyn AgentApi>, meta: Arc<dyn MetaStore>, log: Arc<dyn Log>, waiter: Arc<dyn Waiter>) -> RunnerDoor {
+        let engine = Arc::new(engine);
+        let runner = Runner::new(agent, engine.clone(), meta, log, waiter);
+        RunnerDoor(engine, runner)
+    }
+
+    pub fn engine(&self) -> EngineDoor<'_> {
+        EngineDoor(&self.0)
+    }
+
+    pub fn drain(&self, thread: &str) {
+        self.1.drain(thread);
     }
 }

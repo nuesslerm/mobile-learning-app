@@ -1,17 +1,29 @@
 //! Request parsing, routing and responses.
 use crate::infrastructure::socket;
-use serde_json::{json, Value};
-use std::io::{Read, Write};
+use serde_json::{Value, json};
 use serve_lifecycle::traffic::Stream;
+use std::io::{Read, Write};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
-use t3_contracts::environment::ORCHESTRATION_PROTOCOL_HEADER;
 use t3_contracts::wire;
-use t3_core::ports::NoteAction;
-use t3_core::usecases::attachments::{ASSET_PREFIX, MAX_UPLOAD_BYTES, UPLOAD_PREFIX};
-use t3_core::usecases::history::EnvironmentRequest;
-use t3_core::usecases::voice::MAX_BODY_BYTES as MAX_VOICE_BYTES;
+use t3_contracts::environment::ORCHESTRATION_PROTOCOL_HEADER;
 use t3_core::{Refusal, Service};
+use t3_core::application::access::gates::EnvironmentRequest;
+use t3_core::application::access::guests::{RedeemGuestLink, SubmitAsGuest};
+use t3_core::application::access::pairing::MintPairingCode;
+use t3_core::application::access::sessions::{ExchangePairingCode, IssueTicket, OpenBrowserSession, ReadSession, RevokeClient, RevokeOtherClients, RevokePairingLink};
+use t3_core::application::attachments::{ASSET_PREFIX, MAX_UPLOAD_BYTES, OpenAsset, ReadAsset, UPLOAD_PREFIX, UploadAttachment};
+use t3_core::application::host::machine::DescribeServer;
+use t3_core::application::mobile::checkouts::{EditCheckoutNote, LinkCheckoutPullRequest, ListCheckoutBranches, ReadCheckoutChanges, ReadCheckoutCommit, ReadCheckoutFile, ReadCheckoutHistory, ReadCheckoutPullRequest, ReadThreadCheckout, SwitchCheckoutBranch};
+use t3_core::application::mobile::preferences::EditWorkspacePreferences;
+use t3_core::application::mobile::sessions::ReadSessionContext;
+use t3_core::application::mobile::tabs::{EditWorkspaceTabs, SendTerminalImage};
+use t3_core::application::mobile::workspaces::{EditDisclosure, EditWorkspace, ListAgents, ListWorkspaces, ReadHome, ReadWorkspaceStatuses};
+use t3_core::application::pull_requests::one::DownloadPullRequestDiff;
+use t3_core::application::threads::history::{ReadHistory, ReadTranscript};
+use t3_core::application::threads::snapshots::{ReadProjects, ReadShell, ReadThread};
+use t3_core::application::voice::{CancelVoiceDownload, DownloadVoiceModel, ListVoiceModels, MAX_BODY_BYTES as MAX_VOICE_BYTES, ReadVoiceStatus, RefuseLongRecording, SelectVoiceModel, TranscribeVoice};
+use t3_core::ports::NoteAction;
 
 const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 64 * 1024;
@@ -188,7 +200,7 @@ fn respond_empty(stream: &mut Stream, status: u16) {
 
 /// `GET /api/assets/<token>/<name>`: the headers from what the attachment is, then its bytes chunk by chunk as the agent API gives them.
 fn send_asset(stream: &mut Stream, svc: &Service, token: &str) {
-    let asset = match svc.asset_open(token) {
+    let asset = match svc.run(OpenAsset(token)) {
         Ok(asset) => asset,
         Err(failure) => return respond_text(stream, failure.status, &failure.text),
     };
@@ -206,7 +218,7 @@ fn send_asset(stream: &mut Stream, svc: &Service, token: &str) {
     let (mut offset, mut done) = (asset.first.len() as u64, asset.eof);
     while !done {
         // A failure part way ends the connection short of its Content-Length, which a client reads as a failed download
-        let Ok((bytes, eof)) = svc.asset_read(&asset.id, offset) else { return };
+        let Ok((bytes, eof)) = svc.run(ReadAsset { id: &asset.id, offset }) else { return };
         if bytes.is_empty() || stream.write_all(&bytes).is_err() {
             return;
         }
@@ -249,7 +261,7 @@ fn refused(stream: &mut Stream, r: Refusal, extra: &str) {
     respond_with(stream, r.status, &r.body, extra);
 }
 
-fn guest_error(stream: &mut Stream, r: t3_core::usecases::guest::GuestRefusal) {
+fn guest_error(stream: &mut Stream, r: t3_core::application::access::guests::GuestRefusal) {
     respond_with(stream, r.status, &json!({"reason": r.reason, "message": r.message}), NO_STORE);
 }
 
@@ -261,7 +273,7 @@ fn cookie<'a>(request: &'a Request, name: &str) -> Option<&'a str> {
 /// `204` with the guest's session cookie: one per share, readable by no script, sent only to the guest routes.
 fn respond_joined(stream: &mut Stream, share: &str, token: &str) {
     record_status(204);
-    let head = format!("HTTP/1.1 204 No Content\r\n{COMMON}{NO_STORE}Set-Cookie: t3_guest_{share}={token}; HttpOnly; Secure; SameSite=Strict; Path=/api/guest; Max-Age={}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", t3_core::usecases::guest::TTL_MS / 1000);
+    let head = format!("HTTP/1.1 204 No Content\r\n{COMMON}{NO_STORE}Set-Cookie: t3_guest_{share}={token}; HttpOnly; Secure; SameSite=Strict; Path=/api/guest; Max-Age={}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", t3_core::application::access::guests::TTL_MS / 1000);
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.flush());
 }
 
@@ -336,29 +348,29 @@ fn token_form(request: &Request) -> Vec<(String, String)> {
 fn auth_routes(stream: &mut Stream, request: &Request, svc: &Service) {
     let auth = request.header("authorization");
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/api/auth/session") => respond(stream, 200, &svc.session(auth)),
-        ("POST", "/oauth/token") => answer(stream, svc.exchange(&token_form(request)), NO_STORE),
-        ("POST", "/api/auth/websocket-ticket") => answer(stream, svc.ticket(auth, "rpc"), NO_STORE),
+        ("GET", "/api/auth/session") => respond(stream, 200, &svc.answer(ReadSession(auth))),
+        ("POST", "/oauth/token") => answer(stream, svc.run(ExchangePairingCode(&token_form(request))), NO_STORE),
+        ("POST", "/api/auth/websocket-ticket") => answer(stream, svc.run(IssueTicket { header: auth, use_: "rpc" }), NO_STORE),
         ("POST", "/api/auth/pairing-token") => {
             if !is_json(request) {
                 return respond_unsupported(stream);
             }
             let body = if request.body.is_empty() { Some(json!({})) } else { serde_json::from_slice::<Value>(&request.body).ok().filter(Value::is_object) };
             let Some(body) = body else { return respond_bare(stream, 400) };
-            answer(stream, svc.pairing_credential(auth, &body), NO_STORE);
+            answer(stream, svc.run(MintPairingCode { header: auth, body: &body }), NO_STORE);
         }
         ("POST", path @ ("/api/auth/browser-session" | "/api/auth/clients/revoke" | "/api/auth/pairing-links/revoke")) => {
             let Some(body) = json_object(stream, request) else { return };
             let result = match path {
-                "/api/auth/browser-session" => svc.browser_session(&body),
-                "/api/auth/clients/revoke" => svc.revoke_client(auth, &body),
-                _ => svc.revoke_pairing_link(auth, &body),
+                "/api/auth/browser-session" => svc.run(OpenBrowserSession(&body)),
+                "/api/auth/clients/revoke" => svc.run(RevokeClient { header: auth, body: &body }),
+                _ => svc.run(RevokePairingLink { header: auth, body: &body }),
             };
             answer(stream, result, "");
         }
-        ("POST", "/api/auth/clients/revoke-others") => answer(stream, svc.revoke_other_clients(auth), ""),
+        ("POST", "/api/auth/clients/revoke-others") => answer(stream, svc.run(RevokeOtherClients(auth)), ""),
         ("POST", path) => match path.strip_prefix("/api/auth/websocket-ticket/") {
-            Some(use_) => answer(stream, svc.ticket(auth, use_), NO_STORE),
+            Some(use_) => answer(stream, svc.run(IssueTicket { header: auth, use_ }), NO_STORE),
             None => no_route(stream),
         },
         _ => no_route(stream),
@@ -369,7 +381,7 @@ fn notes(stream: &mut Stream, request: &Request, svc: &Service) {
     let auth = request.header("authorization");
     if request.method == "GET" {
         let action = NoteAction::Read { path: request.param("path").unwrap_or("").into() };
-        return answer(stream, svc.checkout_note_http(auth, request.param("checkout").unwrap_or(""), action), NO_STORE);
+        return answer(stream, svc.run(EditCheckoutNote { auth, checkout: request.param("checkout").unwrap_or(""), action }), NO_STORE);
     }
     let Some(body) = json_object(stream, request) else { return };
     let action = if request.method == "POST" {
@@ -377,9 +389,9 @@ fn notes(stream: &mut Stream, request: &Request, svc: &Service) {
     } else if let (Some(path), Some(previous), Some(content)) = (body["path"].as_str(), body["previous"].as_str(), body["content"].as_str()) {
         NoteAction::Save { path: path.into(), previous: previous.into(), content: content.into() }
     } else {
-        return refused(stream, Refusal::bare(422), NO_STORE);
+        return refused(stream, Refusal { status: 422, body: Value::Null }, NO_STORE);
     };
-    answer(stream, svc.checkout_note_http(auth, body["checkout"].as_str().unwrap_or(""), action), NO_STORE);
+    answer(stream, svc.run(EditCheckoutNote { auth, checkout: body["checkout"].as_str().unwrap_or(""), action }), NO_STORE);
 }
 
 fn source_control(stream: &mut Stream, request: &Request, svc: &Service, view: &str) {
@@ -388,22 +400,22 @@ fn source_control(stream: &mut Stream, request: &Request, svc: &Service, view: &
     let result = match (request.method.as_str(), view) {
         ("GET", "checkout") => {
             let Some(thread) = request.param("thread").filter(|id| !id.is_empty()) else { return respond(stream, 400, &json!({})) };
-            return answer(stream, svc.thread_checkout_http(auth, thread, checkout), NO_STORE);
+            return answer(stream, svc.run(ReadThreadCheckout { auth, thread, selected: checkout }), NO_STORE);
         }
         ("POST", "pull-request") => {
             let Some(body) = json_object(stream, request) else { return };
-            return answer(stream, svc.link_checkout_pull_request_http(auth, body), NO_STORE);
+            return answer(stream, svc.run(LinkCheckoutPullRequest { auth, body }), NO_STORE);
         }
         ("POST", "branches") => {
             let Some(body) = json_object(stream, request) else { return };
-            return answer(stream, svc.switch_checkout_branch_http(auth, body), NO_STORE);
+            return answer(stream, svc.run(SwitchCheckoutBranch { auth, body }), NO_STORE);
         }
-        ("GET", "pull-request") => svc.checkout_pull_request_http(auth, checkout),
-        ("GET", "branches") => svc.checkout_branches_http(auth, checkout),
-        ("GET", "file") => svc.checkout_file_http(auth, checkout, request.param("head"), request.param("base"), request.param("path"), request.param("oldPath")),
-        ("GET", "commit") => svc.checkout_commit_http(auth, checkout, request.param("sha")),
-        ("GET", "changes") => svc.checkout_changes_http(auth, checkout),
-        ("GET", "history") => svc.checkout_history_http(auth, checkout, request.param("head"), request.param("base"), request.param("offset")),
+        ("GET", "pull-request") => svc.run(ReadCheckoutPullRequest { auth, checkout }),
+        ("GET", "branches") => svc.run(ListCheckoutBranches { auth, checkout }),
+        ("GET", "file") => svc.run(ReadCheckoutFile { auth, checkout, head: request.param("head"), base: request.param("base"), path: request.param("path"), old_path: request.param("oldPath") }),
+        ("GET", "commit") => svc.run(ReadCheckoutCommit { auth, checkout, sha: request.param("sha") }),
+        ("GET", "changes") => svc.run(ReadCheckoutChanges { auth, checkout }),
+        ("GET", "history") => svc.run(ReadCheckoutHistory { auth, checkout, head: request.param("head"), base: request.param("base"), offset: request.param("offset") }),
         _ => return no_route(stream),
     };
     match result {
@@ -420,25 +432,25 @@ fn mobile_routes(stream: &mut Stream, request: &Request, svc: &Service, route: &
     match (request.method.as_str(), route) {
         ("GET" | "POST", "workspace-tabs") => {
             let Some(mutation) = change(stream, request) else { return };
-            answer(stream, svc.workspace_tabs_http(auth, request.param("checkout").unwrap_or(""), mutation), NO_STORE);
+            answer(stream, svc.run(EditWorkspaceTabs { auth, checkout: request.param("checkout").unwrap_or(""), body: mutation }), NO_STORE);
         }
-        ("POST", "terminal-images") => answer(stream, svc.terminal_image(auth, request.param("checkout").unwrap_or(""), &request.body), NO_STORE),
+        ("POST", "terminal-images") => answer(stream, svc.run(SendTerminalImage { auth, checkout: request.param("checkout").unwrap_or(""), jpeg: &request.body }), NO_STORE),
         ("GET" | "POST" | "PUT", "notes") => notes(stream, request, svc),
-        ("GET", "agents") => answer(stream, svc.mobile_agents_http(auth), NO_STORE),
-        ("GET", "home") => answer(stream, svc.mobile_home_http(auth), NO_STORE),
-        ("GET", "workspace-statuses") => answer(stream, svc.workspace_statuses_http(auth), NO_STORE),
+        ("GET", "agents") => answer(stream, svc.run(ListAgents(auth)), NO_STORE),
+        ("GET", "home") => answer(stream, svc.run(ReadHome(auth)), NO_STORE),
+        ("GET", "workspace-statuses") => answer(stream, svc.run(ReadWorkspaceStatuses(auth)), NO_STORE),
         ("POST", "workspaces") => {
             let Some(body) = json_object(stream, request) else { return };
-            answer(stream, svc.edit_mobile_workspace(auth, body), NO_STORE);
+            answer(stream, svc.run(EditWorkspace { auth, body }), NO_STORE);
         }
-        ("GET", "workspaces") => answer(stream, svc.mobile_workspaces_http(auth, request.param("checkout")), NO_STORE),
+        ("GET", "workspaces") => answer(stream, svc.run(ListWorkspaces { auth, checkout: request.param("checkout") }), NO_STORE),
         ("GET" | "POST", "workspace-disclosure") => {
             let Some(edit) = change(stream, request) else { return };
-            answer(stream, svc.workspace_disclosure_http(auth, edit.as_ref()), NO_STORE);
+            answer(stream, svc.run(EditDisclosure { auth, edit: edit.as_ref() }), NO_STORE);
         }
         ("GET" | "POST", "workspace-preferences") => {
             let Some(patch) = change(stream, request) else { return };
-            answer(stream, svc.workspace_preferences_http(auth, patch.as_ref()), "");
+            answer(stream, svc.run(EditWorkspacePreferences { authorization: auth, patch: patch.as_ref() }), "");
         }
         _ => no_route(stream),
     }
@@ -448,7 +460,7 @@ fn guest_routes(stream: &mut Stream, request: &Request, svc: &Service) {
     match (request.method.as_str(), request.path.as_str()) {
         ("POST", "/api/guest/redeem") => {
             let Some(body) = json_object(stream, request) else { return };
-            match svc.guest_redeem(&body) {
+            match svc.run(RedeemGuestLink(&body)) {
                 Ok((token, share)) => respond_joined(stream, &share, &token),
                 Err(r) => guest_error(stream, r),
             }
@@ -457,7 +469,7 @@ fn guest_routes(stream: &mut Stream, request: &Request, svc: &Service) {
             let Some(body) = json_object(stream, request) else { return };
             let share = request.param("share").unwrap_or("");
             let session = cookie(request, &format!("t3_guest_{share}")).unwrap_or("");
-            match svc.guest_submit(session, share, &body) {
+            match svc.run(SubmitAsGuest { session, share_param: share, body: &body }) {
                 Ok(()) => respond_with(stream, 204, &Value::Null, NO_STORE),
                 Err(r) => guest_error(stream, r),
             }
@@ -469,16 +481,16 @@ fn guest_routes(stream: &mut Stream, request: &Request, svc: &Service) {
 fn voice_routes(stream: &mut Stream, request: &Request, svc: &Service) {
     let auth = request.header("authorization");
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/api/voice/status") => answer(stream, svc.voice_status(auth), ""),
-        ("GET", "/api/voice/models") => answer(stream, svc.voice_models(auth, &request.query), ""),
+        ("GET", "/api/voice/status") => answer(stream, svc.run(ReadVoiceStatus(auth)), ""),
+        ("GET", "/api/voice/models") => answer(stream, svc.run(ListVoiceModels { authorization: auth, query: &request.query }), ""),
         ("POST", path @ ("/api/voice/models/select" | "/api/voice/models/download" | "/api/voice/models/cancel")) => {
             if !is_json(request) {
                 return respond_unsupported(stream);
             }
             let result = match path {
-                "/api/voice/models/select" => svc.voice_select_model(auth, &request.body),
-                "/api/voice/models/download" => svc.voice_download_model(auth, &request.body),
-                _ => svc.voice_cancel_model_download(auth, &request.body),
+                "/api/voice/models/select" => svc.run(SelectVoiceModel { authorization: auth, body: &request.body }),
+                "/api/voice/models/download" => svc.run(DownloadVoiceModel { authorization: auth, body: &request.body }),
+                _ => svc.run(CancelVoiceDownload { authorization: auth, body: &request.body }),
             };
             answer(stream, result, "");
         }
@@ -487,9 +499,9 @@ fn voice_routes(stream: &mut Stream, request: &Request, svc: &Service) {
                 return respond_unsupported(stream);
             }
             if request.oversized {
-                return refused(stream, svc.voice_body_too_large(auth), "");
+                return refused(stream, svc.answer(RefuseLongRecording(auth)), "");
             }
-            answer(stream, svc.voice_transcribe(auth, &request.body), "");
+            answer(stream, svc.run(TranscribeVoice { authorization: auth, body: &request.body }), "");
         }
         _ => no_route(stream),
     }
@@ -499,10 +511,10 @@ fn thread_routes(stream: &mut Stream, request: &Request, svc: &Service, route: &
     let env = environment(request);
     let on = |name: &str| request.query.iter().any(|(key, value)| key == name && value == "1");
     let result = match route.split_once('/') {
-        Some((thread, "history")) => svc.thread_history_page(&env, &percent_decode(thread), &request.query),
-        Some((thread, "transcript")) => svc.thread_transcript(&env, &percent_decode(thread)),
-        Some((thread, "session-context")) => svc.session_context_http(&env, &percent_decode(thread), on("savedTabs")),
-        Some((thread, "bounded")) => svc.thread_bounded_snapshot(&env, &percent_decode(thread), on("rcaChatLayout")),
+        Some((thread, "history")) => svc.run(ReadHistory { request: &env, thread: &percent_decode(thread), query: &request.query }),
+        Some((thread, "transcript")) => svc.run(ReadTranscript { request: &env, thread: &percent_decode(thread) }),
+        Some((thread, "session-context")) => svc.run(ReadSessionContext { request: &env, thread: &percent_decode(thread), saved_tabs: on("savedTabs") }),
+        Some((thread, "bounded")) => svc.run(ReadThread { request: &env, thread: &percent_decode(thread), include_layout: on("rcaChatLayout") }),
         _ => return no_route(stream),
     };
     answer(stream, result, "");
@@ -519,18 +531,18 @@ fn names_a_hook(path: &str) -> bool {
 fn environment_routes(stream: &mut Stream, request: &Request, svc: &Service) {
     match (request.method.as_str(), request.path.as_str()) {
         ("GET" | "POST" | "PUT" | "PATCH", path) if names_a_hook(path) => respond_with(stream, 404, &json!({"error": "hook_not_found"}), "x-t3-hook-outcome: not_found\r\n"),
-        ("GET", "/api/projects") => answer(stream, svc.projects_snapshot_http(request.header("authorization")), ""),
-        ("GET", "/api/orchestration/shell") => answer(stream, svc.shell_snapshot_http(&environment(request)), ""),
+        ("GET", "/api/projects") => answer(stream, svc.run(ReadProjects(request.header("authorization"))), ""),
+        ("GET", "/api/orchestration/shell") => answer(stream, svc.run(ReadShell(&environment(request))), ""),
         ("POST", "/api/pull-requests/diff") => {
             if !is_json(request) {
                 return respond_unsupported(stream);
             }
-            answer(stream, svc.pull_request_diff_http(&environment(request), &request.body), "");
+            answer(stream, svc.run(DownloadPullRequestDiff { request: &environment(request), body: &request.body }), "");
         }
         ("GET", path) if path.starts_with(THREADS) => thread_routes(stream, request, svc, &path[THREADS.len()..]),
         ("POST", path) if path.starts_with(&format!("{UPLOAD_PREFIX}/")) => {
             let length = request.header("content-length").and_then(|v| v.parse::<u64>().ok());
-            match svc.attachment_upload(&path[UPLOAD_PREFIX.len() + 1..], &request.body, length) {
+            match svc.run(UploadAttachment { token: &path[UPLOAD_PREFIX.len() + 1..], body: &request.body, content_length: length }) {
                 Ok(()) => respond_empty(stream, 204),
                 Err(failure) => respond_text(stream, failure.status, &failure.text),
             }
@@ -558,8 +570,8 @@ pub fn handle(mut stream: Stream, svc: &Service, stop: &AtomicBool) {
     match (request.method.as_str(), request.path.as_str()) {
         ("OPTIONS", _) => respond(&mut stream, 204, &Value::Null),
         ("GET", "/health") => respond(&mut stream, 200, &json!({"ok": true, "service": "t3-serve", "version": env!("CARGO_PKG_VERSION"), "commit": std::env::var("GIT_COMMIT").ok().filter(|c| !c.is_empty()).unwrap_or_else(|| "unknown".into())})),
-        ("GET", "/.well-known/t3/environment") => respond(&mut stream, 200, &svc.descriptor()),
-        ("GET", "/api/preview-stream/ws") => match svc.preview_viewer(&request.query) {
+        ("GET", "/.well-known/t3/environment") => respond(&mut stream, 200, &svc.answer(DescribeServer)),
+        ("GET", "/api/preview-stream/ws") => match svc.view_preview(&request.query) {
             Ok(viewer) => socket::preview(stream, &request, viewer, stop, span),
             Err(r) => refused(&mut stream, r, NO_STORE),
         },

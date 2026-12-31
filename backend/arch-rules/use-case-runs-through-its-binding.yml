@@ -7,6 +7,7 @@ files:
   # BEGIN generated:rule-files
   - "**/clis/conductor-serve/src/**/*.rs"
   - "**/clis/mimic/proxy-core/src/**/*.rs"
+  - "**/clis/t3-serve/core/src/**/*.rs"
   - "**/dbs/ci-store/src/**/*.rs"
   - "**/dbs/fuzzer-store/src/**/*.rs"
   - "**/dbs/perf-store/src/**/*.rs"

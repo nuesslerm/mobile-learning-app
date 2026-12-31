@@ -20,41 +20,47 @@ serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 hex = "0.4"
 base64 = "0.22"
+use-case = { version = "0.2", registry = "mla" }
+
+[dev-dependencies]
+t3-core = { path = ".", features = ["testing"] }
+use-case = { version = "0.2", registry = "mla", features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-service"
 pure = true
-# The rows of the recorded sets by feature, and the usecase files that can move them (from the crate dir): a change confined to the files of some
+useCases = true
+# The rows of the recorded sets by feature, and the use case files that can move them (from the crate dir): a change confined to the files of some
 # features replays those features and `core`, a change to any other file of the crate (or to a crate it depends on) replays every feature.
 # The `core_*` features have no files: they hold what the shared router, the decider and the engine answer, so each replays on every change to the crate.
 [package.metadata.integration.replay.terminal]
 rows = ["rpc:terminal.", "rpc:subscribeTerminalMetadata"]
-files = ["src/application/usecases/terminal.rs"]
+files = ["src/application/terminal.rs"]
 
 [package.metadata.integration.replay.vcs]
 rows = ["rpc:vcs.", "rpc:review.", "rpc:git.", "rpc:subscribeVcsBranch", "rpc:subscribeVcsStatus"]
-files = ["src/application/usecases/vcs.rs", "src/application/usecases/pr_checkout.rs"]
+files = ["src/application/workspace/vcs.rs", "src/application/workspace/review.rs", "src/application/workspace/stacked.rs", "src/application/pull_requests/checkout.rs"]
 
 [package.metadata.integration.replay.pull_requests]
 slices = 2
 rows = ["rpc:pullRequests.", "rpc:sourceControl.", "rpc:projectClone.", "rpc:subscribeProjectClones", "http:pullRequests."]
-files = ["src/application/usecases/pr.rs", "src/application/usecases/pr_guide.rs", "src/application/usecases/pr_checkout.rs", "src/application/usecases/sourcecontrol.rs"]
+files = ["src/application/pull_requests/hosted.rs", "src/application/pull_requests/lists.rs", "src/application/pull_requests/one.rs", "src/application/pull_requests/changes.rs", "src/application/pull_requests/guide.rs", "src/application/pull_requests/checkout.rs", "src/application/pull_requests/source_control.rs", "src/application/pull_requests/clones.rs"]
 
 [package.metadata.integration.replay.preview]
 rows = ["rpc:preview.", "rpc:subscribePreviewEvents"]
-files = ["src/application/usecases/preview.rs"]
+files = ["src/application/preview/tabs.rs"]
 
 [package.metadata.integration.replay.schedules]
 rows = ["rpc:scheduledTasks.", "http:webhooks."]
-files = ["src/application/usecases/schedules.rs"]
+files = ["src/application/schedules.rs"]
 
 [package.metadata.integration.replay.attachments]
 rows = ["rpc:attachments.", "rpc:assets."]
-files = ["src/application/usecases/attachments.rs"]
+files = ["src/application/attachments.rs"]
 
 [package.metadata.integration.replay.workspace]
 rows = ["rpc:filesystem.", "rpc:worktreeSetup.", "rpc:subscribeWorktreeSetup", "rpc:projects.", "mutation:project.", "http:projects."]
-files = ["src/application/usecases/workspace.rs", "src/application/usecases/projects.rs"]
+files = ["src/application/workspace/files.rs", "src/application/workspace/worktrees.rs", "src/application/workspace/projects.rs"]
 
 # `core` was one catch-all feature that took 12.5 minutes, longer than any other unit of the integration lane; its rows are cut by prefix into four, each about a quarter
 [package.metadata.integration.replay.core_server]

@@ -2,7 +2,7 @@
 //! address), a guest joins and writes over the two HTTP routes a page calls, and the owner's rows and commands follow. The reference's
 //! success shape was never recorded, so these answers are authored from its source (`docs/gaps/t3-mcp-secret-guest-telemetry-no-success-shape.md`).
 use super::support::*;
-use t3_core::usecases::pairing::PairingRequest;
+use t3_core::application::access::pairing::PairingRequest;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;

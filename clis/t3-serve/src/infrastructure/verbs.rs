@@ -4,7 +4,7 @@
 use crate::infrastructure::wiring::{self, Settings, DEFAULT_BIND, DEFAULT_PORT};
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use t3_core::usecases::pairing::PairingRequest;
+use t3_core::application::access::pairing::PairingRequest;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
 const SERVE: Spec = Spec { values: &["state-dir", "bind", "port", "label", "catalog", "rca-url", "rca-workspace", "traffic-dir"], flags: &["healthcheck"], positional: Positional::None, ..Spec::NONE };

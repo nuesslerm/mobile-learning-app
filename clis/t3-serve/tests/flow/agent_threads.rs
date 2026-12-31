@@ -1,5 +1,6 @@
 //! A thread's rows are the thread's log in the agent API as t3 folds it: turns recorded by the contract, a restart that left a run running, a
 //! history read that catches the rows up, and an agent API that cannot be reached.
+use t3_core::application::threads::runs::ResumeRuns;
 use super::support::*;
 use agent_api_agent::testing::thread_events;
 use t3_core::domain::command::Family;
@@ -214,7 +215,7 @@ fn a_run_a_restart_left_running_is_followed_to_its_end_without_taking_in_another
     let mut rpc = connect(&restarted);
     let bearer = bearer_of(restarted.addr, &restarted.pair(PairingRequest::default()).code);
     // When t3 serve starts again and is following the turn, which says more, while an event of another turn arrives
-    restarted.service.resume_runs();
+    restarted.service.answer(ResumeRuns);
     wait_until(|| h.agent.calls.lock().unwrap().contains(&"thread.subscribe"));
     h.agent.append("t1", Some(&turn), AgentEventKind::Text(", and more".into()));
     h.agent.append("t1", Some("another-turn"), AgentEventKind::Text("stray".into()));
@@ -248,7 +249,7 @@ fn after_a_restart_the_phones_queue_receives_both_automatically_dispatched_turns
     let mut rpc = connect(&restarted);
 
     // When T3 resumes its subscription and RCA finishes the original turn and starts each queued turn.
-    restarted.service.resume_runs();
+    restarted.service.answer(ResumeRuns);
     wait_until(|| h.agent.calls.lock().unwrap().contains(&"thread.subscribe"));
     h.agent.append("t1", Some(&turn), AgentEventKind::TurnFinished(Finish::Completed));
     for (run, marker) in queued.iter().zip(["A", "B"]) {
@@ -283,7 +284,7 @@ fn after_a_restart_a_forced_stop_keeps_the_queue_waiting_until_the_phone_resumes
     let restarted = h.restart();
     let mut rpc = connect(&restarted);
     let before = h.agent.ops.lock().unwrap().len();
-    restarted.service.resume_runs();
+    restarted.service.answer(ResumeRuns);
     wait_until(|| h.agent.ops.lock().unwrap().iter().any(|op| op.method() == "queue.list"));
     assert_eq!(projection(&mut rpc)["runs"][1]["status"], "queued");
     assert_eq!(projection(&mut rpc)["runs"][1]["queueHeld"], true);
@@ -311,7 +312,7 @@ fn restart_recovers_a_hold_missing_from_the_saved_queue_rows() {
     // When the adapter restarts, then the phone can resume the existing queued run.
     let restarted = h.restart();
     let mut rpc = connect(&restarted);
-    restarted.service.resume_runs();
+    restarted.service.answer(ResumeRuns);
     wait_until(|| success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": "t1"})))["runs"][1]["queueHeld"] == true);
 }
 
@@ -319,7 +320,8 @@ fn restart_recovers_a_hold_missing_from_the_saved_queue_rows() {
 fn the_queue_stays_pending_when_its_first_subscription_fails_and_can_be_followed_again() {
     use std::sync::Arc;
     use t3_core::ports::AgentError;
-    use t3_core::usecases::{engine::Engine, runner::Runner};
+    use t3_core::testing::RunnerDoor;
+    use t3_core::Engine;
 
     // Given the queued follow-up is saved in T3 and its events are available at RCA.
     let (h, _) = seeded();
@@ -329,8 +331,9 @@ fn the_queue_stays_pending_when_its_first_subscription_fails_and_can_be_followed
     h.agent.append("t1", Some(&queued), AgentEventKind::TurnStarted);
     h.agent.append("t1", Some(&queued), AgentEventKind::Text("the existing reply".into()));
     h.agent.append("t1", Some(&queued), AgentEventKind::TurnFinished(Finish::Completed));
-    let engine = Arc::new(Engine::open(h.store.clone(), h.clock.clone(), h.ids.clone()).unwrap());
-    let runner = Runner::new(h.agent.clone(), engine.clone(), h.store.clone(), h.log.clone(), std::sync::Arc::new(t3_serve::infrastructure::PollingWaiter));
+    let engine = Engine::new(h.store.clone(), h.clock.clone(), h.ids.clone()).unwrap();
+    let runner = RunnerDoor::new(engine, h.agent.clone(), h.store.clone(), h.log.clone(), Arc::new(t3_serve::infrastructure::PollingWaiter));
+    let engine = runner.engine();
     let attempts = || h.agent.calls.lock().unwrap().iter().filter(|method| **method == "thread.subscribe").count();
 
     // When the first attempt to follow fails before reading the queued turn.
@@ -361,7 +364,7 @@ fn after_a_restart_a_queued_run_that_already_started_keeps_receiving_its_reply()
     // When T3 catches up and follows the existing turn, then RCA completes it.
     let restarted = h.restart();
     let mut rpc = connect(&restarted);
-    restarted.service.resume_runs();
+    restarted.service.answer(ResumeRuns);
     wait_until(|| h.agent.calls.lock().unwrap().contains(&"thread.subscribe"));
     h.agent.append("t1", Some(&queued), AgentEventKind::Text("after restart".into()));
     h.agent.append("t1", Some(&queued), AgentEventKind::TurnFinished(Finish::Completed));
@@ -381,7 +384,7 @@ fn a_run_whose_turn_was_never_started_is_failed_when_t3_serve_starts_again_and_t
     let restarted = h.restart();
     let mut rpc = connect(&restarted);
     // When t3 serve starts again
-    restarted.service.resume_runs();
+    restarted.service.answer(ResumeRuns);
     let p = settled(&mut rpc, "t1");
     // Then the run is failed saying why, and no turn was started
     assert_eq!((p["runs"][0]["status"].as_str(), last_error(&restarted, "t1").as_deref()), (Some("failed"), Some("t3 serve stopped before the turn was started")));

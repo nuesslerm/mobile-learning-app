@@ -4640,7 +4640,9 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "t3-contracts",
+ "t3-core",
  "tracing",
+ "use-case",
 ]
 
 [[package]]

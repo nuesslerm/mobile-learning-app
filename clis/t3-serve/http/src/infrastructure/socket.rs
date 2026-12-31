@@ -86,7 +86,7 @@ fn accept(
 pub fn preview(
     stream: Stream,
     request: &Request,
-    mut viewer: t3_core::usecases::preview_viewer::Viewer,
+    mut viewer: t3_core::infrastructure::viewer::Viewer,
     stop: &AtomicBool,
     span: tracing::span::EnteredSpan,
 ) {

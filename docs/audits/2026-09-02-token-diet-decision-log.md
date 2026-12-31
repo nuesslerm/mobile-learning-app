@@ -6915,3 +6915,12 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - In the Orca, RN and shadcn skins the toolbar's leading slot was not as high as the rail, so the editor's cursor pad was short. It stretches now.
 - The design system's `test:unit` ran one folder: its chart and theme tests never ran. It runs `src/core` and `src/organisms` now, 114 tests.
 - `KeyboardToolbarScroll` lifts its content only above a keyboard with a height, which the web does not have: that state is left to the simulator capture (S).
+
+### 2026-12-31: use cases for the T3 server (#121, U3.6)
+
+- `t3-core` has 193 use cases in 12 capabilities, where one `Service` had about 200 public methods. A script turned each method into a message with its handler and moved it to its capability, so the bodies are the old ones: 322 flow tests and 61 unit tests pass unchanged but for the calls into the core.
+- All of them share one handler, `Core` (the ports, the event engine, the run driver, what the server holds in memory). A handler per use case would be 193 structs with the same four fields.
+- The front door is `Service::run(message)`. `answer(message)` is for the 14 that cannot fail, so a caller has no error to invent.
+- The socket router read files and thread snapshots from the ports itself. Those are use cases now (`ListFiles`, `ReadFile`, `FollowShell`, `FollowThread`, `ReadProjection`), so every request of a client is in the trace.
+- Not use cases: answers that are constants, a stream's follower after its first answer, and the live preview's pictures (up to ten a second under one `ViewPreview`).
+- `core/tests/flow_traces.rs` runs all 193 and compares the names in the trace with the list.

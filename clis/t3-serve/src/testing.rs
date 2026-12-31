@@ -3,9 +3,9 @@ use crate::infrastructure::{PollingWaiter, StaticCatalog};
 use std::sync::{Arc, Mutex};
 use t3_core::ports::{AgentApi, AuthStore, CatalogModel, Clock, EventStore, HostProbe, HostSample, Ids, Log, MetaStore, ModelCatalog, StorageProbe, StorageSample};
 use t3_core::testing::{FixedClock, FixedHost, FixedStorage, MemLog, MemStore, ScriptedAgent, SeqIds};
-use t3_core::usecases::engine::Engine;
-use t3_core::usecases::pairing::{self, Pairing, PairingRequest};
-use t3_core::{EnvironmentInfo, Parts, Service};
+use t3_core::application::engine::Engine;
+use t3_core::application::access::pairing::{Pairing, PairingRequest};
+use t3_core::{mint_pairing, EnvironmentInfo, Parts, Service};
 
 pub struct Harness {
     pub clock: Arc<FixedClock>,
@@ -40,14 +40,14 @@ impl Harness {
     }
 
     /// A server started again on the store, the log and the agent API this one has: what a restart of `t3 serve` is. Nothing is resumed until
-    /// `service.resume_runs()` is called, as `t3 serve` does at startup.
+    /// `service.answer(ResumeRuns)` is called, as `t3 serve` does at startup.
     pub fn restart(&self) -> Harness {
         Harness::over(self.clock.clone(), self.log.clone(), self.store.clone(), self.ids.clone(), self.agent.clone(), self.guest_host.clone())
     }
 
     fn over(clock: Arc<FixedClock>, log: Arc<MemLog>, store: Arc<MemStore>, ids: Arc<SeqIds>, agent: Arc<ScriptedAgent>, guest_host: Option<String>) -> Harness {
         let catalog = StaticCatalog(vec![CatalogModel { slug: "rca-default".into(), name: "rca default".into() }]);
-        let engine = Arc::new(Engine::open(store.clone() as Arc<dyn EventStore>, clock.clone() as Arc<dyn Clock>, ids.clone() as Arc<dyn Ids>).expect("a readable log"));
+        let engine = Arc::new(Engine::new(store.clone() as Arc<dyn EventStore>, clock.clone() as Arc<dyn Clock>, ids.clone() as Arc<dyn Ids>).expect("a readable log"));
         let env = EnvironmentInfo { id: ENVIRONMENT_ID.into(), label: "test rca".into(), os: "linux".into(), arch: "arm64".into(), server_version: "0.1.0-test".into(), cwd: "/workspace".into() };
         let host = Arc::new(FixedHost(Mutex::new(Ok(HostSample { cpu_count: 4, cpu_utilization: Some(0.25), available_memory_bytes: 6_000_000_000, total_memory_bytes: 8_000_000_000 }))));
         let storage = Arc::new(FixedStorage(Mutex::new(Ok(StorageSample { database_bytes: 4_096_000, reclaimable_bytes: 8_192, incremental_vacuum: true, path: "/state/state.sqlite".into() }))));
@@ -73,7 +73,7 @@ impl Harness {
     }
 
     pub fn pair(&self, request: PairingRequest) -> Pairing {
-        pairing::mint(self.store.as_ref(), self.clock.as_ref(), self.ids.as_ref(), request).expect("a pairing")
+        mint_pairing(self.store.as_ref(), self.clock.as_ref(), self.ids.as_ref(), request).expect("a pairing")
     }
 }
 

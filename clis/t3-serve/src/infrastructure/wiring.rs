@@ -1,10 +1,11 @@
 //! The one place that names concrete adapters: reads the settings once, opens the store, builds the `Service`.
+use t3_core::application::threads::runs::ResumeRuns;
 use crate::infrastructure::rca::RcaAgent;
 use crate::infrastructure::{NoAgent, OsIds, PollingWaiter, ProcHost, StaticCatalog, StderrLog, SystemClock};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use t3_core::ports::{AgentApi, AuthStore, Clock, EventStore, Ids, Log, MetaStore, ModelCatalog, StorageProbe};
-use t3_core::usecases::engine::Engine;
+use t3_core::application::engine::Engine;
 use t3_core::{EnvironmentInfo, Parts, Service};
 use t3_store::SqliteStore;
 
@@ -72,7 +73,7 @@ pub fn service(settings: &Settings, store: Arc<SqliteStore>) -> Result<Wired, St
     let id = environment_id(store.as_ref(), ids.as_ref())?;
     let (os, arch) = platform();
     let cwd = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_else(|_| "/".into());
-    let engine = Arc::new(Engine::open(store.clone() as Arc<dyn EventStore>, clock.clone(), ids.clone()).map_err(|e| format!("event log: {}", e.0))?);
+    let engine = Arc::new(Engine::new(store.clone() as Arc<dyn EventStore>, clock.clone(), ids.clone()).map_err(|e| format!("event log: {}", e.0))?);
     let env = EnvironmentInfo { id: id.clone(), label: settings.label.clone(), os, arch, server_version: env!("CARGO_PKG_VERSION").to_string(), cwd };
     let agent: Arc<dyn AgentApi> = match (&settings.rca_url, &settings.rca_bearer, &settings.rca_workspace) {
         (Some(url), Some(bearer), Some(workspace)) => {
@@ -85,7 +86,7 @@ pub fn service(settings: &Settings, store: Arc<SqliteStore>) -> Result<Wired, St
         _ => Arc::new(NoAgent),
     };
     let service = Service::new(Parts { env, auth: store.clone() as Arc<dyn AuthStore>, clock, waiter: Arc::new(PollingWaiter), ids, log, catalog, engine, agent, meta: store.clone() as Arc<dyn MetaStore>, storage: store as Arc<dyn StorageProbe>, host: Arc::new(ProcHost::default()), guest_host: settings.guest_host.clone() });
-    service.resume_runs();
+    service.answer(ResumeRuns);
     Ok(Wired { service, environment_id: id })
 }
 
@@ -99,13 +100,13 @@ pub fn listen_with_traffic(settings: &Settings, bind: impl std::net::ToSocketAdd
     Ok((server, wired.environment_id))
 }
 
-pub use t3_core::usecases::pairing::PairingRequest;
+pub use t3_core::application::access::pairing::PairingRequest;
 
 pub fn pair_link(dir: &Path, base: &str, request: PairingRequest) -> Result<serde_json::Value, String> {
     let store = open_store(dir)?;
     let environment = environment_id(store.as_ref(), &OsIds)?;
     let ttl = request.ttl_seconds;
-    let pairing = t3_core::usecases::pairing::mint(store.as_ref(), &SystemClock, &OsIds, request)?;
+    let pairing = t3_core::mint_pairing(store.as_ref(), &SystemClock, &OsIds, request)?;
     Ok(serde_json::json!({
         "ok": true, "url": format!("{}/pair#token={}", base.trim_end_matches('/'), pairing.code),
         "code": pairing.code, "baseUrl": base, "expiresAt": t3_contracts::time::iso(pairing.expires_at),
