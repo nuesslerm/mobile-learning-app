@@ -476,6 +476,7 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
 pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
     SECTIONS
         .into_iter()
+        .chain(["Sources"])
         .filter_map(|key| {
             let original = body(text, key);
             let value = if keys.contains(&key) {
@@ -492,6 +493,15 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_separate_sources_when_repairing_code_then_the_next_revision_keeps_the_facts() {
+        let raw = "## Question\nModel options\n## Answer\nChoose a type\n## Sources\nClassic is the default.\n## Code\nBroken";
+        let fixed = replace(raw, "## Code\n~~~python\nx = 1\n~~~", &["Code"]);
+        assert_eq!(super::heading(&fixed, "Question").unwrap(), "Model options\n\nClassic is the default.");
+        assert_eq!(super::heading(&fixed, "Answer").unwrap(), "Choose a type");
+        assert_eq!(fixed.matches("Classic is the default.").count(), 1);
+    }
 
     #[test]
     fn given_design_notes_when_reviewed_then_models_diagram_and_bullets_agree() {

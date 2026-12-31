@@ -137,7 +137,14 @@ impl Capture {
 
 pub fn heading(text: &str, name: &str) -> Option<String> {
     let (_, part) = text.split_once(&format!("## {name}\n"))?;
-    Some(part.split("\n## ").next()?.trim().to_owned())
+    let mut value = part.split("\n## ").next()?.trim().to_owned();
+    if name == "Question" && !value.is_empty() {
+        if let Some(facts) = heading(text, "Sources").filter(|s| !s.is_empty()) {
+            value.push_str("\n\n");
+            value.push_str(&facts);
+        }
+    }
+    Some(value)
 }
 
 pub fn useful(text: &str) -> bool {
@@ -152,7 +159,7 @@ pub fn useful(text: &str) -> bool {
 
 pub const DESIGN: &str = "For design notes or a feature proposal, use this format instead of all algorithm instructions. On optimization requests reply NO_DISTINCT_APPROACH. On the primary request infer the proposal's goal even without an explicit question.
 ## Question
-Exactly two short bullets (32 characters each), a blank line, then all requirements and supporting details for Sources. Prioritize visible declarations and examples. Read all code boxes across page breaks. Include field names, literal defaults, alternatives and when each applies. Omit menus, headings, email addresses and authors.
+Exactly two short bullets (32 characters each), a blank line, then all requirements and supporting details under the same Question heading. Do not emit a separate Sources heading. Prioritize visible declarations and examples. Read all code boxes across page breaks. Include field names, literal defaults, alternatives and when each applies. Omit menus, headings, email addresses and authors.
 ## Answer
 Two short dash bullets, at most eight words each. Explain who owns what and the key decision in everyday language.
 ## Code

@@ -48,7 +48,7 @@ On December 31 the owner requested a fresh start for local recordings. This batc
 | `proof-chrome-dice-ax-2` | complete | repeat | 5/5 | pass | — | `run-415809573afaf170` |
 | `proof-chrome-dice-hybrid-1` | complete | root | 5/5 | pass | 13.72 s | `run-93377742b101819b` |
 | `proof-chrome-dice-hybrid-2` | complete | repeat | 5/5 | pass | — | `run-63326036ca569abd` |
-| `proof-chrome-dice-image-1` | complete | root | 5/5 | pass | 9.18 s | `run-fb8ae06bb514745f` |
+| `proof-chrome-dice-image-1` | complete | root | 5/5 | pass | — | `run-fb8ae06bb514745f` |
 | `proof-chrome-dice-image-2` | complete | repeat | 5/5 | pass | — | `run-e588a7a7932f8c89` |
 | `proof-chrome-flight-ax-1` | complete | root | 4/4 | pass | 11.26 s | `run-51a464ddc15b517a` |
 | `proof-chrome-flight-ax-2` | complete | repeat | 4/4 | pass | — | `run-07d18fca9fe88e01` |
@@ -134,3 +134,8 @@ On December 31 the owner requested a fresh start for local recordings. This batc
 | `proof-firefox-tree-hybrid-2` | complete | repeat | 4/4 | pass | — | `run-644e2a053e446e00` |
 | `proof-firefox-tree-image-1` | complete | root | 4/4 | pass | 12.81 s | `run-65c55f3a6108277a` |
 | `proof-firefox-tree-image-2` | complete | revision | 4/4 | pass | 20.28 s | `run-cf388c5bc08b8d67` |
+
+
+## Code selection audit on January 1
+
+Compared the retained answers with program hashes from the two 96-submission matrices and the 24 preflight submissions. The Chrome Dice screenshot and its repeat shared one answer with two Python blocks. The first appeared under Answer. Scoring the block under Code instead passed all five checks and the one-million-step input in 114 ms. The original 9.179 s observation matched the earlier snippet, so the first Code timestamp is unknown. The result counts are unchanged. The local AX Word Break trial also contained a mislabeled C++ template in Question. Its Code block passed four checks and the 300-character case. The scorer now selects only a Python fence under Code.

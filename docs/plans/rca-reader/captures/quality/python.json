@@ -989,7 +989,7 @@
     "status": "complete",
     "missing": [],
     "answerSha256": "be5e7b0bb40bec8ac72ec1f95a8e3a27a5b45e5e38911e0383d054bce2d22b1d",
-    "codeSha256": "d3174bc067b36a3e2b7b2b9fc0bff041d1130f2a87c66043e0ffc949827a3c54",
+    "codeSha256": "6059ad305d0b545124f03a0de7c8584ff32f1702d7bca7497b0d6436c3982185",
     "checks": [
       "pass",
       "pass",
@@ -1008,8 +1008,8 @@
       "firstDelta": 7426,
       "firstContent": 7536,
       "answer": 9179,
-      "code": 9179,
-      "firstCorrectUseful": 9179,
+      "code": null,
+      "firstCorrectUseful": null,
       "firstUseful": 9179,
       "baseSettled": 16286
     },
@@ -1108,7 +1108,7 @@
     "baselinePassed": true,
     "limit": {
       "result": "pass",
-      "ms": 126
+      "ms": 114
     },
     "passed": true,
     "retiredClipSha256": "295daf177d27368ba1325086177ac0eab16e0a3a09e9fea3d9aad1931bc4fb94"
@@ -1125,7 +1125,7 @@
     "status": "complete",
     "missing": [],
     "answerSha256": "be5e7b0bb40bec8ac72ec1f95a8e3a27a5b45e5e38911e0383d054bce2d22b1d",
-    "codeSha256": "d3174bc067b36a3e2b7b2b9fc0bff041d1130f2a87c66043e0ffc949827a3c54",
+    "codeSha256": "6059ad305d0b545124f03a0de7c8584ff32f1702d7bca7497b0d6436c3982185",
     "checks": [
       "pass",
       "pass",
@@ -1168,7 +1168,7 @@
     "baselinePassed": true,
     "limit": {
       "result": "pass",
-      "ms": 126
+      "ms": 114
     },
     "passed": true,
     "retiredClipSha256": "49cffd4931c47e889ea4311ae2f2878f110bd305c467a6213c47816decd8c853"
