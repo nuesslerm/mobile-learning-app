@@ -1,0 +1,39 @@
+
+// Given two pulls per group, when requesting the first group, then no third pull is allowed.
+let pulls = 0;
+function* guarded() {
+  pulls++;
+  yield 7;
+  pulls++;
+  yield 8;
+  throw new Error("read past first group");
+}
+const lazy = batches(guarded(), 2);
+check(pulls === 0, "read before iteration");
+check(JSON.stringify(lazy.next().value) === "[7,8]", "first group");
+check(pulls === 2, "wrong pull count");
+
+// Given retained groups, when a later group changes, then previous values survive.
+const groups = batches([1, 2, 3, 4], 2);
+const first = groups.next().value;
+const second = groups.next().value;
+if (!first || !second) throw new Error("missing group");
+second.push(5);
+check(JSON.stringify(first) === "[1,2]", "shared output array");
+
+// Given invalid sizes, when iteration starts, then each fails with a RangeError.
+for (const size of [0, -1, 1.5, NaN, Infinity]) {
+  const invalid = batches([1], size);
+  let error: unknown;
+  try {
+    invalid.next();
+  } catch (caught) {
+    error = caught;
+  }
+  check(error instanceof RangeError, "accepted size " + size);
+}
+
+// Given repeated records, when partitioning, then order, multiplicity and the final remainder survive.
+check(JSON.stringify([...batches(rows, 2)]) === JSON.stringify([rows.slice(0, 2), rows.slice(2, 4), rows.slice(4)]), "rows");
+check(JSON.stringify(actual) === "[[1,2],[3,4]]", "full groups");
+check(batches([], 2).next().done === true, "empty input");

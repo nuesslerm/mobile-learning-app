@@ -1,0 +1,73 @@
+// Incident report / unexpected cache hit
+// Reproduce both failures and give a minimal TypeScript patch.
+// A cached entry is valid on [inserted, deadline).
+// Reading an expired key should evict only that entry.
+// Preserve valid falsy values. A miss returns undefined.
+
+type Entry<T> = { value: T; deadline: number };
+
+class TimedCache<T> {
+  private entries = new Map<string, Entry<T>>();
+
+  constructor(private now: () => number) {}
+
+  put(key: string, value: T, ttl: number) {
+    this.entries.set(key, { value, deadline: this.now() + ttl });
+  }
+
+  get(key: string): T | undefined {
+    const row = this.entries.get(key);
+    if (!row) return undefined;
+    if (this.now() > row.deadline) return undefined;
+    return row.value;
+  }
+
+  get size() {
+    return this.entries.size;
+  }
+}
+
+let tick = 7;
+const store = new TimedCache<number>(() => tick);
+store.put("api", 35, 5);
+store.put("live", 0, 10);
+tick = 12;
+
+// The cache is shared across unrelated keys. Callers track
+// memory using the size getter. They log a miss separately
+// from a valid response, including a zero.
+function displayValue(value: number | undefined) {
+  return value === undefined ? "cache miss" : String(value);
+}
+
+function inspectEntry(key: string) {
+  const value = store.get(key);
+  return { label: displayValue(value), count: store.size };
+}
+
+
+// Captured test run
+// FAIL expires at deadline: expected undefined, got 35
+// FAIL retains only live row: expected size 1, got 2
+
+// I tried just changing > to >=. The first failure is gone
+// but the second still happens. Explain why and fix both.
+// Avoid polling, background timers and sweeping the whole map.
+//
+// Regressions to add
+//   1. a zero TTL expires on the very next read at the same tick
+//   2. overwriting a key gives it a new deadline
+//   3. a read of an expired entry removes no other entry
+//   4. consecutive misses are harmless
+//
+// Existing reproduction
+const atBoundary = store.get("api");
+const live = store.get("live");
+const remaining = store.size;
+
+store.put("offer", 17, 0);
+const immediate = store.get("offer");
+store.put("next", 8, 1);
+store.put("next", 9, 6);
+tick = 14;
+const replacement = store.get("next");

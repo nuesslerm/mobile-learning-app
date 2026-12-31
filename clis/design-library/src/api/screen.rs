@@ -3,7 +3,7 @@
 //! captures and the layers of the real screen.
 use super::Wiring;
 use crate::application::check_screen::{check, Check};
-use crate::application::ports::Sources;
+use crate::application::ports::{Place, Sources};
 use crate::application::{draw, failed, Failure};
 use serde_json::Value;
 use std::path::Path;
@@ -19,7 +19,7 @@ pub(super) fn screen(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let (Some(name), Some(out)) = (p.val("name"), p.val("out")) else {
         return Err(failed("want --name <text> and --out <file>", usage));
     };
-    draw::screens(&*wired.canvas(None), name, p.val("page").unwrap_or("Exploration"), Path::new(out))
+    draw::screens(&*wired.canvas(Place::default()), name, p.val("page").unwrap_or("Exploration"), Path::new(out))
 }
 
 pub(super) fn layout(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -39,7 +39,7 @@ pub(super) fn layout(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         usage,
     };
     let at = Sources { tokens: p.val("tokens").map(str::to_string), ..Sources::default() };
-    check(&*wired.canvas(None), &*wired.showcase(at), &ask)
+    check(&*wired.canvas(Place::default()), &*wired.showcase(at), &ask)
 }
 
 #[cfg(test)]

@@ -1,0 +1,12 @@
+Usage: wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]
+
+What the library file holds that its published library does not: opens the file's publish dialog in the container's
+browser, as `wf design publish` does and with no window on the screen, reads the changes it lists and cancels.
+It reports and never fails on a finding.
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+
+Result: {unpublished, changes}: the count, and each change as {group, name, change}, for example
+{"group": "Variable collections", "name": "Space", "change": "Added"}.

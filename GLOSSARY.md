@@ -142,11 +142,11 @@ Material the learner sends from the **active window** with one use of a desktop 
 
 **Hybrid capture**
 
-A single **desktop capture** combining **accessibility text** and a **desktop screenshot** of the same browser view. The two describe one moment in the learner’s work.
+A single **desktop capture** combining **accessibility text** and a **desktop screenshot** from the same browser document in response to one shortcut press. The document may change between the two observations.
 
 **Accessibility text**
 
-The text and structure a browser exposes to assistive technology for the active page. It can include offscreen content and omit information drawn in a diagram.
+The text and structure an application exposes to assistive technology for the **active window**. In a browser this is the active page. It can include offscreen content and omit information drawn in a diagram.
 
 **Desktop screenshot**
 

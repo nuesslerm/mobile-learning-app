@@ -6689,3 +6689,23 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - Measured on the Mac, one run each: a cold export 62.3 s, with the transforms kept 26.9 s and 27.6 s. The kept folder is 100 MB, 25 MB compressed. In CI the export step took 282 s cold, and the browser jobs waited 103 s for it.
 - Expo writes each page once per way to name its route groups: 2,044 pages and 760 MB, of which 1,509 pages are copies nothing asks for. Without them the export is 535 pages and 280 MB, which every browser job downloads.
 - Decision: keep both. The hosted times are in issue #131.
+
+### 2026-12-31 — draw scripts reach Figma as one uploaded file, not as text an agent writes out (#141, L1)
+
+- The Figma connector runs a script only when the agent writes it into the call, 45,000 characters at most. A full redraw of the library (20 component sets in 4 skins and both appearances, then the page structure and its check) is 14 scripts and 471,117 characters.
+- `wf design pack` packs written scripts into one SVG, each script a text element. The connector's upload tool takes the file by an address the agent POSTs it to; Figma imports each element as a text layer on a scratch page, and a short script reads a script from there, checks its hash and runs it. Measured live in `MLA Design System`: one upload of 602,581 bytes, then about 1,517 characters a script written into a call (21,233 for the 14), 22 times fewer. Read back exact: every script run this way matched its hash.
+- Time on the canvas, one call for all 14: 0.9 to 4.3 s a draw script, 19.3 s for the structure, 1.5 s for its check, about 55 s in all.
+- Also tried: a PNG with the script in a text chunk comes back byte-exact too (`getBytesAsync`), and needs a PNG writer and reader for nothing gained. The script sandbox has no `fetch`, so a script cannot load another from an address.
+- Result of the redraw: the structure check found 0 of 800 cells out of place on 7 pages, and fidelity passed 320 of 320 states (8 sheets, worst 0.08% against the 0.2% threshold).
+- A first capture ran in a browser session that frames the page as a phone: 37 of 40 states failed, because the screen shot was of the frame. `wf design capture` now asks the session whether it frames the page and ends before the first state if it does, naming `wf browser start-device --plain`. A first guard compared the shot's width with the page's screen and failed 8 end-to-end tests: a page with no viewport tag reports a 980 point screen in a 418 point window.
+- A second capture ran in a session of the system's appearance (light) with `--scheme dark`: 6 tab swatches of Orca's `colors.theme` came out light, because Orca picks its tab palette from the system and not from the asked scheme. Fidelity still passed, since the picture came from the same session. Without `--device`, `wf design capture` now opens its own headless session of the page alone in the asked appearance and closes it. Orca was recaptured and redrawn (1 of 40 states changed), and its dark sheet passed 40 of 40 again.
+- Decision: keep. A redraw through the connector now costs the agent a few short calls whatever the number of components.
+
+### 2026-12-31 — the publishing browser runs in a container, not on the desktop (#141, T3)
+
+- Publishing a Figma library has no call: it is pressed in the editor. The first adapter drove a browser of the desktop driver on a display of the driver's own. The driver's daemon stopped in 2 of about 12 runs, and then the window opened on the owner's screen.
+- Measured from the stock Playwright image on OrbStack (arm64), no image built: a headless Chromium gets `403 Request blocked` on the library file; the same Chromium windowed on a virtual screen gets Figma's own page. WebGL 2 is there in the container (SwiftShader), which the editor needs.
+- The driver inside the container is about 170 lines of Node with no package: it starts the screen and the browser, and answers `state`, `click`, `type`, `where` and `quit` over the browser's debugging port. From `docker run` to ready: 0.7 s. A whole visit of Figma's sign-in page (read the page, type, click, quit): 4.5 s.
+- The page comes back as the accessibility tree in the shape the first adapter read, so the reader of the publish dialog and its tests did not change. The flow tests run against a double of the container's browser: 9 pass.
+- The sign-in is a profile in a volume of the container runtime, outside the repository. For the one sign-in the same browser starts with nothing attached to the page and its screen served to a web viewer, over the tailnet when there is one.
+- Decision: keep the container. Not yet measured: a live publish, which waits for the owner's one sign-in.

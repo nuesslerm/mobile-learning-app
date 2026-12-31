@@ -1,4 +1,5 @@
 use crate::application::Failure;
+use crate::domain::library::publish::Change;
 use harness_core::golden::Image;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,31 @@ pub enum Plan<'a> {
     Screens(&'a Value),
     /// The app's spacing, radii and font sizes as variables, a page's equal values bound to them.
     Tokens(&'a Value),
+    /// The library file's pages laid out as planned and read back, or only read back.
+    Structure(&'a Value),
+}
+
+/// Programs packed as one file the canvas takes as an upload, with the short programs that run them from there: `open`
+/// makes the place the upload goes to, a run each program in its order, `close` takes the place away again.
+pub struct Package {
+    pub upload: String,
+    /// The upload's file name and its media type.
+    pub file: &'static str,
+    pub kind: &'static str,
+    pub open: String,
+    pub runs: Vec<String>,
+    pub close: String,
+}
+
+/// Which canvas, when not the one the repository's record names.
+#[derive(Default)]
+pub struct Place {
+    /// The file of what the canvas was last drawn from.
+    pub record: Option<String>,
+    /// The canvas's own name for the library file.
+    pub file: Option<String>,
+    /// The saved sign-in a publish runs under.
+    pub profile: Option<String>,
 }
 
 /// What the canvas was last drawn from, and the file that says so.
@@ -29,10 +55,22 @@ pub trait Canvas {
     /// The longest program the canvas takes in one run.
     fn longest(&self) -> usize;
     fn hand_over(&self, program: &str, to: &Path, next: &'static str) -> Result<(), Failure>;
+    /// A program handed over earlier, read back.
+    fn handed(&self, from: &Path, next: &'static str) -> Result<String, Failure>;
+    /// `(name, program)` each, packed: an agent uploads a file where it would otherwise have to write every program out.
+    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure>;
     /// What a program answered: `unread` is what to do when the file is missing, `unlike` when it is not an answer.
     fn answer(&self, from: &Path, unread: &'static str, unlike: &'static str) -> Result<Value, Failure>;
     fn picture(&self, from: &Path, next: &'static str) -> Result<Image, Failure>;
     /// The record, or an empty one at the default threshold when the canvas was never drawn.
     fn record(&self, next: &'static str) -> Result<Record, Failure>;
     fn keep(&self, record: &Record, next: &'static str) -> Result<(), Failure>;
+    /// What the canvas holds that its published library does not.
+    fn unpublished(&self) -> Result<Vec<Change>, Failure>;
+    /// Publishes every unpublished change under the words `describe` gives them, and answers them with the entry the
+    /// canvas's history holds for the publish. Nothing unpublished publishes nothing.
+    fn publish(&self, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure>;
+    /// Shows the canvas to its owner and waits until they are signed in, where a publish has to run under a saved
+    /// sign-in; answers what now holds it.
+    fn sign_in(&self) -> Result<String, Failure>;
 }

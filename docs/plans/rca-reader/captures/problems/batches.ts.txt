@@ -1,0 +1,61 @@
+// Review request / test coverage
+// Add TypeScript tests for batches without changing the function.
+// Use only the small assertion helper below. No library imports.
+// The only existing test covers two exact pairs.
+// Cover order, duplicates, empty input, a final short group,
+// exact multiples and invalid sizes. Explain failure timing.
+
+function* batches<T>(items: Iterable<T>, size: number) {
+  if (!Number.isInteger(size) || size < 1) {
+    throw new RangeError("invalid batch size");
+  }
+
+  let group: T[] = [];
+  for (const value of items) {
+    group.push(value);
+    if (group.length === size) {
+      yield group;
+      group = [];
+    }
+  }
+  if (group.length) yield group;
+}
+
+function check(condition: boolean, message: string) {
+  if (!condition) throw new Error(message);
+}
+
+const actual = Array.from(batches([1, 2, 3, 4], 2));
+check(actual.length === 2, "two full groups");
+
+// Representative input from the import job
+type Row = { id: string; quantity: number };
+const rows: Row[] = [
+  { id: "q7", quantity: 0 },
+  { id: "q7", quantity: 0 },
+  { id: "z1", quantity: 1 },
+  { id: "m3", quantity: 2 },
+  { id: "r9", quantity: 9 },
+];
+
+// Each group is sent to a different worker. Keep the two
+// identical rows. Group membership must follow input order.
+//
+// The review should include an explanation of how you know
+// that no record was dropped or processed twice. The code
+// should run when pasted below the existing test. No setup.
+
+// Latest mutation report
+//
+//   SURVIVED: consumes all items before the first yield
+//   SURVIVED: returns the same array object for multiple groups
+//   SURVIVED: throws only for zero but accepts fractional sizes
+//
+// The input can be infinite. Test the first yield with a finite
+// guarded iterator that fails immediately if it is read too far.
+// Check how many items were consumed before and after next().
+// Detect aliasing by retaining two yielded groups and mutating
+// the second. The first must keep its original contents.
+//
+// Run the tests without timers or sleeps. Show which assertion
+// rejects each mutant. A generator body only runs on iteration.
