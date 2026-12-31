@@ -56,14 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let visible = SettingsStore.visible
         trace.log("press seq=\(press.sequence) action=\(action.rawValue) mode=\(mode.rawValue) budget=\(budget)")
         Task.detached(priority: .userInitiated) { () async -> Void in
-            async let destination = press.newProblem ? nil : try client.destination()
-            guard let source = await CaptureEngine.capture(press, from: target, start: start,
-                                                            budget: budget, visible: visible) else { return }
             do {
-                let request = press.submission(source, selected: try await destination)
-                trace.log("submit")
-                try await client.submit(request)
-                trace.log("receipt")
+                _ = try await client.deliver(press, trace: trace) {
+                    await CaptureEngine.capture(press, from: target, start: start,
+                                                budget: budget, visible: visible)
+                }
             } catch {
                 trace.log("delivery.failed code=\((error as NSError).code)")
             }

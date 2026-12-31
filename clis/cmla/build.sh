@@ -8,6 +8,14 @@ APP="$OUT/CMLA.app"
 ARCH="$(uname -m)"
 SIGN_ID="${CMLA_SIGN_ID:-}"
 
+if [ "${1:-}" = "--fixture" ]; then
+  mkdir -p "$OUT"
+  exec xcrun --sdk macosx swiftc -DDEBUG -swift-version 5 -parse-as-library -O \
+    -target "${ARCH}-apple-macosx14.0" -framework ImageIO \
+    "$ROOT"/Sources/CMLA/Press.swift "$ROOT"/Sources/CMLA/IngestClient.swift \
+    "$ROOT"/Sources/CMLA/Log.swift "$ROOT"/Tests/FixtureCapture.swift -o "$OUT/CMLAFixture"
+fi
+
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 xcrun --sdk macosx swiftc ${CMLA_DEBUG:+-DDEBUG} -swift-version 5 -O -target "${ARCH}-apple-macosx14.0" \
   -framework AppKit -framework Carbon -framework ScreenCaptureKit \

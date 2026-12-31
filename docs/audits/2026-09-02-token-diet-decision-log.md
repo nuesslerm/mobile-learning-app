@@ -6785,3 +6785,7 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - The record was written from a fresh capture, and `wf design coverage` counts 64 of 116 members drawn, every shown one.
 - The C5 commit's CI run went red on one browser unit, `js-local-run`, and the next run passed it with no change to what it reads. Read from the failed run's recording: each swipe scrolls the console's result list to the Stdout card, and the list then returns to the top by itself, so the unit passes only when the harness looks in between. Decision: not rerun and not patched in the test; recorded as a gap with the recording (`docs/gaps/js-local-run-result-list-springs-back.md`), since a reader of the browser app loses the scroll the same way.
 - Decision: keep all of it.
+
+## 2026-12-31 15:14 UTC · CMLA fixture trigger (#143)
+
+Keep the debug-only sender for repeatable headless verification. [Six CLI calls](../plans/rca-reader/captures/journeys/trigger/results.json) delivered one original and one repeat per mode. Local AX took 555/355 ms, local PNG 1,155/519 ms and hosted hybrid 499/507 ms through receipt. All three repeats preserved a single source. The hosted model timed out after delivery. Use separate live checks for the shortcut and acquisition timing.
