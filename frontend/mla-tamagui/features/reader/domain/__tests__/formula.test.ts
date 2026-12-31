@@ -85,6 +85,21 @@ Key: $\lfloor x\rfloor$ = Round down`).explanation!;
   expect(view.exampleFormula?.expression).toContain('3/2');
 });
 
+it('Given inline LaTeX keys, when a streamed answer arrives, then the symbol guide keeps each complete key', () => {
+  const text = String.raw`## Answer
+Halve the price.
+$$\lfloor c/2 \rfloor$$
+## Walkthrough
+Read: Pay half rounded down.
+Key: \(c\) = Original flight price
+Key: \(\lfloor c/2 \rfloor`;
+  expect(parseStream(text).explanation?.symbols).toEqual([{ expression: 'c', meaning: 'Original flight price' }]);
+  expect(parseStream(text + '\\) = Discounted price').explanation?.symbols).toEqual([
+    { expression: 'c', meaning: 'Original flight price' },
+    { expression: '\\lfloor c/2 \\rfloor', meaning: 'Discounted price' },
+  ]);
+});
+
 it('Given a labelled route followed by a total, when parsed, then both the arrows and result survive in order', () => {
   const expression = String.raw`1 \xrightarrow{3\text{ discounted to }1} 2 \xrightarrow{1} 3`;
   const view = parseStream(`## Answer

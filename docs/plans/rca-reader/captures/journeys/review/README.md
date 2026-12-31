@@ -17,4 +17,12 @@ Local review recordings were retired on December 31 at the owner’s request. Th
 
 ## Full-screen explanation
 
+### Flight Discount · December 31
+
+GPT-6 vision reviewed the first Chrome hybrid answer on the iPhone 14 Pro landscape web profile. In `run-7c080f66fb167163` the route and total were legible but the formula guide had no definitions. The model enclosed both keys in inline LaTeX parentheses. The parser recognized only dollar signs. That run also failed at the transition to chat because the fresh web profile lacked desktop pairing.
+
+After pairing, `run-7402e10436cd85c6` reopened the same saved answer. Both keys fit beside the diagram and below the equation. The price 3 becomes 1 after the discount and rounding, and the next flight costs 1. The total 2 is correct. The phrase “relaxing flights” still assumes graph terminology. A beginner also needs to know why keeping separate prices before and after coupon use lets us compare all discount choices. The display fix passed. Instructional quality remains open.
+
+### Rotting Oranges
+
 GPT-6 vision reviewed the saved Oranges answer in the web harness on an iPhone 14 Pro landscape profile. The first layout left space below the diagram and pushed the steps below the symbol key. Run `run-8dbb2e04e9a89c16` put the steps under the diagram. In `review-answer-fullscreen.png`, the numbered cells, four-minute result, explanation, formula and four symbol definitions are visible together. The final row is close to the lower edge. The recording scrolls the complete body and returns to the original answer. The diagram makes the answer traceable, but “breadth-first” and “enqueue” still assume prior knowledge. This saved answer does not pass beginner review.
