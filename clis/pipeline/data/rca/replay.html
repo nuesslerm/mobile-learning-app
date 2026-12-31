@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Reader replay · RCA</title>
+    <style>
+      /* CSS */
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 26 26"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M3 5h9M7 11h11M13 17h10M14 23h3" /></svg
+          >RCA <span>/</span> Reader replay
+        </div>
+        <a id="report">Harness report ↗</a>
+      </header>
+      <section class="choose">
+        <button id="prev" title="Previous run" aria-label="Previous run">‹</button>
+        <select id="runs" aria-label="Select run"></select>
+        <button id="next" title="Next run" aria-label="Next run">›</button>
+        <span id="count"></span>
+      </section>
+      <div class="meta">
+        <span id="status"></span><span id="revision"></span><span id="date"></span><span id="id"></span>
+      </div>
+      <section id="metrics" aria-label="Time from first submission"></section>
+      <section class="toolbar">
+        <button id="play">▶ Play</button>
+        <select id="speed" aria-label="Playback speed">
+          <option>0.25×</option>
+          <option>0.5×</option>
+          <option selected>1×</option>
+          <option>2×</option>
+          <option>4×</option>
+        </select>
+        <output id="time"></output>
+        <input id="seek" type="range" min="0" step="1" value="0" aria-label="Replay position" />
+        <output id="total"></output>
+      </section>
+      <div class="grid">
+        <section class="view">
+          <div class="top">
+            <h2>Reader</h2>
+            <span id="device"></span>
+          </div>
+          <div id="frame" class="scrub" aria-label="Reader recording">
+            <video id="video" playsinline muted preload="auto"></video>
+            <p id="missing" hidden>Video unavailable. The timing trace is still accessible.</p>
+          </div>
+          <div id="strip" class="scrub" aria-label="Filmstrip">
+            <div id="film"></div>
+            <i></i>
+          </div>
+          <div class="hint">Scroll or drag across the video or timeline. Use ← and → for 100 ms steps.</div>
+          <article>
+            <div id="phase"></div>
+            <strong id="active"></strong>
+            <p id="detail"></p>
+          </article>
+        </section>
+        <section class="waterfall">
+          <div class="top">
+            <h2>Latency waterfall</h2>
+            <div class="controls">
+              <button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit</button
+              ><button id="zoomIn" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+          <div class="legend" id="legend"></div>
+          <div id="chart">
+            <div id="rows"></div>
+            <div id="track" class="scrub">
+              <div id="surface"></div>
+              <i id="cursor"></i>
+            </div>
+          </div>
+          <div class="foot" id="note"></div>
+        </section>
+      </div>
+    </main>
+    <script type="application/json" id="data">
+      /* RUNS */
+    </script>
+    <script>
+      /* JS */
+    </script>
+  </body>
+</html>

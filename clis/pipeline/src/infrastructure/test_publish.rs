@@ -202,7 +202,7 @@ fn index_entry(bundle: &Value) -> Value {
     json!({
         "runId": bundle["runId"], "kind": bundle["kind"], "harness": bundle["harness"], "suiteOrRunbook": bundle["suiteOrRunbook"], "sha": bundle["sha"],
         "verdict": bundle["verdict"], "durationS": bundle["durationS"], "publishedAt": bundle["publishedAt"],
-        "bundle": format!("{}/bundle.json", bundle["runId"].as_str().unwrap_or("")), "report": bundle["report"]["html"],
+        "replay":bundle["replay"], "bundle": format!("{}/bundle.json", bundle["runId"].as_str().unwrap_or("")), "report": bundle["report"]["html"],
         "screenshots": bundle["screenshots"].as_array().map_or(0, Vec::len), "recordings": bundle["recordings"].as_array().map_or(0, Vec::len), "traces": bundle["traces"].as_array().map_or(0, Vec::len),
         "args": bundle["args"], "screen": bundle["screen"], "warnings": bundle["warnings"], "wallS": bundle["timingSummary"]["wallS"],
         "byVerb": bundle["timingSummary"]["byVerb"].as_array().map_or(0, Vec::len), "readBack": bundle["readBack"]["ok"],
@@ -264,9 +264,11 @@ pub fn publish(dir: &Path, ran_on: &str, record: bool, out: Option<&str>) -> Res
     bundle["traceRuns"] = json!(trace_runs(dir, &files));
     let taken = cache_runs::pending(now_ms());
     bundle["cache"] = cache_runs::block(&taken);
+    let mut harness = None;
     if let Some(rel) = files.iter().map(|(r, _)| r.as_str()).find(|r| *r == "report.json" || *r == "rec/report.json") {
         if let Some(report) = std::fs::read_to_string(dir.join(rel)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
             add_run_facts(&mut bundle, &report);
+            harness = Some(report);
         }
     }
     let mut bytes = 0u64;
@@ -278,15 +280,20 @@ pub fn publish(dir: &Path, ran_on: &str, record: bool, out: Option<&str>) -> Res
         std::fs::copy(dir.join(rel), &to).map_err(|e| format!("{rel}: {e}"))?;
         bytes += n;
     }
+    if let Some(report) = harness {
+        bytes += super::reader_replay::attach(&folder, &report, &mut bundle)?;
+    }
+    let count = bundle["files"].as_array().map_or(0, Vec::len);
     bundle["readBack"] = read_back(&bundle, &folder);
     std::fs::write(folder.join("bundle.json"), serde_json::to_string_pretty(&bundle).map_err(|e| e.to_string())?).map_err(|e| format!("{}/bundle.json: {e}", folder.display()))?;
     let index_path = root.join("index.json");
     let index = merged_index(std::fs::read_to_string(&index_path).ok().as_deref(), index_entry(&bundle));
     std::fs::write(&index_path, index.to_string()).map_err(|e| format!("{}: {e}", index_path.display()))?;
+    if bundle["replay"].is_string() { super::reader_replay::catalog(&root, &index)?; }
     cache_runs::consume(&taken);
     row.insert("note".into(), json!(format!("bundle {run_id}/bundle.json in {base}{}", row.get("note").and_then(Value::as_str).filter(|n| !n.is_empty()).map(|n| format!("; {n}")).unwrap_or_default())));
     let recorded = if record { test_metrics::post_best_effort(&row) } else { json!({ "posted": false, "reason": "no-record" }) };
-    Ok(Published { run_id, base, folder: folder.display().to_string(), index: index_path.display().to_string(), bundle, files: files.len(), bytes, recorded })
+    Ok(Published { run_id, base, folder: folder.display().to_string(), index: index_path.display().to_string(), bundle, files: count, bytes, recorded })
 }
 
 fn now_ms() -> i64 {
@@ -298,7 +305,7 @@ pub(crate) fn run(dir: &str, record: bool, ran_on: Option<&str>, out: Option<&st
     let ran_on = ran_on.map(str::to_string).unwrap_or_else(|| std::env::var("WF_SITE").unwrap_or_else(|_| wf_kit::proc::hostname()));
     match publish(Path::new(dir), &ran_on, record, out) {
         Ok(p) => {
-            println!("{}", json!({ "runId": p.run_id, "base": p.base, "dir": p.folder, "bundle": format!("{}/bundle.json", p.folder), "report": p.bundle["report"]["html"], "cache": p.bundle["cache"], "files": p.files, "bytes": p.bytes, "index": p.index, "recorded": p.recorded }));
+            println!("{}", json!({ "runId": p.run_id, "base": p.base, "dir": p.folder, "bundle": format!("{}/bundle.json", p.folder), "report": p.bundle["report"]["html"], "replay":p.bundle["replay"], "cache": p.bundle["cache"], "files": p.files, "bytes": p.bytes, "index": p.index, "recorded": p.recorded }));
             0
         }
         Err(e) => {

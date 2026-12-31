@@ -120,6 +120,13 @@ jobs:
           wf ci cost --publish > "$RUNNER_TEMP/costs.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
           cp "$RUNNER_TEMP/costs.v1.json" "$SITE/"
+      - name: Publish the redacted RCA Reader replays
+        run: |
+          for target in web iphone; do
+            wf test publish "docs/plans/rca-reader/captures/journeys/cues/$target" --no-record --out "$SITE/reader-replays" \
+              | jq -e '.replay == "rca.html"'
+          done
+          test -s "$SITE/reader-replays/rca.html"
       - name: Include the DFS crawl dashboard
         run: |
           mkdir -p "$SITE/dfs-crawl"

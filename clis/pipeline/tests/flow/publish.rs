@@ -221,3 +221,51 @@ fn simulator_recordings_keep_the_device_and_revision_when_published() {
     assert_eq!(bundle["nativeDevice"], report["nativeDevice"]);
     assert!(bundle_dir.join("run.mp4").is_file());
 }
+
+#[test]
+fn reader_recordings_get_a_replay_alongside_the_usual_report() {
+    // Given a failed Reader run with a trace and a later run with only device timings.
+    let s = SlotSandbox::new("wf-flow-reader-");
+    let out = s.repo.join("out");
+    let publish = |name: &str, script: &str, trace: bool| {
+        let dir = s.repo.join(name);
+        let mut report = run_report(&dir);
+        report["script"] = json!(script);
+        report["timing"]["timeline"] = json!([{"kind":"call","name":"tap_on","t0":105,"ms":42,"outcome":"ok"}]);
+        s.file(&format!("{name}/report.json"), report.to_string());
+        s.file(&format!("{name}/report.html"), "original");
+        s.file(&format!("{name}/run.mp4"), "clip");
+        if trace {
+            s.file(&format!("{name}/rca.json"), json!({
+                "title":"Flight </script><script>unexpected()",
+                "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555}],
+                "private":"UNUSED_SECRET"
+            }).to_string());
+        }
+        let r = s.run(&["test","publish",dir.to_str().unwrap(),"--out",out.to_str().unwrap(),"--no-record"], &[]);
+        assert_eq!(r.exit_code, 0, "{}", r.stderr);
+        last_json(&r)
+    };
+    // When both are published, including the first again.
+    let first = publish("first", "capture.lua", true);
+    let next = publish("second", "e2e/reader.lua", false);
+    publish("first", "capture.lua", true);
+    // Then the dashboard always links to the original recording and report and lists each run once.
+    assert_eq!(first["replay"], "rca.html");
+    assert_eq!(next["replay"], "rca.html");
+    let dir = out.join(first["runId"].as_str().unwrap());
+    assert_eq!(std::fs::read_to_string(dir.join("report.html")).unwrap(), "original");
+    let replay = std::fs::read_to_string(dir.join("rca.html")).unwrap();
+    for token in ["First delta", "tap_on", "run.mp4", "report.html"] { assert!(replay.contains(token)); }
+    assert!(!replay.contains("UNUSED_SECRET") && !replay.contains("<script>unexpected()"));
+    let bundle = read_json(&dir.join("bundle.json"));
+    assert_eq!(bundle["replay"], "rca.html");
+    assert!(bundle["files"].as_array().unwrap().iter().any(|f| f["path"] == "rca.html"));
+    let index = read_json(&out.join("index.json"));
+    assert_eq!(index["runs"].as_array().unwrap().len(), 2);
+    assert_eq!(index["runs"][0]["replay"], "rca.html");
+    let catalog = std::fs::read_to_string(out.join("rca.html")).unwrap();
+    for item in [first, next] {
+        assert!(catalog.contains(&format!("{}/run.mp4", item["runId"].as_str().unwrap())));
+    }
+}

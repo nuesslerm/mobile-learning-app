@@ -44,6 +44,7 @@ pub mod lock_closure;
 pub mod target_ledger;
 pub mod recorders;
 pub mod test_metrics;
+mod reader_replay;
 pub mod test_publish;
 pub mod test_results;
 pub mod verify;

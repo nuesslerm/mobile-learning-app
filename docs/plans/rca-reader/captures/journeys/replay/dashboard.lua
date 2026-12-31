@@ -1,0 +1,37 @@
+--[[---
+timeout: 110
+---]]
+-- Given the two redacted flight replays, when seeking, playing and switching, the clock and chart move with the recording.
+local function tap(sel) device:tap_on({css=sel}) end
+local function clock()
+ local t=device:get_element({css='#time'})
+ return assert(tonumber(t.text:match('([%d%.%-]+)s')))
+end
+local function shot(name) device:take_screenshot(env.out.."/"..name..".png") end
+device:open_link(env.url)
+device:extended_wait_until{visible={css="#play:enabled"},timeout=26000}
+tap("#metrics button:last-child")
+device:extended_wait_until{visible={css="#rows button.on"},timeout=6000}
+assert(math.abs(clock()-29.77)<0.02)
+shot("settled")
+tap("#zoomIn")
+local b=device:get_element({css="#frame"}).bounds
+local function point(x,y) return math.floor(x)..","..math.floor(y) end
+device:swipe(point(b.cx,b.cy),point(b.cx-180,b.cy),{duration=670})
+device:extended_wait_until{condition=function() return math.abs(clock()-29.77)>2 end,timeout=4000}
+shot("scrub")
+tap("#metrics button:nth-child(2)")
+local delta=clock()
+assert(delta>6 and delta<7)
+tap("#play")
+device:extended_wait_until{condition=function() return clock()>delta+2 end,timeout=9000}
+tap("#play")
+shot("playing")
+tap("#next")
+device:extended_wait_until{visible={css="#play:enabled"},timeout=18000}
+device:assert_visible({css="#device",text="browser"})
+tap("#rows button:last-child")
+shot("web")
+tap("#prev")
+device:extended_wait_until{visible={css="#play:enabled"},timeout=18000}
+device:assert_visible({css="#device",text="ios"})
