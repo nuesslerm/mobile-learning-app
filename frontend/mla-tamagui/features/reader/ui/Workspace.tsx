@@ -101,6 +101,7 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
   const free = !w.sheet && !w.quick;
   return (
     <View
+      testID={`ReaderRevision-${answer.revision}`}
       onTouchStart={session.holdRevision}
       style={[styles.workspace, expanded && options.side === 'Left' && { flexDirection: 'row-reverse' }]}
       pointerEvents={free ? 'auto' : 'none'}
