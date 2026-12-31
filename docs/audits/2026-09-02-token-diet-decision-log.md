@@ -6924,3 +6924,9 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - The socket router read files and thread snapshots from the ports itself. Those are use cases now (`ListFiles`, `ReadFile`, `FollowShell`, `FollowThread`, `ReadProjection`), so every request of a client is in the trace.
 - Not use cases: answers that are constants, a stream's follower after its first answer, and the live preview's pictures (up to ten a second under one `ViewPreview`).
 - `core/tests/flow_traces.rs` runs all 193 and compares the names in the trace with the list.
+
+### 2026-12-31: use cases for the design library (#121, U3.2)
+
+- `wf design` has 15 use cases on one handler, `Design` (the canvas and the showcase). The wiring answers `design(canvas, showcase)`, a bound use case, so a verb no longer holds a port.
+- `tests/flow_traces.rs` runs every verb on the two in-memory doubles through `wf_design::testing::run`, with no Figma, browser or file.
+- With it, every Rust package whose application layer held use cases runs them in a span.

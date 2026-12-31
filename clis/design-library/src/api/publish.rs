@@ -2,7 +2,8 @@
 //! that names the commit, and what is still unpublished.
 use super::Wiring;
 use crate::application::ports::{Place, Sources};
-use crate::application::{publish as publishing, Failure};
+use crate::application::publish::{ListUnpublished, PublishLibrary, SignIn};
+use crate::application::Failure;
 use serde_json::{json, Value};
 use wf_kit::args::{Parsed, Positional, Spec};
 
@@ -15,11 +16,11 @@ fn place(p: &Parsed) -> Place {
 }
 
 pub(super) fn publish(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
-    let canvas = wired.canvas(place(p));
+    let mut design = wired.design(place(p), Sources::default());
     if p.flag("sign-in") {
-        return publishing::sign_in(&*canvas);
+        return design.run(SignIn);
     }
-    let mut published = publishing::publish(&*canvas, &*wired.showcase(Sources::default()))?;
+    let mut published = design.run(PublishLibrary)?;
     if let Some(video) = p.val("record") {
         published["recording"] = json!(std::path::Path::new(video).exists().then_some(video));
     }
@@ -27,5 +28,5 @@ pub(super) fn publish(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> 
 }
 
 pub(super) fn unpublished(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
-    publishing::unpublished(&*wired.canvas(place(p)))
+    wired.design(place(p), Sources::default()).run(ListUnpublished)
 }

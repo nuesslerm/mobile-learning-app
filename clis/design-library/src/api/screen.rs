@@ -2,9 +2,10 @@
 //! writes the program that reads the screen's frames; `layout` judges one skin's frame from that answer, the skin's
 //! captures and the layers of the real screen.
 use super::Wiring;
-use crate::application::check_screen::{check, Check};
+use crate::application::check_screen::CheckScreen;
+use crate::application::draw::WriteScreenReader;
 use crate::application::ports::{Place, Sources};
-use crate::application::{draw, failed, Failure};
+use crate::application::{failed, Failure};
 use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -19,7 +20,7 @@ pub(super) fn screen(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let (Some(name), Some(out)) = (p.val("name"), p.val("out")) else {
         return Err(failed("want --name <text> and --out <file>", usage));
     };
-    draw::screens(&*wired.canvas(Place::default()), name, p.val("page").unwrap_or("Exploration"), Path::new(out))
+    wired.design(Place::default(), Sources::default()).run(WriteScreenReader { name, page: p.val("page").unwrap_or("Exploration"), out: Path::new(out) })
 }
 
 pub(super) fn layout(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -27,7 +28,7 @@ pub(super) fn layout(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let (Some(screens), Some(skin), Some(layers), Some(real)) = (p.val("screens"), p.val("skin"), p.val("layers"), p.val("real")) else {
         return Err(failed("want --screens <file>, --skin <id>, --layers <dir> and --real <file>", usage));
     };
-    let ask = Check {
+    let ask = CheckScreen {
         screens: Path::new(screens),
         skin,
         base: p.val("base").unwrap_or(BASE),
@@ -39,7 +40,7 @@ pub(super) fn layout(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         usage,
     };
     let at = Sources { tokens: p.val("tokens").map(str::to_string), ..Sources::default() };
-    check(&*wired.canvas(Place::default()), &*wired.showcase(at), &ask)
+    wired.design(Place::default(), at).run(ask)
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! The `wf design` verbs: argv in, one JSON line out. Each asks a use case through the ports its caller wired.
+//! The `wf design` verbs: argv in, one JSON line out. Each runs a use case its caller wired.
 mod capture;
 mod fidelity;
 pub mod help_table;
@@ -8,15 +8,15 @@ mod publish;
 mod screen;
 mod tokens;
 
-use crate::application::ports::{Canvas, Place, Showcase, Sources};
-use crate::application::Failure;
+use crate::application::ports::{Place, Sources};
+use crate::application::{Design, Failure};
 use serde_json::json;
+use use_case::blocking::UseCase;
 use wf_kit::args::parse_spec;
 
-/// The adapters behind the two ports, made for one run of a verb.
+/// The use cases over the canvas and the showcase one run of a verb names.
 pub trait Wiring {
-    fn canvas(&self, at: Place) -> Box<dyn Canvas>;
-    fn showcase(&self, at: Sources) -> Box<dyn Showcase>;
+    fn design(&self, canvas: Place, showcase: Sources) -> UseCase<Design>;
 }
 
 /// The canvas the repository's record names, or the one `--fingerprints` does.

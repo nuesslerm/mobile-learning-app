@@ -6,6 +6,7 @@ note: "Covers the packages with `useCases = true` in their arch table (libraries
 files:
   # BEGIN generated:rule-files
   - "**/clis/conductor-serve/src/**/*.rs"
+  - "**/clis/design-library/src/**/*.rs"
   - "**/clis/mimic/proxy-core/src/**/*.rs"
   - "**/clis/t3-serve/core/src/**/*.rs"
   - "**/dbs/ci-store/src/**/*.rs"

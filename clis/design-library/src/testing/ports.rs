@@ -1,6 +1,6 @@
 //! The two ports held in memory, so a use case is tested with no Figma, no browser and no file.
 use crate::application::ports::{Canvas, Package, Plan, Record, Showcase, Shown};
-use crate::application::{failed, Failure};
+use crate::application::{failed, Design, Failure};
 use crate::domain::library::publish::Change;
 use crate::domain::library::tree::State;
 use crate::domain::screen::reach::Crawl;
@@ -10,8 +10,15 @@ use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use use_case::blocking::UseCase;
 
 const NOT_GIVEN: &str = "give the double what the test needs";
+
+/// The use cases over the two doubles.
+pub(crate) fn design(canvas: &Rc<MemoryCanvas>, showcase: &GivenShowcase) -> UseCase<Design> {
+    UseCase::bind(Design { canvas: canvas.clone(), showcase: Rc::new(showcase.clone()) })
+}
 
 /// A canvas whose programs are the plans themselves, and whose record lives in `stored`.
 pub(crate) struct MemoryCanvas {
@@ -24,8 +31,8 @@ pub(crate) struct MemoryCanvas {
 }
 
 impl MemoryCanvas {
-    pub(crate) fn recorded(stored: Value) -> Self {
-        MemoryCanvas { stored: RefCell::new(stored), handed: RefCell::default(), unpublished: RefCell::default(), history: RefCell::default() }
+    pub(crate) fn recorded(stored: Value) -> Rc<Self> {
+        Rc::new(MemoryCanvas { stored: RefCell::new(stored), handed: RefCell::default(), unpublished: RefCell::default(), history: RefCell::default() })
     }
 }
 
@@ -102,7 +109,7 @@ impl Canvas for MemoryCanvas {
 }
 
 /// A showcase of the captures it is given: `(item, state, the capture's root layer)` under every directory asked.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct GivenShowcase {
     pub(crate) captures: Vec<(&'static str, &'static str, Value)>,
     /// The same in the light appearance, where a test tells the two apart.

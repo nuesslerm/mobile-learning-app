@@ -1,8 +1,9 @@
 //! `wf design tokens`: the code's numeric tokens as variables of the canvas. It writes the program that fills the
 //! collections and binds one page's values to them.
 use super::Wiring;
+use crate::application::draw::DrawTokens;
 use crate::application::ports::{Place, Sources};
-use crate::application::{draw, failed, Failure};
+use crate::application::{failed, Failure};
 use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -15,7 +16,7 @@ pub(super) fn tokens(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         return Err(failed("want --out <file>", usage));
     };
     let at = Sources { tokens: p.val("tokens").map(str::to_string), ..Sources::default() };
-    draw::tokens(&*wired.canvas(Place::default()), &*wired.showcase(at), p.val("page").unwrap_or(super::library::PAGE), Path::new(out))
+    wired.design(Place::default(), at).run(DrawTokens { page: p.val("page").unwrap_or(super::library::PAGE), out: Path::new(out) })
 }
 
 #[cfg(test)]

@@ -1,7 +1,8 @@
 //! `wf design pack`: scripts written earlier as one upload, and the short scripts that run them from the canvas.
 use super::Wiring;
-use crate::application::ports::Place;
-use crate::application::{failed, pack, Failure};
+use crate::application::pack::PackPrograms;
+use crate::application::ports::{Place, Sources};
+use crate::application::{failed, Failure};
 use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -13,7 +14,7 @@ pub(super) fn pack(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         return Err(failed("want the scripts to pack and --out <dir>", "wf design pack <script>... --out <dir>"));
     };
     let programs: Vec<&Path> = p.positional.iter().map(Path::new).collect();
-    pack::pack(&*wired.canvas(Place::default()), &programs, Path::new(out))
+    wired.design(Place::default(), Sources::default()).run(PackPrograms { programs: &programs, out: Path::new(out) })
 }
 
 #[cfg(test)]

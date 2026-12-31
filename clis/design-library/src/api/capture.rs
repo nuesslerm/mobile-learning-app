@@ -1,8 +1,10 @@
 //! `wf design capture` and `wf design undeclared`: one skin's declared states captured from the showcase, and the
 //! screens a crawl of each state reaches that no state declares.
 use super::Wiring;
-use crate::application::ports::{Shown, Sources};
-use crate::application::{capture as capturing, coverage, failed, Failure};
+use crate::application::capture::CaptureStates;
+use crate::application::coverage::FindUndeclared;
+use crate::application::ports::{Place, Shown, Sources};
+use crate::application::{failed, Failure};
 use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -37,7 +39,7 @@ pub(super) fn capture(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> 
         (None, Some(dir)) => Shown::Export(dir),
         _ => return Err(failed("want one of --export <dir> and --url <showcase url>", USAGE)),
     };
-    capturing::capture(&*wired.showcase(sources(p)?), &shown, skin, Path::new(out))
+    wired.design(Place::default(), sources(p)?).run(CaptureStates { shown, skin, out: Path::new(out) })
 }
 
 pub(super) fn undeclared(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -45,5 +47,5 @@ pub(super) fn undeclared(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failur
         return Err(failed("want --export <dir> and --skin <id>", UNDECLARED));
     };
     let budget = p.val("max-actions").unwrap_or(MAX_ACTIONS);
-    coverage::undeclared(&*wired.showcase(sources(p)?), export, skin, p.val("item"), budget, p.val("out").map(Path::new))
+    wired.design(Place::default(), sources(p)?).run(FindUndeclared { export, skin, item: p.val("item"), budget, keep: p.val("out").map(Path::new) })
 }

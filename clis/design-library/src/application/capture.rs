@@ -1,9 +1,25 @@
-use super::ports::{Showcase, Shown};
-use super::Failure;
+use super::ports::Shown;
+use super::{Design, Failure};
 use serde_json::{json, Value};
 use std::path::Path;
+use use_case::blocking::{Handler, Message};
 
-pub fn capture(showcase: &dyn Showcase, shown: &Shown, skin: &str, out: &Path) -> Result<Value, Failure> {
-    let (captured, layers) = showcase.capture(shown, skin, out)?;
-    Ok(json!({ "skin": skin, "out": out, "states": captured.len(), "captured": captured, "layers": layers }))
+/// One skin's declared states captured from the showcase.
+pub struct CaptureStates<'a> {
+    pub shown: Shown<'a>,
+    pub skin: &'a str,
+    pub out: &'a Path,
+}
+
+impl Message for CaptureStates<'_> {
+    type Output = Value;
+    type Error = Failure;
+}
+
+impl Handler<CaptureStates<'_>> for Design {
+    fn handle(&mut self, ask: CaptureStates<'_>) -> Result<Value, Failure> {
+        let CaptureStates { shown, skin, out } = ask;
+        let (captured, layers) = self.showcase.capture(&shown, skin, out)?;
+        Ok(json!({ "skin": skin, "out": out, "states": captured.len(), "captured": captured, "layers": layers }))
+    }
 }

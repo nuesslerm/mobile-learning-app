@@ -1,9 +1,11 @@
 //! `wf design script`, `stale` and `coverage`: the library drawn from captured states, what it is behind on, and which
 //! members of the skin it cannot draw yet.
 use super::Wiring;
+use crate::application::coverage::MeasureCoverage;
+use crate::application::draw::{ArrangePages, DrawLibrary};
 use crate::application::ports::{Place, Sources};
-use crate::application::stale::Stale;
-use crate::application::{coverage as shown, draw, failed, stale as behind, Failure};
+use crate::application::stale::FindStale;
+use crate::application::{failed, Failure};
 use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -31,7 +33,7 @@ pub(crate) fn script(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         Some(Ok(n)) => Some(n),
         Some(Err(_)) => return Err(failed("--max-chars wants a whole number", usage)),
     };
-    let ask = draw::Library {
+    let ask = DrawLibrary {
         layers: Path::new(layers),
         light: p.val("light").map(Path::new),
         bind: p.flag("bind"),
@@ -43,7 +45,7 @@ pub(crate) fn script(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         most,
         usage,
     };
-    draw::library(&*wired.canvas(super::recorded(p)), &*wired.showcase(Sources::default()), &ask)
+    wired.design(super::recorded(p), Sources::default()).run(ask)
 }
 
 pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -55,12 +57,13 @@ pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure
     if skins.is_empty() {
         return Err(failed("--skins names no skin", usage));
     }
-    draw::structure(&*wired.canvas(Place::default()), &*wired.showcase(Sources::default()), Path::new(layers), &skins, p.val("page").unwrap_or(SETS_PAGE), p.flag("check"), Path::new(out))
+    let ask = ArrangePages { layers: Path::new(layers), skins: &skins, page: p.val("page").unwrap_or(SETS_PAGE), check: p.flag("check"), out: Path::new(out) };
+    wired.design(Place::default(), Sources::default()).run(ask)
 }
 
 pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design stale --export <dir> [--skin <id>] [--scheme light|dark], wf design stale --layers <dir> --skin <id> [--scheme light|dark], or wf design stale --sources";
-    let ask = Stale {
+    let ask = FindStale {
         layers: p.val("layers").map(Path::new),
         export: p.val("export"),
         skin: p.val("skin"),
@@ -70,17 +73,19 @@ pub(super) fn stale(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         keep: p.val("out").map(Path::new),
         usage,
     };
-    behind::stale(&*wired.canvas(super::recorded(p)), &*wired.showcase(super::capture::sources(p)?), &ask)
+    wired.design(super::recorded(p), super::capture::sources(p)?).run(ask)
 }
 
 pub(super) fn coverage(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let at = Sources { contract: p.val("contract").map(str::to_string), items: p.val("showcase").map(str::to_string), catalog: p.val("catalog").map(str::to_string), ..Sources::default() };
-    shown::coverage(&*wired.canvas(super::recorded(p)), &*wired.showcase(at), "wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]")
+    wired.design(super::recorded(p), at).run(MeasureCoverage { usage: "wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]" })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::application::ports::Canvas;
+    use crate::infrastructure::figma::FigmaCanvas;
     use serde_json::json;
     use wf_kit::args::parse_spec;
 
@@ -472,7 +477,7 @@ mod tests {
         // Then one script carries both states, under the connector's limit
         assert_eq!(answer["scripts"].as_array().unwrap().len(), 1, "{answer}");
         assert_eq!((&answer["states"], &answer["scripts"][0]["sets"]), (&json!(2), &json!(["SearchPill"])));
-        assert!(text.chars().count() < crate::api::Wiring::canvas(&crate::di::Wired, crate::application::ports::Place::default()).longest() && !text.contains("interface "), "types are gone and it fits");
+        assert!(text.chars().count() < FigmaCanvas::new(Place::default()).longest() && !text.contains("interface "), "types are gone and it fits");
 
         // And the first run draws one set on the named page, on the capture's backdrop, a variant per state
         let (first, second, page) = (&ran[0], &ran[1], &ran[2][0]);

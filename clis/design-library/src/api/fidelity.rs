@@ -1,9 +1,10 @@
 //! `wf design sheet` and `wf design fidelity`: one skin's drawn states laid out for a single picture, and how far each
 //! is from its web render.
 use super::Wiring;
-use crate::application::fidelity::Fidelity;
+use crate::application::draw::DrawSheet;
+use crate::application::fidelity::MeasureFidelity;
 use crate::application::ports::{Place, Sources};
-use crate::application::{draw, failed, fidelity as compare, Failure};
+use crate::application::{failed, Failure};
 use serde_json::Value;
 use std::path::Path;
 use wf_kit::args::{Parsed, Positional, Spec};
@@ -23,7 +24,7 @@ pub(super) fn sheet(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
         None => None,
     };
     let page = p.val("page").unwrap_or(super::library::PAGE);
-    draw::sheet(&*wired.canvas(Place::default()), &*wired.showcase(Sources::default()), Path::new(layers), skin, page, scheme, Path::new(out))
+    wired.design(Place::default(), Sources::default()).run(DrawSheet { layers: Path::new(layers), skin, page, scheme, out: Path::new(out) })
 }
 
 pub(super) fn fidelity(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
@@ -31,8 +32,8 @@ pub(super) fn fidelity(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure>
     let (Some(layers), Some(sheet), Some(boxes)) = (p.val("layers"), p.val("sheet"), p.val("boxes")) else {
         return Err(failed("want --layers <dir>, --sheet <png> and --boxes <file>", usage));
     };
-    let ask = Fidelity { layers: Path::new(layers), sheet: Path::new(sheet), boxes: Path::new(boxes), out: p.val("out").map(Path::new), usage };
-    compare::fidelity(&*wired.canvas(super::recorded(p)), &*wired.showcase(Sources::default()), &ask)
+    let ask = MeasureFidelity { layers: Path::new(layers), sheet: Path::new(sheet), boxes: Path::new(boxes), out: p.val("out").map(Path::new), usage };
+    wired.design(super::recorded(p), Sources::default()).run(ask)
 }
 
 #[cfg(test)]
