@@ -11,10 +11,8 @@ import {
   moveBetween,
   type SymbolGroup,
 } from '../../domain/editor-settings/symbolGroups';
-import {
-  RAIL_STYLES,
-  useSymbolBarStore,
-} from '../../state/editor/symbolBarStore';
+import { useSymbolBarStore } from '../../state/editor/symbolBarStore';
+import { RAIL_STYLES } from '../../domain/editor-settings/defaults';
 import { ReorderableList } from '../ReorderableList';
 
 import { RAIL_STYLE_LABELS } from './railStyleMenu';

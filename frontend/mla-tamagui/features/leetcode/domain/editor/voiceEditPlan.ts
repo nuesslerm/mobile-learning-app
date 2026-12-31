@@ -15,6 +15,9 @@ export type PlannedEdit = {
   readonly label: string;
 };
 
+export const EDITOR_NOT_READY = 'The editor is not ready. Try again.';
+export const STALE_EDIT = 'The code changed while the edit was being planned. Say it again.';
+
 export type EditRefusal = 'stale' | 'invalid-plan' | 'not-ready' | 'failed';
 
 export type EditOutcome =

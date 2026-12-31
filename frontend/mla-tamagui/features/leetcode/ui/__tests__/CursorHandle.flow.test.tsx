@@ -13,8 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../../../tests/flow/app';
 import { DEFAULT_TUNING } from '../../domain/editor/cursorDrag';
 import { stepChars, stepLines, stepWords } from '../../domain/editor/cursorMotion';
-import { DEFAULT_CURSOR_HANDLE, useCursorHandleSettingStore } from '../../state/editor/cursorHandleSettingStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useCursorHandleSettingStore } from '../../state/editor/cursorHandleSettingStore';
+import { DEFAULT_CURSOR_HANDLE, DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
 import { useSymbolBarStore } from '../../state/editor/symbolBarStore';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 

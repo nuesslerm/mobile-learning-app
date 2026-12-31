@@ -5,6 +5,7 @@ import type { Rule } from '@/core/rules/index.js';
 type Loose = { type: string; [key: string]: unknown };
 
 const HANDLER = /\w+Handler$/;
+/** The map a package lists its handlers in. */
 const HANDLERS = /^(handlers|\w+Handlers)$/;
 /** A path inside the package: another package's `…Handler` is no use case of this one. */
 const OWN_FILE = /^(\.|@\/)/;
@@ -23,24 +24,25 @@ const rule: Rule = {
     },
   },
   create(context) {
-    // Only names the file imports or declares at its top are handlers of use cases; a component's `pressHandler` is not.
+    // Only names the file imports or declares at its top are handlers of use cases; a component's `pressHandler` or a test's list of `handlers` is not.
     const handlers = new Set<string>();
+    const note = (name: string) => {
+      if (HANDLER.test(name) || HANDLERS.test(name)) handlers.add(name);
+    };
     return {
       ImportDeclaration(node: Node) {
         const { source, specifiers } = node as unknown as { source: { value: string }; specifiers: { local: Loose }[] };
         if (!OWN_FILE.test(source.value)) return;
-        for (const { local } of specifiers) if (HANDLER.test(nameOf(local))) handlers.add(nameOf(local));
+        for (const { local } of specifiers) note(nameOf(local));
       },
       ExportNamedDeclaration(node: Node) {
         const declaration = (node as unknown as Loose).declaration as Loose | null;
-        for (const { id } of (declaration?.declarations as { id: Loose }[] | undefined) ?? []) {
-          if (HANDLER.test(nameOf(id))) handlers.add(nameOf(id));
-        }
+        for (const { id } of (declaration?.declarations as { id: Loose }[] | undefined) ?? []) note(nameOf(id));
       },
       CallExpression(node: Node) {
         const callee = (node as unknown as Loose).callee as Loose;
-        const bare = handlers.has(nameOf(callee)) || (callee.type === 'MemberExpression' && HANDLERS.test(nameOf(callee.object as Loose)));
-        if (bare) context.report({ node: node as unknown as { range: [number, number] }, messageId: 'bare' });
+        const [called, shape] = callee.type === 'MemberExpression' ? [nameOf(callee.object as Loose), HANDLERS] : [nameOf(callee), HANDLER];
+        if (handlers.has(called) && shape.test(called)) context.report({ node: node as unknown as { range: [number, number] }, messageId: 'bare' });
       },
     };
   },

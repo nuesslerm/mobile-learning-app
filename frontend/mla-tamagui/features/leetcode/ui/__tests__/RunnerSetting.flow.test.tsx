@@ -2,7 +2,8 @@ import { screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 
 afterEach(() => useRunnerSettingStore.setState({ runner: DEFAULT_RUNNER }));
 

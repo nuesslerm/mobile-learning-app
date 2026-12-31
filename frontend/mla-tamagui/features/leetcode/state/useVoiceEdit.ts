@@ -8,16 +8,16 @@ import { type EditAlternative, type VoiceEditResponse } from '../domain/voice/co
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import type { EditBasis } from '../domain/editor/voiceEditPlan';
+import { EDITOR_NOT_READY, type EditBasis } from '../domain/editor/voiceEditPlan';
 import type { Timed } from '../domain/ports';
-import { useLeetCodePorts } from './ports';
 import {
   compactVoiceError,
   errorStatus,
   newEditId,
 } from '../domain/voiceEditIdentity';
 
-import { selectAutoApplyAlternative } from './selectAutoApplyAlternative';
+import { useLeetCode } from './useCases';
+import { selectAutoApplyAlternative } from '../domain/voice/autoApply';
 import { useVoiceRecording, type VoiceRecording } from './useVoiceRecording';
 
 type VoiceEditPhase =
@@ -110,8 +110,6 @@ const EMPTY_STATE: VoiceEditState = {
   basis: null,
 };
 
-export const EDITOR_NOT_READY = 'The editor is not ready. Try again.';
-
 /**
  * The transport adapter normalizes network failures into a
  * `VoiceEditTransportError` carrying a `status`; anything else the port
@@ -193,7 +191,7 @@ export function useVoiceEdit(
     readBasis?: () => Promise<EditBasis | null>;
   } = {}
 ): UseVoiceEditResult {
-  const { voice } = useLeetCodePorts();
+  const { run } = useLeetCode();
   const recording = useVoiceRecording();
   const [state, setState] = useState<VoiceEditState>(EMPTY_STATE);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -242,9 +240,9 @@ export function useVoiceEdit(
       if (!turn || turn.sent) return;
       turn.sent = true;
       const { sent: _sent, ...fields } = turn;
-      void voice.sendEditStats({ ...fields, outcome, error });
+      void run({ kind: 'ReportEdit', row: { ...fields, outcome, error } });
     },
-    [voice]
+    [run]
   );
   /**
    * A plan already in flight for a transcript the user has not confirmed yet.
@@ -323,11 +321,14 @@ export function useVoiceEdit(
       });
 
       try {
-        const { transcript, wallMs } = await voice.transcribe({
-          audioUri: voiceRecording.uri,
-          mimeType: voiceRecording.mimeType,
-          filename: filenameForMimeType(filename, voiceRecording.mimeType),
-          editId,
+        const { transcript, wallMs } = await run({
+          kind: 'TranscribeClip',
+          clip: {
+            audioUri: voiceRecording.uri,
+            mimeType: voiceRecording.mimeType,
+            filename: filenameForMimeType(filename, voiceRecording.mimeType),
+            editId,
+          },
         });
         if (turnStatsRef.current) {
           turnStatsRef.current.transcribeWallMs = wallMs;
@@ -347,13 +348,7 @@ export function useVoiceEdit(
         const basis = readBasis ? await readBasis() : null;
         if (!readBasis || basis) {
           const code = basis?.text ?? currentCode;
-          const speculative = voice.plan({
-            transcript,
-            currentCode: code,
-            language,
-            source: 'voice',
-            editId,
-          });
+          const speculative = run({ kind: 'PlanEdit', instruction: { transcript, currentCode: code, language, source: 'voice', editId } });
           speculative.catch(() => undefined);
           speculativePlanRef.current = {
             transcript,
@@ -384,7 +379,7 @@ export function useVoiceEdit(
         showError(message);
       }
     },
-    [filename, currentCode, language, endTurn, voice, readBasis]
+    [filename, currentCode, language, endTurn, run, readBasis]
   );
 
   const stop = useCallback(async () => {
@@ -484,13 +479,7 @@ export function useVoiceEdit(
       Logger.info('voice_edit.plan.speculative_hit', { reused: reusable });
       const response = await (reusable
         ? pending.promise
-        : voice.plan({
-            transcript,
-            currentCode: code,
-            language,
-            source,
-            editId,
-          }));
+        : run({ kind: 'PlanEdit', instruction: { transcript, currentCode: code, language, source, editId } }));
       const postConfirmWaitMs = Date.now() - startedAt;
       if (turnStatsRef.current) {
         turnStatsRef.current.planWallMs = response.wallMs;
@@ -547,7 +536,7 @@ export function useVoiceEdit(
     currentCode,
     language,
     endTurn,
-    voice,
+    run,
     readBasis,
   ]);
 

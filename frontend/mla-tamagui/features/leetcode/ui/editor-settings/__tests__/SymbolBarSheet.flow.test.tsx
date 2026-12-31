@@ -3,7 +3,8 @@ import { ThemeProvider } from '@lib/skin/ui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetGroups } from '../../../domain/editor-settings/symbolGroups';
-import { DEFAULT_RAIL_STYLE, DEFAULT_SYMBOL_BAR_SHOWN, useSymbolBarStore } from '../../../state/editor/symbolBarStore';
+import { useSymbolBarStore } from '../../../state/editor/symbolBarStore';
+import { DEFAULT_RAIL_STYLE, DEFAULT_SYMBOL_BAR_SHOWN } from '../../../domain/editor-settings/defaults';
 import { SymbolBarSheet } from '../SymbolBarSheet';
 
 // The sheet is a component that reads and writes only the symbol bar store and has no composition root, so it renders through renderScreen

@@ -12,7 +12,8 @@ import {
 import { app } from '../../../../tests/flow/app';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import { useSymbolBarStore } from '../../state/editor/symbolBarStore';
 import { useToolbarConfigStore } from '../../state/toolbarConfigStore';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';

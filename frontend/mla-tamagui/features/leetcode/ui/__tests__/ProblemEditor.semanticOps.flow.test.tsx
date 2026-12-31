@@ -11,7 +11,8 @@ import type { Range, Step } from '@lib/code-editor-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 
 // The node steps of the typed editor API (move, wrap, unwrap, delete, duplicate, snippet, re-indent) on the real CodeMirror editor

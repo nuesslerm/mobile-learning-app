@@ -8,7 +8,7 @@ import { FlatList, Image, Keyboard, StyleSheet, View, type TextInput } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { filterLibrary, type LibraryRow } from '../../domain/library/library';
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 import { collectionRows } from '../../domain/library/collections';
 import { routeOpened, usePrefetchProblem } from './prefetch';
 import { LibraryDock } from './LibraryDock';
@@ -29,7 +29,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
   const colors = useSkinTheme().compact;
   const navigation = useNavigation();
   const { top, bottom } = useSafeAreaInsets();
-  const { libraryContent } = useLeetCodePorts();
+  const { libraryContent } = useLeetCode();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const keyboard = useKeyboardFrame();

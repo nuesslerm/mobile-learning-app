@@ -19,7 +19,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCodeHistoryRequestStore } from '../../state/codeHistoryRequestStore';
 import { useCodeHistoryStore } from '../../state/codeHistoryStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import { useUnsavedChangesRequestStore } from '../../state/unsavedChangesRequestStore';
 import {
   useLeetCodeAuthStore,

@@ -15,7 +15,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React from 'react';
 import { BackHandler, Platform, Pressable, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
-import { useLeetCodePorts } from '../state/ports';
+import { useLeetCode } from '../state/useCases';
 import { useLeetCodeFlag } from '../state/useLeetCodeFlag';
 import {
   EditorInput,
@@ -26,7 +26,7 @@ import { useErrorJump } from '../state/run/useErrorJump';
 import type { PlanEditor } from '../plan';
 import { toEditorLanguage } from '../domain/editor/languageProfile';
 import { lineHeightFor } from '../domain/editor-settings/editorPreferences';
-import { createEditorDocument, type DocumentChange } from '../state/editor/editorDocument';
+import { createEditorDocument, type DocumentChange } from '../domain/editor/editorDocument';
 import { type Selection } from '../domain/editor/types';
 import type { Blind75Problem } from '../domain/models';
 import type { PageGeometry } from '../domain/ports';
@@ -192,7 +192,7 @@ function ProblemEditorContent({
 }: EditorScreenProps & { drafts?: CodeDraftSession }) {
   const { colors } = useSkinTheme();
   const { leave, pushRoute } = useRouteNavigation();
-  const { gateway, runner, libraryContent } = useLeetCodePorts();
+  const { run, libraryContent } = useLeetCode();
   const problem = React.useMemo(() => id ? libraryContent.problem(id) : undefined, [id, libraryContent]);
   const problemId = problem?.id;
   const starterCode = problem?.starterCode;
@@ -207,9 +207,9 @@ function ProblemEditorContent({
   useFocusEffect(React.useCallback(() => {
     if (!editorReady) return;
     // A hidden WebView starting freezes a slow Android UI thread, so it waits until the editor has settled.
-    const timer = setTimeout(() => runner.warmUp?.(lang), 1500);
+    const timer = setTimeout(() => run({ kind: 'WarmUpRunner', lang }), 1500);
     return () => clearTimeout(timer);
-  }, [editorReady, lang, runner]));
+  }, [editorReady, lang, run]));
   const [editorSelection, setEditorSelection] = React.useState<Selection>({
     start: 0,
     end: 0,
@@ -255,7 +255,6 @@ function ProblemEditorContent({
   }
 
   const consoleRuntime = {
-    runner,
     editor: () => !startupFocused ? editorRef.current : null,
     latest: () => ({ text: editorText, lang }),
     dismissKeyboard: dismissEditorKeyboard,
@@ -371,14 +370,14 @@ function ProblemEditorContent({
       document.setDocument(nextLang, readDraft?.(nextLang) ?? pickStarterCode(starterCode, nextLang));
       publishBlocksSource(nextLang, editorReady);
       clearConsoleResult();
-      runner.warmUp?.(nextLang);
+      run({ kind: 'WarmUpRunner', lang: nextLang });
     },
-    [availableLanguages, lang, problemId, starterCode, snapshot, clearConsoleResult, runner, readDraft, editorReady, publishBlocksSource, document, abandonStartupInput, forgetUndo]
+    [availableLanguages, lang, problemId, starterCode, snapshot, clearConsoleResult, run, readDraft, editorReady, publishBlocksSource, document, abandonStartupInput, forgetUndo]
   );
 
   const handleFormat = React.useCallback(async () => {
     try {
-      const formatted = await gateway.format({ lang, code: editorText });
+      const formatted = await run({ kind: 'FormatCode', lang, code: editorText });
       snapshot('format');
       updateCode(formatted);
       Logger.info('editor_v2.format.result', {
@@ -397,7 +396,7 @@ function ProblemEditorContent({
           err instanceof Error ? err.message : 'The formatter did not respond.',
       });
     }
-  }, [editorText, gateway, problem, lang, snapshot, updateCode]);
+  }, [editorText, run, problem, lang, snapshot, updateCode]);
 
   const updateTypedCode = React.useCallback((next: string, origin: DocumentChange) => {
     updateCode(next, document.getSnapshot().language, origin);

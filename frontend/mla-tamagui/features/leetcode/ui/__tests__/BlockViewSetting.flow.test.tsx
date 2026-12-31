@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
 import { forgetLoggedLines, loggedLines } from '../../../../tests/flow/loggedLines';
-import { DEFAULT_BLOCK_VIEW, useBlockViewSettingStore } from '../../state/blockViewSettingStore';
+import { useBlockViewSettingStore } from '../../state/blockViewSettingStore';
+import { DEFAULT_BLOCK_VIEW } from '../../domain/editor-settings/defaults';
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => useBlockViewSettingStore.setState({ blockView: DEFAULT_BLOCK_VIEW }));

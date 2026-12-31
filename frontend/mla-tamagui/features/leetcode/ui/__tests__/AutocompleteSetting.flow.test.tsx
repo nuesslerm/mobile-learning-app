@@ -2,7 +2,8 @@ import { screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_AUTOCOMPLETE, useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
+import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
+import { DEFAULT_AUTOCOMPLETE } from '../../domain/editor-settings/defaults';
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => useAutocompleteSettingStore.setState({ autocomplete: DEFAULT_AUTOCOMPLETE }));

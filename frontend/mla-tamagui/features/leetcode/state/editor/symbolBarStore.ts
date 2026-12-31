@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { DEFAULT_RAIL_STYLE, DEFAULT_SYMBOL_BAR_SHOWN, RAIL_STYLES, type RailStyle } from '../../domain/editor-settings/defaults';
 import {
   moveGroup,
   resetGroups,
@@ -13,12 +14,6 @@ import {
   type SymbolGroup,
   type SymbolGroupId,
 } from '../../domain/editor-settings/symbolGroups';
-
-export const RAIL_STYLES = ['classic', 'symbols'] as const;
-export type RailStyle = (typeof RAIL_STYLES)[number];
-
-export const DEFAULT_RAIL_STYLE: RailStyle = 'symbols';
-export const DEFAULT_SYMBOL_BAR_SHOWN = true;
 
 const shownSchema = z.boolean();
 const railStyleSchema = z.enum(RAIL_STYLES);
