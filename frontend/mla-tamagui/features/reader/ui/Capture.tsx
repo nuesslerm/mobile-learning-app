@@ -174,7 +174,7 @@ export function Capture({
           {s.paired && (
             <>
               <Item id="ReaderScreenshot" label="Screenshot" press={() => setShortcut(true)} />
-              {native && s.dictate && s.record && (
+              {(native || Platform.OS === 'web') && s.dictate && s.record && (
                 <Dictation
                   record={s.record}
                   disabled={waiting}

@@ -60,8 +60,8 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
 const InputSession =
   process.env.EXPO_PUBLIC_DEVICE_LAB === '1' &&
   process.env.EXPO_PUBLIC_DEVICE_INPUTS === '1' &&
-  Platform.OS === 'ios'
-    ? require('@/lib/device-lab/InputSession.native').InputSession
+  (Platform.OS === 'ios' || Platform.OS === 'web')
+    ? require('@/lib/device-lab/InputSession').InputSession
     : Fragment;
 
 /**

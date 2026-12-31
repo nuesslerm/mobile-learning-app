@@ -11,11 +11,24 @@ use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
 
 pub async fn socket(State(app): State<Arc<App>>, req: Req, upgrade: Result<WebSocketUpgrade, axum::extract::ws::rejection::WebSocketUpgradeRejection>) -> Response {
-    let Some(bearer) = agent_socket_bearer(app.bearers.as_ref(), &req) else {
+    // Browser sockets cannot set Authorization. Negotiate only the public protocol and keep the credential out of URLs.
+    let browser = req.header("authorization").is_none();
+    let bearer = if browser {
+        req.header("sec-websocket-protocol")
+            .and_then(|value| value.split_once(','))
+            .filter(|(protocol, _)| protocol.trim() == "rca.v1")
+            .filter(|_| crate::api::cors::is_origin_allowed(req.header("origin"), &app.config.allowed_origins))
+            .and_then(|(_, token)| token.trim().strip_prefix("bearer."))
+            .and_then(|token| app.bearers.verify(token))
+    } else {
+        agent_socket_bearer(app.bearers.as_ref(), &req)
+    };
+    let Some(bearer) = bearer else {
         return unauthorized();
     };
     match upgrade {
         Ok(upgrade) => {
+            let upgrade = if browser { upgrade.protocols(["rca.v1"]) } else { upgrade };
             tracing::info!(event = "agent_socket.opened", bearer = %bearer.id);
             upgrade.on_upgrade(move |socket| async move { app.serve_agent_socket(socket).await })
         }

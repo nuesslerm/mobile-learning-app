@@ -1,4 +1,5 @@
-import { fileSystem } from './deviceModules';
+import { audioFormat, cacheImage, discard, readBytes, saveMedia } from './media';
+import { readerSocket } from './socket';
 import type { OpenProblems } from '../domain/ports';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logger } from '@lib/logging';
@@ -20,17 +21,12 @@ async function prepare(input: Submission) {
   const sources = await Promise.all(
     input.sources.map(async ({ uri, ...source }) => {
       if (source.kind === 'speech' || !uri) return source;
-      const { File } = await fileSystem();
-      const bytes = await new File(uri).base64();
+      const bytes = await readBytes(uri);
       const mime = bytes.startsWith('iVBOR') ? 'png' : bytes.startsWith('UklG') ? 'webp' : 'jpeg';
       return { ...source, image: 'data:image/' + mime + ';base64,' + bytes };
     })
   );
   return { ...input, sources };
-}
-
-function audioFormat(uri: string) {
-  return /\.(wav|webm|mp3|ogg|flac|m4a)$/i.exec(uri)?.[1]?.toLowerCase() ?? 'm4a';
 }
 
 export const openProblems: OpenProblems = (pair, receive, warning, progress) => {
@@ -66,18 +62,12 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
     }
   }
   async function saveImage(source: string, image: string) {
-    const { File, Paths, Directory } = await fileSystem();
     if (!live || !state?.answers.some((a) => a.sources.some((s) => s.id === source))) return;
     if (!/^[a-zA-Z0-9_-]+$/.test(source) || !image.startsWith('data:image/'))
       throw new Error('Invalid screenshot');
-    const folder = new Directory(Paths.document, 'reader', pair.scope);
-    folder.create({ intermediates: true, idempotent: true });
-    const file = new File(folder, source + '.jpg');
-    if (!file.exists)
-      await file.write(image.slice(image.indexOf(',') + 1), {
-        encoding: 'base64',
-      });
-    cached.set(source, file.uri);
+    const uri = await cacheImage(pair.scope, source, image);
+    if (!live || !state) return;
+    cached.set(source, uri);
     publish(state);
   }
   let request = 0;
@@ -105,9 +95,8 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
     try {
       const recording = item.sources.find((source) => source.kind === 'speech' && source.uri);
       if (recording?.uri) {
-        const { File } = await fileSystem();
         progress?.('transcribing');
-        const audio = await new File(recording.uri).base64();
+        const audio = await readBytes(recording.uri);
         if (live && state && current === socket) {
           transcribing = true;
           sending = send('speech.transcribe', { audio, format: audioFormat(recording.uri) });
@@ -126,14 +115,7 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
   }
   function connect() {
     if (!live) return;
-    const NativeSocket = WebSocket as unknown as new (
-      url: string,
-      protocols: string[],
-      options: { headers: Record<string, string> }
-    ) => WebSocket;
-    const current = new NativeSocket(pair.url.replace(/^http/, 'ws') + '/agent/v1/socket', [], {
-      headers: { Authorization: 'Bearer ' + pair.token },
-    });
+    const current = readerSocket(pair);
     socket = current;
     let subscription: number;
     current.onopen = () => {
@@ -205,11 +187,7 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
             void serialize(key, persist)
               .then(async () => {
                 void drain();
-                if (uri) {
-                  const { File } = await fileSystem();
-                  const file = new File(uri);
-                  if (file.exists) file.delete();
-                }
+                if (uri) await discard(uri);
               })
               .catch((error) => Logger.withError(error).warn('reader.transcript_failed'));
             return;
@@ -270,14 +248,10 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
         if (queue.some((item) => item.id === input.id)) return;
         const recording = input.sources.find((source) => source.kind === 'speech');
         if (recording?.uri) {
-          const { File, Paths, Directory } = await fileSystem();
-          const folder = new Directory(Paths.document, 'reader', pair.scope);
-          folder.create({ intermediates: true, idempotent: true });
-          const target = new File(folder, recording.id + '.' + audioFormat(recording.uri));
-          await new File(recording.uri).move(target);
+          const uri = await saveMedia(pair.scope, recording.id + '.' + audioFormat(recording.uri), recording.uri, true);
           input = {
             ...input,
-            sources: input.sources.map((s) => (s === recording ? { ...s, uri: target.uri } : s)),
+            sources: input.sources.map((s) => (s === recording ? { ...s, uri } : s)),
           };
         }
         queue = [...queue, input];

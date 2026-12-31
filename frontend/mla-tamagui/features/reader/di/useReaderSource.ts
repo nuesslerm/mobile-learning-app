@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { openProblems } from '../data/problems';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
 import { twoSum } from '../data/twoSum';
@@ -41,7 +42,7 @@ export function useReaderSource(): ReaderPorts {
       return [{ id: 'text-' + at, kind: 'chat', at, text: value.text.trim() }];
     },
     record: media.record,
-    pasteButton: !device.inputs,
+    pasteButton: !device.inputs && Platform.OS === 'ios',
     clipboard: async (kind, pasted) => {
       const value = pasted ?? (await clipboard());
       return kind === 'address' && value.trim() ? connectionUrl(value.trim()) : value;

@@ -82,6 +82,36 @@ impl Lab {
     }
 }
 
+#[test]
+fn given_a_live_lab_when_a_browser_requests_access_then_only_local_app_operations_are_allowed() {
+    let lab = Lab::start();
+    let app = lab.pair("web", "120");
+    let base = app["url"].as_str().unwrap();
+    let request = |op: &str, origin: &str| {
+        Request::new("OPTIONS", &format!("{base}/v1/{op}"))
+            .direct()
+            .timeout(DEADLINE)
+            .header("Origin", origin)
+            .header("Access-Control-Request-Method", "POST")
+            .send()
+            .unwrap()
+    };
+    let local = "http://127.0.0.1:8800";
+    for op in ["pair", "take", "finish"] {
+        let preflight = request(op, local);
+        assert_eq!(preflight.status, 200);
+        assert!(preflight
+            .header("Access-Control-Allow-Headers")
+            .unwrap()
+            .contains("Traceparent"));
+        assert_eq!(preflight.header("Access-Control-Allow-Origin"), Some(local));
+    }
+    assert_eq!(request("inputs", local).status, 403);
+    assert_eq!(request("take", "http://localhost.invalid").status, 403);
+    assert_eq!(request("pair", "null").status, 403);
+    post(&app, "take", json!({"source":"microphone"}), 409);
+}
+
 fn post(auth: &Value, op: &str, mut body: Value, status: u16) -> Value {
     let url = auth["url"].as_str().unwrap();
     let key = auth["token"].as_str().unwrap();

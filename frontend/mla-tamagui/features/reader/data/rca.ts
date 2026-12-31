@@ -1,4 +1,6 @@
-import { fileSystem, secureStore, cryptoModule } from './deviceModules';
+import { secureStore, cryptoModule } from './deviceModules';
+import { readBytes } from './media';
+import { readerSocket } from './socket';
 import { Logger } from '@lib/logging';
 import { Platform } from 'react-native';
 import { tracedFetchInternal } from '@lib/tracing';
@@ -10,8 +12,9 @@ const connection = z.object({ url: z.string(), token: z.string().min(1), scope: 
 import type { Connection } from '../domain/ports';
 const key = 'mla.reader.rca.v1';
 export async function restore() {
-  if (Platform.OS === 'web') return;
-  const value = await (await secureStore()).getItemAsync(key);
+  const value = Platform.OS === 'web'
+    ? globalThis.sessionStorage?.getItem(key)
+    : await (await secureStore()).getItemAsync(key);
   if (value) return connection.parse(JSON.parse(value));
 }
 export function connectionUrl(host: string) {
@@ -36,6 +39,10 @@ export async function connect(host: string, code: string) {
   if (!response.ok) throw new Error('Pairing refused');
   const { randomUUID } = await cryptoModule();
   const pair = connection.parse({ url, token: (await response.json()).token, scope: randomUUID() });
+  if (Platform.OS === 'web') {
+    globalThis.sessionStorage.setItem(key, JSON.stringify(pair));
+    return pair;
+  }
   const secure = await secureStore();
   await secure.setItemAsync(key, JSON.stringify(pair), {
     keychainAccessible: secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -54,18 +61,11 @@ export function ask(
   signal: AbortSignal
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (signal.aborted || Platform.OS === 'web') {
-      reject(new Error('Native connection required'));
+    if (signal.aborted) {
+      reject(new Error('RCA request interrupted'));
       return;
     }
-    const NativeSocket = WebSocket as unknown as new (
-      url: string,
-      protocols: string[],
-      options: { headers: Record<string, string> }
-    ) => WebSocket;
-    const socket = new NativeSocket(pair.url.replace(/^http/, 'ws') + '/agent/v1/socket', [], {
-      headers: { Authorization: 'Bearer ' + pair.token },
-    });
+    const socket = readerSocket(pair);
     const stop = () => {
       clearTimeout(timer);
       signal.removeEventListener('abort', cancel);
@@ -123,8 +123,7 @@ export async function infer(
   const images = sources.filter((s) => s.uri);
   const files = await Promise.all(
     images.map(async (s, i) => {
-      const { File } = await fileSystem();
-      return { path: 'capture' + i + '.jpg', content_base64: await new File(s.uri!).base64() };
+      return { path: 'capture' + i + '.jpg', content_base64: await readBytes(s.uri!) };
     })
   );
   const facts = sources.map((s) => [s.at, s.kind, s.text]);

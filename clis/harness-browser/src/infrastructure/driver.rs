@@ -440,6 +440,11 @@ impl Device for BrowserDevice {
         Ok(())
     }
 
+    fn relaunch_link(&self, link: &str) -> Result<(), String> {
+        // A new document keeps the tab's session storage, as a browser reload does.
+        self.open_link(link)
+    }
+
     fn tap_at(&self, x: f64, y: f64) -> Result<(), String> {
         self.client.call("tap", json!({ "x": x, "y": y })).map(|_| ())
     }
@@ -753,11 +758,14 @@ impl harness_core::platform::Platform for BrowserPlatform {
     }
 
     fn usage_options(&self) -> (&'static str, &'static str) {
-        (" [--logpoint file:line[:cond]]...", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL]")
+        (" [--logpoint file:line[:cond]]...", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL | --reuse-device]")
     }
 
     /// `--screen-size` and `--frame` become the driver's WF_BROWSER_SCREEN_SIZE and WF_BROWSER_FRAME.
     fn check_options(&self, p: &wf_kit::args::Parsed) -> Result<(), String> {
+        if p.flag("reuse-device") && (p.val("device").is_none() || p.val("cdp-endpoint").is_some()) {
+            return Err("--reuse-device needs --device NAME and cannot attach to a CDP endpoint".into());
+        }
         if let Some(endpoint) = p.val("cdp-endpoint") {
             cdp::attached::validate_loopback_endpoint(endpoint)?;
         }
@@ -782,6 +790,13 @@ impl harness_core::platform::Platform for BrowserPlatform {
             Some(endpoint) => {
                 f.device = Some("desktop".into());
                 BrowserDevice::open_attached_run(session, endpoint)?
+            }
+            None if p.flag("reuse-device") => {
+                let active = crate::infrastructure::browser::sessions()?;
+                let current = active.iter().find(|s| s["name"] == session && s["owner"].is_null())
+                    .ok_or_else(|| format!("start an unowned browser with wf browser start-device --device {session} first"))?;
+                f.device = current["devicePreset"].as_str().map(str::to_string);
+                BrowserDevice::attach(session)
             }
             None => {
                 f.device = std::env::var("WF_BROWSER_SCREEN_SIZE").ok();
