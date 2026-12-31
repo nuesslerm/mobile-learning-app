@@ -103,6 +103,15 @@
       }
     },
     {
+      // a converted feature (issue #121): its state/ hands out use cases and the hooks that lead to them, and nothing runs one without its span
+      "files": ["mla-tamagui/features/perf-recorder/state/**/*.{ts,tsx}"],
+      "rules": { "mobile-learn/application-exports-only-use-cases": "error" }
+    },
+    {
+      "files": ["mla-tamagui/features/perf-recorder/**/*.{ts,tsx}"],
+      "rules": { "mobile-learn/use-case-runs-through-its-binding": "error" }
+    },
+    {
       "files": ["**/*.{ts,tsx,cts,mts,js,jsx,cjs,mjs}"],
       "rules": { "mobile-learn/no-react-effect-hooks": "error" }
     },

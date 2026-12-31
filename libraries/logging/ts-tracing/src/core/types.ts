@@ -31,5 +31,7 @@ export type Tracer = {
   startSpan(name: string, options?: StartOptions): Span;
   /** Runs `fn` with a span that is the default parent of spans started meanwhile; ends it when `fn` returns or settles, as an error if it throws. */
   trace<T>(name: string, options: StartOptions, fn: (span: Span) => T): T;
+  /** Runs `fn` with `span` as the default parent of spans started meanwhile, and leaves the span open. */
+  within<T>(span: Span, fn: () => T): T;
   active(): Span | undefined;
 };

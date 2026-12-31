@@ -59,9 +59,9 @@ describe('which replays read a file', () => {
   });
 
   it.each<[string, string, string[]]>([
-    ['the terminal use case', `${T3}/core/src/application/usecases/terminal.rs`, [...CORE, 'replay-t3-core-terminal']],
-    ['a use case two features name', `${T3}/core/src/application/usecases/pr_checkout.rs`, [...CORE, 'replay-t3-core-pull_requests', 'replay-t3-core-vcs']],
-    ['a file no feature names', `${T3}/core/src/application/rpc/mod.rs`, T3_FEATURES],
+    ['the terminal use case', `${T3}/core/src/application/terminal.rs`, [...CORE, 'replay-t3-core-terminal']],
+    ['a use case two features name', `${T3}/core/src/application/pull_requests/checkout.rs`, [...CORE, 'replay-t3-core-pull_requests', 'replay-t3-core-vcs']],
+    ['a file no feature names', `${T3}/core/src/infrastructure/rpc.rs`, T3_FEATURES],
   ])('Given %s of t3-serve, When %s changes, Then the features that own it and the ones without files run again', (_what, file, expected) => {
     expect(replays('crate-t3-serve', file).filter((name) => T3_FEATURES.includes(name))).toEqual([...expected].sort());
   });

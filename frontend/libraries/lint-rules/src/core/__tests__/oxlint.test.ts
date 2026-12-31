@@ -20,6 +20,8 @@ const PLANTED: Record<string, { file: string; code: string }> = {
   'only-root-names-a-skin': { file: 'screen-skin.ts', code: "export { orcaSkin } from '@lib/orca-skin';\n" },
   'no-design-system-outside-a-skin': { file: 'screen-ds.ts', code: "export { Button } from '@lib/tamagui-design-system';\n" },
   'no-react-native-controls': { file: 'screen-rn.ts', code: "import { Text } from 'react-native';\nexport const T = Text;\n" },
+  'application-exports-only-use-cases': { file: 'state.ts', code: 'export const MAX = 3;\n' },
+  'use-case-runs-through-its-binding': { file: 'binding.ts', code: 'export const loadPlanHandler = () => 1;\nexport const plan = loadPlanHandler();\n' },
   'no-unhandled-catch': { file: 'catch.ts', code: 'export function f(g: () => void) {\n  try {\n    g();\n  } catch (e) {\n    void e;\n  }\n}\n' },
 };
 
