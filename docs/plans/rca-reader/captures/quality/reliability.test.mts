@@ -48,3 +48,33 @@ test("Given competing solution attempts, when summarizing then retain empty answ
     preflight: [4, 3, 7], complement: [4, 2, 8], diverse: [4, 3, 8],
   });
 });
+
+test("Given provider usage, when estimating cost then missing prices stay unknown", () => {
+  const calls = samples.flatMap((row: { attempts: unknown[] }) => row.attempts);
+  const known = calls.filter((call: { reported_cost: number | null }) => call.reported_cost !== null);
+  assert.equal(known.length, 22);
+  assert.equal(calls.length, 71);
+  const total = known.reduce((sum: number, call: { reported_cost: number }) => sum + call.reported_cost, 0);
+  assert.equal(total.toFixed(6), "0.035792");
+});
+
+test("Given successful harness runs, when scoring programs then keep repeated failures and timeouts", () => {
+  const rows = json("signatures.json");
+  const baseline = [...json("../comparison/hosted.json").samples, ...json("../expanded/results.json").samples];
+  const passed = [0, 0];
+  const keys = new Set();
+  for (const row of rows) {
+    const source = baseline.find(sample => sample.tag === row.prior);
+    assert.equal(source.step, row.step);
+    assert.equal(source.mode, row.mode);
+    assert.equal(row.harness.verdict, "pass");
+    keys.add([source.browser, source.case, row.mode, row.step].join("/"));
+    if (row.stress?.result === "pass") {
+      assert.deepEqual(row.checks, ["pass", "pass", "pass", "pass"]);
+      passed[row.step - 1]++;
+    } else assert.ok(row.status === "failed" || row.checks.some((s: string) => s.includes("deque")));
+  }
+  assert.equal(rows.length, 12);
+  assert.equal(keys.size, 12);
+  assert.deepEqual(passed, [4, 5]);
+});

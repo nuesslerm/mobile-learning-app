@@ -166,6 +166,9 @@ fn verdict(
     follow_up: bool,
     ready: Option<&Answer>,
 ) -> &'static str {
+    if ready.is_some_and(|primary| parts::design(&primary.text)) || parts::design(draft) {
+        return "unavailable";
+    }
     let duplicate = result.is_ok()
         && parts::python(draft).is_some()
         && library.answers.iter().any(|a| {

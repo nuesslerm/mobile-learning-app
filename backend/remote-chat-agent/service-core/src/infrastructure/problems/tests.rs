@@ -36,6 +36,7 @@ impl Asked for Arc<Problems> {
 
 #[derive(Default)]
 struct Script {
+    proposal: bool,
     fail_first: bool,
     route_delay: u64,
     route: Option<&'static str>,
@@ -58,6 +59,12 @@ impl Generation for Script {
         self.tasks.lock().unwrap().push(task.clone());
         if self.fail_first && self.calls.lock().unwrap().len() == 1 {
             return Err("unavailable".into());
+        }
+        if self.proposal && !task.prompt.contains("optimization would repeat")
+            && !task.prompt.starts_with("Repair only")
+        {
+            output.send("## Question\nShift scheduling\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner".into()).await.unwrap();
+            return Ok(());
         }
         if task.prompt.starts_with("Classify") {
             if self.route_delay != 0 {
@@ -1602,4 +1609,23 @@ async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_t
         Some("data:image/png;base64,BAUG")
     );
     assert!(backup.prompt.contains("Only one coupon per trip"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_proposal_in_a_screenshot_when_solving_then_chat_and_reader_share_one_derived_diagram() {
+    let provider = Arc::new(Script { proposal: true, ..Default::default() });
+    let (owner, engine) = chat_engine(&provider);
+    let request = desktop("root", "screenshot", true, false);
+    let root = owner.submit(serde_json::from_value(request).unwrap()).await.unwrap();
+    settle(&owner).await;
+    let snapshot = owner.snapshot();
+    let answers = snapshot["answers"].as_array().unwrap();
+    let main = answers[0]["text"].as_str().unwrap();
+    assert_eq!(answers[0]["status"], "complete");
+    assert_eq!(main.matches("Roster --> Shift").count(), 1);
+    assert!(answers[1..].iter().all(|a| a["status"] == "unavailable"));
+    let thread = super::MobileChat::new(owner, engine)
+        .thread(root["thread"].as_str().unwrap()).unwrap().unwrap();
+    assert_eq!(thread.messages[1].text, main);
+    assert!(!thread.messages[1].text.contains("Correction"));
 }
