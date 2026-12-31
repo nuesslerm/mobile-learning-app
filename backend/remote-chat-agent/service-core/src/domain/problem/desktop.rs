@@ -110,3 +110,26 @@ impl Document {
         }
     }
 }
+
+pub(crate) fn preview(url: &str) -> Option<String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use image::{ImageFormat, ImageReader, Limits};
+    use std::io::Cursor;
+    const PREFIX: &str = "data:image/png;base64,";
+    let bytes = STANDARD.decode(url.strip_prefix(PREFIX)?).ok()?;
+    let reader = || ImageReader::with_format(Cursor::new(&bytes), ImageFormat::Png);
+    let (width, height) = reader().into_dimensions().ok()?;
+    // Only halve high-resolution windows. Keep at least 900 pixels on the shorter edge.
+    if width.min(height) < 1800 || width.checked_mul(height)? > 16_000_000 {
+        return None;
+    }
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(96 * 1024 * 1024);
+    let mut input = reader();
+    input.limits(limits);
+    let image = input.decode().ok()?.thumbnail_exact(width / 2, height / 2);
+    let mut data = Cursor::new(Vec::new());
+    image.write_to(&mut data, ImageFormat::Png).ok()?;
+    let png = data.into_inner();
+    (png.len() < bytes.len()).then(|| format!("{PREFIX}{}", STANDARD.encode(png)))
+}

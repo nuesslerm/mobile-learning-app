@@ -2427,6 +2427,7 @@ dependencies = [
  "exec-git",
  "futures-util",
  "html-escape",
+ "image",
  "path-clean",
  "percent-encoding",
  "rca-agent-core",

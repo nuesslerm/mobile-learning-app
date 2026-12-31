@@ -1322,3 +1322,40 @@ async fn given_a_second_window_when_revising_then_only_the_selected_solver_uploa
     assert_eq!(calls[4].1 - calls[3].1, Duration::from_secs(4));
     assert_eq!(calls[4].1, calls[5].1);
 }
+
+#[tokio::test]
+async fn given_a_large_window_when_solving_then_the_model_sees_a_preview_and_sources_keeps_the_png()
+{
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use image::{DynamicImage, ImageFormat, ImageReader};
+    use serde_json::json;
+    use std::io::Cursor;
+    let provider = Arc::new(Script::default());
+    let owner = real_threads(&provider);
+    let mut png = Cursor::new(Vec::new());
+    DynamicImage::new_rgb8(3024, 1900)
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    let mut wire = desktop("large", "hybrid", true, true);
+    let url = format!(
+        "data:image/png;base64,{}",
+        STANDARD.encode(png.into_inner())
+    );
+    wire["sources"][0]["image"] = json!(url);
+    owner
+        .submit(serde_json::from_value(wire).unwrap())
+        .await
+        .unwrap();
+    settle(&owner).await;
+
+    let params = json!({"id":"large","source":"large"});
+    assert_eq!(owner.act("problem.source", &params).unwrap(), url);
+    let tasks = provider.tasks.lock().unwrap();
+    let input = tasks[0].sources[0].image.as_deref().unwrap();
+    let data = STANDARD
+        .decode(input.strip_prefix("data:image/png;base64,").unwrap())
+        .unwrap();
+    let reader = ImageReader::with_format(Cursor::new(data), ImageFormat::Png);
+    assert_eq!(reader.into_dimensions().unwrap(), (1512, 950));
+    assert!(tasks[0].prompt.contains("Shortest route"));
+}

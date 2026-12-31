@@ -1,6 +1,6 @@
 use super::measurement::Attempt;
 use crate::application::opencode_client::Client;
-use crate::domain::problem::{useful, Source};
+use crate::domain::problem::{desktop, useful, Source};
 use async_trait::async_trait;
 use futures_util::StreamExt;
 use rca_cli_driver::domain::{opencode as oc, ExecEvent};
@@ -219,12 +219,32 @@ impl Models {
 
     pub async fn race(
         &self,
-        task: Task,
+        mut task: Task,
         start: Instant,
         mut emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
-        if (self.now)().saturating_duration_since(start) >= Duration::from_secs(30) {
+        let remaining =
+            Duration::from_secs(30).saturating_sub((self.now)().saturating_duration_since(start));
+        if remaining.is_zero() {
             return Err("reader deadline".into());
+        }
+        if task
+            .sources
+            .iter()
+            .any(|s| s.desktop.is_some() && s.image.is_some())
+        {
+            let previews = tokio::task::spawn_blocking(move || {
+                for source in task.sources.iter_mut().filter(|s| s.desktop.is_some()) {
+                    if let Some(png) = source.image.as_deref().and_then(desktop::preview) {
+                        source.image = Some(png);
+                    }
+                }
+                task.sources
+            });
+            task.sources = tokio::time::timeout(remaining, previews)
+                .await
+                .map_err(|_| "reader deadline")?
+                .map_err(|e| e.to_string())?;
         }
         let question = task.question.as_deref().map(|question| {
             format!(
