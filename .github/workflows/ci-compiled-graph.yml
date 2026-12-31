@@ -224,7 +224,7 @@ jobs:
           job: web-export
 
   browser:
-    name: ${{ matrix.job || 'browser' }}
+    name: browser
     needs: setup
     if: needs.setup.outputs.browser == 'true'
     uses: ./.github/workflows/e2e-tests.yml
@@ -305,7 +305,7 @@ jobs:
           job: eas-android
 
   android:
-    name: ${{ matrix.job || 'android' }}
+    name: android
     needs: setup
     if: needs.setup.outputs.android == 'true'
     uses: ./.github/workflows/e2e-tests.yml
@@ -325,6 +325,79 @@ jobs:
       update_branch: e2e
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+
+  # Advisory: the gate and the report do not wait for it, and its failure leaves the run green. The model gets no credential: the steps that hold
+  # one run before the service starts or after it stops, and the checkout keeps no token.
+  review:
+    name: review
+    needs: setup
+    if: github.ref == 'refs/heads/dev'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WF_CI_JOB_NAME: review
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          clean: false
+          persist-credentials: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: review
+      - name: The code pushed since the last finished run
+        id: push
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: wf ci review plan --step-outputs
+      - name: Configure shared build cache
+        if: steps.push.outputs.parts != '0'
+        uses: ./.github/actions/configure-cache
+        timeout-minutes: 2
+        with:
+          azure-enabled: ${{ github.event_name == 'push' }}
+          identity: ${{ vars.CACHE_IDENTITY }}
+      - uses: ./.github/actions/install-test-deps
+        if: steps.push.outputs.parts != '0'
+        with:
+          tools: '["opencode", "rust"]'
+      - name: The rca service of this job
+        if: steps.push.outputs.parts != '0'
+        timeout-minutes: 12
+        run: |
+          # from the vault at step time, never the step's env:, which the log header prints; the verb hands it to opencode alone
+          OPENCODE_GO_API_KEY=$(wf secret get OPENCODE_GO_API_KEY --backend bitwarden 2>/dev/null) || { echo "::error::the vault gave no OPENCODE_GO_API_KEY for the opencode server"; exit 1; }
+          echo "::add-mask::$OPENCODE_GO_API_KEY"
+          export OPENCODE_GO_API_KEY
+          wf test backends up --only rca-service,rca-exec --wait 240 > "$RUNNER_TEMP/backends.json"
+      - name: Ask the model
+        id: ask
+        if: steps.push.outputs.parts != '0'
+        env:
+          BASE: ${{ steps.push.outputs.base }}
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ''
+        run: wf ci review ask --base "$BASE" --backends "$RUNNER_TEMP/backends.json" --out "$RUNNER_TEMP/findings.json"
+      - name: Stop the service
+        if: always() && steps.push.outputs.parts != '0'
+        run: wf test backends down
+      # also when one of several questions went unanswered: the others' findings count
+      - name: Post what is new on the pull request
+        if: ${{ !cancelled() && (steps.ask.outcome == 'success' || steps.ask.outcome == 'failure') }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: wf ci review post --findings "$RUNNER_TEMP/findings.json"
+      - uses: ./.github/actions/hosted-stats
+        if: '!cancelled()'
+        with:
+          mode: upload
+          job: review
 
   ci-report:
     name: ci-report

@@ -6786,6 +6786,23 @@ Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-
 - The C5 commit's CI run went red on one browser unit, `js-local-run`, and the next run passed it with no change to what it reads. Read from the failed run's recording: each swipe scrolls the console's result list to the Stdout card, and the list then returns to the top by itself, so the unit passes only when the harness looks in between. Decision: not rerun and not patched in the test; recorded as a gap with the recording (`docs/gaps/js-local-run-result-list-springs-back.md`), since a reader of the browser app loses the scroll the same way.
 - Decision: keep all of it.
 
+### 2026-12-31 — a model reviews what each push added (`wf ci review`, #133, H1 and H2)
+
+- Question: does the cheapest model of the `judge:text` ladder find violations of the repo's qualitative rules in a diff, without noise, and fast enough to run beside CI? n=1 for each, `opencode-go/deepseek-v4.1-flash`, through the `rca-service` a job starts for itself.
+
+| push | question | time | findings |
+| --- | --- | --- | --- |
+| seeded with 7 violations (`layers` and `logging` twice, `bug`, `tests`, `waits`), beside a clean function and a good test | 3.5 KB | 251 s | 7: every seeded violation, on the right lines; none on the clean code |
+| `73e66430e`, prototype | 32 KB | 137 s | none |
+| `73e66430e`, the built command | 32 KB | 118 s | 1: desktop text left out of a prompt; the code does what it says, whether that is meant is the author's call |
+| `f951f6fd9..52b29db85`, 17 files | 2 questions at once | 89 s | 2, both on tests that check less than their name says |
+
+- The same push gave no finding once and one the next time, so an empty review proves nothing. It is advisory for that reason too.
+- Decision: ship on the first rung. The job is outside `ci-gate` and `ci-report`, starts after `setup`, and with 2 to 4 minutes for a question it ends before most runs do (8 to 20 minutes).
+- Decision: the range starts at the last finished run's commit. Runs queue and only the newest waiting push starts, so a range of one push would leave the replaced ones unread. Over the last 25 runs that range held at most 75 KB of code, so six questions of 40 KB are enough.
+- Decision: the model's step holds no credential. An ask through `rca-service` runs with every tool allowed and refuses the read-only agent (`agent` is not supported), so the isolation is an empty folder and an environment without tokens.
+- Decision (H2): no TypeScript or shell client of `model-call`. The review is its second reader, in Rust, and `rca-code ask` serves a shell script.
+
 ## 2026-12-31 15:14 UTC · CMLA fixture trigger (#143)
 
 Keep the debug-only sender for repeatable headless verification. [Six CLI calls](../plans/rca-reader/captures/journeys/trigger/results.json) delivered one original and one repeat per mode. Local AX took 555/355 ms, local PNG 1,155/519 ms and hosted hybrid 499/507 ms through receipt. All three repeats preserved a single source. The hosted model timed out after delivery. Use separate live checks for the shortcut and acquisition timing.

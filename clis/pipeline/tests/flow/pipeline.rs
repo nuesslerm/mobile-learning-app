@@ -207,9 +207,13 @@ fn given_the_groups_the_planner_writes_when_the_workflow_is_read_then_each_has_a
         assert_eq!(wait["with"]["from"], jobs[build]["name"], "{build}");
     }
 
-    // And the gate and the report wait for every other job, except the dashboard, which publishes what the report wrote
+    // And the gate and the report wait for every other job, except the dashboard, which publishes what the report wrote, and an advisory job, which nothing waits for
     assert_eq!(needs("dashboard"), ["setup", "ci-report"]);
-    let others: Vec<&str> = jobs.as_hash().unwrap().keys().filter_map(|name| name.as_str()).filter(|name| !["ci-gate", "ci-report", "dashboard"].contains(name)).collect();
+    let (advisory, others): (Vec<&str>, Vec<&str>) = jobs.as_hash().unwrap().keys().filter_map(|name| name.as_str())
+        .filter(|name| !["ci-gate", "ci-report", "dashboard"].contains(name))
+        .partition(|name| jobs[*name]["continue-on-error"].as_bool() == Some(true));
+    assert_eq!(advisory, ["review"]);
+    assert!(jobs.as_hash().unwrap().keys().all(|name| !needs(name.as_str().unwrap()).contains(&"review".to_string())));
     for last in ["ci-gate", "ci-report"] {
         let waits_for = needs(last);
         assert!(others.iter().all(|job| waits_for.contains(&job.to_string())), "{last} waits for {waits_for:?}, the run has {others:?}");

@@ -58,6 +58,7 @@ secrets = { path = "../secrets" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }
 ci-host = { path = "../ci-host" }
+push-review = { path = "../push-review" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

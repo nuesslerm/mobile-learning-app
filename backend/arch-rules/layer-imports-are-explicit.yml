@@ -77,6 +77,8 @@ files:
   - "**/clis/pipeline-reporting/src/domain/**/*.rs"
   - "**/clis/pipeline/src/domain/**/*.rs"
   - "**/clis/pipeline/src/infrastructure/**/*.rs"
+  - "**/clis/push-review/src/domain/**/*.rs"
+  - "**/clis/push-review/src/infrastructure/**/*.rs"
   - "**/clis/rca-code/src/domain/**/*.rs"
   - "**/clis/rca-code/src/infrastructure/**/*.rs"
   - "**/clis/rca-exec/src/domain/**/*.rs"

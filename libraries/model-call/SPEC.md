@@ -7,7 +7,7 @@ Pattern: `docs/solutions/architecture/spec-plus-one-implementation-per-language.
 | --- | --- | --- |
 | Rust | `rust/` (crate `model-call`) | the `mla` registry, `model-call = { version = "0.1", registry = "mla" }` |
 
-TypeScript and shell get an implementation when a reader needs one; each runs `cases.json`.
+Its readers are `rca-code ask` (the way for a shell script: `--json`, `--advisory`) and the CI review (`clis/push-review`). There is no TypeScript or shell implementation, since nothing would read it; one that is added runs `cases.json`.
 
 ## The operation
 

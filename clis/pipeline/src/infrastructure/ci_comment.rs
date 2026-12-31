@@ -1260,6 +1260,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),
         "run" => return crate::infrastructure::ci_run::run(rest),
+        "review" => return push_review::run(rest),
         "tidy" => return crate::infrastructure::ci_tidy::run(rest),
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),

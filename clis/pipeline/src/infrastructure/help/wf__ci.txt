@@ -12,6 +12,9 @@ Options:
 Commands:
   plan <what> [options] Plan a push: jobs, report, tests, legs, mimic.
   run [options]        Run the targets one job of the plan has.
+  review <plan|ask|post>
+                       What a model finds in the code a push added, as an
+                       advisory review on the pull request.
   live [start]         Update the run's one comment on the pull request.
   prune [options]      Delete the CI comments of older heads from the pull
                        request.

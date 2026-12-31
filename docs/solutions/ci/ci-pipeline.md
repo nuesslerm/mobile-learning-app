@@ -37,6 +37,17 @@ On 16 Dec 2026 the owner removed every other workflow: no scheduled, manual or s
 - `ci-report` writes the run's telemetry and the pull request comment; `ci-gate` is the one job that is red when any other is.
 - The CI database is one SQLite file sealed with `CI_DB_KEY` on the state ref (`ci/ci-db.sealed` of `refs/wf/state`; it replaced the Neon and Supabase Postgres copies on 18 Dec 2026, whose traffic overran both free plans). `ci-report` is its only writer (`wf ci db merge` downloads it, merges the run's job files, drops rows older than 14 days and the command lines, pushes it); the setup job, the comment and the dashboard only read it. An overlapping run that loses the push fetches again; a lost update is filled by the next run's merge. The dashboard workflow publishes each billed cache provider's month-to-date verdict to the `CACHE_BUDGET` table of that database (`wf ci cost --publish`); every job reads it once. When a provider in the job's store list reached its cap (`caps` in `clis/blob-cache/data/store-prices.json`), the whole shared cache is off for that job, so reads and writes never move to another provider; the job names the provider in `stoppedProviders` of its `cache.session.finished` record. An unreadable or stale (over 3 days) table stops nothing.
 
+## The review
+
+The `review` job has a model read the code pushed since the last finished run and posts what is new on the open `dev → main` pull request, each finding on its line (`wf ci review`, package `clis/push-review`).
+
+- It is advisory. Neither `ci-gate` nor `ci-report` waits for it, and when it fails the run stays green.
+- `plan` starts at the commit of the last finished run, so the pushes a waiting run replaced are read too. Documents, lock files, fixtures and generated code are left out; a push without other code installs nothing and asks nobody.
+- `ask` puts at most six questions of 40 KB to the `judge:text` ladder of an `rca-service` the job starts for itself. A question takes 2 to 4 minutes.
+- The model has tools, in an empty folder. So the step that runs it holds no credential: the pull request token is only in the steps before the service starts and after it stops, and the checkout keeps none.
+- `post` only creates. Each finding carries a hidden fingerprint of its file, its rule and the code of its line, and one that an earlier review holds is skipped, also when the line moved or the model words it differently.
+- The rules are in `clis/push-review/src/domain/prompt.md`. A change to them is benchmarked first, on a diff with known violations and on a real push.
+
 ## What no longer runs in CI
 
 No workflow builds or deploys an image, runs the real agent CLIs, records cassettes or reference servers, probes ACP backends, audits CI, syncs the tailnet ACL, mirrors repository context to a Gem, or starts a run from a commit tag. Those capabilities that stay in `wf` (`wf ship build`, `wf mimic capture`, `wf mimic track`, `knowledge index`) are run by hand.
