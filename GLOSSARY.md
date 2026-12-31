@@ -98,7 +98,7 @@ One implementation of an approach to a **problem**. Two approaches to the same p
 
 **Captured solution**
 
-An implementation visible in a learner’s screenshot, including an incomplete or incorrect attempt. It stays distinct from generated **solutions**.
+An implementation the learner supplies in a capture, including an incomplete or incorrect attempt. It stays distinct from generated **solutions**.
 
 **Problem conversation**
 
@@ -132,17 +132,25 @@ The **problem**, conversation path, selected **explanation entry** and **solutio
 
 The shared **capture context** that receives a **desktop capture** when the learner has not chosen another destination for it.
 
+**Active window**
+
+The window the learner is viewing and using when they press the desktop shortcut. It identifies the source of the material. The **active capture context** identifies where that material belongs.
+
 **Desktop capture**
 
-Material the learner sends with one use of the desktop shortcut. It can be **accessibility text** or a **desktop screenshot**. The reader’s Screenshot hint leaves the destination unchanged.
+Material the learner sends from the **active window** with one use of a desktop shortcut. It can be **accessibility text** or a **desktop screenshot**. The reader’s Screenshot hint leaves the destination unchanged.
+
+**Automatic capture**
+
+A **desktop capture** that uses **accessibility text** when it can represent the active browser page adequately. Otherwise it uses a **desktop screenshot**.
 
 **Accessibility text**
 
-The text a browser exposes to assistive technology for the page the learner is viewing. It can include offscreen content and omit information drawn in a diagram.
+The text and structure a browser exposes to assistive technology for the active page. It can include offscreen content and omit information drawn in a diagram.
 
 **Desktop screenshot**
 
-An image of the browser window the learner captures. It preserves the spatial relationships between text, code and diagrams at that moment.
+An image of the **active window**, including when the learner is working outside a browser. It preserves the spatial relationships between text, code and diagrams at that moment.
 
 ### Solutions and explanations
 
