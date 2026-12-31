@@ -646,6 +646,30 @@ mod tests {
     }
 
     #[test]
+    fn given_a_title_the_page_cuts_off_when_its_script_runs_then_it_ends_in_an_ellipsis_at_the_pages_width() {
+        // Given a title of 14 letters captured in the 72 points a header leaves it, cut off
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-cut-{}", std::process::id()));
+        let (layers, out) = (dir.join("layers"), dir.join("out"));
+        std::fs::create_dir_all(&layers).unwrap();
+        let capture = json!({ "screen": { "width": 418, "height": 916, "dpr": 3 }, "backdrop": null, "root": {
+            "type": "frame", "name": "ShowcaseSpecimen", "x": 0, "y": 0, "width": 200, "height": 21, "children": [
+                { "type": "text", "name": "Graph problems", "x": 0, "y": 0, "width": 72, "height": 21, "characters": "Graph problems", "lines": 1, "truncated": true,
+                  "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "family": "-apple-system", "size": 18, "weight": 600 } }] } });
+        std::fs::write(layers.join("menu-screen-header.two-groups.json"), capture.to_string()).unwrap();
+
+        // When the script is written and run
+        let args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skin", "orca", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let ran = run_twice(&std::fs::read_to_string(out.join("orca-01.js")).unwrap(), &dir, "");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the text says the whole title in a box of 72 points, and the canvas ends it as the page does
+        let text = &ran[2][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!((&text["characters"], &text["width"], &text["textTruncation"]), (&json!("Graph problems"), &json!(72), &json!("ENDING")), "{text}");
+    }
+
+    #[test]
     fn given_a_tab_underlined_in_another_colour_and_a_time_in_tabular_numerals_when_the_script_runs_then_each_is_drawn_with_what_the_canvas_has() {
         // Given a filled tab with a grey right edge and a light underline, and a time 35 px wide in tabular numerals
         crate::register_help();

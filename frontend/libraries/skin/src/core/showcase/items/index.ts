@@ -57,7 +57,8 @@ import { ALERT_DIALOG_STATES, CompactTabsItem, PROMPT_DIALOG_STATES, SHEET_STATE
 import { BottomSheetItem, ContentDialogItem, OptionSheetItem, PageSheetItem } from './sheetStates';
 import { SheetExamples } from './sheets';
 import { CardItem, ListItemsItem, StatTileItem } from './surfaces';
-import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, SPARKLINE_STATES } from './chartStates';
+import { BAR_CHART_STATES, LANE_CHART_STATES, LINE_CHART_STATES, PieChartItem, SPARKLINE_STATES, StackedBarChartItem, TimeSeriesChartItem } from './chartStates';
+import { KeyboardToolbarButtonItem, KeyboardToolbarRailItem, KeyboardToolbarScrollItem, KeyboardToolbarTargetItem } from './keyboardStates';
 import { CODE_BLOCK_STATES, DIFF_VIEW_STATES, MARKDOWN_STATES } from './codeStates';
 import { CollapsingHeaderItem, GlassFillItem, MenuScreenHeaderItem, ScreenHeaderItem, ScreenScrollItem } from './chromeStates';
 import { AdmonitionItem, CardContentItem, CardHeaderItem, NoticeItem, PlacedInputItem, ProgressBarItem, TextareaItem, ToggleGroupItem } from './formStates';
@@ -121,12 +122,19 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   ScreenScrollItem,
   CollapsingHeaderItem,
   GlassFillItem,
+  KeyboardToolbarButtonItem,
+  KeyboardToolbarRailItem,
+  KeyboardToolbarTargetItem,
+  KeyboardToolbarScrollItem,
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
   { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem, states: TABS_STATES },
   { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem, states: LINE_CHART_STATES },
   { id: 'bar-chart', group: 'charts', title: 'BarChart', Component: BarChartItem, states: BAR_CHART_STATES },
   { id: 'sparkline', group: 'charts', title: 'Sparkline', Component: SparklineItem, states: SPARKLINE_STATES },
   { id: 'lane-chart', group: 'charts', title: 'LaneChart', Component: LaneChartItem, states: LANE_CHART_STATES },
+  PieChartItem,
+  StackedBarChartItem,
+  TimeSeriesChartItem,
   { id: 'code-block', group: 'coding-agent', title: 'CodeBlock', Component: CodeBlockItem, states: CODE_BLOCK_STATES },
   { id: 'markdown', group: 'coding-agent', title: 'Markdown', Component: MarkdownItem, states: MARKDOWN_STATES },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView', Component: DiffViewItem, states: DIFF_VIEW_STATES },

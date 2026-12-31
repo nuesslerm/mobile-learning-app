@@ -50,6 +50,8 @@ function toTamaguiTheme(colors: RawThemeColors, mode: 'light' | 'dark'): Tamagui
     theme[key] = resolved;
     for (const alias of TAMAGUI_EQUIVALENT[key] ?? []) theme[alias] = resolved;
   }
+  // A preset whose accent is a surface grey names a second colour for chart marks.
+  theme['chart-accent'] ??= theme.accent;
   return theme;
 }
 

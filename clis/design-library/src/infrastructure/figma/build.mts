@@ -21,6 +21,8 @@ interface Tree {
   rw?: number;
   bx?: 1;
   tn?: 1;
+  // The page cuts the text off in its box, with an ellipsis.
+  cu?: 1;
   // The space the page sets between letters, in pixels, on top of the font's own.
   ls?: number;
   a?: 'c' | 'r';
@@ -153,6 +155,7 @@ interface Text extends CanvasNode {
   letterSpacing: { unit: 'PIXELS'; value: number };
   fills: Paint[];
   textAutoResize: string;
+  textTruncation: 'DISABLED' | 'ENDING';
   resize(width: number, height: number): void;
 }
 
@@ -514,7 +517,8 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
     text.name = tree.n ?? characters;
     // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
-    text.textAutoResize = tree.bx ? 'NONE' : lines > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
+    text.textAutoResize = tree.bx || tree.cu ? 'NONE' : lines > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
+    if (tree.cu) text.textTruncation = 'ENDING';
     // The canvas cannot set figures tabular, a stand-in is not as wide, and its own font can land a point off: such a text
     // is spaced to the whole point the page's width reaches. Further off in its own font is a difference to report.
     const reach = tree.rw ?? Math.ceil(width - 0.01);

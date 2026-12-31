@@ -712,7 +712,8 @@ width, height} and, where they apply:
             wraps is one text layer a line, each with the words and the box of its line. Text keeps its spaces
             and line breaks where the page does (`white-space: pre` and its kin); elsewhere a run of them is
             one space. The spaces that end a text are no part of it or its box, nor are those that start one
-            unless the page keeps them
+            unless the page keeps them. A `truncated` text gives all of its words in the width the page leaves
+            them, where an ellipsis ends it
   svg       an svg's markup with its computed paints written as attributes, and a place given as a share of
             the drawing (x1="50%") as the length it comes to. One stretched unevenly to its box,
             or with strokes that keep their width whatever its scale (non-scaling-stroke), is written in the

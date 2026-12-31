@@ -171,6 +171,30 @@ fn given_a_text_area_two_lines_tall_when_its_layers_are_read_then_its_text_says_
     assert_eq!((&field["height"], &field["lines"]), (&json!(30), &json!(1)), "{read}");
 }
 
+const CUT_PAGE: &str = r#"<!doctype html><title>cut</title><body style="margin:0">
+<div data-testid="titles" style="width:200px;font:16px/22px Arial">
+<div style="width:72px;padding-right:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Graph problems of the week</div>
+<div style="width:72px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Lists</div>
+</div>"#;
+
+#[test]
+fn given_a_title_the_page_cuts_off_when_layers_are_read_then_it_gives_all_its_words_in_the_width_the_page_leaves_them() {
+    // Given a title too long for its 72 px, padded on the right, and one that fits
+    let s = browser_session("wf-browser-layers-cut-", &serve_page(CUT_PAGE));
+    s.open("cut", json!({}));
+    s.result(&["open-link", &s.base, "--device", "cut"]);
+
+    // When their layers are read
+    let read = s.result(&["layers", "--id", "titles", "--device", "cut"]);
+
+    // Then the long one is marked as cut in the 72 px, and the short one keeps the width of its word
+    let titles = read["root"]["children"].as_array().unwrap();
+    let (long, short) = (child(&titles[0], "text"), child(&titles[1], "text"));
+    assert_eq!((&long["characters"], &long["width"], &long["truncated"]), (&json!("Graph problems of the week"), &json!(72), &json!(true)), "{long}");
+    assert_eq!(short["truncated"], Value::Null, "{short}");
+    assert!(short["width"].as_f64().unwrap() < 60.0, "{short}");
+}
+
 #[test]
 fn given_a_time_set_in_tabular_numerals_when_layers_are_read_then_its_font_says_so_and_plain_text_does_not() {
     // Given a time set in tabular numerals beside the same time in the font's own figures.

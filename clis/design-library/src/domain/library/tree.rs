@@ -529,6 +529,9 @@ fn letters(layer: &Value, out: &mut Map<String, Value>) {
     if layer["font"]["tabular"] == json!(true) {
         out.insert("tn".into(), json!(1));
     }
+    if layer["truncated"] == json!(true) {
+        out.insert("cu".into(), json!(1));
+    }
     if layer["font"]["letterSpacing"].as_f64().is_some_and(|spacing| spacing != 0.0) {
         out.insert("ls".into(), layer["font"]["letterSpacing"].clone());
     }
@@ -722,6 +725,20 @@ mod tests {
         let texts = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
         assert_eq!((&texts[0]["bx"], &texts[1]["bx"]), (&json!(1), &Value::Null));
         assert_eq!((&texts[0]["p"], &texts[1]["p"]), (&json!("sl"), &Value::Null));
+    }
+
+    #[test]
+    fn given_a_title_the_page_cuts_off_when_packed_then_it_keeps_all_its_words_and_is_marked_as_cut() {
+        // Given a title cut to 72 points beside one that fits
+        let title = |truncated: bool| json!({ "type": "text", "name": "Graph problems", "x": 0, "y": 0, "width": 72, "height": 21, "characters": "Graph problems", "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 18, "weight": 600 }, "truncated": truncated });
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 21, "children": [title(true), title(false)] });
+        // When the tree is packed
+        let batch = &batches(&[state("menu-screen-header", "two-groups", root)], "tamagui", 45_000, None).unwrap()[0];
+        // Then only the cut one is marked, and it still says everything
+        let texts = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
+        assert_eq!((&texts[0]["cu"], &texts[1]["cu"]), (&json!(1), &Value::Null));
+        assert_eq!(texts[0]["tx"], json!("Graph problems"));
     }
 
     #[test]

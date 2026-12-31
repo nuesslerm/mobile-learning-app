@@ -1,5 +1,6 @@
-import type { BarChartProps, LaneChartProps, LineChartProps, SparklineProps } from '../../../ports/Charts';
+import type { BarChartProps, LaneChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from '../../../ports/Charts';
 import { useSkin } from '../../SkinContext';
+import { stateItem } from '../stateItem';
 import { fill, states } from './basicStates';
 import { FRAMES, min, ms, RUNTIME, STAMPS, TRACE, TRACE_LANES } from './charts';
 
@@ -63,4 +64,63 @@ export const LANE_CHART_STATES = fill(
     { id: 'picked', selectedKey: 'boot' },
     { id: 'with-summary', summary: 'Six steps over 40 minutes' },
   ]),
+);
+
+const SOLVED: PieChartProps['data'] = [
+  { label: 'Easy', value: 24, color: 'success' },
+  { label: 'Medium', value: 31, color: 'warning' },
+  { label: 'Hard', value: 9, color: 'destructive' },
+];
+
+type Pie = Pick<PieChartProps, 'data' | 'radius' | 'emptyLabel'>;
+
+function PieChartState(props: Pie) {
+  const skin = useSkin();
+  return <skin.PieChart {...props} />;
+}
+
+export const PieChartItem = stateItem(
+  { id: 'pie-chart', group: 'charts', title: 'PieChart' },
+  fill(states<Pie>(PieChartState, [{ id: 'default', data: SOLVED }, { id: 'small', data: SOLVED, radius: 48 }, { id: 'empty', data: [], emptyLabel: 'Nothing solved yet' }])),
+);
+
+const TOKENS: StackedBarChartProps['data'] = [
+  { label: 'Mon', segments: [{ key: 'Input', value: 120, color: 'primary' }, { key: 'Output', value: 45, color: 'accent' }] },
+  { label: 'Tue', segments: [{ key: 'Input', value: 80, color: 'primary' }, { key: 'Output', value: 70, color: 'accent' }] },
+  { label: 'Wed', segments: [{ key: 'Input', value: 150, color: 'primary' }, { key: 'Output', value: 30, color: 'accent' }] },
+];
+
+type Stacked = Pick<StackedBarChartProps, 'data' | 'emptyLabel'>;
+
+function StackedBarChartState(props: Stacked) {
+  const skin = useSkin();
+  return <skin.StackedBarChart {...props} />;
+}
+
+export const StackedBarChartItem = stateItem(
+  { id: 'stacked-bar-chart', group: 'charts', title: 'StackedBarChart' },
+  fill(states<Stacked>(StackedBarChartState, [{ id: 'default', data: TOKENS }, { id: 'empty', data: [], emptyLabel: 'No tokens spent' }])),
+);
+
+const LOAD: TimeSeriesChartProps['series'] = [
+  { key: 'gateway', color: 'primary', points: [10, 35, 60, 85, 40, 55].map((v, t) => ({ t, v })) },
+  { key: 'worker', color: 'accent', points: [50, 52, 58, 61, 66, 70].map((v, t) => ({ t, v })) },
+];
+
+type Series = Pick<TimeSeriesChartProps, 'series' | 'threshold' | 'emptyLabel'>;
+
+function TimeSeriesChartState(props: Series) {
+  const skin = useSkin();
+  return <skin.TimeSeriesChart {...props} />;
+}
+
+export const TimeSeriesChartItem = stateItem(
+  { id: 'time-series-chart', group: 'charts', title: 'TimeSeriesChart' },
+  fill(
+    states<Series>(TimeSeriesChartState, [
+      { id: 'default', series: LOAD },
+      { id: 'with-threshold', series: LOAD, threshold: { value: 80, label: '80 %' } },
+      { id: 'empty', series: [], emptyLabel: 'No samples yet' },
+    ]),
+  ),
 );

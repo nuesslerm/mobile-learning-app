@@ -1,9 +1,12 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { useState } from 'react';
+import type { LayoutChangeEvent } from 'react-native';
+import Svg, { Line, Path } from 'react-native-svg';
 
-import { prepareChartCanvas } from '../../core/lib/skiaWeb';
 import { useTheme, XStack, YStack } from '../../core/primitives';
 import { Text } from '../../atoms/text';
 import { View } from '../../atoms/view';
+
+import { markColor, tokenValue } from './chartInk';
 
 export type TimeSeriesChartColor =
   | 'primary'
@@ -37,43 +40,11 @@ export type TimeSeriesChartProps = {
 };
 
 const DEFAULT_HEIGHT = 160;
-
-type ThemeToken = { val?: string };
-type ThemeShape = Record<string, ThemeToken | undefined>;
-
-// react-native-svg / Skia take plain strings, so semantic names resolve
-// through the theme here; every colour still originates from a theme token.
-function tokenValue(theme: ThemeShape, name: string): string {
-  const token = theme[name];
-
-  return token?.val ?? (theme.transparent as ThemeToken).val ?? 'transparent';
-}
-
-function resolveTokenName(
-  color: TimeSeriesChartColor | undefined
-): 'primary' | 'accent' | 'success' | 'warning' | 'destructive' | 'muted' {
-  switch (color) {
-    case 'primary':
-    case 'accent':
-    case 'success':
-    case 'warning':
-    case 'destructive':
-    case 'muted':
-      return color;
-    default:
-      return 'primary';
-  }
-}
-
-type TimeSeriesRow = { t: number } & Record<string, number | null>;
-
-type ChartBounds = {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-};
-type ChartScale = (value: number) => number;
+const DEFAULT_WIDTH = 280;
+const PAD_X = 12;
+const TOP_INSET = 12;
+const BOTTOM_INSET = 6;
+const HEADROOM = 1.12;
 
 function thresholdLabelTop(
   thresholdY: number,
@@ -91,93 +62,6 @@ function thresholdLabelTop(
   return thresholdY - 9;
 }
 
-type VictoryCanvasProps = {
-  rows: TimeSeriesRow[];
-  keys: string[];
-  colors: string[];
-  maxValue: number;
-  thresholdValue: number | null;
-  thresholdColor: string;
-  onBoundsChange: (bounds: ChartBounds) => void;
-  onScaleChange: (x: ChartScale, y: ChartScale) => void;
-};
-
-// victory-native's dist ships JSX only Metro compiles; a dynamic import keeps
-// it (and Skia) out of any module graph that imports the barrel without
-// rendering the canvas, while vitest still resolves it to a mock when it does.
-const VictoryCanvas = lazy(async () => {
-  if (!(await prepareChartCanvas())) {
-    return { default: () => <Text variant="muted">Chart unavailable.</Text> };
-  }
-  return Promise.all([
-    import('victory-native'),
-    import('@shopify/react-native-skia'),
-  ]).then(([{ CartesianChart, Line }, { DashPathEffect }]) => ({
-    default: function VictoryCanvas({
-      rows,
-      keys,
-      colors,
-      maxValue,
-      thresholdValue,
-      thresholdColor,
-      onBoundsChange,
-      onScaleChange,
-    }: VictoryCanvasProps) {
-      return (
-        <CartesianChart
-          data={rows}
-          domain={{ y: [0, Math.max(maxValue * 1.12, 1)] }}
-          domainPadding={{ left: 12, right: 12, top: 12, bottom: 6 }}
-          xKey="t"
-          yKeys={keys}
-          onChartBoundsChange={onBoundsChange}
-          onScaleChange={onScaleChange}
-        >
-          {({ points, chartBounds, yScale }) => {
-            const thresholdY =
-              thresholdValue == null ? null : yScale(thresholdValue);
-
-            return (
-              <>
-                {keys.map((key, index) => (
-                  <Line
-                    key={key}
-                    color={colors[index]}
-                    points={points[key]}
-                    strokeWidth={2}
-                  />
-                ))}
-                {thresholdY != null && (
-                  <Line
-                    color={thresholdColor}
-                    points={[
-                      {
-                        x: chartBounds.left,
-                        xValue: 0,
-                        y: thresholdY,
-                        yValue: thresholdValue,
-                      },
-                      {
-                        x: chartBounds.right,
-                        xValue: 1,
-                        y: thresholdY,
-                        yValue: thresholdValue,
-                      },
-                    ]}
-                    strokeWidth={1}
-                  >
-                    <DashPathEffect intervals={[6, 5]} />
-                  </Line>
-                )}
-              </>
-            );
-          }}
-        </CartesianChart>
-      );
-    },
-  }));
-});
-
 function TimeSeriesChart({
   series,
   threshold,
@@ -186,12 +70,12 @@ function TimeSeriesChart({
   testID = 'TimeSeriesChart',
 }: TimeSeriesChartProps) {
   const theme = useTheme();
-  const [bounds, setBounds] = useState<ChartBounds>();
-  const [scale, setScale] = useState<ChartScale>();
-  const onScaleChange = useCallback((_x: ChartScale, y: ChartScale) => {
-    setScale(() => y);
-  }, []);
-  const thresholdY = threshold == null ? undefined : scale?.(threshold.value);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const { width: room } = event.nativeEvent.layout;
+    if (room > 0) setWidth(room);
+  };
 
   if (series.length === 0 || series.every((s) => s.points.length === 0)) {
     return (
@@ -209,53 +93,73 @@ function TimeSeriesChart({
     );
   }
 
-  // Series share a time axis, so every timestamp becomes one row; a series
-  // that has no sample at that timestamp gets null and its line breaks there
-  // instead of being drawn across the gap.
   const timestamps = [
     ...new Set(series.flatMap((s) => s.points.map((p) => p.t))),
   ].sort((a, b) => a - b);
-  const rows: TimeSeriesRow[] = timestamps.map((t) => {
-    const row: TimeSeriesRow = { t };
-    for (const s of series) {
-      const point = s.points.find((p) => p.t === t);
-      row[s.key] = point == null ? null : point.v;
-    }
-    return row;
-  });
-
-  const keys = series.map((s) => s.key);
-  const colors = keys.map((key, index) =>
-    tokenValue(theme, resolveTokenName(series[index].color))
-  );
   const maxValue = Math.max(
     0,
     ...series.flatMap((s) => s.points.map((p) => p.v)),
     threshold?.value ?? 0
   );
-  const seriesColor = (color: TimeSeriesChartColor | undefined): string =>
-    tokenValue(theme, resolveTokenName(color));
+  const start = timestamps[0];
+  const span = timestamps[timestamps.length - 1] - start;
+  const plotBottom = height - BOTTOM_INSET;
+  const xAt = (t: number) =>
+    span > 0 ? PAD_X + ((t - start) / span) * (width - PAD_X * 2) : width / 2;
+  const yAt = (value: number) =>
+    plotBottom -
+    (value / Math.max(maxValue * HEADROOM, 1)) * (plotBottom - TOP_INSET);
+
+  // Series share a time axis: where one has no sample at another's timestamp,
+  // its line breaks instead of being drawn across the gap.
+  const pathOf = (points: TimeSeriesPoint[]) => {
+    let drawing = false;
+
+    return timestamps
+      .flatMap((t) => {
+        const point = points.find((p) => p.t === t);
+        const command = drawing ? 'L' : 'M';
+        drawing = point != null;
+        return point == null ? [] : `${command} ${xAt(t)} ${yAt(point.v)}`;
+      })
+      .join(' ');
+  };
 
   return (
     <View testID={testID}>
       {/* not clipped to rounded corners: the chart has no surface of its own, and the clip cut the legend's first dot */}
-      <View height={height} position="relative" testID={`${testID}-Canvas`}>
-        <Suspense fallback={null}>
-          <VictoryCanvas
-            colors={colors}
-            keys={keys}
-            maxValue={maxValue}
-            onBoundsChange={setBounds}
-            onScaleChange={onScaleChange}
-            rows={rows}
-            thresholdColor={tokenValue(theme, 'destructive')}
-            thresholdValue={threshold?.value ?? null}
-          />
-        </Suspense>
-        {threshold != null && bounds && thresholdY != null && (
+      <View
+        height={height}
+        position="relative"
+        onLayout={handleLayout}
+        testID={`${testID}-Canvas`}
+      >
+        <Svg width={width} height={height}>
+          {series.map((s) => (
+            <Path
+              key={s.key}
+              d={pathOf(s.points)}
+              stroke={markColor(theme, s.color)}
+              strokeWidth={2}
+              fill="none"
+            />
+          ))}
+          {threshold == null ? null : (
+            <Line
+              x1={0}
+              y1={yAt(threshold.value)}
+              x2={width}
+              y2={yAt(threshold.value)}
+              stroke={tokenValue(theme, 'destructive')}
+              strokeWidth={1}
+              strokeDasharray={[6, 5]}
+            />
+          )}
+        </Svg>
+        {threshold == null ? null : (
           <View
             position="absolute"
-            t={thresholdLabelTop(thresholdY, bounds.top, bounds.bottom)}
+            t={thresholdLabelTop(yAt(threshold.value), 0, height)}
             r={8}
             px="2"
             py="0-5"
@@ -283,7 +187,7 @@ function TimeSeriesChart({
               width={10}
               height={10}
               rounded="pill"
-              style={{ backgroundColor: seriesColor(s.color) }}
+              style={{ backgroundColor: markColor(theme, s.color) }}
             />
             <Text variant="small">{s.key}</Text>
           </XStack>

@@ -14,7 +14,7 @@ export function KeyboardToolbarRail(props: KeyboardToolbarRailProps) {
   const compact = props.density === 'compact';
   return (
     <View style={[styles.rail, { backgroundColor: colors.bgRaised, borderTopColor: colors.borderSubtle }, props.style]}>
-      {props.leading ? <View testID={`${props.testID}Leading`}>{props.leading}</View> : null}
+      {props.leading ? <View testID={`${props.testID}Leading`} style={styles.leading}>{props.leading}</View> : null}
       <ScrollView
         testID={props.testID}
         horizontal
@@ -91,6 +91,7 @@ const styles = StyleSheet.create({
   pinned: { left: 0, right: 0, zIndex: 2000 },
   grow: { flexGrow: 1 },
   rail: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  leading: { alignSelf: 'stretch', flexDirection: 'row' },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 8, paddingVertical: 6, gap: 6 },
   compactContent: { flexGrow: 1, paddingHorizontal: 6, paddingVertical: 3, gap: 4 },

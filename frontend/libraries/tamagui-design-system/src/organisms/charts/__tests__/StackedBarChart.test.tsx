@@ -7,22 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TamaguiProvider } from '../../../core/primitives';
 
-// victory-native renders through @shopify/react-native-skia, which has no
-// runtime in jsdom. The chart's own logic under test -- per-bar segment
-// targets, press wiring, the empty state -- lives outside the canvas, so the
-// canvas is stubbed with inert geometry and the real component still runs.
-// oxlint-disable-next-line no-restricted-properties -- mocks a platform or native module the library reaches without a port; Phase 4 gives it one and deletes the mock
-vi.mock('victory-native', () => {
-  return {
-    CartesianChart: ({ children }: { children: (args: unknown) => unknown }) =>
-      children({
-        points: {},
-        chartBounds: { left: 0, right: 300, top: 0, bottom: 200 },
-      }),
-    StackedBar: () => null,
-  };
-});
-
 vi.hoisted(() => {
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -143,6 +127,31 @@ describe('given a StackedBarChart with two bars of stacked segments', () => {
     expect(segmentTarget(container, 'Chart', 1, 2).textContent).toContain(
       'harness'
     );
+  });
+});
+
+describe('given two bars of which the second adds up to more', () => {
+  it('when rendered, then each bar is its parts one on the other, as tall as their values', async () => {
+    const container = await render(
+      <StackedBarChart data={TWO_BARS} testID="Chart" />
+    );
+
+    const parts = Array.from(
+      container.querySelectorAll('[data-testid="Chart-Canvas"] rect')
+    ).map((part) => ({
+      x: Number(part.getAttribute('x')),
+      top: Number(part.getAttribute('y')),
+      tall: Number(part.getAttribute('height')),
+      fill: part.getAttribute('fill'),
+    }));
+    expect(parts).toHaveLength(5);
+    const [low, high] = parts;
+    expect(low.x).toBe(high.x);
+    expect(high.top + high.tall).toBeCloseTo(low.top);
+    expect(high.tall / low.tall).toBeCloseTo(0.31 / 0.22);
+    expect(low.fill).not.toBe(high.fill);
+    expect(parts[2].x).toBeGreaterThan(low.x);
+    expect(parts[4].top).toBeLessThan(high.top);
   });
 });
 

@@ -43,6 +43,18 @@ describe('given the ios-native preset is the default', () => {
   });
 });
 
+describe('given a chart draws its second series in the accent ink', () => {
+  it('when the default preset resolves it, then the mark is neither a surface grey nor the first series', () => {
+    for (const theme of [themes.light, themes.dark]) {
+      expect([theme.accent, theme.muted, theme.card, theme.background, theme.primary]).not.toContain(theme['chart-accent']);
+    }
+  });
+
+  it('when a preset names no ink of its own, then its accent is the ink', () => {
+    expect(themes['ocean-breeze_dark']['chart-accent']).toBe(themes['ocean-breeze_dark'].accent);
+  });
+});
+
 describe('given the raw preset color records', () => {
   it('when themes are built, then preset colors resolve to rgb() strings or CSS keywords', () => {
     for (const [id, preset] of Object.entries(PRESET_COLORS)) {
