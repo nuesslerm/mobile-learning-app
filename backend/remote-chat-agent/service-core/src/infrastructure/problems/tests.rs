@@ -1564,6 +1564,10 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
     assert_eq!(tasks.len(), 1);
     assert_eq!(owner.snapshot()["answers"].as_array().unwrap().len(), 1);
     assert!(tasks[0].prompt.contains("@dataclass"));
+    let prompt = &tasks[0].prompt;
+    let code = prompt.find("\n## Code\n").unwrap();
+    let facts = prompt.find("\n## Sources\n").expect("retain the proposal separately");
+    assert!(code < facts, "do not transcribe the document before giving usable code");
     assert!(!tasks[0].prompt.contains("time and space Big O"));
 }
 
@@ -1571,6 +1575,7 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
 async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_the_new_image_and_prior_facts(
 ) {
     let provider = Arc::new(Script {
+        route_delay: 8,
         route: Some("## Answer\nEVIDENCE"),
         ..Default::default()
     });
@@ -1591,23 +1596,29 @@ async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_t
     wire["mode"] = "continue".into();
     wire["sources"][0]["desktop"]["sequence"] = 4.into();
     wire["sources"][0]["image"] = "data:image/png;base64,BAUG".into();
+    let accepted = TEST_CLOCK();
     owner
         .submit(serde_json::from_value(wire).unwrap())
         .await
         .unwrap();
     settle(&owner).await;
     let tasks = provider.tasks.lock().unwrap();
+    let calls = provider.calls.lock().unwrap();
     let solves: Vec<_> = tasks
         .iter()
-        .filter(|task| {
+        .zip(calls.iter())
+        .filter(|(task, _)| {
             task.sources.len() == 2
                 && !task.prompt.starts_with("Classify")
                 && !task.prompt.contains("optimization would repeat")
         })
         .collect();
     assert_eq!(solves.len(), 2);
-    assert!(solves[0].sources.iter().all(|s| s.image.is_some()));
-    let backup = solves[1];
+    let (primary, _) = solves[0];
+    let (backup, (_, began)) = solves[1];
+    let delay = *began - accepted;
+    assert!((Duration::from_secs(8)..Duration::from_secs(9)).contains(&delay));
+    assert!(primary.sources.iter().all(|s| s.image.is_some()));
     assert!(backup.sources[0].image.is_none());
     assert_eq!(
         backup.sources[1].image.as_deref(),

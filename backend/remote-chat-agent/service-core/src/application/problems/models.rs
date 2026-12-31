@@ -151,10 +151,14 @@ impl Models {
             "reader hard deadline",
             Duration::from_secs(30).saturating_sub(elapsed),
         );
-        let hedge = waits::pace_async(
-            "reader alternate model threshold",
-            Duration::from_secs(5).saturating_sub(elapsed),
-        );
+        let hedge = async {
+            // The route may have consumed the entire threshold before the first poll.
+            let elapsed = (self.now)().saturating_duration_since(start);
+            let remaining = Duration::from_secs(5).saturating_sub(elapsed);
+            if !remaining.is_zero() {
+                waits::pace_async("reader alternate model threshold", remaining).await;
+            }
+        };
         tokio::pin!(deadline, hedge);
         loop {
             tokio::select! {
