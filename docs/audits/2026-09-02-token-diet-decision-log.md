@@ -6932,6 +6932,10 @@ One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 3
 - `tests/flow_traces.rs` runs every verb on the two in-memory doubles through `wf_design::testing::run`, with no Figma, browser or file.
 - With it, every Rust package whose application layer held use cases runs them in a span.
 
+## 2027-01-01 · Verify the revision on screen (#143)
+
+The old text check accepted two stale iOS screenshots in two hosted Workers journeys. Both saved answers were correct. Waiting for the receipt on the displayed answer rejected the stale view and confirmed the selected Firefox revision on a fresh simulator bundle in run `run-0fdd0d11b34b439e`. One controlled flow failed before exposing revision identity. All 22 Reader flows passed afterwards. Keep this check before every review, including repeat captures. It adds no model calls.
+
 ## 2026-12-31 · Reader follow-up review (#143)
 
 Scrolling the first answer can pin it. In the first hosted Workers pair the second screenshot still showed the old code beside View update. The harness now opens that action when present and waits for it to disappear before reviewing the revision. The headless Chrome hybrid and Firefox screenshot pairs passed in 106.0 and 96.1 seconds. The waits took 21 and 12 ms respectively. The saved revisions matched all 1,967 and 2,748 characters in chat. Keep the interaction and score content separately. Both answers still missed proposal details.

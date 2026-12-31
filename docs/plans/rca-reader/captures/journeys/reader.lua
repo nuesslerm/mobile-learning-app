@@ -34,10 +34,21 @@ local review=dofile("docs/plans/rca-reader/captures/journeys/review/scroll.lua")
 for i=1,2 do
  mark("ready"..i)
  local settled=waitfile("settled"..i,93000)
- if settled=="complete" and device:get_element({text="View update"}) then
-  take("pending"..i)
-  tap("ReaderStatus")
-  device:extended_wait_until{not_visible={text="View update"},timeout=30000}
+ if settled=="complete" then
+  local target="ReaderRevision-"..waitfile("revision"..i,5000)
+  local state=device:extended_wait_until{timeout=30000,condition=function()
+   if device:get_element({id=target}) then return "shown" end
+   local status=device:get_element({id="ReaderStatus"})
+   if status and (status.text=="View update" or device:get_element({text=".*View update.*"})) then
+    return "pending"
+   end
+   return false
+  end}
+  if state=="pending" then
+   take("pending"..i)
+   tap("ReaderStatus")
+  end
+  see(target,30000)
   see("ReaderExplanation",30000)
  end
  take("after"..i)

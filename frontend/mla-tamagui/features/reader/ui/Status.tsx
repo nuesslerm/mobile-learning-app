@@ -5,7 +5,13 @@ import type { Session } from './useWorkspace';
 
 export function StatusButton({ id, label, press }: { id: string; label: string; press: () => void }) {
   return (
-    <Pressable testID={id} accessibilityRole="button" onPress={press} style={styles.status}>
+    <Pressable
+      testID={id}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={press}
+      style={styles.status}
+    >
       <PlacedText style={styles.label}>{label}</PlacedText>
     </Pressable>
   );

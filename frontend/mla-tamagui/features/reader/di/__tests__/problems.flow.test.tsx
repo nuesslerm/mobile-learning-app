@@ -277,9 +277,11 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
   await screen.findByText('Find one pair');
   await session.tap('ReaderToggle');
   act(() => send({ seq: 2, selected: revised.id, answers: [base, revised] }));
+  expect(screen.getByTestId(`ReaderRevision-${base.id}`)).toBeTruthy();
   expect(screen.getByTestId('ReaderCode').textContent).toContain('return first');
   expect(screen.getByTestId('ReaderStatus').textContent).toContain('View update');
   await session.tap('ReaderStatus');
+  expect(screen.getByTestId(`ReaderRevision-${revised.id}`)).toBeTruthy();
   expect(screen.getByTestId('ReaderCode').textContent).toContain('return matches');
   expect(screen.queryByTestId('ReaderStatus')).toBeNull();
   expect(selected.at(-1)).toBe(revised.id);
