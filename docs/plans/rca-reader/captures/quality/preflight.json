@@ -895,7 +895,7 @@
       }
     ],
     "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
-    "baselinePassed": false,
+    "baselinePassed": true,
     "clip": {
       "path": "reader/improved-firefox-oranges-hybrid-2.mp4",
       "sha256": "afdb86551febe8d563a04a831eba743e0f5290cc7644efe97e1534c9efb7ed1e"
@@ -1791,7 +1791,7 @@
       }
     ],
     "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
-    "baselinePassed": false,
+    "baselinePassed": true,
     "clip": {
       "path": "reader/compact-firefox-oranges-hybrid-2.mp4",
       "sha256": "2ebd2667056538f3c3120b7bf684bee446e2a72955fd8f913a913dbcae84a8ed"
@@ -2721,7 +2721,7 @@
       }
     ],
     "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
-    "baselinePassed": false,
+    "baselinePassed": true,
     "clip": {
       "path": "reader/invariant-firefox-oranges-hybrid-2.mp4",
       "sha256": "efcdd9f29082d52124ab27af8f624e71c5b2404632c7c7b88384cd5a2fe8d978"
