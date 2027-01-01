@@ -158,6 +158,22 @@ fn labelled_route(example: &str) -> Option<String> {
     None
 }
 
+// A before/after pair can arrive as one path with the starting city omitted on the second copy.
+fn joined_route(example: &str) -> Option<String> {
+    let (path, total) = math_body(example)?.split_once(r"\Rightarrow")?;
+    let arrow = r"\xrightarrow{";
+    let (split, _) = path.match_indices(arrow).nth(2)?;
+    let before = fares(&format!("$ {} $", &path[..split]))?;
+    let route = format!("$ {} {} $", before.cities[0], &path[split..]);
+    let after = fares(&route)?;
+    if before.cities != after.cities || before.prices != after.prices
+        || before.paid != [None; 2] || after.paid == [None; 2]
+    {
+        return None;
+    }
+    Some(format!("Illustration: {route}\n$ {total} $"))
+}
+
 fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     if !question.contains("coupon")
         || !question.contains("halve")
@@ -167,8 +183,9 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     {
         return None;
     }
+    let joined = joined_route(example);
     let normalized = labelled_route(example);
-    let example = normalized.as_deref().unwrap_or(example);
+    let example = joined.as_deref().or(normalized.as_deref()).unwrap_or(example);
     let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty()).peekable();
     let label = lines.next()?;
     let route = if matches!(label, "### Illustration" | "**Illustration**" | "Illustration:") {
@@ -221,6 +238,11 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
         Check::Matched
     } else {
         Check::Contradicted
+    };
+    let status = match (joined.is_some(), status) {
+        (true, Check::Matched) => Check::Contradicted,
+        (true, _) => return None,
+        (false, result) => result,
     };
     if paid_a.is_none() && paid_b.is_none() {
         let best = if first <= second { left } else { right };
@@ -498,6 +520,31 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_route_joined_to_its_discounted_copy_when_the_total_confirms_it_then_show_one_trip() {
+        let task = r"## Question
+Find the cheapest route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+## Example
+$1 \xrightarrow{3} 2 \xrightarrow{1} 3 \xrightarrow{3\to1} 2 \xrightarrow{1} 3 \Rightarrow 1+1=2$";
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        assert_eq!(patch.matches(r"\xrightarrow").count(), 2);
+        assert!(patch.contains(r"1 \xrightarrow{3\to1} 2 \xrightarrow{1} 3"));
+        assert!(patch.contains("1 + 1 = 2"));
+        let fixed = super::super::parts::replace(task, &patch, &["Example"]);
+        assert_eq!(check(&fixed), Check::Matched);
+        for unknown in [
+            task.replace(r"{3\to1} 2", r"{3\to1} 4"),
+            task.replace(r"{3\to1}", r"{2\to1}"),
+            task.replace("1+1=2", "1+1=3"),
+            task.replace("halve", "double"),
+        ] {
+            assert_eq!(check(&unknown), Check::Unknown);
+        }
+    }
+
     #[test]
     fn given_a_nested_example_when_comparing_paid_fares_then_only_repair_the_worked_route() {
         let task = r"## Question
