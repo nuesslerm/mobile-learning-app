@@ -27,6 +27,8 @@ const CALL: Duration = Duration::from_secs(120);
 const STARTED: Duration = Duration::from_secs(300);
 const LOADED: Duration = Duration::from_secs(90);
 const SHOWN: Duration = Duration::from_secs(30);
+/// A dialog opens on the list its editor had cached, and replaces it about a second later.
+const SETTLED: Duration = Duration::from_secs(10);
 const PUBLISHED: Duration = Duration::from_secs(180);
 const QUIT: Duration = Duration::from_secs(60);
 
@@ -66,6 +68,12 @@ impl Page {
 
     fn listed(&self) -> bool {
         self.outline.contains(DIALOG) && ["button \"Changes (", "button \"Unchanged ("].iter().any(|shown| self.outline.contains(shown))
+    }
+
+    /// Whether the list is the file's own: the cached one names nothing unchanged, or counts more changes than there are.
+    fn settled(&self) -> bool {
+        let counted = self.outline.split_once("button \"Changes (").and_then(|(_, rest)| rest.split_once(')')?.0.split_once(" of "));
+        self.listed() && self.outline.contains("button \"Unchanged (") && counted.is_none_or(|(chosen, all)| chosen == all)
     }
 }
 
@@ -293,7 +301,9 @@ impl Tab {
             Ok(None)
         })?;
         self.press("button", PUBLISH_FILE)?;
-        self.until("the publish dialog to list its changes", SHOWN, Page::listed)
+        self.until("the publish dialog to list its changes", SHOWN, Page::listed)?;
+        // A list too long to show its unchanged end, or a file with nothing unchanged, never says that it settled.
+        self.until("the publish dialog to settle", SETTLED, Page::settled).or_else(|_| self.page())
     }
 
     /// Every change `dialog` lists. A long list is read to its end by bringing the last row read into sight.

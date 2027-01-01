@@ -44,6 +44,7 @@ impl Canvas for MemoryCanvas {
             Plan::Screens(data) => ("screens", data),
             Plan::Tokens(data) => ("tokens", data),
             Plan::Structure(data) => ("structure", data),
+            Plan::Refresh(data) => ("refresh", data),
         };
         Ok(json!({ "plan": kind, "data": data }).to_string())
     }

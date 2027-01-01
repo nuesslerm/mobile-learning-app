@@ -1,5 +1,5 @@
 //! Drawing on the canvas: the library's component sets, the sheet a fidelity check is pictured from, the reader of a page
-//! of screens, and the app's tokens as variables. Each ends as programs handed to the canvas.
+//! of screens, the app's tokens as variables, and the refresh of a file that uses the library. Each ends as programs handed to the canvas.
 use super::ports::Plan;
 use super::{failed, Design, Failure};
 use crate::domain::library::fingerprint::{fingerprint, hashed};
@@ -209,6 +209,27 @@ impl Handler<DrawTokens<'_>> for Design {
         self.canvas.hand_over(&text, out, A_FILE)?;
         let collections: Vec<Value> = groups.as_array().into_iter().flatten().map(|group| json!({ "collection": group["collection"], "variables": group["tokens"].as_array().map_or(0, Vec::len) })).collect();
         Ok(json!({ "script": out, "chars": text.chars().count(), "page": page, "tokens": tokens.count(), "collections": collections }))
+    }
+}
+
+/// A file's instances of library components, brought to the version the library publishes.
+pub struct RefreshInstances<'a> {
+    /// The program only reports the instances on an older version.
+    pub check: bool,
+    pub out: &'a Path,
+}
+
+impl Message for RefreshInstances<'_> {
+    type Output = Value;
+    type Error = Failure;
+}
+
+impl Handler<RefreshInstances<'_>> for Design {
+    fn handle(&mut self, ask: RefreshInstances<'_>) -> Result<Value, Failure> {
+        let RefreshInstances { check, out } = ask;
+        let text = self.canvas.program(&Plan::Refresh(&json!({ "check": check })))?;
+        self.canvas.hand_over(&text, out, A_FILE)?;
+        Ok(json!({ "script": out, "chars": text.chars().count(), "check": check }))
     }
 }
 

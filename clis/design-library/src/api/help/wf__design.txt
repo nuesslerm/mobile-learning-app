@@ -34,4 +34,7 @@ Commands:
                          from the canvas, so an agent uploads a file where it would write every script out
   publish                publishes the library file from a container's browser, the commit and the changed names in
                          the description
+  refresh --out <file> [--check]
+                         writes the script that swaps a file's instances to the published version of their components,
+                         or only reports the ones on an older version
   unpublished            what the library file holds that its published library does not

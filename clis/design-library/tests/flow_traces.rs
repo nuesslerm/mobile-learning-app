@@ -18,6 +18,7 @@ fn given_a_traced_command_when_every_verb_is_run_then_each_use_case_is_a_span_wi
         "stale --export dist",
         "screen --name Home --out screen.js",
         "tokens --out tokens.js",
+        "refresh --out refresh.js",
         "unpublished",
         "publish",
         "publish --sign-in",
@@ -46,6 +47,7 @@ fn given_a_traced_command_when_every_verb_is_run_then_each_use_case_is_a_span_wi
             "MeasureFidelity",
             "PackPrograms",
             "PublishLibrary",
+            "RefreshInstances",
             "SignIn",
             "WriteScreenReader"
         ]

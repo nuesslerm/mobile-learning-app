@@ -1082,6 +1082,9 @@ Commands:
                          from the canvas, so an agent uploads a file where it would write every script out
   publish                publishes the library file from a container's browser, the commit and the changed names in
                          the description
+  refresh --out <file> [--check]
+                         writes the script that swaps a file's instances to the published version of their components,
+                         or only reports the ones on an older version
   unpublished            what the library file holds that its published library does not
 ```
 
@@ -1297,17 +1300,11 @@ list). pass: no defect row, one skin in the frame, and worst within `limits.box`
 Packs scripts already written into one file an agent uploads, with a short script per script that runs it from the canvas: the agent writes about 1,500 characters a script into a call where it would otherwise write the script itself, up to 45,000.
 
 Usage: `wf design pack <script>... --out <dir>`
-### `wf design publish`
-
-Publishes the library file from a browser inside a Linux container, so that no window can show on the screen, with the commit and the changed names in the description. Figma has no call for publishing; the version-history entry is the version.
-
-Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]`
 
 Examples:
 
 ```sh
 wf design pack .context/tmp/figma/scripts/tamagui-01.js .context/tmp/figma/scripts/tamagui-02.js .context/tmp/figma/structure.js --out .context/tmp/figma/packed
-wf design publish
 ```
 
 <details><summary>Full help</summary>
@@ -1333,6 +1330,25 @@ In the directory:
 
 Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
 each with the script it runs.
+```
+
+</details>
+
+### `wf design publish`
+
+Publishes the library file from a browser inside a Linux container, so that no window can show on the screen, with the commit and the changed names in the description. Figma has no call for publishing; the version-history entry is the version.
+
+Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]`
+
+Examples:
+
+```sh
+wf design publish
+```
+
+<details><summary>Full help</summary>
+
+```text
 Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]
 
 Publishes the library file: opens it in a browser inside a Linux container, opens Assets > Libraries > Publish, reads
@@ -1362,6 +1378,45 @@ Result: {published, commit, description, history, changes}: `published` counts t
 {group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
 nothing to publish `published` is 0 and `description` and `history` are null. With --record also
 `recording`, the file or null. With --sign-in: {signed_in}, the profile.
+```
+
+</details>
+
+### `wf design refresh`
+
+Writes the Figma script that brings a file that uses the library to its published version: it imports every used component again and swaps the instances on an older version, or with `--check` only reports them.
+
+Usage: `wf design refresh --out <file> [--check]`
+
+Examples:
+
+```sh
+wf design refresh --out .context/tmp/figma/refresh.js
+wf design refresh --out .context/tmp/figma/behind.js --check
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design refresh --out <file> [--check]
+
+Writes the script that brings a file that uses the library to the library's published version. Figma leaves an instance
+on the version of its component it was placed from, also after a publish, until someone takes the update. The script
+looks up every instance on every page whose component comes from a library, imports each of those components again by
+its key, and swaps each instance on an older version to the new one. An instance keeps its place, its name and what was
+set on it by hand. It also reads each one back. One script serves every file, and a second run finds nothing to swap.
+
+Run it in each file that uses the library after `wf design publish`, never in the library itself.
+
+  --out    the file the script goes to
+  --check  the script swaps nothing and only reports
+
+Result: {script, chars, check}. An agent runs the script through the Figma connector's use_figma with the key of the
+file to refresh. It answers {check, instances, components, swapped, old, unavailable}: how many instances come from a
+library and of how many components, `swapped` the instances brought up to date by component, `old` each instance still
+on an older version as {page, id, name, component}, and `unavailable` each one whose component Figma cannot import, with
+its reason as `why`. `old` is empty after a run without --check. Figma goes on importing a component its library removed
+where a file already holds it, so such an instance counts as current.
 ```
 
 </details>

@@ -16,6 +16,8 @@ pub enum Plan<'a> {
     Tokens(&'a Value),
     /// The library file's pages laid out as planned and read back, or only read back.
     Structure(&'a Value),
+    /// A file's instances of library components brought to their published version, or only checked against it.
+    Refresh(&'a Value),
 }
 
 /// Programs packed as one file the canvas takes as an upload, with the short programs that run them from there: `open`

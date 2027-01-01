@@ -19,6 +19,7 @@ const SHEET: &str = include_str!("sheet.mts");
 const SCREEN: &str = include_str!("screen.mts");
 const TOKENS: &str = include_str!("tokens.mts");
 const STRUCTURE: &str = include_str!("structure.mts");
+const REFRESH: &str = include_str!("refresh.mts");
 const CARRY: &str = include_str!("carry.mts");
 
 /// Where the fingerprints of what Figma was last drawn from are kept, with the fidelity threshold beside them.
@@ -94,6 +95,7 @@ impl Canvas for FigmaCanvas {
             Plan::Screens(data) => (SCREEN, "readScreens", data),
             Plan::Tokens(data) => (TOKENS, "syncTokens", data),
             Plan::Structure(data) => (STRUCTURE, "structureLibrary", data),
+            Plan::Refresh(data) => (REFRESH, "refreshInstances", data),
         };
         self.calling(source, entry, data)
     }

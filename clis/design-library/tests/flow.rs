@@ -171,8 +171,8 @@ fn calls(editor: &Value) -> Vec<&str> {
 
 #[test]
 fn given_a_library_file_with_more_unpublished_changes_than_the_dialog_holds_at_once_when_it_is_published_then_the_history_entry_names_the_commit_and_each_and_a_second_publish_presses_nothing() {
-    // Given a signed-in browser whose editor lists three components and a collection as unpublished, two rows at a time, and
-    // redraws the button that opens the list as it is pressed
+    // Given a signed-in browser whose editor lists three components and a collection as unpublished, two rows at a time,
+    // redraws the button that opens the list as it is pressed, and shows the 118 changes of an earlier look first
     let dir = tempfile::tempdir().unwrap();
     let opts = browser(dir.path(), json!([["Components", "CompactHeader", "Modified"], ["Components", "Card", "Added"], ["Components", "Chip", "Removed"], ["Variable collections", "Space", "Added"]]), false);
     let head = std::process::Command::new("git").args(["rev-parse", "--short=9", "HEAD"]).output().unwrap();

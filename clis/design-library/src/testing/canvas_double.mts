@@ -1,7 +1,7 @@
 // A Figma canvas double for the builder's test: nodes keep what the script sets, text is 0.5 em a character wide plus
 // its letter spacing and one line height tall, only Inter's and SF Pro's own style names load, and a frame or component
 // switched to auto-layout lays its boxes out in a line whenever a layout value or a size is set (a component set does
-// not: its wrapping is not modelled).
+// not: its wrapping is not modelled). A component published to its library is imported as it was when it was published.
 
 interface DoubleNode {
   id: string;
@@ -55,6 +55,9 @@ interface DoubleNode {
   setExplicitVariableModeForCollection(collection: { id: string }, mode: string): void;
   setBoundVariable(field: string, variable: { id: string }): void;
   getMainComponentAsync?(): Promise<DoubleNode>;
+  swapComponent?(component: DoubleNode): void;
+  key?: string;
+  remote?: boolean;
   loadAsync?(): Promise<void>;
 }
 
@@ -188,6 +191,10 @@ function node(type: string): DoubleNode {
     createInstance() {
       const made = copy(self, 'INSTANCE');
       made.getMainComponentAsync = async () => self;
+      made.swapComponent = (component) => {
+        made.getMainComponentAsync = async () => component;
+        made.fills = component.fills;
+      };
       return made;
     },
     detachInstance() {
@@ -259,7 +266,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
@@ -340,6 +347,7 @@ function variableStore() {
 export function canvasDouble() {
   const root = node('DOCUMENT');
   const stored = variableStore();
+  const library = new Map<string, DoubleNode>();
   const figma = {
     root,
     mixed: Symbol('mixed'),
@@ -360,6 +368,11 @@ export function canvasDouble() {
     createRectangle: () => node('RECTANGLE'),
     createComponent: () => node('COMPONENT'),
     createText: text,
+    importComponentByKeyAsync: async (key: string) => {
+      const published = library.get(key);
+      if (!published) throw new Error(`Component with key "${key}" not found`);
+      return published;
+    },
     // Each shape becomes a vector painted with its own `rgb()` fill and stroke, or the root's where it names none,
     // at the colour's alpha times the shape's own `fill-opacity` or `stroke-opacity`.
     // The frame around them carries a white fill that is switched off, as the canvas makes it.
@@ -388,5 +401,10 @@ export function canvasDouble() {
       return set;
     },
   };
-  return { figma, pages: () => root.children.map(drawn), variables: stored.read };
+  const publish = (key: string, component: DoubleNode, set?: string) => {
+    const version = Object.assign(copy(component, 'COMPONENT'), { key, remote: true });
+    if (set) Object.assign(node('COMPONENT_SET'), { name: set }).appendChild(version);
+    library.set(key, version);
+  };
+  return { figma, publish, withdraw: (key: string) => library.delete(key), pages: () => root.children.map(drawn), variables: stored.read };
 }

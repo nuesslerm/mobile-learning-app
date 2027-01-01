@@ -5,6 +5,7 @@ pub mod help_table;
 mod library;
 mod pack;
 mod publish;
+mod refresh;
 mod screen;
 mod tokens;
 
@@ -39,7 +40,8 @@ pub fn run(args: &[String], wired: &dyn Wiring) -> Option<i32> {
         "screen" => ("design screen", screen::screen(&parse_spec(rest, &screen::SCREEN_SPEC)?, wired), "run the script through use_figma and save its answer as it is, then wf design layout once per skin"),
         "layout" => ("design layout", screen::layout(&parse_spec(rest, &screen::LAYOUT_SPEC)?, wired), "a defect inside an instance is the library's: fix the capture or the builder and redraw; one between instances is the screen's"),
         "tokens" => ("design tokens", tokens::tokens(&parse_spec(rest, &tokens::SPEC)?, wired), "run the script through use_figma: once for the library page, once more with --page for each page of screens"),
-        "publish" => ("design publish", publish::publish(&parse_spec(rest, &publish::SPEC)?, wired), "files that use the library take the new version when their instances are refreshed"),
+        "publish" => ("design publish", publish::publish(&parse_spec(rest, &publish::SPEC)?, wired), "wf design refresh writes the script that brings a file that uses the library to this version"),
+        "refresh" => ("design refresh", refresh::refresh(&parse_spec(rest, &refresh::SPEC)?, wired), "run the script through use_figma with the key of each file that uses the library; its `old` lists what is still behind"),
         "unpublished" => ("design unpublished", publish::unpublished(&parse_spec(rest, &publish::UNPUBLISHED_SPEC)?, wired), "wf design publish publishes them, on the Mac that holds the sign-in"),
         _ => return None,
     };
