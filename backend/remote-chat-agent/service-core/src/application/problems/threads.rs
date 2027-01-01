@@ -118,6 +118,14 @@ impl Problems {
                 }
             }
         }
+        if missing == ["Answer"] && parts::design(published) {
+            if let Some(patch) = parts::split_design_summary(published) {
+                let updated = parts::replace(published, &patch, &["Answer", "Walkthrough"]);
+                if parts::problems(&updated, requires_code).is_empty() {
+                    return Some((updated, patch));
+                }
+            }
+        }
         if missing == ["Answer", "Question"] && parts::design(published) {
             let previous = entry.parent.as_ref().and_then(|id| {
                 self.lock().answers.iter().find(|a| a.id == *id).map(|a| a.text.clone())

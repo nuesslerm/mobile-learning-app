@@ -520,6 +520,19 @@ pub fn deferred_hints(text: &str) -> Option<String> {
     code_patch(text, code, &fixed)
 }
 
+pub fn split_design_summary(text: &str) -> Option<String> {
+    let bullets: Vec<_> = body(text, "Answer")?.trim().lines().map(str::trim).collect();
+    if bullets.len() <= 3 || !bullets.iter().all(|l| l.strip_prefix("- ").is_some_and(|s| !s.trim().is_empty())) {
+        return None;
+    }
+    let details = body(text, "Walkthrough")?.trim();
+    Some(format!(
+        "## Answer\n{}\n\n## Walkthrough\n{}\n{details}",
+        bullets[..2].join("\n"),
+        bullets[2..].join("\n"),
+    ))
+}
+
 pub fn design_summary(text: &str, previous: &str) -> Option<String> {
     let (bullets, details) = body(text, "Answer")?.trim().split_once("\n\n")?;
     let cue = body(previous, "Question")?.trim().split("\n\n").next()?;

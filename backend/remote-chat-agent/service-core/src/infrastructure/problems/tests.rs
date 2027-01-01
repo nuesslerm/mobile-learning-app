@@ -37,6 +37,7 @@ impl Asked for Arc<Problems> {
 #[derive(Default)]
 struct Script {
     proposal: bool,
+    extra_rules: bool,
     fail_first: bool,
     route_delay: u64,
     route: Option<&'static str>,
@@ -64,6 +65,9 @@ impl Generation for Script {
             && !task.prompt.starts_with("Repair only")
         {
             output.send("## Question\n- Schedule shifts\n- One owner each\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n".into()).await.unwrap();
+            if self.extra_rules {
+                output.send("- Keep the assigned shifts.\n- Preserve the owner.\n".into()).await.unwrap();
+            }
             waits::pace_async("streamed delay before the design fields arrive", Duration::from_secs(1)).await;
             output.send("## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\nRoster(shifts=[])\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner.\n- Assign the shift.".into()).await.unwrap();
             if model == "slow-finish" {
@@ -2130,5 +2134,24 @@ async fn given_a_design_outline_when_only_the_document_page_changes_then_keep_th
         settle(&owner).await;
         assert_eq!(next == first, expected == 1);
         assert_eq!(owner.lock().answers.last().unwrap().sources.len(), expected);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_four_design_bullets_when_only_the_summary_is_too_long_then_preserve_rules_without_another_call() {
+    let provider = Arc::new(Script { proposal: true, extra_rules: true, ..Default::default() });
+    let (owner, _) = chat_engine(&provider);
+    owner.submit(reading("root", 1, "Design doc of recurring events")).await.unwrap();
+    settle(&owner).await;
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+    let answer = &owner.snapshot()["answers"][0];
+    assert_eq!(answer["status"], "complete");
+    let text = answer["text"].as_str().unwrap();
+    assert!(text.contains("Roster --> Shift"));
+    assert!(text.contains("class Roster:"));
+    let details = text.split_once("## Walkthrough").unwrap().1;
+    for rule in ["Keep the assigned shifts.", "Preserve the owner.", "Assign the shift."] {
+        assert!(details.contains(rule));
+        assert_eq!(text.matches(rule).count(), 1);
     }
 }

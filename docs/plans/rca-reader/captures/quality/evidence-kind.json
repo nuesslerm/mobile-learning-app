@@ -1,0 +1,175 @@
+[
+  {
+    "series": "control30",
+    "client": "local-api",
+    "browser": "chrome",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "receipts": [
+      "319874B3-49F1-49D6-8C98-45F95EB6D20A",
+      "8EDCE7AE-4004-49D4-B54D-D80A5E493E3A"
+    ],
+    "statuses": [
+      "complete",
+      "complete"
+    ],
+    "fields": {
+      "name": "str",
+      "type": "Literal['module']"
+    },
+    "checks": 9
+  },
+  {
+    "series": "control30",
+    "client": "local-api",
+    "browser": "firefox",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "receipts": [
+      "6D0B6F45-13F1-45E1-8881-240DD72394BB",
+      "C038CBFA-AFA3-4DFE-B806-A73066DE7D6B"
+    ],
+    "statuses": [
+      "complete",
+      "complete"
+    ],
+    "fields": {
+      "name": "str",
+      "type": "Literal['classic', 'module']"
+    },
+    "checks": 9
+  },
+  {
+    "series": "recovery45",
+    "client": "local-api",
+    "browser": "chrome",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "receipts": [
+      "98370699-A22B-447A-BB58-97A8BD2933F8",
+      "46FAAA62-9DA7-4F46-9EDE-41A195613FF7"
+    ],
+    "statuses": [
+      "complete",
+      "complete"
+    ],
+    "fields": {
+      "type": "Literal['module']",
+      "name": "str"
+    },
+    "checks": 9
+  },
+  {
+    "series": "recovery45",
+    "client": "local-api",
+    "browser": "firefox",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "receipts": [
+      "739AA0E8-00C2-4F0C-9FC7-C58948E8BDAC",
+      "0BEA72F0-146B-4BA0-B726-74285736F337"
+    ],
+    "statuses": [
+      "complete",
+      "complete"
+    ],
+    "fields": {
+      "name": "str",
+      "type": "Literal['module']"
+    },
+    "checks": 9
+  },
+  {
+    "series": "basis",
+    "client": "local-api",
+    "browser": "chrome",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "receipts": [
+      "2917FD75-141E-4FD0-B24E-F0ED7BF187EF",
+      "D11E0C5E-46E1-4742-9B14-5A22CD9D0A0F"
+    ],
+    "statuses": [
+      "complete",
+      "failed"
+    ],
+    "fields": {
+      "name": "str",
+      "type": "str"
+    },
+    "checks": null
+  },
+  {
+    "series": "basis",
+    "client": "local-api",
+    "browser": "firefox",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "receipts": [
+      "C7832752-3511-4022-B7F2-ED8C0E78B009",
+      "2995AB9C-7F99-4AB3-A5FB-3CC4FBDE1D08"
+    ],
+    "statuses": [
+      "failed",
+      "complete"
+    ],
+    "fields": {},
+    "checks": 8
+  },
+  {
+    "series": "bullets",
+    "client": "local-api",
+    "browser": "chrome",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "receipts": [
+      "AE58DCE4-1383-472C-8A8C-548126B2DB2D",
+      "54BE9B58-5D94-499F-8984-D70E2F0436F4"
+    ],
+    "statuses": [
+      "complete",
+      "complete"
+    ],
+    "fields": {
+      "name": "str",
+      "type": "str"
+    },
+    "checks": 9
+  },
+  {
+    "series": "bullets",
+    "client": "local-api",
+    "browser": "firefox",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "receipts": [
+      "E444727D-0CB0-4B44-B324-48E93F86F9B3",
+      "441455D3-6357-4369-A569-DFF927C392CD"
+    ],
+    "statuses": [
+      "complete",
+      "complete"
+    ],
+    "fields": {
+      "name": "str",
+      "type": "str"
+    },
+    "checks": 9
+  }
+]

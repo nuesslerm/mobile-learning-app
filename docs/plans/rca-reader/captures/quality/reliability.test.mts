@@ -509,3 +509,28 @@ test("Given a longer trial window, when scoring a press then separate late answe
   assert.equal(seen.size, 16);
   assert.deepEqual(late.sort(), [0, 1, 2]);
 });
+
+test("Given a call before its declaration, when the first model sees only the example then preserve open field types", () => {
+  const trials = json("evidence-kind.json");
+  const samples = new Set<string>();
+  for (const row of trials) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    assert.deepEqual(row.source, input.steps.map((step: Record<string, { id: string }>) => step[mode].id));
+    const key = row.series + "/" + row.browser;
+    assert.ok(!samples.has(key));
+    samples.add(key);
+    if (row.series === "bullets") {
+      assert.deepEqual(row.fields, { name: "str", type: "str" });
+      assert.deepEqual(row.statuses, ["complete", "complete"]);
+      assert.equal(row.checks, 9);
+    } else if (row.series === "basis") {
+      assert.ok(row.statuses.includes("failed"));
+    } else {
+      assert.match(row.fields.type, /^Literal\[/);
+    }
+  }
+  assert.equal(samples.size, 8);
+  assert.ok(samples.has("bullets/chrome") && samples.has("bullets/firefox"));
+});

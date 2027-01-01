@@ -421,3 +421,13 @@ Workers completed on time in both arms and both revisions passed 9/9 constructor
 The trial recorded 23 base and routing calls versus 24 in the control. Only 11 and 9 respectively reported cost (totals 0.022002 and 0.014838 in provider units). Cancelled work and missing prices prevent a total cost comparison. The samples are small, sequential and subject to provider variation. The 45 s arm itself demonstrates what arrived after the target. Differences between arms do not estimate the expected gain.
 
 For reproduction, use the service source on f647c96c9. In the trial only, use 45 seconds for level-zero solution attempts excluding repairs in both remaining-time calculations in Models::race_when_ready. Subtract time since the original acceptance even after routing. Keep all other timers, including the five-second hedge, at their original values. The test clock recovered a 35-second solution and stopped a stalled pair after 33 more seconds when 12 were spent earlier. Both tests failed on the old limit. The trial passed 170 service tests. The original binary was restored before running the control. The hosted and shipping defaults remain 30 seconds.
+
+## January 1 · A call shows one possible use
+
+[Field types, paired receipts and checks](evidence-kind.json). On both time budgets and in both browsers, the four initial drafts turned an example string into a fixed list. Sometimes the list had only one item. The longer deadline cannot tell us what the first page omits.
+
+The first candidate changed the entire design prompt. In the Firefox screenshot trial, neither solver produced text by the deadline. The next view passed eight of nine checks, missing the old string form. In Chrome hybrid the first page gave two plain strings. The second page generated four bullets in a summary that allows two or three. The model finished at 15.54 s, but the subsequent formatting repair missed the deadline. That pair still counts as a failure.
+
+The second candidate kept the original revision instructions. The first request distinguishes values in sample calls from closed sets in declarations. For a design with only a long bullet summary in error, the service moves the additional bullets to the walkthrough and validates the whole answer before saving. A controlled test observed two calls before the change and one after. It also checks that no rule is lost or duplicated and that the class and diagram remain.
+
+Using the 30 s service, both first views produced required str fields for name and type. Both second views retained the declarations and passed all nine isolated constructor checks. The four local submissions completed. These pairs demonstrate the behavior on recorded inputs. They cannot establish a general success rate.
