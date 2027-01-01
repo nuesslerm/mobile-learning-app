@@ -71,6 +71,38 @@ impl Generation for Script {
             }
             return Ok(());
         }
+        if matches!(model, "illustration" | "unbound") {
+            let code = "## Code\n~~~python\ndef prices(routes):\n  for a, b in routes:\n    yield min(a // 2 + b, a + b // 2)\n~~~";
+            let answer = if task.prompt.starts_with("Repair only") {
+                code.into()
+            } else {
+                let draft = if model == "unbound" {
+                    "## Code\n~~~python\ndef prices(target):\n  for edge in range(len(target)):\n    a = source[edge]\n    b = target[edge]\n    yield a + b // 2\n~~~"
+                } else {
+                    code
+                };
+                format!(r"## Question
+Find the cheapest route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+## Answer
+Compare both placements.
+{draft}
+## Example
+### Illustration
+$1 \xrightarrow{{7}} 2 \xrightarrow{{5}} 3$
+
+$7 + \lfloor 5/2 \rfloor = 9$
+## Takeaway
+Compare both.
+## Walkthrough
+Check each pair.
+## Cost
+Linear")
+            };
+            output.send(answer).await.unwrap();
+            return Ok(());
+        }
         if model == "mirrored" {
             let repair = task.prompt.starts_with("Repair only");
             let second = if repair { "reverse" } else { "graph" };
@@ -1677,7 +1709,10 @@ async fn given_a_desktop_task_when_streaming_then_request_the_solution_before_th
     owner.submit(serde_json::from_value(wire).unwrap()).await.unwrap();
     settle(&owner).await;
     let tasks = provider.tasks.lock().unwrap();
-    let prompt = &tasks[0].prompt;
+    let prompt = &tasks.iter()
+        .find(|task| task.prompt.contains("Give ONE simple solution"))
+        .expect("base approach regardless of scheduling order")
+        .prompt;
     let code = prompt.find("\n## Code\n").unwrap();
     let facts = prompt.find("\n## Sources\n").expect("retain the full problem separately");
     let walkthrough = prompt.find("\n## Walkthrough\n").unwrap();
@@ -1937,6 +1972,36 @@ async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_p
             .unwrap();
         assert!(frames.last().unwrap().contains(winner));
         assert!(frames.iter().all(|text| !text.contains("orphan")));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_wrong_discount_when_code_also_needs_repair_then_only_code_uses_another_call() {
+    for model in ["illustration", "unbound"] {
+        let provider = Arc::new(Script::default());
+        let owner = Problems::new(
+            Arc::new(MemoryThreads::default()),
+            Arc::new(MemoryStore::default()),
+            models(&provider, model, None),
+            "/work".into(),
+        ).unwrap();
+        let wire = desktop("root", "screenshot", true, false);
+        owner.capture(serde_json::from_value(wire).unwrap()).unwrap();
+        settle(&owner).await;
+        let tasks = provider.tasks.lock().unwrap();
+        assert_eq!(tasks.len(), if model == "unbound" { 6 } else { 3 });
+        if model == "unbound" {
+            let repair = tasks.iter().find(|t| t.prompt.starts_with("Repair only")).unwrap();
+            assert!(repair.prompt.contains("indexed variable source"));
+            assert!(repair.prompt.contains("sections: Code."));
+            assert!(repair.sources[0].image.is_some());
+        }
+        let snapshot = owner.snapshot();
+        let answer = &snapshot["answers"][0];
+        assert_eq!(answer["status"], "complete");
+        let text = answer["text"].as_str().unwrap();
+        assert!(text.contains(r"\lfloor 7/2 \rfloor + 5 = 8"));
+        assert!(!text.contains("source[edge]"));
     }
 }
 

@@ -2,6 +2,7 @@ pub mod desktop;
 pub mod examples;
 pub mod parts;
 mod direction;
+mod indexed;
 mod unpack;
 use serde::{Deserialize, Serialize};
 

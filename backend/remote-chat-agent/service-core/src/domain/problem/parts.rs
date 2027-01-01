@@ -557,6 +557,11 @@ fn design_problems(text: &str, invalid: &mut Vec<&'static str>) {
     }
 }
 
+pub fn missing_array(text: &str) -> Option<String> {
+    let ast = ruff_python_parser::parse_module(python(text)?).ok()?;
+    super::indexed::missing(&ast.syntax().body).map(str::to_owned)
+}
+
 pub fn unpack_mismatch(text: &str) -> bool {
     python(text)
         .and_then(|code| ruff_python_parser::parse_module(code).ok())
@@ -580,7 +585,9 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
                 .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v)
                     .map_or(true, |ast| {
                         let body = &ast.syntax().body;
-                        super::unpack::mismatch(body) || super::direction::mismatch(text, body)
+                        super::unpack::mismatch(body)
+                            || super::direction::mismatch(text, body)
+                            || super::indexed::missing(body).is_some()
                     }))
                 || (!design(text) && deferred_hints(text).is_some())
             {
@@ -916,6 +923,24 @@ mod tests {
             .replace("import List", "import Optional, List")
             .replace("TreeNode", "int");
         assert!(problems(&imported, true).is_empty());
+    }
+
+    #[test]
+    fn given_an_indexed_read_when_the_array_was_never_bound_then_request_code_repair() {
+        let task = "## Code\n~~~python\ndef solve(target):\n  for edge in range(len(target)):\n    a = source[edge]\n    b = target[edge]\n    print(a, b)\n~~~";
+        assert!(problems(task, true).contains(&"Code"));
+        for correct in [
+            task.replace("solve(target)", "solve(target, source)"),
+            task.replace("def solve", "from inputs import starts as source\ndef solve"),
+            task.replace("def solve", "from inputs import *\ndef solve"),
+            task.replace("  for", "  source = [0] * len(target)\n  for"),
+            task.replace("  for", "  source = target\n  for"),
+            task.replace("  for", "  source, other = target, []\n  for"),
+            task.replace("a = source[edge]", "a = list[int]"),
+            task.replace("def solve", "source = [1]\ndef solve"),
+        ] {
+            assert!(!problems(&correct, true).contains(&"Code"), "{correct}");
+        }
     }
 
     #[test]

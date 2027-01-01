@@ -97,10 +97,64 @@ fn endpoints(question: &str) -> Option<(&str, &str, &str)> {
     Some((input, start, end))
 }
 
+// A correct addition can still choose the wrong discount. Only repair self-contained illustrations.
+fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
+    if !question.contains("coupon")
+        || !question.contains("halve")
+        || !question.contains("any single")
+        || !question.contains("rounded down")
+        || !(question.contains("cheapest") || question.contains("minimum-price"))
+    {
+        return None;
+    }
+    let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty());
+    let label = lines.next()?;
+    let route = lines.next()?;
+    let equation = lines.next()?;
+    if label != "### Illustration" || lines.next().is_some() {
+        return None;
+    }
+    let mut segments = route.strip_prefix('$')?.strip_suffix('$')?.split(r"\xrightarrow{");
+    let start = segments.next()?.trim().parse::<u32>().ok()?;
+    let mut leg = || {
+        let (price, end) = segments.next()?.split_once('}')?;
+        Some((price.parse::<u32>().ok()?, end.trim().parse::<u32>().ok()?))
+    };
+    let (a, via) = leg()?;
+    let (b, end) = leg()?;
+    if a == 0 || b == 0 || segments.next().is_some() || start == via || start == end || via == end {
+        return None;
+    }
+    let compact = equation.split_whitespace().collect::<String>();
+    let (expr, value) = compact.strip_prefix('$')?.strip_suffix('$')?.split_once('=')?;
+    let left = format!(r"\lfloor {a}/2 \rfloor + {b}");
+    let right = format!(r"{a} + \lfloor {b}/2 \rfloor");
+    let first = (a / 2).checked_add(b)?;
+    let second = a.checked_add(b / 2)?;
+    let selected = if expr == left.replace(' ', "") {
+        first
+    } else if expr == right.replace(' ', "") {
+        second
+    } else {
+        return None;
+    };
+    let amount = first.min(second);
+    let status = if value.parse::<u32>().ok()? == amount && selected == amount {
+        Check::Matched
+    } else {
+        Check::Contradicted
+    };
+    let best = if first <= second { left } else { right };
+    Some((status, format!("## Example\n{label}\n{route}\n\n${best} = {amount}$")))
+}
+
 pub fn corrected_example(text: &str) -> Option<String> {
     let question = heading(text, "Question")?.to_lowercase().replace('`', "");
     if question.contains("correction") || check(text) != Check::Contradicted {
         return None;
+    }
+    if let Some((Check::Contradicted, patch)) = half_price(&question, &heading(text, "Example")?) {
+        return Some(patch);
     }
     let (input, start, end) = endpoints(&question)?;
     let words = dictionary(input, start, end)?;
@@ -279,6 +333,9 @@ pub fn check(text: &str) -> Check {
         return Check::Contradicted;
     }
     let task = task.to_lowercase().replace('`', "");
+    if let Some((verdict, _)) = half_price(&task, &trace) {
+        return verdict;
+    }
     let trace = trace.to_lowercase().replace('`', "");
     if (task.contains("one letter") || task.contains("one-letter")) && task.contains("shortest") {
         return chains(&task, &trace).unwrap_or_default();
@@ -314,6 +371,36 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_two_leg_illustration_when_the_cheaper_coupon_was_missed_then_correct_the_worked_sum() {
+        let task = r"## Question
+Find the cheapest route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+## Example
+### Illustration
+$1 \xrightarrow{7} 2 \xrightarrow{5} 3$
+
+$7 + \lfloor 5/2 \rfloor = 9$";
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        assert!(patch.contains(r"\lfloor 7/2 \rfloor + 5 = 8"));
+        let corrected = super::super::parts::replace(task, &patch, &["Example"]);
+        assert_eq!(check(&corrected), Check::Matched);
+        assert!(corrected_example(&corrected).is_none());
+        let tied = task.replace("{7}", "{6}").replace("7 +", "6 +").replace("= 9", "= 8");
+        assert_eq!(check(&tied), Check::Matched);
+        for unknown in [
+            task.replace("any single", "only the second"),
+            task.replace("Illustration", "Original"),
+            task.replace("{7}", "{x}"),
+            task.replace("rounded down", "rounded up"),
+        ] {
+            assert_eq!(check(&unknown), Check::Unknown);
+            assert!(corrected_example(&unknown).is_none());
+        }
+    }
+
     #[test]
     fn given_index_constraints_when_a_pair_is_reversed_missing_or_wrong_then_reject_the_trace() {
         let prompt="## Question\nPairs\n## Answer\nEvery pair of indices i < j whose sum equals the target.\n## Example\nInput: [2,3,2], target 5\nOutput: ";
