@@ -51,6 +51,8 @@ The app then sends every `ui.fcp`, `ui.lcp`, `http.client` and `db.*` span here,
 
 `wf test run --performance --check-screens` fails when a screen of the latest app session has an FCP or LCP p95 over its budget, or a p50 more than 50% (and 25 ms) slower than the previous session of the same profile. The budgets are in `clis/app-bench/scenarios/app-screens.json`: one p95 per span name, a `screens` map to override one screen with a reason, and `profiles` with the limits of one kind of machine (`WF_PERFORMANCE_PROFILE`). Layout roots are not screens and are skipped. The hosted browser and Android jobs run it on the spans of their own tests, as `ci-browser` and `ci-android`, and fail when a screen is over its limit or no screen sent a timing. A lefthook job runs it whenever the history database or that file is staged, so a regressing session cannot be committed. The check needs a plain database: a sealed one is opened first.
 
+A change to the limits, to `e2e-tests.yml` or to a service reruns no hosted browser or Android test: none of them is an input of those tests. Put `E2E-Fresh: all` (or `browser`, `android`) in the message of the newest commit of the push to measure the screens again; a merge commit on top hides it.
+
 ### Keeping the file small
 
 Raw spans make the database large, and GitHub refuses a file over 100 MB. `wf test run --performance --prune` rolls every run's spans up into `span_rollup` (calls, p50, p95 and max per span name and screen), then drops the raw spans of runs outside the newest two per suite (`--keep-runs`) or older than 14 days (`--keep-days`), and vacuums the file. The seal filter (`wf perf seal`) refuses a commit whose sealed file would pass 90 MB and names this command.
