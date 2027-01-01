@@ -296,7 +296,8 @@ async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then
     let anonymous = edit_rows().into_iter().find(|r| r["audio_bytes"] == 777).unwrap();
     let id = anonymous["edit_id"].as_str().unwrap();
     let parts: Vec<&str> = id.splitn(3, '-').collect();
-    assert!(parts[0] == "srv" && parts[1].chars().all(|c| c.is_ascii_alphanumeric()) && parts[2].len() == 6, "{id}");
+    let hex = |part: &str| part.chars().all(|c| c.is_ascii_hexdigit());
+    assert!(parts[0] == "srv" && hex(parts[1]) && hex(parts[2]) && parts[2].len() == 6, "{id}");
     heard(500, json!("boom"));
     svc.send(post("/api/voice-transcribe").form(clip(&[("editId", "fail-1")], &[0u8; 10]))).await;
     matches_row(&row(&svc, "fail-1").await, json!({ "route": "transcribe", "ok": 0, "status": 500, "error_code": "Error", "error_text": "sidecar STT 500: \"boom\"" }));

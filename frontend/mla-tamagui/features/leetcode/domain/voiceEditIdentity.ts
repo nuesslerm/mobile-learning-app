@@ -7,9 +7,12 @@
  * hook test.
  */
 
-/** Hermes has no crypto.randomUUID; this only has to be unique per device per session. */
+/**
+ * Hermes has no crypto.randomUUID; this only has to be unique per device per session. Hex on purpose: the service's log takes `sk-` for the
+ * start of a credential, and a base-36 time ends in `sk` once in 1,296 milliseconds.
+ */
 export function newEditId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
 /**
