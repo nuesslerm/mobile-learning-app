@@ -116,6 +116,9 @@ export function readLayers(spec: LayersSpec): LayersRead {
     const paint = color(cs.getPropertyValue(`border-${name}-color`));
     return width > 0 && cs.getPropertyValue(`border-${name}-style`) !== 'none' && paint ? { width, color: paint } : null;
   };
+  // An outline right at the box's edge looks like a shadow that only spreads; the browser's own focus ring has the style `auto`.
+  const ring = (cs: CSSStyleDeclaration) =>
+    cs.outlineStyle === 'solid' && px(cs.outlineWidth) > 0 && px(cs.outlineOffset) === 0 ? `${cs.outlineColor} 0px 0px 0px ${cs.outlineWidth}` : 'none';
   const clips = (overflow: string) => ['hidden', 'clip', 'scroll', 'auto'].includes(overflow);
   const paint = (cs: CSSStyleDeclaration, out: Layer) => {
     const fill = color(cs.backgroundColor);
@@ -129,7 +132,8 @@ export function readLayers(spec: LayersSpec): LayersRead {
     );
     if (radius.some((r) => r > 0)) out.radius = radius;
     if (Number(cs.opacity) < 1) out.opacity = round(Number(cs.opacity));
-    if (cs.boxShadow !== 'none') out.shadow = cs.boxShadow;
+    const shadows = [cs.boxShadow, ring(cs)].filter((one) => one !== 'none');
+    if (shadows.length) out.shadow = shadows.join(', ');
     const blur = cs.getPropertyValue('backdrop-filter') || cs.getPropertyValue('-webkit-backdrop-filter');
     if (blur && blur !== 'none') out.backdropFilter = blur;
     if (clips(cs.overflowX) || clips(cs.overflowY)) out.clip = true;

@@ -700,7 +700,7 @@ width, height} and, where they apply:
   fill      {hex, alpha}: the background colour, or a text's colour
   border    {top, right, bottom, left}: each {width, color} or null
   radius    [top left, top right, bottom right, bottom left]
-  opacity, shadow (CSS box-shadow), backdropFilter (CSS), backgroundImage (CSS), clip (it hides what overflows)
+  opacity, shadow (CSS box-shadow, an outline at the edge as one), backdropFilter (CSS), backgroundImage (CSS), clip (it hides what overflows)
   layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
   absolute, grow, alignSelf   how the element sits in its parent
   held                        the edges an absolute element's style names, top first: "rbl"

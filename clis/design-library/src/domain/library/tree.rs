@@ -157,22 +157,36 @@ impl Palette<'_> {
     }
 }
 
-/// Each `rgb()` or `rgba()` an icon's markup paints with, as a layer's paint is given.
-fn icon_colours(svg: &str) -> Vec<Value> {
-    let one = |rest: &str| {
-        let inner = rest.trim_start_matches('a').strip_prefix('(')?.split(')').next()?;
-        let parts: Vec<f64> = inner.split(',').filter_map(|n| n.trim().parse().ok()).collect();
-        let [r, g, b] = [*parts.first()?, *parts.get(1)?, *parts.get(2)?].map(|v| v as u8);
-        Some(json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "alpha": parts.get(3).copied().unwrap_or(1.0) }))
-    };
-    svg.split("rgb").skip(1).filter_map(one).collect()
+/// The paint of an `rgb()` or `rgba()`, as a layer's paint is given, from what follows `rgb` in an icon's markup or a style.
+fn rgb_paint(rest: &str) -> Option<Value> {
+    let inner = rest.trim_start_matches('a').strip_prefix('(')?.split(')').next()?;
+    let parts: Vec<f64> = inner.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+    let [r, g, b] = [*parts.first()?, *parts.get(1)?, *parts.get(2)?].map(|v| v as u8);
+    Some(json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "alpha": parts.get(3).copied().unwrap_or(1.0) }))
+}
+
+/// The colour a step on from a hex colour: a script tells the two apart, an eye does not.
+fn step_on(hex: &str) -> String {
+    format!("#{:06x}", (packed_rgb(hex) + 1) & 0xff_ff_ff)
+}
+
+fn packed_rgb(hex: &str) -> u32 {
+    u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0)
+}
+
+/// What follows `rgb` in an icon's markup, with the three numbers of another colour.
+fn recoloured(rest: &str, hex: &str) -> String {
+    let colour = packed_rgb(hex);
+    let (open, numbers) = rest.split_once('(').unwrap_or((rest, ""));
+    let after = numbers.match_indices([',', ')']).nth(2).map_or("", |(at, _)| &numbers[at..]);
+    format!("{open}({}, {}, {}{after}", colour >> 16, (colour >> 8) & 255, colour & 255)
 }
 
 /// The shadows of a computed `box-shadow`, in its order: each one's `[x, y, blur, spread]`, its colour, and whether it
 /// falls inside the box.
 fn shadows(css: &str) -> Vec<([f64; 4], Value, bool)> {
     let one = |part: &str| {
-        let colour = icon_colours(part).into_iter().next()?;
+        let colour = part.split("rgb").skip(1).find_map(rgb_paint)?;
         let lengths: Vec<f64> = part.split_whitespace().filter_map(|word| word.strip_suffix("px")?.parse().ok()).collect();
         Some((<[f64; 4]>::try_from(lengths).ok()?, colour, part.contains("inset")))
     };
@@ -311,23 +325,32 @@ impl Packer<'_, '_> {
         }
     }
 
-    /// An icon's markup, and with a palette the pair each of its colours is.
+    /// An icon's markup, and with a palette the pair each of its colours is. The canvas finds a pair by its dark colour
+    /// in the markup, so a dark colour that stands for a second pair is written a step on.
     fn icon(&mut self, dark: &str, light: &str) -> Value {
-        let markup = if self.bind { String::new() } else { icon(dark) };
         if self.palette.is_none() {
-            return json!(markup);
+            return json!(if self.bind { String::new() } else { icon(dark) });
         }
-        let mut inks = Map::new();
-        for (d, l) in icon_colours(dark).iter().zip(icon_colours(light)) {
-            let place = self.ink(d, &l);
-            let hex = d["hex"].as_str().unwrap_or_default().to_string();
-            if inks.get(&hex).is_some_and(|held| *held != place) {
-                self.skipped.push(format!("{}: an icon paints {hex} with two light colours, the first is kept", self.path));
-            } else {
-                inks.insert(hex, place);
+        let mut inks: Map<String, Value> = Map::new();
+        let mut lit = light.split("rgb").skip(1).filter_map(rgb_paint);
+        let mut parts = dark.split("rgb");
+        let mut markup = parts.next().unwrap_or_default().to_string();
+        for rest in parts {
+            markup.push_str("rgb");
+            let Some((d, l)) = rgb_paint(rest).zip(lit.next()) else {
+                markup.push_str(rest);
+                continue;
+            };
+            let place = self.ink(&d, &l);
+            let own = d["hex"].as_str().unwrap_or_default();
+            let mut hex = own.to_string();
+            while inks.get(&hex).is_some_and(|held| *held != place) {
+                hex = step_on(&hex);
             }
+            markup.push_str(&if hex == own { rest.to_string() } else { recoloured(rest, &hex) });
+            inks.insert(hex, place);
         }
-        json!([markup, inks])
+        json!([if self.bind { String::new() } else { icon(&markup) }, inks])
     }
 
     fn snap(&self, v: f64) -> f64 {
@@ -404,6 +427,26 @@ impl Packer<'_, '_> {
         if !all.is_empty() {
             out.insert("e".into(), Value::Array(all));
         }
+    }
+
+    /// The canvas spreads a drop shadow only under a frame that clips, so a box whose content fits inside it does.
+    fn clips_for_spread(&mut self, layer: &Value, out: &Map<String, Value>) -> bool {
+        let spreads = out.get("e").and_then(Value::as_array).is_some_and(|all| all.iter().any(|one| one[3] != json!(0) && one[5] == json!(0)));
+        if !spreads {
+            return false;
+        }
+        let fits = self.holds(self.edges(layer), layer);
+        if !fits {
+            self.skipped.push(format!("{}: a shadow's spread on a box its content sticks out of", self.path));
+        }
+        fits
+    }
+
+    fn holds(&self, room: [f64; 4], layer: &Value) -> bool {
+        layer["children"].as_array().into_iter().flatten().all(|child| {
+            let [left, top, right, bottom] = self.edges(child);
+            left >= room[0] && top >= room[1] && right <= room[2] && bottom <= room[3] && self.holds(room, child)
+        })
     }
 
     fn auto_layout(&self, flow: &Flow, around: &Around, in_flow: &[&Value], resized: [bool; 2]) -> Value {
@@ -485,7 +528,7 @@ impl Packer<'_, '_> {
         if let Some(opacity) = layer["opacity"].as_f64().filter(|o| *o != 1.0) {
             out.insert("o".into(), json!(opacity));
         }
-        if layer["clip"].as_bool() == Some(true) {
+        if layer["clip"].as_bool() == Some(true) || self.clips_for_spread(layer, &out) {
             out.insert("c".into(), json!(1));
         }
         let padding: Vec<f64> = layer["layout"]["padding"].as_array().map(|p| p.iter().map(number).collect()).unwrap_or_default();
@@ -708,6 +751,25 @@ mod tests {
     }
 
     #[test]
+    fn given_a_ring_around_a_box_when_packed_then_the_box_clips_unless_its_content_sticks_out() {
+        // Given two filled boxes with a ring around them: the text of one fits inside it, the other's is wider than it
+        let ringed = |name: &str, y: i64, width: i64| {
+            json!({ "type": "frame", "name": name, "x": 0, "y": y, "width": 100, "height": 40, "fill": { "hex": "#1f1f1f", "alpha": 1 },
+                "shadow": "rgb(50, 118, 242) 0px 0px 0px 1px",
+                "children": [{ "type": "text", "name": "Code", "x": 10, "y": y + 10, "width": width, "height": 20, "characters": "Code", "lines": 1,
+                    "fill": { "hex": "#929297", "alpha": 1 }, "font": { "size": 16, "weight": 400 } }] })
+        };
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": 100, "children": [ringed("Fits", 0, 80), ringed("Wide", 50, 120)] });
+        // When the tree is packed
+        let batch = &batches(&[state("text-field", "focused", root)], "orca", 45_000, None).unwrap()[0];
+        // Then the first clips, which is what makes the canvas draw its ring, and the second keeps its text and is named
+        let boxes = &batch.data["sets"][0]["variants"][0]["tree"]["k"];
+        assert_eq!((&boxes[0]["e"], &boxes[0]["c"]), (&json!([[0, 0, 0, 1, "#3276f2", 0]]), &json!(1)));
+        assert_eq!(boxes[1]["c"], Value::Null);
+        assert_eq!(batch.skipped, ["text-field.focused: a shadow's spread on a box its content sticks out of"]);
+    }
+
+    #[test]
     fn given_a_fields_text_when_packed_then_it_is_marked_to_keep_its_box_and_holds_both_sides_of_it() {
         // Given a field whose placeholder was captured with the field's own box, beside a label
         let text = |name: &str, field: bool| {
@@ -924,6 +986,25 @@ mod tests {
     fn rgb(hex: &str) -> String {
         let n = u32::from_str_radix(&hex[1..], 16).unwrap();
         format!("rgb({}, {}, {})", n >> 16, (n >> 8) & 255, n & 255)
+    }
+
+    #[test]
+    fn given_an_icon_whose_one_dark_colour_is_two_in_the_light_when_packed_with_both_then_each_part_keeps_its_own_pair() {
+        // Given a spinner whose unused root fill is black in both appearances, and whose arc is black, then white
+        let spinner = |arc: &str| {
+            let svg = format!("<svg width=\"20\" fill=\"rgb(0, 0, 0)\"><path fill=\"none\" stroke=\"{arc}\" d=\"M5 5\"/><path fill=\"none\" stroke=\"{arc}\" d=\"M6 6\"/></svg>");
+            let root = json!({ "type": "frame", "name": "Spinner", "x": 0, "y": 0, "width": 20, "height": 20, "children": [{ "type": "svg", "name": "svg", "x": 0, "y": 0, "width": 20, "height": 20, "svg": svg }] });
+            vec![State { item: "spinner".into(), state: "default".into(), capture: json!({ "screen": { "dpr": 3 }, "backdrop": { "hex": "#0a0a0b", "alpha": 1 }, "root": root }) }]
+        };
+        let dark = spinner("rgba(0, 0, 0, 0.5)");
+        let both = pairs(&dark, spinner("rgba(255, 255, 255, 0.5)")).unwrap();
+        // When its dark state is packed with the light one beside it
+        let batch = &batches(&dark, "rn", 45_000, Some(&both)).unwrap()[0];
+        // Then both arcs stand for black and white under a colour of their own, and the root's black for black
+        let pairs = batch.data["colours"].as_array().unwrap();
+        let place = |name: &str| json!(pairs.iter().position(|pair| pair[0] == name).unwrap_or(usize::MAX));
+        let markup = "<svg width=\"20\" fill=\"rgb(0, 0, 0)\"><path fill=\"none\" stroke=\"rgba(0, 0, 1, 0.5)\" d=\"M5 5\"/><path fill=\"none\" stroke=\"rgba(0, 0, 1, 0.5)\" d=\"M6 6\"/></svg>";
+        assert_eq!(batch.data["icons"][0], json!([markup, { "#000000": place("unnamed/000000_000000"), "#000001": place("unnamed/000000-50_ffffff-50") }]), "{pairs:?}");
     }
 
     #[test]

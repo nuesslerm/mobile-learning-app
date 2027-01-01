@@ -46,13 +46,12 @@ pub(crate) type Placed = ([f64; 4], [u8; 3]);
 
 /// Every text of a captured tree, in device pixels from the element's corner. Figma keeps a one-line text's box on whole
 /// points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both sides
-/// of a centred text. A field's text has the field's box and keeps its place; a wrapped text is drawn in the page's box.
+/// of a centred text. A field's text is drawn in the field's box as it is, and a wrapped text in the page's box.
 pub(crate) fn web_texts(layer: &Value, dpr: f64, into: &mut Vec<Placed>) {
     if layer["type"] == "text" {
-        let wrapped = layer["lines"].as_u64().unwrap_or(1) > 1 && layer["field"] != true;
-        let whole = |side: f64| if wrapped { side } else { (side - 0.01).ceil() };
+        let as_it_is = layer["field"] == true || layer["lines"].as_u64().unwrap_or(1) > 1;
+        let whole = |side: f64| if as_it_is { side } else { (side - 0.01).ceil() };
         let kept = match layer["align"].as_str() {
-            _ if layer["field"] == true => 0.0,
             Some("center") => 0.5,
             Some("right" | "end") => 1.0,
             _ => 0.0,
@@ -118,9 +117,9 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn given_one_line_aligned_three_ways_when_its_box_grows_to_whole_points_then_it_grows_away_from_the_edge_it_keeps() {
+    fn given_one_line_aligned_three_ways_and_a_fields_text_when_they_become_blocks_then_a_line_grows_to_whole_points_away_from_the_edge_it_keeps_and_the_field_keeps_its_box() {
         // Given a line 54.17 points wide that starts 14 points in, set to the left, centred and to the right, and a field's text
-        let line = |align: &str, field: bool| json!({ "type": "text", "x": 14, "y": 0, "width": 54.17, "height": 16, "align": align, "field": field, "fill": { "hex": "#f5f5f7" } });
+        let line = |align: &str, field: bool| json!({ "type": "text", "x": 14, "y": 0, "width": 54.17, "height": 17.67, "align": align, "field": field, "fill": { "hex": "#f5f5f7" } });
         let tree = json!({ "type": "frame", "children": [line("start", false), line("center", false), line("right", false), line("center", true)] });
 
         // When its texts become blocks at three device pixels a point, beside no text of Figma's
@@ -128,9 +127,9 @@ mod tests {
         web_texts(&tree, 3.0, &mut texts);
         let (on_web, _) = blocks(&texts, &[]);
 
-        // Then each is 55 points wide: grown to the right, on both sides, to the left, and the field's text where it was
-        let across: Vec<[usize; 2]> = on_web.iter().map(|([x, _, width, _], _)| [*x, *width]).collect();
-        assert_eq!(across, [[42, 165], [41, 165], [40, 165], [42, 165]]);
+        // Then each is 55 points wide: grown to the right, on both sides, to the left, and 18 tall; the field's text is as large as the page has it
+        let placed: Vec<[usize; 3]> = on_web.iter().map(|([x, _, width, height], _)| [*x, *width, *height]).collect();
+        assert_eq!(placed, [[42, 165, 54], [41, 165, 54], [40, 165, 54], [42, 163, 53]]);
     }
 
     #[test]

@@ -27,6 +27,13 @@ const PICTURES_PAGE: &str = r##"<!doctype html><title>pictures</title><body styl
 <img data-testid="photo" style="display:block;width:10px;height:10px" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
 </div>"##;
 
+const OUTLINES_PAGE: &str = r#"<!doctype html><title>outlines</title><body style="margin:0">
+<div data-testid="outlines" style="width:200px">
+<div data-testid="ringed" style="height:40px;background:rgb(31,31,31);outline:1px solid rgb(50,118,242)"></div>
+<div data-testid="ringed-and-raised" style="height:40px;background:rgb(31,31,31);box-shadow:rgba(0,0,0,0.5) 0px 1px 3px 0px;outline:2px solid rgb(50,118,242)"></div>
+<input data-testid="focused" autofocus style="display:block;height:40px;background:rgb(31,31,31)">
+</div>"#;
+
 const BUTTONS_PAGE: &str = r#"<!doctype html><title>buttons</title><body style="margin:0">
 <div data-testid="buttons" style="display:flex;width:200px">
 <div role="button" data-testid="bar-back" aria-label="Back to the list" style="width:36px;height:36px;background:rgb(28,28,30)"></div>
@@ -74,6 +81,23 @@ fn given_a_drawn_card_when_its_layers_are_read_then_boxes_paints_text_and_layout
     let placeholder = child(&children[2], "text");
     assert_eq!((&placeholder["characters"], &placeholder["placeholder"], &placeholder["field"]), (&json!("Search"), &json!(true), &json!(true)), "{placeholder}");
     assert_eq!(read["layers"], 6);
+}
+
+#[test]
+fn given_boxes_with_an_outline_when_layers_are_read_then_it_is_a_shadow_that_only_spreads_and_the_browsers_focus_ring_is_none() {
+    // Given a box with an outline, one with a shadow and an outline, and a focused field with the browser's own ring.
+    let s = browser_session("wf-browser-layers-outlines-", &serve_page(OUTLINES_PAGE));
+    s.open("outlines", json!({}));
+    s.result(&["open-link", &s.base, "--device", "outlines"]);
+
+    // When their layers are read.
+    let read = s.result(&["layers", "--id", "outlines", "--device", "outlines"]);
+
+    // Then each outline is a shadow as wide as it is, after the box's own, and the focused field has none.
+    let boxes = read["root"]["children"].as_array().unwrap();
+    assert_eq!(boxes[0]["shadow"], "rgb(50, 118, 242) 0px 0px 0px 1px", "{read}");
+    assert_eq!(boxes[1]["shadow"], "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgb(50, 118, 242) 0px 0px 0px 2px", "{read}");
+    assert_eq!((&boxes[2]["id"], &boxes[2]["shadow"]), (&json!("focused"), &Value::Null), "{read}");
 }
 
 #[test]
