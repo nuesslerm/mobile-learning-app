@@ -185,3 +185,15 @@ it('Given specific explanations of operations, when expanding a formula, then av
   const terms = [{ expression: String.raw`\max_i`, meaning: 'Pick the last minute any orange turns rotten' }];
   expect(formulaKey(String.raw`\max_i d_i + \infty`, terms)).toEqual(terms);
 });
+
+it('Given a key wrapped in Markdown code, when reading the formula, then keep the actual term and its explanation', () => {
+  const view = parseStream('## Answer\nFind the last arrival.\n$$T = d_{i,j}$$\n## Walkthrough\nKey: `$d_{i,j}$` = Minutes until this cell changes.').explanation!;
+  expect(view.symbols).toEqual([{ expression: 'd_{i,j}', meaning: 'Minutes until this cell changes.' }]);
+});
+
+it('Given a wave using the input source value, when its cells are unambiguous then show arrival times instead of markup', () => {
+  const view = parseStream('## Answer\nSpread together.\n## Example\nWave: `2 . . / + + . / . + +` → `4 minutes`').explanation!;
+  expect(gridExample(view.examples[0])?.rows).toEqual([['0', '.', '.'], ['1', '2', '.'], ['.', '3', '4']]);
+  expect(gridExample('Wave: 2 0 / + + → 2 min')).toBeUndefined();
+  expect(gridExample('Wave: 2 1 / 1 1 → 2 min')).toBeUndefined();
+});

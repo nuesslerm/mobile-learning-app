@@ -188,6 +188,12 @@ export function gridExample(text: string) {
   const rows = match[3].split('/').map((row) => row.trim().split(/\s+/));
   if (rows.length < 2 || rows.length > 4 || rows[0].length > 6) return;
   const wave = match[2].toLowerCase() === 'wave';
+  // Some grids retain 2 for the initial source but use + for every target.
+  if (wave && rows.some((row) => row.includes('+')) && !rows.some((row) => row.includes('0'))) {
+    for (const row of rows) {
+      for (const [i, cell] of row.entries()) if (cell === '2') row[i] = '0';
+    }
+  }
   const allowed = wave ? /^[.0+]$/ : /^(?:\.|-?\d{1,2})$/;
   if (rows.some((row) => row.length !== rows[0].length || row.some((cell) => !allowed.test(cell)))) return;
   let result = match[4];

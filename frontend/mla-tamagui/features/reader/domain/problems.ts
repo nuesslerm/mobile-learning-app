@@ -252,7 +252,8 @@ function walkthrough(raw = '') {
     if (!line) continue;
     if (/^Read:/i.test(line)) reading = plainText(line.slice(5));
     else if (/^Key:/i.test(line)) {
-      const pair = /^Key:\s*(?:\$([^$]{1,90})\$|\\\((.{1,90}?)\\\))\s*(?:=|:|—)\s*(.+)$/i.exec(line);
+      const key = line.replace(/^Key:\s*`([^`]+)`(?=\s*(?:=|:|—))/i, 'Key: $1');
+      const pair = /^Key:\s*(?:\$([^$]{1,90})\$|\\\((.{1,90}?)\\\))\s*(?:=|:|—)\s*(.+)$/i.exec(key);
       if (pair) symbols.push({ expression: pair[1] ?? pair[2], meaning: plainText(pair[3]) });
     } else if (!/^no (?:nontrivial )?(?:captured |prior |user )*(?:attempt|code)\b.*(?:provided|supplied|visible|captured)/i.test(line)) {
       steps.push(row);
