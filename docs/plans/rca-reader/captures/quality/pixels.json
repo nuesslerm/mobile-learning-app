@@ -1,0 +1,1903 @@
+[
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "997efd35322182e48ca596eff666ae3f4d555b09eaddb16a909aa99e38f13b60",
+    "delta_ms": {
+      "cue": 5794,
+      "answer": 5794,
+      "code": 6076,
+      "sources": 8060
+    },
+    "settled_ms": 11225,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 5420,
+        "images": []
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 592,
+        "end_ms": 10111,
+        "images": []
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "997efd35322182e48ca596eff666ae3f4d555b09eaddb16a909aa99e38f13b60",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1224,
+    "missing": [],
+    "calls": []
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "d3d2b3e257d570d67a59440eb42ec6425be142bbf518d5a5ac7de199970b9377",
+    "delta_ms": {
+      "cue": 5199,
+      "answer": 5319,
+      "code": 5529,
+      "sources": 7059
+    },
+    "settled_ms": 9714,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5001,
+        "end_ms": 5089,
+        "images": []
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 256,
+        "end_ms": 8711,
+        "images": []
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "d3d2b3e257d570d67a59440eb42ec6425be142bbf518d5a5ac7de199970b9377",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1292,
+    "missing": [],
+    "calls": []
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 1,
+    "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "aec27a11190d7008e08bb7638e09d8e76b4c36cfee6ad25cde8fa81dbdff2c70",
+    "delta_ms": {
+      "cue": 7216,
+      "answer": 7340,
+      "code": 7340,
+      "sources": 8543
+    },
+    "settled_ms": 10520,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 6998,
+        "images": []
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 315,
+        "end_ms": 9339,
+        "images": []
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 2,
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "aec27a11190d7008e08bb7638e09d8e76b4c36cfee6ad25cde8fa81dbdff2c70",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 4737,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 0,
+        "end_ms": 3022,
+        "images": []
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "188b95469f4c2f56700cfef9b430c3fcbc1df3d436439b1bc6c827784d323b24",
+    "delta_ms": {
+      "cue": 20631,
+      "answer": 20631,
+      "code": 20781,
+      "sources": 22118
+    },
+    "settled_ms": 31486,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 20344,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1769,
+        "end_ms": 23979,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "188b95469f4c2f56700cfef9b430c3fcbc1df3d436439b1bc6c827784d323b24",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 10618,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 5001,
+        "end_ms": 8776,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 2874,
+        "end_ms": 9163,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 2879,
+        "end_ms": 9163,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "bb58c4633b3a4b58409025196b24ff923d9029b1a175fa8523a5ce1b034b4456",
+    "delta_ms": {
+      "cue": 6356,
+      "answer": 6356,
+      "code": 6736,
+      "sources": 8179
+    },
+    "settled_ms": 24247,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5003,
+        "end_ms": 6096,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1409,
+        "end_ms": 10164,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "bb58c4633b3a4b58409025196b24ff923d9029b1a175fa8523a5ce1b034b4456",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 8743,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 2026,
+        "end_ms": 6835,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5005,
+        "end_ms": 7131,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 2022,
+        "end_ms": 7132,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "6daf87b4fa89b270894af5535424d1201e0fdf513de8a08a6161f19929108a77",
+    "delta_ms": {
+      "cue": 12866,
+      "answer": 12883,
+      "code": 13366,
+      "sources": 15122
+    },
+    "settled_ms": 30894,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5003,
+        "end_ms": 12622,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1245,
+        "end_ms": 17630,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "couponcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "af7567e6085d521bfbc269b73dc819b92efbc9b57146a56c79b0a55baca435c9",
+    "delta_ms": {
+      "cue": 26222,
+      "answer": 26222,
+      "code": 26404,
+      "sources": 28183
+    },
+    "settled_ms": 31619,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1827,
+        "end_ms": 6383,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 6416,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 6686,
+        "end_ms": 25972,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "deadline",
+        "at_ms": 1835,
+        "end_ms": 30706,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "syntax error"
+    ],
+    "digest": null,
+    "delta_ms": {
+      "cue": 23632,
+      "answer": 23801,
+      "code": 24080,
+      "sources": 26191
+    },
+    "settled_ms": 31310,
+    "missing": [
+      "Code"
+    ],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 23648,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1126,
+        "end_ms": 29895,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "eb09b334fabc096e749f4d12f2c5886dc9447b9561da62b85c4f3aca741fbab7",
+    "delta_ms": {
+      "cue": 17865,
+      "answer": 17865,
+      "code": 18074,
+      "sources": 20262
+    },
+    "settled_ms": 31082,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1710,
+        "end_ms": 6028,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5001,
+        "end_ms": 6058,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 6321,
+        "end_ms": 17661,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1718,
+        "end_ms": 21781,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "aa3f5669c7419b2c02cf0be52e6a04a6e165c24202926157926bdb7783ddb5d1",
+    "delta_ms": {
+      "cue": 16498,
+      "answer": 16721,
+      "code": 16721,
+      "sources": 18351
+    },
+    "settled_ms": 31059,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 16493,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1326,
+        "end_ms": 19059,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "173b9c474c4b955755c6bdb3085ee8062461ee240568cbb6a52cc9cd89cabac9",
+    "delta_ms": {
+      "cue": 9573,
+      "answer": 9930,
+      "code": 9930,
+      "sources": 11103
+    },
+    "settled_ms": 31611,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1858,
+        "end_ms": 6821,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5003,
+        "end_ms": 6858,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 7117,
+        "end_ms": 9761,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1862,
+        "end_ms": 12179,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "e8305065a0cc1f0ce6faae94eed891eb7d2a906a2a62bb2478487d07030444de",
+    "delta_ms": {
+      "cue": 20049,
+      "answer": 20049,
+      "code": 20172,
+      "sources": 21764
+    },
+    "settled_ms": 31287,
+    "missing": [
+      "Code"
+    ],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5003,
+        "end_ms": 19904,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1106,
+        "end_ms": 24026,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": true,
+        "status": "deadline",
+        "at_ms": 24871,
+        "end_ms": 30556,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "no code"
+    ],
+    "digest": null,
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 31416,
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1798,
+        "end_ms": 6907,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5001,
+        "end_ms": 6951,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "deadline",
+        "at_ms": 1783,
+        "end_ms": 30559,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "deadline",
+        "at_ms": 7387,
+        "end_ms": 30559,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "55f32ecfdbadc2e7eb5597f8a27bb6bc11daf563282e58e0ce33328d6efcb59c",
+    "delta_ms": {
+      "cue": 11010,
+      "answer": 11211,
+      "code": 11211,
+      "sources": 12937
+    },
+    "settled_ms": 31310,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5003,
+        "end_ms": 11021,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1249,
+        "end_ms": 13987,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "pixelcheck",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "53ffabef-0119-4e4c-83d1-232517177dbc",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "9dd12f4d2eab966ccd3cfb1bf99660b3dcda20f5942c4503cb8e01ab90e91fac",
+    "delta_ms": {
+      "cue": 11902,
+      "answer": 12141,
+      "code": 12141,
+      "sources": 13492
+    },
+    "settled_ms": 31078,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 2184,
+        "end_ms": 8185,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 8233,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 8492,
+        "end_ms": 11967,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 2188,
+        "end_ms": 14856,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "7eef8e6e4b6b6113630767315abc1f91dda008c678e39189d53bbe57c1a0ef09",
+    "delta_ms": {
+      "cue": 15846,
+      "answer": 15846,
+      "code": 16302,
+      "sources": 18054
+    },
+    "settled_ms": 31312,
+    "missing": [
+      "Example"
+    ],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5003,
+        "end_ms": 15650,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1118,
+        "end_ms": 20495,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": true,
+        "status": "deadline",
+        "at_ms": 21709,
+        "end_ms": 30525,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "fcb4889dadcf03be4979515f8d5ca194f41e7ddaad7c06725a87a3eb404991f9",
+    "delta_ms": {
+      "cue": 19581,
+      "answer": 19581,
+      "code": 19733,
+      "sources": 21226
+    },
+    "settled_ms": 31551,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1672,
+        "end_ms": 6442,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 6471,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 6728,
+        "end_ms": 19395,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1677,
+        "end_ms": 23150,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "467707bcfedd392ce5cc64ba5a9c5c29429d17d680e169a7322fa8224db465c3",
+    "delta_ms": {
+      "cue": 19690,
+      "answer": 19741,
+      "code": 19742,
+      "sources": 20537
+    },
+    "settled_ms": 31181,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5001,
+        "end_ms": 19469,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1879,
+        "end_ms": 21144,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "467707bcfedd392ce5cc64ba5a9c5c29429d17d680e169a7322fa8224db465c3",
+    "delta_ms": {
+      "cue": 20074,
+      "answer": 20222,
+      "code": 20422,
+      "sources": 22704
+    },
+    "settled_ms": 31096,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 2274,
+        "end_ms": 7671,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 7718,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 7982,
+        "end_ms": 19983,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 2304,
+        "end_ms": 25009,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "26c1979d236fc609409d3e3d3c7a7bf6306cd4c062a5f8786668b4855eb2a853",
+    "delta_ms": {
+      "cue": 20267,
+      "answer": 20267,
+      "code": 20411,
+      "sources": 21985
+    },
+    "settled_ms": 31350,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 19998,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1335,
+        "end_ms": 23934,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "05d5123103c578c45f31d44f99dad0ba6afab7d3f64742732a51c4fb5b51d74c",
+    "delta_ms": {
+      "cue": 26343,
+      "answer": 26343,
+      "code": 26343,
+      "sources": 28469
+    },
+    "settled_ms": 31575,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 2553,
+        "end_ms": 6939,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 6984,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 7286,
+        "end_ms": 26031,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "deadline",
+        "at_ms": 2727,
+        "end_ms": 30555,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "dc6b7bdf833140cdd8235a703453d1b91f8583e30c6aba8ec58d309472270e45",
+    "delta_ms": {
+      "cue": 12293,
+      "answer": 12293,
+      "code": 12668,
+      "sources": 13927
+    },
+    "settled_ms": 30992,
+    "missing": [],
+    "calls": [
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5002,
+        "end_ms": 11904,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1314,
+        "end_ms": 14419,
+        "images": [
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "originalcheck",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "53ffabef-0119-4e4c-83d1-232517177dbc",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "f09abb001a8539e225dc8638f40a70338360fd79f3f6a6d859fd898768965fd3",
+    "delta_ms": {
+      "cue": 12703,
+      "answer": 12910,
+      "code": 12910,
+      "sources": 14150
+    },
+    "settled_ms": 30810,
+    "missing": [],
+    "calls": [
+      {
+        "role": "route",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1907,
+        "end_ms": 6855,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "route",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 5001,
+        "end_ms": 6903,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": true,
+        "repair": false,
+        "status": "cancelled",
+        "at_ms": 7173,
+        "end_ms": 12717,
+        "images": [
+          [
+            1512,
+            950
+          ]
+        ]
+      },
+      {
+        "role": "solution",
+        "backup": false,
+        "repair": false,
+        "status": "finished",
+        "at_ms": 1907,
+        "end_ms": 15288,
+        "images": [
+          [
+            1512,
+            950
+          ],
+          [
+            3024,
+            1900
+          ]
+        ]
+      }
+    ]
+  }
+]

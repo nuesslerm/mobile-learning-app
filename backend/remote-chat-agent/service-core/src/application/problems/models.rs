@@ -88,11 +88,18 @@ impl Models {
         if remaining.is_zero() {
             return Err("reader deadline".into());
         }
-        let original = task
-            .sources
-            .last()
-            .filter(|s| task.design && s.desktop.is_some() && self.fallback.is_some())
-            .and_then(|s| s.image.clone());
+        // A single downscaled word can reverse a constraint when there is no AX text.
+        let original = task.sources.last().and_then(|source| {
+            let desktop = source.desktop.as_ref()?;
+            let recipient = if task.design && self.fallback.is_some() {
+                1
+            } else if !task.design && desktop.ax.is_none() && !matches!(response, Response::Classification { .. }) {
+                0
+            } else {
+                return None;
+            };
+            Some((recipient, source.image.clone()?))
+        });
         if task
             .sources
             .iter()
@@ -129,10 +136,12 @@ impl Models {
         };
         let launch = |model: String, attempt: usize| {
             let (provider, mut task, tx) = (self.provider.clone(), task.clone(), tx.clone());
-            if attempt != 0 {
-                if let (Some(image), Some(last)) = (&original, task.sources.last_mut()) {
+            if let Some((_, image)) = original.as_ref().filter(|(index, _)| *index == attempt) {
+                if let Some(last) = task.sources.last_mut() {
                     last.image = Some(image.clone());
                 }
+            }
+            if attempt != 0 {
                 task.attempt.mark_backup();
                 task.steering = None;
                 if summary.is_some() {

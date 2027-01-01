@@ -1744,11 +1744,7 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
 }
 
 #[tokio::test(start_paused = true)]
-async fn given_fine_print_in_a_proposal_when_the_backup_runs_then_it_reads_the_original_window(
-) {
-    let provider = Arc::new(Script::default());
-    let mut request = task();
-    request.design = true;
+async fn given_fine_print_when_only_pixels_are_available_then_primary_reads_original_and_backup_a_preview() {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use image::{DynamicImage, ImageFormat};
     let mut bytes = std::io::Cursor::new(Vec::new());
@@ -1756,17 +1752,25 @@ async fn given_fine_print_in_a_proposal_when_the_backup_runs_then_it_reads_the_o
         .write_to(&mut bytes, ImageFormat::Png)
         .unwrap();
     let actual = format!("data:image/png;base64,{}", STANDARD.encode(bytes.into_inner()));
-    let mut wire = desktop("proposal", "hybrid", true, true);
-    wire["sources"][0]["image"] = actual.clone().into();
-    request.sources = serde_json::from_value(wire["sources"].clone()).unwrap();
-    models(&provider, "late", Some("alternate"))
-        .race(request, TEST_CLOCK(), |_| Ok(()))
-        .await
-        .unwrap();
-    let tasks = provider.tasks.lock().unwrap();
-    assert_eq!(tasks.len(), 2);
-    assert!(tasks[0].sources[0].image.as_deref().is_some_and(|image| image.len() < actual.len()));
-    assert!(tasks[1].sources[0].image.as_deref() == Some(actual.as_str()), "the backup must retain original resolution");
+    for (design, ax) in [(true, true), (false, false), (false, true)] {
+        let provider = Arc::new(Script::default());
+        let mut request = task();
+        request.design = design;
+        let mode = if ax { "hybrid" } else { "screenshot" };
+        let mut wire = desktop("window", mode, true, ax);
+        wire["sources"][0]["image"] = actual.clone().into();
+        request.sources = serde_json::from_value(wire["sources"].clone()).unwrap();
+        models(&provider, "late", Some("alternate"))
+            .race(request, TEST_CLOCK(), |_| Ok(()))
+            .await
+            .unwrap();
+        let tasks = provider.tasks.lock().unwrap();
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].sources[0].image.as_deref() == Some(actual.as_str()), !ax,
+            "primary resolution for {mode}, design={design}");
+        assert_eq!(tasks[1].sources[0].image.as_deref() == Some(actual.as_str()), design,
+            "backup resolution for {mode}, design={design}");
+    }
 }
 
 #[tokio::test(start_paused = true)]

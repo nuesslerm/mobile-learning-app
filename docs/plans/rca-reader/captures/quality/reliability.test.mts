@@ -335,3 +335,26 @@ test("Given the same captures, when checking transcription order then measure fr
   assert.equal(receipts.size * 2, cases.length);
   assert.ok(retained > 0 && deferred > 0);
 });
+
+test("Given two image allocations, when comparing both presses then match source bytes and verify actual model input sizes", () => {
+  const allocations = new Map<string, Set<string>>();
+  for (const row of json("pixels.json")) {
+    if (row.trial === "couponcheck") continue;
+    const source = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === row.task).steps[row.press - 1].image;
+    assert.equal(row.source, source.id);
+    assert.equal(row.mode, "screenshot");
+    const variants = allocations.get(row.source) ?? new Set<string>();
+    assert.ok(!variants.has(row.trial));
+    variants.add(row.trial);
+    allocations.set(row.source, variants);
+    if (!row.retained) assert.ok(row.calls.some((call: { role: string }) => call.role === "solution"));
+    for (const call of row.calls) {
+      if (call.role !== "solution" || call.repair) continue;
+      const full = call.backup === (row.trial === "pixelcheck");
+      assert.deepEqual(call.images.at(-1), full ? [3024, 1900] : [1512, 950]);
+    }
+  }
+  assert.equal(allocations.size, 8);
+  for (const trials of allocations.values()) assert.deepEqual(trials, new Set(["pixelcheck", "originalcheck"]));
+});
