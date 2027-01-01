@@ -48,13 +48,7 @@ impl Handler<OptimizeAnswer> for OptimizeAnswerHandler {
                 let Some(source) = answers.iter().find(|a| a.id == *base) else {
                     return Break(None);
                 };
-                if source.text.contains("\n## Answer")
-                    || source.text.contains("\n## Code")
-                    || source.status != "working"
-                {
-                    return Break(heading(&source.text, "Question"));
-                }
-                Continue(())
+                shared_question(source)
             });
             let question = tokio::time::timeout(remaining, schedule.question(inferred))
                 .await
@@ -62,9 +56,13 @@ impl Handler<OptimizeAnswer> for OptimizeAnswerHandler {
                 .flatten();
             let Some(question) = question else {
                 let mut library = owner.lock();
+                let design = library.answers.iter().any(|a| a.id == *base && parts::design(&a.text));
                 if let Some(index) = library.position(&entry) {
-                    library.answers[index].status = "failed".into();
+                    library.answers[index].status = if design { "unavailable" } else { "failed" }.into();
                     owner.publish(&mut library, index);
+                }
+                if design {
+                    return Ok(());
                 }
                 return Err("no question to improve on".into());
             };
@@ -136,6 +134,26 @@ impl Handler<OptimizeAnswer> for OptimizeAnswerHandler {
         }
         Ok(())
     }
+}
+
+fn shared_question(source: &Answer) -> ControlFlow<Option<String>> {
+    if parts::design(&source.text) {
+        return Break(None);
+    }
+    let question = heading(&source.text, "Question");
+    if source.status != "working" {
+        return Break(question);
+    }
+    if !source.text.contains("\n## Answer") && !source.text.contains("\n## Code") {
+        return Continue(());
+    }
+    // A two-line phone cue alone can precede a design proposal or a later Sources section.
+    if question.as_ref().is_some_and(|q| q.lines().count() == 2 && q.lines().all(|l| l.starts_with("- ")))
+        || source.text.contains("\n## Sources")
+    {
+        return Continue(());
+    }
+    Break(question)
 }
 
 /// What `look` finds in the answers, asked again after each event until it breaks.

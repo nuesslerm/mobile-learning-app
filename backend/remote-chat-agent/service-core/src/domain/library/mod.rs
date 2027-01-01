@@ -31,7 +31,7 @@ impl Library {
             .iter()
             .filter(|a| a.thread == thread && a.status != "unavailable");
         path.clone()
-            .filter(|a| a.status != "failed")
+            .filter(|a| a.status != "failed" || a.is_answered())
             .reduce(|current, next| {
                 if next.previous.is_none() || next.question == current.question {
                     next
@@ -89,7 +89,7 @@ pub fn receipt(answer: &Answer) -> Value {
 }
 
 pub fn needs_retry(answer: &Answer) -> bool {
-    matches!(answer.status.as_str(), "failed" | "interrupted")
+    matches!(answer.status.as_str(), "failed" | "interrupted") && !answer.is_answered()
 }
 
 /// The turn of the thread an answer is written in.

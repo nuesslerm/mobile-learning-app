@@ -85,6 +85,17 @@ pub struct Answer {
     pub example_check: examples::Check,
 }
 
+impl Answer {
+    /// A deadline can end the stream after all validated parts are already available.
+    pub fn is_answered(&self) -> bool {
+        self.status == "complete"
+            || (self.status == "failed"
+                && self.base_complete
+                && self.missing.is_empty()
+                && parts::design(&self.text))
+    }
+}
+
 pub fn valid_id(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 128
@@ -164,13 +175,15 @@ pub fn useful(text: &str) -> bool {
 
 pub const DESIGN: &str = "For design notes or a feature proposal, use this format instead of all algorithm instructions. On optimization requests reply NO_DISTINCT_APPROACH. On the primary request infer the proposal's goal even without an explicit question.
 ## Question
-Exactly two short bullets (32 characters each), a blank line, then all requirements and supporting details under the same Question heading. Do not emit a separate Sources heading. Prioritize visible declarations and examples. Read all code boxes across page breaks. Include field names, literal defaults, alternatives and when each applies. Omit menus, headings, email addresses and authors.
+Only two short bullets (32 characters each). Go straight to Answer. Save the requirements for Sources below.
 ## Answer
 Two short dash bullets, at most eight words each. Explain who owns what and the key decision in everyday language.
 ## Code
 Fenced python. Use two or three small @dataclass types, child first, and one example with named arguments. Use typed fields for ownership, default_factory for nested defaults, and two-space indentation. Import required names. Preserve all declared defaults, optional fields and overloads. Use unions for alternate argument types. Never promote a sample value to a default. Explain rules in brief comments. No implementation or validation. In fenced pseudocode show the same example call only. The reader draws the diagram from field types.
+## Sources
+Preserve the full task in compact prose. Include every requirement, exact field, alternative, literal default and condition across all views. Separate examples from defaults. No copied code, menus, links, authors or change history.
 ## Cost
-Start with 'Design trade-off:' and state one practical limitation.
+Start with 'Design trade-off:' and describe one consequence of a field choice in your code. Never infer platform availability.
 ## Takeaway
 One decision in eight words. Use only names from your code.
 ## Walkthrough

@@ -63,7 +63,9 @@ impl Generation for Script {
         if (self.proposal || model == "slow-finish") && !task.prompt.contains("optimization would repeat")
             && !task.prompt.starts_with("Repair only")
         {
-            output.send("## Question\nShift scheduling\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner.\n- Assign the shift.".into()).await.unwrap();
+            output.send("## Question\n- Schedule shifts\n- One owner each\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n".into()).await.unwrap();
+            waits::pace_async("streamed delay before the design fields arrive", Duration::from_secs(1)).await;
+            output.send("## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner.\n- Assign the shift.".into()).await.unwrap();
             if model == "slow-finish" {
                 waits::pace_async("provider never acknowledges the last token", Duration::from_secs(60)).await;
             }
@@ -1564,6 +1566,10 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
     assert_eq!(tasks.len(), 1);
     assert_eq!(owner.snapshot()["answers"].as_array().unwrap().len(), 1);
     assert!(tasks[0].prompt.contains("@dataclass"));
+    let prompt = &tasks[0].prompt;
+    let code = prompt.find("\n## Code\n").unwrap();
+    let facts = prompt.find("\n## Sources\n").expect("retain the proposal separately");
+    assert!(code < facts, "do not transcribe the document before giving usable code");
     assert!(!tasks[0].prompt.contains("time and space Big O"));
 }
 
@@ -1571,6 +1577,7 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
 async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_the_new_image_and_prior_facts(
 ) {
     let provider = Arc::new(Script {
+        route_delay: 8,
         route: Some("## Answer\nEVIDENCE"),
         ..Default::default()
     });
@@ -1591,23 +1598,29 @@ async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_t
     wire["mode"] = "continue".into();
     wire["sources"][0]["desktop"]["sequence"] = 4.into();
     wire["sources"][0]["image"] = "data:image/png;base64,BAUG".into();
+    let accepted = TEST_CLOCK();
     owner
         .submit(serde_json::from_value(wire).unwrap())
         .await
         .unwrap();
     settle(&owner).await;
     let tasks = provider.tasks.lock().unwrap();
+    let calls = provider.calls.lock().unwrap();
     let solves: Vec<_> = tasks
         .iter()
-        .filter(|task| {
+        .zip(calls.iter())
+        .filter(|(task, _)| {
             task.sources.len() == 2
                 && !task.prompt.starts_with("Classify")
                 && !task.prompt.contains("optimization would repeat")
         })
         .collect();
     assert_eq!(solves.len(), 2);
-    assert!(solves[0].sources.iter().all(|s| s.image.is_some()));
-    let backup = solves[1];
+    let (primary, _) = solves[0];
+    let (backup, (_, began)) = solves[1];
+    let delay = *began - accepted;
+    assert!((Duration::from_secs(8)..Duration::from_secs(9)).contains(&delay));
+    assert!(primary.sources.iter().all(|s| s.image.is_some()));
     assert!(backup.sources[0].image.is_none());
     assert_eq!(
         backup.sources[1].image.as_deref(),
@@ -1706,5 +1719,38 @@ async fn given_a_finished_design_when_the_provider_never_closes_then_preserve_it
     assert!(design.base_complete);
     assert!(design.text.contains("Roster --> Shift"));
     assert!(design.missing.is_empty());
+    let mut library = owner.lock();
+    let mut partial = design.clone();
+    partial.id = "partial".into();
+    partial.previous = Some(design.id.clone());
+    partial.missing.push("Walkthrough".into());
+    partial.text = "incomplete".into();
+    library.answers.push(partial.clone());
+    let saved = crate::domain::library::chats::settled_turns(&library, &design.thread)
+        .expect("chat retains a complete answer after the next incomplete revision");
+    assert_eq!(saved[0][1], design.text);
+    assert!(!crate::domain::library::needs_retry(&design));
+    assert!(crate::domain::library::needs_retry(&partial));
     assert_eq!(provider.calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_proposal_in_a_screen_when_its_cue_arrives_then_no_algorithm_calls_run() {
+    let provider = Arc::new(Script { proposal: true, ..Default::default() });
+    let mut config = models(&provider, "early", None);
+    config.share_task = true;
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        config,
+        "/work".into(),
+    ).unwrap();
+    let request = desktop("root", "screenshot", true, false);
+    owner.submit(serde_json::from_value(request).unwrap()).await.unwrap();
+    settle(&owner).await;
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+    let state = owner.snapshot();
+    let answers = state["answers"].as_array().unwrap();
+    assert_eq!(answers[0]["status"], "complete");
+    assert!(answers[1..].iter().all(|a| a["status"] == "unavailable"));
 }
