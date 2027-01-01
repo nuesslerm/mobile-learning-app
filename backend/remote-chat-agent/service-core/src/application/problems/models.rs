@@ -50,6 +50,13 @@ pub struct Models {
 }
 
 impl Models {
+    pub(super) fn experiment(&self) -> bool {
+        #[cfg(feature = "testing")]
+        { self.provider.experiment() }
+        #[cfg(not(feature = "testing"))]
+        { false }
+    }
+
     pub(crate) async fn race_optional(
         &self,
         task: Task,
@@ -85,7 +92,7 @@ impl Models {
     ) -> Result<(), String> {
         let remaining =
             Duration::from_secs(30).saturating_sub((self.now)().saturating_duration_since(start));
-        if remaining.is_zero() {
+        if !self.experiment() && remaining.is_zero() {
             return Err("reader deadline".into());
         }
         // A single downscaled word can reverse a constraint when there is no AX text.
@@ -113,10 +120,11 @@ impl Models {
                 }
                 task.sources
             });
-            task.sources = tokio::time::timeout(remaining, previews)
-                .await
-                .map_err(|_| "reader deadline")?
-                .map_err(|e| e.to_string())?;
+            task.sources = if self.experiment() {
+                previews.await
+            } else {
+                tokio::time::timeout(remaining, previews).await.map_err(|_| "reader deadline")?
+            }.map_err(|e| e.to_string())?;
         }
         let question = task.question.as_deref().map(|question| {
             format!(
@@ -211,7 +219,7 @@ impl Models {
         loop {
             tokio::select! {
                 biased;
-                _=&mut deadline=>{
+                _=&mut deadline, if !self.experiment()=>{
                     task.attempt.deadline();
                     if winner.is_none() && backup_valid == Some(false) {
                         let draft = parts::code_heading(&buffers[1]);

@@ -92,6 +92,7 @@ exec-fs = { version = "0.1", registry = "mla" }
 exec-proc = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }

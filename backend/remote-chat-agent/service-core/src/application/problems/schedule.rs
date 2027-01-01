@@ -146,6 +146,15 @@ impl Problems {
         sources
     }
 
+    #[cfg(feature="testing")]
+    pub(crate) fn recorded_task(self: &Arc<Self>, entry: &Answer, prior: Option<&Answer>) -> Task {
+        let schedule = Schedule::new(false, false, Trial::Combined);
+        let start = (self.models.now)();
+        let mut task = self.material(entry, prior, &schedule, start);
+        schedule.prepare(self, entry, &mut task, start);
+        task
+    }
+
     fn material(
         &self,
         entry: &Answer,

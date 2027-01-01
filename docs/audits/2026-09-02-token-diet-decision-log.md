@@ -7048,3 +7048,8 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 
 - One offline `wf rca experiment plan` took 1031 ms and returned 4,713 JSON bytes. Nine settings and four matched cases projected 12 Claude and 24 Codex calls. Planning spent zero.
 - Keep the preflight. Two CLI flow tests verified repeatable output and rejected invalid configurations before dispatch. [Recording](../plans/rca-reader/experiments/C1.cast).
+
+### 2027-01-01 · Recorded Reader stages (#145 C2–C3)
+
+- One [smoke run](../plans/rca-reader/experiments/C2.cast) covered 14 protocol replays in 4.43 s warm and 14.94 s with compilation. One [clock run](../plans/rca-reader/experiments/C3.cast) observed a 90 s response and cancellation in 1.98 s. Neither used provider capacity.
+- Keep fixture playback for graph and timing checks. Only live traffic can establish provider performance.

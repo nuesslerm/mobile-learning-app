@@ -113,6 +113,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
             owner.publish(&mut library, index);
         }
         if !missing.is_empty()
+            && !owner.models.experiment()
             && (started || repairing)
             && (owner.models.now)().saturating_duration_since(start)
                 < tokio::time::Duration::from_secs(30)

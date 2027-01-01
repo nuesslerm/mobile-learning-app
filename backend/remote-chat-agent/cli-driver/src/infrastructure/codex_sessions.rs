@@ -706,7 +706,7 @@ impl SessionDriver for CodexSessions {
             return Ok(rx);
         }
         let started = server.request(|n| {
-            let line=codex::turn_start(n,&codex,req);
+            let line=codex::turn_with_images(n,&codex,req,linker.images());
             tx.wire(||serde_json::from_str(&line).unwrap_or_default());
             line
         }).await;

@@ -12,7 +12,7 @@ doctest = false
 
 [features]
 # The doubles of the ports (`testing`), for the service crate's tests
-testing = []
+testing = ["rca-group-agent/testing", "rca-group-state/testing"]
 
 [dependencies]
 telemetry-model = { version = "=0.1.1", registry = "mla", features = ["service"] }

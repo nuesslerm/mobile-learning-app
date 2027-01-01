@@ -6,6 +6,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let error = std::process::Command::new("python3")
         .args(["-I", "-B"])
         .arg(root.join("clis/rca/src/infrastructure/experiment.py"))
+        .env("WF_RUST_BUILD_TOOL", toolchain::compiler::BUILD_TOOL)
         .args(args)
         .exec();
     println!("{}", serde_json::json!({"ok":false,"error":error.to_string(),"next":"Install Python 3"}));

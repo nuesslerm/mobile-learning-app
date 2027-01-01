@@ -1,0 +1,4 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798838732, "title": "Reader experiments C2"}
+[4e-05, "o", "$ sh \"$t/smoke\" 2>\"$t/c2-compile.log\"\r\n"]
+[14.93458, "o", "{\"failure\":\"failed\",\"graphs\":{\"checked\":{\"consistency\":\"complete\",\"explanation\":\"complete\",\"repair\":\"skipped\",\"review\":\"complete\",\"solution\":\"complete\"},\"combined\":{\"answer\":\"complete\"},\"parallel\":{\"explanation\":\"complete\",\"solution\":\"complete\"},\"planned\":{\"explanation\":\"complete\",\"plan\":\"complete\",\"solution\":\"complete\"},\"sequential\":{\"explanation\":\"complete\",\"solution\":\"complete\"}},\"live\":0,\"nativeDeltas\":92,\"ok\":true,\"readerUpdates\":92,\"replays\":14}\r\n"]
+[14.94136, "o", "exit 0\r\n"]

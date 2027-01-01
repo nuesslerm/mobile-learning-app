@@ -4,3 +4,10 @@ Resolve a Reader experiment with the versioned prompt registry in
 backend/remote-chat-agent/service-core/experiments. Defaults to screen.json.
 Print one JSON manifest including stage settings and estimated work.
 Planning never opens a provider session.
+
+  smoke <hybrid.json> <answer.txt> <private-directory>
+  timing <hybrid.json> <answer.txt> <private-directory>
+
+Replay recorded Reader material through the local RCA debug host. Smoke
+exercises all five graphs. Timing checks a virtual 90-second answer,
+stall and cancellation. Both use recorded responses only.

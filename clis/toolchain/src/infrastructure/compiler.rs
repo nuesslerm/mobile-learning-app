@@ -8,8 +8,10 @@ use std::time::Duration;
 pub const TOOL: &str = "rust";
 pub const PROGRAM: &str = "rustc";
 
+pub const BUILD_TOOL: &str = "cargo";
+
 fn cargo(verb: &str, manifest: &Path) -> Command {
-    let mut command = Command::new("cargo");
+    let mut command = Command::new(BUILD_TOOL);
     command.args([verb, "--locked", "--manifest-path"]).arg(manifest);
     command
 }

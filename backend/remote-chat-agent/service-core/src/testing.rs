@@ -52,3 +52,39 @@ impl Environment for MapEnv {
 
 #[cfg(test)]
 pub const TEST_CLOCK: fn() -> tokio::time::Instant = tokio::time::Instant::now;
+
+pub mod reader {
+    use crate::application::ports::generation::Generation;
+    use crate::application::problems::{models::Models, Problems};
+    use crate::domain::problem::Capture;
+    use rca_group_agent::testing::MemoryThreads;
+    use rca_group_state::testing::MemoryStore;
+    use serde_json::Value;
+    use std::sync::Arc;
+
+    pub fn session(provider: Arc<dyn Generation>, primary: String) -> Result<Arc<Problems>, String> {
+        Problems::new(
+            Arc::new(MemoryThreads::default()),
+            Arc::new(MemoryStore::default()),
+            Models { provider, primary, fallback: None, now: tokio::time::Instant::now, share_task: false },
+            "reader-experiment".into(),
+        )
+    }
+
+    pub fn task(owner: &Arc<Problems>, entry: &crate::domain::problem::Answer, prior: Option<&crate::domain::problem::Answer>) -> crate::application::ports::generation::Task {
+        owner.recorded_task(entry, prior)
+    }
+
+    pub async fn submit(owner: &Arc<Problems>, capture: Capture, mut emit: impl FnMut(&serde_json::Map<String, Value>)) -> Result<Value, String> {
+        let mut events = owner.changes();
+        let receipt = owner.capture(capture)?;
+        loop {
+            let event = events.recv().await.map_err(|e| e.to_string())?;
+            if event.kind == "problem.delta" { emit(&event.data); }
+            let Some(answer) = event.data.get("answer") else { continue };
+            if event.kind == "problem.answer" && answer["id"] == receipt["id"] && answer["status"] != "working" {
+                return Ok(answer.clone());
+            }
+        }
+    }
+}

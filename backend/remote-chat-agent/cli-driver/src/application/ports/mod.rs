@@ -33,6 +33,7 @@ pub type ReplaySink=std::sync::Arc<dyn Fn(String,serde_json::Value)+Send+Sync>;
 /// everything it started.
 #[async_trait]
 pub trait Linker: Send + Sync {
+    fn images(&self) -> &[String] { &[] }
     fn replay_sink(&self) -> Option<ReplaySink> { None }
     /// `Err` is why the process could not start (such as `not found`).
     async fn open(&self, driver: Driver, cwd: &Path, args: &[String]) -> Result<Link, String>;

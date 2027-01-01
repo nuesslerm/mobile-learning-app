@@ -95,8 +95,16 @@ fn policy(req: &TurnRequest) -> (&'static str, Value) {
 }
 
 pub fn turn_start(id: u64, thread: &str, req: &TurnRequest) -> String {
+    turn_with_images(id,thread,req,&[])
+}
+
+pub fn turn_with_images(id: u64, thread: &str, req: &TurnRequest, images: &[String]) -> String {
     let (approval, sandbox) = policy(req);
-    let mut params = json!({"threadId": thread, "input": text_input(&req.prompt), "approvalPolicy": approval, "approvalsReviewer": "user", "sandboxPolicy": sandbox, "summary": "detailed"});
+    let mut input = text_input(&req.prompt);
+    if let Some(parts) = input.as_array_mut() {
+        parts.extend(images.iter().map(|url| json!({"type":"image","url":url})));
+    }
+    let mut params = json!({"threadId": thread, "input": input, "approvalPolicy": approval, "approvalsReviewer": "user", "sandboxPolicy": sandbox, "summary": "detailed"});
     if let Some(model) = &req.model {
         params["model"] = json!(model);
         if req.provider_events || req.interaction_mode == "plan" {

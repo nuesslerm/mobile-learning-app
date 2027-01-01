@@ -144,7 +144,7 @@ impl Problems {
             library.selected = Some(entry.id.clone());
         }
         let mut work = vec![entry.clone()];
-        if needs_alternatives(&entry, parent.as_ref()) {
+        if !self.models.experiment() && needs_alternatives(&entry, parent.as_ref()) {
             for level in entry.level + 1..=2 {
                 let prior = library.answers.iter().rev().find(|a| {
                     a.question == entry.question && a.level == level && a.status != "unavailable"

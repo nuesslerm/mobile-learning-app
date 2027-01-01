@@ -31,6 +31,9 @@ pub struct Binding {
 
 #[async_trait]
 pub trait Generation: Send + Sync {
+    #[cfg(feature = "testing")]
+    fn experiment(&self) -> bool { false }
+
     async fn generate(
         &self,
         task: Task,

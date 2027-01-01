@@ -592,7 +592,7 @@ impl SessionDriver for ClaudeSessions {
         if let Some(id) = fresh {
             let _ = tx.send(ExecEvent::Session(id)).await;
         }
-        let line = claude::user_message(&message, &req.prompt, None);
+        let line = claude::user_message_with_images(&message, &req.prompt, linker.images())?;
         tx.wire(||serde_json::from_str(&line).unwrap_or_default());
         if !(proc.send)(line) {
             proc.inner().turn = None;

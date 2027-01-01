@@ -22,6 +22,11 @@ pub struct Attempt {
 }
 
 impl Attempt {
+    #[cfg(feature = "testing")]
+    pub fn first_solution(&self) -> bool {
+        self.level == 0 && !self.repair && self.role == "solution"
+    }
+
     pub fn new(answer: &Answer, repair: bool, start: Instant, now: fn() -> Instant) -> Self {
         Self {
             answer: answer.id.clone(),

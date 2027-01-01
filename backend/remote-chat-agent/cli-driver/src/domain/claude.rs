@@ -90,6 +90,19 @@ pub fn initialize(id: &str) -> String {
 }
 
 /// One message of the person. `priority` is `now` for a steer, which the CLI runs next in the same process and conversation, aborting what it was doing.
+pub fn user_message_with_images(uuid: &str, text: &str, images: &[String]) -> Result<String, String> {
+    let line = user_message(uuid, text, None);
+    if images.is_empty() { return Ok(line); }
+    let mut body: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+    for image in images {
+        let (mime, data) = image.strip_prefix("data:image/").and_then(|s| s.split_once(";base64,")).ok_or("invalid image")?;
+        body["message"]["content"].as_array_mut().ok_or("missing content")?.push(json!({
+            "type":"image","source":{"type":"base64","media_type":format!("image/{mime}"),"data":data}
+        }));
+    }
+    Ok(body.to_string())
+}
+
 pub fn user_message(uuid: &str, text: &str, priority: Option<&str>) -> String {
     let mut message = json!({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}, "parent_tool_use_id": null, "uuid": uuid});
     if let Some(priority) = priority {
