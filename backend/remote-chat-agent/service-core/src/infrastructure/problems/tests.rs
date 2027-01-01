@@ -198,6 +198,10 @@ Linear")
             output.send("\n## Code\n~~~python\nreturn 2\n~~~\n## Example\naa → ab → bb\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)".into()).await.unwrap();
             return Ok(());
         }
+        if model == "duplicated" {
+            output.send("\n## Code\n~~~python\nfrom typing import Literal\nclass Settings:\n  mode: Literal['fast', 'slow'] = 'fast'\nclass Panel:\n  mode: Settings | Literal['fast', 'slow'] = ''\n~~~".into()).await.unwrap();
+            return Ok(());
+        }
         if model == "orphan" || model == "linked" {
             let orphan = if model == "orphan" { "class Duplicate:\n  name: str\n" } else { "" };
             output.send(format!("\n## Code\n~~~python\n{orphan}class Settings:\n  name: str\nclass Panel:\n  settings: Settings\n~~~")).await.unwrap();
@@ -1776,6 +1780,15 @@ async fn given_fine_print_when_only_pixels_are_available_then_primary_reads_orig
 #[tokio::test(start_paused = true)]
 async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_the_new_image_and_prior_facts(
 ) {
+    slow_screenshot_revision(false).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_example_when_design_declarations_follow_then_both_models_can_recheck_the_call() {
+    slow_screenshot_revision(true).await;
+}
+
+async fn slow_screenshot_revision(design: bool) {
     let provider = Arc::new(Script {
         route_delay: 8,
         route: Some("## Answer\nEVIDENCE"),
@@ -1793,6 +1806,9 @@ async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_t
         .await
         .unwrap();
     settle(&owner).await;
+    if design {
+        owner.lock().answers[0].text = "## Question\nRecurring events\n## Sources\nAssume weekends only.\n## Cost\nDesign trade-off: limited availability.".into();
+    }
     let mut wire = desktop("scroll", "screenshot", true, false);
     wire["parent"] = "root".into();
     wire["mode"] = "continue".into();
@@ -1821,6 +1837,14 @@ async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_t
     let delay = *began - accepted;
     assert!((Duration::from_secs(8)..Duration::from_secs(9)).contains(&delay));
     assert!(primary.sources.iter().all(|s| s.image.is_some()));
+    if design {
+        for solve in [primary, backup] {
+            assert!(solve.design);
+            assert!(solve.sources.iter().all(|source| source.image.is_some()));
+            assert!(!solve.prompt.contains("Assume weekends only"));
+        }
+        return;
+    }
     assert!(backup.sources[0].image.is_none());
     assert_eq!(
         backup.sources[1].image.as_deref(),
@@ -1962,7 +1986,7 @@ async fn given_a_proposal_in_a_screen_when_its_cue_arrives_then_no_algorithm_cal
 
 #[tokio::test(start_paused = true)]
 async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_primary_survives() {
-    for (backup, winner) in [("orphan", "late"), ("linked", "linked")] {
+    for (backup, winner) in [("orphan", "late"), ("duplicated", "late"), ("linked", "linked")] {
         let provider = Arc::new(Script::default());
         let mut request = task();
         request.design = true;
@@ -1975,7 +1999,7 @@ async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_p
             .await
             .unwrap();
         assert!(frames.last().unwrap().contains(winner));
-        assert!(frames.iter().all(|text| !text.contains("orphan")));
+        assert!(frames.iter().all(|text| !text.contains("orphan") && !text.contains("duplicated")));
     }
 }
 

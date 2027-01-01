@@ -355,3 +355,20 @@ The [six matched Chrome presses](reserve-instructions.json) cover those three de
 Coins and Dice recovered and Flight illustrated 2. Projects mishandled compatible dates and performed a quadratic search. Oranges added one to a cell value of 2 instead of tracking elapsed minutes. Both had passed before. Each input ran once per arm, so this cannot isolate the effect of randomness.
 
 Keep the standard algorithm alternate. The trial would have let all four distinct faulty programs through. A structural check and an earlier finish do not establish correctness. The original first response still streams, a request may start one backup, and the 30-second server budget remains unchanged.
+
+## January 1 · Keep examples when a declaration spans two pages
+
+[Eight Workers pairs](design-revision.json) use the original Chrome hybrid and Firefox screenshot inputs. The first page shows a constructor call. The next shows the declaration across a page break. The second page has an empty name default below the break. All nine checks exercise the revised Python model in an isolated container. A missing result counts as zero passed.
+
+| Service or trial | Chrome hybrid | Firefox screenshot |
+| --- | --- | --- |
+| 20403406a web | [9/9](http://127.0.0.1:8894/rca.html#run-d868dfd32f7cea1c) | [7/9](http://127.0.0.1:8894/rca.html#run-39e5e30c3f0fe805) |
+| 20403406a iPhone 17 | [9/9](http://127.0.0.1:8894/rca.html#run-1f49b3a0bc6375ea) | [9/9](http://127.0.0.1:8894/rca.html#run-5a8db90d356de494) |
+| Original pages, local API | No completed revision | 9/9 |
+| Original pages and ownership check, local API | 9/9 | 9/9 |
+
+All four hosted revisions matched the saved text in History and chat. GPT-6 vision reviewed review-1-fullscreen.png and review-2-fullscreen.png on each device. The diagrams identify the options record and the short bullets fit on screen. Chrome iPhone initially described the relationship backwards. Firefox web omitted the name field, so the example with a name could not run. Three of the four initial programs limited the worker type to the single example. Both readers used the same recorded inputs. The simulator reports and videos were saved locally, although the separate iOS metrics upload failed.
+
+The earlier backup saw an extraction and the latest screenshot. The extraction did list the name but omitted the original call. A failing request test now requires both design solvers to retain the earlier images without carrying forward unverified guesses. A revision asks for the whole declaration through its closing brace and checks empty defaults against the original call. This increases the potential image cost on a design backup. Algorithm requests keep the cheaper preview policy.
+
+In the first local trial the Chrome backup repeated the same choices on the options and the owner, joined them with a union and won the race before finishing. It cancelled the primary and then timed out. A regression now exercises the same conflict in either order. The scripted primary survives a bad backup and still loses to a valid fast one. The final real Chrome backup was valid and finished within the same request. The Firefox first draft still inferred two type choices before the declaration. These small trials establish the behavior on this input only.

@@ -212,6 +212,36 @@ fn unknown_type(name: &str, declared: &std::collections::BTreeSet<&str>) -> bool
     name.starts_with(char::is_uppercase) && !declared.contains(name) && !declared.contains("*")
 }
 
+fn copied_choice(
+    field: &ruff_python_ast::StmtAnnAssign,
+    union: &ruff_python_ast::ExprBinOp,
+    classes: &[&ruff_python_ast::StmtClassDef],
+) -> bool {
+    use ruff_python_ast::comparable::ComparableExpr;
+    let Some(target) = field.target.as_name_expr() else {
+        return false;
+    };
+    let arms = [&union.left, &union.right];
+    let Some(choice) = arms.iter().find(|arm| {
+        arm.as_subscript_expr()
+            .and_then(|ty| ty.value.as_name_expr())
+            .is_some_and(|name| name.id.as_str() == "Literal")
+    }) else {
+        return false;
+    };
+    let Some(record) = arms.iter().find_map(|arm| arm.as_name_expr()) else {
+        return false;
+    };
+    classes.iter()
+        .filter(|class| class.name.as_str() == record.id.as_str())
+        .flat_map(|class| &class.body)
+        .filter_map(|s| s.as_ann_assign_stmt())
+        .any(|other| {
+            other.target.as_name_expr().is_some_and(|name| name.id == target.id)
+                && ComparableExpr::from(&other.annotation) == ComparableExpr::from(*choice)
+        })
+}
+
 fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
     let Some(code) = python(text) else {
         return Vec::new();
@@ -285,6 +315,9 @@ fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
             let mut types = vec![field.annotation.as_ref()];
             while let Some(ty) = types.pop() {
                 if let Some(union) = ty.as_bin_op_expr().filter(|op| op.op.as_str() == "|") {
+                    if screen_backup && field.value.is_some() && copied_choice(field, union, &classes) {
+                        return Vec::new();
+                    }
                     // A platform type copied from an API signature can make the class fail at import.
                     if [&union.left, &union.right].iter()
                         .filter_map(|arm| arm.as_name_expr())
@@ -688,6 +721,8 @@ mod tests {
         let field = "  mode: Literal['fast', 'slow'] = 'fast'\n";
         for code in [
             format!("class Report:\n  prefs: Preferences\n{field}"),
+            "class Report:\n  mode: Literal['fast', 'slow'] | Preferences = ''\n".to_owned(),
+            "class Report:\n  mode: Preferences | Literal['fast','slow'] = ''\n".to_owned(),
             format!("class Copy:\n{field}class Report:\n  prefs: Copy | Preferences\n"),
         ] {
             let draft = format!("{start}{code}");

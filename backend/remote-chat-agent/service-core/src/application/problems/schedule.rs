@@ -238,8 +238,9 @@ impl Problems {
         let mut task = self.material(&entry, Some(prior), &schedule, start);
         schedule.prepare(self, &entry, &mut task, start);
         let (confirm, ready) = oneshot::channel();
+        // A design summary can omit arguments visible in the original call.
         let summary = crate::domain::problem::heading(&prior.text, "Question")
-            .filter(|_| !needs_retry(prior))
+            .filter(|_| !task.design && !needs_retry(prior))
             .filter(|text| {
                 text.split_once("\n\n")
                     .is_some_and(|(_, facts)| !facts.trim().is_empty())

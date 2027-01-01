@@ -428,3 +428,28 @@ test("Given the same six first presses, when the alternate gets extra guidance t
   }
   assert.deepEqual([...changes.values()].sort((a, b) => a - b), [-2, -1, 0, 0, 4, 5]);
 });
+
+test("Given a declaration on another page, when judging revisions then retain missing fields and timed-out backups", () => {
+  const keys = new Set<string>();
+  const scores: Record<string, number[]> = {};
+  for (const row of json("design-revision.json")) {
+    const source = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    assert.deepEqual(row.source, source.steps.map((step: Record<string, { id: string }>) => step[mode].id));
+    const key = [row.trial, row.client, row.browser].join("/");
+    assert.ok(!keys.has(key));
+    keys.add(key);
+    assert.ok(row.revised && row.status[0] === "complete");
+    if (row.trial === "cuelive") assert.match(row.run, /^run-[a-f0-9]{16}$/);
+    if (!row.checks) assert.equal(row.status[1], "failed");
+    else {
+      assert.equal(row.status[1], "complete");
+      assert.equal(row.executionExit, 0);
+      assert.equal(Object.keys(row.checks).length, 9);
+    }
+    (scores[row.trial] ??= []).push(row.checks ? Object.values(row.checks).filter(Boolean).length : 0);
+  }
+  for (const values of Object.values(scores)) values.sort();
+  assert.deepEqual(scores, { cuelive: [7, 9, 9, 9], splitdeclarations: [0, 9], callscreen: [9, 9] });
+});
