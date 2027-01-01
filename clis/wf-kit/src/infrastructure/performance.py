@@ -255,15 +255,16 @@ def check_screens(database, budgets):
         before = {}
         if previous:
             before = {(n, s): p50 for n, s, p50 in db.execute("SELECT name, screen, p50_ms FROM span_rollup WHERE run_id = ?", (previous[0],))}
+    limits = {**budgets["p95_ms"], **budgets.get("profiles", {}).get(latest[1], {})}
     violations = []
     for name, screen, p50, p95 in rows:
-        budget = budgets.get("screens", {}).get(screen, {}).get(name, budgets["p95_ms"].get(name))
+        budget = budgets.get("screens", {}).get(screen, {}).get(name, limits.get(name))
         if budget is not None and p95 > budget:
             violations.append(dict(screen=screen, name=name, kind="over-budget", p95_ms=round(p95, 1), budget_ms=budget))
         was = before.get((name, screen))
         if was is not None and p50 - was > budgets["regress_min_ms"] and p50 > was * (1 + budgets["regress_pct"] / 100):
             violations.append(dict(screen=screen, name=name, kind="regressed", p50_ms=round(p50, 1), was_ms=round(was, 1)))
-    return dict(ok=not violations, run=latest[0], checked=len(rows), violations=violations)
+    return dict(ok=not violations, run=latest[0], profile=latest[1], checked=len(rows), violations=violations)
 
 
 def serve(database, host, port, profile, root):

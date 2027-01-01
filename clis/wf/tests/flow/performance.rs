@@ -235,6 +235,13 @@ fn given_app_sessions_when_the_screens_are_checked_then_a_budget_breach_or_a_reg
     assert_eq!(code, 1);
     assert_eq!(regressed["violations"][0]["kind"], "regressed", "{regressed}");
 
+    // the same session passes on a machine whose profile has a wider budget
+    std::fs::write(scenarios.join("app-screens.json"), r#"{"suite":"app-session","p95_ms":{"ui.lcp":1000},"profiles":{"mac":{"ui.lcp":2000}},"regress_pct":50,"regress_min_ms":25}"#).unwrap();
+    let wide = root.join("wide.sqlite");
+    screen_sessions(&wide, &[("r1", "2026-12-01 10:00:00", 1000.0, 1200.0)]);
+    let (code, allowed) = check_screens(&wide, root);
+    assert_eq!((code, allowed["profile"].clone()), (0, Value::from("mac")), "{allowed}");
+
     // a database with no session timings yet passes and says so
     let (code, empty) = check_screens(&root.join("none.sqlite"), root);
     assert_eq!((code, empty["checked"].clone()), (0, Value::from(0)), "{empty}");

@@ -6987,3 +6987,8 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - One request to a deployed service reached Better Stack without its store: only the store in Oracle opened a span, and the ten stores in files did not. The dashboard therefore said "no I/O" for every use case of the agent service.
 - `backend/arch-rules/store-operations-are-traced.yml` refuses a store operation without `db_span` or `traced_db`. It has no exceptions; a store in memory does no I/O. The whole scan of the services takes 1.5 s with it.
 - The stored session, the threads, the schedules and the other files are named by what they keep (`db.schedules.load`), as the app names its ports.
+
+### 2027-01-01: screen time limits in CI (#121 D3)
+
+- Each browser and Android test job checks the screens its own tests opened (`wf test run --performance --check-screens`). A separate target would have to open every screen again on another runner; the step reads a file that is already there and takes about a second.
+- A CI machine has its own limits, under its profile in `app-screens.json`: about twice the slowest screen of the first hosted run. They catch a screen that got much slower, not a few percent. The dashboard shows the smaller moves.

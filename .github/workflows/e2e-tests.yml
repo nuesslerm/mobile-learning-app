@@ -102,6 +102,8 @@ jobs:
       # at 2 shows no toolbar key typed on the keyboard (its swipes lift while moving, so a faster one flings further)
       WF_TEST_SPEED: ${{ inputs.platform == 'browser' && '2' || '1' }}
       WF_SITE: ci
+      # which limits of clis/app-bench/scenarios/app-screens.json the screens of this job are held to
+      WF_PERFORMANCE_PROFILE: ci-${{ inputs.platform }}
       # the runner has the SDK emulator as a local process, which reaches the runner's host at 10.0.2.2
       WF_ANDROID_SERIAL: emulator-5554
       WF_ANDROID_STUB_HOST: 10.0.2.2
@@ -292,6 +294,9 @@ jobs:
           [ -f "$spans" ] || { echo "the backends never started, so there are no spans"; exit 0; }
           wf ci db traces "$spans"
           cp "$spans" "$RUNNER_TEMP/app-spans.sqlite"
+      - name: Check the screens against their time limits
+        if: steps.pick.outputs.none != 'true'
+        run: wf test run --performance --check-screens --db "$RUNNER_TEMP/app-spans.sqlite" | tee "$RUNNER_TEMP/screens.json" && jq -e '.ok and .checked > 0' "$RUNNER_TEMP/screens.json" >/dev/null
       - name: Upload the run bundles
         if: ${{ !cancelled() && steps.pick.outputs.none != 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
