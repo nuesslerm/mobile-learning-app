@@ -25,7 +25,7 @@ impl Problems {
                 .and_then(|id| library.answers.iter().find(|a| a.id == *id))
             {
                 if p.thread != entry.thread
-                    && p.status == "complete"
+                    && p.is_answered()
                     && p.question != entry.question
                 {
                     self.engine

@@ -201,7 +201,7 @@ impl Problems {
         };
         if source.desktop.is_none()
             || source.image.is_none()
-            || (prior.status != "complete" && !needs_retry(prior))
+            || (!prior.is_answered() && !needs_retry(prior))
             || capture.steer
             || capture.trial != Trial::Combined
             || prior.sources.iter().any(|s| s.id == source.id)

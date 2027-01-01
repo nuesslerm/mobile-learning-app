@@ -85,6 +85,17 @@ pub struct Answer {
     pub example_check: examples::Check,
 }
 
+impl Answer {
+    /// A deadline can end the stream after all validated parts are already available.
+    pub fn is_answered(&self) -> bool {
+        self.status == "complete"
+            || (self.status == "failed"
+                && self.base_complete
+                && self.missing.is_empty()
+                && parts::design(&self.text))
+    }
+}
+
 pub fn valid_id(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 128

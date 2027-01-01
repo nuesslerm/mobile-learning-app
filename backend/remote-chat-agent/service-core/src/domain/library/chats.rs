@@ -11,7 +11,7 @@ fn path<'a>(library: &'a Library, tip: &'a Answer) -> Vec<&'a Answer> {
     for a in library
         .answers
         .iter()
-        .filter(|a| a.thread == tip.thread && a.status == "complete")
+        .filter(|a| a.thread == tip.thread && a.is_answered())
     {
         latest.insert(&a.question, a);
     }
@@ -79,7 +79,7 @@ fn chat_path<'a>(
 /// The turns of a thread as question and answer; none while one is being written.
 pub fn settled_turns(library: &Library, thread: &str) -> Option<Vec<[String; 2]>> {
     let tip = library.tip(thread)?;
-    if tip.status != "complete"
+    if !tip.is_answered()
         || library
             .answers
             .iter()
@@ -140,7 +140,7 @@ pub fn decorate(library: &Library, rows: &mut Vec<Value>, field: &str) {
     let mut tips = HashMap::new();
     for answer in &library.answers {
         first.entry(answer.thread.as_str()).or_insert(answer);
-        if answer.status == "complete" && !answer.archived {
+        if answer.is_answered() && !answer.archived {
             let tip = tips.entry(answer.thread.as_str()).or_insert(answer);
             if answer.previous.is_none() || answer.question == tip.question {
                 *tip = answer;
@@ -219,7 +219,7 @@ pub fn decorate(library: &Library, rows: &mut Vec<Value>, field: &str) {
 /// The answers that are a chat of their own, each the first of its thread.
 pub fn firsts(library: &Library) -> impl Iterator<Item = &Answer> {
     let mut threads = HashSet::new();
-    library.answers.iter().filter(move |a| a.status != "unavailable" && (a.status == "complete" || a.parent.is_none() && a.base.is_none()) && threads.insert(&a.thread))
+    library.answers.iter().filter(move |a| a.status != "unavailable" && (a.is_answered() || a.parent.is_none() && a.base.is_none()) && threads.insert(&a.thread))
 }
 
 /// The row of a chat, under the name the reader gives it; none for a deleted thread.
