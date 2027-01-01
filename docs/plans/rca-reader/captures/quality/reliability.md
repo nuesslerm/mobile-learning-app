@@ -312,3 +312,9 @@ Hosted iPhone Chrome screenshot Flight on 00e741d97, run `run-0b80a3cc581db611`,
 An initially failing regression now compares the original and paid diagrams only for an explicitly generated illustration with the same three distinct cities in the same order. Check that the equation uses the drawn prices. Reject inference about different routes, source examples, changed rounding rules or ambiguous edits. The existing arithmetic repair then produces one labelled arrow change and a matching total. This requires no new provider call.
 
 All 164 service unit tests passed. A separate local check over 446 unique completed drafts found only Example flagged in this answer. Replacing just that section changed the total to 20 and cleared the flag. The earlier floor and inline-arrow regressions also passed. This is a replay of saved text. It does not establish that fresh generations will always choose a correct example.
+
+## January 1 · A fraction in the payment line
+
+Hosted Firefox Flight on iPhone, run `run-489be37ee3b7485e`, had the same prices and the same incorrect choice as Chrome. The first example used a separate Illustration label with a colon, then a typeset floor of a fraction in the payment line. Both programs passed 4/4. The follow-up hit the deadline despite delivering runnable code and is counted as a failure.
+
+Read the label on its own line and check the exact numerator and divisor against the original and paid prices. Different rounding inputs can produce the same number. The new regression rejects those substitutions. It failed before the change. All 165 service unit tests passed after it. In 448 saved texts, the Chrome and Firefox cases both flagged just the example, and both corrections produced 20 without another model call. The other two previously checked formats remained correct.

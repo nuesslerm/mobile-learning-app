@@ -138,7 +138,7 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     }
     let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty()).peekable();
     let label = lines.next()?;
-    let route = if matches!(label, "### Illustration" | "**Illustration**") {
+    let route = if matches!(label, "### Illustration" | "**Illustration**" | "Illustration:") {
         lines.next()?
     } else {
         label.strip_prefix("Illustration:")?.trim()
@@ -161,18 +161,27 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     let [start, via, end] = cities;
     let [a, b] = prices;
     let [paid_a, paid_b] = paid;
-    let equation = lines.flat_map(str::split_whitespace).collect::<String>();
+    let equation = lines.flat_map(str::split_whitespace).collect::<String>()
+        .replace(r"\left", "").replace(r"\right", "");
     let (expr, value) = math_body(&equation)?.split_once('=')?;
     let first = (a / 2).checked_add(b)?;
     let second = a.checked_add(b / 2)?;
     let left = format!(r"\lfloor {a}/2 \rfloor + {b}");
     let right = format!(r"{a} + \lfloor {b}/2 \rfloor");
-    let selected = match (paid_a, paid_b) {
-        (None, None) if expr == left.replace(' ', "") => first,
-        (None, None) if expr == right.replace(' ', "") => second,
-        (Some(x), None) if x == a / 2 && expr == format!("{x}+{b}") => first,
-        (None, Some(y)) if y == b / 2 && expr == format!("{a}+{y}") => second,
-        _ => return None,
+    let (lhs, rhs) = expr.split_once('+')?;
+    let halved = |term: &str, price: u32, paid: Option<u32>| {
+        paid.is_none_or(|v| v == price / 2)
+            && (term == format!(r"\lfloor{price}/2\rfloor")
+                || term == format!(r"\lfloor\frac{{{price}}}{{2}}\rfloor")
+                || term == format!("⌊{price}/2⌋")
+                || paid.is_some_and(|v| term == v.to_string()))
+    };
+    let selected = if paid_b.is_none() && rhs == b.to_string() && halved(lhs, a, paid_a) {
+        first
+    } else if paid_a.is_none() && lhs == a.to_string() && halved(rhs, b, paid_b) {
+        second
+    } else {
+        return None;
     };
     let amount = first.min(second);
     let status = if value.parse::<u32>().ok()? == amount && selected == amount {
@@ -422,6 +431,35 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_typeset_fraction_when_comparing_routes_then_verify_the_original_price_and_divisor() {
+        let task = r"## Question
+Find the cheapest flight route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+## Example
+Illustration:
+
+$1 \xrightarrow{10} 2 \xrightarrow{20} 3$
+
+$1 \xrightarrow{5} 2 \xrightarrow{20} 3$
+
+$$\left\lfloor\frac{10}{2}\right\rfloor+20=25$$";
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        assert!(patch.contains("10 + 10 = 20"));
+        let fixed = super::super::parts::replace(task, &patch, &["Example"]);
+        assert_eq!(check(&fixed), Check::Matched);
+        for unknown in [
+            task.replace("{10}{2}", "{11}{2}"),
+            task.replace("{10}{2}", "{15}{3}"),
+            task.replace("{5} 2", "{7} 2"),
+            task.replace("Illustration:", "Original:"),
+        ] {
+            assert_eq!(check(&unknown), Check::Unknown);
+        }
+    }
+
     #[test]
     fn given_before_and_after_fares_when_the_discount_is_suboptimal_then_check_the_same_route() {
         let task = r"## Question
