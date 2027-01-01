@@ -14,9 +14,31 @@ fn response_body(raw: &str) -> Option<&str> {
     (!"## Question".starts_with(raw)).then_some(raw)
 }
 
-pub(super) struct PendingRoute {
-    pub ready: oneshot::Receiver<()>,
-    pub summary: Option<String>,
+pub(super) enum Response {
+    Stream,
+    Revision {
+        ready: oneshot::Receiver<()>,
+        summary: Option<String>,
+    },
+    Classification {
+        allow_repeat: bool,
+    },
+}
+
+fn route_label(text: &str, allow_repeat: bool) -> Option<&str> {
+    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    let first = lines.next()?;
+    let label = if first == "## Answer" { lines.next()? } else { first };
+    if lines.next().is_some() {
+        return None;
+    }
+    let label = label.strip_suffix('.').unwrap_or(label);
+    let label = label.strip_prefix("**").and_then(|s| s.strip_suffix("**")).unwrap_or(label);
+    match label {
+        "REQUEST" | "EVIDENCE" => Some(label),
+        "REPEAT" if allow_repeat => Some(label),
+        _ => None,
+    }
 }
 
 pub struct Models {
@@ -50,7 +72,7 @@ impl Models {
         start: Instant,
         emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
-        self.race_when_ready(task, start, None, emit).await
+        self.race_when_ready(task, start, Response::Stream, emit).await
     }
 
     #[tracing::instrument(name = "reader.generate", skip_all, fields(otel.kind = "internal"))]
@@ -58,7 +80,7 @@ impl Models {
         &self,
         mut task: Task,
         start: Instant,
-        pending: Option<PendingRoute>,
+        response: Response,
         mut emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let remaining =
@@ -100,9 +122,10 @@ impl Models {
         }
         let (tx, mut rx) = mpsc::channel(64);
         let mut workers = tokio::task::JoinSet::new();
-        let (mut ready, summary) = match pending {
-            Some(route) => (Some(route.ready), route.summary),
-            None => (None, None),
+        let (mut ready, summary, classification) = match response {
+            Response::Stream => (None, None, None),
+            Response::Revision { ready, summary } => (Some(ready), summary, None),
+            Response::Classification { allow_repeat } => (None, None, Some(allow_repeat)),
         };
         let launch = |model: String, attempt: usize| {
             let (provider, mut task, tx) = (self.provider.clone(), task.clone(), tx.clone());
@@ -200,6 +223,8 @@ impl Models {
                             let buffer=&mut buffers[attempt];
                             buffer.push_str(&delta);
                             if buffer.len()>128*1024{return Err("answer too long".into());}
+                            // A partial label can still become an ambiguous decision.
+                            if classification.is_some() {continue;}
                             if winner.is_none() && useful(buffer) {
                                 // The fast design model may describe a relationship it never implements.
                                 if attempt == 1 && task.design && question.is_none() {
@@ -220,6 +245,11 @@ impl Models {
                             }
                         }
                         done=>{
+                            if let Some(allow_repeat) = classification {
+                                if let (Ok(_), Some(label)) = (&done, route_label(&buffers[attempt], allow_repeat)) {
+                                    return emit(label);
+                                }
+                            }
                             finished[attempt]=true;
                             if winner==Some(attempt){return done.map(|_|());}
                             if attempt == 0 && fallback.is_some() && ready.is_some() {

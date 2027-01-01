@@ -139,22 +139,25 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
             };
             let draft = owner.draft_revision(&prior, &capture, start);
             let mut result = String::new();
+            let response = super::models::Response::Classification {
+                allow_repeat: previous.is_some(),
+            };
             owner.models
-                .race(task, start, |text| {
+                .race_when_ready(task, start, response, |text| {
                     result = text.to_owned();
                     Ok(())
                 })
                 .await?;
-            match heading(&result, "Answer").as_deref() {
-                Some("EVIDENCE") => {
+            match result.as_str() {
+                "EVIDENCE" => {
                     capture.mode = Mode::Revise;
                     return owner.accept_capture(capture, start, draft);
                 }
-                Some("REPEAT") if previous.is_some() && needs_retry(&prior) => {
+                "REPEAT" if previous.is_some() && needs_retry(&prior) => {
                     capture.mode = Mode::Revise;
                     return owner.accept_capture(capture, start, draft);
                 }
-                Some("REPEAT") if previous.is_some() => {
+                "REPEAT" if previous.is_some() => {
                     if let Some(last) = &previous {
                         if changed_proposal(last, &capture.sources[0]).await? {
                             capture.mode = Mode::Revise;
@@ -175,7 +178,7 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
                     owner.record_repeat(&mut library, &prior, capture.sources.remove(0))?;
                     return Ok(receipt(&prior));
                 }
-                Some("REQUEST") => {}
+                "REQUEST" => {}
                 _ => return Err("Could not interpret the follow-up. Retry this capture.".into()),
             }
         }

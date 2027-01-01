@@ -72,6 +72,11 @@ impl Generation for Script {
             return Ok(());
         }
         if task.prompt.starts_with("Classify") {
+            if model == "ambiguous" {
+                output.send("## Answer\nREQUEST".into()).await.unwrap();
+                output.send(" or EVIDENCE".into()).await.unwrap();
+                return Ok(());
+            }
             if self.route_delay != 0 {
                 waits::pace_async("scripted classification", Duration::from_secs(self.route_delay)).await;
             }
@@ -1486,6 +1491,55 @@ async fn given_a_large_window_when_solving_then_the_model_sees_a_preview_and_sou
     let reader = ImageReader::with_format(Cursor::new(data), ImageFormat::Png);
     assert_eq!(reader.into_dimensions().unwrap(), (1512, 950));
     assert!(tasks[0].prompt.contains("Shortest route"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_an_ambiguous_route_when_the_backup_classifies_it_then_only_one_revision_reaches_chat() {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\r\n**EVIDENCE**."),
+        ..Default::default()
+    });
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "ambiguous", Some("fallback")),
+        "/work".into(),
+    )
+    .unwrap();
+    let first = owner.submit(reading("root", 1, "B is closed")).await.unwrap();
+    settle(&owner).await;
+    let more = reading("more", 2, "The final stop is D");
+    let receipt = owner.submit(more.clone()).await.unwrap();
+    settle(&owner).await;
+    assert_eq!(owner.submit(more).await.unwrap(), receipt);
+    assert_eq!(first["thread"], receipt["thread"]);
+    let snapshot = owner.snapshot();
+    assert_eq!(snapshot["answers"].as_array().unwrap().len(), 2);
+    assert_eq!(snapshot["answers"][1]["previous"], "root");
+    let tasks = provider.tasks.lock().unwrap();
+    assert_eq!(tasks.iter().filter(|t| t.prompt.starts_with("Classify")).count(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_two_ambiguous_routes_when_neither_can_classify_then_the_selected_answer_stays_intact() {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nEVIDENCE\nREQUEST"),
+        ..Default::default()
+    });
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "ambiguous", Some("fallback")),
+        "/work".into(),
+    )
+    .unwrap();
+    owner.submit(reading("root", 1, "B is closed")).await.unwrap();
+    settle(&owner).await;
+    let before = owner.snapshot();
+    assert!(owner.submit(reading("more", 2, "The final stop is D")).await.is_err());
+    assert_eq!(owner.snapshot(), before);
+    let tasks = provider.tasks.lock().unwrap();
+    assert_eq!(tasks.iter().filter(|t| t.prompt.starts_with("Classify")).count(), 2);
 }
 
 #[tokio::test(start_paused = true)]

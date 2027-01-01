@@ -253,14 +253,14 @@ impl Problems {
                         .count()
                         > 1
             });
-        let route = super::models::PendingRoute { ready, summary };
+        let route = super::models::Response::Revision { ready, summary };
         let (tx, updates) = watch::channel(String::new());
         let owner = self.clone();
         let mut worker = tokio::task::JoinSet::new();
         worker.spawn(async move {
             owner
                 .models
-                .race_when_ready(task, start, Some(route), |text| {
+                .race_when_ready(task, start, route, |text| {
                     tx.send_replace(text.to_owned());
                     Ok(())
                 })
