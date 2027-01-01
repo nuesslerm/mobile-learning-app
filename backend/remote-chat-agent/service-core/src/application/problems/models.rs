@@ -102,6 +102,7 @@ impl Models {
         let launch = |model: String, attempt: usize| {
             let (provider, mut task, tx) = (self.provider.clone(), task.clone(), tx.clone());
             if attempt != 0 {
+                task.attempt.mark_backup();
                 task.steering = None;
                 if let Some(facts) = &summary {
                     for source in task

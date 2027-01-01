@@ -91,7 +91,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
                 owner.notify(&mut library, "problem.delta", event);
                 Ok(())
             };
-            let forward = |text: &str| emit(text, &mut published);
+            let forward = |text: &str| emit(&parts::code_heading(text), &mut published);
             let result = match draft {
                 Some(draft) => draft.publish(forward).await,
                 None => owner.models.race(task, start, forward).await,

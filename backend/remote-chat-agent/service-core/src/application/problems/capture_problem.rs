@@ -112,6 +112,7 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
             }
             inputs.extend(capture.sources.iter().cloned());
             let task = Task {
+                design: false,
                 attempt: Attempt::new(&prior, false, start, owner.models.now)
                     .role("route"),
                 prompt,

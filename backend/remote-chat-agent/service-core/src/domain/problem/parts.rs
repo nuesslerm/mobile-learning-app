@@ -60,6 +60,35 @@ fn fence<'a>(text: &'a str, language: &str) -> Option<&'a str> {
     })
 }
 
+// Wait only for the language tag, so a missing Code heading can be inserted before
+// any of its fence reaches the append-only chat stream.
+pub fn code_heading(text: &str) -> std::borrow::Cow<'_, str> {
+    let Some((_, answer)) = text.split_once("## Answer\n") else {
+        return text.into();
+    };
+    let mut at = text.len() - answer.len();
+    for line in answer.split_inclusive('\n') {
+        if line.starts_with("## ") {
+            break;
+        }
+        let tag = line.trim_end();
+        if tag.starts_with(['~', '\x60']) {
+            let languages = ["~~~python", "~~~python3", "\x60\x60\x60python", "\x60\x60\x60python3"];
+            if !line.ends_with('\n') && languages.iter().any(|lang| lang.starts_with(tag)) {
+                return text[..at].into();
+            }
+            if languages.contains(&tag) {
+                let mut fixed = text.to_owned();
+                fixed.insert_str(at, "## Code\n");
+                return fixed.into();
+            }
+            break;
+        }
+        at += line.len();
+    }
+    text.into()
+}
+
 pub fn python(text: &str) -> Option<&str> {
     let code = body(text, "Code")?;
     fence(code, "python").or_else(|| fence(code, "python3"))
@@ -537,6 +566,28 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_a_python_solution_under_answer_when_chunks_split_the_fence_then_promote_it_once() {
+        let start = "## Question\nRoster\n## Answer\n- Keep shifts together\n- Assign owners\n\n";
+        let code = "~~~python\nclass Roster: ...\n~~~\n## Cost\nDesign trade-off: No swaps.";
+        let raw = format!("{start}{code}");
+        let mut published = String::new();
+        for end in 0..=raw.len() {
+            let frame = super::code_heading(&raw[..end]);
+            assert!(frame.starts_with(&published));
+            published = frame.into_owned();
+        }
+        assert_eq!(published, format!("{start}## Code\n{code}"));
+        for other in [
+            format!("{start}## Example\n{code}"),
+            format!("## Question\n{code}"),
+            format!("{start}~~~text\nvalue\n~~~"),
+            published,
+        ] {
+            assert_eq!(super::code_heading(&other), other);
+        }
+    }
 
     #[test]
     fn given_a_design_example_when_the_model_stops_then_reuse_the_actual_constructor_call() {

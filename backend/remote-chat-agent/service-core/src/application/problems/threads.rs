@@ -128,6 +128,7 @@ impl Problems {
             .models
             .race_optional(
                 Task {
+                    design: false,
                     attempt: Attempt::new(entry, true, start, self.models.now),
                     prompt,
                     question: None,

@@ -169,6 +169,7 @@ fn models(script: &Arc<Script>, name: &str, fallback: Option<&str>) -> Models {
 }
 fn task() -> Task {
     Task {
+        design: false,
         attempt: Attempt::new(
             &Default::default(),
             false,
@@ -196,6 +197,10 @@ async fn given_only_a_title_when_five_seconds_pass_then_the_first_useful_attempt
         .unwrap();
     let calls = provider.calls.lock().unwrap();
     assert_eq!(calls.len(), 2);
+    let tasks = provider.tasks.lock().unwrap();
+    assert!(!tasks[0].attempt.backup_solution());
+    assert!(tasks[1].attempt.backup_solution());
+    assert!(!tasks[1].design);
     assert_eq!(calls[1].1 - start, Duration::from_secs(5));
     assert_eq!(TEST_CLOCK() - start, Duration::from_secs(6));
     assert!(frames[0].contains("late"));
@@ -1565,6 +1570,7 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
     let tasks = provider.tasks.lock().unwrap();
     assert_eq!(tasks.len(), 1);
     assert_eq!(owner.snapshot()["answers"].as_array().unwrap().len(), 1);
+    assert!(tasks[0].design);
     assert!(tasks[0].prompt.contains("@dataclass"));
     let prompt = &tasks[0].prompt;
     let code = prompt.find("\n## Code\n").unwrap();
@@ -1697,6 +1703,7 @@ async fn given_a_design_guess_when_a_new_view_arrives_then_the_primary_reads_ori
     let tasks = provider.tasks.lock().unwrap();
     let primary = tasks.iter().find(|t| t.sources.len() == 2 && !t.prompt.starts_with("Classify")).unwrap();
     assert!(primary.sources.iter().all(|s| s.image.is_some()));
+    assert!(primary.design);
     assert!(primary.prompt.contains("Design doc of recurring events"));
     assert!(!primary.prompt.contains("Assume weekends only."));
 }

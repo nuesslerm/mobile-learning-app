@@ -2,7 +2,7 @@
 use crate::application::ports::generation::measurement::Attempt;
 use crate::application::ports::generation::Task;
 use crate::domain::library::{needs_retry, presses, Library};
-use crate::domain::problem::{instructions, parts, Answer, Capture, Source, Trial};
+use crate::domain::problem::{instructions, parts, Answer, Capture, Trial};
 use std::future::Future;
 use std::sync::Arc;
 use super::generate_answer::{GenerateAnswer, GenerateAnswerHandler};
@@ -86,8 +86,8 @@ impl Problems {
             .as_ref()
             .and_then(|id| library.answers.iter().find(|a| a.id == *id));
         let draft = draft.filter(|d| entry.previous.as_ref() == Some(&d.parent));
-        let (prompt, question, sources) = self.material(&entry, prior, &schedule);
-        let steering = schedule.steer.then(|| {
+        let mut task = self.material(&entry, prior, &schedule, start);
+        task.steering = schedule.steer.then(|| {
             let previous = entry.previous.as_deref().filter(|id| {
                 library
                     .answers
@@ -106,13 +106,6 @@ impl Problems {
         });
         let owner = self.clone();
         tokio::spawn(async move {
-            let mut task = Task {
-                attempt: Attempt::new(&entry, false, start, owner.models.now),
-                prompt,
-                question,
-                sources,
-                steering,
-            };
             if entry.base.is_some() {
                 let _ = UseCase::bind(OptimizeAnswerHandler::new(owner)).run(OptimizeAnswer { entry, task, schedule, start }).await;
             } else {
@@ -127,7 +120,8 @@ impl Problems {
         entry: &Answer,
         prior: Option<&Answer>,
         schedule: &Schedule,
-    ) -> (String, Option<String>, Vec<Source>) {
+        start: Instant,
+    ) -> Task {
         let desktop = entry.sources.iter().any(|s| s.desktop.is_some());
         let revision = desktop && entry.previous.is_some();
         let proposal = entry.sources.iter().any(|source| source.ax().is_some_and(|doc| doc.design_title()));
@@ -187,7 +181,14 @@ impl Problems {
             prompt.push_str("\nThe previous turns above are context. The reader already displays the latest question. Start with ## Answer and directly address only this new question, without repeating the old one:\n");
             prompt.push_str(request);
         }
-        (prompt, question, sources)
+        Task {
+            design: design_revision || (proposal && prior.is_none()),
+            attempt: Attempt::new(entry, false, start, self.models.now),
+            prompt,
+            question,
+            sources,
+            steering: None,
+        }
     }
 
     pub(super) fn draft_revision(
@@ -221,14 +222,7 @@ impl Problems {
             ..Default::default()
         };
         let schedule = Schedule::new(capture.pseudo, false, capture.trial);
-        let (prompt, question, sources) = self.material(&entry, Some(prior), &schedule);
-        let mut task = Task {
-            attempt: Attempt::new(&entry, false, start, self.models.now),
-            prompt,
-            question,
-            sources,
-            steering: None,
-        };
+        let mut task = self.material(&entry, Some(prior), &schedule, start);
         schedule.prepare(self, &entry, &mut task, start);
         let (confirm, ready) = oneshot::channel();
         let summary = crate::domain::problem::heading(&prior.text, "Question")

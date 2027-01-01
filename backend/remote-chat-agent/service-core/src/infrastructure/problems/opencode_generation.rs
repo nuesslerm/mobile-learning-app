@@ -15,6 +15,14 @@ fn accepts(binding: &Binding, frame: &Value) -> bool {
     frame["type"] != "message.updated" || info["role"] != "assistant" || info["parentID"] == binding.message
 }
 
+fn variant(model: &str, backup_design: bool) -> Option<&'static str> {
+    match model {
+        "minimax/MiniMax-M3.1-Flash" | "minimax/DeepSeek-Flash" => Some("low"),
+        "minimax/MiniMax-M3" if backup_design => Some("none"),
+        _ => None,
+    }
+}
+
 struct Session(Client, String);
 
 impl HeldSession for Session {
@@ -82,11 +90,9 @@ impl Client {
         let id = session.id();
         let mut body = oc::prompt_body(&task.prompt, Some(model), false);
         body["tools"] = json!({"*":false});
-        if matches!(
-            model,
-            "minimax/MiniMax-M3.1-Flash" | "minimax/DeepSeek-Flash"
-        ) {
-            body["variant"] = json!("low");
+        metrics.variant = variant(model, task.design && task.attempt.backup_solution());
+        if let Some(effort) = metrics.variant {
+            body["variant"] = json!(effort);
         }
         if let Some(binding) = &task.steering {
             body["messageID"] = json!(binding.message);
@@ -174,6 +180,15 @@ impl Client {
 mod tests {
     use super::*;
     use crate::application::problems::steering::Steering;
+    #[test]
+    fn given_an_m3_backup_when_modeling_a_design_then_only_that_backup_skips_reasoning() {
+        let m3 = "minimax/MiniMax-M3";
+        assert_eq!(variant(m3, true), Some("none"));
+        assert_eq!(variant(m3, false), None);
+        assert_eq!(variant("minimax/MiniMax-M3.1-Flash", false), Some("low"));
+        assert_eq!(variant("other/MiniMax-M3", true), None);
+    }
+
     #[test]
     fn given_a_steer_when_the_previous_worker_finishes_then_only_the_matching_message_is_published()
     {

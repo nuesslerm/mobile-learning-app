@@ -84,6 +84,7 @@ impl Handler<SolveAlternate> for SolveAlternateHandler {
             ..Default::default()
         };
         let task = Task {
+            design: false,
             attempt: Attempt::new(&branch, false, start, owner.models.now).role("alternative"),
             question: Some(other),
             prompt,

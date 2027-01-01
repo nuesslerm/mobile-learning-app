@@ -11,6 +11,7 @@ use measurement::Attempt;
 pub struct Task {
     pub attempt: Attempt,
     pub prompt: String,
+    pub design: bool,
     pub question: Option<String>,
     pub sources: Vec<Source>,
     pub steering: Option<Binding>,
