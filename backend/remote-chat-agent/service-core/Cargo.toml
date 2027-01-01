@@ -36,7 +36,7 @@ regex = "1"
 schemars = { version = "1", default-features = false, features = ["derive"] }
 serde_path_to_error = "0.1"
 rca-core = { version = "0.1", registry = "mla" }
-rca-ladder = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 remote-chat-agent-core = { path = "../core" }
 remote-chat-agent-render = { path = "../render" }
 rca-cli-driver = { path = "../cli-driver" }

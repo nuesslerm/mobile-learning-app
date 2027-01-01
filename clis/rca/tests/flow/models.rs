@@ -146,6 +146,10 @@ fn given_the_services_table_when_it_is_printed_then_each_model_has_its_subscript
     assert_eq!(all["models"][0], json!({ "subscription": "minimax", "model": MODEL, "billing": "flat-rate", "automatic": true, "image": true, "tools": true, "context": 200_000, "price": { "input": 0.1, "output": 0.5 }, "qualifiedFor": ["document"] }));
     assert_eq!((all["askedAt"].clone(), all["models"].as_array().unwrap().len(), all["misses"][0]["source"].clone()), (json!("2027-01-01T00:00:00.000Z"), 2, json!("codex")));
 
+    // And without an option the same table is printed, from what the service knows
+    assert_eq!(printed(&w.models(&[]))["models"], all["models"]);
+    assert_eq!(w.service.requests()[1].url, "/runs/models");
+
     // And a job type shows its ladder, without the model nobody may pick
     let of_job = printed(&w.models(&["--job", "document"]))["models"].clone();
     assert_eq!((of_job.as_array().unwrap().len(), of_job[0]["model"].clone()), (1, json!(MODEL)));

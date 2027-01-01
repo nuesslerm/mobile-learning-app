@@ -4,7 +4,7 @@
 mod harness;
 
 use axum::http::{Method, StatusCode};
-use harness::{call, eventually, get, observed, Beats, Container, Doubles, Proc, ScriptedRunner, TestClock, World, DAY, HOUR, MINUTE, NOW};
+use harness::{call, eventually, get, observed, Beats, Container, Doubles, PriceCatalogue, Proc, ScriptedRunner, TestClock, World, DAY, HOUR, MINUTE, NOW};
 use reporting_core::application::ports::{RunnerObservation, RunnerSource};
 use reporting_service::infrastructure::{GithubRunner, SinkPublisher};
 use std::sync::Arc;
@@ -72,11 +72,10 @@ fn seed_history(world: &World) {
 }
 
 fn write_plans(world: &World) {
-    world.write("libraries/rca-core/data/model-pricing.json", &json!({ "model-a": { "inputPerMTok": 3, "outputPerMTok": 15, "cacheReadPerMTok": 0.3 }, "model-b": { "inputPerMTok": 1, "outputPerMTok": 2 } }).to_string());
     let runs = [
-        json!({ "ts": "2026-10-01T10:00:00Z", "runId": "r1", "model": "model-a", "pool": "p", "cost": 0.5, "durationMs": 1000, "tokens": { "input": 1_000_000, "output": 100_000, "cacheRead": 1_000_000, "total": 2_100_000 } }),
+        json!({ "ts": "2026-10-01T10:00:00Z", "runId": "r1", "model": "p/model-a", "pool": "p", "cost": 0.5, "durationMs": 1000, "tokens": { "input": 1_000_000, "output": 100_000, "cacheRead": 1_000_000, "total": 2_100_000 } }),
         json!({ "ts": "2026-10-01T11:00:00Z", "runId": "r2", "model": "unpriced", "cost": 0.25, "tokens": { "total": 10 } }),
-        json!({ "ts": "2026-10-02T09:00:00Z", "runId": "r3", "model": "model-b", "tokens": { "input": 500_000, "output": 500_000, "total": 1_000_000 } }),
+        json!({ "ts": "2026-10-02T09:00:00Z", "runId": "r3", "model": "p/model-b", "tokens": { "input": 500_000, "output": 500_000, "total": 1_000_000 } }),
         json!({ "ts": "not-a-date", "runId": "r4" }),
     ];
     let log: String = runs.iter().map(|run| format!("{run}\n")).collect();
@@ -213,8 +212,8 @@ async fn given_a_running_service_when_a_caller_reads_it_empty_then_with_history_
     let spaced = call(&app, Method::GET, "/api/plans/with%20space").await;
     let missing = [call(&app, Method::GET, "/api/plans/nope").await, call(&app, Method::GET, "/api/plans/torn").await, call(&app, Method::GET, "/api/runs/bad-ts").await, call(&app, Method::GET, "/api/runs/zzz").await];
     let [r1, r2, r3, r4] = [get(&app, "/api/runs/r1").await, get(&app, "/api/runs/r2").await, get(&app, "/api/runs/r3").await, get(&app, "/api/runs/r4").await];
-    world.remove("libraries/rca-core/data/model-pricing.json");
-    let r1_unpriced = call(&app, Method::GET, "/api/runs/r1").await;
+    let without_prices = world.app(Doubles { prices: PriceCatalogue::Down, ..Default::default() });
+    let r1_unpriced = call(&without_prices, Method::GET, "/api/runs/r1").await;
 
     let slugs: Vec<&str> = plans["plans"].as_array().unwrap().iter().map(|p| p["slug"].as_str().unwrap()).collect();
     assert_eq!(slugs, ["alpha", "with space", "zeta"], "valid manifests only, by slug");
@@ -243,7 +242,7 @@ async fn given_a_running_service_when_a_caller_reads_it_empty_then_with_history_
     assert_eq!(money(&u1["runs"][0]["notionalCost"]), Some(4.8));
     assert_eq!(
         pick(&u1["runs"][0], &["runId", "ts", "day", "model", "pool", "cost", "tokens", "durationMs", "priced"]),
-        json!({ "runId": "r1", "ts": "2026-10-01T10:00:00Z", "day": "2026-10-01", "model": "model-a", "pool": "p", "cost": 0.5, "tokens": 2_100_000.0, "durationMs": 1000.0, "priced": true })
+        json!({ "runId": "r1", "ts": "2026-10-01T10:00:00Z", "day": "2026-10-01", "model": "p/model-a", "pool": "p", "cost": 0.5, "tokens": 2_100_000.0, "durationMs": 1000.0, "priced": true })
     );
     assert_eq!(pick(&u1["runs"][1], &["runId", "pool", "priced", "notionalCost", "durationMs"]), json!({ "runId": "r2", "pool": null, "priced": false, "notionalCost": null, "durationMs": 0.0 }));
     assert_eq!(pick(u2, &["tier", "status", "seconds", "opencodeUsd", "opencodeTokens"]), json!({ "tier": null, "status": null, "seconds": null, "opencodeUsd": null, "opencodeTokens": null }));
@@ -256,9 +255,9 @@ async fn given_a_running_service_when_a_caller_reads_it_empty_then_with_history_
     assert_eq!(money(&r1["notionalCost"]), Some(4.8));
     assert_eq!(
         pick(&r1, &["runId", "day", "model", "pool", "cost", "tokens", "durationMs", "priced"]),
-        json!({ "runId": "r1", "day": "2026-10-01", "model": "model-a", "pool": "p", "cost": 0.5, "tokens": 2_100_000.0, "durationMs": 1000.0, "priced": true })
+        json!({ "runId": "r1", "day": "2026-10-01", "model": "p/model-a", "pool": "p", "cost": 0.5, "tokens": 2_100_000.0, "durationMs": 1000.0, "priced": true })
     );
-    assert_eq!(pick(&r3, &["priced", "notionalCost", "cost", "model", "pool"]), json!({ "priced": true, "notionalCost": 1.5, "cost": 0.0, "model": "model-b", "pool": null }));
+    assert_eq!(pick(&r3, &["priced", "notionalCost", "cost", "model", "pool"]), json!({ "priced": true, "notionalCost": 1.5, "cost": 0.0, "model": "p/model-b", "pool": null }));
     assert_eq!(pick(&r2, &["priced", "notionalCost", "cost"]), json!({ "priced": false, "notionalCost": null, "cost": 0.25 }));
     assert_eq!(pick(&r4, &["priced", "notionalCost", "model", "day", "tokens"]), json!({ "priced": false, "notionalCost": null, "model": null, "day": "unknown", "tokens": 0.0 }));
     assert_eq!((r1_unpriced.status, pick(&r1_unpriced.body, &["priced", "notionalCost"])), (StatusCode::OK, json!({ "priced": false, "notionalCost": null })));

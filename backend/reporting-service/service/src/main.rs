@@ -2,10 +2,11 @@
 //! Its image keeps `cargo-chef` and the registry layer cache: a compiler cache built it in 223 s cold and 99 s warm, against 174-192 s and 14 s (decision log, 26 Oct).
 use axum::serve::ListenerExt;
 use clap::Parser;
+use model_sources::ModelsDev;
 use reporting_core::application::ports::{Heartbeat, NoHeartbeat, NoPublisher, RunnerSource, SamplePublisher};
 use reporting_service::api::{App, Ports};
 use reporting_service::infrastructure::config::Config;
-use reporting_service::infrastructure::{DockerSocket, GithubRunner, HttpHeartbeat, OrdsStore, PlanFiles, ProcHost, SinkPublisher, SystemClock};
+use reporting_service::infrastructure::{DockerSocket, GithubRunner, HttpHeartbeat, ListPrices, OrdsStore, PlanFiles, ProcHost, SinkPublisher, SystemClock};
 use service_kit::{heartbeat, shutdown};
 use std::net::SocketAddr;
 use std::process::ExitCode;
@@ -71,7 +72,7 @@ async fn serve(config: Config) -> ExitCode {
         store,
         docker,
         host: Arc::new(ProcHost),
-        plans: Arc::new(PlanFiles::new(config.repo_root())),
+        plans: Arc::new(PlanFiles::new(config.repo_root(), ListPrices::new(Box::new(ModelsDev::default())))),
         clock: Arc::new(SystemClock),
         commit: config.commit.clone(),
         policy: config.policy(),

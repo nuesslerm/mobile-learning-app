@@ -15,7 +15,7 @@ async-trait.workspace = true
 libc = "0.2"
 rca-cli-driver = { path = "../cli-driver" }
 rca-core = { version = "0.1", registry = "mla" }
-rca-ladder = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 rca-service-core = { path = "../service-core" }
 rca-service-log = { path = "../service-log" }
 remote-chat-agent-core = { path = "../core" }

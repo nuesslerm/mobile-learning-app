@@ -13,6 +13,7 @@ pub mod gateway_turns;
 pub mod gateway_upstream;
 pub mod mcp_address;
 pub mod model_api;
+pub mod model_tables;
 pub mod ledger_file;
 pub mod panes;
 pub mod outbound;

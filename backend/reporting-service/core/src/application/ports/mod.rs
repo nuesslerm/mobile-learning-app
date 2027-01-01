@@ -4,6 +4,7 @@ use crate::domain::events::DockerEvent;
 use crate::domain::plans::{DispatchRun, PlanManifest, Pricing};
 use crate::domain::sample::{Sample, SeriesPoint, SeriesQuery};
 use async_trait::async_trait;
+use std::sync::Arc;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -104,7 +105,8 @@ pub trait PlanSource: Send + Sync {
     /// Valid plan manifests, sorted by slug.
     async fn plans(&self) -> Vec<PlanManifest>;
     async fn runs(&self) -> Vec<DispatchRun>;
-    async fn pricing(&self) -> Pricing;
+    /// List prices by `provider/model`.
+    async fn pricing(&self) -> Arc<Pricing>;
 }
 
 pub trait Clock: Send + Sync {

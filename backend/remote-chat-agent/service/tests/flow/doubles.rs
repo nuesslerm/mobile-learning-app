@@ -5,9 +5,15 @@ pub use remote_chat_agent_core::testing::{ev, fails, idle, says, CommandsPort, F
 
 use async_trait::async_trait;
 use futures_util::StreamExt;
+use model_sources::Prices;
+use rca_ladder::subscription::{subscriptions, Subscription};
+use rca_ladder::table::{Catalogue, Facts, ModelTable, Offers, Passed, Price, JOB_TYPES};
+use rca_service_core::application::ports::models::{Freshness, ModelTables, Models};
+use rca_service_core::application::ports::ActivityClock;
 use rca_service_core::application::ports::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns, Usage};
 use remote_chat_agent_core::application::ports::Opencode;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -52,5 +58,45 @@ impl ThreadTurns for FakeThreads {
         };
         tokio::time::timeout(Duration::from_secs(10), read).await.map_err(|_| ThreadFailure { timeout: true, message: "no answer".into() })??;
         Ok(ThreadReply { text, thread: id, usage })
+    }
+}
+
+/// Prices that do not change under a test.
+pub struct FixedCatalogue;
+
+impl Prices for FixedCatalogue {
+    fn catalogue(&self, _held: &[Subscription]) -> Result<Catalogue, String> {
+        let priced = |model: &str, input: f64| (model.to_string(), Facts { image: true, tools: true, context: 200_000, price: Some(Price { input, output: 4.0 * input, cache_read: None }) });
+        Ok(Catalogue::from([
+            priced("opencode-go/deepseek-v4.1-flash", 0.1),
+            priced("minimax/MiniMax-M3", 0.3),
+            priced("kimi-code-plan-global/kimi-for-coding", 0.6),
+            priced("anthropic/claude-haiku-5-5", 1.0),
+            priced("anthropic/claude-opus-5-6", 5.0),
+        ]))
+    }
+}
+
+/// A clock that stands still.
+pub struct Midnight;
+
+impl ActivityClock for Midnight {
+    fn now_ms(&self) -> u64 {
+        1_798_761_600_000
+    }
+}
+
+/// The model table of two subscriptions whose models passed every entry test.
+pub struct TwoSubscriptions;
+
+impl ModelTables for TwoSubscriptions {
+    fn models(&self, _: Freshness) -> Arc<Models> {
+        let held = subscriptions();
+        let offered = |subscription: &str, model: &str| (subscription.to_string(), BTreeSet::from([model.to_string()]));
+        let offers = Offers::from([offered("opencode-go", "deepseek-v4.1-flash"), offered("kimi", "kimi-for-coding")]);
+        let every_job = || JOB_TYPES.map(str::to_string).into();
+        let passed = Passed::from([("opencode-go/deepseek-v4.1-flash".into(), every_job()), ("kimi-code-plan-global/kimi-for-coding".into(), every_job())]);
+        let table = ModelTable::build(&held, &offers, &FixedCatalogue.catalogue(&held.subscriptions).expect("fixed prices"), &passed);
+        Arc::new(Models { asked_at: 0, ladder_file: table.ladders(&held), rows: table.rows, misses: vec![] })
     }
 }

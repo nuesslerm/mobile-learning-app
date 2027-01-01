@@ -1,8 +1,10 @@
 //! One-shot runs as the routes, the `agent.runs` group and the hourly timer reach them: each call is one use case over the ports of the ladder.
+use crate::application::ports::models::{Freshness, Models};
 use crate::application::ports::runs::{Refused, Request, RunsPort};
 use crate::application::runs::clear_cooldown::{ClearCooldown, ClearCooldownHandler};
 use crate::application::runs::list_runs::{ListRuns, ListRunsHandler};
 use crate::application::runs::purge_sessions::{PurgeSessions, PurgeSessionsHandler};
+use crate::application::runs::read_models::{ReadModels, ReadModelsHandler};
 use crate::application::runs::read_run::{ReadRun, ReadRunHandler};
 use crate::application::runs::read_run_log::{ReadRunLog, ReadRunLogHandler};
 use crate::application::runs::run_once::{RunOnce, RunOnceHandler};
@@ -19,6 +21,7 @@ pub struct OneShotRuns {
     sweep: UseCase<SweepSessions>,
     purge: UseCase<PurgeSessions>,
     clear_cooldown: UseCase<ClearCooldown>,
+    read_models: UseCase<ReadModels>,
 }
 
 impl OneShotRuns {
@@ -29,6 +32,7 @@ impl OneShotRuns {
             sweep: UseCase::bind(SweepSessionsHandler::new(runs.clone())),
             purge: UseCase::bind(PurgeSessionsHandler::new(runs.clone())),
             clear_cooldown: UseCase::bind(ClearCooldownHandler::new(runs.clone())),
+            read_models: UseCase::bind(ReadModelsHandler::new(runs.clone())),
             runs,
         }
     }
@@ -47,6 +51,10 @@ impl OneShotRuns {
 
     pub async fn clear_cooldown(&self, pool: String) -> Result<bool, Refused> {
         self.clear_cooldown.run(ClearCooldown { pool }).await
+    }
+
+    pub async fn models(&self, freshness: Freshness) -> Result<Arc<Models>, String> {
+        self.read_models.run(ReadModels { freshness }).await
     }
 
     pub fn log(&self, limit: Option<usize>) -> String {

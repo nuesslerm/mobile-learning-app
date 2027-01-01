@@ -3,7 +3,7 @@
 //! router serves as `axum::serve` serves a socket. The environment the service reads is a map of the flow's own (`Env`).
 
 use rca_group_agent::host::{AtWorkspace, CliLauncher, FixedLinker};
-use super::doubles::{CommandsPort, FakeCommands, FakeOpencode, FakeOutbound, OpencodePort, OutboundPort};
+use super::doubles::{CommandsPort, FakeCommands, FakeOpencode, FakeOutbound, OpencodePort, OutboundPort, TwoSubscriptions};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{header, HeaderMap, Method, Request, StatusCode};
@@ -134,11 +134,13 @@ pub struct Options {
     pub opencode_idle: Duration,
     /// The live CLIs a flow without an executor starts, in place of the launcher's own: none starts one.
     pub linker: Option<Arc<dyn rca_cli_driver::application::ports::Linker>>,
+    /// The model table of the one-shot runs; two subscriptions that passed every entry test when none.
+    pub models: Option<Arc<dyn rca_service_core::application::ports::models::ModelTables>>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, ask_files: None, ask_threads: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None }
+        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, ask_files: None, ask_threads: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None, models: None }
     }
 }
 
@@ -262,7 +264,7 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
     let (orch, gateway) = rca_service::compose::orchestration(&config, &client, env.source().as_ref());
     let threads_slot = Arc::new(rca_service_core::application::ports::thread_turns::ThreadSlot::default());
     threads_slot.bind(options.ask_threads.clone().unwrap_or_else(|| Arc::new(crate::doubles::FakeThreads(opencode.clone()))));
-    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), env: env.source() };
+    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), models: options.models.unwrap_or_else(|| Arc::new(TwoSubscriptions)), env: env.source() };
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
     Service { router: router(Arc::clone(&app)), app, opencode, commands, outbound, spawner, models, clock }

@@ -17,7 +17,9 @@ async-trait.workspace = true
 axum.workspace = true
 clap.workspace = true
 nix = { workspace = true, features = ["fs"] }
+model-sources = { version = "0.1", registry = "mla" }
 percent-encoding.workspace = true
+rca-ladder = { version = "0.2", registry = "mla" }
 reqwest.workspace = true
 reporting-service-core = { path = "../core" }
 serde.workspace = true

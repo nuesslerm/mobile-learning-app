@@ -19,7 +19,7 @@ futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 time = { workspace = true, features = ["macros"] }
-rca-ladder = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true

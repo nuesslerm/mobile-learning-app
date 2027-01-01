@@ -1,11 +1,15 @@
 #[path = "infrastructure/traffic.rs"]
 mod traffic;
 
+use model_sources::ModelsDev;
 use rca_service::{agent_api, Accounts, AttachmentParts, GatewayParts, ScheduleParts};
 use rca_service::api::app::{App, Config};
 use rca_service::infrastructure::device_bearers::BearerFile;
 use rca_service::api::routes;
 use rca_service::compose;
+use rca_service::infrastructure::model_tables::LookedUpModels;
+use rca_service::infrastructure::system::SystemClock;
+use rca_service_core::application::ports::models::Freshness;
 use rca_service_core::application::ports::Ports;
 use rca_service_core::infrastructure::OneShotRuns;
 use rca_service_log as log;
@@ -16,6 +20,7 @@ use rca_service_core::application::ports::environment::Environment as _;
 use service_kit::{heartbeat, shutdown};
 use axum::serve::ListenerExt;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -76,7 +81,9 @@ async fn main() -> ExitCode {
         Some(at) => (Arc::new(rca_service::infrastructure::exec_ports::ExecCommands::new(at.clone())), Arc::new(rca_service::infrastructure::exec_ports::ExecFiles::new(at.clone(), tokio::runtime::Handle::current()))),
         None => (commands.clone(), Arc::new(HostFiles)),
     };
-    let ports = Ports { ask_commands, ask_files, client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ledger_file::FileLedgers::new(ProcessEnv.home_dir().join(".local/state/rca"))), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), env };
+    let kept_models = config.state_dir.as_ref().map_or_else(|| std::env::temp_dir().join(format!("rca-service-{}", std::process::id())), PathBuf::from).join("models.json");
+    let models = Arc::new(LookedUpModels::new(Box::new(ModelsDev::default()), ask_commands.clone(), tokio::runtime::Handle::current(), kept_models, Arc::new(SystemClock)));
+    let ports = Ports { ask_commands, ask_files, client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ledger_file::FileLedgers::new(ProcessEnv.home_dir().join(".local/state/rca"))), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), models, env };
     let speech_engine = match remote_chat_agent_speech::resolve_engine(&settings.stt) {
         remote_chat_agent_speech::Engine::Sidecar(_) => "sidecar",
         remote_chat_agent_speech::Engine::Groq { .. } => "groq",
@@ -118,6 +125,16 @@ async fn main() -> ExitCode {
         loop {
             every.tick().await;
             schedules.tick().await;
+        }
+    });
+    let table = Arc::clone(&app);
+    tokio::spawn(async move {
+        // not at the start: the executor that holds the logins connects after it
+        let hour = Duration::from_secs(60 * 60);
+        let mut hourly = tokio::time::interval_at(tokio::time::Instant::now() + hour, hour);
+        loop {
+            hourly.tick().await;
+            let _ = table.runs.models(Freshness::Today).await;
         }
     });
     let reaper = Arc::clone(&app);

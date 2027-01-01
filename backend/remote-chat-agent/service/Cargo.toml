@@ -65,7 +65,8 @@ tower-http.workspace = true
 tower_governor.workspace = true
 tracing.workspace = true
 url.workspace = true
-rca-ladder = { version = "0.1", registry = "mla" }
+model-sources = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 remote-chat-agent-core = { path = "../core" }
 remote-chat-agent-render = { path = "../render" }
 remote-chat-agent-opencode = { path = "../opencode" }

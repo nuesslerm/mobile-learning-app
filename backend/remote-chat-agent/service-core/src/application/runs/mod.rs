@@ -6,6 +6,7 @@
 pub mod clear_cooldown;
 pub mod list_runs;
 pub mod purge_sessions;
+pub mod read_models;
 pub mod read_run;
 pub mod read_run_log;
 pub mod run_once;
@@ -18,6 +19,7 @@ use crate::domain::settings::Settings;
 use remote_chat_agent_core::application::ports::{Commands, IdSource, Ledgers, WorkspaceFiles};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use super::ports::models::ModelTables;
 use super::ports::opencode_client::Client;
 use super::ports::runs::RunHosts;
 use super::ports::Ports;
@@ -30,11 +32,13 @@ pub struct Runs {
     files: Arc<dyn WorkspaceFiles>,
     hosts: Arc<dyn RunHosts>,
     ids: Arc<dyn IdSource>,
+    models: Arc<dyn ModelTables>,
 }
 
 impl Runs {
-    pub fn new(client: Client, commands: Arc<dyn Commands>, ledgers: Arc<dyn Ledgers>, files: Arc<dyn WorkspaceFiles>, hosts: Arc<dyn RunHosts>, ids: Arc<dyn IdSource>) -> Self {
-        Self { client, commands, ledgers, files, hosts, ids }
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(client: Client, commands: Arc<dyn Commands>, ledgers: Arc<dyn Ledgers>, files: Arc<dyn WorkspaceFiles>, hosts: Arc<dyn RunHosts>, ids: Arc<dyn IdSource>, models: Arc<dyn ModelTables>) -> Self {
+        Self { client, commands, ledgers, files, hosts, ids, models }
     }
 
     fn settings(&self) -> Settings {
@@ -48,7 +52,7 @@ impl Runs {
 
 impl From<&Ports> for Runs {
     fn from(ports: &Ports) -> Self {
-        Self::new(ports.client.clone(), ports.ask_commands.clone(), ports.ledgers.clone(), ports.ask_files.clone(), ports.hosts.clone(), ports.orch.engine.ids())
+        Self::new(ports.client.clone(), ports.ask_commands.clone(), ports.ledgers.clone(), ports.ask_files.clone(), ports.hosts.clone(), ports.orch.engine.ids(), ports.models.clone())
     }
 }
 

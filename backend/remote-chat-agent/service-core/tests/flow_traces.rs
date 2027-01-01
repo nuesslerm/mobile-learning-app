@@ -4,8 +4,10 @@ use async_trait::async_trait;
 use rca_agent_core::{AgentApi, Build, Group};
 use rca_group_agent::testing::MemoryThreads;
 use rca_group_state::testing::MemoryStore;
+use rca_ladder::ladder::LadderFile;
 use rca_ladder::store::CooldownStore;
 use rca_service_core::application::ports::generation::{Generation, Task};
+use rca_service_core::application::ports::models::{Freshness, ModelTables, Models as LookedUp};
 use rca_service_core::application::ports::opencode_client::Client;
 use rca_service_core::application::ports::panes::{PaneRecord, PaneStore};
 use rca_service_core::application::ports::runs::{AttemptHost, HostSetup, RunHosts};
@@ -56,6 +58,14 @@ impl Ledgers for NoLedger {
     }
 }
 
+struct NoModels;
+
+impl ModelTables for NoModels {
+    fn models(&self, _: Freshness) -> Arc<LookedUp> {
+        Arc::new(LookedUp { asked_at: 0, rows: vec![], ladder_file: LadderFile { pools: Default::default(), models: Default::default(), ladders: Default::default() }, misses: vec![] })
+    }
+}
+
 struct NoHosts;
 
 impl RunHosts for NoHosts {
@@ -80,7 +90,7 @@ impl Generation for Tutor {
 fn runs() -> (OneShotRuns, Client) {
     let env = Arc::new(MapEnv::new("/home".into(), Some("/work".into()), "/tmp".into()));
     let client = Client::new(Arc::new(OpencodePort(FakeOpencode::new())), Arc::new(FixedClock(NOW)), env);
-    let runs = Runs::new(client.clone(), Arc::new(CommandsPort(FakeCommands::new())), Arc::new(NoLedger), Arc::new(MemoryFiles::new()), Arc::new(NoHosts), Arc::new(CountingIds::default()));
+    let runs = Runs::new(client.clone(), Arc::new(CommandsPort(FakeCommands::new())), Arc::new(NoLedger), Arc::new(MemoryFiles::new()), Arc::new(NoHosts), Arc::new(CountingIds::default()), Arc::new(NoModels));
     (OneShotRuns::new(runs), client)
 }
 
@@ -159,6 +169,7 @@ async fn given_a_traced_service_when_each_front_door_is_used_then_each_use_case_
 
     // And the runs are asked for, with a voice edit planned through them
     runs.sweep().await.unwrap();
+    runs.models(Freshness::Known).await.unwrap();
     runs.purge("test".into()).await.unwrap();
     runs.clear_cooldown("pool".into()).await.unwrap_err();
     runs.log(None);
@@ -211,6 +222,7 @@ async fn given_a_traced_service_when_each_front_door_is_used_then_each_use_case_
         ("ReadChat", "ok"),
         ("ReadDestination", "ok"),
         ("ReadLibrary", "ok"),
+        ("ReadModels", "ok"),
         ("ReadNotifications", "ok"),
         ("ReadRun", "ok"),
         ("ReadRunLog", "ok"),

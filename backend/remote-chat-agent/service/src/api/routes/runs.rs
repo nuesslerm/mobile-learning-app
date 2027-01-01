@@ -4,6 +4,7 @@
 use super::{respond, Call};
 use crate::api::auth::{authorised_strict, channel_authorised, unauthorized};
 use rca_service_core::domain::schema::{parse, Cli, NonEmpty};
+use rca_service_core::application::ports::models::Freshness;
 use rca_service_core::application::ports::runs::{self, RunsPort};
 use rca_service_log as log;
 use axum::response::Response;
@@ -126,6 +127,22 @@ pub async fn log(Call { app, req, .. }: Call) -> Response {
     }
     let limit = req.query_param("limit").and_then(|n| n.parse::<usize>().ok());
     respond(200, &json!({ "log": app.runs.log(limit) }))
+}
+
+/// `GET /runs/models[?refresh=1]`: the model table: every model of every subscription, the ladders built from them and the sources that did
+/// not answer. `refresh` asks the sources now; without it the answer is of today.
+pub async fn models(Call { app, req, .. }: Call) -> Response {
+    if !authorised_strict(&app, &req) {
+        return unauthorized();
+    }
+    let freshness = if req.query_param("refresh").is_some_and(|asked| asked == "1") { Freshness::Now } else { Freshness::Today };
+    match app.runs.models(freshness).await {
+        Ok(models) => respond(200, &json!(*models)),
+        Err(why) => {
+            log::error!("models.failed", why = why);
+            internal()
+        }
+    }
 }
 
 /// `GET /runs/list[?agent=a][&q=text]`: the newest one-shot runs for the app's runs list, newest first. The service secret as `X-Bot-Secret` or as `Authorization: Bearer`.

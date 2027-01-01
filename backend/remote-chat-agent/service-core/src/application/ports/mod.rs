@@ -4,6 +4,7 @@
 pub mod chats;
 pub mod environment;
 pub mod generation;
+pub mod models;
 pub mod opencode_client;
 pub mod panes;
 pub mod runs;
@@ -34,6 +35,8 @@ pub struct Ports {
     pub ask_commands: Arc<dyn Commands>,
     /// The host of a one-shot run's attempts.
     pub hosts: Arc<dyn runs::RunHosts>,
+    /// Which models a one-shot run is put to.
+    pub models: Arc<dyn models::ModelTables>,
     pub env: Arc<dyn Environment>,
     /// Text out of the PDFs, Word documents and pictures the routes and attachments read.
     pub documents: Arc<dyn remote_chat_agent_core::application::ports::DocumentText>,

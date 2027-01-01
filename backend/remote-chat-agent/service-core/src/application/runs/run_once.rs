@@ -1,9 +1,10 @@
+use crate::application::ports::models::Freshness;
 use crate::application::ports::runs::{HostSetup, Refused, Request};
 use crate::domain::run_rows::{Finished, Started};
 use crate::domain::settings::Settings;
 use rca_core::run_log::{parse_run_log, RunLogEntry};
 use rca_core::stats::shape_stats;
-use rca_ladder::ladder::{model_ladders, resolve_ladder, LadderFile};
+use rca_ladder::ladder::resolve_ladder;
 use rca_ladder::pool_ledger::cold_pools;
 use rca_ladder::run::{run_once, RunInput};
 use remote_chat_agent_core::application::ports::WorkspaceFiles;
@@ -69,11 +70,6 @@ fn run_log_in(fs: &dyn WorkspaceFiles, settings: &Settings, cwd: &str, default: 
     settings.dispatch_run_log.clone().unwrap_or_else(|| repo_root_from(fs, cwd).join(default))
 }
 
-fn ladders() -> &'static LadderFile {
-    static LADDERS: std::sync::OnceLock<LadderFile> = std::sync::OnceLock::new();
-    LADDERS.get_or_init(model_ladders)
-}
-
 fn run(runs: &Runs, runtime: &Handle, request: &Request) -> Result<Value, Refused> {
     let (fs, settings) = (&runs.files, runs.settings());
     sweep(fs.as_ref(), &settings);
@@ -89,7 +85,8 @@ fn run(runs: &Runs, runtime: &Handle, request: &Request) -> Result<Value, Refuse
             (staged.dir.to_string_lossy().into_owned(), Some(staged))
         }
     };
-    let ladders = ladders();
+    let models = runs.models.models(Freshness::Known);
+    let ladders = &models.ladder_file;
     let shape = request.shape.clone().unwrap_or_else(|| DEFAULT_SHAPE.to_string());
     let run_log_path = if request.cwd.is_some() { run_log_in(fs.as_ref(), &settings, &cwd, ".agents/tmp/opencode-dispatch-runs.jsonl") } else { default_run_log(&settings) };
     let ledger_store = runs.ledgers.open(runtime, &cwd).map_err(Refused::Ledger)?;

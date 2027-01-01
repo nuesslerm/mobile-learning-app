@@ -12,7 +12,10 @@ use reporting_core::domain::prune::StoragePolicy;
 use reporting_core::domain::sample::{Sample, SeriesPoint, SeriesQuery};
 use reporting_core::domain::window::granularity_for;
 use reporting_service::api::{App, Ports};
-use reporting_service::infrastructure::{DockerSocket, PlanFiles};
+use model_sources::Prices;
+use rca_ladder::subscription::Subscription;
+use rca_ladder::table::{Catalogue, Facts, Price};
+use reporting_service::infrastructure::{DockerSocket, ListPrices, PlanFiles};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
@@ -152,6 +155,22 @@ impl Clock for TestClock {
     }
 }
 
+/// The public price catalogue: two models at a price, or one that does not answer.
+pub enum PriceCatalogue {
+    TwoModels,
+    Down,
+}
+
+impl Prices for PriceCatalogue {
+    fn catalogue(&self, _held: &[Subscription]) -> Result<Catalogue, String> {
+        let priced = |model: &str, input, output, cache_read| (model.to_string(), Facts { price: Some(Price { input, output, cache_read }), ..Facts::default() });
+        match self {
+            Self::TwoModels => Ok(Catalogue::from([priced("p/model-a", 3.0, 15.0, Some(0.3)), priced("p/model-b", 1.0, 2.0, None)])),
+            Self::Down => Err("connection refused".into()),
+        }
+    }
+}
+
 pub struct Doubles {
     pub proc: Proc,
     pub clock: TestClock,
@@ -164,11 +183,12 @@ pub struct Doubles {
     pub runner: Option<Arc<dyn RunnerSource>>,
     /// What one stored sample weighs in `used_bytes`.
     pub bytes_per_row: u64,
+    pub prices: PriceCatalogue,
 }
 
 impl Default for Doubles {
     fn default() -> Self {
-        Self { proc: Proc::new(false, vec![], None), clock: TestClock::new(NOW, 0), commit: None, socket: None, policy: StoragePolicy::FREE_TIER, beats: Arc::new(Beats::default()), publisher: Arc::new(NoPublisher), runner: None, bytes_per_row: 100 }
+        Self { proc: Proc::new(false, vec![], None), clock: TestClock::new(NOW, 0), commit: None, socket: None, policy: StoragePolicy::FREE_TIER, beats: Arc::new(Beats::default()), publisher: Arc::new(NoPublisher), runner: None, bytes_per_row: 100, prices: PriceCatalogue::TwoModels }
     }
 }
 
@@ -305,7 +325,7 @@ impl World {
             store: self.store.clone(),
             docker: Arc::new(DockerSocket::new(&socket).unwrap()),
             host: Arc::new(doubles.proc),
-            plans: Arc::new(PlanFiles::new(self.repo())),
+            plans: Arc::new(PlanFiles::new(self.repo(), ListPrices::new(Box::new(doubles.prices)))),
             clock: Arc::new(doubles.clock),
             commit: doubles.commit.map(String::from),
             policy: doubles.policy,
@@ -326,10 +346,6 @@ impl World {
         let path = self.repo().join(relative);
         std::fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).unwrap();
         std::fs::write(path, contents).unwrap();
-    }
-
-    pub fn remove(&self, relative: &str) {
-        std::fs::remove_file(self.repo().join(relative)).unwrap();
     }
 }
 
