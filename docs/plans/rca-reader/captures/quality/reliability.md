@@ -158,3 +158,20 @@ Checking nested constructor arguments (callcheck) stopped the original construct
 [18 press records](backup-python.json) cover the algorithm controls. An unconditional fast alternate produced a wrong fare in Firefox. Its next press reused that same answer. With the fast variant limited to proposals, the same AX case passed all four checks and its repeated press retained the correct fare. This comparison alone cannot isolate the effect of randomness.
 
 In the last eight local controls, both Oranges browsers passed all five checks on each press. Flight timed out on both initial presses. Chrome already had runnable code that passed all four cases, but the explanation ended mid-sentence. Firefox had only a partial question. Both follow-ups passed all four cases. Keep both timeouts in the reliability count even though one program was correct. No manual retry was counted as a first-press success.
+
+## January 1 · What did the first screenshot actually establish?
+
+The first view of the Workers proposal shows an example requesting module loading. The second view supplies the declaration and defaults. A model can pass every revision check while turning the first example into a false rule. The [16 paired trials](defaults.json) keep both answer hashes, elapsed time from sender start to settlement, ordered source IDs, completion states, first Python field defaults and the isolated revision checks. Parse the submitted Python with the standard Python AST and record assignments on annotated class fields named type. Count even an explicitly labelled assumption. A fixed value in an example-specific model is a review flag, not proof of a false claim. A missing code block is not a pass.
+
+| Group | Code parsed on first press | First code sets a type default | Revisions passing all nine |
+| --- | ---: | ---: | ---: |
+| hydrationlive, hosted bff98d844 | 4/4 | 3/4 | 4/4 |
+| evidence and evidencecheck, local example wording | 4/4 | 0/4 | 2/4 |
+| typenames and typenamescheck, local union check and prompt trial | 4/4 | 2/4 | 3/4 |
+| stagedesign and stagedesigncheck, local candidate in this revision | 4/4 | 2/4 | 4/4 |
+
+The local trials repeat Chrome hybrid and Firefox screenshot inputs twice per group. These are small samples on one proposal. The first prompt trial produced an undeclared URL type and omitted defaults on a different revision. The second trial moved an alternative onto the script argument. The candidate checks unknown capitalized types in unions before accepting a fast model and during normal validation. It asks for an example walkthrough when the document gives no default and treats argument positions independently on revision. Both Chrome first answers still assigned a type value. One marked the classic choice as an assumption and the other modeled a fixed module configuration. Keep checking missing evidence independently of code execution.
+
+### Long history on the iPhone
+
+A [Reader change](https://github.com/nuesslerm/mobile-learning-app/commit/46893429f) reduced 225 screenshot requests on subscription to one in a 225-image regression test. The next selection fetched its own image. The hosted history had 652 records before the preceding deployment. A stale Metro bundle exceeded the 30-second display wait. A fresh server contained the change. The first and second receipt checks took 1.38 and 3.06 seconds on [Chrome](http://127.0.0.1:8894/rca.html#run-6691ab46ea005fa9), 1.76 and 8.83 seconds on [Firefox](http://127.0.0.1:8894/rca.html#run-307e64c633896722). These include device lookups after settlement. They cannot establish first paint. Both Simulator and [Chrome web](http://127.0.0.1:8894/rca.html#run-b5b644f2e831f747) and [Firefox web](http://127.0.0.1:8894/rca.html#run-d6a1edbff03bc100) reopened the exact final answer in chat. Separate Simulator metrics posts returned HTTP 400. Raw reports and local replays remain available.
