@@ -7058,3 +7058,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 
 - One simulated [admission run](../plans/rca-reader/experiments/C4.cast) took 1.28 s. Two simultaneous workers used one remaining slot. Restart retained the interrupted call.
 - One recorded [reuse run](../plans/rca-reader/experiments/C5.cast) took 2.16 s. It used five playback calls across the baseline, explanation edit and identical replay, saving four of nine. Zero provider calls. Keep per-stage reuse.
+
+### 2027-01-01 · Historical scorecards (#145 D1)
+
+- [Two local CLI reads](../plans/rca-reader/experiments/D1.cast) produced byte-identical results over 59 archived observations with zero new calls. Keep this cheap scoring check ahead of any new inference.

@@ -465,7 +465,14 @@ def reuse_check(capture: Path, answer: Path, private: Path) -> dict:
                 dict(contract="1.1.0", playback=digest(answer_text)),
             )
             admitted = db.admit(
-                "routine", key, current, 12, screen["reserve"], [], 0, dict(fixture=True)
+                "routine",
+                key,
+                current,
+                12,
+                screen["reserve"],
+                [],
+                0,
+                dict(fixture=True),
             )
             if admitted["status"] != "admitted":
                 return admitted
@@ -532,8 +539,26 @@ def reuse_check(capture: Path, answer: Path, private: Path) -> dict:
     )
 
 
+def historical_report() -> dict:
+    from libraries.evaluation.python.score import historical
+
+    captures = ROOT / "docs/plans/rca-reader/captures"
+    quality = captures / "quality"
+    observations = dict(
+        solo=load(quality / "single-solver.json"),
+        matrix=load(quality / "python.json"),
+        designs=load(quality / "attempts.json"),
+        routes={r["id"]: r["steps"] for r in load(captures / "expanded/cases.json")},
+        visual=load(REGISTRY / "vision-review.json"),
+        review=(captures / "journeys/review/README.md").read_text(),
+    )
+    return historical(observations)
+
+
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if args == ["history"]:
+        return historical_report()
     if len(args) == 2 and args[0] == "budget-check":
         return budget_check(Path(args[1]))
     if len(args) == 4 and args[0] == "reuse":

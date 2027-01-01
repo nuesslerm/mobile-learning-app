@@ -18,3 +18,8 @@ stall and cancellation. Both use recorded responses only.
 Test SQLite admission and restart with a simulated subscription. Reuse
 changes only the explanation guidance in a recorded three-stage trial.
 Each creates an isolated fixture directory. Neither starts a provider.
+
+  history
+
+Score archived Reader evidence. A null result is unmeasured. No model
+calls, untrusted code execution or access to private captures are needed.

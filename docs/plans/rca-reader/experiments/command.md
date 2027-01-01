@@ -31,3 +31,15 @@ These commands create disposable databases for offline acceptance tests only. Us
 Claude and Codex each have one in-flight slot. Sol and Astra share the latter. An applicable window below the reserve after projected use blocks admission. When projections are unavailable, preserve known limits, flag uncertainty, and enforce the explicit invocation cap. Token counts are diagnostic. The [budget check](C4.cast) uses synthetic usage figures.
 
 [Stage reuse](C5.cast) requires a matching effective stage, input history, repetition, runtime and upstream result identities. A change to explanation instructions invalidates the dependent check even if the replayed text is identical. A cache hit returns the original receipt without a new timing sample.
+
+## Score the historical controls
+
+`wf rca experiment history` reads the [isolated Python results](../captures/quality/single-solver.json), [Reader pair checks](../captures/quality/python.json), [Workers follow-ups](../captures/quality/attempts.json) and a [saved independent vision review](../captures/journeys/review/README.md). It re-scores their archived observations. The command does not execute historical model output. Each row has an ID and either an output hash or a review reference. A null field is unknown.
+
+- Rotting-mini-low passed five standalone vectors. All five required calls failed because the answer lacked the Solution class.
+- Flight-codex-low passed four checks in 31.36 seconds. It missed the 30-second target.
+- The Chrome Flight screenshot lacked five sections. The Coins follow-up changed the code despite a repeat reference and passing original solution.
+- The Chrome Workers callcheck revision omitted the string overload specified in the follow-up. Whether an unrelated prior requirement was preserved remains unknown.
+- The [independent Oranges review](../captures/journeys/review/README.md) found a one-minute label on a cell two steps away. Missing or self-only judgments never qualify an answer for promotion.
+
+[Deterministic readback](D1.cast) covers 55 historical solver rows and four additional controls. They have different evaluation tasks. Do not mix them into a single pass rate.
