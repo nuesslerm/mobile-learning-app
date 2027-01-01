@@ -20,7 +20,7 @@ pub struct Edit<'a> {
 }
 
 fn body<'a>(text: &'a str, section: &str) -> Option<&'a str> {
-    let (_, part) = text.split_once(&format!("## {section}\n"))?;
+    let part = super::after_heading(text, section)?;
     let value = part.split("\n## ").next()?;
     if let Some((before, last)) = value.rsplit_once('\n') {
         if last == "#" || last == "##" {
@@ -63,7 +63,7 @@ fn fence<'a>(text: &'a str, language: &str) -> Option<&'a str> {
 // Wait only for the language tag, so a missing Code heading can be inserted before
 // any of its fence reaches the append-only chat stream.
 pub fn code_heading(text: &str) -> std::borrow::Cow<'_, str> {
-    let Some((_, answer)) = text.split_once("## Answer\n") else {
+    let Some(answer) = super::after_heading(text, "Answer") else {
         return text.into();
     };
     let mut at = text.len() - answer.len();

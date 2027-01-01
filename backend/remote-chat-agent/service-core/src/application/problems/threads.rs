@@ -78,7 +78,7 @@ impl Problems {
     ) -> Option<(String, String)> {
         if missing.contains(&"Example") && !parts::design(published) {
             if let Some(patch) = examples::corrected_example(published) {
-                let updated = parts::replace(published, &patch, &["Example"]);
+                let updated = parts::replace(published, &patch, &["Example", "Sources"]);
                 let remaining = parts::problems(&updated, requires_code);
                 if examples::check(&updated) == examples::Check::Matched
                     && remaining.iter().all(|name| missing.contains(name) && *name != "Example")

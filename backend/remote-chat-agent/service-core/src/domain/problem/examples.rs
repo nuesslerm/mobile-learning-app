@@ -127,6 +127,37 @@ fn fares(route: &str) -> Option<Fares> {
     })
 }
 
+fn labelled_route(example: &str) -> Option<String> {
+    let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty());
+    let original = fares(lines.next()?.strip_prefix("Original route: ")?)?;
+    let discount = math_body(lines.next()?.strip_prefix("Discounted flight price: ")?)?;
+    let paid = math_body(lines.next()?.strip_prefix("Paid route: ")?)?;
+    let (path, total) = paid.split_once('=')?;
+    let [start, via, end] = original.cities;
+    let [a, b] = original.prices;
+    if original.paid != [None; 2] || lines.next().is_some() {
+        return None;
+    }
+    let compact = |text: &str| text.split_whitespace().collect::<String>();
+    for (price, left, right) in [(a, a / 2, b), (b, a, b / 2)] {
+        let saving = price - price / 2;
+        if compact(discount) != format!(r"{price}\xrightarrow{{{saving}}}{}", price / 2)
+            || compact(path) != format!(r"{start}\xrightarrow{{{left}}}{via}\xrightarrow{{{right}}}{end}")
+            || total.trim().parse::<u32>().ok()? != left.checked_add(right)?
+        {
+            continue;
+        }
+        let arrow = |full, cost| {
+            if full == cost { format!("{full}") } else { format!(r"{full}\to{cost}") }
+        };
+        return Some(format!(
+            "Illustration: \\({start} \\xrightarrow{{{}}} {via} \\xrightarrow{{{}}} {end}\\)\n\\({left} + {right} = {total}\\)",
+            arrow(a, left), arrow(b, right)
+        ));
+    }
+    None
+}
+
 fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     if !question.contains("coupon")
         || !question.contains("halve")
@@ -136,6 +167,8 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     {
         return None;
     }
+    let normalized = labelled_route(example);
+    let example = normalized.as_deref().unwrap_or(example);
     let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty()).peekable();
     let label = lines.next()?;
     let route = if matches!(label, "### Illustration" | "**Illustration**" | "Illustration:") {
@@ -208,12 +241,46 @@ fn math_body(text: &str) -> Option<&str> {
         .find_map(|(open, close)| text.strip_prefix(open)?.strip_suffix(close))
 }
 
+// Drop a generated objection only when the sample itself contains a route at the stated price.
+fn verified_sample<'a>(sources: &'a str, trace: &str) -> Option<&'a str> {
+    let (facts, claim) = sources.rsplit_once("\n**Assumption:**")?;
+    if claim.contains('\n') || !claim.contains("example") || !claim.ends_with("inconsistent.") {
+        return None;
+    }
+    let route = fares(trace.lines().next()?.strip_prefix("Original route: ")?)?;
+    let [start, via, end] = route.cities;
+    let [a, b] = route.prices;
+    let amount = (a / 2).checked_add(b)?.min(a.checked_add(b / 2)?);
+    let claimed = claim.split_once(r"minimum is \(")?.1.split_once(r"\)")?.0;
+    if claimed.parse::<u32>().ok()? <= amount || !claim.contains(&format!(r"output \({amount}\)")) {
+        return None;
+    }
+    let (input, output) = facts.rsplit_once("Input:\n")?.1.split_once("\nOutput:\n")?;
+    let mut rows = input.lines().skip(1);
+    let (cities, _) = rows.next()?.split_once(' ')?;
+    let first = format!("{start} {via} {a}");
+    let last = format!("{via} {end} {b}");
+    if start != 1 || cities.parse::<u32>().ok()? != end
+        || !rows.clone().any(|line| line == first) || !rows.any(|line| line == last)
+        || output.lines().nth(1)?.trim().parse::<u32>().ok()? != amount
+    {
+        return None;
+    }
+    Some(facts.trim_end())
+}
+
 pub fn corrected_example(text: &str) -> Option<String> {
     let question = heading(text, "Question")?.to_lowercase().replace('`', "");
     if question.contains("correction") || check(text) != Check::Contradicted {
         return None;
     }
-    if let Some((Check::Contradicted, patch)) = half_price(&question, &heading(text, "Example")?) {
+    let trace = heading(text, "Example")?;
+    if let Some((Check::Contradicted, mut patch)) = half_price(&question, &trace) {
+        if let Some(sources) = heading(text, "Sources") {
+            if let Some(facts) = verified_sample(&sources, &trace) {
+                patch.push_str(&format!("\n\n## Sources\n{facts}"));
+            }
+        }
         return Some(patch);
     }
     let (input, start, end) = endpoints(&question)?;
@@ -431,6 +498,59 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_nested_example_when_comparing_paid_fares_then_only_repair_the_worked_route() {
+        let task = r"## Question
+Find the cheapest route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+### Example
+Input:
+~~~text
+3 3
+1 2 3
+2 3 1
+1 3 7
+~~~
+Output:
+~~~text
+2
+~~~
+
+**Assumption:** The example's minimum is \(3\), so its displayed output \(2\) is inconsistent.
+## Example
+Original route: \(1 \xrightarrow{3} 2 \xrightarrow{1} 3\)
+
+Discounted flight price: \(1 \xrightarrow{1} 0\)
+
+Paid route: \(1 \xrightarrow{3} 2 \xrightarrow{0} 3=3\)";
+        assert!(heading(task, "Example").unwrap().starts_with("Original route:"));
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        let fixed = super::super::parts::replace(task, &patch, &["Example", "Sources"]);
+        assert!(fixed.contains("### Example\nInput:"));
+        assert!(fixed.contains(r"\xrightarrow{3\to1}"));
+        assert!(fixed.contains("1 + 1 = 2"));
+        assert!(!fixed.contains("inconsistent"));
+        assert_eq!(check(&fixed), Check::Matched);
+        for unproved in [
+            task.replace("2 3 1", "3 2 1"),
+            task.replace(r"minimum is \(3\)", r"minimum is \(1\)"),
+            task.replace("inconsistent.", "inconsistent. Assume no cycles."),
+        ] {
+            let patch = corrected_example(&unproved).unwrap();
+            assert!(!patch.contains("## Sources"));
+        }
+        for unknown in [
+            task.replace("any single", "the last"),
+            task.replace("{0} 3=3", "{0} 4=3"),
+            task.replace("{0} 3=3", "{0} 3=4"),
+            task.replace("{1} 0", "{1} 1"),
+        ] {
+            assert!(corrected_example(&unknown).is_none());
+        }
+    }
+
     #[test]
     fn given_a_typeset_fraction_when_comparing_routes_then_verify_the_original_price_and_divisor() {
         let task = r"## Question

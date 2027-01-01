@@ -149,8 +149,14 @@ impl Capture {
     }
 }
 
+fn after_heading<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let title = format!("## {name}\n");
+    text.strip_prefix(&title)
+        .or_else(|| text.split_once(&format!("\n{title}")).map(|(_, rest)| rest))
+}
+
 pub fn heading(text: &str, name: &str) -> Option<String> {
-    let (_, part) = text.split_once(&format!("## {name}\n"))?;
+    let part = after_heading(text, name)?;
     let mut value = part.split("\n## ").next()?.trim().to_owned();
     if name == "Question" && !value.is_empty() {
         if let Some(facts) = heading(text, "Sources").filter(|s| !s.is_empty()) {
