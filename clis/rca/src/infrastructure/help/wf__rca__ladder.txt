@@ -7,5 +7,4 @@ Options:
 
 Commands:
   clear-cooldown <pool>  Drop a pool from the cooldown list
-  sync-pricing           Refresh the pricing table from the OpenRouter model list
   help [command]         display help for command

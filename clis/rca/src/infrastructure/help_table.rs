@@ -31,5 +31,4 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("rca models", true, include_str!("help/wf__rca__models.txt")),
     ("rca ladder", true, include_str!("help/wf__rca__ladder.txt")),
     ("rca ladder clear-cooldown", false, include_str!("help/wf__rca__ladder__clear-cooldown.txt")),
-    ("rca ladder sync-pricing", false, include_str!("help/wf__rca__ladder__sync-pricing.txt")),
 ];

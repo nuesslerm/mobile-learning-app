@@ -77,7 +77,6 @@ rca                          Work on the cheap-model ladder: ask, stats, plan, w
   stats                      The run-log summary of the cheap-model ladder
   ladder                     The cheap-model ladder's administration
     clear-cooldown           Drop a pool from the cooldown list so the ladder tries it again
-    sync-pricing             Refresh model-pricing.json from the OpenRouter model list
   api                        A script is plain Lua 5.4 with these globals
 secret                       Manage secrets (macOS Keychain locally; Bitwarden in production — pick with --ba
   cache                      Remove the local copy of the vault
@@ -5065,15 +5064,16 @@ Options:
   -h, --help       display help for command
 
 Commands:
+  capture [options] [file] Queue a screenshot for the landscape reader
   ask [options] [prompt]   Run one prompt on the cheap-model ladder; --batch,
                            --runbook, --stats, --savings
   stats [options]          The run-log summary of the ladder (ask --stats)
   plan [options] <slug>    Run docs/plans/<slug>/units.jsonl on git-leased
                            worktrees; --check, --status
   worker                   The git-state worker: check, status
-  models [options]         Test which job types a model may work on
-  ladder                   The ladder's administration: clear-cooldown,
-                           sync-pricing
+  models [options]         The model table: what each subscription offers, its
+                           price and job types; --test, --refresh
+  ladder                   The ladder's administration: clear-cooldown
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
   status                   Inspect the local service, executor, and mappers
@@ -5352,44 +5352,63 @@ Options:
 
 ### `wf rca models`
 
-Test which job types a model may work on
+The model table: every model of every subscription with its price and the job types it may work on
 
-Usage: `wf rca models --test <model> [options]`
+Usage: `wf rca models [options]`
 
 Examples:
 
 ```sh
-wf rca models --test minimax/MiniMax-M3
-wf rca models --test minimax/MiniMax-M3 --job judge:vision
+wf rca models
+wf rca models --job judge:vision
+wf rca models --test minimax/MiniMax-M3 --missing
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf rca models --test <model> [options]
+Usage: wf rca models [--job <type>] [--refresh]
+       wf rca models --test <model> [--job <type>] [--missing] [--jobs <n>]
 
-Runs the entry tests on a model and records which job types it may work on. A
-model is put into the ladder of a job type once it has passed each case of it
-(libraries/rca-core/plugins/ladder/data/entry-tests/<job type>/<case>/). A case
-is one run on the rca service, pinned to the model, with files it is sent and a
-check it is not sent; the check runs here with node on what came back.
+Prints the model table of the rca service: every model of every subscription,
+in the order a ladder tries them (flat rate first, then the cheaper one), with
+what it can take in, its list price in dollars per million tokens and the job
+types it is qualified for. Nothing in it is written by hand but the list of
+subscriptions: each says itself which models it offers, and models.dev has the
+facts. The answer is kept for a day.
+
+With --test, runs the entry tests on a model and records which job types it may
+work on. A model is put into the ladder of a job type once it has passed each
+case of it (libraries/rca-core/plugins/ladder/data/entry-tests/<job type>/
+<case>/). A case is one run on the rca service, pinned to the model, with files
+it is sent and a check it is not sent; the check runs here with node on what
+came back.
 
 Options:
-  --test <model>   the model, as <provider>/<model> (repeatable)
-  --job <type>     only the cases of this job type (repeatable), one of
+  --job <type>     only the models that may work on this job type, or with
+                   --test only its cases (repeatable), one of
                    implementer:unit, implementer:contract, implementer:flow,
                    implementer:integration, implementer:e2e, implementer:visual,
                    judge:text, judge:vision, document, runbook
-  --jobs <n>       how many cases run at once (default 6)
+  --refresh        ask the subscriptions and the catalogue now
+  --test <model>   the model, as <provider>/<model> (repeatable)
+  --missing        leave out the job types the record has a result for
+  --jobs <n>       how many cases run at once (default 6; the service's one
+                   opencode server stops answering at about ten)
   -h, --help       display help for command
 
-Each finished case is a line on stderr; a failed one names the folder its check
-ran in, which is kept. Output: one JSON object {ok, record,
-results, unanswered}; results are written to the record
-(libraries/rca-core/plugins/ladder/data/entry-results.json), which is committed.
-A job type with a case that got no answer (a capped subscription, a login that
-ended) keeps what was recorded before; ok is then false and unanswered says why.
-The runs are in `wf rca stats` under the shape entry:<job type>.
+Output: one JSON object {ok, askedAt, models, misses}; a source in misses did
+not answer, and what it said last stands in for it. A model that is not
+automatic runs only when a caller names it.
+
+With --test: {ok, record, results, unanswered}. As each job type ends, its
+result is written to the record (libraries/rca-core/plugins/ladder/data/
+entry-results.json), which is committed and released with the ladder. Each
+finished case is a line on stderr; a failed one names the folder its check ran
+in, which is kept. A job type with a case that got no answer (a capped
+subscription, a login that ended) keeps what was recorded before; ok is then
+false and unanswered says why. The runs are in `wf rca stats` under the shape
+entry:<job type>.
 ```
 
 </details>
@@ -5818,7 +5837,6 @@ Usage: `wf rca ladder [options] [command]`
 Examples:
 
 ```sh
-wf rca ladder sync-pricing
 wf rca ladder clear-cooldown minimax
 ```
 
@@ -5834,7 +5852,6 @@ Options:
 
 Commands:
   clear-cooldown <pool>  Drop a pool from the cooldown list
-  sync-pricing           Refresh the pricing table from the OpenRouter model list
   help [command]         display help for command
 ```
 
@@ -5858,31 +5875,6 @@ wf rca ladder clear-cooldown
 Usage: wf rca ladder clear-cooldown [options] <pool>
 
 Drop a pool from the cooldown list so the ladder tries it again
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf rca ladder sync-pricing`
-
-Refresh model-pricing.json from the OpenRouter model list
-
-Usage: `wf rca ladder sync-pricing [options]`
-
-Examples:
-
-```sh
-wf rca ladder sync-pricing
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf rca ladder sync-pricing [options]
-
-Refresh model-pricing.json from the OpenRouter model list
 
 Options:
   -h, --help  display help for command

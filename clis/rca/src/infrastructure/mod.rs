@@ -9,7 +9,6 @@ pub mod login;
 pub mod local_services;
 pub mod mcp;
 pub mod models;
-pub mod pricing_sync;
 pub mod rca_client;
 pub mod runbook;
 pub mod worker_plan;

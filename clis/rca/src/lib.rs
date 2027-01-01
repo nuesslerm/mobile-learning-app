@@ -61,12 +61,11 @@ pub fn rca(rest: &[String]) -> Option<i32> {
     }
 }
 
-/// `wf rca ladder clear-cooldown|sync-pricing`: the words after `ladder`.
+/// `wf rca ladder clear-cooldown`: the words after `ladder`.
 pub fn ladder(rest: &[String]) -> Option<i32> {
     let (verb, more) = rest.split_first()?;
     let flag = match verb.as_str() {
         "clear-cooldown" => "--clear-cooldown",
-        "sync-pricing" => "--pricing-sync",
         _ => return None,
     };
     dispatch::run(&std::iter::once(flag.to_string()).chain(more.iter().cloned()).collect::<Vec<_>>())

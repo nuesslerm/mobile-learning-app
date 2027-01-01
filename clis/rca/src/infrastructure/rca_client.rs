@@ -20,7 +20,7 @@ pub struct Answered {
 /// One request to the service; a refusal is an `Answered` with its status, an unreachable service an `Err` with the next step.
 pub fn send(method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Answered, String> {
     let route = match path.split('?').next().unwrap_or("") {
-        p @ ("/runs" | "/runs/log" | "/runs/cooldowns/clear" | "/runs/sessions" | "/agent/v1/bearers") => p,
+        p @ ("/runs" | "/runs/log" | "/runs/models" | "/runs/cooldowns/clear" | "/runs/sessions" | "/agent/v1/bearers") => p,
         p if p.starts_with("/agent/v1/bearers/") => "/agent/v1/bearers/:id",
         _ => "other",
     };
@@ -53,6 +53,15 @@ pub fn run_log() -> Result<String, String> {
         return Err(refused(&answered));
     }
     Ok(answered.body["log"].as_str().unwrap_or_default().to_string())
+}
+
+/// The service's model table as it answers it; with `refresh` its sources are asked now.
+pub fn models(refresh: bool) -> Result<Value, String> {
+    let answered = send("GET", if refresh { "/runs/models?refresh=1" } else { "/runs/models" }, None, Duration::from_secs(150))?;
+    if answered.status != 200 {
+        return Err(refused(&answered));
+    }
+    Ok(answered.body)
 }
 
 /// Warms `pool` again in the shared ledger; whether it was cold.

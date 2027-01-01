@@ -80,6 +80,11 @@ fn given_a_model_when_it_passes_every_case_of_a_job_type_then_the_record_says_so
     let sent = |prompt: &str, auto: bool| json!({ "prompt": prompt, "shape": "entry:document", "files": [{ "path": "note.md", "content": "old" }], "caller": "entry-test", "models": [MODEL], "auto": auto });
     assert_eq!(bodies, [sent("do says-yes", false), sent("do writes-it", true)]);
 
+    // And a test of what is missing has nothing left to run
+    w.service.clear();
+    let again = w.models(&["--test", MODEL, "--job", "document", "--missing"]);
+    assert_eq!((again.exit_code, w.service.requests().len(), printed(&again)["results"][MODEL]["passed"].clone()), (0, 0, json!(["document"])), "{}", again.stderr);
+
     // When it later answers one case wrong
     w.answers(200, served("no", "new"));
     let r = w.models(&["--test", MODEL, "--job", "document"]);
@@ -117,4 +122,31 @@ fn given_a_name_no_ladder_could_use_when_it_is_tested_then_it_is_refused_before_
         assert!(r.exit_code == 1 && printed(&r)["ok"] == json!(false), "{args:?}: {} {}", r.stdout, r.stderr);
     }
     assert!(w.service.requests().is_empty());
+}
+
+#[test]
+fn given_the_services_table_when_it_is_printed_then_each_model_has_its_subscription_price_and_job_types_and_a_job_type_keeps_only_its_ladder() {
+    // Given a service that looked up two models, one of them for callers that name it, and one source that did not answer
+    let w = World::new();
+    let row = |model: &str, subscription: &str, automatic: bool| {
+        let facts = json!({ "image": true, "tools": true, "context": 200_000, "price": { "input": 0.1, "output": 0.5 } });
+        json!({ "subscription": subscription, "model": model, "billing": "flat-rate", "facts": facts, "automatic": automatic, "passed": ["document"] })
+    };
+    let rows = [row(MODEL, "minimax", true), row("anthropic/claude-opus-5-6", "claude-max", false)];
+    let table = json!({ "askedAt": 1_798_761_600_000_i64, "rows": rows, "ladderFile": { "pools": {}, "models": {}, "ladders": { "document": [MODEL] } }, "misses": [{ "source": "codex", "why": "not logged in" }] });
+    w.service.routes(&[("GET /runs/models?refresh=1", MockReply::json(200, table.clone())), ("GET /runs/models", MockReply::json(200, table))]);
+
+    // When the table is printed
+    let r = w.models(&["--refresh"]);
+
+    // Then the service was told to ask its sources, and each model says what it is good for
+    assert_eq!(r.exit_code, 0, "{} {}", r.stdout, r.stderr);
+    assert_eq!(w.service.requests()[0].url, "/runs/models?refresh=1");
+    let all = printed(&r);
+    assert_eq!(all["models"][0], json!({ "subscription": "minimax", "model": MODEL, "billing": "flat-rate", "automatic": true, "image": true, "tools": true, "context": 200_000, "price": { "input": 0.1, "output": 0.5 }, "qualifiedFor": ["document"] }));
+    assert_eq!((all["askedAt"].clone(), all["models"].as_array().unwrap().len(), all["misses"][0]["source"].clone()), (json!("2027-01-01T00:00:00.000Z"), 2, json!("codex")));
+
+    // And a job type shows its ladder, without the model nobody may pick
+    let of_job = printed(&w.models(&["--job", "document"]))["models"].clone();
+    assert_eq!((of_job.as_array().unwrap().len(), of_job[0]["model"].clone()), (1, json!(MODEL)));
 }

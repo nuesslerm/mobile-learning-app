@@ -143,21 +143,16 @@ const STATS: Spec = Spec {
     positional: Positional::Any,
     ..Spec::NONE
 };
-const PRICING_SYNC: Spec = Spec { flags: &["pricing-sync"], positional: Positional::None, ..Spec::NONE };
 
 pub fn run(args: &[String]) -> Option<i32> {
     // The mode is the one whose option is on the line, wherever it stands; anything that is not a mode is a prompt run.
-    let modes = wf_kit::args::probe(args, &[&crate::infrastructure::dispatch_batch::SPEC, &crate::infrastructure::runbook::SPEC, &PRICING_SYNC, &STATS, &crate::infrastructure::dispatch_run::SPEC])?;
+    let modes = wf_kit::args::probe(args, &[&crate::infrastructure::dispatch_batch::SPEC, &crate::infrastructure::runbook::SPEC, &STATS, &crate::infrastructure::dispatch_run::SPEC])?;
     let asked = |mode: &str| modes.flag(mode);
     if asked("batch") {
         return crate::infrastructure::dispatch_batch::run(args);
     }
     if asked("runbook") {
         return crate::infrastructure::runbook::run(args);
-    }
-    if asked("pricing-sync") {
-        parse_spec(args, &PRICING_SYNC)?;
-        return crate::infrastructure::pricing_sync::run();
     }
     if !["stats", "savings", "clear-cooldown"].iter().any(|m| asked(m)) {
         return crate::infrastructure::dispatch_run::run(args);

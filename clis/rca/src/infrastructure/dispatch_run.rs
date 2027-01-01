@@ -1,6 +1,7 @@
 //! `wf rca ask <prompt>`: one prompt on the cheap-model rotation through `opencode run`, the delegation path.
 //! The ladder, plugin chain and run-log row come from `rca_ladder::run`; this file is the process, the stores and the
 //! printing around them.
+use crate::infrastructure::rca_client;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use wf_kit::js::js_num;
 use wf_kit::logfmt::mcp;
@@ -8,7 +9,7 @@ use secrets::load_all_into_process_env;
 use wf_kit::time::now_ms;
 use rca_core::file_store::FileRunLog;
 use rca_ladder::file_store::FileLedgerStore;
-use rca_ladder::ladder::{classify_failure, model_ladders, Verdict};
+use rca_ladder::ladder::{classify_failure, LadderFile, Verdict};
 use rca_core::opencode::{
     build_opencode_args, format_dispatch_summary, has_completed_write, last_text_part, looks_like_cap_error, looks_like_transient_crash,
     opencode_env_overrides, parse_opencode_json_stream, tool_lines_from_events, OpencodeTokens, SummaryInput, ToolEvent,
@@ -16,6 +17,7 @@ use rca_core::opencode::{
 use rca_ladder::pool_ledger::{cold_pools, Entry, Ledger};
 use rca_ladder::run::{run_once, AttemptMetrics, AttemptOutput, RunHost, RunInput, RunOutcome};
 use rca_core::time::iso;
+use rca_ladder::subscription::{subscriptions, Route};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
@@ -24,25 +26,11 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const MODEL_ROTATION: [&str; 4] = [
-    "minimax/MiniMax-M3",
-    "opencode-go/deepseek-v4.1-flash",
-    "kimi-code-plan-global/kimi-for-coding",
-    "kimi-code-plan-global/k3",
-];
 const PREFLIGHT_POOL: &str = "opencode-go";
 pub(crate) const DEFAULT_IDLE_TIMEOUT_MS: u64 = 120_000;
 const DEFAULT_PREFLIGHT_URL: &str = "https://opencode.ai/zen/go/v1";
 const DEFAULT_CAP_RESET_MS: i64 = 5 * 60 * 60 * 1000;
 const SOURCE: &str = "opencode.dispatch";
-
-fn rotation_starting_from(model: Option<&str>) -> Vec<String> {
-    let all: Vec<String> = MODEL_ROTATION.iter().map(|m| m.to_string()).collect();
-    match model.and_then(|m| MODEL_ROTATION.iter().position(|x| *x == m)) {
-        Some(i) => all[i..].iter().chain(all[..i].iter()).cloned().collect(),
-        None => all,
-    }
-}
 
 struct Options {
     prompt: Option<String>,
@@ -486,7 +474,7 @@ impl RunHost for Host {
                 &[
                     ("model", model.to_string()),
                     ("runId", self.run_id.clone()),
-                    ("fix", "rename it in libraries/rca-core/plugins/ladder/data/model-ladders.json to the id `opencode models` lists".into()),
+                    ("fix", "`wf rca models --refresh` asks the subscriptions again".into()),
                 ],
             );
             return failed("model-missing", String::new());
@@ -687,12 +675,12 @@ fn dispatch_remote(o: &Options, prompt: &str, root: &Path, caller: &str, run_id:
     }
     // As with `opencode run`, relative files, and the run's own directory, are the working directory's (`--dir`).
     let base = Path::new(cwd);
-    let extras = crate::infrastructure::rca_client::Extras { session: session.as_deref(), agent: o.agent.as_deref(), variant: o.variant.as_deref(), title: o.title.as_deref(), auto: o.auto, attach: &o.attach, command: o.command.as_deref() };
-    let request = match crate::infrastructure::rca_client::request(prompt, &shape, &models, &files, caller, &extras, base) {
+    let extras = rca_client::Extras { session: session.as_deref(), agent: o.agent.as_deref(), variant: o.variant.as_deref(), title: o.title.as_deref(), auto: o.auto, attach: &o.attach, command: o.command.as_deref() };
+    let request = match rca_client::request(prompt, &shape, &models, &files, caller, &extras, base) {
         Ok(r) => r,
         Err(e) => return failed(e),
     };
-    let answered = match crate::infrastructure::rca_client::call(&request, crate::infrastructure::rca_client::timeout_of(o.timeout_ms)) {
+    let answered = match rca_client::call(&request, rca_client::timeout_of(o.timeout_ms)) {
         Ok(a) => a,
         Err(e) => return failed(e),
     };
@@ -743,7 +731,7 @@ fn dispatch_remote(o: &Options, prompt: &str, root: &Path, caller: &str, run_id:
         rca_core::opencode::OpencodeTokens { total: n("input") + n("output") + n("reasoning"), input: n("input"), output: n("output"), reasoning: n("reasoning"), cache_read: n("cacheRead"), cache_write: n("cacheWrite") }
     });
     let changes: Vec<Value> = body["changes"].as_array().cloned().unwrap_or_default();
-    let tool_lines = match crate::infrastructure::rca_client::apply_changes(base, &changes) {
+    let tool_lines = match rca_client::apply_changes(base, &changes) {
         Ok(lines) => lines,
         Err(e) => return failed(e),
     };
@@ -774,10 +762,9 @@ fn dispatch_remote(o: &Options, prompt: &str, root: &Path, caller: &str, run_id:
     Dispatched { ok: true, model, output: text, attempts, summary, events }
 }
 
-/// One prompt through the rotation on a local opencode. Only a runbook still takes this path: its agent drives a browser and a
-/// device from a real checkout, which the rca service does not have. `None` when a rung runs on the Claude pool, which this binary
-/// does not drive.
-fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
+/// One prompt down the pinned rungs on a local opencode. Only a runbook still takes this path: its agent drives a browser and a
+/// device from a real checkout, which the rca service does not have.
+fn dispatch_local(o: &Options, prompt: String, ladders: &LadderFile) -> Dispatched {
     let started_at = now_ms();
     let run_id = uuid_v4();
     let cwd = o.cwd.clone().unwrap_or_else(|| std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_else(|_| ".".into()));
@@ -790,8 +777,6 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
     let caller = o.caller.clone().unwrap_or_else(|| "dispatch".into());
     let session = std::env::var("CLAUDE_CODE_SESSION_ID").ok().filter(|s| !s.is_empty()).or_else(|| std::env::var("CLAUDE_SESSION_ID").ok().filter(|s| !s.is_empty()));
     let under_test = std::env::var("WF_UNDER_TEST").as_deref() == Ok("true");
-    let ladders = model_ladders();
-
     let overrides = opencode_env_overrides(&|k| std::env::var(k).ok());
     let env_of = |k: &str| overrides.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).or_else(|| std::env::var(k).ok());
 
@@ -801,7 +786,7 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
     let local = FileLedgerStore::new(&local_path);
     let store = local.read();
 
-    let ladder = o.pins.clone().unwrap_or_else(|| rotation_starting_from(o.start_model.as_deref()));
+    let ladder = o.pins.clone().unwrap_or_default();
     let heartbeat_ms = std::env::var("WF_HEARTBEAT_MS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(60_000);
     let mut host = Host {
         run_id: run_id.clone(),
@@ -825,7 +810,7 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
     };
 
     let cold = cold_pools(&host.store, now_ms());
-    let pool_of = |m: &str| rca_ladder::ladder::pool_of(&ladders, m).to_string();
+    let pool_of = |m: &str| rca_ladder::ladder::pool_of(ladders, m).to_string();
     let mut skipped: HashSet<String> = HashSet::new();
     if !under_test && ladder.iter().any(|m| pool_of(m) == PREFLIGHT_POOL) && !cold.contains(PREFLIGHT_POOL) {
         if let Preflight::Cap(retry) = preflight(env_of("OPENCODE_API_KEY").as_deref()) {
@@ -836,10 +821,6 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
         }
     }
     let runnable: Vec<String> = ladder.iter().filter(|m| !skipped.contains(&pool_of(m))).cloned().collect();
-    // A rung on the Claude pool runs through the Agent SDK, which only the TypeScript can do; the rotation never has one.
-    if runnable.iter().any(|m| pool_of(m) == "claude-max") {
-        return None;
-    }
 
     let input = RunInput {
         run_id: run_id.clone(),
@@ -854,7 +835,7 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
         claude_session_id: session.clone(),
         run_started_at: started_at,
     };
-    let outcome = run_once(&mut host, &input, &ladders);
+    let outcome = run_once(&mut host, &input, ladders);
     let duration = (now_ms() - started_at).max(0) as u64;
     let result = build_result(&outcome, &host, o, Finish { ladder_len: ladder.len(), output_file: output_file.as_deref(), caller: &caller, session: session.as_deref(), duration_ms: duration });
     if result.ok {
@@ -865,7 +846,7 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
         }
         mcp("info", SOURCE, "served", &fields);
     }
-    Some((result, run_id))
+    result
 }
 
 pub(crate) fn run(args: &[String]) -> Option<i32> {
@@ -932,11 +913,22 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
     Some(if result.ok { 0 } else { 1 })
 }
 
+/// The `runbook` ladder the rca service built from its model table, and its rungs whose models run on `route`.
+pub(crate) fn runbook_rungs(route: Route) -> Result<(LadderFile, Vec<String>), String> {
+    let ladders: LadderFile = serde_json::from_value(rca_client::models(false)?["ladderFile"].take()).map_err(|e| format!("the rca service answered no ladders: {e}"))?;
+    let pools: HashSet<String> = subscriptions().subscriptions.into_iter().filter(|s| s.route == route).map(|s| s.name).collect();
+    let rungs: Vec<String> = ladders.ladders.get("runbook").into_iter().flatten().filter(|m| pools.contains(rca_ladder::ladder::pool_of(&ladders, m))).cloned().collect();
+    if rungs.is_empty() {
+        return Err(format!("no model that may run a runbook is on the {route:?} command line (`wf rca models --job runbook`)"));
+    }
+    Ok((ladders, rungs))
+}
+
 /// The runbook driver on the opencode rungs of the `runbook` ladder: Ok is the agent's final text, Err names the rungs that
-/// failed. `None` for a shape it does not serve.
-pub(crate) fn dispatch_runbook(prompt: String) -> Option<Result<String, String>> {
-    let ladders = model_ladders();
-    let rungs: Vec<String> = ladders.ladders.get("runbook")?.iter().filter(|m| rca_ladder::ladder::pool_of(&ladders, m) != "claude-max").cloned().collect();
+/// failed.
+pub(crate) fn dispatch_runbook(prompt: String) -> Result<String, String> {
+    load_all_into_process_env();
+    let (ladders, rungs) = runbook_rungs(Route::Opencode)?;
     let o = Options {
         prompt: None,
         prompt_file: None,
@@ -964,15 +956,14 @@ pub(crate) fn dispatch_runbook(prompt: String) -> Option<Result<String, String>>
         variant: None,
         title: None,
     };
-    load_all_into_process_env();
-    let (d, _) = dispatch_local(&o, prompt)?;
-    Some(if d.ok {
+    let d = dispatch_local(&o, prompt, &ladders);
+    if d.ok {
         Ok(d.output)
     } else {
         let trail: Vec<String> = d.attempts.iter().map(|(m, _, reason)| format!("{m} ({reason})")).collect();
         let tail: String = d.output.chars().rev().take(500).collect::<Vec<_>>().into_iter().rev().collect();
         Err(format!("opencode dispatch failed after {}: {tail}", trail.join(", ")))
-    })
+    }
 }
 
 /// What a read-only caller needs of one dispatch.

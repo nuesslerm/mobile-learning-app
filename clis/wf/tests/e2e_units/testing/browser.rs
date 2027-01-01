@@ -94,8 +94,8 @@ fn the_visual_tier_screenshots_changed_routes_and_judges_them_against_baselines(
     assert!(store.exit_code == 2 && store.stderr.contains("--baseline-store must be fs or oci"), "{}", store.stderr);
 
     // Given a ladder of three vision judges across two pools, an acceptance note, and the route changed since its baseline
-    std::fs::create_dir_all(root.join("libraries/rca-core/plugins/ladder/data")).unwrap();
-    std::fs::write(root.join("libraries/rca-core/plugins/ladder/data/model-ladders.json"), json!({ "models": { "m-a": { "pool": "p1" }, "m-b": { "pool": "p2" }, "m-c": { "pool": "p1" } }, "ladders": { "judge:vision": ["m-a", "m-c", "m-b"] } }).to_string()).unwrap();
+    let row = |model: &str, subscription: &str| json!({ "subscription": subscription, "model": model, "automatic": true, "facts": null, "passed": ["judge:vision"] });
+    let table = json!({ "askedAt": 0, "rows": [row("m-a", "p1"), row("m-c", "p1"), row("m-b", "p2")], "ladderFile": { "pools": {}, "models": {}, "ladders": { "judge:vision": ["m-a", "m-c", "m-b"] } }, "misses": [] });
     std::fs::write(work.join("acceptance.md"), "The heading is green.").unwrap();
     std::fs::write(dist.join("ok.html"), page("<h1 style=\"font:48px sans-serif;padding:24px;color:#c00\">Changed heading</h1><div style=\"height:400px;background:#06a\"></div>")).unwrap();
     let rca = wf_testkit::MockServer::start(None);
@@ -118,15 +118,15 @@ fn the_visual_tier_screenshots_changed_routes_and_judges_them_against_baselines(
     ];
     let acceptance = work.join("acceptance.md").display().to_string();
     // When judges from different pools both say FAIL, when one says PASS, and when there is no acceptance
-    rca.routes(&[("POST /runs", verdict("FAIL because"))]);
+    rca.routes(&[("GET /runs/models", wf_testkit::MockReply::json(200, table.clone())), ("POST /runs", verdict("FAIL because"))]);
     let violated = run(ok, "judged", &["--acceptance", &acceptance], &judge_env, None);
     let sent = rca.requests();
     rca.clear();
-    rca.routes(&[("POST /runs", verdict("PASS because"))]);
+    rca.routes(&[("GET /runs/models", wf_testkit::MockReply::json(200, table.clone())), ("POST /runs", verdict("PASS because"))]);
     let disagree = run(ok, "judged2", &["--acceptance", &acceptance], &judge_env, None);
     let unjudged = run(ok, "judged3", &[], &[], None);
     // Then each judge was sent the screenshot as a staged file the prompt names, two agreeing judges fail the route naming the verdicts, a disagreement passes with a note, and no acceptance skips them
-    let body: Value = serde_json::from_str(&sent[0].body).unwrap();
+    let body: Value = serde_json::from_str(&sent.iter().find(|r| r.method == "POST").unwrap().body).unwrap();
     assert!(body["files"][0]["path"].as_str().is_some_and(|p| p.starts_with("screenshots/")) && body["files"][0]["contentBase64"].is_string() && body["prompt"].as_str().unwrap().contains("screenshots/"), "{body}");
     assert!(violated.exit_code == 1 && detail(&violated).contains("vision judges agree it violates acceptance: m-a: FAIL (because) | m-b: FAIL (because)"), "{}", detail(&violated));
     assert!(disagree.exit_code == 0 && detail(&disagree).contains("vision judges do not agree on a violation"), "{}", detail(&disagree));

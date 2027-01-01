@@ -102,24 +102,19 @@ fn judge(root: &Path, case: &Case, answer: &Value) -> Result<Outcome, String> {
     Ok(Outcome::Failed(why, dir.keep()))
 }
 
-/// Every case on every model, `at_once` at a time; each result goes to `seen` as it arrives.
-pub(crate) fn run(root: &Path, models: &[String], cases: &[Case], at_once: usize, seen: &(dyn Fn(&Tested) + Sync)) -> Vec<Tested> {
-    // By case first, so that the runs of one moment are spread over the subscriptions.
-    let all: Vec<(&Case, &String)> = cases.iter().flat_map(|case| models.iter().map(move |model| (case, model))).collect();
+/// Each case on its model, `at_once` at a time; every result goes to `seen` as it arrives.
+pub(crate) fn run(root: &Path, runs: &[(String, Case)], at_once: usize, seen: &(dyn Fn(Tested) + Sync)) {
     let next = AtomicUsize::new(0);
     let worker = || {
-        let mut done = Vec::new();
-        while let Some((case, model)) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
+        while let Some((model, case)) = runs.get(next.fetch_add(1, Ordering::Relaxed)) {
             let began = Instant::now();
             let outcome = ask(case, model).and_then(|answer| judge(root, case, &answer)).unwrap_or_else(Outcome::Unanswered);
-            let tested = Tested { model: model.to_string(), case: (*case).clone(), outcome, took: began.elapsed() };
-            seen(&tested);
-            done.push(tested);
+            seen(Tested { model: model.clone(), case: case.clone(), outcome, took: began.elapsed() });
         }
-        done
     };
     std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..at_once).map(|_| scope.spawn(worker)).collect();
-        workers.into_iter().flat_map(|w| w.join().expect("a worker ends")).collect()
-    })
+        for _ in 0..at_once {
+            scope.spawn(worker);
+        }
+    });
 }

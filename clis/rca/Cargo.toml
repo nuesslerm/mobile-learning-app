@@ -29,7 +29,7 @@ serve-lifecycle = { path = "../serve-lifecycle" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
 rca-core = { version = "0.1", registry = "mla" }
-rca-ladder = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 base64 = "0.22"
 cli-http = { path = "../http" }
 agent-api-agent = { workspace = true }

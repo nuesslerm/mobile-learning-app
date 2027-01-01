@@ -1,24 +1,42 @@
-Usage: wf rca models --test <model> [options]
+Usage: wf rca models [--job <type>] [--refresh]
+       wf rca models --test <model> [--job <type>] [--missing] [--jobs <n>]
 
-Runs the entry tests on a model and records which job types it may work on. A
-model is put into the ladder of a job type once it has passed each case of it
-(libraries/rca-core/plugins/ladder/data/entry-tests/<job type>/<case>/). A case
-is one run on the rca service, pinned to the model, with files it is sent and a
-check it is not sent; the check runs here with node on what came back.
+Prints the model table of the rca service: every model of every subscription,
+in the order a ladder tries them (flat rate first, then the cheaper one), with
+what it can take in, its list price in dollars per million tokens and the job
+types it is qualified for. Nothing in it is written by hand but the list of
+subscriptions: each says itself which models it offers, and models.dev has the
+facts. The answer is kept for a day.
+
+With --test, runs the entry tests on a model and records which job types it may
+work on. A model is put into the ladder of a job type once it has passed each
+case of it (libraries/rca-core/plugins/ladder/data/entry-tests/<job type>/
+<case>/). A case is one run on the rca service, pinned to the model, with files
+it is sent and a check it is not sent; the check runs here with node on what
+came back.
 
 Options:
-  --test <model>   the model, as <provider>/<model> (repeatable)
-  --job <type>     only the cases of this job type (repeatable), one of
+  --job <type>     only the models that may work on this job type, or with
+                   --test only its cases (repeatable), one of
                    implementer:unit, implementer:contract, implementer:flow,
                    implementer:integration, implementer:e2e, implementer:visual,
                    judge:text, judge:vision, document, runbook
-  --jobs <n>       how many cases run at once (default 6)
+  --refresh        ask the subscriptions and the catalogue now
+  --test <model>   the model, as <provider>/<model> (repeatable)
+  --missing        leave out the job types the record has a result for
+  --jobs <n>       how many cases run at once (default 6; the service's one
+                   opencode server stops answering at about ten)
   -h, --help       display help for command
 
-Each finished case is a line on stderr; a failed one names the folder its check
-ran in, which is kept. Output: one JSON object {ok, record,
-results, unanswered}; results are written to the record
-(libraries/rca-core/plugins/ladder/data/entry-results.json), which is committed.
-A job type with a case that got no answer (a capped subscription, a login that
-ended) keeps what was recorded before; ok is then false and unanswered says why.
-The runs are in `wf rca stats` under the shape entry:<job type>.
+Output: one JSON object {ok, askedAt, models, misses}; a source in misses did
+not answer, and what it said last stands in for it. A model that is not
+automatic runs only when a caller names it.
+
+With --test: {ok, record, results, unanswered}. As each job type ends, its
+result is written to the record (libraries/rca-core/plugins/ladder/data/
+entry-results.json), which is committed and released with the ladder. Each
+finished case is a line on stderr; a failed one names the folder its check ran
+in, which is kept. A job type with a case that got no answer (a capped
+subscription, a login that ended) keeps what was recorded before; ok is then
+false and unanswered says why. The runs are in `wf rca stats` under the shape
+entry:<job type>.

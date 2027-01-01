@@ -22,10 +22,10 @@ Check every user request against this table before your first tool call.
 
 Every dispatch runs on the rca ladder, not on a hand-picked model. Plans run on the git-state worker via `wf rca plan <slug>` / `wf rca plan --status <slug>` (sandbox or `--site vm`); to pivot, edit `units.jsonl`, land it and re-run:
 
-- Ladder file: `libraries/rca-core/plugins/ladder/data/model-ladders.json` (rungs by `Shape = \`implementer:${Tier}\` | 'judge:text' | 'judge:vision' | 'document' | 'runbook'`).
-- On any non-fatal failure (`wrote-nothing`, `bad-output`, `crash`, `timeout`, `cap`) the wrapper rotates to the next rung; a second identical failure escalates one strength level; `fatal` stops the loop.
+- The ladders come from the model table of the rca service, one per job type: `wf rca models --job <type>` prints the models that may work on it, in the order they are tried. A new model joins by passing the entry tests: `wf rca models --test <provider>/<model>`, then commit `entry-results.json`.
+- On any non-fatal failure (`wrote-nothing`, `bad-output`, `crash`, `timeout`, `cap`) the wrapper rotates to the next rung; a second identical failure moves to the next dearer model; `fatal` stops the loop.
 - Pool cooldowns (the rca service's `pool-cooldowns.json` under its state directory, or `RCA_LEDGER_FILE`; the shared remote table is gone) drop a capped pool from the ladder for `learnedResetMs` (initial 5 h); `observeOk` shrinks, a cap after recovery grows it by 25 %. Every ask runs on the rca service (`wf rca ask --files …` sends the files it reads and gets what it changed back); only `--runbook` still drives a local opencode.
-- Haiku is automatic; Sonnet escalates from Haiku automatically. `claude-opus-5` and `claude-fable-5-1` (`automatic: false`) are never tried unless the unit pins them explicitly.
+- Haiku is automatic; Sonnet escalates from Haiku automatically. Opus and Fable (`automatic: false`) are never tried unless the unit pins them explicitly.
 - `wf rca ask --stats --json` is the evidence source — `okRate`, `p50Ms`, `cost` per `(shape, tier, model, pool)` group. Pin only when the stats justify it.
 
 How to delegate well:
