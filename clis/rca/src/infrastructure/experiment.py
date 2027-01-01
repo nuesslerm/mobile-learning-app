@@ -734,6 +734,12 @@ def main(args: list[str]) -> dict:
         return experiment_live.run(sys.modules[__name__], args)
     if len(args) in (2, 3) and args[0] == "dashboard":
         return dashboard(Path(args[1]), Path(args[2]) if len(args) == 3 else None)
+    if len(args) in (1, 2) and args[0] == "regression":
+        sys.path.insert(0, str(Path(__file__).parent))
+        from experiment_checks import regression
+
+        dataset = load(ROOT / "docs/plans/rca-reader/experiments/python-v1.json")
+        return regression(dataset, load(Path(args[1])) if len(args) == 2 else None)
     if len(args) == 2 and args[0] == "decision-check":
         return decision_check(Path(args[1]))
     if len(args) == 2 and args[0] == "rollback":

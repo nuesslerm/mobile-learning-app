@@ -55,3 +55,10 @@ Plan previews the registered comparison. Run schedules matched fresh
 generations. Judge uses paired rendered screenshots. Decide applies
 the declared checks once and stores the outcome. Run and judge share
 one routine allowance. Use results to inspect it without fresh calls.
+
+  regression [answers.json]
+
+Replay the versioned Python holdout under the local macOS sandbox.
+With no arguments, verify references and mutation controls. An optional
+JSON object maps every held-out ID to Python source. Check passed for
+the verdict. No access to providers or the study directory is needed.

@@ -86,3 +86,11 @@ wf rca experiment optimize "$study" decide
 ```
 
 The plan previews a fixed comparison. Run registers it before the first admission and schedules four generations. Judge uses two paired, independently authored reviews with the same frame directory layout as the finalists. Decide stores the outcome. Missing evidence retains the baseline. A resumed run after that decision returns it without provider calls. See [measurements and limitations](optimization.md).
+
+### Held-out Python regression suite
+
+[Version 1 tasks and provenance](python-v1.json) · [Outcomes](regression.json) · [Replay](F1.cast)
+
+Run `wf rca experiment regression` on macOS to validate the references, equivalence checks and negative controls. Run `wf rca experiment regression answers.json` with a JSON object mapping each task ID to Python source without fences. Check `passed` and individual case checks. A successful command can report a failed submission. An incomplete map fails validation. Use the dataset digest to compare identical versions. Keep version 1 immutable and publish a new version for any change to a task, reference or vector.
+
+The holdout was authored after the prompt decision. It has no entries in the optimizer catalog. Give future candidates only the problem and starter where applicable. Keep references, defects and scores out of optimization feedback. For the fee tests we require both correct implementations to pass and four faulty implementations to trigger an assertion. Runtime errors do not count as detecting a defect. The recorded negative submission uses an empty admission list, the original broken offset function and an empty test. These are control results, with no inference about unseen model performance.

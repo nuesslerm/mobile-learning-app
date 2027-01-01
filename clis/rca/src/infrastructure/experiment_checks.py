@@ -125,3 +125,93 @@ def worker_checks(text: str, step: int) -> list:
             ]
         )
     return [True if re.search(pattern, text) else None for pattern in claims]
+
+
+def regression(dataset: dict, submissions: dict | None = None) -> dict:
+    """Replay the holdout locally. Never include these cases in prompt feedback."""
+    from libraries.evaluation.python.plan import digest
+
+    verify()
+    cases = dataset["cases"]
+    ids = {c["id"] for c in cases}
+    require(
+        len(ids) == len(cases) and dataset["split"] == "held-out", "invalid holdout"
+    )
+    if submissions is not None:
+        require(
+            isinstance(submissions, dict)
+            and set(submissions) == ids
+            and all(isinstance(s, str) for s in submissions.values()),
+            "expected one Python answer per held-out ID",
+        )
+
+    def grade(case: dict, answer: str) -> list:
+        if case["kind"] != "test-writing":
+            return [
+                execute(answer + "\nprint(" + expr + ")") == repr(expected)
+                for expr, expected in case["checks"]
+            ]
+
+        def probe(subject: str) -> str:
+            return execute(
+                subject
+                + "\n"
+                + answer
+                + "\ntry:\n  check(fee)\nexcept AssertionError:\n  print('rejected')\nelse:\n  print('accepted')"
+            )
+
+        return [probe(case[k]) == "accepted" for k in ("subject", "equivalent")] + [
+            probe(bug) == "rejected" for _, bug in mutations(case)
+        ]
+
+    def mutations(case: dict) -> list:
+        body = case.get("subject", case["reference"])
+        changes = []
+        for reason, old, new in case["defects"]:
+            require(body.count(old) == 1, "defect anchor changed")
+            changed = body.replace(old, new)
+            ast.parse(changed)
+            changes.append((reason, changed))
+        if "starter" in case:
+            changes.append(("original bug", case["starter"]))
+        return changes
+
+    results = []
+    for case in cases:
+        key = case["id"]
+        reference = case["reference"]
+        checks = grade(case, reference)
+        require(bool(checks) and all(checks), "invalid reference " + key)
+        if case["kind"] == "test-writing":
+            controls = [
+                ("weak assertions", "def check(fee):\n  assert fee(1,False)==300"),
+                ("unconditional failure", "def check(fee):\n  assert False"),
+            ]
+        else:
+            controls = mutations(case)
+        defects = [
+            dict(name=label, detected=not all(grade(case, source)))
+            for label, source in controls
+        ]
+        require(all(d["detected"] for d in defects), "missed regression " + key)
+        assessment = (
+            grade(case, submissions[key]) if submissions is not None else checks
+        )
+        results.append(
+            dict(
+                id=key,
+                kind=case["kind"],
+                reference=digest(reference),
+                checks=assessment,
+                passed=all(assessment),
+                controls=defects,
+            )
+        )
+    return dict(
+        version=dataset["version"],
+        dataset=digest(dataset),
+        live=0,
+        mode="reference" if submissions is None else "submission",
+        passed=all(r["passed"] for r in results),
+        cases=results,
+    )
