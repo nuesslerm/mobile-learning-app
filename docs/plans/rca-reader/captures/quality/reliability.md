@@ -227,3 +227,21 @@ The shorter prompt saved 32% of the characters. Neither the overlap nor the shor
 The screenshot solver computed the discounted fare in both directions. The original prompt suggested symmetry. The new prompt distinguishes a search on reversed edges from permission to travel in reverse. The grid solver counted the last queue drain even though no orange changed. It now checks one adjacent target with all sources starting at zero. The first six revised submissions passed. The experiment with the revised prompt still lost a screenshot revision to timeout and the Firefox AX follow-up got no receipt after a completed classification call. The private timing trace does not contain its exact output.
 
 A controlled regression sent a partial REQUEST token followed by “or EVIDENCE”. Previously the fragment won the race and the complete answer failed interpretation. RCA now accepts a single finished label and lets the existing alternate classify an invalid result. A second invalid label leaves the selected answer untouched. Ordinary solution streaming is unchanged. The guard keeps the existing backup limit and shares the original deadline.
+
+## January 1 · Keep earlier constraints on screenshot revisions
+
+The [hosted Flight replay](http://127.0.0.1:8894/rca.html#run-c5344769a1177f5f) on 79de07cd9 solved 4/4 checks on the first press. On the second it changed “unidirectional” to “undirected” and lost the one-way case. Both captured views contained the constraint. The first answer had transcribed it correctly. Only the alternate solver received that extraction as text.
+
+The failing request test now checks the earlier wording reaches both solvers exactly once. On screenshot-only algorithm revisions the primary sees all images and the prior extraction. The alternate sees the latest image and the extraction. Both treat the extraction as fallible and allow explicit corrections. This does not invent information absent from all captures.
+
+Replaying just the second view against a local copy of the exact first answer confirmed “Each flight is unidirectional” in both private requests. Neither returned text by the deadline. The primary started at 1.65 s. The alternate started at 9.34 s after classification. This verifies context delivery only.
+
+Fresh headless local trials on the same inputs, one pair each, no retries:
+
+| Source and mode | First press | Latest after second press |
+| --- | --- | --- |
+| Chrome Flight screenshot | 3/4, destination search used forward edges | 4/4 |
+| Chrome Flight hybrid | No code by deadline | 4/4 |
+| Firefox Oranges AX | 5/5 | 5/5 retained |
+
+Only the screenshot revision exercises the new branch. A successful second press does not count as a successful first response. The two Flight failures still matter for one-press reliability.

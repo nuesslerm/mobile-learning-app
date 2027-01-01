@@ -113,7 +113,7 @@ impl Generation for Script {
             return Ok(());
         }
         let title = if model == "alternate" && task.sources.first().is_some_and(|s| s.id == "root" && s.image.is_some()) {
-            "- Find flights\n- Minimize prices\n\nOnly one coupon per trip"
+            "- Find flights\n- Minimize prices\n\nOnly one coupon per trip. Each flight is unidirectional."
         } else if model == "template" {
             "Can we split the string?\n~~~python\nclass Solution:\n  pass\n~~~"
         } else if model == "ties" {
@@ -1760,7 +1760,10 @@ async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_t
         backup.sources[1].image.as_deref(),
         Some("data:image/png;base64,BAUG")
     );
-    assert!(backup.prompt.contains("Only one coupon per trip"));
+    for solve in [primary, backup] {
+        assert_eq!(solve.prompt.matches("Only one coupon per trip").count(), 1);
+        assert!(solve.prompt.contains("Each flight is unidirectional."));
+    }
 }
 
 #[tokio::test(start_paused = true)]
