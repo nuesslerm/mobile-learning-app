@@ -113,3 +113,17 @@ The local iPhone 14 Pro browser replay used the 2,891-character saved answer wit
 * **Code.** In `run-2fd9283a73b6f7dd` the loop appears after the initialization. The first draft explains why all sources start at zero, how each neighbor gains one minute and why unreachable cells make completion impossible. The [video times](../../quality/streams.md#first-lines-in-an-actual-reader) separate the first line from complete code. The reopened Oranges program in split.png shows the two-space steps into the class, method, nested loops and conditional. A separate regression exercises tabs and four spaces during streaming and reopening and checks the original program.
 
 All three new regressions first failed on the saved input or its variations. The Reader passed 70 domain tests, 9 UI flows (`flow-75d042fabe4d5555`) and TypeScript. The browser replay exercises presentation only.
+
+### The three late answers
+
+GPT-6 vision reviewed the saved base programs from the [automatic recovery trial](../../quality/reliability.md#january-1--what-does-another-15-seconds-buy) on a fresh headless iPhone 14 Pro browser device. These are visual replays, separate from the timing study. No new generation. The original, revised and hybrid programs each passed all four execution checks.
+
+| Input | Before | After | First screen and inspection |
+| --- | --- | --- | --- |
+| Chrome hybrid | run-a43fa9a2744448ef | run-9dc910bdbe08d4eb | split.png shows the full minimum, two labelled flights and rounded total of 2. Formula detail scrolls through every symbol, including the normal prices before and after the flight. |
+| Firefox screenshot | run-979d9b9f02177a8b | run-d594f93273b192c5 | split.png used to repeat the complete input above the route. Now Illustration introduces the three paid prices and a single total. Rounding 7 down to 3 saves 4. Discounting 5 saves 3 and discounting 3 saves 2. The chosen discount gives 3 + 5 + 3 = 11. |
+| Firefox second view | run-690c78db9429f64e | run-4bc26a6dfe4c0bc9 | split.png replaces repeated price prose with one equation. The first flight drops from 3 to 1. The next costs 1. Choosing the other discount would cost 3. A direct flight at 7 would also cost 3. The displayed total of 2 wins. |
+
+In the last replay, review-fare-fullscreen.png explains why each possible discounted flight needs a cheapest way in and out. The key maps the two sums to the starting and destination cities. review-fare-symbols-1.png shows rounding and the minimum over complete candidate totals. The words “adjacency” and “edge” are still less clear than the expanded explanation. The harness trail overlays parts of the equation while scrolling. The equation, cost and last key are reachable above Done. Closing restores the original split view.
+
+The Reader retains the stored example. It only folds a numeric list when the labelled route accounts for every listed edge, one halved price rounds correctly and the paid amounts add to the stated total. The two new tests failed before this change. Incorrect totals, unrelated prose, changed input edges and conflicting prices keep their original text. All three recorded flows passed, along with 72 domain tests, nine UI flows (flow-a1e83e37fab4e896) and TypeScript.

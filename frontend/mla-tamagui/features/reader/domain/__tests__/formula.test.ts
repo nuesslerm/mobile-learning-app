@@ -297,3 +297,42 @@ Read: Each step takes a minute.`).explanation!;
   expect(view('0 . / . .').walkthrough.at(-1)).toBe('• Nothing needs to spread, so return 0.');
   expect(view('0 + ? / + . +').walkthrough[0]).toContain('both sources');
 });
+
+it('Given the same prices in an illustration and its arrows, when the total agrees, then show the diagram once', () => {
+  const view = (input: string) => parseStream(String.raw`## Answer
+Compare every flight.
+## Sources
+One coupon can halve the price of a single flight, rounded down.
+## Example
+Illustration input: ${input}. Output: 11.
+
+$1 \xrightarrow{7 \to 3} 2 \xrightarrow{5} 3 \xrightarrow{3} 4$
+
+$7$ becomes $3$ before adding.
+
+$$3+5+3=11$$`).explanation!;
+  const route = '4 3; 1 2 7; 2 3 5; 3 4 3';
+  const example = view(route);
+  expect(example.exampleFormula?.cue).toBe('Illustration');
+  expect(example.exampleFormula?.after).toBe('⌊7/2⌋ + 5 + 3 = 11');
+  expect(example.examples[0]).toContain(route);
+  expect(view(route.replace('2 3 5', '2 3 6')).exampleFormula?.cue).toContain('2 3 6');
+});
+
+it('Given a coupon on another leg, when the same calculation repeats in prose, then keep the rounded amount in place', () => {
+  const source = String.raw`## Answer
+Try one flight at a time.
+## Sources
+The coupon can halve a single flight price, rounded down.
+## Example
+$1 \xrightarrow{1} 2 \xrightarrow{3 \to 1} 3$
+
+The coupon turns the original price 3 into the paid price $\lfloor 3/2 \rfloor = 1$, then the remaining flight costs 1.
+
+$$1 + 1 = 2$$`;
+  const result = (text: string) => parseStream(text).explanation?.exampleFormula?.after;
+  expect(result(source)).toBe('1 + ⌊3/2⌋ = 2');
+  expect(result(source.replace('= 2$$', '= 3$$'))).toContain('= 3');
+  expect(result(source.replace('3 \\to 1', '3 \\to 2'))).toContain('The coupon');
+  expect(result(source.replace('The coupon turns', 'Take a detour. The coupon turns'))).toContain('Take a detour');
+});

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { notation, sourceWave, waveSteps } from './presentation';
+import { labelledPath, notation, sourceWave, waveSteps } from './presentation';
 import type { CodeSection } from './answer';
 import {
   append,
@@ -230,8 +230,12 @@ function streamedCode(blocks: ReadonlyMap<string, string[]>) {
   return [{ step: 'solution', lines, pseudo, highlighted }];
 }
 
+function hasHalfPriceRule(sources: string) {
+  return /\bcoupon\b/i.test(sources) && /\bhalve\b/i.test(sources) && /\brounded down\b/i.test(sources);
+}
+
 function directFare(example: string, sources: string) {
-  if (!/\bcoupon\b/i.test(sources) || !/\bhalve\b/i.test(sources) || !/\brounded down\b/i.test(sources)) return;
+  if (!hasHalfPriceRule(sources)) return;
   const lines = example.split('\n').map((line) => line.trim()).filter(Boolean);
   if (lines.length !== 7) return;
   const [label, input, size, leg, calculation, output, total] = lines;
@@ -259,6 +263,37 @@ function displayFormula(answer = '') {
     cue: plainText(answer.slice(0, match.index)),
     after: plainText(answer.slice(match.index + match[0].length)) || undefined,
   };
+}
+
+function fareDiagram(example: ReturnType<typeof displayFormula>, sources: string) {
+  if (!example?.after || !hasHalfPriceRule(sources)) return example;
+  const path = labelledPath(example.expression);
+  if (!path || !path.stops.every((stop) => /^\d+$/.test(stop))) return example;
+  const prices = path.labels.map((label) => label.split(/\s*→\s*/));
+  if (prices.some((pair) => pair.length > 2 || !pair.every((p) => /^\d{1,9}$/.test(p)))) return example;
+  const cuts = prices.filter((pair) => pair.length === 2);
+  if (cuts.length !== 1) return example;
+  const [full, half] = cuts[0];
+  if (Math.floor(Number(full) / 2) !== Number(half)) return example;
+  const paid = prices.map((pair) => pair[1] ?? pair[0]);
+  const sum = paid.reduce((total, price) => total + Number(price), 0);
+  const equation = paid.join(' + ') + ' = ' + sum;
+  const [caption, total, extra] = example.after.split(/\n+/);
+  if (extra || total !== equation) return example;
+
+  // Omit an input list only if the diagram accounts for every edge in order.
+  const edges = prices.map(([price], i) => `${path.stops[i]} ${path.stops[i + 1]} ${price}`);
+  const input = [`${path.stops.length} ${edges.length}`, ...edges].join('; ');
+  const illustrated = example.cue === `Illustration input: ${input}. Output: ${sum}.`;
+  if (example.cue && !illustrated) return example;
+  const discount = `⌊${full}/2⌋`;
+  const change = caption.match(/\d+|⌊|⌋/g)?.join(' ');
+  const rest = prices.filter((pair) => pair.length === 1).map(([price]) => price);
+  const expanded = [full, '⌊', full, '2', '⌋', half, ...rest].join(' ');
+  if (!/^[^.!?]+[.]?$/.test(caption) || !/\b(becomes|halve[ds]?|discount|coupon)\b/i.test(caption)) return example;
+  if (change !== full + ' ' + half && change !== expanded) return example;
+  const terms = prices.map(([price, reduced]) => (reduced ? discount : price));
+  return { ...example, cue: illustrated ? 'Illustration' : '', after: terms.join(' + ') + ' = ' + sum };
 }
 
 function questionFormula(question = '') {
@@ -311,7 +346,7 @@ export function parseStream(text: string) {
         examples: example ? [example] : [],
         takeaway: value('takeaway'),
         ...detail,
-        exampleFormula: displayFormula(fields.get('example')) ?? directFare(example, sources),
+        exampleFormula: fareDiagram(displayFormula(fields.get('example')), sources) ?? directFare(example, sources),
         cost: value('cost'),
       }
     : undefined;
