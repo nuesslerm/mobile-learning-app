@@ -14,7 +14,7 @@ at least two models name it, and a likely defect when two call it one.
   --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
   --skins    the skins to judge (default: tamagui,orca,rn,shadcn)
   --only     judge only the screens whose name holds this text
-  --jobs     how many pairs at once (default 2, which are six questions; the service stops answering at about ten)
+  --jobs     how many pairs at once (default 3, which are nine questions; the service stops answering at about ten)
   --out      the record: {schema: "design-verdicts/1", pairs: [{screen, id, skin, of, models, places: [{element, agreed,
              kind, said: [{model, kind, difference}]}]}]}. It is read first and written after each pair, so a run that was
              stopped goes on where it was, and a pair is judged again only when a picture or the question changed

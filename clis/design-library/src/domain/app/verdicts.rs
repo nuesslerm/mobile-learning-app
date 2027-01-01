@@ -30,6 +30,7 @@ pub fn prompt(named: &[Named], [width, height]: [f64; 2]) -> String {
     let elements: Vec<String> = named.iter().map(|(id, at)| format!("- {id} at {:?}", at.map(|side| side.round() as i64))).collect();
     [
         format!("Two screenshots show the same screen of one app in the same state: {iphone} on an iPhone, {browser} in a web browser. Open both pictures with your file read tool, look at them, and list what is different between them. The iPhone's status bar at the top is no difference."),
+        "Answer from that one look at each. Run no command, crop or enlarge nothing and write no file: a rough answer now is worth more than an exact one later.".into(),
         String::new(),
         "For each difference say which it is:".into(),
         format!("- \"{STYLE}\": how each platform draws the same thing, such as the font, how bold text is, the look of a native switch, or a shift of a few points."),
