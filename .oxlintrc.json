@@ -13,6 +13,9 @@
     "**/target/**",
     "**/fixtures/**",
     "**/__fixtures__/**",
+    // Ladder grades edits to these input fixtures and intentionally faulty variants.
+    "libraries/rca-core/plugins/ladder/data/entry-tests/*/*/files/**",
+    "libraries/rca-core/plugins/ladder/data/entry-tests/*/*/hidden/mutants/**",
     "references/**",
     ".agents/skills/**",
     ".claude/skills/**",
