@@ -209,3 +209,21 @@ The solver prompt also represents a whole unchanged, same-scope prefix once. New
 | Also use fast M3 backup in the experiment | 16,130 | 1 ms | 5,381 ms | 5/5 | No |
 
 The shorter prompt saved 32% of the characters. Neither the overlap nor the shorter prompt alone demonstrated a recovery. One startup control had no executor connection, failed immediately and produced no inference. After checking that the executor attached, the measured requests reached both models. The faster backup ran out of time during pseudocode. It omitted cost, example, takeaway and walkthrough. Keep the existing Python model setting. The separate proposal to move the full task after the code also lost a first screenshot to timeout, then replaced a working partial answer on Firefox with a wrong one. That change was discarded.
+
+## January 1 · Check direction, elapsed time and follow-up classification
+
+[Three trials](routes.json) used the same six original pairs in the local service. Each column gives the first and latest outcome. A retained answer carries forward the same program and checks. Missing receipts and incomplete responses remain failures. The tests execute saved Python in isolation. The two benchmark cases are repeated across modes, so they cannot estimate accuracy for general coding tasks.
+
+| Capture | Overlap and reduced input | Revised instructions | Also validate the routing decision |
+| --- | --- | --- | --- |
+| Chrome Flight hybrid | Code passed, incomplete, Pass | Pass, retained | Pass, retained |
+| Firefox Flight ax | Pass, retained | Pass, retained | Pass, retained |
+| Chrome Flight screenshot | Wrong result, Wrong result | Pass, No code | No code, Pass |
+| Chrome Flight ax | Pass, retained | Pass, retained | Pass, retained |
+| Chrome Oranges hybrid | Pass, Pass | Pass, Pass | Pass, retained |
+| Firefox Oranges ax | Wrong result, retained | Pass, No receipt | Pass, retained |
+| Complete and correct, first and latest | 3/6, 4/6 | 6/6, 4/6 | 5/6, 6/6 |
+
+The screenshot solver computed the discounted fare in both directions. The original prompt suggested symmetry. The new prompt distinguishes a search on reversed edges from permission to travel in reverse. The grid solver counted the last queue drain even though no orange changed. It now checks one adjacent target with all sources starting at zero. The first six revised submissions passed. The experiment with the revised prompt still lost a screenshot revision to timeout and the Firefox AX follow-up got no receipt after a completed classification call. The private timing trace does not contain its exact output.
+
+A controlled regression sent a partial REQUEST token followed by “or EVIDENCE”. Previously the fragment won the race and the complete answer failed interpretation. RCA now accepts a single finished label and lets the existing alternate classify an invalid result. A second invalid label leaves the selected answer untouched. Ordinary solution streaming is unchanged. The guard keeps the existing backup limit and shares the original deadline.

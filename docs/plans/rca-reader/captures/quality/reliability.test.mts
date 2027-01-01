@@ -268,3 +268,33 @@ test("Given a failed AX answer, when replaying the same follow-up then account f
   assert.deepEqual(cases[2].checks, Array(5).fill("pass"));
   assert.match(cases[2].code, /^[0-9a-f]{64}$/);
 });
+
+test("Given the same six pairs, when comparing routes then separate retained results and missing receipts from fresh solutions", () => {
+  const cases = json("routes.json");
+  assert.equal(cases.length, 36);
+  for (const [index, row] of cases.entries()) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === row.task);
+    const mode = row.mode === "screenshot" ? "image" : row.mode;
+    assert.equal(row.source, input.steps[row.press - 1][mode].id);
+    assert.equal(row.source, cases[index % 12].source);
+    assert.equal(row.press, (index % 2) + 1);
+    if (row.retained) {
+      assert.equal(row.press, 2);
+      assert.equal(row.code, cases[index - 1].code);
+      assert.deepEqual(row.checks, cases[index - 1].checks);
+    }
+    if (row.status === "no receipt") {
+      assert.equal(row.code, null);
+      assert.deepEqual(row.checks, []);
+    } else if (row.code) {
+      assert.equal(row.checks.length, row.task === "flight" ? 4 : 5);
+    }
+  }
+  assert.equal(cases[4].checks[3], "wrong output");
+  assert.equal(cases[10].checks[0], "wrong output");
+  assert.deepEqual(cases[16].checks, Array(4).fill("pass"));
+  assert.deepEqual(cases[22].checks, Array(5).fill("pass"));
+  assert.equal(cases[23].status, "no receipt");
+  assert.deepEqual(cases[35].checks, Array(5).fill("pass"));
+});
