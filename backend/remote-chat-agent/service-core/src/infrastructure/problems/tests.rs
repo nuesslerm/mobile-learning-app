@@ -198,6 +198,10 @@ Linear")
             output.send("\n## Code\n~~~python\nreturn 2\n~~~\n## Example\naa → ab → bb\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)".into()).await.unwrap();
             return Ok(());
         }
+        if model == "lost-default" {
+            output.send("\n## Code\n~~~python\n# Defaults: Settings(name='')\nclass Settings:\n  name: str\nclass Panel:\n  settings: Settings\n~~~".into()).await.unwrap();
+            return Ok(());
+        }
         if model == "duplicated" {
             output.send("\n## Code\n~~~python\nfrom typing import Literal\nclass Settings:\n  mode: Literal['fast', 'slow'] = 'fast'\nclass Panel:\n  mode: Settings | Literal['fast', 'slow'] = ''\n~~~".into()).await.unwrap();
             return Ok(());
@@ -1986,7 +1990,7 @@ async fn given_a_proposal_in_a_screen_when_its_cue_arrives_then_no_algorithm_cal
 
 #[tokio::test(start_paused = true)]
 async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_primary_survives() {
-    for (backup, winner) in [("orphan", "late"), ("duplicated", "late"), ("linked", "linked")] {
+    for (backup, winner) in [("orphan", "late"), ("duplicated", "late"), ("lost-default", "late"), ("linked", "linked")] {
         let provider = Arc::new(Script::default());
         let mut request = task();
         request.design = true;
@@ -1999,7 +2003,7 @@ async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_p
             .await
             .unwrap();
         assert!(frames.last().unwrap().contains(winner));
-        assert!(frames.iter().all(|text| !text.contains("orphan") && !text.contains("duplicated")));
+        assert!(frames.iter().all(|text| !text.contains("orphan") && !text.contains("duplicated") && !text.contains("lost-default")));
     }
 }
 

@@ -372,3 +372,24 @@ All four hosted revisions matched the saved text in History and chat. GPT-6 visi
 The earlier backup saw an extraction and the latest screenshot. The extraction did list the name but omitted the original call. A failing request test now requires both design solvers to retain the earlier images without carrying forward unverified guesses. A revision asks for the whole declaration through its closing brace and checks empty defaults against the original call. This increases the potential image cost on a design backup. Algorithm requests keep the cheaper preview policy.
 
 In the first local trial the Chrome backup repeated the same choices on the options and the owner, joined them with a union and won the race before finishing. It cancelled the primary and then timed out. A regression now exercises the same conflict in either order. The scripted primary survives a bad backup and still loses to a valid fast one. The final real Chrome backup was valid and finished within the same request. The Firefox first draft still inferred two type choices before the declaration. These small trials establish the behavior on this input only.
+
+## January 1 · What if the quota is shared?
+
+[Per-submission records](provider-plans.json) link the same Chrome hybrid and Firefox screenshot inputs to the two views of the Workers notes. Times include capture submission through settlement. An absent second receipt records an attempted follow-up that routing refused. There is no generated code to check in that case.
+
+| Trial | First view | Revision |
+| --- | --- | --- |
+| f71f75ce6, Chrome [browser](http://127.0.0.1:8894/rca.html#run-5a0c262ca9b07885) and [iPhone](http://127.0.0.1:8894/rca.html#run-86e33cdd7f0deaf5) | Both complete | Both 9/9 |
+| f71f75ce6, Firefox [browser](http://127.0.0.1:8894/rca.html#run-6417a6dfd0d1dc52) | Complete | 4/9, all three defaults missing |
+| f71f75ce6, Firefox [iPhone](http://127.0.0.1:8894/rca.html#run-7f113942074d0b07) | Deadline | No receipt |
+| defaults, Firefox local direct MiniMax | Complete | No receipt |
+| defaultsgo, Firefox local OpenCode Go Flash and DeepSeek Flash with provider settings | Deadline | Deadline |
+| defaultsgoeffort, Chrome and Firefox local OpenCode Go with adjusted effort | Both complete | Both 9/9 |
+| crossplan, Chrome local direct Flash and Go M3 | Complete | 9/9 |
+| crossplan, Firefox local direct Flash and Go M3 | Deadline | Deadline |
+
+The three completed hosted pairs matched the saved text in both clients. Firefox browser described defaults in Sources but made every field mandatory. The new design backup copies explicit defaults in the Python header before writing fields. RCA compares those values with the class definitions as Python syntax before permitting the backup to cancel the primary. It never evaluates model output on the server. This catches internal contradictions. It cannot verify values the model omitted entirely. Two tests failed before the fix, including a race against a correct primary.
+
+The local and hosted execution logs both recorded MiniMax token plan error 2056. Both direct models used one plan. Three requests for the local revision reached the deadline without provider activity. A separate account helped with access. On Chrome the independent Go backup delivered usable code on both presses, finishing at 11.51 and 23.78 s. The first page had accessibility text identifying a design document. On Firefox the Go router returned a decision at 11.15 s but the alternate solver only started at 11.52 s and still missed the deadline. The original 30 s limit stays in force.
+
+For the private comparison, Go M3.1 Flash requests low reasoning and Go M3 requests none only as the known design backup. Firefox's second solver completed at 15.92 s and retained even the empty string. Chrome's primary finished at 15.79 s. The first Firefox draft still restricted the type to one observed example. The adjusted trial changed both the backup and effort, so it cannot isolate either effect. Both Go models can still share a billing limit. These measurements do not justify a universal provider switch.

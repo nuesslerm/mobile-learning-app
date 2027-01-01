@@ -17,8 +17,8 @@ fn accepts(binding: &Binding, frame: &Value) -> bool {
 
 fn variant(model: &str, backup_design: bool) -> Option<&'static str> {
     match model {
-        "minimax/MiniMax-M3.1-Flash" | "minimax/DeepSeek-Flash" => Some("low"),
-        "minimax/MiniMax-M3" if backup_design => Some("none"),
+        "minimax/MiniMax-M3.1-Flash" | "minimax/DeepSeek-Flash" | "opencode-go/minimax-m3.1-flash" => Some("low"),
+        "minimax/MiniMax-M3" | "opencode-go/minimax-m3" if backup_design => Some("none"),
         _ => None,
     }
 }
@@ -186,6 +186,9 @@ mod tests {
         assert_eq!(variant(m3, true), Some("none"));
         assert_eq!(variant(m3, false), None);
         assert_eq!(variant("minimax/MiniMax-M3.1-Flash", false), Some("low"));
+        assert_eq!(variant("opencode-go/minimax-m3.1-flash", false), Some("low"));
+        assert_eq!(variant("opencode-go/minimax-m3", true), Some("none"));
+        assert_eq!(variant("opencode-go/minimax-m3", false), None);
         assert_eq!(variant("other/MiniMax-M3", true), None);
     }
 

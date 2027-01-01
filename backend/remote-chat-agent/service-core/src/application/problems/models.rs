@@ -144,6 +144,9 @@ impl Models {
             if attempt != 0 {
                 task.attempt.mark_backup();
                 task.steering = None;
+                if task.design && task.question.is_none() && task.sources.len() > 1 {
+                    task.prompt.push_str("\nBefore writing classes, transcribe explicit defaults from the declaration across all pages. At the top of the Python block, after the signature comment and before imports, write one Python comment per record with defaults in this exact form: # Defaults: Record(field=value, other=value). Substitute actual names and literals. Omit the line if none are declared. Copy each value to its typed field with =, including empty strings. A supplied example argument does not make that field required.");
+                }
                 if summary.is_some() {
                     for source in task
                         .sources

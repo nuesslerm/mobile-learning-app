@@ -242,6 +242,67 @@ fn copied_choice(
         })
 }
 
+// Compare the backup's transcription with its implementation before it can cancel the primary.
+fn defaults_agree(code: &str, classes: &[&ruff_python_ast::StmtClassDef]) -> bool {
+    use ruff_python_ast::comparable::ComparableExpr;
+    let header = code.lines().map(str::trim).take_while(|line| line.is_empty() || line.starts_with('#'));
+    for record in header.filter_map(|line| line.strip_prefix("# Defaults:")) {
+        let Ok(parsed) = ruff_python_parser::parse_expression(record.trim()) else {
+            return false;
+        };
+        let Some(call) = parsed.syntax().body.as_call_expr() else {
+            return false;
+        };
+        let Some(owner) = call.func.as_name_expr() else {
+            return false;
+        };
+        let Some(class) = classes.iter().find(|class| class.name.as_str() == owner.id.as_str()) else {
+            return false;
+        };
+        if !call.arguments.args.is_empty() || call.arguments.keywords.is_empty() {
+            return false;
+        }
+        for item in &call.arguments.keywords {
+            let Some(name) = &item.arg else { return false };
+            let value = class.body.iter().filter_map(|s| s.as_ann_assign_stmt())
+                .find(|f| f.target.as_name_expr().is_some_and(|t| t.id.as_str() == name.as_str()))
+                .and_then(|f| f.value.as_deref());
+            if !value.is_some_and(|v| ComparableExpr::from(v) == ComparableExpr::from(&item.value)) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn keywords_declared(body: &[ruff_python_ast::Stmt], classes: &[&ruff_python_ast::StmtClassDef]) -> bool {
+    let mut calls: Vec<_> = body.iter().filter_map(|stmt| {
+        stmt.as_assign_stmt()
+            .map(|s| s.value.as_ref())
+            .or_else(|| stmt.as_expr_stmt().map(|s| s.value.as_ref()))?
+            .as_call_expr()
+    }).collect();
+    while let Some(call) = calls.pop() {
+        calls.extend(call.arguments.args.iter().filter_map(|arg| arg.as_call_expr()));
+        calls.extend(call.arguments.keywords.iter().filter_map(|arg| arg.value.as_call_expr()));
+        let Some(name) = call.func.as_name_expr() else {
+            continue;
+        };
+        let Some(class) = classes.iter().find(|class| class.name.as_str() == name.id.as_str()) else {
+            continue;
+        };
+        for key in call.arguments.keywords.iter().filter_map(|arg| arg.arg.as_ref()) {
+            let declared = class.body.iter().filter_map(|s| s.as_ann_assign_stmt()).any(|field| {
+                field.target.as_name_expr().is_some_and(|target| target.id.as_str() == key.as_str())
+            });
+            if !declared {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
     let Some(code) = python(text) else {
         return Vec::new();
@@ -266,31 +327,8 @@ fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
     if !stubs_only {
         return Vec::new();
     }
-    if screen_backup {
-        let mut calls: Vec<_> = module.syntax().body.iter().filter_map(|stmt| {
-            stmt.as_assign_stmt()
-                .map(|s| s.value.as_ref())
-                .or_else(|| stmt.as_expr_stmt().map(|s| s.value.as_ref()))?
-                .as_call_expr()
-        }).collect();
-        while let Some(call) = calls.pop() {
-            calls.extend(call.arguments.args.iter().filter_map(|arg| arg.as_call_expr()));
-            calls.extend(call.arguments.keywords.iter().filter_map(|arg| arg.value.as_call_expr()));
-            let Some(name) = call.func.as_name_expr() else {
-                continue;
-            };
-            let Some(class) = classes.iter().find(|class| class.name.as_str() == name.id.as_str()) else {
-                continue;
-            };
-            for key in call.arguments.keywords.iter().filter_map(|arg| arg.arg.as_ref()) {
-                let declared = class.body.iter().filter_map(|s| s.as_ann_assign_stmt()).any(|field| {
-                    field.target.as_name_expr().is_some_and(|target| target.id.as_str() == key.as_str())
-                });
-                if !declared {
-                    return Vec::new();
-                }
-            }
-        }
+    if screen_backup && (!defaults_agree(code, &classes) || !keywords_declared(&module.syntax().body, &classes)) {
+        return Vec::new();
     }
     let body = &module.syntax().body;
     let imports = body.iter().filter_map(|s| s.as_import_from_stmt()).flat_map(|s| &s.names)
@@ -705,6 +743,18 @@ mod tests {
             assert_eq!(super::design_backup_valid(&fixed), Some(true));
             assert!(!super::problems(&fixed, true).contains(&"Code"));
         }
+    }
+
+    #[test]
+    fn given_defaults_from_notes_when_a_backup_drops_or_changes_one_then_it_cannot_win() {
+        let draft = "## Question\nModel options\n## Answer\n- Panel owns settings.\n- Choose the name.\n## Code\n~~~python\n# Defaults: Settings(name='', limit=0, auto=False)\nclass Settings:\n  name: str = \"\"\n  limit: int = 0\n  auto: bool = False\nclass Panel:\n  settings: Settings\n~~~";
+        assert_eq!(super::design_backup_valid(draft), Some(true));
+        for change in ["name: str", "name: str = 'demo'", "alias: str = ''"] {
+            let mismatch = draft.replace("name: str = \"\"", change);
+            assert_eq!(super::design_backup_valid(&mismatch), Some(false));
+        }
+        let mismatch = draft.replace("auto: bool = False", "auto: bool = True");
+        assert_eq!(super::design_backup_valid(&mismatch), Some(false));
     }
 
     #[test]

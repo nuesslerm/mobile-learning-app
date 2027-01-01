@@ -1,0 +1,332 @@
+[
+  {
+    "trial": "calllive",
+    "client": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      9042,
+      10530
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "94789afc1655b1d725e85f64b3f1aaa534a4375ca615675192056acc7b34feae",
+      "c20ce3c8515847615c8f65952dbf46104faa8ba73166d93d1fc3043dadcaea09"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true,
+    "run": "run-86e33cdd7f0deaf5"
+  },
+  {
+    "trial": "calllive",
+    "client": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      10125,
+      13490
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "5cbaf0b60c1f45edcda0c8169f044e1eec9aafe9d830b91865c30f3af1f8b779",
+      "db7a80688309cff559112c4ad732e853f3ad2d16f4536d20c3d3167986ac97d9"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true,
+    "run": "run-5a0c262ca9b07885"
+  },
+  {
+    "trial": "calllive",
+    "client": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      20887,
+      13268
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "f96f3a955dd192245c8ae357b986ed371118271e62b8d69c0fe8f530d73e9794",
+      "1e0ac5cf4cb2f5fe972710ae55fac1153d7e001e0190fb587e9baa64664d1d95"
+    ],
+    "checks": {
+      "classic": false,
+      "unnamed": false,
+      "same-origin": false,
+      "explicit-module": false,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": false,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true,
+    "run": "run-6417a6dfd0d1dc52"
+  },
+  {
+    "trial": "defaultsgo",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "failed",
+      "failed"
+    ],
+    "ms": [
+      31617,
+      31501
+    ],
+    "firstCodeParsed": false,
+    "firstTypeDefaults": [],
+    "digest": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "checks": null,
+    "executionExit": null,
+    "firstLiteralTypes": [],
+    "revised": true
+  },
+  {
+    "trial": "defaultsgoeffort",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      11404,
+      16867
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "2a5c6df5bdeb481bf8bd12269d87eb103ccf4c6e722c20558788788518b5f904",
+      "b07c23db7f11e5f50dbb43a5806349f7d3d0b02f087854f4e83def29c305e366"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [],
+    "revised": true
+  },
+  {
+    "trial": "defaultsgoeffort",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      28713,
+      16909
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "eab8b9493e0aab6ebc3a2e357730f284ed6ae5f4d58337e6e82b1894b213e999",
+      "25509313291b27a8313b2045e79b8a9c142e8676557b7f2d6c03d9f1492a3dbb"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true
+  },
+  {
+    "trial": "crossplan",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "failed",
+      "failed"
+    ],
+    "ms": [
+      31764,
+      32357
+    ],
+    "firstCodeParsed": false,
+    "firstTypeDefaults": [],
+    "digest": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "checks": null,
+    "executionExit": null,
+    "firstLiteralTypes": [],
+    "revised": true
+  },
+  {
+    "trial": "calllive",
+    "client": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68"
+    ],
+    "status": [
+      "failed"
+    ],
+    "ms": [
+      30565
+    ],
+    "checks": null,
+    "secondReceipt": false,
+    "run": "run-7f113942074d0b07"
+  },
+  {
+    "trial": "defaults",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68"
+    ],
+    "status": [
+      "complete"
+    ],
+    "ms": [
+      23937
+    ],
+    "checks": null,
+    "secondReceipt": false
+  },
+  {
+    "trial": "crossplan",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      12639,
+      24710
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "6079877cbbd840f37e25a88a0e9bd11d3d41f47ac842a0abb0013b70890bdfd9",
+      "6121cadfdf4f63c54fca95eda6b13afa8eca165a8b0b71097392c9764a3c6504"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [],
+    "revised": true
+  }
+]

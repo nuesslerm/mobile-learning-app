@@ -453,3 +453,26 @@ test("Given a declaration on another page, when judging revisions then retain mi
   for (const values of Object.values(scores)) values.sort();
   assert.deepEqual(scores, { cuelive: [7, 9, 9, 9], splitdeclarations: [0, 9], callscreen: [9, 9] });
 });
+
+test("Given shared quota exhaustion, when comparing plans then count failed submissions and refused follow-ups", () => {
+  const scores: Record<string, number[]> = {};
+  for (const row of json("provider-plans.json")) {
+    const source = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    const count = row.secondReceipt === false ? 1 : 2;
+    assert.deepEqual(row.source, source.steps.slice(0, count).map((step: Record<string, { id: string }>) => step[mode].id));
+    assert.equal(row.status.length, count);
+    assert.equal(row.ms.length, count);
+    if (row.trial === "calllive") assert.match(row.run, /^run-[a-f0-9]{16}$/);
+    if (row.checks) {
+      assert.deepEqual(row.status, ["complete", "complete"]);
+      assert.equal(row.executionExit, 0);
+      assert.equal(Object.keys(row.checks).length, 9);
+    } else if (count === 2) assert.deepEqual(row.status, ["failed", "failed"]);
+    else assert.equal(row.status[0], row.trial === "defaults" ? "complete" : "failed");
+    (scores[row.trial] ??= []).push(row.checks ? Object.values(row.checks).filter(Boolean).length : 0);
+  }
+  for (const values of Object.values(scores)) values.sort();
+  assert.deepEqual(scores, { calllive: [0, 4, 9, 9], defaults: [0], defaultsgo: [0], defaultsgoeffort: [9, 9], crossplan: [0, 9] });
+});
