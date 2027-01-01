@@ -1,0 +1,278 @@
+[
+  {
+    "arm": "single",
+    "case": "chrome-flight",
+    "status": "complete",
+    "deltas": 24,
+    "idea": 10621,
+    "code": 10844,
+    "example": 14039,
+    "attempts": [
+      {
+        "role": "solution",
+        "outcome": "finished",
+        "end_ms": 15481,
+        "reported_cost": 0.00189489
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "illustration": {
+      "expected": 7,
+      "stated": 7,
+      "program": "pass"
+    }
+  },
+  {
+    "arm": "single",
+    "case": "chrome-oranges",
+    "status": "complete",
+    "deltas": 15,
+    "idea": 13403,
+    "code": 13403,
+    "example": 16012,
+    "attempts": [
+      {
+        "role": "solution",
+        "outcome": "finished",
+        "end_ms": 16189,
+        "reported_cost": 0.00207081
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "illustration": {
+      "expected": 2,
+      "stated": 2,
+      "program": "pass"
+    }
+  },
+  {
+    "arm": "single",
+    "case": "firefox-flight",
+    "status": "failed",
+    "deltas": 7,
+    "idea": 28828,
+    "code": 29019,
+    "attempts": [
+      {
+        "role": "solution",
+        "outcome": "deadline",
+        "end_ms": 30550,
+        "reported_cost": null
+      }
+    ],
+    "checks": [
+      "no code"
+    ],
+    "illustration": {
+      "expected": 7,
+      "stated": null,
+      "program": "no program"
+    }
+  },
+  {
+    "arm": "single",
+    "case": "firefox-oranges",
+    "status": "complete",
+    "deltas": 20,
+    "idea": 21740,
+    "code": 21911,
+    "example": 24867,
+    "attempts": [
+      {
+        "role": "solution",
+        "outcome": "finished",
+        "end_ms": 25828,
+        "reported_cost": 0.00252501
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "illustration": {
+      "expected": 2,
+      "stated": 2,
+      "program": "pass"
+    }
+  },
+  {
+    "arm": "split",
+    "case": "chrome-flight",
+    "status": "complete",
+    "deltas": 35,
+    "code": 7634,
+    "idea": 11485,
+    "example": 12873,
+    "attempts": [
+      {
+        "role": "split_code",
+        "outcome": "finished",
+        "end_ms": 9674,
+        "reported_cost": 0.00122124
+      },
+      {
+        "role": "split_explanation",
+        "outcome": "finished",
+        "end_ms": 13986,
+        "reported_cost": 0.00172884
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "illustration": {
+      "expected": 7,
+      "stated": 8,
+      "program": "pass"
+    },
+    "separate_repair_test": {
+      "section": "Example",
+      "attempt": "deadline",
+      "duration_ms": 11865,
+      "reported_cost": null,
+      "resolved": false
+    }
+  },
+  {
+    "arm": "split",
+    "case": "chrome-oranges",
+    "status": "complete",
+    "deltas": 23,
+    "code": 8987,
+    "idea": 13874,
+    "example": 15269,
+    "attempts": [
+      {
+        "role": "split_code",
+        "outcome": "finished",
+        "end_ms": 10919,
+        "reported_cost": 0.001207335
+      },
+      {
+        "role": "split_explanation",
+        "outcome": "finished",
+        "end_ms": 16456,
+        "reported_cost": 0.001855335
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "illustration": {
+      "expected": 2,
+      "stated": 1,
+      "program": "pass"
+    },
+    "separate_repair_test": {
+      "section": "Example",
+      "attempt": "deadline",
+      "duration_ms": 10364,
+      "reported_cost": null,
+      "resolved": false
+    }
+  },
+  {
+    "arm": "split",
+    "case": "firefox-flight",
+    "status": "complete",
+    "deltas": 42,
+    "idea": 10082,
+    "example": 11738,
+    "code": 13368,
+    "attempts": [
+      {
+        "role": "split_explanation",
+        "outcome": "finished",
+        "end_ms": 13006,
+        "reported_cost": 0.001456455
+      },
+      {
+        "role": "split_code",
+        "outcome": "finished",
+        "end_ms": 16838,
+        "reported_cost": 0.00159933
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "illustration": {
+      "expected": 7,
+      "stated": 5,
+      "program": "pass"
+    },
+    "separate_repair_test": {
+      "section": "Example",
+      "attempt": "deadline",
+      "duration_ms": 11880,
+      "reported_cost": null,
+      "resolved": false
+    }
+  },
+  {
+    "arm": "split",
+    "case": "firefox-oranges",
+    "status": "complete",
+    "deltas": 19,
+    "code": 6578,
+    "idea": 12505,
+    "example": 13291,
+    "attempts": [
+      {
+        "role": "split_code",
+        "outcome": "finished",
+        "end_ms": 7973,
+        "reported_cost": 0.001064625
+      },
+      {
+        "role": "split_explanation",
+        "outcome": "finished",
+        "end_ms": 14025,
+        "reported_cost": 0.001563405
+      }
+    ],
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "illustration": {
+      "expected": 2,
+      "stated": 2,
+      "program": "wrong output"
+    },
+    "separate_repair_test": {
+      "section": "Code",
+      "attempt": "finished",
+      "duration_ms": 6719,
+      "reported_cost": 0.001266405,
+      "resolved": true
+    }
+  }
+]
