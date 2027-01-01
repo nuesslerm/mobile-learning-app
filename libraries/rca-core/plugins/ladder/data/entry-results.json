@@ -1,1 +1,36 @@
-{}
+{
+  "anthropic/claude-haiku-5-5": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:30",
+      "judge:vision": "broken-screens: screen-3: ok, not overlap"
+    }
+  },
+  "minimax/MiniMax-M3.1-Flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:contract",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts",
+      "implementer:unit": "parse-duration: parseDuration('1 h 2') throws no RangeError that names it"
+    }
+  }
+}
