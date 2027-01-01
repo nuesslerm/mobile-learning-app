@@ -332,3 +332,26 @@ Read the label on its own line and check the exact numerator and divisor against
 For the local comparison use the debug sender, fresh problem IDs and the recorded first and second views. Parse the submitted Python and inspect the type field's assigned value separately from its annotation. Then run the second program in the existing isolated sandbox. Check the original string call, options call, defaults, module selection, field ownership and declared choices. The two candidate trials used 8 real submissions. No extra inference step was added.
 
 Ask for concrete cues and a provisional model built from supplied fields only. An explicit declaration can then establish defaults or alternatives. The revised trials removed early assignments without losing the later checks. Three of the four provisional models still constrained type using a literal. One described the parent as controlling settings held by its child. A successful program check does not establish that the provisional explanation is exact. Review the rendered record names, arrows and responsibilities separately.
+
+## January 1 · What if the primary never answers?
+
+A local fault injection on 20403406a held the primary solution open without sending any text. The one configured alternate still launched after five seconds. In an isolated build it used MiniMax-M3 with reasoning disabled and buffered the entire reply. A complete, structurally valid draft could be returned at the original 30-second cutoff. This deliberately isolates the alternate. It cannot estimate a real recovery rate or time to visible output. The earliest draft time measures internal availability only. No ordinary Reader score includes these trials.
+
+[All 14 first presses](reserve.json) used the original CMLA sources. Match the first step by acquisition ID in comparison or expanded. Use the same isolated program checks as the original case. The four combinations of browser and problem for Flight and Oranges cover eight submissions across the three modes. Six additional Chrome screenshots cover Coins, Dice, Product, Projects, Water and Words.
+
+All 14 drafts passed the format checks by 14.691 seconds. Twelve programs passed all their checks, 52/61 checks overall. Coins read stdin instead of accepting the requested method arguments. Dice counted the initial state twice. A correct Chrome hybrid Flight program still illustrated a cost of 3 instead of the cheaper 2.
+
+### Does a second instruction fix it?
+
+The [six matched Chrome presses](reserve-instructions.json) cover those three defects and three controls. Use the same configuration and append the following to the alternate only.
+
+> Before writing code, infer the interface from the source. A LeetCode problem with named arguments requires a Solution method taking those arguments and returning the answer. Use stdin only for a stated input format. Check the smallest legal input by hand, then the next two. For a recurrence count the initial state once only. For a worked example calculate the cheapest legal result across all choices and use that result in the drawing.
+
+| Identical six inputs | Programs passing every check | Passing individual checks |
+| --- | ---: | ---: |
+| Standard prompt | 4/6 | 16/25 |
+| Additional instruction | 4/6 | 22/25 |
+
+Coins and Dice recovered and Flight illustrated 2. Projects mishandled compatible dates and performed a quadratic search. Oranges added one to a cell value of 2 instead of tracking elapsed minutes. Both had passed before. Each input ran once per arm, so this cannot isolate the effect of randomness.
+
+Keep the standard algorithm alternate. The trial would have let all four distinct faulty programs through. A structural check and an earlier finish do not establish correctness. The original first response still streams, a request may start one backup, and the 30-second server budget remains unchanged.

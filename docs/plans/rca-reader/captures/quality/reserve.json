@@ -1,0 +1,301 @@
+[
+  {
+    "case": "chrome-oranges",
+    "mode": "ax",
+    "source": "b561061f-d5c6-4690-97e6-a58f102e7338",
+    "status": "complete",
+    "reportedCost": 0.00250038,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5002,
+    "end": 12292,
+    "checked": 12295,
+    "valid": true,
+    "program": "8a4a7d970cb1fb111aff0d046ffea126e06a4eb006e6a7c0e7632cc6535a61f9",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "firefox-flight",
+    "mode": "ax",
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "reportedCost": 0.00173748,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5001,
+    "end": 9565,
+    "checked": 9567,
+    "valid": true,
+    "program": "185a5cd50a9d9f8a39ed70eff3f641251474d65ebb9fa4bdcac3481e6fd1d059",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-flight",
+    "mode": "hybrid",
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "complete",
+    "reportedCost": 0.00297072,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5001,
+    "end": 14686,
+    "checked": 14691,
+    "valid": true,
+    "program": "ccf8aaebf0293cd939a42d9f2f2124e85524ec92e00ed688b9b697109238336a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-oranges",
+    "mode": "hybrid",
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "reportedCost": 0.00259968,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5003,
+    "end": 10201,
+    "checked": 10203,
+    "valid": true,
+    "program": "2fb30494bdadc7b4ced41c9dbf3a5b53f35d4dba58323c9520e08a7755e78ca2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "firefox-oranges",
+    "mode": "hybrid",
+    "source": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+    "status": "complete",
+    "reportedCost": 0.00244578,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5001,
+    "end": 9469,
+    "checked": 9470,
+    "valid": true,
+    "program": "fc7db2b31c670d93560c6c1f529465a7c7e465bcfbe4668863564f7328bd0d36",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-coins",
+    "mode": "screenshot",
+    "source": "202083e0-3cb2-44f8-b42a-deaa4ad5f3f3",
+    "status": "complete",
+    "reportedCost": 0.00168168,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5003,
+    "end": 11751,
+    "checked": 11752,
+    "valid": true,
+    "program": "f0ebddc5cd033b440c3945fa689b2cc787e9ab0532ac7a02d54cc7258ba1f0a6",
+    "checks": [
+      "runtime",
+      "runtime",
+      "runtime",
+      "runtime"
+    ]
+  },
+  {
+    "case": "chrome-dice",
+    "mode": "screenshot",
+    "source": "4b597f25-bfe9-44a2-93ff-ca35ed8e28d0",
+    "status": "complete",
+    "reportedCost": 0.00154728,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5002,
+    "end": 9206,
+    "checked": 9208,
+    "valid": true,
+    "program": "3a16a940a53c6d0c70737d1cd4755b9ccf2548f8ab5a881a9a39fa18c5ed3064",
+    "checks": [
+      "wrong output",
+      "wrong output",
+      "wrong output",
+      "wrong output",
+      "wrong output"
+    ]
+  },
+  {
+    "case": "chrome-flight",
+    "mode": "screenshot",
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "complete",
+    "reportedCost": 0.00256044,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5005,
+    "end": 12568,
+    "checked": 12572,
+    "valid": true,
+    "program": "e06ddaaabb38e2efc9fcf96f09c13e5aa97c30cbf5e81337d885ae3ba04ddb4c",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-product",
+    "mode": "screenshot",
+    "source": "7daa28c3-7ff0-4a02-8c7b-e2d11e7e7380",
+    "status": "complete",
+    "reportedCost": 0.00147318,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5003,
+    "end": 8516,
+    "checked": 8517,
+    "valid": true,
+    "program": "c3afdee3784c8ceb8d6f8dd96b0d0698ab2f421726bc8aded1653c9976fc1326",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-projects",
+    "mode": "screenshot",
+    "source": "9828c7af-617d-46a0-b0ec-5a925234f477",
+    "status": "complete",
+    "reportedCost": 0.00208398,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5002,
+    "end": 10768,
+    "checked": 10779,
+    "valid": true,
+    "program": "19d45ab529df3eec75fc53383f5579e62591167a62996abf991db6a00484b313",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-water",
+    "mode": "screenshot",
+    "source": "9491807c-3498-494f-ab08-d5e6e3e59311",
+    "status": "complete",
+    "reportedCost": 0.00170298,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5004,
+    "end": 9647,
+    "checked": 9648,
+    "valid": true,
+    "program": "d0a2d52842e53affe5de8c193050ac54542987a68cc8240265011d7af667a528",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "chrome-words",
+    "mode": "screenshot",
+    "source": "0914c6c6-110e-44ff-80af-46a683a6152b",
+    "status": "complete",
+    "reportedCost": 0.00169428,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5002,
+    "end": 9669,
+    "checked": 9671,
+    "valid": true,
+    "program": "84f389fc98b08217d0c1b24c5c3a69ce82b03dd5e122589fc1c45ac16271ccb6",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "firefox-flight",
+    "mode": "screenshot",
+    "source": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+    "status": "complete",
+    "reportedCost": 0.00205488,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5001,
+    "end": 10262,
+    "checked": 10265,
+    "valid": true,
+    "program": "7e77f0ceb58f6cf14ee7907cbe5c78847141a06631ed0ba702cf785c8e2b6697",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "case": "firefox-oranges",
+    "mode": "screenshot",
+    "source": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+    "status": "complete",
+    "reportedCost": 0.00175728,
+    "provider": "minimax/MiniMax-M3",
+    "variant": "none",
+    "backup": true,
+    "start": 5001,
+    "end": 10067,
+    "checked": 10071,
+    "valid": true,
+    "program": "6a260a1905df182f4e58d9be93b60738c0f5c065c65cbac1550b4bb1f3a57830",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  }
+]

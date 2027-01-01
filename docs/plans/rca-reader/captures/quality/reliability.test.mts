@@ -388,3 +388,43 @@ test("Given a sample call before a declaration, when scoring the model then dist
   assert.equal(guessedDefaults, 3);
   assert.equal(earlyLiterals, 3);
 });
+
+test("Given an unavailable primary, when checking completed backups then keep semantic failures separate", () => {
+  const sources = [...inputs, ...json("../expanded/acquisition.json").set];
+  const seen = new Set<string>();
+  let passed = 0;
+  let checks = 0;
+  let correct = 0;
+  for (const row of json("reserve.json")) {
+    const source = sources.find(item => item.browser + "-" + item.case === row.case);
+    assert.equal(row.source, source.steps[0][row.mode === "screenshot" ? "image" : row.mode].id);
+    assert.ok(!seen.has(row.source));
+    seen.add(row.source);
+    assert.equal(row.provider, "minimax/MiniMax-M3");
+    assert.equal(row.variant, "none");
+    assert.ok(row.backup && row.valid && row.status === "complete");
+    assert.ok(row.start >= 5000 && row.start < row.end && row.end <= row.checked && row.checked <= 30000);
+    assert.match(row.program, /^[a-f0-9]{64}$/);
+    assert.ok(row.checks.length > 0);
+    const count = row.checks.filter((check: string) => check === "pass").length;
+    if (count === row.checks.length) passed++;
+    checks += row.checks.length;
+    correct += count;
+  }
+  assert.deepEqual([seen.size, passed, correct, checks], [14, 12, 52, 61]);
+});
+
+test("Given the same six first presses, when the alternate gets extra guidance then report losses alongside recoveries", () => {
+  const prior = json("reserve.json");
+  const count = (row: { checks: string[] }) => row.checks.filter(value => value === "pass").length;
+  const changes = new Map<string, number>();
+  for (const row of json("reserve-instructions.json")) {
+    const before = prior.find((attempt: { source: string }) => attempt.source === row.source);
+    assert.deepEqual([row.case, row.mode, row.checks.length], [before.case, before.mode, before.checks.length]);
+    assert.ok(row.backup && row.valid && row.provider === before.provider && row.variant === before.variant);
+    assert.ok(row.start >= 5000 && row.start < row.end && row.end <= row.checked && row.checked <= 30000);
+    assert.ok(!changes.has(row.source));
+    changes.set(row.source, count(row) - count(before));
+  }
+  assert.deepEqual([...changes.values()].sort((a, b) => a - b), [-2, -1, 0, 0, 4, 5]);
+});
