@@ -121,3 +121,80 @@ test("Given an eight second classification, when the backup is overdue then it s
   assert.deepEqual(delays.get("clearclock"), [196, 194]);
   assert.ok(delays.get("confirmed")?.every(delay => delay >= 0 && delay < 1500));
 });
+
+const attempts = json("attempts.json");
+
+test("Given a working model, when no text arrives then activity alone cannot count as a response", () => {
+  let silentDeadlines = 0;
+  let unknownCosts = 0;
+  for (const row of attempts) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    assert.equal(row.acquisition, input.steps[row.press - 1][mode].id);
+    assert.ok(row.attempts.length > 0);
+    for (const call of [...row.attempts, ...row.routeAttempts]) {
+      if (call.reported_cost === null) unknownCosts++;
+      if (call.first_activity_ms != null) {
+        assert.ok(call.first_activity_ms >= call.start_ms);
+        assert.ok(call.first_activity_ms <= call.end_ms);
+        if (call.first_ms != null) assert.ok(call.first_ms >= call.first_activity_ms);
+        else if (call.outcome === "deadline") silentDeadlines++;
+      }
+      if (call.first_ms != null) assert.ok(call.first_ms <= call.end_ms);
+      if (call.outcome === "cancelled") assert.equal(call.provider_finished, false);
+    }
+    if (row.checks) assert.match(row.codeSha256, /^[0-9a-f]{64}$/);
+    if (row.receiptCheck) {
+      assert.match(row.run, /^run-[a-f0-9]{16}$/);
+      assert.equal(row.status, "complete");
+    }
+  }
+  assert.ok(silentDeadlines > 0);
+  assert.ok(unknownCosts > 0);
+});
+
+test("Given apparently correct revisions, when checking ownership then a repeated default still fails review", () => {
+  const prior = attempts.filter((row: { trial: string; press: number }) => row.trial === "connected" && row.press === 2);
+  assert.equal(prior.length, 2);
+  for (const row of prior) {
+    assert.equal(Object.keys(row.checks).length, 9);
+    assert.ok(Object.values(row.checks).every(Boolean));
+    assert.equal(row.structure.singleOwnerPerChoice, false);
+  }
+  const hosted = attempts.filter((row: { trial: string }) => row.trial === "scopedlive");
+  assert.equal(hosted.length, 8);
+  assert.ok(hosted.every((row: { receiptCheck: boolean }) => row.receiptCheck));
+  assert.equal(hosted.filter((row: { checks?: Record<string, boolean> }) =>
+    row.checks && Object.values(row.checks).every(Boolean)).length, 1);
+});
+
+test("Given a scrolled proposal, when routing drops new evidence then a reused receipt cannot count as a revision", () => {
+  const followup = (trial: string) => attempts.find((r: { trial: string; browser: string; press: number }) =>
+    r.trial === trial && r.browser === "chrome" && r.press === 2);
+  const ignored = followup("retained");
+  const delivered = followup("pagechange");
+  assert.equal(ignored.acquisition, delivered.acquisition);
+  assert.equal(ignored.reusedReceipt, true);
+  assert.equal(delivered.reusedReceipt, false);
+  assert.equal(delivered.status, "complete");
+  assert.equal(Object.keys(delivered.checks).length, 9);
+  assert.ok(Object.values(delivered.checks).every(Boolean));
+});
+
+test("Given two Flight timeouts, when scoring the first press then separate runnable code from a blank answer", () => {
+  const trials = json("backup-python.json");
+  const first = trials.filter((r: { trial: string; task: string; press: number }) =>
+    r.trial === "retainedcode" && r.task === "flight" && r.press === 1);
+  assert.equal(first.length, 2);
+  assert.ok(first.every((r: { status: string }) => r.status === "failed"));
+  assert.equal(first.filter((r: { codeSha256: string | null }) => r.codeSha256 === null).length, 1);
+  assert.deepEqual(first.find((r: { codeSha256: string | null }) => r.codeSha256 !== null).checks, Array(4).fill("pass"));
+  for (const row of trials) {
+    if (row.codeSha256) assert.match(row.codeSha256, /^[0-9a-f]{64}$/);
+    if (row.reusedReceipt) {
+      const earlier = trials.find((x: typeof row) => x.trial === row.trial && x.browser === row.browser && x.task === row.task && x.press === 1);
+      assert.equal(row.codeSha256, earlier.codeSha256);
+    }
+  }
+});

@@ -94,3 +94,67 @@ The diagram trial completed every stream. Chrome web still named the wrong class
 For the confirmed trial, web Chrome preserved the first design at timeout but still offered Retry. Its second answer lacked a Literal import and the repair returned no text. Web Firefox returned a working revision, then timed out while transcribing Sources. Both simulator revisions had no output. The code check runs only a closed Python fence under Code in an isolated container without network access. The nine checks cover three defaults, explicit module selection, two constructor forms, a named instance and both sets of permitted values. An execution error fails the candidate. A partial response that passes those checks still counts as a failed stream.
 
 Keep the primary and one bounded backup. Do not spend a third request on the same input. Preserve verified work, prioritize code before transcription and separate model completion, usable sections, revision visibility and semantic checks.
+
+## January 1 · Does the second call return a better model?
+
+[Per-press observations](attempts.json) cover only the Workers proposal. Each pair starts once and adds a different page once. The second page supplies the defaults and overloads that the first page omits. First-press completion therefore cannot establish coverage of the full contract. A repeated receipt is not a revision. The original [44 submissions](design-results.json) remain separate.
+
+In the first hosted group (appendlive and appendios), 7/8 submissions finished and all four revisions passed the nine sandbox checks. In scopedlive, 8/8 finished but only one revision passed all nine. Both groups used Chrome hybrid and Firefox screenshots on web and iPhone. Median time to the first nonempty model text among submissions with text fell from 19.5 s (7) to 9.4 s (8). This measures the earliest candidate, including candidates that lost. It does not measure paint, time to valid code or a population median. These are small sequential probes. The model setting, prompt and heading handling changed together.
+
+### What the extra call can change
+
+- The primary gets the ordered captures. When prior requirements are available the backup gets those requirements and the latest image plus accessibility text. Original-resolution detail alone did not recover both revisions.
+- Before a fast design backup replaces the primary, check the question and closed Python fence, typed relationships and repeated settings. Check the backup independently from the primary. Keep partial explanations on timeout and distinguish them from successful completions. A repair can consult the source assets directly.
+- A lost capture cannot be fixed by another solver after routing. In retained, Chrome classified a scrolled proposal as the old page. The draft stopped. In pagechange the revision included both captures. A separate forced-repeat regression reproduces the misclassification deterministically. It keeps an unchanged page with a toolbar update deduplicated.
+- A model that finishes can still miss a requirement. The hosted Chrome settinglive program passed a keyword to a class that did not declare it. Execution raised TypeError. In connected both programs passed the original checks yet repeated a setting, once with conflicting values in the example.
+
+### Reading the results
+
+One row per press includes acquisition ID, service revision or experimental suffix, answer and code hashes where available, model attempts, route calls and the local replay ID for a device run. Model times start at capture acceptance. The elapsed time also includes driver and transport work. A provider can be active without sending text. A null measurement is unknown. A cancelled call can cost money even if no cost was reported. A receipt check ties the visible revision to the accepted answer ID. It does not judge the explanation. The local API rows have no Reader recording. For a hosted run open the local replay page at the row's run anchor. Raw requests, source images, generated text and credentials stay out of this dataset.
+
+The nine checks after the second press exercise default loading, default name, default credentials, explicit module mode, the options record, legacy string support, an example call, credentials choices and worker types. An execution or discovery failure counts against the whole revision. The independent structure check flags unused typed records and identical defaulted Literal fields in more than one place. A declared constructor example is tracked separately. Manual review remains necessary for meaning, correct field ownership and clarity.
+
+| Trial | First completed | Revised | First text median (s) | All nine checks | No duplicate setting or unused record¹ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| compact | 1/2 | 2/2 | 24.9 | 1/2 | 1/2 |
+| append | 2/2 | 0/2 | 14.6 | 0/2 | 0/2 |
+| fastback | 2/2 | 2/2 | 18.4 | 2/2 | 2/2 |
+| attempts | 0/1 | 0/1 | — | 0/1 | 0/1 |
+| observed | 2/2 | 0/2 | 20.4 | 0/2 | 0/2 |
+| appendlive | 2/2 | 2/2 | 20.5 | 2/2 | 2/2 |
+| direct | 2/2 | 2/2 | 9.1 | 0/2 | 0/2 |
+| contract | 2/2 | 2/2 | 8.9 | 2/2 | 2/2 |
+| appendios | 1/2 | 2/2 | 13.8 | 2/2 | 2/2 |
+| scoped | 2/2 | 2/2 | 10.9 | 0/2 | 0/2 |
+| resolution | 2/2 | 2/2 | 13.4 | 1/2 | 1/2 |
+| scopedlive | 4/4 | 4/4 | 9.4 | 1/4 | 1/4 |
+| connected | 2/2 | 2/2 | 11.3 | 2/2 | 0/2 |
+| setting | 0/2 | 2/2 | 13.7 | 2/2 | 2/2 |
+| validated | 1/2 | 2/2 | 11.6 | 2/2 | 2/2 |
+| retained | 2/2 | 0/2 | 11.8 | 0/2 | 0/2 |
+| settinglive | 4/4 | 4/4 | 12.2 | 2/4 | 2/4 |
+| pagechange | 2/2 | 2/2 | 15.1 | 2/2 | 2/2 |
+| callcheck | 2/2 | 2/2 | 12.2 | 1/2 | 1/2 |
+| signature | 2/2 | 2/2 | 12.2 | 2/2 | 2/2 |
+| signatureproof | 2/2 | 2/2 | 10.6 | 2/2 | 2/2 |
+
+¹ Requires all nine checks first. The first-text median excludes submissions with no text and repeated receipts. Rows include all attempted pairs, including failures. Trials without a hosted run ID used the local service. Compact and append cover the append-only diagram fix. Fastback, attempts and observed cover provider settings, including a rejected model. Direct removed reasoning for the backup, contract tightened the instructions, scoped limited that change to confirmed proposals, and resolution changed image detail. Connected, setting and validated successively checked linked classes, duplicated settings and the presence of a question. Retained also kept partial explanations. These builds are exploratory comparisons, not interchangeable repetitions.
+
+### What survived the checks
+
+Of 45 first presses, 39 completed. Of 45 second presses, 38 delivered a completed revision. One other press returned the old answer. Across those 45 opportunities, 26 passed the nine executable checks. Do not combine these repeated experiments on one design with the independent Python problem set. Of 182 recorded solution attempts including repairs, 11 reached the deadline after showing activity without text. Only 84 reported costs, totalling $0.15070329. The separate 89 routing attempts are excluded from those figures.
+
+The settinglive group ran [d88ee349f](https://github.com/nuesslerm/mobile-learning-app/commit/d88ee349f). Both Reader clients reopened the exact final answer in chat. Web Chrome could not instantiate the generated options class. On iOS Firefox, the diagram showed the options as a field but the code assigned them to a third argument and required a separate name. This broke the two-argument call. The other two passed the original checks. Review the saved runs on the machine that recorded them.
+
+| Capture | Web Reader | iOS simulator |
+| --- | --- | --- |
+| Chrome hybrid | [Code failed](http://127.0.0.1:8894/rca.html#run-c269d985c525231f) | [Passed](http://127.0.0.1:8894/rca.html#run-124f160d97c68012) |
+| Firefox screenshot | [Passed](http://127.0.0.1:8894/rca.html#run-300102fb6a145cda) | [Missing overload](http://127.0.0.1:8894/rca.html#run-7ab3041d0acb8ee4) |
+
+Checking nested constructor arguments (callcheck) stopped the original constructor defect in a unit test. The next local Chrome answer still dropped an overload that it listed in Sources. Asking for a single signature comment before the fields produced four successful local revisions across two separate pairs (signature and signatureproof). One Chrome response still omitted the in-code usage example. Both trials used [bff98d844](https://github.com/nuesslerm/mobile-learning-app/commit/bff98d844). This small local sample does not establish a general success rate.
+
+### Python controls
+
+[18 press records](backup-python.json) cover the algorithm controls. An unconditional fast alternate produced a wrong fare in Firefox. Its next press reused that same answer. With the fast variant limited to proposals, the same AX case passed all four checks and its repeated press retained the correct fare. This comparison alone cannot isolate the effect of randomness.
+
+In the last eight local controls, both Oranges browsers passed all five checks on each press. Flight timed out on both initial presses. Chrome already had runnable code that passed all four cases, but the explanation ended mid-sentence. Firefox had only a partial question. Both follow-ups passed all four cases. Keep both timeouts in the reliability count even though one program was correct. No manual retry was counted as a first-press success.
