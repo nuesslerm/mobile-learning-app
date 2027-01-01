@@ -62,9 +62,11 @@ impl ThreadTurns for ThreadAsk {
     }
 }
 
-/// The text of the assistant, the tokens and how the turn ended, read from the thread's log until it finishes.
+/// The answer of the assistant, the tokens and how the turn ended, read from the thread's log until it finishes. The answer is what it
+/// said after its last tool call that it said anything after, as `claude -p` and `codex exec` print it: what comes before is narration.
 async fn read_turn(engine: &dyn ThreadEngine, thread: &str, turn: &str) -> Result<(String, Option<Usage>), String> {
     let (mut after, mut text, mut usage, mut why) = (0, String::new(), None, None);
+    let mut used_tool = false;
     let ended = waits::poll_until_async("the ask turn finishes", Duration::MAX, || loop {
         let page = match engine.history(thread, after, PAGE, false) {
             Ok(Some(page)) => page,
@@ -73,7 +75,15 @@ async fn read_turn(engine: &dyn ThreadEngine, thread: &str, turn: &str) -> Resul
         };
         for event in page.events.iter().inspect(|e| after = e.seq).filter(|e| e.turn.as_deref() == Some(turn)) {
             match event.kind.as_str() {
-                "message.delta" if event.data.get("role").and_then(Value::as_str) == Some("assistant") => text.push_str(event.data.get("text").and_then(Value::as_str).unwrap_or_default()),
+                "message.delta" if event.data.get("role").and_then(Value::as_str) == Some("assistant") => {
+                    let said = event.data.get("text").and_then(Value::as_str).unwrap_or_default();
+                    if used_tool && !said.trim().is_empty() {
+                        text.clear();
+                        used_tool = false;
+                    }
+                    text.push_str(said);
+                }
+                "tool.started" => used_tool = true,
                 "usage" => usage = Some(Usage { input: event.data["input_tokens"].as_f64(), output: event.data["output_tokens"].as_f64(), reasoning: None, cache_read: event.data["cache_read_tokens"].as_f64(), cache_write: None }),
                 "error" => why = event.data.get("message").and_then(Value::as_str).map(str::to_string).or(why.take()),
                 "turn.finished" => {
@@ -124,6 +134,22 @@ mod tests {
         // Then
         assert_eq!(text, "the answer");
         assert_eq!(usage, Some(Usage { input: Some(7.0), output: Some(2.0), reasoning: None, cache_read: Some(5.0), cache_write: None }));
+    }
+
+    #[tokio::test]
+    async fn given_a_turn_that_talks_between_its_tool_calls_when_its_log_is_read_then_the_answer_is_what_it_said_last() {
+        // Given a turn that says what it will do, uses a tool, answers in two pieces and ends on a tool call
+        let engine = MemoryThreads::default();
+        let id = thread(&engine);
+        let say = |text: &str| ThreadEvent::MessageDelta { role: Role::Assistant, text: text.into(), attachments: vec![] };
+        let tool = |call: &str| ThreadEvent::ToolStarted { call: call.into(), tool: "bash".into(), args: json!({}) };
+        for event in [say("I'll read the log first."), tool("c1"), say("\n"), say("- Start: 22:11\n"), say("- End: 22:29"), tool("c2"), ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None }] {
+            engine.record(&id, Some("u1"), event).unwrap();
+        }
+        // When the log is read
+        let (text, _) = read_turn(&engine, &id, "u1").await.unwrap();
+        // Then
+        assert_eq!(text, "- Start: 22:11\n- End: 22:29");
     }
 
     #[tokio::test]
