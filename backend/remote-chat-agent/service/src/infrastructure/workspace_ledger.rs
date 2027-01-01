@@ -2,6 +2,7 @@
 //! rows, written beside the target and renamed over it.
 use rca_exec_channel::{Place, WorkspaceLedger};
 use serde::{Deserialize, Serialize};
+use service_kit::trace::db_span;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -47,6 +48,7 @@ impl WorkspaceFile {
 
 impl WorkspaceLedger for WorkspaceFile {
     fn load(&self) -> Vec<(String, String, Place)> {
+        let _span = db_span("workspaces", "load").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let text = match std::fs::read_to_string(&self.path) {
             Ok(text) => text,
@@ -70,6 +72,7 @@ impl WorkspaceLedger for WorkspaceFile {
     }
 
     fn save(&self, owners: &HashMap<String, String>, places: &HashMap<String, Place>) {
+        let _span = db_span("workspaces", "save").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut rows: Vec<Row> = owners
             .iter()

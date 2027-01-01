@@ -2588,6 +2588,7 @@ dependencies = [
  "remote-chat-agent-core",
  "remote-chat-agent-render",
  "serde_json",
+ "service-kit",
  "tempfile",
  "tokio",
  "tokio-stream",

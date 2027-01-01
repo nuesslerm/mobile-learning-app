@@ -2,6 +2,7 @@
 use super::ambient::random_hex;
 use rca_service_core::infrastructure::StateStore;
 use serde_json::{Map, Value};
+use service_kit::trace::db_span;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -22,11 +23,13 @@ impl StateFile {
 
 impl StateStore for StateFile {
     fn get(&self, scope: &str, key: &str) -> Option<Value> {
+        let _span = db_span("agent_state", "get").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         self.read().get(scope)?.get(key).cloned()
     }
 
     fn scope(&self, scope: &str) -> Map<String, Value> {
+        let _span = db_span("agent_state", "scope").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         match self.read().remove(scope) {
             Some(Value::Object(keys)) => keys,
@@ -35,6 +38,7 @@ impl StateStore for StateFile {
     }
 
     fn set(&self, scope: &str, key: &str, value: Value) -> Result<(), String> {
+        let _span = db_span("agent_state", "set").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut all = self.read();
         let entry = all.entry(scope.to_string()).or_insert_with(|| Value::Object(Map::new()));
@@ -122,22 +126,29 @@ impl ReaderFiles {
         manifest.insert(scope.to_owned(), Value::Object(data));
         Self::replace(&self.path(scope), &manifest)
     }
-}
 
-impl StateStore for ReaderFiles {
-    fn get(&self, scope: &str, key: &str) -> Option<Value> {
-        self.scope(scope).remove(key)
-    }
-
-    fn scope(&self, scope: &str) -> Map<String, Value> {
+    fn keys(&self, scope: &str) -> Map<String, Value> {
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         self.load(scope).unwrap_or_else(|error| {
             tracing::error!(event = "reader.load_failed", %error);
             Map::new()
         })
     }
+}
+
+impl StateStore for ReaderFiles {
+    fn get(&self, scope: &str, key: &str) -> Option<Value> {
+        let _span = db_span("reader_state", "get").entered();
+        self.keys(scope).remove(key)
+    }
+
+    fn scope(&self, scope: &str) -> Map<String, Value> {
+        let _span = db_span("reader_state", "scope").entered();
+        self.keys(scope)
+    }
 
     fn set(&self, scope: &str, key: &str, value: Value) -> Result<(), String> {
+        let _span = db_span("reader_state", "set").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut data = if scope == "reader" && key == "library" { Map::new() } else { self.load(scope)? };
         if value.is_null() {

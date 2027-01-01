@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use leetcode_backend_core::application::ports::{PortResult, SessionStore};
 use leetcode_backend_core::domain::session::Session;
 use serde_json::Value;
+use service_kit::trace::traced_db;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use tokio::sync::Mutex;
@@ -49,20 +50,29 @@ impl FileSessionStore {
 #[async_trait]
 impl SessionStore for FileSessionStore {
     async fn get(&self) -> PortResult<Option<Session>> {
-        let _guard = self.lock.lock().await;
-        self.read().await
+        traced_db("leetcode_session", "get", async {
+            let _guard = self.lock.lock().await;
+            self.read().await
+        })
+        .await
     }
 
     async fn set(&self, session: &Session) -> PortResult<()> {
-        let _guard = self.lock.lock().await;
-        self.write(session).await
+        traced_db("leetcode_session", "set", async {
+            let _guard = self.lock.lock().await;
+            self.write(session).await
+        })
+        .await
     }
 
     async fn mark_expired(&self) -> PortResult<()> {
-        let _guard = self.lock.lock().await;
-        match self.read().await? {
-            Some(current) => self.write(&current.expired()).await,
-            None => Ok(()),
-        }
+        traced_db("leetcode_session", "mark_expired", async {
+            let _guard = self.lock.lock().await;
+            match self.read().await? {
+                Some(current) => self.write(&current.expired()).await,
+                None => Ok(()),
+            }
+        })
+        .await
     }
 }
