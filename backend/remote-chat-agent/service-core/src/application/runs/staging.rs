@@ -128,6 +128,16 @@ impl Staged {
             .collect()
     }
 
+    /// The paths of `changes`, without taking the files for delivered.
+    pub(super) fn changed_paths(&self) -> Vec<String> {
+        let now: HashMap<String, u64> = self.snapshot().iter().map(|(path, bytes)| (path.clone(), digest(bytes))).collect();
+        let made = now.iter().filter(|(path, held)| self.originals.get(*path).map_or(!generated(path), |before| before != *held)).map(|(path, _)| path);
+        let removed = self.originals.keys().filter(|path| !now.contains_key(*path));
+        let mut paths: Vec<String> = made.chain(removed).cloned().collect();
+        paths.sort();
+        paths
+    }
+
     /// The files the run created, rewrote or removed, for a caller that has the real tree: text as `content`, anything else as
     /// `contentBase64`, a removal as `deleted`. Skips what would not fit a reply.
     pub(super) fn changes(&mut self) -> Vec<Value> {

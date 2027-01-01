@@ -63,6 +63,9 @@ pub struct HostSetup<'a> {
     pub fs: &'a dyn WorkspaceFiles,
     pub prompt: String,
     pub cwd: String,
+    /// The paths a run changed in the directory staged for it, which is no checkout `git diff` could tell them from; absent when the
+    /// caller named its own, and for a question whose every file is attached to it.
+    pub staged: Option<&'a dyn Fn() -> Vec<String>>,
     pub pinned_cli: Option<String>,
     /// `AGENT_CLI`: the CLI a model of no known provider runs on.
     pub ledger: Box<dyn CooldownStore>,

@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex};
 struct Scripted {
     asked: Mutex<Vec<(String, Option<String>, String)>>,
     fail_first: bool,
+    /// What the turn writes over `add.mjs` in the directory its prompt names.
+    writes: Option<&'static str>,
 }
 
 #[async_trait]
@@ -21,6 +23,10 @@ impl ThreadTurns for Scripted {
         asked.push((driver.into(), model.map(str::to_string), prompt.into()));
         if self.fail_first && asked.len() == 1 {
             return Err(ThreadFailure { timeout: false, message: "the CLI crashed".into() });
+        }
+        if let Some(content) = self.writes {
+            let named = prompt.strip_prefix("Your working directory is ").and_then(|rest| rest.split_once(": ")).expect("the prompt names the directory").0;
+            std::fs::write(std::path::Path::new(named).join("add.mjs"), content).unwrap();
         }
         Ok(ThreadReply { text: "the answer".into(), thread: "t-1".into(), usage: Some(Usage { input: Some(10.0), output: Some(2.0), reasoning: None, cache_read: None, cache_write: None }) })
     }
@@ -61,4 +67,27 @@ async fn given_a_turn_that_fails_when_the_ladder_rotates_then_the_next_model_ans
     let body = served.json();
     assert_eq!((served.status, body["ok"].clone(), body["output"]["text"].clone()), (StatusCode::OK, json!(true), json!("the answer")), "{body}");
     assert_eq!(turns.asked.lock().unwrap().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_a_writing_run_with_files_when_the_turn_changes_one_then_it_counts_as_written_and_the_change_comes_back() {
+    // Given a turn that rewrites the file it was sent, in the directory its prompt names
+    let fixed = "export const add = (a, b) => a + b;\n";
+    let turns = Arc::new(Scripted { writes: Some(fixed), ..Scripted::default() });
+    let svc = service(&ready(), Options { ask_threads: Some(turns.clone()), ..Options::default() });
+    let asked = post("/runs").secret().json(json!({ "prompt": "fix add.mjs", "shape": "implementer:unit", "auto": true, "models": ["pp/m1"], "files": [{ "path": "add.mjs", "content": "export const add = (a, b) => a - b;\n" }] }));
+
+    // When a run that is expected to write is asked for
+    let body = svc.send(asked).await.json();
+
+    // Then the attempt is good and the caller gets the changed file
+    assert_eq!((body["ok"].clone(), body["output"]["diffStat"].clone()), (json!(true), json!("add.mjs")), "{body}");
+    assert_eq!(body["changes"], json!([{ "path": "add.mjs", "content": fixed }]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_a_writing_run_with_files_when_the_turn_only_talks_then_it_wrote_nothing() {
+    let svc = service(&ready(), Options { ask_threads: Some(Arc::new(Scripted::default())), ..Options::default() });
+    let body = svc.send(post("/runs").secret().json(json!({ "prompt": "fix add.mjs", "shape": "implementer:unit", "auto": true, "models": ["pp/m1"], "files": [{ "path": "add.mjs", "content": "x" }] }))).await.json();
+    assert_eq!((body["ok"].clone(), body["attempts"][0]["verdict"]["failureClass"].clone()), (json!(false), json!("wrote-nothing")), "{body}");
 }

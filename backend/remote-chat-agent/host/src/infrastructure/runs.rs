@@ -84,6 +84,7 @@ struct Host<'a> {
     fs: &'a dyn WorkspaceFiles,
     prompt: String,
     cwd: String,
+    staged: Option<&'a dyn Fn() -> Vec<String>>,
     pinned_cli: Option<String>,
     /// `AGENT_CLI`: the CLI a model of no known provider runs on.
     ledger: Box<dyn CooldownStore>,
@@ -150,7 +151,7 @@ impl RunHost for Host<'_> {
             Some(_) if opencode_only => error = Some(("crash".to_string(), "session, agent, variant, command and title are not supported: an ask runs as a thread turn".to_string())),
             Some(threads) => {
                 let driver = if cli == "claude" { "claudeAgent" } else { cli };
-                let prompt = if self.attach.is_empty() { self.prompt.clone() } else { format!("{}\n\nAttached files:\n{}", self.prompt, self.attach.iter().map(|p| format!("- {}", Path::new(&self.cwd).join(p).display())).collect::<Vec<_>>().join("\n")) };
+                let prompt = self.turn_prompt();
                 match self.runtime.block_on(threads.turn(driver, Some(model), &prompt)) {
                     Ok(reply) => {
                         text = reply.text;
@@ -167,7 +168,11 @@ impl RunHost for Host<'_> {
             }
             None => error = Some(("crash".to_string(), "no executor answers asks: set RCA_ASK_EXECUTOR".to_string())),
         }
-        if let Some(stat) = self.runtime.block_on(diff_stat(self.commands, &self.cwd)).filter(|s| !s.is_empty()) {
+        let stat = match self.staged {
+            Some(changed) => Some(changed().join("\n")),
+            None => self.runtime.block_on(diff_stat(self.commands, &self.cwd)),
+        };
+        if let Some(stat) = stat.filter(|s| !s.is_empty()) {
             self.diffs.insert(index, stat);
         }
         AttemptOutput { text, tool_events: Vec::new(), structured: true, error }
@@ -199,6 +204,7 @@ impl<'a> Host<'a> {
             fs: setup.fs,
             prompt: setup.prompt,
             cwd: setup.cwd,
+            staged: setup.staged,
             pinned_cli: setup.pinned_cli,
             ledger: setup.ledger,
             run_log_path: setup.run_log_path,
@@ -215,6 +221,19 @@ impl<'a> Host<'a> {
             events: HashMap::new(),
             threads,
         }
+    }
+
+    /// The prompt as the turn gets it. A turn starts in the workspace, so it is told the staged directory its work is in.
+    fn turn_prompt(&self) -> String {
+        let mut prompt = self.prompt.clone();
+        if self.staged.is_some() {
+            prompt = format!("Your working directory is {}: every relative path below is in it, and you read and change files only there.\n\n{prompt}", self.cwd);
+        }
+        if !self.attach.is_empty() {
+            let attached: Vec<String> = self.attach.iter().map(|p| format!("- {}", Path::new(&self.cwd).join(p).display())).collect();
+            prompt = format!("{prompt}\n\nAttached files:\n{}", attached.join("\n"));
+        }
+        prompt
     }
 }
 

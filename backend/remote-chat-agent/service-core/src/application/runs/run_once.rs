@@ -126,11 +126,14 @@ fn run(runs: &Runs, runtime: &Handle, request: &Request) -> Result<Value, Refuse
     let caller = request.caller.clone().unwrap_or_else(|| "dispatch".into());
     let began = Started { run_id: &input.run_id, prompt: &request.prompt, agent: request.agent.as_deref(), caller: &caller, claude_session_id: input.claude_session_id.as_deref(), started_ms: input.run_started_at };
     record.started(&began);
-    let setup = HostSetup { runtime, client: &runs.client, commands: runs.commands.as_ref(), fs: fs.as_ref(), prompt: request.prompt.clone(), cwd: cwd.clone(), pinned_cli: request.cli.clone(), ledger: ledger_store, run_log_path: run_log_path.clone(), session: request.session.clone(), agent: request.agent.clone(), variant: request.variant.clone(), title: request.title.clone(), auto: request.auto, attach: request.attach.clone(), command: request.command.clone() };
+    let works_on_files = request.auto || request.files.len() > request.attach.len();
+    let changed = staged.as_ref().filter(|_| works_on_files).map(|staged| || staged.changed_paths());
+    let setup = HostSetup { runtime, client: &runs.client, commands: runs.commands.as_ref(), fs: fs.as_ref(), prompt: request.prompt.clone(), cwd: cwd.clone(), staged: changed.as_ref().map(|paths| paths as &dyn Fn() -> Vec<String>), pinned_cli: request.cli.clone(), ledger: ledger_store, run_log_path: run_log_path.clone(), session: request.session.clone(), agent: request.agent.clone(), variant: request.variant.clone(), title: request.title.clone(), auto: request.auto, attach: request.attach.clone(), command: request.command.clone() };
     let mut host = runs.hosts.open(setup);
     let outcome = run_once(&mut *host, &input, ladders);
     let mut result = result_json(&outcome, &*host);
     let answered = outcome.ok_attempt.and_then(|i| host.session(i).map(|s| (i, s)));
+    let events = answered.as_ref().and_then(|(index, _)| host.events(*index)).unwrap_or_default();
     if let (Some((index, session)), Some(object)) = (&answered, result.as_object_mut()) {
         object.insert("session".into(), json!(session));
         if let Some(events) = host.events(*index) {
@@ -140,8 +143,8 @@ fn run(runs: &Runs, runtime: &Handle, request: &Request) -> Result<Value, Refuse
             object.insert("usage".into(), json!({ "input": usage.input, "output": usage.output, "reasoning": usage.reasoning, "cacheRead": usage.cache_read, "cacheWrite": usage.cache_write }));
         }
     }
+    drop(host);
     let row = read_run_log(fs.as_ref(), &run_log_path).into_iter().rev().find(|entry| entry.run_id == input.run_id);
-    let events = answered.as_ref().and_then(|(index, _)| host.events(*index)).unwrap_or_default();
     let tokens = row.as_ref().and_then(|r| r.tokens.as_ref()).map(|t| json!({ "total": t.total, "input": t.input, "output": t.output }));
     record.finished(&Finished { started: began, finished_ms: runs.now_ms(), ok: outcome.ok, model: row.as_ref().and_then(|r| r.model.clone()), tokens, cost: row.as_ref().and_then(|r| r.cost), events: &events });
     if let (Some(staged), Some(object)) = (staged.as_mut(), result.as_object_mut()) {
