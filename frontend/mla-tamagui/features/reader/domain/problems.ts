@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { notation } from './presentation';
+import { notation, sourceWave } from './presentation';
 import type { CodeSection } from './answer';
 import {
   append,
@@ -265,6 +265,8 @@ function walkthrough(raw = '') {
 export function parseStream(text: string) {
   const { fields, blocks } = readStream(text);
   const value = (key: string) => plainText(fields.get(key));
+  const sources = value('sources');
+  const example = sourceWave(value('example'), sources);
   const formula = displayFormula(fields.get('answer'));
   const detail = walkthrough(fields.get('walkthrough'));
   if (formula) {
@@ -276,7 +278,7 @@ export function parseStream(text: string) {
     ? {
         answer: value('answer'),
         formula,
-        examples: value('example') ? [value('example')] : [],
+        examples: example ? [example] : [],
         takeaway: value('takeaway'),
         ...detail,
         exampleFormula: displayFormula(fields.get('example')),
@@ -284,7 +286,7 @@ export function parseStream(text: string) {
       }
     : undefined;
   return {
-    question: [value('question'), value('sources')].filter(Boolean).join('\n\n'),
+    question: [value('question'), sources].filter(Boolean).join('\n\n'),
     questionFormula: displayFormula(fields.get('question')),
     code: streamedCode(blocks),
     explanation,

@@ -197,3 +197,15 @@ it('Given a wave using the input source value, when its cells are unambiguous th
   expect(gridExample('Wave: 2 0 / + + → 2 min')).toBeUndefined();
   expect(gridExample('Wave: 2 1 / 1 1 → 2 min')).toBeUndefined();
 });
+
+it('Given a source grid and legend, when the wave copies the input values then show the matching arrival diagram', () => {
+  const sources = '0 representing an empty cell, 1 representing a fresh orange, 2 representing a rotten orange.\ngrid = [[2,1,1],[1,1,0],[0,1,1]]';
+  const example = 'Wave: 2 1 1 / 1 1 . / . 1 1 → 4 minutes';
+  const read = (input: string) => parseStream(`## Answer\nSpread together.\n## Sources\n${input}\n## Example\n${example}`);
+  const answer = read(sources);
+  expect(gridExample(answer.explanation!.examples[0])?.rows).toEqual([['0', '1', '2'], ['1', '2', '.'], ['.', '3', '4']]);
+  expect(answer.question).toContain('[[2,1,1],[1,1,0],[0,1,1]]');
+  for (const other of ['', sources.replace('2,1,1', '2,0,1'), sources.replace('rotten', 'blocked')]) {
+    expect(read(other).explanation!.examples).toEqual([example]);
+  }
+});

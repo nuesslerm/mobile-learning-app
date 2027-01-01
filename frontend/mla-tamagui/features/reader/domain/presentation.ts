@@ -180,6 +180,23 @@ function arrivalTimes(rows: string[][]) {
   return true;
 }
 
+// A numeric wave can describe either the initial cells or their arrival times.
+export function sourceWave(example: string, source: string) {
+  const match = /^Wave:\s*([12. /]+?)\s*(?:→|->)\s*(.{1,24})$/i.exec(example);
+  if (!match || !match[1].includes('2') || !match[1].includes('1')) return example;
+  const cells = match[1].split('/').map((line) => line.trim().split(/\s+/));
+  if (cells.some((row) => row.some((cell) => cell.length !== 1))) return example;
+  const input = cells.map((row) => row.map((cell) => (cell === '.' ? 0 : Number(cell))));
+  if (
+    !/\b0 (?:representing|means|is) (?:an? )?(?:empty|blocked)\b/i.test(source) ||
+    !/\b1 (?:representing|means|is) (?:an? )?(?:fresh|target|uninfected)\b/i.test(source) ||
+    !/\b2 (?:representing|means|is) (?:an? )?(?:rotten|source|infected)\b/i.test(source) ||
+    !source.replace(/\s/g, '').includes(JSON.stringify(input))
+  ) return example;
+  const wave = example.replace(match[1], match[1].replace(/2/g, '0').replace(/1/g, '+'));
+  return gridExample(wave) ? wave : example;
+}
+
 export function gridExample(text: string) {
   const match = /^(Illustration[.:]?\s*)?(Grid|Wave):\s*([^→\n]+?)\s*(?:→|->)\s*(.{1,24})$/i.exec(
     text.trim()
