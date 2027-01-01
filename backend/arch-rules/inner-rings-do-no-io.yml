@@ -82,6 +82,7 @@ files:
   - "**/libraries/agent-api/exec-proc/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-proto/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
+  - "**/libraries/model-sources/rust/src/application/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"
   - "**/libraries/use-case/rust/src/application/**/*.rs"

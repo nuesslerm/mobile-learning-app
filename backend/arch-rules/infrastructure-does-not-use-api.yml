@@ -63,6 +63,7 @@ files:
   - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"
   - "**/libraries/logging/rust/src/infrastructure/**/*.rs"
   - "**/libraries/model-call/rust/src/infrastructure/**/*.rs"
+  - "**/libraries/model-sources/rust/src/infrastructure/**/*.rs"
   - "**/libraries/waits/rust/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/core/src/infrastructure/**/*.rs"

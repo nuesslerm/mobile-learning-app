@@ -523,6 +523,12 @@ ls:
   libraries/model-call/rust/src/*:
     .dir: snake_case
     .rs: snake_case
+  libraries/model-sources/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/model-sources/rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/rca-core/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
