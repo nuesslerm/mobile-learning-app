@@ -1,0 +1,2423 @@
+[
+  {
+    "key": "Flight-mini-low",
+    "model": "minimax-m3.1-flash",
+    "mode": "low",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:10:38+01:00",
+    "load": 35.4326171875,
+    "status": "done",
+    "first": 8615,
+    "code": 8615,
+    "end": 8638,
+    "after": 42.0341796875,
+    "output_sha": "ae451071aaa4468df959d4fe93a934a2ad879a4e06d7b047773b888531675495",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      49,
+      41
+    ],
+    "answer_words": 19,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "Flight-claudeAgent-low",
+    "model": "claude-sonnet-5-5",
+    "mode": "low",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:10:38+01:00",
+    "load": 35.4326171875,
+    "status": "done",
+    "first": 2733,
+    "code": 6396,
+    "end": 11974,
+    "after": 42.431640625,
+    "output_sha": "3d0f1ce6d07b9d92e8908a63d85ab9e84249452ecf0c5d1e100c252085b847f2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      30,
+      38
+    ],
+    "answer_words": 16,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-kimi-low",
+    "model": "kimi-k3.2-flash",
+    "mode": "low",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:10:47+01:00",
+    "load": 42.0341796875,
+    "status": "done",
+    "first": 19857,
+    "code": 19857,
+    "end": 19887,
+    "after": 49.10400390625,
+    "output_sha": "417a8e81a585e1560f33d192915c3b2346c1cc545842f5633713720a4917be2a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      31,
+      34
+    ],
+    "answer_words": 9,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "Flight-codex-low",
+    "model": "gpt-6.3-astra",
+    "mode": "low",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:10:38+01:00",
+    "load": 35.4326171875,
+    "status": "done",
+    "first": 6427,
+    "code": 14825,
+    "end": 31360,
+    "after": 49.10400390625,
+    "output_sha": "4799b1c81f650dfcbd49eb294ba24297877f4d41b30e336cf030bd6b49324d12",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      30,
+      22
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-claudeAgent-high",
+    "model": "claude-sonnet-5-5",
+    "mode": "high",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:10:50+01:00",
+    "load": 42.431640625,
+    "status": "done",
+    "first": 17279,
+    "code": 20535,
+    "end": 26557,
+    "after": 53.0556640625,
+    "output_sha": "f401ef6a7f87b35f2bc625bfa2f841feaafb6298ce047f6c23e007e32f760020",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      26,
+      28
+    ],
+    "answer_words": 10,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-claudeAgent-high",
+    "model": "claude-sonnet-5-5",
+    "mode": "high",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:11:17+01:00",
+    "load": 53.0556640625,
+    "status": "done",
+    "first": 13679,
+    "code": 16016,
+    "end": 20228,
+    "after": 52.84228515625,
+    "output_sha": "9b7b0f9dee13ad6912d7897927d12fab04317780cc9eb98e7f5566ad0368b6a0",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      27,
+      28
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-codex-high",
+    "model": "gpt-6.3-astra",
+    "mode": "high",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:11:10+01:00",
+    "load": 49.10400390625,
+    "status": "done",
+    "first": 11934,
+    "code": 20087,
+    "end": 35361,
+    "after": 49.6513671875,
+    "output_sha": "dc3f4ebdf104c4b8ce9775516a4984d4ce64bdd7929d6c234cd0981462e4f99d",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      30,
+      22
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-claudeAgent-low",
+    "model": "claude-sonnet-5-5",
+    "mode": "low",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:11:37+01:00",
+    "load": 52.84228515625,
+    "status": "done",
+    "first": 1698,
+    "code": 4542,
+    "end": 9891,
+    "after": 47.11669921875,
+    "output_sha": "783e541ade82364073c586267afa7beefded66a0c964896e514e62010a06f20c",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      35,
+      38
+    ],
+    "answer_words": 12,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-deep-low",
+    "model": "deepseek-v4.1-flash",
+    "mode": "low",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:11:07+01:00",
+    "load": 49.10400390625,
+    "status": "timeout",
+    "end": 45052,
+    "after": 45.66552734375,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "Rotting-codex-high",
+    "model": "gpt-6.3-astra",
+    "mode": "high",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:11:45+01:00",
+    "load": 49.6513671875,
+    "status": "done",
+    "first": 8247,
+    "code": 14269,
+    "end": 23761,
+    "after": 38.7978515625,
+    "output_sha": "6ad37e3691464b6e34042911d3f24ccf1ae1f53dc7ed150844454fd6d75161b4",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      28,
+      25
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-codex-low",
+    "model": "gpt-6.3-astra",
+    "mode": "low",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:12:09+01:00",
+    "load": 38.7978515625,
+    "status": "done",
+    "first": 7660,
+    "code": 13957,
+    "end": 23462,
+    "after": 33.8955078125,
+    "output_sha": "28791abe6f2a5a5402b501e731807db5dbd4d235b5ad9ad53442211f571730a5",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      28,
+      25
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-deep-high",
+    "model": "deepseek-v4.1-flash",
+    "mode": "high",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:11:52+01:00",
+    "load": 45.66552734375,
+    "status": "timeout",
+    "end": 45076,
+    "after": 32.86279296875,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "coins-claudeAgent-low",
+    "model": "claude-sonnet-5-5",
+    "mode": "low",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:12:38+01:00",
+    "load": 32.86279296875,
+    "status": "done",
+    "first": 4706,
+    "code": 6661,
+    "end": 11194,
+    "after": 33.46923828125,
+    "output_sha": "d3dc803a68a54a811c9b92dd8a0430ef7229a99c493cab1bb883910cd510d333",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      27,
+      40
+    ],
+    "answer_words": 15,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "coins-codex-low",
+    "model": "gpt-6.3-astra",
+    "mode": "low",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:12:38+01:00",
+    "load": 32.86279296875,
+    "status": "done",
+    "first": 9053,
+    "code": 12793,
+    "end": 24080,
+    "after": 37.951171875,
+    "output_sha": "c474c49686dc97a9dae175e5cd04067c554d7c8356bd1fa808bd9816f0864c8c",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      29,
+      21
+    ],
+    "answer_words": 10,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-kimi-high",
+    "model": "kimi-k3.2-flash",
+    "mode": "high",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:12:37+01:00",
+    "load": 32.86279296875,
+    "status": "done",
+    "first": 30522,
+    "code": 30522,
+    "end": 30557,
+    "after": 39.796875,
+    "output_sha": "5e4cdb1db45f3f8c77a5b072aba5f08ae82fc9a423ecd3ad2ed932be06bedefa",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      26,
+      30
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "coins-claudeAgent-high",
+    "model": "claude-sonnet-5-5",
+    "mode": "high",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:12:49+01:00",
+    "load": 33.46923828125,
+    "status": "done",
+    "first": 19374,
+    "code": 20891,
+    "end": 25187,
+    "after": 43.01611328125,
+    "output_sha": "333c0c1ba5411b1d183e87c2e1365fb06fe88cd7fa5eac4c4ed8cfcbbd373092",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      27,
+      31
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "coins-codex-high",
+    "model": "gpt-6.3-astra",
+    "mode": "high",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:13:02+01:00",
+    "load": 37.951171875,
+    "status": "done",
+    "first": 9585,
+    "code": 12274,
+    "end": 19792,
+    "after": 53.419921875,
+    "output_sha": "0d872642529574ed70a5e2917b4c2899cfba4065c78aca2dd06896e226fda40b",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      29,
+      21
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "dice-claudeAgent-high",
+    "model": "claude-sonnet-5-5",
+    "mode": "high",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:13:14+01:00",
+    "load": 43.01611328125,
+    "status": "done",
+    "first": 2695,
+    "code": 4743,
+    "end": 8758,
+    "after": 53.419921875,
+    "output_sha": "75628d3d83bb69699a56363b51cf15b8ba05b4e7b8d821f214cf9608ee927215",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      22,
+      29
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "dice-claudeAgent-low",
+    "model": "claude-sonnet-5-5",
+    "mode": "low",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:13:23+01:00",
+    "load": 53.419921875,
+    "status": "done",
+    "first": 2629,
+    "code": 4562,
+    "end": 8670,
+    "after": 59.71630859375,
+    "output_sha": "d7fad700a3b893542a2372b480db67fc1c41998f3123aca1588a5c947e5cbdd9",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      24,
+      28
+    ],
+    "answer_words": 13,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Flight-mini-high",
+    "model": "minimax-m3.1-flash",
+    "mode": "high",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:13:07+01:00",
+    "load": 39.796875,
+    "status": "done",
+    "first": 27406,
+    "code": 27406,
+    "end": 27451,
+    "after": 59.71630859375,
+    "output_sha": "8a8f24b486f5effa2bffc8398a063b46961c3b528ca7e66655407444f166964a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      32,
+      29
+    ],
+    "answer_words": 8,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-codex-high",
+    "model": "gpt-6.3-astra",
+    "mode": "high",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:13:22+01:00",
+    "load": 53.419921875,
+    "status": "done",
+    "first": 8817,
+    "code": 12422,
+    "end": 19324,
+    "after": 60.1630859375,
+    "output_sha": "f3102abe19fe2914d5966628feeb9a227f4caf5d6c8703dbe9b2eed125abeae8",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      25,
+      18
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "water-claudeAgent-high",
+    "model": "claude-sonnet-5-5",
+    "mode": "high",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:13:32+01:00",
+    "load": 59.71630859375,
+    "status": "done",
+    "first": 16259,
+    "code": 17803,
+    "end": 21807,
+    "after": 62.99169921875,
+    "output_sha": "1b0f835408599b700b5c8432168ca0a3a6f40c5d396459b423b8823d4993be2a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      27,
+      24
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "dice-codex-low",
+    "model": "gpt-6.3-astra",
+    "mode": "low",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:13:41+01:00",
+    "load": 60.1630859375,
+    "status": "done",
+    "first": 7326,
+    "code": 11416,
+    "end": 21003,
+    "after": 60.00732421875,
+    "output_sha": "e4928013546f13c19f5321c6823bad221bebf05910acc110c2dabe072daa8cc9",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      25,
+      18
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "water-claudeAgent-low",
+    "model": "claude-sonnet-5-5",
+    "mode": "low",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:13:54+01:00",
+    "load": 62.99169921875,
+    "status": "done",
+    "first": 2705,
+    "code": 4959,
+    "end": 9360,
+    "after": 60.00732421875,
+    "output_sha": "c4196349973098f7cdda2690669d214dd6c057c44f444a4b371b53ef089f1a60",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      31,
+      31
+    ],
+    "answer_words": 19,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-deep-high",
+    "model": "deepseek-v4.1-flash",
+    "mode": "high",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:13:35+01:00",
+    "load": 59.71630859375,
+    "status": "done",
+    "first": 40547,
+    "code": 40547,
+    "end": 40580,
+    "after": 54.96337890625,
+    "output_sha": "7f8c11cb62efe9f37441cae4478b1cd98a169d7a816c87c1676f1c5ffdb5338a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      29,
+      24
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-codex-high",
+    "model": "gpt-6.3-astra",
+    "mode": "high",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:14:02+01:00",
+    "load": 60.00732421875,
+    "status": "done",
+    "first": 15623,
+    "code": 18394,
+    "end": 28026,
+    "after": 51.009765625,
+    "output_sha": "59a97a845c1712d893c30a456416e3c120eb981eb53364015c5f6efcefda7a44",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      25,
+      29
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-kimi-high",
+    "model": "kimi-k3.2-flash",
+    "mode": "high",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:14:15+01:00",
+    "load": 54.96337890625,
+    "status": "done",
+    "first": 20671,
+    "code": 20671,
+    "end": 20702,
+    "after": 55.0927734375,
+    "output_sha": "f33732f0f451021e9f7ae9216732749ac157fbdfdce3e18c94723f9da9ae2986",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      22,
+      23
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-codex-low",
+    "model": "gpt-6.3-astra",
+    "mode": "low",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:14:30+01:00",
+    "load": 51.009765625,
+    "status": "done",
+    "first": 6589,
+    "code": 10562,
+    "end": 19238,
+    "after": 59.70947265625,
+    "output_sha": "2a397cac616f3efff674dcf619734ef00dec882455001575d3ba36089f778dbf",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      23,
+      23
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-mini-high",
+    "model": "minimax-m3.1-flash",
+    "mode": "high",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:14:36+01:00",
+    "load": 55.0927734375,
+    "status": "done",
+    "first": 16085,
+    "code": 16085,
+    "end": 16116,
+    "after": 64.45703125,
+    "output_sha": "0f4d6234b8e04bf7cfc0502e9010d1aa052846edfcab48b415c426cae5165af5",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      29,
+      27
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "Rotting-mini-low",
+    "model": "minimax-m3.1-flash",
+    "mode": "low",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:14:52+01:00",
+    "load": 64.45703125,
+    "status": "done",
+    "first": 16947,
+    "code": 16947,
+    "end": 16975,
+    "after": 75.15185546875,
+    "output_sha": "4ef69556a1c5084f74f84cd038e556eaf4769b33c376c4cc987086258e4d8b1b",
+    "checks": [
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "standalone_checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "function": "orangesRotting",
+    "question_lengths": [
+      30,
+      30
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": false,
+    "complete": true,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-claudeAgent-medium",
+    "model": "claude-sonnet-5-5",
+    "mode": "medium",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:15:09+01:00",
+    "load": 75.15185546875,
+    "status": "done",
+    "first": 2255,
+    "code": 4368,
+    "end": 8675,
+    "after": 81.787109375,
+    "output_sha": "9afbd6bf560b7986cc18dfa9aafe0f0072926d7fab085e657d20caf49c77b590",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      32,
+      28
+    ],
+    "answer_words": 19,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-kimi-low",
+    "model": "kimi-k3.2-flash",
+    "mode": "low",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:15:09+01:00",
+    "load": 75.15185546875,
+    "status": "done",
+    "first": 9096,
+    "code": 9096,
+    "end": 9139,
+    "after": 81.787109375,
+    "output_sha": "99f3186d58f06abf28a977bfce8a59145de051232039533a1e431613afebfc98",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      31,
+      33
+    ],
+    "answer_words": 11,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-claudeAgent-medium",
+    "model": "claude-sonnet-5-5",
+    "mode": "medium",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:15:17+01:00",
+    "load": 81.787109375,
+    "status": "done",
+    "first": 2229,
+    "code": 4078,
+    "end": 8589,
+    "after": 87.45654296875,
+    "output_sha": "7082f037f1e75985f7ed1e1ce82036b67a590f914bf522c67b8d59980de68303",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      22,
+      27
+    ],
+    "answer_words": 15,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "coins-claudeAgent-medium",
+    "model": "claude-sonnet-5-5",
+    "mode": "medium",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:15:26+01:00",
+    "load": 87.45654296875,
+    "status": "done",
+    "first": 3958,
+    "code": 6007,
+    "end": 11142,
+    "after": 90.31982421875,
+    "output_sha": "8a65f7f596ac1f96eba0852ad9bbfe557a47d9926a09bdf184251e0d9d03978a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      27,
+      30
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-claudeAgent-medium",
+    "model": "claude-sonnet-5-5",
+    "mode": "medium",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:15:37+01:00",
+    "load": 90.31982421875,
+    "status": "done",
+    "first": 1781,
+    "code": 4486,
+    "end": 9865,
+    "after": 92.0478515625,
+    "output_sha": "cdfa5c8d2f5a72a146bb4c7231899a45026cce785022923514b82f2ce9bfc3ed",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      25,
+      30
+    ],
+    "answer_words": 14,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "Rotting-deep-low",
+    "model": "deepseek-v4.1-flash",
+    "mode": "low",
+    "case": "Rotting",
+    "sha": "0256ca5bb8ca75376752532e554f01af9272dad696c9ae96add2f1125bcd1f93",
+    "start": "2027-01-01T15:15:18+01:00",
+    "load": 81.787109375,
+    "status": "timeout",
+    "end": 45055,
+    "after": 95.21728515625,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "Flight-claudeAgent-medium",
+    "model": "claude-sonnet-5-5",
+    "mode": "medium",
+    "case": "Flight",
+    "sha": "ca685d99d9e61c82ed144a90cf5d224d634a7d039464645d036e944ee8022b1e",
+    "start": "2027-01-01T15:15:47+01:00",
+    "load": 92.0478515625,
+    "status": "done",
+    "first": 11699,
+    "code": 14996,
+    "end": 20795,
+    "after": 97.44189453125,
+    "output_sha": "3c35105f1f12958f25e6229643a30e0a257273c15a06def67a321a201f5be7f8",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      31,
+      30
+    ],
+    "answer_words": 10,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true
+  },
+  {
+    "key": "coins-kimi-low",
+    "model": "kimi-k3.2-flash",
+    "mode": "low",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:16:04+01:00",
+    "load": 95.21728515625,
+    "status": "done",
+    "first": 14963,
+    "code": 14963,
+    "end": 14989,
+    "after": 98.59716796875,
+    "output_sha": "0f96879d2ffeeaa693e08ea0597328707a97cc34b6e7d6b6a79bb6d081f67331",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      26,
+      26
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "coins-deep-low",
+    "model": "deepseek-v4.1-flash",
+    "mode": "low",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:16:19+01:00",
+    "load": 98.59716796875,
+    "status": "done",
+    "first": 25519,
+    "code": 25519,
+    "end": 25553,
+    "after": 103.935546875,
+    "output_sha": "32f53d7d577ee15fa91798bf9e2fa35bae572aea0757234e0bcec2696d70443e",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      30,
+      31
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "coins-mini-low",
+    "model": "minimax-m3.1-flash",
+    "mode": "low",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:16:44+01:00",
+    "load": 103.935546875,
+    "status": "done",
+    "first": 11448,
+    "code": 11448,
+    "end": 11476,
+    "after": 85.86083984375,
+    "output_sha": "d0df3550d9b931ef7af210754be6e3ebe7b15519a6311af903b2e29244be6e95",
+    "checks": [
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "standalone_checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "function": "coin_change",
+    "question_lengths": [
+      28,
+      25
+    ],
+    "answer_words": 16,
+    "compact": false,
+    "passed": false,
+    "complete": true,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "coins-mini-high",
+    "model": "minimax-m3.1-flash",
+    "mode": "high",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:16:56+01:00",
+    "load": 85.86083984375,
+    "status": "done",
+    "first": 26125,
+    "code": 26125,
+    "end": 26152,
+    "after": 67.02685546875,
+    "output_sha": "a995b6321decba305102a5f7de8254d8fc65b2f75d37b8d3e5f8ffd9a3b05251",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      28,
+      29
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "coins-deep-high",
+    "model": "deepseek-v4.1-flash",
+    "mode": "high",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:17:22+01:00",
+    "load": 67.02685546875,
+    "status": "timeout",
+    "end": 45057,
+    "after": 43.66796875,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "coins-kimi-high",
+    "model": "kimi-k3.2-flash",
+    "mode": "high",
+    "case": "coins",
+    "sha": "dbae6261b580ce4a6ca9acb7bdf61aa0767a3437a794d2a967e64bb2eac7e368",
+    "start": "2027-01-01T15:18:07+01:00",
+    "load": 43.66796875,
+    "status": "done",
+    "first": 23224,
+    "code": 23224,
+    "end": 23254,
+    "after": 43.361328125,
+    "output_sha": "b48422c03d9fe11495ce87b26fb2e1afc14cd3f97bbb36cb0e6230a1c693cfea",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      30,
+      27
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-mini-high",
+    "model": "minimax-m3.1-flash",
+    "mode": "high",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:18:30+01:00",
+    "load": 43.361328125,
+    "status": "done",
+    "first": 33591,
+    "code": 33591,
+    "end": 33621,
+    "after": 46.12158203125,
+    "output_sha": "b8fcf67b9151c171aa80ef7c0dadf709002fdd17b2be919c7d57ed657ee3855b",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      25,
+      22
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-deep-high",
+    "model": "deepseek-v4.1-flash",
+    "mode": "high",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:19:04+01:00",
+    "load": 46.12158203125,
+    "status": "timeout",
+    "end": 45064,
+    "after": 60.8251953125,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "dice-kimi-high",
+    "model": "kimi-k3.2-flash",
+    "mode": "high",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:19:49+01:00",
+    "load": 60.8251953125,
+    "status": "done",
+    "first": 23357,
+    "code": 23357,
+    "end": 23393,
+    "after": 60.99560546875,
+    "output_sha": "cd1d887f8959e27ede503175219b8117c2b700c2ef13cdd9ec1c920c2deade35",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      28,
+      26
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-kimi-low",
+    "model": "kimi-k3.2-flash",
+    "mode": "low",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:20:12+01:00",
+    "load": 60.99560546875,
+    "status": "done",
+    "first": 8829,
+    "code": 8829,
+    "end": 8854,
+    "after": 60.076171875,
+    "output_sha": "8068ba85e914068a7cd7a29c2b22f7bad3d5e31ff73fb6a01a210839eeae44c2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      26,
+      32
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-deep-low",
+    "model": "deepseek-v4.1-flash",
+    "mode": "low",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:20:21+01:00",
+    "load": 60.076171875,
+    "status": "done",
+    "first": 41966,
+    "code": 41966,
+    "end": 42001,
+    "after": 79.30810546875,
+    "output_sha": "87396638be198663fd67c20b98a6b01342f68ac777be477c4926d45dfc53d288",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      31,
+      30
+    ],
+    "answer_words": 10,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "dice-mini-low",
+    "model": "minimax-m3.1-flash",
+    "mode": "low",
+    "case": "dice",
+    "sha": "b1a79ca0f3469fa49e960606f028fad66bee72e3f3e3faaf67e505a0674222fc",
+    "start": "2027-01-01T15:21:03+01:00",
+    "load": 79.30810546875,
+    "status": "done",
+    "first": 16936,
+    "code": 16936,
+    "end": 16965,
+    "after": 70.73828125,
+    "output_sha": "f88cd01a5b0d65ed9a80cab7b088ab5f1889e38ae88c40bda5c634dfe081400a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      25,
+      21
+    ],
+    "answer_words": 15,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-mini-high",
+    "model": "minimax-m3.1-flash",
+    "mode": "high",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:21:20+01:00",
+    "load": 70.73828125,
+    "status": "done",
+    "first": 41038,
+    "code": 41038,
+    "end": 41096,
+    "after": 72.5068359375,
+    "output_sha": "ab234bbb5207e8cb059e1d1313e8c2795ac5c89165cebe748441594729b15eb1",
+    "checks": [
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined",
+      "NameError: name 'Solution' is not defined"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "standalone_checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "function": "trap",
+    "question_lengths": [
+      29,
+      29
+    ],
+    "answer_words": 12,
+    "compact": true,
+    "passed": false,
+    "complete": true,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-deep-high",
+    "model": "deepseek-v4.1-flash",
+    "mode": "high",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:22:01+01:00",
+    "load": 72.5068359375,
+    "status": "timeout",
+    "end": 45077,
+    "after": 167.9580078125,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "water-kimi-high",
+    "model": "kimi-k3.2-flash",
+    "mode": "high",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:22:46+01:00",
+    "load": 167.9580078125,
+    "status": "done",
+    "first": 16631,
+    "code": 16631,
+    "end": 16668,
+    "after": 136.5556640625,
+    "output_sha": "885eb62d4ac1bc112d432d96b6bd5867b4dd54989947acbddbdb00489b8f7a98",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      28,
+      25
+    ],
+    "answer_words": 10,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-kimi-low",
+    "model": "kimi-k3.2-flash",
+    "mode": "low",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:23:03+01:00",
+    "load": 136.5556640625,
+    "status": "done",
+    "first": 11960,
+    "code": 11960,
+    "end": 11990,
+    "after": 113.0859375,
+    "output_sha": "8fc4d5d30d061da79e6a8803cb5577260140df1ee8b0d801214b9cf2a9562c21",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      32,
+      29
+    ],
+    "answer_words": 11,
+    "compact": true,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  },
+  {
+    "key": "water-deep-low",
+    "model": "deepseek-v4.1-flash",
+    "mode": "low",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:23:15+01:00",
+    "load": 113.0859375,
+    "status": "timeout",
+    "end": 45077,
+    "after": 72.9296875,
+    "output_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "checks": [
+      "missing",
+      "missing",
+      "missing",
+      "missing",
+      "missing"
+    ],
+    "sections": [],
+    "question_lengths": [],
+    "answer_words": null,
+    "compact": false,
+    "passed": false,
+    "complete": false,
+    "accepted": false,
+    "events": [
+      [
+        "reasoning"
+      ]
+    ],
+    "finish": [
+      "error"
+    ]
+  },
+  {
+    "key": "water-mini-low",
+    "model": "minimax-m3.1-flash",
+    "mode": "low",
+    "case": "water",
+    "sha": "b88b6a67c90a7f56e28cedebd27a8485591016bbb8d7a8711daaf2e57c81941c",
+    "start": "2027-01-01T15:24:00+01:00",
+    "load": 72.9296875,
+    "status": "done",
+    "first": 21596,
+    "code": 21596,
+    "end": 21643,
+    "after": 61.79248046875,
+    "output_sha": "3940b9dadb14af97de15e49619020c51b551ed9c1c442ce1918b33cc2c4a1c2f",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sections": [
+      "Question",
+      "Answer",
+      "Code",
+      "Sources",
+      "Cost",
+      "Example",
+      "Takeaway",
+      "Walkthrough"
+    ],
+    "question_lengths": [
+      33,
+      29
+    ],
+    "answer_words": 11,
+    "compact": false,
+    "passed": true,
+    "complete": true,
+    "accepted": true,
+    "events": [
+      [
+        "reasoning",
+        "text"
+      ]
+    ],
+    "finish": [
+      "stop"
+    ]
+  }
+]
