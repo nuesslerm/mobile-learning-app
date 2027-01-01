@@ -541,7 +541,7 @@ Exit: 0 pass, 1 the script failed or the harness errored (the report says which)
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro; `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START). --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes the page through the tailnet; --plain opens a plain page with no device frame, a little larger than the phone; --frame none one of exactly the phone's size. A preset given to --device exits 2 and names --screen-size. Record with start-recording and stop-recording.
 
-Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]`
+Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers] [--keep-drawings]`
 
 Examples:
 
@@ -553,7 +553,7 @@ wf browser start-device --device primary --color-scheme dark
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]
+Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers] [--keep-drawings]
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro;
 `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START).
@@ -561,7 +561,7 @@ Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN
 phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes
 the page through the tailnet; --plain opens a plain page with no device frame, a little larger than the phone; --frame none
 one of exactly the phone's size. A preset given to --device exits 2 and names --screen-size. --no-markers leaves the dots and arrows of taps and swipes off the page, for screenshots of the
-app alone. Record with start-recording and stop-recording.
+app alone. --keep-drawings lets `wf browser layers` read what a WebGL canvas shows. Record with start-recording and stop-recording.
 
 Result: the session's summary {name, engine, renderMode, devicePreset, orientation, keyboardMode, colorScheme, ...}
 ```
@@ -1317,7 +1317,7 @@ at least two models name it, and a likely defect when two call it one.
   --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
   --skins    the skins to judge (default: tamagui,orca,rn,shadcn)
   --only     judge only the screens whose name holds this text
-  --jobs     how many pairs at once (default 3, which are nine questions; the service stops answering at about ten)
+  --jobs     how many pairs at once (default 2, which are six questions; the service stops answering at about ten)
   --out      the record: {schema: "design-verdicts/1", pairs: [{screen, id, skin, of, models, places: [{element, agreed,
              kind, said: [{model, kind, difference}]}]}]}. It is read first and written after each pair, so a run that was
              stopped goes on where it was, and a pair is judged again only when a picture or the question changed

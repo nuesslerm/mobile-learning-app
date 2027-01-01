@@ -7002,8 +7002,8 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 ### 2027-01-01, the ladders come from a looked-up model table (#141, M4 to M6)
 
 - Before: a hand-written ladder file, a rotation list in the client and a price list synced by hand. After: each subscription is asked for its models (`opencode models`, `claude` initialize, `codex debug models`), models.dev gives capabilities and list prices, and a model joins the ladder of a job type by passing its two entry cases.
-- Entry tests: 22 models, 195 of 220 results, about 390 runs, all on flat-rate subscriptions. Two models at 0.07 to 0.3 dollars per million input tokens passed all ten job types (`opencode-go/muse-ember-1.1`, `kimi-code-plan-global/k3.2-flash`); Sonnet 5.5 and `openai/gpt-6.2-sol` passed nine. No rule of thumb by price held, which is why the test decides and not the name.
-- Each job type has 9 to 19 models of at least two subscriptions. 25 results are open: the MiniMax allowance ran out after 5 models' worth of runs, and `mimo-v2.6-flash` needs more than ten minutes for three job types. An open result keeps a model out of that ladder.
+- Entry tests: 22 models, 200 of 220 results, about 390 runs, all on flat-rate subscriptions. Two models at 0.07 to 0.3 dollars per million input tokens passed all ten job types (`opencode-go/muse-ember-1.1`, `kimi-code-plan-global/k3.2-flash`); Sonnet 5.5 and `openai/gpt-6.2-sol` passed nine. No rule of thumb by price held, which is why the test decides and not the name.
+- Each job type has 9 to 19 models of at least two subscriptions. 20 results are open: the MiniMax allowance ran out twice, also in the second run later that day, and `mimo-v2.6-flash` needs more than ten minutes for three job types. An open result keeps a model out of that ladder.
 - The table costs 3.1 s the first time and 1.4 s on `--refresh` for 55 models; a run reads it from memory. It is good for a day.
 - One opencode server stops answering at about ten runs at once, so the entry tests run six.
 - Found by trying it: a service that asks for models at its start finds its executor not yet connected and would have shown an empty table for an hour; it now asks again when nothing is known, and the hourly refresh starts an hour in.
@@ -7032,3 +7032,5 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 
 - All five that answered named the same three real faults: the editor's other theme, a key toolbar only the browser shows, and the console bar it pushes up.
 - Decision: three seats of different subscriptions, cheapest first. A seat without an answer in 180 s goes to the next model, and a model silent twice in a row is not asked again. A place counts when two name it. `--agent read-only` and `--variant` fail on the service for these models, so neither is passed.
+- Three pairs at once (nine questions) on the one opencode server finished no pair in ten minutes, while each of 13 vision models asked three at a time answered the same pair in 10 to 78 s (MiniMax aside, whose allowance is used up). `wf design judge` therefore asks about two pairs at once.
+- A WebGL canvas reads back empty once it was shown, so 89 browser screens a skin were drawn without the mascot. `wf browser start-device --keep-drawings` keeps the pixels; without it the layers say why a canvas has none.

@@ -23,6 +23,9 @@ const PAD: f64 = 96.0;
 const GAP: f64 = 64.0;
 const ROW_LABELS: f64 = 224.0;
 const HEADING: f64 = 96.0;
+const HEADING_TYPE: u32 = 64;
+/// Room for a letter of a heading, in its type size: a heading stays one line however long its route is.
+const LETTER: f64 = 0.6;
 const TWIN: f64 = 72.0;
 const COLUMN_LABELS: f64 = 96.0;
 const BETWEEN: f64 = 240.0;
@@ -136,8 +139,9 @@ fn section(route: &str, states: &[&Listed], visits: &[&Visit], verdicts: &[Value
     let (area, platform, start) = at;
     let (left, upper) = (PAD + ROW_LABELS, PAD + HEADING + TWIN + COLUMN_LABELS);
     let text = |name: String, text: &str, size: u32, strong: bool, at: [f64; 2], wide: f64| json!({ "name": name, "text": text, "size": size, "strong": strong, "x": at[0], "y": at[1], "width": wide });
-    let whole = ROW_LABELS + (width + GAP) * states.len() as f64;
-    let mut labels = vec![text("heading".into(), route, 64, true, [PAD, PAD], whole)];
+    let grid = ROW_LABELS + (width + GAP) * states.len() as f64 - GAP;
+    let whole = grid.max(route.chars().count() as f64 * f64::from(HEADING_TYPE) * LETTER);
+    let mut labels = vec![text("heading".into(), route, HEADING_TYPE, true, [PAD, PAD], whole)];
     for (c, state) in states.iter().enumerate() {
         labels.push(text(format!("column:{}", state.state()), state.state(), 28, true, [left + c as f64 * (width + GAP), PAD + HEADING + TWIN], width));
     }
@@ -163,7 +167,7 @@ fn section(route: &str, states: &[&Listed], visits: &[&Visit], verdicts: &[Value
             cells.push(cell);
         }
     }
-    let size = [left + states.len() as f64 * (width + GAP) - GAP + PAD, upper + visits.len() as f64 * (height + GAP) - GAP + PAD];
+    let size = [PAD + whole + PAD, upper + visits.len() as f64 * (height + GAP) - GAP + PAD];
     json!({ "name": route, "x": start, "y": 0, "width": size[0], "height": size[1], "labels": labels, "cells": cells,
         "twin": { "page": page(area, platform.twin()), "text": format!("The same on {}", platform.twin().label()), "x": PAD, "y": PAD + HEADING } })
 }
@@ -236,6 +240,11 @@ mod tests {
         let sections = &beside.areas.iter().flat_map(|area| area["pages"].as_array().unwrap()).find(|page| page["name"] == "Settings and account · iOS").unwrap()["sections"];
         assert_eq!(sections[0]["y"], sections[1]["y"]);
         assert!(sections[1]["x"].as_f64() > sections[0]["width"].as_f64());
+        // And a section of one state is wide enough for its route in one line
+        let long = [listed("x", "/settings/appearance/palette", "base")];
+        let wide = plan(&long, &[visit(Platform::Ios, "orca", &[("x", None)])], &["orca"], &[]).unwrap();
+        let widths = |planned: &Planned| planned.areas.iter().flat_map(|area| area["pages"].as_array().unwrap()).find_map(|page| page["sections"][0]["width"].as_f64()).unwrap();
+        assert!(widths(&wide) > widths(&beside));
         // And the home route is the library's
         assert_eq!(pages[4]["sections"][0]["name"], "/");
         // And the missed state is named with its reason and not among what is drawn

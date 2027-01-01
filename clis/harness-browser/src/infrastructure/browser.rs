@@ -463,6 +463,9 @@ fn start_device(p: &Args) -> Result<Value, Out> {
     if p.flag("no-markers") {
         m["markers"] = json!(false);
     }
+    if p.flag("keep-drawings") {
+        m["keepDrawings"] = json!(true);
+    }
     if p.flag("mute-audio") {
         m["launchArgs"] = json!(["--mute-audio"]);
     }
@@ -598,7 +601,7 @@ fn tailnet_forward(p: &Args) -> Result<Value, Out> {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&["device", "screen-size", "frame", "color-scheme", "orientation"], &["tailnet", "plain", "headless", "mute-audio", "no-markers"], Positional::None),
+        "start-device" => (&["device", "screen-size", "frame", "color-scheme", "orientation"], &["tailnet", "plain", "headless", "mute-audio", "no-markers", "keep-drawings"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),

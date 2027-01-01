@@ -13,8 +13,8 @@ pub(super) const SPEC: Spec = Spec { values: &["screens", "visits", "skins", "on
 const USAGE: &str = "wf design app --screens <list> --visits <dir> --out <dir>";
 const TWINS_USAGE: &str = "wf design twins --screens <list> --visits <dir> --out <file>";
 const JUDGE_USAGE: &str = "wf design judge --screens <list> --visits <dir> --out <file> [--jobs <n>]";
-/// Three pairs are nine questions at once; the service's one server stops answering at about ten.
-const JOBS: usize = 3;
+/// Two pairs are six questions at once; the service's one server stops answering at about ten, and nine were too many.
+const JOBS: usize = 2;
 const SKINS: &str = "tamagui,orca,rn,shadcn";
 
 fn skins(p: &Parsed) -> Vec<&str> {

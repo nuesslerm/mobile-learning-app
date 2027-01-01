@@ -19,6 +19,9 @@ const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) retur
 const FAKE_CAMERA: &str = include_str!("../../../cdp/src/infrastructure/js/fake_camera.js");
 const OPENED_URLS: &str = include_str!("../../../cdp/src/infrastructure/js/opened_urls.js");
 
+/// A WebGL canvas forgets its pixels once they are shown; with this it can still be read.
+const KEEP_DRAWINGS: &str = "(() => { const open = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, options) { return open.call(this, kind, String(kind).includes('webgl') ? { ...options, preserveDrawingBuffer: true } : options); }; })();";
+
 pub struct Device {
     spec: Value,
     preset: String,
@@ -186,6 +189,9 @@ pub fn open(args: &Value) -> Res<Session> {
         page.add_init_script(BINDING_WRAPPER)?;
         page.add_init_script(OPENED_URLS)?;
         page.add_init_script(FAKE_CAMERA)?;
+        if args.get("keepDrawings").and_then(Value::as_bool) == Some(true) {
+            page.add_init_script(KEEP_DRAWINGS)?;
+        }
         if keyboard_mock {
             page.add_init_script(FOCUS_SCRIPT)?;
         }

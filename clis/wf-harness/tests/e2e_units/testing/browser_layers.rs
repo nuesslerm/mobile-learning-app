@@ -336,6 +336,31 @@ fn given_a_picture_with_a_box_on_it_when_the_screens_layers_are_read_then_the_pi
     assert_eq!(characters.replace('\n', " "), "Two words that wrap here");
 }
 
+const WEBGL_PAGE: &str = r#"<!doctype html><title>webgl</title><body style="margin:0;background:rgb(10,10,11)">
+<canvas data-testid="drawn" width="40" height="40" style="display:block;width:40px;height:40px"></canvas>
+<script>const gl = document.querySelector('canvas').getContext('webgl'); gl.clearColor(0, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);</script>"#;
+
+#[test]
+fn given_a_webgl_canvas_when_its_layers_are_read_then_a_session_that_keeps_drawings_has_its_pixels_and_another_says_what_is_missing() {
+    // Given one page with a WebGL canvas in a session that keeps drawings and in one that does not
+    let s = browser_session("wf-browser-layers-webgl-", &serve_page(WEBGL_PAGE));
+    let canvas = |name: &str, options: Value| {
+        s.open(name, options);
+        s.result(&["open-link", &s.base, "--device", name]);
+        // When the layers of the screen are read after the page was shown
+        let read = s.result(&["layers", "--screen", "--device", name]);
+        read["root"]["children"].as_array().unwrap().iter().find(|c| c["id"] == "drawn").unwrap_or_else(|| panic!("no canvas in {read}")).clone()
+    };
+
+    let (kept, lost) = (canvas("kept", json!({ "keepDrawings": true })), canvas("lost", json!({})));
+
+    // Then the first has the picture the page shows
+    let png = base64::engine::general_purpose::STANDARD.decode(kept["pixels"].as_str().unwrap_or_else(|| panic!("no pixels in {kept}"))).unwrap();
+    assert!(harness_core::golden::decode(&png).unwrap().rgba.chunks(4).all(|pixel| pixel == [0, 255, 0, 255]));
+    // And the second names the option instead of handing out an empty picture
+    assert!(lost["pixels"].is_null() && lost["unread"].as_str().is_some_and(|why| why.contains("--keep-drawings")), "{lost}");
+}
+
 const SCROLLED_PAGE: &str = r#"<!doctype html><title>scrolled</title><body style="margin:0;background:rgb(10,10,11)">
 <div style="height:4000px"><div data-testid="bar" style="height:44px;background:rgb(28,28,30)"><span>Settings</span></div>
 <div data-testid="far-box" style="position:absolute;top:3000px;width:50px;height:50px;background:rgb(28,28,30)"></div>

@@ -513,9 +513,15 @@ export async function readLayers(spec: LayersSpec): Promise<LayersRead> {
     await image.decode();
     return image;
   };
+  const forgets = (canvas: HTMLCanvasElement): boolean => {
+    if (canvas.getContext('2d')) return false;
+    const drawn = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    return drawn?.getContextAttributes()?.preserveDrawingBuffer === false;
+  };
   // What a box shows that only a picture can, as a PNG of the box's size: a screenshot would hold what stands on it too.
   const pixelsOf = async (el: Element, cs: CSSStyleDeclaration, { width, height }: { width: number; height: number }): Promise<string> => {
     const own = el instanceof HTMLCanvasElement ? el : null;
+    if (own && forgets(own)) throw new Error('a WebGL canvas forgets its pixels: open the session with --keep-drawings');
     const image = el instanceof HTMLImageElement ? el : null;
     const source = own ?? (await loaded(image ? image.currentSrc || image.src : cs.backgroundImage.slice(5, -2)));
     const [wide, tall] = source instanceof HTMLImageElement ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height];

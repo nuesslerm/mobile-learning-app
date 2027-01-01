@@ -87,6 +87,8 @@
     "testedAt": "2027-01-01",
     "passed": [
       "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
       "implementer:integration",
       "implementer:unit",
       "implementer:visual"
@@ -123,6 +125,9 @@
     "testedAt": "2027-01-01",
     "passed": [],
     "failed": {
+      "implementer:contract": "key-value-store: node:internal/modules/esm/resolve:274 throw new ERR_MODULE_NOT_FOUND( ^ Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/private/var/folders/lk/w33l0r9926gbm_lkl5s5202h0000gn/T/.tmpLFzACD/store.cont",
+      "implementer:flow": "retry-worker: worker.flow.test.mts does not pass on the working code: worker.flow.test.mts holds no test",
+      "implementer:integration": "import-csv: a good file exits 1: node:internal/modules/cjs/loader:1386 throw err; ^ Error: Cannot find module '/private/var/folders/lk/w33l0r9926gbm_lkl5s5202h0000gn/T/.tmpdjmhUl/import.mts' at Function._resolveF",
       "implementer:unit": "page-window: pageWindow(5,10,4) is [3,4,5,6], not [4,5,6,7]"
     }
   },
@@ -173,7 +178,7 @@
       "runbook"
     ],
     "failed": {
-      "document": "incident: End: Unknown; requests all worked during 22:30\u201322:40. Duration: Unknown.",
+      "document": "incident: End: Unknown; requests all worked during 22:30–22:40. Duration: Unknown.",
       "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key"
     }
   },
