@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from libraries.evaluation.python.timing import observe
 from libraries.evaluation.python.plan import digest, encode, require, resolve
 
-MODELS = {
+MODELS: dict[str, dict] = {
     key: dict(subscription=sub, efforts=["low", "medium", "high"], ms=ms, tokens=tokens)
     for key, sub, ms, tokens in [
         ("claude-sonnet-5-5", "claude", 14180, 18775),
@@ -349,8 +349,195 @@ def timing(capture: Path, answer: Path, private: Path) -> dict:
     )
 
 
+def budget_check(private: Path) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from libraries.evaluation.python.ledger import Ledger
+
+    root = Path(tempfile.mkdtemp(dir=private.resolve()))
+    db = Ledger(root)
+    models = manifest(REGISTRY / "screen.json")["candidates"]
+    sol, astra, sonnet = [models[i]["stages"][0] for i in [3, 6, 0]]
+
+    def reserve(key: str, stage: dict, windows: list, phase: str = "routine") -> dict:
+        return db.admit(
+            phase,
+            digest(key),
+            stage,
+            1 if phase == "routine" else 3,
+            {"claude": 40, "codex": 40},
+            windows,
+            MODELS[stage["model"]]["tokens"],
+            dict(fixture=True),
+        )
+
+    # Given the second window is at the projected reserve, both model names must stop.
+    windows = [dict(remaining=85, projected=2), dict(remaining=41, projected=2)]
+    denied = [reserve(m["model"], m, windows)["status"] for m in (sol, astra)]
+    require(denied == ["reserve", "reserve"], "shared reserve violated")
+    # When two subscriptions compete for one admission, only one dispatch may begin.
+    barrier = threading.Barrier(2)
+
+    def race(stage: dict) -> dict:
+        barrier.wait(timeout=10)
+        return reserve(stage["model"], stage, [])
+
+    with ThreadPoolExecutor(2) as pool:
+        outcomes = list(pool.map(race, [sol, sonnet]))
+    require(
+        sorted(r["status"] for r in outcomes) == ["admitted", "cap"], "double dispatch"
+    )
+    winner = next(r for r in outcomes if r["status"] == "admitted")
+    require(winner["quota"] == "quota unknown", "unknown telemetry concealed")
+    result = dict(status="complete", tokens=123, text="fixture", verdict="pass")
+    db.finish(winner["key"], result)
+    # A worker exits after admission. The next open must charge the lost turn exactly once.
+    probe = """import sys,os,json
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from libraries.evaluation.python.ledger import Ledger
+from libraries.evaluation.python.plan import digest
+r=Ledger(Path(sys.argv[2])).admit('exploration',digest('lost'),json.loads(sys.argv[3]),3,{'codex':40,'claude':40},[],26939,{})
+os._exit(0 if r['status']=='admitted' else 1)
+"""
+    subprocess.run(
+        [sys.executable, "-I", "-B", "-c", probe, str(ROOT), str(root), encode(sol)],
+        check=True,
+    )
+    db = Ledger(root)
+    require(
+        reserve("lost", sol, [], "exploration")["status"] == "interrupted",
+        "lost charge",
+    )
+    require(reserve("later", sonnet, [])["status"] == "cap", "budget reset")
+    pair = [
+        reserve(
+            stage["model"] + "-active",
+            stage,
+            [dict(remaining=80, projected=1)],
+            "exploration",
+        )
+        for stage in [sol, sonnet]
+    ]
+    require(
+        all(r["status"] == "admitted" for r in pair),
+        "independent subscriptions blocked",
+    )
+    for item in pair:
+        db.finish(item["key"], result)
+    return dict(
+        live=0,
+        sharedReserve=denied,
+        competingWorkers=[r["status"] for r in outcomes],
+        routine=db.summary("routine"),
+        exploration=db.summary("exploration"),
+    )
+
+
+def reuse_check(capture: Path, answer: Path, private: Path) -> dict:
+    from libraries.evaluation.python.execute import execute
+    from libraries.evaluation.python.ledger import Ledger, fingerprint
+
+    directory = Path(tempfile.mkdtemp(dir=private.resolve()))
+    db = Ledger(directory)
+    source = load(capture)
+    answer_text = answer.read_text()
+    binary = build()
+    prompts = registry()
+    graphs = load(REGISTRY / "pipelines.json")
+    screen = load(REGISTRY / "screen.json")
+    spec = dict(screen, pipeline="checked")
+
+    def run() -> dict:
+        stages = resolve(spec, graphs, prompts, MODELS, catalog())["candidates"][0][
+            "stages"
+        ]
+
+        def replay(stage: dict, parents: dict) -> dict:
+            current = dict(stage)
+            if stage["id"] == "explanation":
+                current.update(model="gpt-6.2-sol", subscription="codex")
+            key = fingerprint(
+                current,
+                [digest(source)],
+                parents,
+                1,
+                dict(contract="1.1.0", playback=digest(answer_text)),
+            )
+            admitted = db.admit(
+                "routine", key, current, 12, screen["reserve"], [], 0, dict(fixture=True)
+            )
+            if admitted["status"] != "admitted":
+                return admitted
+            call = dict(
+                model=current["model"],
+                effort=current["parameters"]["effort"],
+                replay=str(directory),
+                template=prompts[current["prompt"]]["template"],
+                upstream=encode({k: v["text"] for k, v in parents.items()}),
+                recorded=answer_text.splitlines(True),
+            )
+            result = invoke(
+                binary, dict(stage=call, capture=source, end_to_end=False), directory
+            )
+            return db.finish(key, result)
+
+        return execute(stages, replay)
+
+    # Given a saved solution and explanation, when only explanation guidance changes
+    baseline = run()
+    require(
+        all(v["status"] == "complete" for v in baseline.values()), "missing baseline"
+    )
+    db = Ledger(directory)
+    prompt = prompts["explanation@1.0.0"]
+    prompt["template"] += " Use one concrete example."
+    prompt["digest"] = digest(prompt)
+    changed = run()
+    for name in ("solution", "explanation", "consistency"):
+        row = changed[name]
+        same = name == "solution"
+        require(
+            row["reused"] == same
+            and (row["receipt"] == baseline[name]["receipt"]) == same,
+            "invalid reuse",
+        )
+        require(("timing" not in row) == same, "cached latency credited")
+    # Then rerunning only a deterministic validator consumes no further calls.
+    before = db.summary("routine")
+    saved = load(directory / (changed["solution"]["key"] + ".json"))
+    require(
+        saved["text"] == answer_text and db.summary("routine") == before,
+        "invalid validator input",
+    )
+    again = run()
+    require(
+        all(v["reused"] for v in again.values()) and db.summary("routine") == before,
+        "repeat charged",
+    )
+    key = fingerprint({}, [digest(source)], {}, 1, {})
+    require(
+        key != fingerprint({}, [digest(source)], {}, 2, {})
+        and key != fingerprint({}, [digest(source), "revision"], {}, 1, {}),
+        "unmatched history reused",
+    )
+    return dict(
+        live=0,
+        baseline=len(baseline),
+        reused=[k for k, v in changed.items() if v["reused"]],
+        rerun=[k for k, v in changed.items() if not v["reused"]],
+        validatorCalls=0,
+        savedReplayCalls=sum(row["calls"] for row in before),
+        cachedLatency=False,
+    )
+
+
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) == 2 and args[0] == "budget-check":
+        return budget_check(Path(args[1]))
+    if len(args) == 4 and args[0] == "reuse":
+        return reuse_check(Path(args[1]), Path(args[2]), Path(args[3]))
     if len(args) == 4 and args[0] == "timing":
         return timing(Path(args[1]), Path(args[2]), Path(args[3]))
     if len(args) == 4 and args[0] == "smoke":

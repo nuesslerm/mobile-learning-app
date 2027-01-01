@@ -18,3 +18,16 @@ wf rca experiment timing "$capture" "$answer" "$private"
 The smoke invocation feeds recorded lines into native Claude Code and Codex session protocols, checks the image and prompt against their wire representation, then observes the Reader event stream in memory. A failure remains a failure. The same saved answer drives each graph for a scheduling check. Its content is unsuitable for comparing stage quality. The test host is built with Cargo's development dependencies. It cannot reach a provider in playback mode.
 
 The timing invocation advances a paused clock at native message delivery. The earlier checkpoints retain their own answer hashes. A separate cancellation is recorded without completion time. The score here is Reader structural validity. Production still applies the existing 30-second limit. Compare the [graph recording](C2.cast) and [clock recording](C3.cast).
+
+## Admission and reuse
+
+```sh
+wf rca experiment budget-check "$private"
+wf rca experiment reuse "$capture" "$answer" "$private"
+```
+
+These commands create disposable databases for offline acceptance tests only. Use one persistent study database for all paid work. Each admitted call occupies a slot before dispatch, including cancelled, failed and interrupted calls. The session that reserved the slot owns the result. A new process opening an abandoned request records the interruption and cannot send the request again. Failed attempts never become cache hits. Keep both the database and neighboring private files on restart.
+
+Claude and Codex each have one in-flight slot. Sol and Astra share the latter. An applicable window below the reserve after projected use blocks admission. When projections are unavailable, preserve known limits, flag uncertainty, and enforce the explicit invocation cap. Token counts are diagnostic. The [budget check](C4.cast) uses synthetic usage figures.
+
+[Stage reuse](C5.cast) requires a matching effective stage, input history, repetition, runtime and upstream result identities. A change to explanation instructions invalidates the dependent check even if the replayed text is identical. A cache hit returns the original receipt without a new timing sample.

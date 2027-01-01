@@ -1,0 +1,4 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798839016, "title": "Reader experiments C5"}
+[7e-05, "o", "$ sh \"$t/reuse\" 2>\"$t/reuse-build.log\"\r\n"]
+[2.15644, "o", "{\"baseline\":3,\"cachedLatency\":false,\"live\":0,\"ok\":true,\"rerun\":[\"explanation\",\"consistency\"],\"reused\":[\"solution\"],\"savedReplayCalls\":5,\"validatorCalls\":0}\r\n"]
+[2.16296, "o", "exit 0\r\n"]

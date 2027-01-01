@@ -7053,3 +7053,8 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 
 - One [smoke run](../plans/rca-reader/experiments/C2.cast) covered 14 protocol replays in 4.43 s warm and 14.94 s with compilation. One [clock run](../plans/rca-reader/experiments/C3.cast) observed a 90 s response and cancellation in 1.98 s. Neither used provider capacity.
 - Keep fixture playback for graph and timing checks. Only live traffic can establish provider performance.
+
+### 2027-01-01 · Reader ledger and reuse (#145 C4–C5)
+
+- One simulated [admission run](../plans/rca-reader/experiments/C4.cast) took 1.28 s. Two simultaneous workers used one remaining slot. Restart retained the interrupted call.
+- One recorded [reuse run](../plans/rca-reader/experiments/C5.cast) took 2.16 s. It used five playback calls across the baseline, explanation edit and identical replay, saving four of nine. Zero provider calls. Keep per-stage reuse.
