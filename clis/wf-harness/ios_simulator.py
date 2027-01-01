@@ -345,10 +345,13 @@ def paired_desktop(args):
     desktop = next((b for b in json.loads(state.read_text())["backends"] if b["name"] == "agent-desktop"), None) if state.exists() else None
     if desktop is None:
         raise ValueError("case=paired needs a desktop: wf test backends up --only agent-desktop")
+    url = desktop["url"]
     if args.platform == "android":
-        # the app takes plain http only from this device, so the emulator's own port is sent on to the runner's
-        subprocess.run(["adb", "-s", args.device, "reverse", f"tcp:{desktop['port']}", f"tcp:{desktop['port']}"], check=True)
-    minted = subprocess.check_output([*shlex.split(desktop["mint"]), "--base-url", desktop["url"]], text=True)
+        # The app takes plain http only from this device, so a port of the emulator is sent on to the runner's.
+        # The emulator picks it (tcp:0): the runner's number can be in use there.
+        port = subprocess.check_output(["adb", "-s", args.device, "reverse", "tcp:0", f"tcp:{desktop['port']}"], text=True).strip()
+        url = f"http://127.0.0.1:{int(port)}"
+    minted = subprocess.check_output([*shlex.split(desktop["mint"]), "--base-url", url], text=True)
     return ["--env", "pair_url=" + json.loads(minted)["url"], "--env", "reply=" + desktop["reply"]]
 
 

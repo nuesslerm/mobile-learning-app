@@ -409,6 +409,33 @@ fn given_a_simulator_when_its_status_bar_is_fixed_and_released_then_the_clock_st
 }
 
 #[test]
+fn given_an_emulator_where_the_desktops_port_number_is_taken_when_the_phone_is_to_pair_then_the_link_names_a_port_the_emulator_picked() {
+    // Given a desktop on the runner, and an emulator on which that port number is in use.
+    let sandbox = SlotSandbox::new("wf-android-paired-desktop-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    sandbox.stub("adb", r#"echo "$*" >> "$(dirname "$0")/adb.log"; [ "$4" = tcp:0 ] && echo 41007 && exit; echo "adb: error: cannot bind listener: Address already in use" >&2; exit 1"#);
+    sandbox.stub("mint", r#"echo "{\"url\":\"$2/pair#token=abc\"}""#);
+    let desktop = json!({"name": "agent-desktop", "url": "http://127.0.0.1:39085", "port": 39085, "mint": sandbox.bin_dir.join("mint").display().to_string(), "reply": "Hello"});
+    sandbox.file(".agents/tmp/e2e-backends/backends.json", json!({"backends": [desktop]}).to_string());
+
+    // When the case that pairs with the desktop asks for its link.
+    let ask = "import argparse, json, ios_simulator\nprint(json.dumps(ios_simulator.paired_desktop(argparse.Namespace(command=['case=paired'], platform='android', device='emulator-5554'))))";
+    let run = std::process::Command::new("python3")
+        .args(["-B", "-c", ask])
+        .current_dir(sandbox.repo.join("clis/wf-harness"))
+        .env("PATH", format!("{}:{}", sandbox.bin_dir.display(), std::env::var("PATH").unwrap()))
+        .output()
+        .unwrap();
+
+    // Then the emulator's own port is sent on to the desktop's, and the link names the emulator's.
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(sandbox.calls("adb"), ["-s emulator-5554 reverse tcp:0 tcp:39085"]);
+    let flags: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(flags, json!(["--env", "pair_url=http://127.0.0.1:41007/pair#token=abc", "--env", "reply=Hello"]));
+}
+
+#[test]
 fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_exists_in_the_crate() {
     // Given the Python entry the CI step `wf test prepare-ios --stop-automation` runs, which adds crate folders to its import path
     let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
