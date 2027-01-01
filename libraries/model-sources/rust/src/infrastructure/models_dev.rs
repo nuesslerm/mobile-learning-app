@@ -48,12 +48,13 @@ struct Cost {
     input: f64,
     #[serde(default)]
     output: f64,
+    cache_read: Option<f64>,
 }
 
 impl Model {
     /// A plan lists its models at zero; that is not what they cost.
     fn price(&self) -> Option<Price> {
-        self.cost.as_ref().filter(|c| c.input > 0.0 || c.output > 0.0).map(|c| Price { input: c.input, output: c.output })
+        self.cost.as_ref().filter(|c| c.input > 0.0 || c.output > 0.0).map(|c| Price { input: c.input, output: c.output, cache_read: c.cache_read })
     }
 }
 

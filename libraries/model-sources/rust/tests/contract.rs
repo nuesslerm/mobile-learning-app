@@ -1,14 +1,32 @@
 //! The contract of the adapters: recorded answers of the three command lines and a pinned copy of the catalogue, behind the real adapters.
-use model_sources::{look_up, CommandLines, KeptFile, LookedUp, ModelsDev};
+use model_sources::{look_up, CommandLines, KeptFile, LookedUp, ModelsDev, Shell};
 use rca_ladder::subscription::{subscriptions, Subscriptions};
 use rca_ladder::table::{ModelTable, Passed, JOB_TYPES};
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 const NOW: i64 = 1_798_764_000_000;
 const HOUR: i64 = 60 * 60 * 1000;
+
+/// The programs of one directory, before those of the machine.
+struct Programs(String);
+
+impl Shell for Programs {
+    fn output(&self, program: &str, args: &[&str], input: &str) -> Result<String, String> {
+        let mut command = Command::new(program);
+        let mut child = command.args(args).env("PATH", &self.0).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+        let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+}
 
 struct World {
     dir: tempfile::TempDir,
@@ -50,7 +68,7 @@ impl World {
     fn look_up(&self, now: i64, refresh: bool) -> LookedUp {
         let path = format!("{}:/usr/bin:/bin", self.dir.path().display());
         let kept = KeptFile::new(self.dir.path().join("kept/models.json"));
-        look_up(&self.held.subscriptions, &ModelsDev::at(&self.url), &CommandLines::new(vec![("PATH".into(), path)]), &kept, now, refresh)
+        look_up(&self.held.subscriptions, &ModelsDev::at(&self.url), &CommandLines(Programs(path)), &kept, now, refresh)
     }
 
     fn catalogue_reads(&self) -> usize {
@@ -84,7 +102,7 @@ fn given_every_source_answers_when_the_models_are_looked_up_then_the_table_holds
 
     // And a plan that lists its models at zero shows what the maker asks for them
     let k3 = row("kimi-code-plan-global/k3").unwrap().facts.clone().unwrap().price.unwrap();
-    assert_eq!((k3.input, k3.output), (3.0, 15.0));
+    assert_eq!((k3.input, k3.output, k3.cache_read), (3.0, 15.0, Some(0.3)));
 
     // And every subscription offers something a ladder may pick
     for s in &world.held.subscriptions {

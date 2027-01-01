@@ -6,6 +6,6 @@ mod infrastructure;
 
 pub use application::look_up::{look_up, LookedUp, Miss};
 pub use application::ports::{Answer, Kept, Listing, Prices};
-pub use infrastructure::command_lines::CommandLines;
+pub use infrastructure::command_lines::{CommandLines, Shell};
 pub use infrastructure::kept_file::KeptFile;
 pub use infrastructure::models_dev::ModelsDev;

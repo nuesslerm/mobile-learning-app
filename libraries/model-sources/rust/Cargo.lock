@@ -401,7 +401,6 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
- "waits",
 ]
 
 [[package]]
@@ -427,12 +426,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "pin-project-lite"
-version = "0.2.19"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"
@@ -484,9 +477,9 @@ dependencies = [
 
 [[package]]
 name = "rca-ladder"
-version = "0.1.3"
+version = "0.2.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "e7f05382522f2903f339cbffb1abf5f2f72e1f4e8bfb7bb643fcd65a2ba83982"
+checksum = "32d7c9ac5f06480c121a1adf9c3326f77d1307462b5c0a550f0030ea43ab5951"
 dependencies = [
  "rca-core",
  "serde",
@@ -838,22 +831,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tracing"
-version = "0.1.45"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
-dependencies = [
- "pin-project-lite",
- "tracing-core",
-]
-
-[[package]]
-name = "tracing-core"
-version = "0.1.37"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
-
-[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -912,15 +889,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "waits"
-version = "0.3.4"
-source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "e8ab6936c4c0127aa5c0df2807dae9ab33f6692490bab306b540872c1741ae56"
-dependencies = [
- "tracing",
-]
 
 [[package]]
 name = "wasi"
