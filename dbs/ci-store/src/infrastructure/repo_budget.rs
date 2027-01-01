@@ -2,7 +2,7 @@ use sea_orm::sea_query::{Expr, ExprTrait};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, TransactionTrait};
 
-use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_plan, ci_plan_job, ci_plan_target, ci_run, ci_sample, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
+use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_plan, ci_plan_job, ci_plan_target, ci_run, ci_sample, ci_screen, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, ci_use_case, health_report, test_result, wf_usage};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
 use crate::application::ports::budget::{CacheBudget, Retention, SAMPLE_RUNS};
@@ -63,7 +63,7 @@ impl Retention for SqliteCiStore {
         keep.extend(ci_task::Entity::find().select_only().column(ci_task::Column::RunId).distinct().filter(ci_task::Column::Ts.gte(cutoff * 1000)).into_tuple::<String>().all(&tx).await.map_err(backend)?);
         keep.sort();
         keep.dedup();
-        keep_runs!(&tx, keep, ci_run, ci_job, ci_step, ci_task, ci_unit, ci_test, ci_test_step, ci_test_total, ci_cache_event, ci_concurrency, ci_sample, ci_plan, ci_plan_job, ci_plan_target);
+        keep_runs!(&tx, keep, ci_run, ci_job, ci_step, ci_task, ci_unit, ci_test, ci_test_step, ci_test_total, ci_cache_event, ci_concurrency, ci_sample, ci_plan, ci_plan_job, ci_plan_target, ci_use_case, ci_screen);
         let job_runs = ci_job::Entity::find().select_only().column(ci_job::Column::RunId).into_query();
         let newest_runs = ci_job::Entity::find()
             .select_only()

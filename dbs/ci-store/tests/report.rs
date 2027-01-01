@@ -2,6 +2,8 @@
 use ci_store::application::ports::{CiReport, CiStore};
 use ci_store::application::report::{BuildCiReport, BuildCiReportHandler, CiReportDocument, COMMAND_RUNS, NEWEST_RUNS};
 use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
+use ci_store::domain::traces::CiUseCase;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use use_case::UseCase;
 use serde_json::Value;
@@ -118,4 +120,20 @@ async fn given_compiler_readings_of_the_newest_run_when_the_report_is_built_then
 
     let points = doc.compiler.expect("the run has compiler readings");
     assert_eq!(points.iter().map(|p| (p.run_id.as_str(), p.skin.as_str(), p.hoisted_styles, p.theme_bound_views, p.runtime_stacks)).collect::<Vec<_>>(), vec![(newest.as_str(), "tamagui", 619.0, 208.0, 100.0)]);
+}
+
+#[tokio::test]
+async fn given_a_job_that_kept_traces_when_the_report_is_built_then_it_carries_the_use_cases_and_a_store_without_any_says_nothing() {
+    // Given a store whose jobs kept no traces
+    let store = real_store("traces").await;
+    assert_eq!(document(&store, 0).await.traces, None);
+
+    // When one job keeps its traces
+    let ask = CiUseCase { run_id: "9".into(), job: "browser 1/6".into(), service: "rca-service".into(), use_case: "Ask".into(), ts: 5, calls: 4, failed: 1, cancelled: 0, io: BTreeMap::from([("http".to_string(), 8)]), own_ms: 2.0, total_ms: 40.0 };
+    store.record_traces(&[ask], &[]).await.unwrap();
+
+    // Then the report adds them up, with times per call
+    let traces = document(&store, 0).await.traces.unwrap();
+    let ask = &traces.use_cases[0];
+    assert_eq!((traces.runs, ask.use_case.as_str(), ask.io[0].calls, ask.own_ms, ask.total_ms), (1, "Ask", 8, 0.5, 10.0));
 }

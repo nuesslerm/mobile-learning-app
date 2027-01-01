@@ -5,6 +5,7 @@ import type { CiReportPeriod } from "./CiReportPeriod";
 import type { CiReportRun } from "./CiReportRun";
 import type { CiStepAggregate } from "./CiStepAggregate";
 import type { CiTestsReport } from "./CiTestsReport";
+import type { CiTracesReport } from "./CiTracesReport";
 
 export type CiReportDocument = { schema: bigint, generatedAt: bigint, source: string, runs: Array<CiReportRun>, period: CiReportPeriod, 
 /**
@@ -22,4 +23,8 @@ tests?: CiTestsReport,
 /**
  * What the Tamagui compiler left in each recent run's iOS bundle; absent from a document made before it was reported.
  */
-compiler?: Array<CiCompilerPoint>, };
+compiler?: Array<CiCompilerPoint>, 
+/**
+ * Use cases and screens of the newest runs that kept traces; absent when none did.
+ */
+traces?: CiTracesReport, };

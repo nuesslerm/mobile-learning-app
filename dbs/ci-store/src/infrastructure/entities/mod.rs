@@ -18,3 +18,5 @@ pub mod ci_sample;
 pub mod ci_plan;
 pub mod ci_plan_job;
 pub mod ci_plan_target;
+pub mod ci_use_case;
+pub mod ci_screen;

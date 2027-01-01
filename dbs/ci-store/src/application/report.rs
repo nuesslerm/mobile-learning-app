@@ -11,6 +11,8 @@ use crate::domain::compiler_report::compiler_points;
 use crate::domain::report::{period, step_aggregates};
 pub use crate::domain::tests_report::{CiTestEntry, CiTestFailure, CiTestFlake, CiTestJobCount, CiTestKindReport, CiTestPlace, CiTestRunSummary, CiTestStepEntry, CiTestsReport};
 use crate::domain::tests_report::tests_report;
+use crate::domain::traces::{traces_report, TRACE_RUNS};
+pub use crate::domain::traces::{CiIoCalls, CiScreenFigures, CiTimingFigures, CiTracesReport, CiUseCaseFigures};
 use use_case::{Handler, Message};
 
 /// Schema 2 gained the optional breakdown fields (children, `longStepS`, `uncovered`) and `tests` without a bump: a reader of 2 without them still parses.
@@ -97,6 +99,7 @@ impl Handler<BuildCiReport> for BuildCiReportHandler {
             readings.extend(self.store.metrics_of_run(id).await?);
         }
         let compiler = compiler_points(&readings);
+        let (use_cases, screens) = self.store.newest_traces(TRACE_RUNS).await?;
         let aggregates = step_aggregates(&out);
         Ok(CiReportDocument {
             schema: SCHEMA,
@@ -110,6 +113,7 @@ impl Handler<BuildCiReport> for BuildCiReportHandler {
             job_hit_rates: self.store.job_hit_rates(HIT_RATE_RUNS).await?,
             tests: Some(tests),
             compiler: if compiler.is_empty() { None } else { Some(compiler) },
+            traces: traces_report(&use_cases, &screens),
         })
     }
 }

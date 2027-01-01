@@ -18,7 +18,7 @@ fn backend(e: DbErr) -> StoreError {
 const CHUNK: usize = 500;
 
 /// (table, the readable name a person's SQL may use for it).
-const NAMES: [(&str, &str); 20] = [
+const NAMES: [(&str, &str); 22] = [
     ("CI_RUN", "runs"),
     ("CI_JOB", "jobs"),
     ("CI_STEP", "steps"),
@@ -35,6 +35,8 @@ const NAMES: [(&str, &str); 20] = [
     ("CI_PLAN", "plans"),
     ("CI_PLAN_JOB", "plan_jobs"),
     ("CI_PLAN_TARGET", "plan_targets"),
+    ("CI_USE_CASE", "use_cases"),
+    ("CI_SCREEN", "screens"),
     ("CACHE_BUDGET", "cache_budgets"),
     ("TEST_RESULTS", "harness_results"),
     ("WF_USAGE", "command_usage"),
@@ -75,7 +77,7 @@ impl StoreFile for SqliteCiStore {
         replace_plans(&other, &tx).await?;
         let added = copy_rows!(
             &other.db, &tx, ci_run, ci_job, ci_step, ci_command, ci_task, ci_cache_event, ci_unit, ci_test, ci_test_step, ci_test_total, ci_concurrency, ci_sample, ci_metric, ci_plan, ci_plan_job,
-            ci_plan_target, cache_budget, test_result, wf_usage, health_report,
+            ci_plan_target, ci_use_case, ci_screen, cache_budget, test_result, wf_usage, health_report,
         );
         tx.commit().await.map_err(backend)?;
         other.close().await?;

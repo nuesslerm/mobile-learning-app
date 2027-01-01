@@ -7,6 +7,7 @@ pub mod metrics;
 pub mod plan;
 pub mod runners;
 pub mod samples;
+pub mod traces;
 pub mod units;
 mod store;
 mod titles;

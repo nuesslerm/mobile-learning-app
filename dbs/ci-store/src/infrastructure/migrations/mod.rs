@@ -7,6 +7,7 @@ mod m0006_cache_budget;
 mod m0007_runner_samples;
 mod m0008_plan;
 mod m0009_roles;
+mod m0010_traces;
 
 pub use m0001_init::M0001Init;
 pub use m0002_row_tables::M0002RowTables;
@@ -17,6 +18,7 @@ pub use m0006_cache_budget::M0006CacheBudget;
 pub use m0007_runner_samples::M0007RunnerSamples;
 pub use m0008_plan::M0008Plan;
 pub use m0009_roles::M0009Roles;
+pub use m0010_traces::M0010Traces;
 use sea_orm_migration::prelude::{Alias, DynIden, IntoIden, MigrationTrait, MigratorTrait};
 
 pub struct Migrator;
@@ -29,6 +31,6 @@ impl MigratorTrait for Migrator {
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M0001Init), Box::new(M0002RowTables), Box::new(M0003DropLegacy), Box::new(M0004TestDetail), Box::new(M0005Area), Box::new(M0006CacheBudget), Box::new(M0007RunnerSamples), Box::new(M0008Plan), Box::new(M0009Roles)]
+        vec![Box::new(M0001Init), Box::new(M0002RowTables), Box::new(M0003DropLegacy), Box::new(M0004TestDetail), Box::new(M0005Area), Box::new(M0006CacheBudget), Box::new(M0007RunnerSamples), Box::new(M0008Plan), Box::new(M0009Roles), Box::new(M0010Traces)]
     }
 }

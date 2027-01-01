@@ -8,6 +8,7 @@ pub mod report;
 pub mod rows;
 pub mod run_page;
 pub mod tests_report;
+pub mod traces;
 
 #[cfg(test)]
 mod tests {
