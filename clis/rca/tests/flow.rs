@@ -22,3 +22,6 @@ mod local_services;
 
 #[path = "flow/capture.rs"]
 mod capture;
+
+#[path = "flow/models.rs"]
+mod models;

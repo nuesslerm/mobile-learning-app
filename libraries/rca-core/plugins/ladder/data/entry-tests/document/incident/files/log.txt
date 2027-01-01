@@ -8,8 +8,8 @@
 22:19:05 upload   request failed: no space left on device
 22:20:00 upload   summary of the last 10 minutes: 57 requests, 38 failed
 22:26:13 operator moves archives of last year off /var/lib/uploads
-22:29:44 disk     /var/lib/uploads 62% full
-22:29:51 upload   stored 3 MB for user 1182
+22:29:12 disk     /var/lib/uploads 62% full
+22:29:19 upload   stored 3 MB for user 1182
 22:30:00 upload   summary of the last 10 minutes: 49 requests, 46 failed
 22:31:20 mail     queue normal
 22:40:00 upload   summary of the last 10 minutes: 52 requests, 0 failed

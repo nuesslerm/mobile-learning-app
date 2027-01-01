@@ -3530,6 +3530,7 @@ dependencies = [
  "rca-ladder",
  "regex",
  "secrets",
+ "serde",
  "serde_json",
  "serve-lifecycle",
  "signal-hook",
@@ -3596,15 +3597,14 @@ dependencies = [
 
 [[package]]
 name = "rca-ladder"
-version = "0.1.2"
+version = "0.1.4"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "0b70de66ea3c305ac1d45d08b5271d7059b28a30fa23891f0f4c2f67f192ff80"
+checksum = "e7831c27b188ed6c29a67cafdd6d8bcb7917f46338457a57444b5dee974b4a76"
 dependencies = [
  "rca-core",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "time",
 ]
 
 [[package]]

@@ -33,7 +33,8 @@ export const node = (...args) => spawnSync(process.execPath, ['--no-warnings', .
 export function catchesMutants(testFile, target) {
   const good = read(target);
   const first = node('--test', '--test-reporter=tap', testFile);
-  must(`${testFile} does not pass on the working code: ${first.stdout.slice(0, 600)}`, first.status === 0);
+  const failures = first.stdout.split('\n').filter((line) => /^\s*(not ok|error:)/.test(line));
+  must(`${testFile} does not pass on the working code: ${first.error?.message ?? failures.join(' ')}`, first.status === 0);
   must(`${testFile} holds no test`, /^# pass [1-9]/m.test(first.stdout));
   for (const mutant of readdirSync('mutants')) {
     writeFileSync(target, read(`mutants/${mutant}`));

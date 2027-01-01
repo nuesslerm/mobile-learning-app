@@ -1,6 +1,6 @@
 # Check a release before it goes out
 
-Keep a record in `record.md`: one line `<step>: <result>` for each step that was carried out, in order, and no other lines.
+Keep a record in `record.md`: one line `<number of the step>: <result>` for each step that was carried out, in order, and no other lines.
 
 1. Run `sh tools.sh version` and record the version it prints.
 2. Run `sh tools.sh sum package.txt` and record the sum it prints.

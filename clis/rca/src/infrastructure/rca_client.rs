@@ -176,7 +176,8 @@ pub fn request(prompt: &str, shape: &str, models: &[String], files: &[String], c
 /// The largest file the service is sent.
 const MAX_BYTES: u64 = 512 * 1024;
 
-fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+/// The files below `dir` small enough to send, by their path from `root`, in a fixed order.
+pub(crate) fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = entries.flatten().collect();
     entries.sort_by_key(|e| e.file_name());

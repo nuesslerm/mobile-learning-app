@@ -5071,6 +5071,7 @@ Commands:
   plan [options] <slug>    Run docs/plans/<slug>/units.jsonl on git-leased
                            worktrees; --check, --status
   worker                   The git-state worker: check, status
+  models [options]         Test which job types a model may work on
   ladder                   The ladder's administration: clear-cooldown,
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
@@ -5345,6 +5346,50 @@ Options:
   --once                take one unit, then exit
   --worktree-dir <dir>  worktree root, outside the repo
   -h, --help            display help for command
+```
+
+</details>
+
+### `wf rca models`
+
+Test which job types a model may work on
+
+Usage: `wf rca models --test <model> [options]`
+
+Examples:
+
+```sh
+wf rca models --test minimax/MiniMax-M3
+wf rca models --test minimax/MiniMax-M3 --job judge:vision
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca models --test <model> [options]
+
+Runs the entry tests on a model and records which job types it may work on. A
+model is put into the ladder of a job type once it has passed each case of it
+(libraries/rca-core/plugins/ladder/data/entry-tests/<job type>/<case>/). A case
+is one run on the rca service, pinned to the model, with files it is sent and a
+check it is not sent; the check runs here with node on what came back.
+
+Options:
+  --test <model>   the model, as <provider>/<model> (repeatable)
+  --job <type>     only the cases of this job type (repeatable), one of
+                   implementer:unit, implementer:contract, implementer:flow,
+                   implementer:integration, implementer:e2e, implementer:visual,
+                   judge:text, judge:vision, document, runbook
+  --jobs <n>       how many cases run at once (default 6)
+  -h, --help       display help for command
+
+Each finished case is a line on stderr; a failed one names the folder its check
+ran in, which is kept. Output: one JSON object {ok, record,
+results, unanswered}; results are written to the record
+(libraries/rca-core/plugins/ladder/data/entry-results.json), which is committed.
+A job type with a case that got no answer (a capped subscription, a login that
+ended) keeps what was recorded before; ok is then false and unanswered says why.
+The runs are in `wf rca stats` under the shape entry:<job type>.
 ```
 
 </details>

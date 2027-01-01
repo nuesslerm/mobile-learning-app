@@ -46,6 +46,7 @@ pub fn rca(rest: &[String]) -> Option<i32> {
         (verb, tail) if verb == "plan" => run_plan(tail),
         (verb, tail) if verb == "worker" => run_worker(tail),
         (verb, tail) if verb == "ladder" => ladder(tail),
+        (verb, tail) if verb == "models" => infrastructure::models::run(tail),
         (verb, tail) if verb == "sessions" => sessions(tail),
         (verb, tail) if verb == "bearers" => bearers::run(tail),
         (verb, tail) if verb == "login" => login::run(tail),

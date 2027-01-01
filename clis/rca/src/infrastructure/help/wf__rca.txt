@@ -13,6 +13,7 @@ Commands:
   plan [options] <slug>    Run docs/plans/<slug>/units.jsonl on git-leased
                            worktrees; --check, --status
   worker                   The git-state worker: check, status
+  models [options]         Test which job types a model may work on
   ladder                   The ladder's administration: clear-cooldown,
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
