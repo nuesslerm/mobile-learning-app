@@ -28,3 +28,9 @@ calls, untrusted code execution or access to private captures are needed.
 
 Create experiments.json for trends.html#experiments. Resolves Reader
 invocations by ID. Keep private request files on loopback only.
+
+  decision-check <private-directory>
+  rollback <study-directory>
+
+Exercise automatic promotion and retention in an isolated study with
+zero inference. Rollback restores the prior selection in a study.

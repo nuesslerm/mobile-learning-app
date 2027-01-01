@@ -605,10 +605,91 @@ def dashboard(directory: Path) -> dict:
     return dict(live=0, archived=len(cases), linked=len(rows) - len(cases))
 
 
+def decision_check(private: Path) -> dict:
+    from libraries.evaluation.python.decision import Decisions, propose
+    from libraries.evaluation.python.ledger import Ledger
+
+    private.mkdir(parents=True, exist_ok=True)
+    ledger = Ledger(Path(tempfile.mkdtemp(dir=private)))
+    before = dict(prompt="combined-v1", model="recorded")
+    db = Decisions(ledger, before)
+    outcomes = {}
+
+    def trial(label: str, expected: str, stop: str | None = None) -> None:
+        # Given a registered change, when both steps arrive, then eligibility precedes speed.
+        after = dict(before, prompt=label)
+        plan = propose(
+            before,
+            after,
+            "A shorter example instruction can reduce latency without dropping the new constraint.",
+            ["flight-1", "flight-2"],
+        )
+        key = db.register(plan)
+        rows = []
+        for step, match in enumerate(plan["window"], 1):
+            for side in ["before", "after"]:
+                fast = side == "after" and label not in ("tie", "tie-again")
+                card = dict(
+                    correctness=True,
+                    generated=True,
+                    structure=True,
+                    beginner=True,
+                    step=step,
+                    retained=True,
+                    applied=True,
+                    usableMs=8000 if fast else 14000,
+                    completionMs=16500 if fast else 25000,
+                )
+                rows.append(
+                    dict(
+                        match=match, config=side, identity=digest(plan[side]), card=card
+                    )
+                )
+        if label == "partial":
+            rows.pop()
+        if label == "lost":
+            rows[-1]["card"].update(retained=False, correctness=False)
+        if label == "unknown":
+            rows[-1]["card"]["beginner"] = None
+        if label == "ranking":
+            rows[-1]["exploratory"] = True
+        result = db.decide(key, rows, 0 if label == "partial" else 4)
+        require(result["reason"] == expected and result["stop"] == stop, label)
+        require(
+            result["active"] == (after if expected == "promote" else before),
+            "selection",
+        )
+        require(
+            Decisions(ledger, before).decide(key, rows, 0) == result,
+            "restart changed decision",
+        )
+        outcomes[label] = [expected, stop]
+
+    trial("tie", "no meaningful gain")
+    trial("tie-again", "no meaningful gain", "plateau")
+    trial("partial", "insufficient matches", "budget")
+    trial("lost", "failed regression gate", "plateau")
+    trial("unknown", "missing required score", "plateau")
+    trial("ranking", "ineligible observation", "plateau")
+    trial("shorter", "promote", "objectives")
+    restored = Decisions(ledger, before).rollback()
+    require(restored == before, "restore")
+    return dict(live=0, scenarios=outcomes, restored=restored)
+
+
 def main(args: list[str]) -> dict:
     os.umask(0o077)
     if len(args) == 2 and args[0] == "dashboard":
         return dashboard(Path(args[1]))
+    if len(args) == 2 and args[0] == "decision-check":
+        return decision_check(Path(args[1]))
+    if len(args) == 2 and args[0] == "rollback":
+        from libraries.evaluation.python.decision import Decisions
+        from libraries.evaluation.python.ledger import Ledger
+
+        path = Path(args[1])
+        require((path / "study.sqlite").is_file(), "missing study")
+        return dict(active=Decisions(Ledger(path), {}).rollback(), live=0)
     if args == ["history"]:
         return historical_report()
     if len(args) == 2 and args[0] == "budget-check":

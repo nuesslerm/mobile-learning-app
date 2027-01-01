@@ -7066,3 +7066,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-01 · Experiment comparison (#145 D2)
 
 - [Local browser](../plans/rca-reader/experiments/D2.cast) checked five matched cases and Back in 1.4 s, private drill-down in 5.7 s, zero fresh calls. Keep the aggregate separate from payload storage and link by invocation.
+
+### 2027-01-01 · Selection policy (#145 D3)
+
+- [Seven isolated decisions](../plans/rca-reader/experiments/D3.cast) used zero fresh invocations. Keep automatic promotion behind matched regression checks and persist selection and rollback in the same transaction.

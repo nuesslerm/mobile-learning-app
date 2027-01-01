@@ -47,3 +47,9 @@ Claude and Codex each have one in-flight slot. Sol and Astra share the latter. A
 ### Compare settings
 
 Publish the Reader report with `wf test publish <report> --out <catalog> --no-record`. Run `wf rca experiment dashboard <catalog>`, serve the catalog on loopback and open **Model experiments** from benchmark history. The [browser flow](study.lua) expects the catalog URL in `url` and an output path in `out`. The [recording](D2.mp4) compares archived text runs. Inspect opens the requested invocation. Back returns to the comparison. A Reader call without a matched score is separate from stand-alone historical trials. Video links seek to invocation start relative to the recording offset. Request files resolve from a private loopback catalog only. Never distribute that directory.
+
+### Selection and rollback
+
+Run `wf rca experiment decision-check <private-directory>` to verify promotion in a disposable study without inference. The hypothesis, exact configurations, matched observation keys and gates are registered in SQLite before comparison. Compare at least two distinct matched observations. Require every candidate check, including independent beginner review and preservation of earlier constraints. Reject missing data, duplicate comparisons, exploratory ranks, cache hits and regressions. Promote a repaired failure or a median usable or completion time reduction of at least 10% with neither median slower. The study stores the prior selection atomically. Use `wf rca experiment rollback <study-directory>` to restore it. This selection is local to the study.
+
+Stop admitting work at the budget, after two revisions without meaningful gain, or when the checked sample passes every gate and meets the median targets of 10 and 20 seconds and the p95 completion target of 45 seconds. These sample checks cannot establish population reliability.
