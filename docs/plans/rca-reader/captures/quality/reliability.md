@@ -318,3 +318,17 @@ All 164 service unit tests passed. A separate local check over 446 unique comple
 Hosted Firefox Flight on iPhone, run `run-489be37ee3b7485e`, had the same prices and the same incorrect choice as Chrome. The first example used a separate Illustration label with a colon, then a typeset floor of a fraction in the payment line. Both programs passed 4/4. The follow-up hit the deadline despite delivering runnable code and is counted as a failure.
 
 Read the label on its own line and check the exact numerator and divisor against the original and paid prices. Different rounding inputs can produce the same number. The new regression rejects those substitutions. It failed before the change. All 165 service unit tests passed after it. In 448 saved texts, the Chrome and Firefox cases both flagged just the example, and both corrections produced 20 without another model call. The other two previously checked formats remained correct.
+
+## January 1 · A call is not a declaration
+
+[Ten Workers pairs](declarations.json) use the same Chrome hybrid and Firefox screenshot inputs. In each, press one shows a call specifying a module. Press two adds a declaration with alternatives, defaults and credential rules. A correct prediction on the first press can still be unsupported by that view.
+
+| Trial | First drafts with an assigned type default | Revisions passing nine checks |
+|---|---:|---:|
+| Hosted cbec8302a, iPhone and web | 2/4 | 4/4 |
+| Local 77d7bc9e7 | 1/2 | 2/2 |
+| Local call and declaration instructions, two trials | 0/4 | 4/4 |
+
+For the local comparison use the debug sender, fresh problem IDs and the recorded first and second views. Parse the submitted Python and inspect the type field's assigned value separately from its annotation. Then run the second program in the existing isolated sandbox. Check the original string call, options call, defaults, module selection, field ownership and declared choices. The two candidate trials used 8 real submissions. No extra inference step was added.
+
+Ask for concrete cues and a provisional model built from supplied fields only. An explicit declaration can then establish defaults or alternatives. The revised trials removed early assignments without losing the later checks. Three of the four provisional models still constrained type using a literal. One described the parent as controlling settings held by its child. A successful program check does not establish that the provisional explanation is exact. Review the rendered record names, arrows and responsibilities separately.

@@ -358,3 +358,33 @@ test("Given two image allocations, when comparing both presses then match source
   assert.equal(allocations.size, 8);
   for (const trials of allocations.values()) assert.deepEqual(trials, new Set(["pixelcheck", "originalcheck"]));
 });
+
+test("Given a sample call before a declaration, when scoring the model then distinguish inferred choices from defaults", () => {
+  const cases = json("declarations.json");
+  const pairings = new Set<string>();
+  let guessedDefaults = 0;
+  let earlyLiterals = 0;
+  for (const row of cases) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    assert.deepEqual(row.source, input.steps.map((s: Record<string, { id: string }>) => s[mode].id));
+    const key = [row.trial, row.client, row.browser].join("/");
+    assert.ok(!pairings.has(key));
+    pairings.add(key);
+    assert.deepEqual(row.status, ["complete", "complete"]);
+    assert.ok(row.revised && row.firstCodeParsed);
+    assert.equal(row.executionExit, 0);
+    assert.equal(Object.keys(row.checks).length, 9);
+    assert.ok(Object.values(row.checks).every(Boolean));
+    if (row.trial.startsWith("cuelearn")) {
+      assert.deepEqual(row.firstTypeDefaults, []);
+      if (row.firstLiteralTypes.length) earlyLiterals++;
+    } else if (row.firstTypeDefaults.length) {
+      guessedDefaults++;
+    }
+  }
+  assert.equal(pairings.size, 10);
+  assert.equal(guessedDefaults, 3);
+  assert.equal(earlyLiterals, 3);
+});
