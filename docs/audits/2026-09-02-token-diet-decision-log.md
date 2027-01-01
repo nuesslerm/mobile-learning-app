@@ -6992,3 +6992,9 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 
 - Each browser and Android test job checks the screens its own tests opened (`wf test run --performance --check-screens`). A separate target would have to open every screen again on another runner; the step reads a file that is already there and takes about a second.
 - A CI machine has its own limits, under its profile in `app-screens.json`: about twice the slowest screen of the first hosted run. They catch a screen that got much slower, not a few percent. The dashboard shows the smaller moves.
+
+### 2027-01-01: the design library holds every skin member (#141 C10 to C15)
+
+- 116 of 116 members, 310 states a skin: 2,480 of 2,480 (four skins, Dark and Light) are within 0.2% of the browser. A second full capture, taken after the last redraw, equals the drawn one in every state; it ran beside other work and took 49 minutes, against 20 on a free machine.
+- Three faults of the tool showed only in the new states: an outline was not captured, an icon with two light colours for one dark one kept the first, and a field's text was compared in a box larger than its own.
+- A sheet of all 310 states is too large for the connector's picture call, so the states are judged in two sheets a skin and appearance.
