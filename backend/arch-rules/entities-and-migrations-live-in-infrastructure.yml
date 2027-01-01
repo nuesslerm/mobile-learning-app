@@ -100,6 +100,7 @@ files:
   - "**/libraries/agent-api/exec-proto/src/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/**/*.rs"
   - "**/libraries/agent-api/exec-testkit/src/**/*.rs"
+  - "**/libraries/logging/model-rust/src/**/*.rs"
   - "**/libraries/logging/rust/src/**/*.rs"
   - "**/libraries/model-call/rust/src/**/*.rs"
   - "**/libraries/model-sources/rust/src/**/*.rs"

@@ -149,6 +149,7 @@ files:
   - "**/libraries/agent-api/exec-proto/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-testkit/src/testing/**/*.rs"
+  - "**/libraries/logging/model-rust/src/domain/**/*.rs"
   - "**/libraries/logging/rust/src/infrastructure/**/*.rs"
   - "**/libraries/model-call/rust/src/infrastructure/**/*.rs"
   - "**/libraries/model-sources/rust/src/application/**/*.rs"

@@ -1,0 +1,24 @@
+[package]
+name = "telemetry-model"
+version = "0.1.0"
+edition = "2021"
+publish = false
+include = ["src/**", "Cargo.toml"]
+description = "Model observation contracts and pure measurement types for RCA and telemetry"
+
+[workspace]
+
+[features]
+service = ["dep:tracing"]
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+serde_json = "1"
+tracing = { version = "0.1", optional = true }
+
+[package.metadata.arch]
+type = "rust-lib"
+noConsumerDeps = true
+
+[package.metadata.flow]
+inputs = ["../contracts/cases.json", "../contracts/invocation-1.0.0.schema.json", "../contracts/invocation-1.1.0.schema.json"]

@@ -508,6 +508,12 @@ ls:
   libraries/agent-api/exec-testkit/src/bin:
     .dir: kebab-case
     .rs: kebab-case
+  libraries/logging/model-rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/logging/model-rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/logging/rust/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
