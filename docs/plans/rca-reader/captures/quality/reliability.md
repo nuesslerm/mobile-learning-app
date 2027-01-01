@@ -56,3 +56,41 @@ The [12 submission records](signatures.json) match the original recorded case an
 | Right Side View on Firefox | Missing deque, repeated | Pass, pass | Pass, pass |
 
 Four of six initial answers and five of six latest answers passed. Word Break used a 300-character input ending in an unmatchable letter with 20 overlapping prefixes. Right Side View used a 100-node tree. These checks cover correctness and a larger example, without proving asymptotic complexity. The screenshot failure was a timeout on initial generation. The AX failure was an execution error compounded by incorrect traversal order.
+
+## January 1 · Does the backup rescue a stalled answer?
+
+[44 further submissions](design-results.json) cover the same two Workers views. The browser column identifies the capture. Chrome used hybrid, Firefox used screenshots. Hosted pairs used a headless web Reader and an iPhone 17 simulator. Local API probes used the debug sender without a Reader. Each pair starts a new problem and adds one view. No manual retry counts toward completion.
+
+| Trial | Service | Target | First complete | Revised complete |
+| --- | --- | --- | ---: | ---: |
+| recover | 195682d89 | Both Readers | 2/4 | 2/4 |
+| diagram | 55d15f1cc | Both Readers | 4/4 | 4/4 |
+| originals | 944ccfde4 | Local Firefox | 1/1 | 0/1 |
+| identity | 84fa5dfb7 | Both Readers | 2/4 | 0/4 |
+| kimi | 84fa5dfb7 | Local Chrome | 0/1 | 0/1 |
+| clearclock | 5d585b8c8 | Local both browsers | 2/2 | 0/2 |
+| deepflash | 5d585b8c8 | Local both browsers | 1/2 | 1/2 |
+| confirmed | 5d585b8c8 | Both Readers | 3/4 | 0/4 |
+
+### The deadline
+
+The backup timer was created at acceptance but began counting only after the routing decision. The [clock change](https://github.com/nuesslerm/mobile-learning-app/commit/5d585b8c8) subtracts time already spent before starting that timer. The draft stays private until the route is known. A repeat or a different request discards it. The original 30 second limit still applies.
+
+| Reader and capture | Earlier wait after routing | New wait | New report |
+| --- | ---: | ---: | --- |
+| Web Chrome | 4,888 ms | 62 ms | run-23828727c5dad1fc |
+| Web Firefox | 4,972 ms | 110 ms | run-6afc02bc76d5a4f0 |
+| iOS Chrome | 4,780 ms | 92 ms | run-51c2c4d8c9811d4e |
+| iOS Firefox | 4,950 ms | 58 ms | run-fe9329b378ec7f05 |
+
+Subtract the finished route's end_ms from the second solution's start_ms. Use the same submission clock throughout. Routing logs use the parent receipt. The solution uses the new receipt. All four revisions still failed. The timing improvement alone did not recover an answer.
+
+### What the learner received
+
+Of 44 submissions, 22 completed, 14 produced no text and eight ended with text but a failed status. All 44 launched a second solver. None of those backups produced text before cancellation or timeout. This includes 38 M3, two Kimi and four DeepSeek attempts. The alternate providers have too few observations to rank. There were 89 solution attempts including one repair. Only 23 supplied a price, totaling $0.045228. Of 40 routing calls, 22 supplied prices totaling $0.016966. These are partial amounts. Optional algorithm variants are excluded.
+
+The diagram trial completed every stream. Chrome web still named the wrong class in its takeaway. Firefox web missed two defaults and a constructor option. Both iOS screenshots showed the previous answer behind View update. Since f3f15c649 the harness requires the received ID in the visible pane before reviewing a complete answer. A false receiptCheck includes uninstrumented runs, API probes and failures.
+
+For the confirmed trial, web Chrome preserved the first design at timeout but still offered Retry. Its second answer lacked a Literal import and the repair returned no text. Web Firefox returned a working revision, then timed out while transcribing Sources. Both simulator revisions had no output. The code check runs only a closed Python fence under Code in an isolated container without network access. The nine checks cover three defaults, explicit module selection, two constructor forms, a named instance and both sets of permitted values. An execution error fails the candidate. A partial response that passes those checks still counts as a failed stream.
+
+Keep the primary and one bounded backup. Do not spend a third request on the same input. Preserve verified work, prioritize code before transcription and separate model completion, usable sections, revision visibility and semantic checks.

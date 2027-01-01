@@ -284,6 +284,11 @@ export function parseStream(text: string) {
   };
 }
 
+export function preservedDesign(answer: RemoteAnswer) {
+  if (answer.status !== 'failed' || !answer.base_complete || answer.missing?.length !== 0) return false;
+  return readStream(answer.text).fields.get('cost')?.trimStart().startsWith('Design trade-off:') ?? false;
+}
+
 function sections(answer: Pick<RemoteAnswer, 'steps'>, code: ReturnType<typeof parseStream>['code']) {
   const block = code?.[0];
   const steps = answer.steps;
