@@ -86,6 +86,56 @@ The fixed tasks a model must pass before it is given work of one **job type**.
 Every model our **subscriptions** offer, with what it can take in, what it costs and the **job types** whose **entry test** it passed.
 _Avoid_: Model ladder
 
+### Observability and evaluation
+
+**Observability contract**
+
+The shared meaning of a recorded event or measurement, including which facts it carries, their units and how sensitive they are.
+
+**Model invocation**
+
+One request to a particular model, including its outcome even if it produces no answer. A single learner action can lead to several invocations.
+
+**Prompt revision**
+
+A particular version of the instructions and template used to prepare a **model invocation**. Different inputs can use the same revision.
+
+**Prompt registry**
+
+The catalogue of **prompt revisions**, the inputs each expects and the form its answer should take.
+
+**Evaluation case**
+
+An input or sequence of inputs together with the criteria for judging the result. A follow-up can depend on an earlier step in the same case.
+
+**Evaluation dataset**
+
+A collection of **evaluation cases** used to compare results under the same conditions.
+
+**Experiment**
+
+A comparison of candidate configurations on an **evaluation dataset**. It can cover one stage or the whole process from input to delivered answer.
+
+**Experiment candidate**
+
+One configuration being evaluated, including the model, reasoning effort and **prompt revision** used at each stage under test.
+
+**Trial**
+
+One execution of an **experiment candidate** on one **evaluation case** under specified input conditions. A trial can include multiple **model invocations** and follow-up steps.
+
+**Timing target**
+
+A point at which to measure whether a result is available. Missing a timing target leaves the **trial** running.
+
+**Deadline**
+
+A time limit that stops unfinished work. A result interrupted at a deadline has no observed completion time.
+
+**Held-out case**
+
+An **evaluation case** kept out of the examples and feedback used to refine a candidate. It checks how well the candidate handles an unfamiliar input.
+
 ### Problems and conversations
 
 **Problem**
