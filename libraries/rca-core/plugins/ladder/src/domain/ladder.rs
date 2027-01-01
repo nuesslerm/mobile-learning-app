@@ -1,16 +1,13 @@
 //! Failure classification and rung selection (`plugins/ladder/ladder.ts`).
 use rca_core::stats::ShapeStats;
 use rca_core::text::has_word;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-
-const MODEL_LADDERS_JSON: &str =
-    include_str!("../../data/model-ladders.json");
 
 const STATS_MIN_RUNS: f64 = 5.0;
 const STATS_MIN_OK_RATE: f64 = 0.8;
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PoolConfig {
     #[serde(default)]
     pub enabled: Option<bool>,
@@ -18,23 +15,19 @@ pub struct PoolConfig {
     pub reset_hint: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModelConfig {
     pub pool: String,
     pub strength: f64,
     pub automatic: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+/// Which models a run may be put to, by job type; built from the model table (`table::ModelTable::ladders`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LadderFile {
     pub pools: HashMap<String, PoolConfig>,
     pub models: HashMap<String, ModelConfig>,
     pub ladders: HashMap<String, Vec<String>>,
-}
-
-/// The ladders the repository ships, from the single source file the TypeScript also imports.
-pub fn model_ladders() -> LadderFile {
-    serde_json::from_str(MODEL_LADDERS_JSON).expect("model-ladders.json is valid")
 }
 
 pub fn looks_model_missing(output: &str) -> bool {

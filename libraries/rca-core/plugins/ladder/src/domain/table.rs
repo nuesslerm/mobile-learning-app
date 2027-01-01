@@ -24,6 +24,9 @@ pub const JOB_TYPES: [&str; 10] = [
 pub struct Price {
     pub input: f64,
     pub output: f64,
+    /// What a token read from the provider's cache costs, when the catalogue says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_read: Option<f64>,
 }
 
 impl Price {

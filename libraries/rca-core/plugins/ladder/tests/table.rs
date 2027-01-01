@@ -11,7 +11,7 @@ fn offers(list: &[(&str, &[&str])]) -> Offers {
 }
 
 fn catalogue(list: &[(&str, f64, f64)]) -> Catalogue {
-    let facts = |input, output| Facts { image: true, tools: true, context: 200_000, price: Some(Price { input, output }) };
+    let facts = |input, output| Facts { image: true, tools: true, context: 200_000, price: Some(Price { input, output, cache_read: None }) };
     list.iter().map(|(id, input, output)| (id.to_string(), facts(*input, *output))).collect()
 }
 
