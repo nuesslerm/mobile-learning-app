@@ -45,22 +45,9 @@ fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-fn base36(mut n: u64) -> String {
-    let mut digits = Vec::new();
-    loop {
-        digits.push(char::from_digit((n % 36) as u32, 36).unwrap_or('0'));
-        n /= 36;
-        if n == 0 {
-            break;
-        }
-    }
-    digits.iter().rev().collect()
-}
-
+/// Hex on purpose: the log takes `sk-` and `xox` for the start of a credential, and a base-36 time ends in `sk` once in 1,296 milliseconds.
 fn server_edit_id(app: &App) -> String {
-    let hex = app.orch.engine.ids().hex(6);
-    let suffix: String = (0..6).map(|i| char::from_digit(u32::from(u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap_or(0)) % 36, 36).unwrap_or('0')).collect();
-    format!("srv-{}-{suffix}", base36(app.opencode.now_ms()))
+    format!("srv-{:x}-{}", app.opencode.now_ms(), app.orch.engine.ids().hex(3))
 }
 
 /// The recording's file name inside its temporary directory: the last segment of what the client sent, else `recording.wav`.

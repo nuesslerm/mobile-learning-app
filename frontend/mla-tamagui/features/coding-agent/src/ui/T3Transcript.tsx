@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getNativeChatMessageDay, getNativeChatMessageTimeFormatter } from '../domain/chatMessageTime';
-import { useCodingAgentPorts } from '../state/ports';
+import { useCopyMessage } from '../state/useCopyMessage';
 import { Text } from '@lib/skin/layout';
 import { Button, ChatMessageMeta, ChatMessageText, ChatToolActivity, MessageBubble } from '@lib/skin/ui';
 import { chatTranscript, type ToolGroup } from '../domain/chatTranscript';
@@ -86,7 +86,7 @@ export function T3Transcript({ snapshot, session, newId }: {
   session?: T3Conversation;
   newId: () => string;
 }) {
-  const { copyMessage } = useCodingAgentPorts();
+  const copyMessage = useCopyMessage();
   const { rows, queue } = useMemo(() => {
     const queue = heldTurns(snapshot);
     const queuedMessages = new Set(queue.map(turn => turn.message?.id));

@@ -6,13 +6,13 @@ import {
   ORCA_SETTINGS_EXTERNAL,
   ORCA_SETTINGS_MENU,
 } from '../../domain/settingsMenu';
-import { useCodingAgentPorts } from '../../state/ports';
+import { useCodingAgent } from '../../state/useCases';
 import { OrcaAppUpdateSection } from './OrcaAppUpdateSection';
 import { useAgentNav } from '../../state/agentNav';
 
 export function OrcaSettingsTab() {
   const nav = useAgentNav();
-  const { externalLinks } = useCodingAgentPorts();
+  const { run } = useCodingAgent();
 
   return (
     <OrcaSettingsScreen title="Settings">
@@ -36,7 +36,7 @@ export function OrcaSettingsTab() {
             key={item.id}
             icon={item.icon}
             label={item.label}
-            onPress={() => void externalLinks.open(item.url)}
+            onPress={() => void run({ kind: 'OpenLink', url: item.url })}
           />
         ))}
       </HomeSettingsGroup>

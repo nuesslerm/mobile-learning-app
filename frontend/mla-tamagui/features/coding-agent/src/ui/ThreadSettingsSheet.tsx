@@ -5,7 +5,6 @@ import { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, 
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useCodingAgentPorts } from '../state/ports';
 import {
   INTERACTION_MODE_OPTIONS,
   RUNTIME_MODE_OPTIONS,
@@ -110,8 +109,7 @@ export function ThreadSettingsSheet({ threadId }: { threadId: ThreadId }): React
 }
 
 function ThreadSettingsToken() {
-  const { tokenStore } = useCodingAgentPorts();
-  const { stored, saved } = useStoredToken(tokenStore);
+  const { stored, save } = useStoredToken();
   const [draft, setDraft] = useState<string | null>(null);
   const token = draft ?? stored ?? '';
   const [saving, setSaving] = useState(false);
@@ -119,12 +117,7 @@ function ThreadSettingsToken() {
   const handleSaveToken = async () => {
     setSaving(true);
     try {
-      if (token.length === 0) {
-        await tokenStore.clear();
-      } else {
-        await tokenStore.write(token);
-      }
-      saved(token);
+      await save(token);
       Logger.info('coding-agent.settings.token_saved', {
         cleared: token.length === 0,
       });

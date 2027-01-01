@@ -1,4 +1,4 @@
-import { useCodingAgentPorts } from '../../state/ports';
+import { useCopyMessage } from '../../state/useCopyMessage';
 import { useChatText } from '@lib/skin';
 import { ChatSizeControl, ChatSpacingControl, ChatTextPreview, HomeSettingsGroup, HomeSettingsNote, HomeSettingsRow, HomeSettingsSectionTitle, HomeSettingsSpacer, OptionSheet } from '@lib/skin/ui';
 import { useState } from 'react';
@@ -26,7 +26,7 @@ const code =
   '\n\n```ts\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\n```';
 
 export function ChatUiSettingsScreen() {
-  const { copyMessage } = useCodingAgentPorts();
+  const copyMessage = useCopyMessage();
   const { value, update, reset, stored } = useChatText();
   const { bottom } = useSafeAreaInsets();
   const [picking, setPicking] = useState(false);

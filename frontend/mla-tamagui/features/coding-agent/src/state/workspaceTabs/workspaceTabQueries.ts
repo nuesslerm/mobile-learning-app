@@ -4,7 +4,7 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import type { Pairing } from '../../domain/mobile';
 import type { T3MobilePort } from '../../domain/t3Mobile';
 import type { TabAgent, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
-import { queryIdentity } from '../queryIdentity';
+import { queryIdentity } from '../../domain/queryIdentity';
 
 const NO_AGENTS: TabAgent[] = [];
 

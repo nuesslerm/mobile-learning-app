@@ -1,5 +1,6 @@
 import { ContextBoundary, type DeviceInputs } from '@lib/app-platform';
 import { tracedPort } from '@lib/tracing';
+import { bindUseCases } from '@lib/use-case';
 import { terminalInputs } from '../data/t3/terminalInputs';
 import { createWorkspaceTabsApi } from '../data/t3/workspaceTabs';
 import { ChatTextGate } from './ChatTextGate';
@@ -22,15 +23,17 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createExpoConstantsAppInfo } from '../data/appInfo';
 import { createExpoUpdatesAppUpdate } from '../data/appUpdate';
 import { createLinkingExternalLinks } from '../data/externalLinks';
-import { createHttpDispatchRunsPort } from '../data/dispatchRunsGateway';
+import { createHttpDispatchRuns } from '../data/dispatchRunsGateway';
 import { createAsyncStorageSettingsPreferences } from '../data/settingsPreferences';
 import { createAsyncStorageTokenStore } from '../data/tokenStore';
 import { createMobileApi } from '../data/rca/mobileApi';
 import { createWsOrchestration } from '../data/wsOrchestration';
-import type { CodingAgentPorts } from '../domain/ports';
-import { CodingAgentPortsProvider, useCodingAgentPorts } from '../state/ports';
+import { createChatTextStore, type ChatTextStore } from '../domain/chatTextStore';
+import type { CodingAgentPorts, SettingsPreferencesPort } from '../domain/ports';
+import { CodingAgentPortsProvider } from '../state/ports';
 import { useAppearancePreference } from '../state/devicePreferenceQueries';
-import { createCodingAgentQueryClient } from '../state/queryClient';
+import { codingAgentHandlers, CodingAgentProvider, type CodingAgent } from '../state/useCases';
+import { createCodingAgentQueryClient } from './queryClient';
 
 export const CODING_AGENT_OVERRIDES =
   overrideKey<CodingAgentPorts>('coding-agent');
@@ -61,11 +64,7 @@ export function createDefaultPorts(
       'rca_mobile'
     ),
     orchestration: tracedPort(overrides.orchestration ?? createWsOrchestration(tokenStore), 'orchestration'),
-    dispatchRuns: tracedPort(
-      overrides.dispatchRuns ??
-      createHttpDispatchRunsPort(appConfig.agentBaseUrl, tokenStore),
-      'dispatch_runs'
-    ),
+    dispatchRuns: traceOptional(overrides.dispatchRuns ?? createHttpDispatchRuns(appConfig.agentBaseUrl, tokenStore), 'dispatch_runs'),
     preferences: tracedPort(overrides.preferences ?? devicePreferences, 'preferences'),
     appUpdate: overrides.appUpdate ?? createExpoUpdatesAppUpdate(),
     appInfo: overrides.appInfo ?? createExpoConstantsAppInfo(),
@@ -73,10 +72,22 @@ export function createDefaultPorts(
   };
 }
 
-/** Hands the theme choice to the skin, once the ports are in place. */
+// one per device preference and not one per container: the shell's chat stack and the standalone settings stack each mount a container
+const chatTexts = new WeakMap<SettingsPreferencesPort, ChatTextStore>();
+
+function bindCodingAgent(ports: CodingAgentPorts): CodingAgent {
+  const run = bindUseCases(codingAgentHandlers, ports);
+  const chatText = chatTexts.get(ports.preferences) ?? createChatTextStore({
+    load: () => run({ kind: 'LoadChatText' }),
+    save: (changed) => run({ kind: 'SaveChatText', chatText: changed }),
+  });
+  chatTexts.set(ports.preferences, chatText);
+  return { run, chatText, hasDispatchRuns: ports.dispatchRuns !== undefined, pastesPairingLink: ports.pastePairingLink !== undefined };
+}
+
+/** Hands the theme choice to the skin, once the use cases are in place. */
 function AppearanceGate({ children }: { children: ReactNode }) {
-  const { preferences } = useCodingAgentPorts();
-  const appearance = useAppearancePreference(preferences);
+  const appearance = useAppearancePreference();
   return (
     <AppearancePreferenceContextProvider value={appearance}>
       <SkinThemeBoundary>{children}</SkinThemeBoundary>
@@ -88,8 +99,8 @@ export function CodingAgentContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(CODING_AGENT_OVERRIDES);
   const { inputs } = useDependencyOverrides<{ inputs: DeviceInputs }>('deviceInputs');
   const media = useMemo(() => inputs && terminalInputs(inputs), [inputs]);
-  const { ports, queryClient } = useMemo(() => ({
-    ports: createDefaultPorts(media ? {
+  const { ports, codingAgent, queryClient } = useMemo(() => {
+    const ports = createDefaultPorts(media ? {
       pairingCamera: {
         get: async () => ({ granted: false, canAskAgain: false }),
         request: async () => ({ granted: false, canAskAgain: false }),
@@ -97,19 +108,21 @@ export function CodingAgentContainer({ children }: { children: ReactNode }) {
       terminalInputs: media,
       pastePairingLink: media.paste,
       ...overrides,
-    } : overrides),
-    queryClient: createCodingAgentQueryClient(),
-  }), [overrides, media]);
+    } : overrides);
+    return { ports, codingAgent: bindCodingAgent(ports), queryClient: createCodingAgentQueryClient() };
+  }, [overrides, media]);
   return (
     <ContextBoundary name="coding-agent">
       <CodingAgentPortsProvider value={ports}>
-        <QueryClientProvider client={queryClient}>
-          <AppearanceGate>
-            <ChatTextGate>
-              <SkinGate>{children}</SkinGate>
-            </ChatTextGate>
-          </AppearanceGate>
-        </QueryClientProvider>
+        <CodingAgentProvider value={codingAgent}>
+          <QueryClientProvider client={queryClient}>
+            <AppearanceGate>
+              <ChatTextGate>
+                <SkinGate>{children}</SkinGate>
+              </ChatTextGate>
+            </AppearanceGate>
+          </QueryClientProvider>
+        </CodingAgentProvider>
       </CodingAgentPortsProvider>
     </ContextBoundary>
   );

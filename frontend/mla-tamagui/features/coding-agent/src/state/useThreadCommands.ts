@@ -26,6 +26,7 @@ import { useGatewayStore } from '../state/gatewayStore';
 import { useOutboxStore } from '../state/outboxStore';
 import { useThreadDetailStore } from '../state/threadDetailStore';
 import { useThreadShellStore } from '../state/threadShellStore';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 export type StartTurnOptions = {
   steer?: boolean;
@@ -129,6 +130,7 @@ function warnCommandFailure(
 }
 
 async function dispatchOrQueue(
+  run: CodingAgent['run'],
   gateway: OrchestrationGateway | null,
   command: ClientOrchestrationCommand,
 ): Promise<OrchestrationCommandReceipt | undefined> {
@@ -145,7 +147,7 @@ async function dispatchOrQueue(
   }
 
   try {
-    const receipt = await gateway.dispatch(command);
+    const receipt = await run({ kind: 'SendThreadCommand', gateway, command });
     if (receipt.status === 'rejected') {
       queueCommand(command);
       warnCommandFailure(
@@ -324,7 +326,9 @@ function startTurnCommand(
 }
 
 export function useThreadCommands(threadId: ThreadId) {
+  const { run } = useCodingAgent();
   const gateway = useGatewayStore((state) => state.gateway);
+  const send = useCallback((command: ClientOrchestrationCommand) => dispatchOrQueue(run, gateway, command), [run, gateway]);
 
   const startTurn = useCallback(
     async (
@@ -378,9 +382,9 @@ export function useThreadCommands(threadId: ThreadId) {
         interactionMode,
         cli: modelSelection.cli,
       });
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const interrupt = useCallback(() => {
@@ -394,8 +398,8 @@ export function useThreadCommands(threadId: ThreadId) {
         : {}),
       createdAt: nowIso(),
     };
-    return dispatchOrQueue(gateway, command);
-  }, [gateway, threadId]);
+    return send(command);
+  }, [send, threadId]);
 
   const respondApproval = useCallback(
     (requestId: string, decision: ProviderApprovalDecision) => {
@@ -407,9 +411,9 @@ export function useThreadCommands(threadId: ThreadId) {
         decision,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const respondUserInput = useCallback(
@@ -422,9 +426,9 @@ export function useThreadCommands(threadId: ThreadId) {
         answers,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const setModelSelection = useCallback(
@@ -436,9 +440,9 @@ export function useThreadCommands(threadId: ThreadId) {
         threadId,
         modelSelection: selection,
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const setRuntimeMode = useCallback(
@@ -451,9 +455,9 @@ export function useThreadCommands(threadId: ThreadId) {
         runtimeMode: mode,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const setInteractionMode = useCallback(
@@ -466,9 +470,9 @@ export function useThreadCommands(threadId: ThreadId) {
         interactionMode: mode,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const implementPlan = useCallback(
@@ -486,8 +490,8 @@ export function useThreadCommands(threadId: ThreadId) {
       threadId,
       createdAt: nowIso(),
     };
-    return dispatchOrQueue(gateway, command);
-  }, [gateway, threadId]);
+    return send(command);
+  }, [send, threadId]);
 
   return {
     startTurn,

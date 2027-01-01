@@ -4,7 +4,7 @@ import { queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/rea
 import type { CheckoutChanges } from '../domain/checkoutHistory';
 import type { Pairing } from '../domain/mobile';
 import { RcaUnavailable, WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
 
 export type Checkout = {
   api: T3MobilePort;

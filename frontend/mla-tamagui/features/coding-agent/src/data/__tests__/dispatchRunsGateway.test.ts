@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHttpDispatchRunsPort } from '../dispatchRunsGateway';
+import { createHttpDispatchRuns } from '../dispatchRunsGateway';
 import type { TokenStorePort } from '../../domain/ports';
 
 const finished = {
@@ -36,9 +36,9 @@ describe('dispatch runs gateway against the agent', () => {
     const original = globalThis.fetch;
     globalThis.fetch = fetchImpl;
     try {
-      const port = createHttpDispatchRunsPort('https://agent.example/', store('tok-1'));
+      const gateway = createHttpDispatchRuns('https://agent.example/', store('tok-1'));
 
-      const runs = await port.gateway?.listRuns({ agent: 'plan', q: 'files' });
+      const runs = await gateway?.listRuns({ agent: 'plan', q: 'files' });
 
       expect(calls).toEqual([{ url: 'https://agent.example/runs/list?agent=plan&q=files', headers: { Authorization: 'Bearer tok-1' } }]);
       expect(runs?.map((run) => run.runId)).toEqual(['run-1']);
@@ -52,9 +52,9 @@ describe('dispatch runs gateway against the agent', () => {
     const original = globalThis.fetch;
     globalThis.fetch = fetchImpl;
     try {
-      const port = createHttpDispatchRunsPort('https://agent.example', store(null));
+      const gateway = createHttpDispatchRuns('https://agent.example', store(null));
 
-      const run = await port.gateway?.getRun('run-1');
+      const run = await gateway?.getRun('run-1');
 
       expect(calls).toEqual([{ url: 'https://agent.example/runs/detail/run-1', headers: {} }]);
       expect(run?.lines).toEqual(['{"type":"text","text":"done"}']);
@@ -63,7 +63,7 @@ describe('dispatch runs gateway against the agent', () => {
     }
   });
 
-  it('Given no agent base URL, When the port is built, Then there is no gateway and the section hides', () => {
-    expect(createHttpDispatchRunsPort(undefined, store(null)).gateway).toBeUndefined();
+  it('Given no agent base URL, When the gateway is built, Then there is none and the section hides', () => {
+    expect(createHttpDispatchRuns(undefined, store(null))).toBeUndefined();
   });
 });

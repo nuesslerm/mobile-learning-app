@@ -10,7 +10,7 @@ import { Logger } from '@lib/logging';
 
 import { RichNoteEditor, type RichNoteEditorHandle } from './RichNoteEditor';
 import { useTabColors } from './TabControls';
-import { useCodingAgentPorts } from '../../state/ports';
+import { useCopyMessage } from '../../state/useCopyMessage';
 import { useNoteDraft } from '../../state/workspaceTabs/noteQuery';
 import { TabText as Text } from './tabParts';
 
@@ -30,7 +30,7 @@ export function MarkdownNoteTab({
   color,
   directory,
 }: Props) {
-  const { copyMessage } = useCodingAgentPorts();
+  const copyMessage = useCopyMessage();
   const c = useTabColors();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const query = useNoteDraft(api, pair, checkout, path);

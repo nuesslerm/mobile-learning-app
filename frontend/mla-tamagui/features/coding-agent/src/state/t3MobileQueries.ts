@@ -4,7 +4,7 @@ import { queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/rea
 import type { Pairing } from '../domain/mobile';
 import { WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
 import type { WorkspaceCatalog } from '../domain/workspaceCatalog';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
 
 const REFRESH_MS = 30_000;
 

@@ -1,9 +1,10 @@
 import { Logger } from '@lib/logging';
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 
-import type { CodingAgentPorts } from '../domain/ports';
+import type { ImageActions } from '../domain/imageActions';
 import type { T3Attachment, T3Conversation, T3ImageSource } from '../domain/t3Mobile';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 const EXPIRES_LEAD_MS = 30_000;
 
@@ -25,8 +26,14 @@ function imageQuery(session: T3Conversation | undefined, attachment: T3Attachmen
   });
 }
 
+/** The same actions, each run as a use case. */
+function offered(run: CodingAgent['run'], actions: ImageActions): ImageActions {
+  const names = Object.keys(actions) as (keyof ImageActions)[];
+  return Object.fromEntries(names.filter((name) => actions[name]).map((action) => [action, () => run({ kind: 'ActOnImage', actions, action })]));
+}
+
 function imageActionsQuery(
-  resolve: CodingAgentPorts['imageActionsFor'],
+  run: CodingAgent['run'],
   attachment: T3Attachment,
   source: T3ImageSource | undefined,
 ) {
@@ -34,7 +41,8 @@ function imageActionsQuery(
     queryKey: ['coding-agent', 'chat-image-actions', source ? queryIdentity(source) : null, attachment.name, attachment.mimeType],
     queryFn: source ? async ({ signal }) => {
       try {
-        return await resolve({ uri: source.uri, name: attachment.name, mimeType: attachment.mimeType }, signal);
+        const image = { uri: source.uri, name: attachment.name, mimeType: attachment.mimeType };
+        return offered(run, await run({ kind: 'LoadImageActions', image, signal }));
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.chat.image_actions_unavailable');
         throw error;
@@ -46,12 +54,12 @@ function imageActionsQuery(
 }
 
 export function useT3Image(
-  resolve: CodingAgentPorts['imageActionsFor'],
   session: T3Conversation | undefined,
   attachment: T3Attachment,
   viewing: boolean,
 ) {
+  const { run } = useCodingAgent();
   const source = useQuery(imageQuery(session, attachment));
-  const actions = useQuery(imageActionsQuery(resolve, attachment, viewing ? source.data : undefined));
+  const actions = useQuery(imageActionsQuery(run, attachment, viewing ? source.data : undefined));
   return { source: source.data, failed: source.isError, actions: actions.data };
 }

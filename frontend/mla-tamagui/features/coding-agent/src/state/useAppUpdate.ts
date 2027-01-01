@@ -10,8 +10,8 @@ import { Logger } from '@lib/logging';
 import { useCallback, useState } from 'react';
 
 import type { AppUpdateCheck } from '../domain/ports';
-import { useCodingAgentPorts } from './ports';
 import { useLastUpdateCheck } from './devicePreferenceQueries';
+import { useCodingAgent } from './useCases';
 
 export type AppUpdateStatus =
   | 'idle'
@@ -33,14 +33,14 @@ export interface AppUpdateState {
 }
 
 export function useAppUpdate(): AppUpdateState {
-  const { appUpdate, preferences } = useCodingAgentPorts();
+  const { run } = useCodingAgent();
   const [status, setStatus] = useState<AppUpdateStatus>('idle');
   const [availableUpdateId, setAvailableUpdateId] = useState<string | null>(null);
-  const { preference: lastCheckedAt, select: recordCheckAt } = useLastUpdateCheck(preferences);
+  const { preference: lastCheckedAt, select: recordCheckAt } = useLastUpdateCheck();
 
   const check = useCallback(() => {
     setStatus('checking');
-    void appUpdate.checkNow().then((outcome: AppUpdateCheck) => {
+    void run({ kind: 'CheckForUpdate' }).then((outcome: AppUpdateCheck) => {
       const checkedAt = Date.now();
       recordCheckAt(checkedAt);
       if (outcome.status === 'available') {
@@ -55,18 +55,18 @@ export function useAppUpdate(): AppUpdateState {
       setAvailableUpdateId(null);
       setStatus('failed');
     });
-  }, [appUpdate, recordCheckAt]);
+  }, [run, recordCheckAt]);
 
   const install = useCallback(() => {
     if (!availableUpdateId) {
       return;
     }
     setStatus('checking');
-    void appUpdate.install(availableUpdateId).catch((error) => {
+    void run({ kind: 'InstallUpdate', updateId: availableUpdateId }).catch((error) => {
       Logger.withError(error).warn('coding-agent.settings.update_install_failed');
       setStatus('failed');
     });
-  }, [appUpdate, availableUpdateId]);
+  }, [run, availableUpdateId]);
 
   return { status, availableUpdateId, lastCheckedAt, check, install };
 }

@@ -10,7 +10,7 @@ import { createFixtureDispatchRunsGateway, FIXTURE_DISPATCH_RUN_IDS } from '../.
 import { SkinHarness } from '../../../testing/SkinHarness';
 
 function wrapperFor(gateway: DispatchRunsGateway) {
-  const overrides = { 'coding-agent': { dispatchRuns: { gateway } } };
+  const overrides = { 'coding-agent': { dispatchRuns: gateway } };
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <FlowProviders>
