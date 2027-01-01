@@ -2,6 +2,7 @@ import type { Delivery } from '../domain/ports';
 import { InputError } from '@lib/app-platform';
 import {
   project,
+  preservedDesign,
   readingKey,
   readingVersion,
   destination,
@@ -157,6 +158,7 @@ export function useJournal() {
               !superseded.has(a.id) &&
               !a.archived &&
               (a.status !== 'complete' || !!a.missing?.length) &&
+              !preservedDesign(a) &&
               a.status !== 'unavailable' &&
               !a.base
           )

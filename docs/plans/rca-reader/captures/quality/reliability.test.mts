@@ -78,3 +78,46 @@ test("Given successful harness runs, when scoring programs then keep repeated fa
   assert.equal(keys.size, 12);
   assert.deepEqual(passed, [4, 5]);
 });
+
+const designRuns = json("design-results.json");
+
+test("Given design trials, when reviewing the benchmark then never count a saved answer as a visible success", () => {
+  const cases = new Map<string, number[]>();
+  for (const row of designRuns) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    assert.equal(row.acquisition, input.steps[row.press - 1][mode].id);
+    const key = row.run ?? [row.trial, row.browser].join("/");
+    cases.set(key, [...(cases.get(key) ?? []), row.press]);
+    assert.match(row.service, /^[0-9a-f]{9}$/);
+    if (row.run) assert.match(row.run, /^run-[a-f0-9]{16}$/);
+    if (row.receiptCheck) {
+      assert.ok(row.run);
+      assert.equal(row.status, "complete");
+      assert.ok(row.baseComplete);
+    }
+    if (row.checks) {
+      assert.match(row.codeSha256, /^[0-9a-f]{64}$/);
+      assert.equal(row.press, 2);
+    }
+  }
+  for (const pair of cases.values()) assert.deepEqual(pair, [1, 2]);
+  assert.equal(designRuns.length, 44);
+  assert.ok(designRuns.some((r: { baseComplete: boolean; status: string; receiptCheck: boolean }) => r.baseComplete && r.status === "failed" && !r.receiptCheck));
+});
+
+test("Given an eight second classification, when the backup is overdue then it starts as soon as the route is confirmed", () => {
+  const delays = new Map<string, number[]>();
+  for (const r of designRuns) {
+    if (r.press !== 2 || !["identity", "clearclock", "confirmed"].includes(r.trial)) continue;
+    const route = r.routeAttempts.find((c: { provider_finished: boolean }) => c.provider_finished);
+    if (!route || !r.attempts[1] || route.end_ms < 5000) continue;
+    const delay = r.attempts[1].start_ms - route.end_ms;
+    delays.set(r.trial, [...(delays.get(r.trial) ?? []), delay]);
+  }
+  assert.equal(delays.get("identity")?.length, 4);
+  assert.ok(delays.get("identity")?.every(delay => delay > 4500));
+  assert.deepEqual(delays.get("clearclock"), [196, 194]);
+  assert.ok(delays.get("confirmed")?.every(delay => delay >= 0 && delay < 1500));
+});

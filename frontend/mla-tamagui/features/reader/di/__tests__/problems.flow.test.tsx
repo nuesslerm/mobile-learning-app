@@ -96,7 +96,17 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   act(() => send({ seq: 5, selected: fixed.id, answers: [done, reply, failed, incomplete] }));
   expect(screen.getByTestId('ReaderCode').textContent).toContain('yield i');
   expect(screen.getByTestId('ReaderStatus').textContent).toContain('Retry');
-  act(() => send({ seq: 6, selected: fixed.id, answers: [done, reply, failed, fixed] }));
+  const preserved: RemoteAnswer = {
+    ...fixed,
+    status: 'failed',
+    base_complete: true,
+    missing: [],
+    text: '## Question\nAssign a shift\n## Answer\nA roster owns shifts.\n## Code\n~~~python\nclass Roster: ...\n~~~\n## Cost\nDesign trade-off: Fixed shifts.',
+  };
+  act(() => send({ seq: 6, selected: fixed.id, answers: [done, reply, failed, preserved] }));
+  expect(screen.getByTestId('ReaderCode').textContent).toContain('class Roster');
+  expect(screen.queryByTestId('ReaderStatus')).toBeNull();
+  act(() => send({ seq: 7, selected: fixed.id, answers: [done, reply, failed, fixed] }));
   expect(screen.getByTestId('LandscapeReader').textContent).not.toContain('Could not finish');
   expect(screen.getByTestId('LandscapeReader').textContent).toContain('1 / 2');
 });
