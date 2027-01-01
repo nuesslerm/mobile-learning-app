@@ -576,7 +576,7 @@ impl SessionDriver for ClaudeSessions {
             proc.request(|id| claude::set_model(id, model)).await.map_err(|why| format!("claude did not take the model {model}: {why}"))?;
             proc.inner().model = Some(model.clone());
         }
-        let (tx, rx) = super::observed::Stream::channel(Driver::ClaudeAgent, req);
+        let (tx, rx) = super::observed::Stream::channel(Driver::ClaudeAgent, req,linker.replay_sink());
         let message = uuid::Uuid::new_v4().to_string();
         {
             let mut inner = proc.inner();
@@ -592,7 +592,9 @@ impl SessionDriver for ClaudeSessions {
         if let Some(id) = fresh {
             let _ = tx.send(ExecEvent::Session(id)).await;
         }
-        if !(proc.send)(claude::user_message(&message, &req.prompt, None)) {
+        let line = claude::user_message(&message, &req.prompt, None);
+        tx.wire(||serde_json::from_str(&line).unwrap_or_default());
+        if !(proc.send)(line) {
             proc.inner().turn = None;
             return Err("the Claude Code process is gone".into());
         }

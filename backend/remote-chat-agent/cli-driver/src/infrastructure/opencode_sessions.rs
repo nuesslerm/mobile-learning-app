@@ -417,7 +417,7 @@ impl SessionDriver for OpencodeSessions {
     async fn turn(&self, workspace: &str, linker: &dyn Linker, req: &TurnRequest) -> Result<mpsc::Receiver<ExecEvent>, String> {
         let server = self.server(workspace, linker, Path::new(&req.cwd)).await?;
         let (session, fresh) = self.session_of(&server, req).await?;
-        let (tx, rx) = super::observed::Stream::channel(Driver::Opencode, req);
+        let (tx, rx) = super::observed::Stream::channel(Driver::Opencode, req,linker.replay_sink());
         let patch = {
             let mut inner = server.inner();
             let thread = inner.threads.get_mut(&session).ok_or("the opencode server ended")?;
@@ -447,7 +447,9 @@ impl SessionDriver for OpencodeSessions {
             if let Some(t) = server.inner().threads.get_mut(&session) {
                 t.armed = true;
             }
-            server.call("POST", &oc::session_path(&session, "/prompt_async", &req.cwd), Some(&oc::prompt_body(&req.prompt, req.model.as_deref(), req.interaction_mode == "plan"))).await.map(drop).map_err(|why| format!("opencode could not start the turn: {why}"))
+            let body=oc::prompt_body(&req.prompt, req.model.as_deref(), req.interaction_mode == "plan");
+            tx.wire(||body.clone());
+            server.call("POST", &oc::session_path(&session, "/prompt_async", &req.cwd), Some(&body)).await.map(drop).map_err(|why| format!("opencode could not start the turn: {why}"))
         }
         .await;
         let stop = {

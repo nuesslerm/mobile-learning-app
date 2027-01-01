@@ -659,7 +659,7 @@ impl SessionDriver for CodexSessions {
         } else {
             req.goal_objective.clone()
         };
-        let (tx, rx) = super::observed::Stream::channel(Driver::Codex, req);
+        let (tx, rx) = super::observed::Stream::channel(Driver::Codex, req,linker.replay_sink());
         {
             let mut inner = server.inner();
             let thread = inner.threads.get_mut(&codex).ok_or("the Codex app-server ended")?;
@@ -705,7 +705,11 @@ impl SessionDriver for CodexSessions {
             let _ = tx.send(ExecEvent::Done).await;
             return Ok(rx);
         }
-        let started = server.request(|n| codex::turn_start(n, &codex, req)).await;
+        let started = server.request(|n| {
+            let line=codex::turn_start(n,&codex,req);
+            tx.wire(||serde_json::from_str(&line).unwrap_or_default());
+            line
+        }).await;
         // A server that ended in the meantime has told the stream so (`end`), and the turn it did start is followed to that end
         let stop = {
             let mut inner = server.inner();

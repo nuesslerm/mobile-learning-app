@@ -100,6 +100,7 @@ impl Attempt {
             progress: Progress::starting(self.elapsed()),
             accepted: false,
             request_id: None,
+            replay: None,
             variant: None,
             parts: Parts::default(),
         }
@@ -175,6 +176,7 @@ pub struct Measurement<'a> {
     progress: Progress,
     pub accepted: bool,
     pub request_id: Option<String>,
+    pub(crate) replay: Option<rca_cli_driver::infrastructure::replay::Replay>,
     pub variant: Option<&'static str>,
     parts: Parts,
 }
@@ -228,6 +230,9 @@ impl Drop for Measurement<'_> {
     fn drop(&mut self) {
         let a = self.attempt;
         let end = a.elapsed();
+        if let Some(replay) = self.replay.take() {
+            replay.finish(self.outcome());
+        }
         let id = self.request_id.clone().unwrap_or_else(|| {
             let span = tracing::Span::current().id().map_or(0, |id| id.into_u64());
             format!("{}.{}.{}.{}", a.answer, a.generation, a.role, span)

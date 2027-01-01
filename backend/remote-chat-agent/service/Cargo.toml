@@ -46,6 +46,8 @@ name = "rca-service"
 path = "src/main.rs"
 
 [dependencies]
+telemetry = { version = "0.1.7", registry = "mla" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 uuid.workspace = true
 agent-api-attachments = { version = "0.1", registry = "mla" }
 async-trait.workspace = true

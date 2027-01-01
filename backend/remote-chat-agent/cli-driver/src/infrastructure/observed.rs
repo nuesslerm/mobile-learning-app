@@ -15,6 +15,7 @@ pub(super) struct Stream {
 }
 
 struct Call {
+    replay: Option<super::replay::Replay>,
     span: tracing::Span,
     start: Instant,
     identity: Value,
@@ -57,6 +58,9 @@ impl Call {
     }
 
     fn event(&mut self, event: &ExecEvent) -> bool {
+        if let Some(replay) = &mut self.replay {
+            replay.event(event);
+        }
         match event {
             ExecEvent::Done => {
                 if self.progress.first.is_some() || self.tool {
@@ -84,6 +88,9 @@ impl Drop for Call {
         if !self.progress.finished && self.progress.error.is_none() {
             self.progress.error = Some("incomplete");
         }
+        if let Some(replay) = self.replay.take() {
+            replay.finish(self.progress.outcome(false));
+        }
         let record = self
             .progress
             .observation(self.identity.take(), self.elapsed(), false, &Redactor::default());
@@ -95,14 +102,20 @@ impl Drop for Call {
 }
 
 impl Stream {
-    pub(super) fn channel(driver: Driver, req: &TurnRequest) -> (Self, mpsc::Receiver<ExecEvent>) {
+    pub(super) fn channel(
+        driver: Driver,
+        req: &TurnRequest,
+        sink: Option<crate::application::ports::ReplaySink>,
+    ) -> (Self, mpsc::Receiver<ExecEvent>) {
         let (output, rx) = mpsc::channel(256);
+        let id = uuid::Uuid::new_v4().to_string();
         let call = Call {
+            replay: sink.map(|sink| super::replay::Replay::turn(sink, id.clone(), req)),
             span: Invocation::span(),
             start: Instant::now(),
             progress: Progress::default(),
             tool: false,
-            identity: json!({"invocation":uuid::Uuid::new_v4().to_string(),"provider":driver.program(),
+            identity: json!({"invocation":id,"provider":driver.program(),
                 "requested_model":req.model.as_deref().unwrap_or("default"),"effort":req.reasoning_effort,"method":"process"}),
         };
         (
@@ -126,6 +139,15 @@ impl Stream {
     pub(super) fn frame(&self, kind: &str, data: &Value) {
         self.observe(|c| {
             c.frame(kind, data);
+            false
+        });
+    }
+
+    pub(super) fn wire(&self, make: impl FnOnce() -> Value) {
+        self.observe(|c| {
+            if let Some(replay) = &mut c.replay {
+                replay.wire(make());
+            }
             false
         });
     }

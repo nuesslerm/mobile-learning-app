@@ -65,10 +65,12 @@ impl Reply {
 /// The `data:` payload of each server-sent event, until the server ends the stream or it breaks.
 pub type DataStream = Pin<Box<dyn Stream<Item = Result<String, String>> + Send>>;
 
+pub type ReaderRecorder = (String, std::sync::Arc<dyn Fn(String, Value) + Send + Sync>);
+
 /// `opencode serve`, addressed by path and query (`/session?directory=...`).
 #[async_trait]
 pub trait Opencode: Send + Sync {
-    fn record_reader_request(&self, _body: &Value) -> Option<String> {
+    fn reader_recorder(&self) -> Option<ReaderRecorder> {
         None
     }
 

@@ -27,10 +27,13 @@ pub struct Link {
     pub checkout_path_check: Option<CheckoutPathCheck>,
 }
 
+pub type ReplaySink=std::sync::Arc<dyn Fn(String,serde_json::Value)+Send+Sync>;
+
 /// Where a CLI that lives is started: the driver's own live mode with `args` (the flags of one conversation) after it, in a directory, killed with
 /// everything it started.
 #[async_trait]
 pub trait Linker: Send + Sync {
+    fn replay_sink(&self) -> Option<ReplaySink> { None }
     /// `Err` is why the process could not start (such as `not found`).
     async fn open(&self, driver: Driver, cwd: &Path, args: &[String]) -> Result<Link, String>;
 }

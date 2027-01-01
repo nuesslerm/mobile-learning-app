@@ -87,6 +87,16 @@ async fn given_three_protocols_when_turns_end_then_the_sink_joins_usage_errors_a
     telemetry.shutdown();
     // Then every exported model span has one matching log and no fabricated usage or text
     let data = collector.0.lock().unwrap();
+    let exported = serde_json::to_string(&*data).unwrap();
+    for private in [
+        r#""measured""#,
+        r#""Hi""#,
+        "data:image/",
+        "Bearer ",
+        "turn/start",
+    ] {
+        assert!(!exported.contains(private));
+    }
     let mut spans = Vec::new();
     let mut logs = Vec::new();
     for batch in data.iter() {

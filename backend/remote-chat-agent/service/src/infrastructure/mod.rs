@@ -7,6 +7,8 @@ pub mod agent_state;
 pub mod device_bearers;
 pub mod env;
 pub mod exec_opencode;
+#[cfg(all(debug_assertions, unix))]
+pub mod private_replay;
 pub mod exec_ports;
 pub mod gateway_tokens;
 pub mod gateway_turns;

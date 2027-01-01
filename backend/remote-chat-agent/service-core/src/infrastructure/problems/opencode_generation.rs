@@ -37,10 +37,7 @@ impl Drop for Session {
         let id = self.1.clone();
         tokio::spawn(async move {
             for (method, tail) in [("POST", "/abort"), ("DELETE", "")] {
-                if let Err(error) = client
-                    .request(method, &oc::session_path(&id, tail, ""), None)
-                    .await
-                {
+                if let Err(error) = client.request(method, &oc::session_path(&id, tail, ""), None).await {
                     tracing::warn!(event="reader.cleanup_failed", %error);
                 }
             }
@@ -50,12 +47,7 @@ impl Drop for Session {
 
 #[async_trait]
 impl Generation for Client {
-    async fn generate(
-        &self,
-        task: Task,
-        model: &str,
-        output: mpsc::Sender<String>,
-    ) -> Result<(), String> {
+    async fn generate(&self, task: Task, model: &str, output: mpsc::Sender<String>) -> Result<(), String> {
         let attempt = task.attempt.clone();
         let mut metrics = attempt.begin(model);
         let result = self.stream_reader(task, model, output, &mut metrics).await;
@@ -76,17 +68,21 @@ impl Client {
     ) -> Result<(), String> {
         let mut events = self.open_stream("/event").await?;
         let local = OnceCell::new();
-        let lease = task
-            .steering
-            .as_ref()
-            .map_or(&local, |s| s.session.as_ref());
-        let session = lease.get_or_try_init(|| async {
-            let created = self
-                .fetch_json("POST", "/session", Some(&json!({"title":"Reader","permission":[{"permission":"*","pattern":"*","action":"deny"}]})))
-                .await.map_err(|e| e.to_string())?;
-            let id=created["id"].as_str().ok_or("missing session")?;
-            Ok::<_,String>(Arc::new(Session(self.clone(),id.into())) as Arc<dyn HeldSession>)
-        }).await?;
+        let lease = task.steering.as_ref().map_or(&local, |s| s.session.as_ref());
+        let session = lease
+            .get_or_try_init(|| async {
+                let created = self
+                    .fetch_json(
+                        "POST",
+                        "/session",
+                        Some(&json!({"title":"Reader","permission":[{"permission":"*","pattern":"*","action":"deny"}]})),
+                    )
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let id = created["id"].as_str().ok_or("missing session")?;
+                Ok::<_, String>(Arc::new(Session(self.clone(), id.into())) as Arc<dyn HeldSession>)
+            })
+            .await?;
         let id = session.id();
         let mut body = oc::prompt_body(&task.prompt, Some(model), false);
         body["tools"] = json!({"*":false});
@@ -103,20 +99,17 @@ impl Client {
                     .split_once(';')
                     .and_then(|(s, _)| s.strip_prefix("data:"))
                     .ok_or("invalid image")?;
-                let part = json!({"type":"file","mime":mime,"filename":format!("{}.{}",source.id,mime.trim_start_matches("image/")),"url":url});
-                body["parts"]
-                    .as_array_mut()
-                    .ok_or("missing parts")?
-                    .push(part);
+                let part =
+                    json!({"type":"file","mime":mime,"filename":format!("{}.{}",source.id,mime.trim_start_matches("image/")),"url":url});
+                body["parts"].as_array_mut().ok_or("missing parts")?.push(part);
             }
         }
-        metrics.request_id = self.record_reader_request(&body);
+        if let Some((id, sink)) = self.reader_recorder() {
+            metrics.request_id = Some(id.clone());
+            metrics.replay = Some(rca_cli_driver::infrastructure::replay::Replay::new(sink, id, body.clone()));
+        }
         let reply = self
-            .request(
-                "POST",
-                &oc::session_path(id, "/prompt_async", ""),
-                Some(&body),
-            )
+            .request("POST", &oc::session_path(id, "/prompt_async", ""), Some(&body))
             .await?;
         if !reply.ok() {
             return Err(format!("prompt refused: {}", reply.status));
@@ -125,12 +118,7 @@ impl Client {
         let mut translator = oc::Translator::default();
         while let Some(frame) = events.next().await {
             let frame: Value = serde_json::from_str(&frame?).map_err(|e| e.to_string())?;
-            if oc::session_of(&frame["properties"]) != Some(id)
-                || task
-                    .steering
-                    .as_ref()
-                    .is_some_and(|binding| !accepts(binding, &frame))
-            {
+            if oc::session_of(&frame["properties"]) != Some(id) || task.steering.as_ref().is_some_and(|binding| !accepts(binding, &frame)) {
                 continue;
             }
             let info = &frame["properties"]["info"];
@@ -142,10 +130,10 @@ impl Client {
             } else if frame["type"] == "session.error" {
                 metrics.provider_error(&frame["properties"]["error"]);
             }
-            for step in translator.event(
-                frame["type"].as_str().unwrap_or_default(),
-                &frame["properties"],
-            ) {
+            for step in translator.event(frame["type"].as_str().unwrap_or_default(), &frame["properties"]) {
+                if let (Some(replay), oc::Step::Event(e)) = (&mut metrics.replay, &step) {
+                    replay.event(e);
+                }
                 match step {
                     oc::Step::Event(ExecEvent::Reasoning(_)) => metrics.activity(),
                     oc::Step::Event(ExecEvent::Text(delta)) => {
@@ -193,8 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn given_a_steer_when_the_previous_worker_finishes_then_only_the_matching_message_is_published()
-    {
+    fn given_a_steer_when_the_previous_worker_finishes_then_only_the_matching_message_is_published() {
         let pool = Steering::default();
         let first = pool.bind("one", None, "msg_one".into());
         let second = pool.bind("two", Some("one"), "msg_two".into());
