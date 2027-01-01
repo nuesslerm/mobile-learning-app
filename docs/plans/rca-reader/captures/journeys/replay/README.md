@@ -100,3 +100,14 @@ For a two-press harness journey, include both verdicts in the same `rca.json`. S
 Run the usual `wf test publish`. Both results link to the same video. Trends separates spans at the second submission and computes latency relative to each submission, excluding the time spent reading the first explanation. The recording count stays at one. Without matching samples and a later second timestamp, the report keeps the supplied single score.
 
 The local browser check `run-e1b56f03e5a7163a` filtered [one Flight recording](http://127.0.0.1:8894/trends.html?search=run-ac57dc3f55b26c1f#results) to its first and second presses. The first failed one of four checks. The revision passed all four. An earlier check waited for the offscreen overview chart after jumping directly to the results. The corrected test waits for a visible result cell.
+
+## January 1 · Public playback and the submission clock
+
+The first hosted desktop check opened the newest recording by default. That is the web History replay with no model request and a 221 ms recording offset. The checks now deep-link to the [iPhone submission](https://nuesslerm.github.io/mobile-learning-app/reader-replays/rca.html#run-b019eaf34e28497c) and use the newer recording for the switch to web. Both start at the expected submission time on the iPhone run. The desktop script checks L1 first model text at 6.268 s, L3 first text at 24.346 s and settlement at 29.770 s. The phone script verifies the same L3 selection survives scrolling back up.
+
+| Headless browser layout | Local publication | GitHub Pages |
+| --- | --- | --- |
+| Desktop | `run-cb837eb0a63fb343` · 6.9 s | `run-e8e4c737463e7312` · 6.2 s |
+| Portrait phone | `run-efc5fbda024c388c` · 6.2 s | `run-ea4f07660c1b6c05` · 6.1 s |
+
+The first local load used a stale scratch index after recording cleanup. Both video URLs returned 404. Publishing the two tracked, masked fixtures into a fresh output directory restored byte-range responses (206) and both checks passed. The stale scratch site was also rebuilt. No private captures or requests were added to the public site.

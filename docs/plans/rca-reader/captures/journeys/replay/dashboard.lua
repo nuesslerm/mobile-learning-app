@@ -8,7 +8,9 @@ local function clock()
  return assert(tonumber(t.text:match('([%d%.%-]+)s')))
 end
 local function shot(name) device:take_screenshot(env.out.."/"..name..".png") end
-device:open_link(env.url)
+-- The newer web recording reopens history. Only the simulator recorded live model timings.
+device:open_link(env.url.."#run-b019eaf34e28497c")
+device:extended_wait_until{visible={css="#device",text="ios"},timeout=26000}
 device:extended_wait_until{visible={css="#play:enabled"},timeout=26000}
 assert(math.abs(clock())<0.001)
 device:assert_visible({css="#original[href]"})
@@ -32,6 +34,8 @@ local function point(x,y) return math.floor(x)..","..math.floor(y) end
 device:swipe(point(b.cx,b.cy),point(b.cx-180,b.cy),{duration=670})
 device:extended_wait_until{condition=function() return math.abs(clock()-29.77)>2 end,timeout=4000}
 shot("scrub")
+tap("#metrics button:first-child")
+assert(math.abs(clock()-6.268)<0.001)
 tap("#metrics button:nth-child(2)")
 local delta=clock()
 assert(delta>6 and delta<7)
@@ -39,11 +43,11 @@ tap("#play")
 device:extended_wait_until{condition=function() return clock()>delta+2 end,timeout=9000}
 tap("#play")
 shot("playing")
-tap("#next")
+tap("#prev")
 device:extended_wait_until{visible={css="#play:enabled"},timeout=18000}
 device:assert_visible({css="#device",text="browser"})
 tap("#rows button:last-child")
 shot("web")
-tap("#prev")
+tap("#next")
 device:extended_wait_until{visible={css="#play:enabled"},timeout=18000}
 device:assert_visible({css="#device",text="ios"})

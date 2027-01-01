@@ -8,7 +8,9 @@ local function clock()
 end
 -- Given a phone viewport, when scrolling vertically across the film and chart, then the selected model timing stays put.
 local function shot(name) device:take_screenshot(env.out.."/"..name..".png") end
-device:open_link(env.url)
+-- The newer web recording reopens history. Only the simulator recorded live model timings.
+device:open_link(env.url.."#run-b019eaf34e28497c")
+device:extended_wait_until{visible={css="#device",text="ios"},timeout=26000}
 device:extended_wait_until{visible={css="#play:enabled"},timeout=26000}
 assert(math.abs(clock())<0.001)
 device:assert_visible({css="#original[href]"})
