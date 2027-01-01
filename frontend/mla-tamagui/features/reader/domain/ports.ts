@@ -9,7 +9,8 @@ export type Connection = { url: string; token: string; scope: string };
 export type Delivery = 'saving' | 'transcribing' | 'sending' | 'retry' | 'offline';
 export type OpenProblems = (
   pair: Connection,
-  receive: (state: Snapshot, deltaId?: string) => void,
+  // The local reading position can differ from the server selection. Return the visible revision.
+  receive: (state: Snapshot, deltaId?: string) => string | undefined,
   warning: (message: string) => void,
   progress?: (stage?: Delivery) => void
 ) => ProblemFeed;

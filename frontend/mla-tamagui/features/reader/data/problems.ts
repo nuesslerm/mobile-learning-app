@@ -45,25 +45,27 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
       receive(value, deltaId);
       return;
     }
-    receive({
+    const visible = receive({
       ...value,
       answers: value.answers.map((a) => ({
         ...a,
         sources: a.sources.map((s) => ({ ...s, uri: cached.get(s.id) })),
       })),
     });
-    for (const answer of value.answers) {
-      if (answer.archived) continue;
-      for (const source of answer.sources) {
-        if (
-          source.kind !== 'image' ||
-          cached.has(source.id) ||
-          Array.from(files.values()).some((f) => f.source === source.id)
-        )
-          continue;
-        const params = { id: answer.id, source: source.id };
-        files.set(send('problem.source', params), params);
-      }
+    requestImages(value, visible ?? value.selected);
+  }
+  function requestImages(value: Snapshot, id: string | null) {
+    const answer = value.answers.find((a) => a.id === id);
+    if (!answer || answer.archived) return;
+    for (const source of answer.sources) {
+      if (
+        source.kind !== 'image' ||
+        cached.has(source.id) ||
+        Array.from(files.values()).some((f) => f.source === source.id)
+      )
+        continue;
+      const params = { id: answer.id, source: source.id };
+      files.set(send('problem.source', params), params);
     }
   }
   async function saveImage(source: string, image: string) {
@@ -160,11 +162,13 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
     publish(state);
     if (selected) {
       send('problem.select', { id: selected });
+      requestImages(state, selected);
       selected = undefined;
     }
     void drain();
   }
   function refused(id: number, message: string | undefined) {
+    files.delete(id);
     warning(message || 'RCA could not process this request.');
     if (id !== sending) return;
     progress?.('retry');
@@ -259,6 +263,7 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
       selected = id;
       if (state) {
         send('problem.select', { id });
+        requestImages(state, id);
         selected = undefined;
       }
     },
