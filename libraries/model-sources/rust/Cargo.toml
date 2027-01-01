@@ -1,6 +1,6 @@
 [package]
 name = "model-sources"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
 description = "What the model table is looked up from: the models each subscription offers, asked from its own command line, and the public catalogue's facts and prices (issue 141)"
