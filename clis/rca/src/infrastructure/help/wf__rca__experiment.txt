@@ -23,3 +23,8 @@ Each creates an isolated fixture directory. Neither starts a provider.
 
 Score archived Reader evidence. A null result is unmeasured. No model
 calls, untrusted code execution or access to private captures are needed.
+
+  dashboard <published-reader-catalog>
+
+Create experiments.json for trends.html#experiments. Resolves Reader
+invocations by ID. Keep private request files on loopback only.

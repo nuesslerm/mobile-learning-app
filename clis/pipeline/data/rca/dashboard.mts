@@ -139,6 +139,7 @@ function historyView() {
     journeys ? 'Reader journeys' : 'Benchmark history',
     plural(items.length, journeys ? 'group' : 'benchmark') + '   /   Newest first   /   Times in Berlin'
   );
+  go(actions, 'Model experiments', 'experiments', { call: null });
   go(actions, 'Overall performance  →', 'outcomes', { scope: null, from: null, to: null }, 'primary');
   if (items.length > 9) {
     const last = Math.ceil(items.length / 9),
@@ -214,6 +215,7 @@ function route() {
 
   const routes = {
     history: historyView,
+    experiments: studyView,
     revisions: revisionView,
     regressions: comparisonView,
     comparison: comparisonView,

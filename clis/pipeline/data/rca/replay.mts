@@ -781,6 +781,16 @@ function selectRun(index) {
     (run.offset == null ? 'Video start estimated from harness start. ' : '') +
     'Dashes indicate missing measurements.';
   renderEvidence();
+  const at = new URLSearchParams(location.search).get('at');
+  if (archive.length === 1 && at !== null) {
+    const index = spans.findIndex(
+      (s) => s.kind === 'model' && s.startMs === Number(at)
+    );
+    if (index >= 0) {
+      cursor = clamp(spans[index].startMs, limit);
+      selection = index;
+    }
+  }
   legend();
   $('film').replaceChildren();
   metrics();

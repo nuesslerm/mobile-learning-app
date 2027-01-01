@@ -1,0 +1,8 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798839751, "title": "Reader experiments D2"}
+[7e-05, "o", "$ sh \"$t/demoD2\"\r\n"]
+[0.24533, "o", "{\"archived\":55,\"linked\":0,\"live\":0,\"ok\":true}\r\n"]
+[0.55693, "o", "Browser matched run-ae4f7f3139413666 1.4 seconds, video decoded, private report.\r\n"]
+[0.55699, "o", "Browser linked run-6fd84c7a410b5875 5.7 seconds, video decoded, private report.\r\n"]
+[0.55701, "o", "Deep link to 6125 ms. Submission clock 5.063 s, video 5.693 s. Decoded.\r\n"]
+[0.55702, "o", "Public Reader fixture 11 files. No matching private prompt, image, request id, credential header or request store.\r\n"]
+[0.56032, "o", "exit 0\r\n"]

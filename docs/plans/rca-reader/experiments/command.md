@@ -43,3 +43,7 @@ Claude and Codex each have one in-flight slot. Sol and Astra share the latter. A
 - The [independent Oranges review](../captures/journeys/review/README.md) found a one-minute label on a cell two steps away. Missing or self-only judgments never qualify an answer for promotion.
 
 [Deterministic readback](D1.cast) covers 55 historical solver rows and four additional controls. They have different evaluation tasks. Do not mix them into a single pass rate.
+
+### Compare settings
+
+Publish the Reader report with `wf test publish <report> --out <catalog> --no-record`. Run `wf rca experiment dashboard <catalog>`, serve the catalog on loopback and open **Model experiments** from benchmark history. The [browser flow](study.lua) expects the catalog URL in `url` and an output path in `out`. The [recording](D2.mp4) compares archived text runs. Inspect opens the requested invocation. Back returns to the comparison. A Reader call without a matched score is separate from stand-alone historical trials. Video links seek to invocation start relative to the recording offset. Request files resolve from a private loopback catalog only. Never distribute that directory.

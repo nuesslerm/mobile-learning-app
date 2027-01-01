@@ -555,8 +555,60 @@ def historical_report() -> dict:
     return historical(observations)
 
 
+def dashboard(directory: Path) -> dict:
+    require((directory / "trends.html").is_file(), "publish a Reader catalog first")
+    cases = load(ROOT / "docs/plans/rca-reader/captures/quality/single-solver.json")
+    cards = {r["id"]: r["card"] for r in historical_report()["results"]}
+    rows = [
+        dict(
+            id=r["key"],
+            model=r["model"],
+            effort=r["mode"],
+            pipeline="Combined",
+            prompt="Archived",
+            variant="AX",
+            task=r["case"],
+            match=digest([r["sha"], 1, 1]),
+            card=cards[r["key"]],
+            first=r.get("first"),
+        )
+        for r in cases
+    ]
+    for path in sorted(directory.glob("run-*/replay.json")):
+        run = load(path)
+        sample = run.get("sample") or {}
+        for span in run["spans"]:
+            if span["kind"] != "model" or not span.get("requestId"):
+                continue
+            rows.append(
+                dict(
+                    id=span["requestId"],
+                    run=run["id"],
+                    receipt=span["requestId"],
+                    start=span["startMs"],
+                    model=span["name"].split(" · ")[0],
+                    effort="Unknown",
+                    pipeline="Reader",
+                    prompt="Archived",
+                    task=sample.get("task"),
+                    variant=sample.get("mode"),
+                    card=dict(
+                        step=sample.get("step"),
+                        correctness=None,
+                        completionMs=span["endMs"] - span["startMs"],
+                    ),
+                )
+            )
+    with tempfile.NamedTemporaryFile(dir=directory, delete=False) as out:
+        out.write(encode(dict(version=1, rows=rows)).encode())
+    Path(out.name).replace(directory / "experiments.json")
+    return dict(live=0, archived=len(cases), linked=len(rows) - len(cases))
+
+
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) == 2 and args[0] == "dashboard":
+        return dashboard(Path(args[1]))
     if args == ["history"]:
         return historical_report()
     if len(args) == 2 and args[0] == "budget-check":

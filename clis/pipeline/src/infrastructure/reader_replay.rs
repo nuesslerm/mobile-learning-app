@@ -269,6 +269,7 @@ fn performance(root: &Path, runs: &[Value]) -> Result<(), String> {
         .replace("/* DASHBOARD */", include_str!("../../data/rca/dashboard.css"))
         .replace("/* COMPARISON */", include_str!("../../data/rca/comparison.mts"))
         .replace("/* OUTCOMES */", include_str!("../../data/rca/outcomes.mts"))
+        .replace("/* STUDY */", include_str!("../../data/rca/study.mts"))
         .replace("/* VIEWS */", include_str!("../../data/rca/dashboard.mts"))
         .replace("/* CSS */", include_str!("../../data/rca/trends.css"))
         .replace("/* CORE */", include_str!("../../data/rca/distribution.mts"))

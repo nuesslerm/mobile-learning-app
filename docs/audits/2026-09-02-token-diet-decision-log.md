@@ -7062,3 +7062,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-01 · Historical scorecards (#145 D1)
 
 - [Two local CLI reads](../plans/rca-reader/experiments/D1.cast) produced byte-identical results over 59 archived observations with zero new calls. Keep this cheap scoring check ahead of any new inference.
+
+### 2027-01-01 · Experiment comparison (#145 D2)
+
+- [Local browser](../plans/rca-reader/experiments/D2.cast) checked five matched cases and Back in 1.4 s, private drill-down in 5.7 s, zero fresh calls. Keep the aggregate separate from payload storage and link by invocation.
