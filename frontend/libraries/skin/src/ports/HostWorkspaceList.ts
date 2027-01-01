@@ -42,4 +42,5 @@ export interface WorkspaceActionsProps {
   };
   onOpenStatuses: () => void;
   onStatus: (id: string) => void;
+  testID?: string;
 }

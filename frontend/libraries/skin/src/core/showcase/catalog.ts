@@ -8,6 +8,10 @@ export type ShowcaseGroupId =
   | 'navigation'
   | 'charts'
   | 'coding-agent'
+  | 'workspaces'
+  | 'home'
+  | 'settings'
+  | 'pairing'
   | 'mascots';
 
 export type ShowcaseItemMeta = {
@@ -42,6 +46,10 @@ export const SHOWCASE_GROUPS: { id: ShowcaseGroupId; title: string }[] = [
   { id: 'navigation', title: 'Navigation' },
   { id: 'charts', title: 'Charts' },
   { id: 'coding-agent', title: 'Coding agent' },
+  { id: 'workspaces', title: 'Workspaces and tabs' },
+  { id: 'home', title: 'Home' },
+  { id: 'settings', title: 'Settings' },
+  { id: 'pairing', title: 'Pairing and onboarding' },
   { id: 'mascots', title: 'Mascots' },
 ];
 
@@ -131,6 +139,47 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'message-bubble', group: 'coding-agent', title: 'MessageBubble', states: ['assistant', 'user'] },
   { id: 'chat-message-text', group: 'coding-agent', title: 'ChatMessageText', states: ['assistant', 'user'] },
   { id: 'chat-message-meta', group: 'coding-agent', title: 'ChatMessageMeta', states: ['copy', 'with-time'] },
+  { id: 'chat-tool-activity', group: 'coding-agent', title: 'ChatToolActivity', states: ['finished', 'working', 'opened'] },
+  { id: 'chat-surface', group: 'coding-agent', title: 'ChatSurface', specimen: 'page', states: ['conversation'] },
+  { id: 'chat-image', group: 'coding-agent', title: 'ChatImage', states: ['loaded', 'waiting', 'unavailable'] },
+  { id: 'chat-image-viewer', group: 'coding-agent', title: 'ChatImageViewer', specimen: 'page', states: ['open'] },
+  { id: 'chat-text-preview', group: 'coding-agent', title: 'ChatTextPreview', states: ['default'] },
+  { id: 'chat-size-control', group: 'coding-agent', title: 'ChatSizeControl', states: ['default'] },
+  { id: 'chat-spacing-control', group: 'coding-agent', title: 'ChatSpacingControl', states: ['default', 'labelled'] },
+  { id: 'composer-suggestion-list', group: 'coding-agent', title: 'ComposerSuggestionList', states: ['commands-and-skills', 'files'] },
+  { id: 'composer-options', group: 'coding-agent', title: 'ComposerOptions', specimen: 'page', states: ['closed', 'models', 'effort'] },
+  { id: 'host-workspace-list', group: 'workspaces', title: 'HostWorkspaceList', specimen: 'page', states: ['grouped', 'offline', 'empty'] },
+  { id: 'source-control', group: 'workspaces', title: 'SourceControl', specimen: 'page', states: ['changes', 'pull-request', 'no-pull-request', 'commits', 'commit', 'file-review'] },
+  { id: 'workspace-actions', group: 'workspaces', title: 'WorkspaceActions', specimen: 'page', states: ['open', 'pinned-and-unread', 'statuses'] },
+  { id: 'workspace-options', group: 'workspaces', title: 'WorkspaceOptions', specimen: 'page', states: ['closed', 'open', 'page'] },
+  { id: 'new-tab-sheet', group: 'workspaces', title: 'NewTabSheet', specimen: 'page', states: ['open'] },
+  { id: 'session-tabs-sheet', group: 'workspaces', title: 'SessionTabsSheet', specimen: 'page', states: ['open', 'failed'] },
+  { id: 'workspace-tab-control', group: 'workspaces', title: 'WorkspaceTabControl', states: ['default', 'selected', 'terminal', 'terminal-selected', 'terminal-disabled', 'browser-tool', 'browser-tool-disabled', 'browser-key'] },
+  { id: 'workspace-tab-text', group: 'workspaces', title: 'WorkspaceTabText', states: ['default'] },
+  { id: 'workspace-tab-input', group: 'workspaces', title: 'WorkspaceTabInput', states: ['default'] },
+  { id: 'workspace-tab-icon', group: 'workspaces', title: 'WorkspaceTabIcon', states: ['default'] },
+  { id: 'home-tab-header', group: 'home', title: 'HomeTabHeader', states: ['title', 'with-actions', 'with-menu-and-actions'] },
+  { id: 'home-tab-bar', group: 'home', title: 'HomeTabBar', states: ['default', 'with-badge'] },
+  { id: 'home-empty-state', group: 'home', title: 'HomeEmptyState', states: ['title', 'with-message'] },
+  { id: 'home-agent-section', group: 'home', title: 'HomeAgentSection', states: ['every-status'] },
+  { id: 'home-search-field', group: 'home', title: 'HomeSearchField', states: ['empty', 'filled'] },
+  { id: 'home-surface', group: 'home', title: 'HomeSurface', specimen: 'page', states: ['agents'] },
+  { id: 'home-action-sheet', group: 'home', title: 'HomeActionSheet', specimen: 'page', states: ['open'] },
+  { id: 'home-settings-row', group: 'settings', title: 'HomeSettingsRow', states: ['opens', 'with-value', 'switch-on', 'switch-off', 'with-action', 'selected', 'disabled'] },
+  { id: 'home-settings-group', group: 'settings', title: 'HomeSettingsGroup', states: ['with-icons', 'plain'] },
+  { id: 'home-settings-note', group: 'settings', title: 'HomeSettingsNote', states: ['default'] },
+  { id: 'home-settings-section-title', group: 'settings', title: 'HomeSettingsSectionTitle', states: ['default'] },
+  { id: 'home-settings-spacer', group: 'settings', title: 'HomeSettingsSpacer', states: ['medium', 'large'] },
+  { id: 'home-settings-screen', group: 'settings', title: 'HomeSettingsScreen', specimen: 'page', states: ['default'] },
+  { id: 'appearance-settings', group: 'settings', title: 'AppearanceSettings', specimen: 'page', states: ['default'] },
+  { id: 'paired-desktops', group: 'pairing', title: 'PairedDesktops', states: ['none', 'online', 'offline'] },
+  { id: 'pairing-screen', group: 'pairing', title: 'PairingScreen', specimen: 'page', states: ['asks-for-camera', 'camera-refused', 'connecting', 'failed'] },
+  { id: 'pairing-code-sheet', group: 'pairing', title: 'PairingCodeSheet', specimen: 'page', states: ['open'] },
+  { id: 'pair-desktop-button', group: 'pairing', title: 'PairDesktopButton', states: ['default'] },
+  { id: 'unpaired-home', group: 'pairing', title: 'UnpairedHome', specimen: 'page', states: ['default'] },
+  { id: 'onboarding-choice', group: 'pairing', title: 'OnboardingChoice', states: ['primary', 'plain', 'busy', 'disabled'] },
+  { id: 'notification-choices', group: 'pairing', title: 'NotificationChoices', states: ['default', 'enabling'] },
+  { id: 'brand-mark', group: 'pairing', title: 'BrandMark', states: ['default', 'large'] },
   { id: 'mascots', group: 'mascots', title: 'All mascots' },
   { id: 'mascot-pip', group: 'mascots', title: 'Pip' },
   { id: 'mascot-bolt', group: 'mascots', title: 'Bolt' },

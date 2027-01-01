@@ -27,4 +27,5 @@ export interface WorkspaceOptionsProps {
   onBack: () => void;
   onReset: () => void;
   onRetry: () => void;
+  testID?: string;
 }

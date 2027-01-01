@@ -53,6 +53,7 @@ export function ComposerOptions(props: ComposerOptionsProps) {
       </Pressable>
       {visible && (
         <BottomSheet
+          testID={props.testID}
           onClose={() => onVisibleChange(false)}
           style={[
             styles.sheet,

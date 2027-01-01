@@ -24,4 +24,5 @@ export interface PairingCodeSheetProps {
   keyboardInset: number;
   onCancel(): void;
   onSubmit(value: string): void;
+  testID?: string;
 }

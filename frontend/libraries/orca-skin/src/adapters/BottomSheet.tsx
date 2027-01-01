@@ -26,6 +26,7 @@ type Props = {
   panelRef?: Ref<ComponentRef<typeof View>>;
   avoidKeyboard?: boolean;
   keyboardInset?: number;
+  testID?: string;
 };
 
 export function BottomSheet({ visible = true, onDismiss, ...props }: Props) {
@@ -57,6 +58,7 @@ function SheetSurface({
   panelRef,
   avoidKeyboard,
   keyboardInset,
+  testID,
   backHandler,
 }: Props & { backHandler: { current: () => void } }) {
   const reduced = useReducedMotionEnabled();
@@ -141,6 +143,7 @@ function SheetSurface({
       />
       <Animated.View
         ref={panelRef}
+        testID={testID}
         accessibilityViewIsModal
         onLayout={measure}
         style={[

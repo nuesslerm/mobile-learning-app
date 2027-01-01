@@ -11,10 +11,11 @@ export function ChatToolActivity({
   summary,
   working,
   rows,
+  defaultOpen = false,
   children,
 }: ChatToolActivityProps) {
   const colors = useChatPalette();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [detail, setDetail] = useState<string | null>(null);
   const text = { fontSize: 14, color: colors.textMuted };
   return (

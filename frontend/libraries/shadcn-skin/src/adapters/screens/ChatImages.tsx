@@ -55,6 +55,7 @@ export function ChatImageViewer({
   bottomInset,
   actions,
   onClose,
+  testID,
 }: ChatImageViewerProps) {
   const colors = useChatPalette();
   const reduced = useReducedMotionEnabled() === true;
@@ -95,6 +96,7 @@ export function ChatImageViewer({
     <Modal visible transparent animationType="none" onShow={show} onRequestClose={() => menuOpen ? setMenuOpen(false) : close()}>
       <Animated.View
         ref={bindRoot}
+        testID={testID}
         style={{ flex: 1, backgroundColor: colors.bgBase, opacity: shown }}
       >
         <Animated.View

@@ -209,6 +209,7 @@ export interface HomeActionSheetProps {
   /** The sheet's rows, in the groups the original draws them in. */
   groups: readonly (readonly HomeActionSheetAction[])[];
   onClose: () => void;
+  testID?: string;
 }
 
 export interface HomeSettingsRowProps {

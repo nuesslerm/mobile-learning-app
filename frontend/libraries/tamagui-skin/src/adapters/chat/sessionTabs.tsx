@@ -11,7 +11,7 @@ export function SessionTabsSheet(props: SessionTabsSheetProps) {
   if (!props.visible) return null;
   const title = props.sessions.length === 1 ? '1 tab' : `${props.sessions.length} tabs`;
   return (
-    <ScreenSheet onClose={props.onClose} snapPoints={[60]} handleLabel="Close" testID="skin-session-tabs">
+    <ScreenSheet onClose={props.onClose} snapPoints={[60]} handleLabel="Close" testID={props.testID ?? 'skin-session-tabs'}>
       <YStack gap="3" pb={Math.max(16, props.bottomInset)}>
         <YStack px="4" gap="1">
           <Text variant="large" role="heading">

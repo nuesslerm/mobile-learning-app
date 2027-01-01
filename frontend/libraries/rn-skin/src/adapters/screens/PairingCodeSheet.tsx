@@ -21,6 +21,7 @@ function CodeEntry({
   onSubmit,
   bottomInset,
   keyboardInset,
+  testID,
 }: Omit<PairingCodeSheetProps, 'visible'>) {
   const scheme = useOrcaScheme();
   const colors = homePalettes[scheme];
@@ -41,6 +42,7 @@ function CodeEntry({
   };
   return (
     <BottomSheet
+      testID={testID}
       avoidKeyboard
       keyboardInset={Platform.OS === 'web' ? keyboardInset : undefined}
       onClose={cancel}

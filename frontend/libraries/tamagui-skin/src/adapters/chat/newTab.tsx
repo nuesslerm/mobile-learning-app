@@ -15,7 +15,7 @@ const ACTIONS = [
 const AGENT_ICONS = { claudeAgent: Asterisk, codex: Hexagon } as const;
 
 /** What a new tab can be: an agent, a terminal, a browser (which asks for its address first) or a note. */
-export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate, onClose }: NewTabSheetProps) {
+export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate, onClose, testID = 'skin-new-tab' }: NewTabSheetProps) {
   const [browser, setBrowser] = useState(false);
   const [url, setUrl] = useState('');
   // the sheet leaves before the tab opens, as a person sees it
@@ -25,7 +25,7 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
   };
   const openBrowser = then(() => onCreate('browser', url.trim() || undefined));
   return (
-    <ScreenSheet onClose={onClose} snapPoints={[60]} handleLabel="Close" disableContentPanningGesture={browser} testID="skin-new-tab">
+    <ScreenSheet onClose={onClose} snapPoints={[60]} handleLabel="Close" disableContentPanningGesture={browser} testID={testID}>
       {browser ? (
         <YStack gap="3" px="4" pb={Math.max(16, bottomInset)}>
           <YStack gap="1">

@@ -114,7 +114,7 @@ export function WorkspaceOptions(props: WorkspaceOptionsProps) {
     <>
       <IconButton icon={SlidersHorizontal} variant="secondary" glass={false} size="4" accessibilityLabel="Workspace options" pressLog="off" onPress={props.onOpen} testID="skin-workspace-options" />
       {props.visible ? (
-        <ScreenSheet onClose={props.onClose} snapPoints={TALL} handleLabel="Close" testID="skin-workspace-options-sheet">
+        <ScreenSheet onClose={props.onClose} snapPoints={TALL} handleLabel="Close" testID={props.testID ?? 'skin-workspace-options-sheet'}>
           <YStack flex={1} gap="3">
             <XStack items="center">
               <XStack width={FLANK_WIDTH}>
