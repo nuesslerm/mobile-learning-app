@@ -2,12 +2,13 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 const PAGE: &str = include_str!("../../data/rca/replay.html");
+const FONT: &str = include_str!("../../data/rca/inter.css");
 const CSS: &str = include_str!("../../data/rca/replay.css");
 const JS: &str = include_str!("../../data/rca/replay.mts");
 
 fn page(runs: &[Value]) -> String {
     let data = json!(runs).to_string().replace('<', "\\u003c");
-    PAGE.replace("/* CSS */", CSS)
+    PAGE.replace("/* FONT */", FONT).replace("/* CSS */", CSS)
         .replace("/* JS */", JS)
         .replace("/* RUNS */", &data)
 }
@@ -262,6 +263,10 @@ fn performance(root: &Path, runs: &[Value]) -> Result<(), String> {
         r["available"] = json!(r["id"].as_str().is_some_and(|id| active.contains(id)));
     }
     let html = include_str!("../../data/rca/trends.html")
+        .replace("/* FONT */", FONT)
+        .replace("/* DASHBOARD */", include_str!("../../data/rca/dashboard.css"))
+        .replace("/* OUTCOMES */", include_str!("../../data/rca/outcomes.mts"))
+        .replace("/* VIEWS */", include_str!("../../data/rca/dashboard.mts"))
         .replace("/* CSS */", include_str!("../../data/rca/trends.css"))
         .replace("/* CORE */", include_str!("../../data/rca/distribution.mts"))
         .replace("/* JS */", include_str!("../../data/rca/trends.mts"))

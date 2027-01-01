@@ -378,5 +378,3 @@ $('reset').onclick = () => {
   history.pushState(null, '', location.pathname);
   restore();
 };
-window.addEventListener('popstate', restore);
-restore();

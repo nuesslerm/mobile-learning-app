@@ -186,6 +186,7 @@ function navigate(hash) {
   if (location.hash.slice(1) !== hash) {
     history.replaceState(
       {
+        ...history.state,
         recent: $('recent').open,
         summary: $('summary').open,
         y: scrollY,
@@ -197,7 +198,7 @@ function navigate(hash) {
       },
       ''
     );
-    history.pushState(null, '', '#' + hash);
+    history.pushState({ inside: true }, '', '#' + hash);
   }
   renderRoute();
 }
@@ -622,6 +623,22 @@ function legend() {
 function selectRun(index) {
   pause();
   run = runs[index];
+  const catalog = document.querySelector('a[href="trends.html"]');
+  const parent = new URL('trends.html', location.href);
+  if (run.sample?.experiment) {
+    const revision = run.sample.revision
+      ? 'RCA ' + run.sample.revision.slice(0, 9)
+      : 'Harness ' + run.sha?.slice(0, 9);
+    parent.searchParams.set('after', run.sample.experiment + ' · ' + revision);
+    parent.hash = 'tests';
+  }
+  $('back').href = catalog ? parent.href : run.report || 'report.html';
+  $('back').onclick = (e) => {
+    if (history.state?.inside || document.referrer.split('?')[0].endsWith('/trends.html')) {
+      e.preventDefault();
+      history.back();
+    }
+  };
   $('runs').selectedIndex = index;
   $('prev').disabled = index === 0;
   $('next').disabled = index === runs.length - 1;
