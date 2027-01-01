@@ -29,7 +29,7 @@ Timings (4 vCPU; before at the default `-j`, after at `-j 2` because RAM was sho
 - **ACS-2** `given_settings_claude_code_wrote_or_a_broken_command_when_synced_then_foreign_keys_survive_and_the_broken_source_fails_loud`
 - **ACS-3** `given_the_mcp_guard_when_tools_of_each_tier_are_called_then_the_decision_matches_the_policy_and_a_broken_contract_fails_closed`
 - **CDP-1** `given_a_launched_browser_when_its_page_is_attached_and_driven_then_each_command_reaches_the_page_and_the_answers_come_back`
-- **CDP-2** `given_a_page_when_screenshots_are_taken_then_viewport_and_full_page_pngs_come_back_and_a_tiled_capture_is_taken_again`
+- **CDP-2** `given_a_page_when_screenshots_are_taken_then_viewport_full_page_and_one_box_come_back_and_a_tiled_capture_is_taken_again`
 - **CDP-3** `given_a_device_frame_page_with_nested_frames_when_frames_are_listed_searched_and_evaluated_then_each_frame_answers_in_its_own_document`
 - **CDP-4** `given_proxied_urls_when_the_page_requests_them_then_this_process_fetches_them_and_hands_back_the_answer_or_a_502`
 - **CDP-5** `given_devtools_endpoints_when_the_raw_client_connects_and_calls_then_results_errors_and_events_reach_the_caller`
