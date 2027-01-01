@@ -175,3 +175,21 @@ The local trials repeat Chrome hybrid and Firefox screenshot inputs twice per gr
 ### Long history on the iPhone
 
 A [Reader change](https://github.com/nuesslerm/mobile-learning-app/commit/46893429f) reduced 225 screenshot requests on subscription to one in a 225-image regression test. The next selection fetched its own image. The hosted history had 652 records before the preceding deployment. A stale Metro bundle exceeded the 30-second display wait. A fresh server contained the change. The first and second receipt checks took 1.38 and 3.06 seconds on [Chrome](http://127.0.0.1:8894/rca.html#run-6691ab46ea005fa9), 1.76 and 8.83 seconds on [Firefox](http://127.0.0.1:8894/rca.html#run-307e64c633896722). These include device lookups after settlement. They cannot establish first paint. Both Simulator and [Chrome web](http://127.0.0.1:8894/rca.html#run-b5b644f2e831f747) and [Firefox web](http://127.0.0.1:8894/rca.html#run-d6a1edbff03bc100) reopened the exact final answer in chat. Separate Simulator metrics posts returned HTTP 400. Raw reports and local replays remain available.
+
+## January 1 · Does the solver use the fields it stored?
+
+[24 local submissions](fares.json) cover the same six pairs before and after the Python prompt and unpacking checks. Both groups use the original capture order, the debug CMLA sender and local RCA. For each press, run the returned Python against the four Flight or five Oranges cases in the isolated checker. Retained answers are marked separately. The baseline uses the design changes in [cbec8302a](https://github.com/nuesslerm/mobile-learning-app/commit/cbec8302a) before the unpacking checks. The table counts only completed, passing submissions.
+
+| Browser, task and mode | Before, first and latest | After, first and latest |
+| --- | --- | --- |
+| Chrome Flight hybrid | ValueError, retained error | Pass, retained pass |
+| Firefox Flight AX | Pass, retained pass | Pass, retained pass |
+| Chrome Flight screenshot | Timeout, pass | Pass, pass |
+| Chrome Flight AX | Pass, retained pass | Pass, retained pass |
+| Chrome Oranges hybrid | Pass, retained pass | Pass, retained pass |
+| Firefox Oranges AX | Pass, retained pass | Timeout, timeout |
+| Total | 4/6, 5/6 | 5/6, 5/6 |
+
+RCA had recorded a complete answer that read three fields from a two-field adjacency list. The service now checks Python syntax trees for a list of empty lists, a consistent tuple width in append calls and a conflicting loop target in the same scope. Mixed writes, unrecognized uses, slices and starred targets fall outside this check. A mismatch enters the existing repair path within the original time limit. No generated Python runs inside the service. In the new hybrid trial the model itself kept the full edge list. The regression test demonstrates detection independently of the live model result.
+
+The new Firefox Oranges trial stopped inside the loop and the next press stopped after the opening cue. Both remain failures. Four correct Flight first answers in this small sample do not establish that the timeout rate improved.

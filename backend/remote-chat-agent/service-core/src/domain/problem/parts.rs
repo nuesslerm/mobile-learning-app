@@ -557,6 +557,12 @@ fn design_problems(text: &str, invalid: &mut Vec<&'static str>) {
     }
 }
 
+pub fn unpack_mismatch(text: &str) -> bool {
+    python(text)
+        .and_then(|code| ruff_python_parser::parse_module(code).ok())
+        .is_some_and(|ast| super::unpack::mismatch(&ast.syntax().body))
+}
+
 pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
     let mut invalid = Vec::new();
     for name in SECTIONS {
@@ -565,7 +571,8 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
                 continue;
             }
             if python(text)
-                .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v).is_err())
+                .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v)
+                    .map_or(true, |ast| super::unpack::mismatch(&ast.syntax().body)))
                 || (!design(text) && deferred_hints(text).is_some())
             {
                 invalid.push("Code");
@@ -900,6 +907,25 @@ mod tests {
             .replace("import List", "import Optional, List")
             .replace("TreeNode", "int");
         assert!(problems(&imported, true).is_empty());
+    }
+
+    #[test]
+    fn given_pairs_in_each_bucket_when_a_generator_reads_triples_then_request_code_repair() {
+        let task = "## Code\n~~~python\ndef solve():\n  rows = [[] for _ in range(n)]\n  for i, j, cost in edges:\n    rows[i].append((j, cost))\n  return min(c for a, b, c in rows[1])\n~~~";
+        assert!(super::problems(task, true).contains(&"Code"));
+        for fix in [
+            "for b, c in rows[1]",
+            "for *rest, c in rows[1]",
+            "for a, b, c in edges",
+            "for a, b, c in rows[1:]",
+        ] {
+            let revised = task.replace("for a, b, c in rows[1]", fix);
+            assert!(!super::problems(&revised, true).contains(&"Code"));
+        }
+        let mixed = task.replace("  return", "  rows[1].append((0, 1, 2))\n  return");
+        assert!(!super::problems(&mixed, true).contains(&"Code"));
+        let overwritten = task.replace("  return", "  rows = other\n  return");
+        assert!(!super::problems(&overwritten, true).contains(&"Code"));
     }
 
     #[test]

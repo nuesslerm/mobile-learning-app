@@ -221,3 +221,26 @@ test("Given two views of a design, when checking the revision then keep first-vi
   }
   assert.equal(hosted.filter((r: { firstTypeDefaults: string[] }) => r.firstTypeDefaults.length).length, 3);
 });
+
+test("Given identical recorded flights and grids, when scoring a fix then keep failures and reused answers on the correct press", () => {
+  const cases = json("fares.json");
+  assert.equal(cases.length, 24);
+  for (const [index, row] of cases.entries()) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === row.task);
+    const mode = row.mode === "screenshot" ? "image" : row.mode;
+    assert.equal(row.source, input.steps[row.press - 1][mode].id);
+    assert.equal(row.source, cases[index % 12].source);
+    assert.equal(row.press, (index % 2) + 1);
+    if (row.retained) {
+      assert.equal(row.press, 2);
+      assert.equal(row.code, cases[index - 1].code);
+      assert.deepEqual(row.checks, cases[index - 1].checks);
+    }
+    if (row.code) assert.equal(row.checks.length, row.task === "flight" ? 4 : 5);
+  }
+  assert.equal(cases[0].checks[0], "ValueError");
+  assert.equal(cases[4].status, "failed");
+  assert.equal(cases[4].code, null);
+  assert.deepEqual(cases[12].checks, Array(4).fill("pass"));
+});

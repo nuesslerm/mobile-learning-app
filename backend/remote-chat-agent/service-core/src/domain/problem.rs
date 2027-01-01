@@ -1,6 +1,7 @@
 pub mod desktop;
 pub mod examples;
 pub mod parts;
+mod unpack;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -212,7 +213,7 @@ Start with exactly two short Markdown bullets for a phone, each at most 32 chara
 ## Answer
 ONE line of at most 12 words. Start with the concrete action and why it works, never an algorithm name or abbreviation. No jargon. End with at most one essential formula on its own line in $$...$$ with LaTeX subscripts and fractions. No equations in prose. No paragraph or repeated question.
 ## Code
-Silently check the invariant on a minimal input and a multi-step input. Derive direction from the statement. A connection between two nodes is normally symmetric. A unidirectional edge is one-way only. For paths to a target, traverse a separate reversed graph from the target. Preserve index bases. A transition that does not consume a resource must preserve its state. At early exit, account for the final update even if queued work remains.
+Silently check the invariant on a minimal input and a multi-step input. Derive direction from the statement. A connection between two nodes is normally symmetric. A unidirectional edge is one-way only. For a one-time change to an edge price, keep a separate list of all original (source, destination, price) triples. For each triple combine the cheapest route to the source, the changed price once, and the cheapest route onward from the destination. Compute the last cost on reversed edges. Do not iterate one adjacency row as a list of triples. Preserve index bases. A transition that does not consume a resource must preserve its state. At early exit, account for the final update even if queued work remains.
 Give complete fenced python and pseudocode blocks, {language} first. Omit optional type annotations. Import every name you use. Check tuple unpacking against the stored fields and query results against the quantity actually maintained. For standard input/output tasks define solve() with fast stdin and print, then call it. Otherwise match the required signature and return the result. Plain Python 3. Use exactly two spaces per indentation level, including inside the class. Add 3–6 short # comments explaining why the operations work, e.g. # Reverse edges to compute remaining costs. Never use generic labels like Setup, State or Result. Use 3–6 lines of pseudocode ending with END. When explaining unchanged code omit this section.
 ## Cost
 One line with time and space Big O and variable definitions.
@@ -225,5 +226,5 @@ Up to three short execution steps, six words each. Never discuss missing code or
 If Answer has math, append these lines after the steps. They power a tap-to-explain view for a beginner with high school math. Use the actual names from the equation and the worked example. No jargon.
 Read: Explain the whole rule and why it works in one plain-English sentence.
 Key: $symbol$ = What it means in this problem
-Include a Key line for EVERY distinct term and unfamiliar operator, including min/max ranges and rounding. Copy the exact indices. Never substitute a generic variable for an endpoint. Use LaTeX inside dollar signs only. Be compact. Provide only one function, no tests, no preamble.\n{DESIGN}")
+Include a Key line for EVERY distinct term and unfamiliar operator, including min/max ranges and rounding. Copy the exact indices. Define endpoints separately and explain what the minimum chooses. Avoid jargon like prefix, suffix, relax, and state. Use LaTeX inside dollar signs only. Be compact. Provide only one function, no tests, no preamble.\n{DESIGN}")
 }

@@ -24,6 +24,7 @@ futures-util.workspace = true
 html-escape.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 path-clean.workspace = true
+ruff_python_ast = "=0.0.22"
 ruff_python_parser = "=0.0.22"
 percent-encoding.workspace = true
 serde.workspace = true

@@ -2475,6 +2475,7 @@ dependencies = [
  "regex",
  "remote-chat-agent-core",
  "remote-chat-agent-render",
+ "ruff_python_ast",
  "ruff_python_parser",
  "schemars",
  "serde",
