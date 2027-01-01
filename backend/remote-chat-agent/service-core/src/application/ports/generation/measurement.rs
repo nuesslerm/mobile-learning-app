@@ -3,6 +3,8 @@ use crate::domain::problem::{parts::SECTIONS, Answer};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tokio::time::Instant;
 
 #[derive(Clone)]
@@ -13,6 +15,7 @@ pub struct Attempt {
     repair: bool,
     role: &'static str,
     start: Instant,
+    expired: Arc<AtomicBool>,
     now: fn() -> Instant,
 }
 
@@ -25,6 +28,7 @@ impl Attempt {
             repair,
             role: "solution",
             start,
+            expired: Arc::default(),
             now,
         }
     }
@@ -32,6 +36,10 @@ impl Attempt {
     pub fn role(mut self, role: &'static str) -> Self {
         self.role = role;
         self
+    }
+
+    pub fn deadline(&self) {
+        self.expired.store(true, Ordering::Relaxed);
     }
 
     fn elapsed(&self) -> u64 {
@@ -55,6 +63,8 @@ impl Attempt {
             reader.request_id = tracing::field::Empty,
             reader.provider_finished = tracing::field::Empty,
             reader.first_text_ms = tracing::field::Empty,
+            reader.outcome = tracing::field::Empty,
+            reader.first_activity_ms = tracing::field::Empty,
             reader.usage.input = tracing::field::Empty,
             reader.usage.output = tracing::field::Empty,
         )
@@ -69,6 +79,8 @@ impl Attempt {
             request_id: None,
             finished: false,
             first: None,
+            activity_ms: None,
+            error: None,
             parts: Parts::default(),
             usage: Usage::default(),
         }
@@ -153,14 +165,47 @@ pub struct Measurement<'a> {
     pub request_id: Option<String>,
     finished: bool,
     first: Option<u64>,
+    activity_ms: Option<u64>,
+    error: Option<&'static str>,
     parts: Parts,
     usage: Usage,
 }
 
 impl Measurement<'_> {
+    pub fn activity(&mut self) {
+        self.activity_ms.get_or_insert_with(|| self.attempt.elapsed());
+    }
+
+    pub fn provider_error(&mut self, error: &Value) {
+        self.error = Some(match error["data"]["statusCode"].as_u64() {
+            Some(429) => "rate_limited",
+            Some(401 | 403) => "access_denied",
+            Some(500..=599) => "provider_unavailable",
+            Some(400..=499) => "request_rejected",
+            _ => "provider_error",
+        });
+    }
+
+    pub fn fail(&mut self) {
+        self.error.get_or_insert("error");
+    }
+
+    fn outcome(&self) -> &'static str {
+        if self.finished {
+            "finished"
+        } else if let Some(reason) = self.error {
+            reason
+        } else if self.attempt.expired.load(Ordering::Relaxed) {
+            "deadline"
+        } else {
+            "cancelled"
+        }
+    }
+
     pub fn delta(&mut self, text: &str) {
         if !text.is_empty() {
             let at = self.attempt.elapsed();
+            self.activity_ms.get_or_insert(at);
             self.first.get_or_insert(at);
             self.parts.push(text, at);
         }
@@ -189,6 +234,8 @@ impl Drop for Measurement<'_> {
         tracing::Span::current()
             .record("reader.request_id", self.request_id.as_deref())
             .record("reader.provider_finished", self.finished)
+            .record("reader.outcome", self.outcome())
+            .record("reader.first_activity_ms", self.activity_ms.map(|t| t.saturating_sub(self.started)))
             .record("reader.first_text_ms", self.first.map(|t| t.saturating_sub(self.started)))
             .record("reader.usage.input", self.usage.input)
             .record("reader.usage.output", self.usage.output);
@@ -198,6 +245,7 @@ impl Drop for Measurement<'_> {
             answer = %a.answer, generation = a.generation, level = a.level,
             repair = a.repair, role = a.role, model = %self.model, accepted = self.accepted,
             provider_finished = self.finished, start_ms = self.started,
+            outcome = self.outcome(), first_activity_ms = self.activity_ms,
             first_ms = self.first, end_ms = a.elapsed(), parts = %parts,
             input_tokens = self.usage.input, output_tokens = self.usage.output,
             reported_cost = self.usage.cost
@@ -208,6 +256,30 @@ impl Drop for Measurement<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test(start_paused = true)]
+    async fn given_parallel_providers_when_a_race_ends_then_report_why_each_stream_stopped() {
+        use crate::testing::TEST_CLOCK;
+        let attempt = Attempt::new(&Answer::default(), false, TEST_CLOCK(), TEST_CLOCK);
+        let mut primary = attempt.begin("primary");
+        let mut backup = attempt.begin("backup");
+        let mut failure = attempt.begin("failed");
+        let mut complete = attempt.begin("winner");
+        assert_eq!(backup.outcome(), "cancelled");
+        backup.provider_error(&serde_json::json!({"data":{"statusCode":429,"message":"private"}}));
+        assert_eq!(backup.outcome(), "rate_limited");
+        primary.activity();
+        assert_eq!(primary.first, None);
+        failure.fail();
+        complete.delta("## Answer\nTry one step");
+        complete.finish();
+        attempt.deadline();
+        assert_eq!(primary.outcome(), "deadline");
+        assert_eq!(backup.outcome(), "rate_limited");
+        assert_eq!(failure.outcome(), "error");
+        assert_eq!(complete.outcome(), "finished");
+        assert!(primary.activity_ms.is_some());
+    }
+
     #[test]
     fn given_split_headers_when_a_stream_stops_then_only_finished_parts_get_an_end_time() {
         let mut parts = Parts::default();

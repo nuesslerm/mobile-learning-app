@@ -162,6 +162,11 @@ function codeLanguage(label: string, known: ReadonlyMap<string, unknown>) {
   return language || (known.has('python') ? 'pseudocode' : 'python');
 }
 
+function isCodeBlock(section: string, language: string, blocks: ReadonlyMap<string, string[]>) {
+  if (section === 'code') return true;
+  return section === 'example' && language === 'pseudocode' && blocks.has('python') && !blocks.has('pseudocode');
+}
+
 function readStream(text: string) {
   const fields = new Map<string, string>();
   const blocks = new Map<string, string[]>();
@@ -183,13 +188,14 @@ function readStream(text: string) {
       if (fence) fenceInProse = undefined;
       continue;
     }
-    if (fence && section && section !== 'code') {
-      fenceInProse = fence[1].toLowerCase();
-      if (fenceInProse !== 'mermaid') continue;
-    }
-    if (fence && section === 'code') {
-      block = codeLanguage(fence[1], blocks);
-      blocks.set(block, []);
+    if (fence && section) {
+      if (isCodeBlock(section, fence[1], blocks)) {
+        block = codeLanguage(fence[1], blocks);
+        blocks.set(block, []);
+      } else {
+        fenceInProse = fence[1].toLowerCase();
+        if (fenceInProse === 'mermaid') appendLine(line);
+      }
       continue;
     }
     const name = /^##\s+(Question|Sources|Answer|Code|Example|Takeaway|Walkthrough|Cost)\s*$/i.exec(line);

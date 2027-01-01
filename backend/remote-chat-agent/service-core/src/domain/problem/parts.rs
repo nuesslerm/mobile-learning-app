@@ -388,11 +388,7 @@ fn design_call(text: &str) -> Option<String> {
         return None;
     }
     let example = &code[call.range_start.to_usize()..call.arguments.range.end().to_usize()];
-    let start = text.find("## Code\n")? + "## Code\n".len();
-    let end = start + section.trim_end().len();
-    let mut full = text.to_owned();
-    full.insert_str(end, &format!("\n\n~~~pseudocode\n{example}\n~~~"));
-    Some(full)
+    Some(format!("~~~pseudocode\n{example}\n~~~"))
 }
 
 pub fn with_design_diagram(text: &str, deadline: bool) -> Option<String> {
@@ -400,9 +396,12 @@ pub fn with_design_diagram(text: &str, deadline: bool) -> Option<String> {
         return None;
     }
     let diagram = design_example(text)?;
-    let expanded = design_call(text);
-    let response = expanded.as_deref().unwrap_or(text);
-    let full = format!("{response}\n\n{diagram}");
+    // The chat stream is append-only. Keep the example beside its diagram.
+    let mut full = format!("{text}\n\n{diagram}");
+    if let Some(call) = design_call(text) {
+        full.push_str("\n\n");
+        full.push_str(&call);
+    }
     if deadline {
         // Only a missing provider acknowledgement is recoverable. Never promote a cut-off sentence.
         let walk = body(text, "Walkthrough")?.trim();
@@ -543,6 +542,7 @@ mod tests {
     fn given_a_design_example_when_the_model_stops_then_reuse_the_actual_constructor_call() {
         let design = "## Question\nRoster\n## Answer\n- Keep shifts together\n- Assign owners\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\nplan = Roster(\n  shifts=[Shift(owner='Jo')],\n)\n~~~\n## Sources\nAssign one owner.\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nChoose one owner\n## Walkthrough\n- Choose an owner.\n- Assign a shift.";
         let full = super::with_design_diagram(design, true).unwrap();
+        assert!(full.starts_with(design));
         assert!(full.contains("~~~pseudocode\nRoster(\n  shifts=[Shift(owner='Jo')],\n)\n~~~"));
         assert_eq!(super::python(&full), super::python(design));
         assert_eq!(super::heading(&full, "Sources").unwrap(), "Assign one owner.");

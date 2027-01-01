@@ -296,3 +296,12 @@ it('Given a separate Sources section, when streaming a proposal, then the detail
   expect(completed.question).toBe(first.question);
   expect(completed.explanation?.takeaway).toBe('Opt in explicitly');
 });
+
+it('Given a design example added after the diagram, when reading it, then the call belongs only in pseudocode', () => {
+  const draft = '## Answer\nAssign shifts\n## Code\n~~~python\nclass Roster: ...\n~~~';
+  const example = '\n## Example\n~~~mermaid\nflowchart LR\nRoster --> Shift\n~~~';
+  const result = parseStream(draft + example + '\n~~~pseudocode\nRoster(shifts=[])\n~~~');
+  expect(result.code?.[0].pseudo).toEqual(['Roster(shifts=[])']);
+  expect(result.code?.[0].lines).toEqual(['class Roster: ...']);
+  expect(result.explanation?.examples).toEqual(parseStream(draft + example).explanation?.examples);
+});

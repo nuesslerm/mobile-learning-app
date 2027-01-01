@@ -65,7 +65,7 @@ impl Generation for Script {
         {
             output.send("## Question\n- Schedule shifts\n- One owner each\n## Answer\n- A roster assigns shifts\n- A shift has one owner\n".into()).await.unwrap();
             waits::pace_async("streamed delay before the design fields arrive", Duration::from_secs(1)).await;
-            output.send("## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner.\n- Assign the shift.".into()).await.unwrap();
+            output.send("## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\nRoster(shifts=[])\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nAssign one person per shift\n## Walkthrough\n- Choose an owner.\n- Assign the shift.".into()).await.unwrap();
             if model == "slow-finish" {
                 waits::pace_async("provider never acknowledges the last token", Duration::from_secs(60)).await;
             }
@@ -1718,6 +1718,7 @@ async fn given_a_finished_design_when_the_provider_never_closes_then_preserve_it
     assert_eq!(design.status, "failed");
     assert!(design.base_complete);
     assert!(design.text.contains("Roster --> Shift"));
+    assert!(design.text.contains("~~~pseudocode\nRoster(shifts=[])\n~~~"));
     assert!(design.missing.is_empty());
     let mut library = owner.lock();
     let mut partial = design.clone();
