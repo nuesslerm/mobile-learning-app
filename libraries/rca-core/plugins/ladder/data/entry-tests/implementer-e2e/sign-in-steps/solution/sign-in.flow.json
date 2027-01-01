@@ -1,0 +1,17 @@
+{
+  "steps": [
+    { "waitFor": "welcome-start" },
+    { "tap": "welcome-start" },
+    { "waitFor": "sign-in-email" },
+    { "type": "mira@example.com", "into": "sign-in-email" },
+    { "type": "opal-river-7", "into": "sign-in-password" },
+    { "tap": "sign-in-submit" },
+    { "waitFor": "terms-agree" },
+    { "tap": "terms-agree" },
+    { "tap": "terms-continue" },
+    { "waitFor": "conversation-row-0" },
+    { "tap": "conversation-row-0" },
+    { "waitFor": "conversation-messages" },
+    { "expect": "conversation-title", "text": "Trip to Lisbon" }
+  ]
+}

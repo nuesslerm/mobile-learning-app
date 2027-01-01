@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>
+*{box-sizing:border-box;margin:0}body{font:16px -apple-system,Helvetica,Arial,sans-serif;background:#f4f5f7;color:#1a1d21;padding:20px 16px}
+h1{font-size:28px;margin:8px 0 16px}.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px}.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.row+.row{border-top:1px solid #e6e8eb}.muted{color:#5b6470}.btn{background:#2563eb;color:#fff;border-radius:12px;padding:14px;text-align:center;font-weight:600}.badge{background:#16a34a;color:#fff;border-radius:999px;padding:3px 10px;font-size:13px}
+.av{width:44px;height:44px;border-radius:22px;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;margin-right:12px}
+</style><body><script>
+const v = new URLSearchParams(location.search).get('v');
+const pick = (at, changed, usual) => (v === at ? changed : usual);
+const settings = () => `<h1>Settings</h1><div class="card" style="display:flex;align-items:center"><div class="av">MK</div><div><b>Mira Keller</b><div class="muted">${pick('text', 'mira@example.org', 'mira@example.com')}</div></div></div>
+<div class="card"><div class="row"><span>Language</span><span class="muted">English</span></div><div class="row"><span>Backups</span>${pick('missing', '', '<span class="badge">On</span>')}</div><div class="row"><span>Storage</span><span class="muted">3.2 GB</span></div></div>
+<div class="btn" style="${pick('colour', 'background:#0f766e;', '')}${pick('position', 'margin-top:96px;', '')}">Save changes</div>`;
+const orders = (broken) => `<h1>Orders</h1><div class="card"><b>Order 4183</b><div class="muted" style="margin:6px 0 12px;${broken === 'cut' ? 'height:13px;overflow:hidden' : ''}">Two coffee mugs and a tea pot, to be delivered on Tuesday between nine and eleven</div>
+<div class="row" style="position:relative"><span>Total</span><span>48.00 €</span>${broken === 'overlap' ? '<span class="badge" style="position:absolute;right:-6px;top:4px;font-size:16px">Paid in full</span>' : '<span class="badge">Paid</span>'}</div></div>
+<div class="card"><b>Order 4170</b><div style="margin:6px 0;color:${broken === 'contrast' ? '#eceef0' : '#5b6470'}">One reading lamp, delivered last Friday to the front desk</div></div><div class="btn">Order again</div>`;
+document.body.innerHTML = v.startsWith('orders') ? orders(v.split('-')[1]) : settings();
+</script>

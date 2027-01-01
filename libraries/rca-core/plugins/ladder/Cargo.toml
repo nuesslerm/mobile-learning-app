@@ -4,7 +4,7 @@ version = "0.1.3"
 edition = "2021"
 publish = false
 # What a published crate holds: fixtures, cassettes and tests stay out unless named here (`wf lib release` refuses a manifest without it).
-include = ["src/**", "data/**", "Cargo.toml"]
+include = ["src/**", "data/*.json", "Cargo.toml"]
 
 # Every subscription's credential is looked up in the registry by a test.
 [package.metadata.flow]

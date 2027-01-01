@@ -1,0 +1,5 @@
+version
+sum package.txt
+rebuild
+sum package.txt
+smoke
