@@ -41,7 +41,8 @@ export function TamilWritingContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(TAMIL_WRITING_OVERRIDES);
   const { run, client } = useMemo(() => {
     const ports = createDefaultPorts(overrides);
-    return { run: bindUseCases(tamilWritingHandlers, ports), client: createTamilQueryClient(ports.font) };
+    // every glyph asks whether the font is in memory, which is no call out to trace
+    return { run: bindUseCases(tamilWritingHandlers, ports), client: createTamilQueryClient(overrides.font ?? bundledTamilFont) };
   }, [overrides]);
   return (
     <ContextBoundary name="tamil-writing">

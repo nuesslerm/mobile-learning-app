@@ -1,4 +1,4 @@
-Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journey <name>] [--baseline <report.json>] [--out <dir>] [--runs <n>] [--record <mode>] [--json]
+Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journey <name>] [--baseline <report.json>] [--out <dir>] [--spans <port>] [--runs <n>] [--record <mode>] [--json]
 
 Measure frame timing and memory growth with the app running on the selected iOS simulator or Android emulator.
 Pass the simulator UDID or adb serial and the app's deep-link base. Routes are appended to the base.
@@ -8,4 +8,7 @@ leetcode-settings, tamil-library, tamil-write, coding-agent, dashboards, setting
 and reports the scroll and per-cycle memory samples without applying the route sweep's baseline.
 --baseline compares a saved JSON report from the same journey, version, platform and device.
 --out retains the iOS simulator recordings and harness reports. iOS reports captured-frame cadence, while Android reports gfxinfo.
+--spans runs the span receiver of `wf --performance` on that loopback port around the journey and keeps what the app sends in
+<out>/spans.sqlite, beside the recordings; the app is built with EXPO_PUBLIC_TRACE_LOOPBACK_URL=http://127.0.0.1:<port>
+(http://10.0.2.2:<port> for an Android emulator). Check its screens with `wf test run --performance --check-screens --db <out>/spans.sqlite`.
 The JSON result contains the commit, run count, environment and metrics.

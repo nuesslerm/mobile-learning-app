@@ -35,7 +35,7 @@ hex = "0.4"
 flate2 = "1"
 sqlx = { workspace = true }
 tracing = "0.1"
-ci-store = { version = "0.12", registry = "mla" }
+ci-store = { version = "0.13", registry = "mla" }
 perf-store = { version = "0.3", registry = "mla" }
 use-case = { version = "0.2", registry = "mla" }
 tokio = { version = "1", features = ["rt"] }

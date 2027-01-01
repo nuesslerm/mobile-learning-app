@@ -6,15 +6,13 @@ import { View } from 'react-native';
 
 import { cacheOf, whereOf, whyOf, type Why } from '../../../domain/ci/runAnswers';
 import { clockOf } from '../../../domain/ci/runTimeline';
-import { formatDuration } from '../../../domain/figures';
+import { formatDuration, plural } from '../../../domain/figures';
 import { CardTitle } from '../../shared/StatusCard';
 
 import { idleSentence } from './loadWords';
 import { PHASE_LABELS, PhaseBar } from './phases';
 
 const CAUSES = 5;
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 function Line({ label, value, testID }: { label: string; value: string; testID?: string }) {
   return (

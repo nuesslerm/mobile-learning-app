@@ -39,6 +39,14 @@ EXPO_PUBLIC_TRACE_LOOPBACK_URL="http://$(tailscale ip -4):4318" wf ship eas --in
 
 The app then sends every `ui.fcp`, `ui.lcp`, `http.client` and `db.*` span here, and a smaller set (screen timings, failures, calls over 100 ms) to Better Stack through its log pipeline. Query the spans with `SELECT name, count(*) FROM spans GROUP BY name`; `span_attributes` holds each span's attributes as JSON (`screen`, `route`, `app.version`, `update.group`).
 
+### Spans beside the frames of a simulator or emulator
+
+`wf perf frames --journey <name> --out <dir> --spans 4318` runs the receiver around the journey and keeps the app's spans in `<dir>/spans.sqlite`, next to the recordings, so one run holds both. The app needs the receiver's address in its bundle: `EXPO_PUBLIC_TRACE_LOOPBACK_URL=http://127.0.0.1:4318`, or `http://10.0.2.2:4318` for an Android emulator. The report's `spans.count` is 0 when it has none.
+
+### Spans of the hosted browser and Android tests
+
+`wf test backends up --only traces,...` starts the receiver before the backends. The backends and the app (the web export and the e2e update are built with its address) send every span there. When the tests are over, `wf ci db traces` adds up each use case (calls, failures, calls out by kind, own time) and each screen (FCP and LCP samples) as rows of the job's CI database. The dashboard's **Traces** tab shows the newest ten runs. The raw spans are in the run's `test-runs-<platform>-<n>` artifact as `app-spans.sqlite`, beside the recordings and the harness's own spans. A use case is a candidate to split when it talks to three or more kinds of I/O, or makes ten or more I/O calls per run.
+
 ### Screen budgets
 
 `wf test run --performance --check-screens` fails when a screen of the latest app session has an FCP or LCP p95 over its budget, or a p50 more than 50% (and 25 ms) slower than the previous session of the same profile. The budgets are in `clis/app-bench/scenarios/app-screens.json`: one p95 per span name and a `screens` map to override one screen with a reason. Layout roots are not screens and are skipped. A lefthook job runs it whenever the history database or that file is staged, so a regressing session cannot be committed. The check needs a plain database: a sealed one is opened first.

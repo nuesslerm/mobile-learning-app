@@ -12,6 +12,7 @@ import { CiTab } from './ci/CiTab';
 import { FlowsTab } from './flows/FlowsTab';
 import { PerfTab } from './perf/PerfTab';
 import { TestsTab } from './tests/TestsTab';
+import { TracesTab } from './traces/TracesTab';
 import { PageColumn } from './shared/layout';
 import { WHOLE, type WindowPick } from './shared/WindowControl';
 
@@ -19,6 +20,7 @@ const TABS = [
   { value: 'perf', label: 'Perf' },
   { value: 'ci', label: 'CI' },
   { value: 'tests', label: 'Tests' },
+  { value: 'traces', label: 'Traces' },
   { value: 'flows', label: 'Flows' },
 ] as const;
 
@@ -53,7 +55,7 @@ export function DashboardsTabsScreen({ initialTab, initialFilter, flowLayout }: 
       />
       <Stack paddingX="lg" testID="DashboardsTabsScreen-Controls">
         <PageColumn>
-          <View style={breakpoint === 'compact' ? undefined : { width: 420 }}>
+          <View style={breakpoint === 'compact' ? undefined : { width: 520 }}>
             <Tabs
               variant="underline"
               tabs={TABS}
@@ -71,6 +73,7 @@ export function DashboardsTabsScreen({ initialTab, initialFilter, flowLayout }: 
       {tab === 'perf' ? <PerfTab window={perfWindow} onWindow={setPerfWindow} breakpoint={breakpoint} /> : null}
       {tab === 'ci' ? <CiTab window={ciWindow} onWindow={setCiWindow} breakpoint={breakpoint} /> : null}
       {tab === 'tests' ? <TestsTab filter={testFilter} onFilter={setTestFilter} window={ciWindow} onWindow={setCiWindow} breakpoint={breakpoint} /> : null}
+      {tab === 'traces' ? <TracesTab breakpoint={breakpoint} /> : null}
       {openedFlows ? <FlowsTab active={tab === 'flows'} fixedLayout={flowLayout} /> : null}
     </Stack>
   );

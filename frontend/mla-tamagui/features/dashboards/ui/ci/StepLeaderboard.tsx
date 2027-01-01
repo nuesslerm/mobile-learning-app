@@ -3,12 +3,13 @@ import type { CiStepAggregate } from '@db/ci-store';
 import { Row, Stack, Text } from '@lib/skin/layout';
 import { Badge, Button, Card, CardContent, Chip, SegmentedControl, Separator, Sparkline } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable } from 'react-native';
 
 import { leaderboard, LOW_SIGNAL_S, type LeaderRow, type LeaderSort } from '../../domain/ci/ciView';
 import { stepRouteId } from '../../domain/ci/stepView';
 import { formatDelta, formatDuration } from '../../domain/figures';
+import { Cell } from '../shared/layout';
 import { CardTitle } from '../shared/StatusCard';
 
 const PAGE = 20;
@@ -37,10 +38,6 @@ function Trend({ row, id }: { row: LeaderRow; id: string }) {
 function Parts({ row, id }: { row: LeaderRow; id: string }) {
   const n = row.children?.length ?? 0;
   return n === 0 ? null : <Badge label={`${n} units`} tone="muted" testID={`${id}-Parts`} />;
-}
-
-function Cell({ width, children, end }: { width: number; children: ReactNode; end?: boolean }) {
-  return <View style={{ width, alignItems: end ? 'flex-end' : 'flex-start' }}>{children}</View>;
 }
 
 function WideRow({ row, id }: { row: LeaderRow; id: string }) {

@@ -204,11 +204,11 @@ jobs:
           export OPENCODE_GO_API_KEY
           # the Android update dials the runner as 10.0.2.2 on the production ports, so those are the ports there; the browser export bakes the same
           # urls, so one export serves every runner
-          ports="--rca-port 8787 --leetcode-port 8789"
+          ports="--traces-port 4318 --rca-port 8787 --leetcode-port 8789"
           # the device suite's paired case pairs the app with a desktop on this runner; a page has no such case
           desktop=$([ "$PLATFORM" = android ] && echo ",agent-desktop" || true)
           # shellcheck disable=SC2086
-          wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
+          wf test backends up --only "traces,stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
           jq -e '.ok' "$RUNNER_TEMP/backends.json" >/dev/null
       - name: The browser harness
         if: inputs.platform == 'browser' && steps.pick.outputs.none != 'true'
@@ -281,6 +281,17 @@ jobs:
             # shellcheck disable=SC2086
             wf --performance test run $SELECT --sha "$SHA" --out "$RUNNER_TEMP/e2e-runs" -- $FLAGS | tee "$RUNNER_TEMP/e2e-tests.jsonl"
           fi
+      - name: Stop the backends
+        if: always() && steps.pick.outputs.none != 'true'
+        run: wf test backends down
+      # the app's and the backends' spans of this job: whole in the run's artifact, and counted per use case and screen for the dashboard
+      - name: Keep the spans
+        if: always() && steps.pick.outputs.none != 'true'
+        run: |
+          spans=.agents/tmp/e2e-backends/traces.sqlite
+          [ -f "$spans" ] || { echo "the backends never started, so there are no spans"; exit 0; }
+          wf ci db traces "$spans"
+          cp "$spans" "$RUNNER_TEMP/app-spans.sqlite"
       - name: Upload the run bundles
         if: ${{ !cancelled() && steps.pick.outputs.none != 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -289,15 +300,13 @@ jobs:
           path: |
             ${{ runner.temp }}/test-runs
             ${{ runner.temp }}/harness-spans.sqlite
+            ${{ runner.temp }}/app-spans.sqlite
             ${{ runner.temp }}/e2e-runs/**/summary.json
             ${{ runner.temp }}/e2e-runs/**/android-process.log
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/*-wf-learner-*/preflight.log
           retention-days: 10
           if-no-files-found: ignore
-      - name: Stop the backends
-        if: always() && steps.pick.outputs.none != 'true'
-        run: wf test backends down
       - name: Take the device down
         if: always() && inputs.platform == 'android' && steps.pick.outputs.none != 'true'
         run: wf android stop-device

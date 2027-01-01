@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.request
 import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 
 SCHEMA = """
@@ -93,6 +93,7 @@ def receiver(database, run):
                 for resource in batch["resourceSpans"]:
                     resource_attrs = {a["key"]: a["value"] for a in resource.get("resource", {}).get("attributes", [])}
                     service = resource_attrs.get("service.name", {}).get("stringValue")
+                    device = {k: v for k, v in resource_attrs.items() if k == "platform"}
                     for scope in resource["scopeSpans"]:
                         for span in scope["spans"]:
                             start = int(span["startTimeUnixNano"])
@@ -113,7 +114,7 @@ def receiver(database, run):
                             if outcome is not None or status is not None:
                                 results.append((run, span["traceId"], span["spanId"], outcome, status))
                             attributes.append((run, span["traceId"], span["spanId"], span.get("kind"),
-                                               json.dumps({k: next(iter(v.values()), None) for k, v in attrs.items()}, sort_keys=True)))
+                                               json.dumps({k: next(iter(v.values()), None) for k, v in (device | attrs).items()}, sort_keys=True)))
                             sources.append((run, span["traceId"], span["spanId"], service,
                                             attrs.get("caller.file", {}).get("stringValue"),
                                             attrs.get("caller.line", {}).get("intValue")))
@@ -276,7 +277,7 @@ def serve(database, host, port, profile, root):
             "INSERT INTO runs(id,revision,profile,suite,passed) VALUES(?,?,?,?,1)",
             (run, head.stdout.strip() if head.returncode == 0 else "unknown", profile, "app-session"),
         )
-    with HTTPServer((host, port), receiver(database, run)) as server:
+    with ThreadingHTTPServer((host, port), receiver(database, run)) as server:
         print(json.dumps(dict(ok=True, run=run, endpoint=f"http://{host}:{server.server_port}", database=str(database))), flush=True)
         # a stopped session still rolls its spans up, so the dashboard sees it without a prune
         signal.signal(signal.SIGTERM, signal.default_int_handler)

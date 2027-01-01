@@ -171,7 +171,7 @@ fn given_the_serve_mode_when_an_app_posts_a_screen_span_then_it_lands_in_the_dat
     let posted = std::process::Command::new("python3").args(["-c", r#"
 import json,sys,urllib.request
 span = dict(traceId="a"*32, spanId="b"*16, name="ui.lcp", startTimeUnixNano="1", endTimeUnixNano="900000001", kind=1, attributes=[dict(key="screen", value=dict(stringValue="leetcode/[id]/problem"))])
-body = {"resourceSpans":[{"resource":{"attributes":[dict(key="service.name", value=dict(stringValue="mla-tamagui"))]},"scopeSpans":[{"spans":[span]}]}]}
+body = {"resourceSpans":[{"resource":{"attributes":[dict(key="service.name", value=dict(stringValue="mla-tamagui")), dict(key="platform", value=dict(stringValue="web"))]},"scopeSpans":[{"spans":[span]}]}]}
 req = urllib.request.Request(sys.argv[1]+"/v1/traces", json.dumps(body).encode(), {"Content-Type":"application/json"})
 reply = urllib.request.urlopen(req)
 pre = urllib.request.urlopen(urllib.request.Request(sys.argv[1]+"/v1/traces", method="OPTIONS"))
@@ -181,7 +181,7 @@ print(reply.status, reply.headers.get("Access-Control-Allow-Origin"), pre.status
     assert_eq!(String::from_utf8_lossy(&posted.stdout).trim(), "200 * 204", "{}", String::from_utf8_lossy(&posted.stderr));
 
     let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute(\"SELECT s.name, a.attributes, r.suite, src.service FROM spans s JOIN span_attributes a USING(run_id,trace_id,span_id) JOIN runs r ON r.id=s.run_id JOIN span_sources src USING(run_id,trace_id,span_id)\").fetchone())", db.to_str().unwrap()]).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"('ui.lcp', '{"screen": "leetcode/[id]/problem"}', 'app-session', 'mla-tamagui')"#);
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"('ui.lcp', '{"platform": "web", "screen": "leetcode/[id]/problem"}', 'app-session', 'mla-tamagui')"#);
 }
 
 fn screen_sessions(db: &std::path::Path, sessions: &[(&str, &str, f64, f64)]) {

@@ -11,6 +11,7 @@ use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
 use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiTask, CiTaskResources, CiTest, CiUnit};
 pub use ci_store::domain::plan::{CiPlan, CiPlanJob, CiPlanRows, CiPlanTarget};
 pub use ci_store::domain::records::{CiSample, CiTestStep, CiTestTotal};
+pub use ci_store::domain::traces::{screen_rows, use_case_rows, CiScreenTiming, CiUseCase, TraceSpan};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -925,6 +926,13 @@ pub fn row_counts(path: &Path) -> Result<BTreeMap<String, u64>, String> {
 pub fn record_plan_local(plan: &CiPlanRows) -> Result<bool, String> {
     let Some(path) = local_path() else { return Ok(false) };
     ledger_store::with_store(&path, async |store| store.record_plan(plan).await).map(|()| true)
+}
+
+/// Stores what a job's spans say about its use cases and screens in the file `into`, or without one in the job's local database; `false`, and nothing
+/// written, with neither.
+pub fn record_traces(into: Option<&Path>, use_cases: &[CiUseCase], screens: &[CiScreenTiming]) -> Result<bool, String> {
+    let Some(path) = into.map(Path::to_path_buf).or_else(local_path) else { return Ok(false) };
+    ledger_store::with_store(&path, async |store| store.record_traces(use_cases, screens).await).map(|()| true)
 }
 
 /// The plan of one run in the database at `path`; `None` for a run whose plan was not kept.

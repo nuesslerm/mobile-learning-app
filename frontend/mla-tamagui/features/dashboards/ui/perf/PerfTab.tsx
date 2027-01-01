@@ -29,7 +29,6 @@ import { Columns, PageColumn } from '../shared/layout';
 import { CardTitle, EmptyCard, ReportState } from '../shared/StatusCard';
 import { WindowControl, type WindowPick } from '../shared/WindowControl';
 
-const NO_SPANS = 'No spans yet: no run writes PerfSpan rows (neither the Android nor the React perf run records a trace), so there is nothing to draw until a trace recorder exists.';
 const NO_RESOURCES = 'No device CPU or memory yet: no run writes PerfResources rows, so this view stays empty until the runner samples the device.';
 const RAIL_W = 260;
 
@@ -238,10 +237,7 @@ export function PerfTab({ window: pick, onWindow, breakpoint }: { window: Window
                     )}
                     <Columns wide={wide}>
                       <JourneysCard screen={screen} />
-                      <Stack gap="md">
-                        <EmptyCard title="Spans" reason={NO_SPANS} testID="PerfSpansCard" />
-                        <EmptyCard title="Device resources" reason={NO_RESOURCES} testID="PerfResourcesCard" />
-                      </Stack>
+                      <EmptyCard title="Device resources" reason={NO_RESOURCES} testID="PerfResourcesCard" />
                     </Columns>
                   </Stack>
                 </PageColumn>

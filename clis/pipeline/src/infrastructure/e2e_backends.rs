@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const SPEC: Spec = Spec { values: &["only", "dir", "wait", "rca-port", "leetcode-port", "stt-port"], flags: &["no-build"], positional: Positional::Exactly(1), ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["only", "dir", "wait", "rca-port", "leetcode-port", "stt-port", "traces-port"], flags: &["no-build"], positional: Positional::Exactly(1), ..Spec::NONE };
 const STATE: &str = "backends.json";
 const DEFAULT_WAIT_S: u64 = 60;
 const STOP_WAIT: Duration = Duration::from_secs(5);
@@ -18,6 +18,8 @@ const STOP_WAIT: Duration = Duration::from_secs(5);
 /// How a backend's program is found and started.
 #[derive(PartialEq)]
 enum Kind {
+    /// The receiver of `wf --performance`: it keeps the spans the backends after it and the app under test send in `<dir>/traces.sqlite`.
+    Traces,
     /// A service of ours.
     Service,
     /// `rca-exec serve`, attached to the rca-service started before it: the executor that runs `opencode` for rca-service's model calls. It listens
@@ -43,8 +45,9 @@ struct Def {
     default: bool,
 }
 
-// the order is the start order: rca-service reads the url of stt, and rca-exec attaches to rca-service
-const DEFS: [Def; 5] = [
+// the order is the start order: every backend sends its spans to traces, rca-service reads the url of stt, and rca-exec attaches to rca-service
+const DEFS: [Def; 6] = [
+    Def { name: "traces", kind: Kind::Traces, target: "", program: "traces", bin_env: "", port_flag: "traces-port", health: "", default: false },
     Def { name: "stt", kind: Kind::Stt, target: "", program: "stt", bin_env: "STT_SERVER", port_flag: "stt-port", health: "/health", default: false },
     Def { name: "rca-service", kind: Kind::Service, target: "crate-rca-service:build-native", program: "rca-service", bin_env: "RCA_SERVICE_BIN", port_flag: "rca-port", health: "/health", default: true },
     Def { name: "rca-exec", kind: Kind::Exec, target: "crate-rca-exec:build-native", program: "rca-exec", bin_env: "RCA_EXEC_BIN", port_flag: "", health: "", default: false },
@@ -80,7 +83,7 @@ pub fn run(args: &[String]) -> i32 {
 fn up(p: &wf_kit::args::Parsed, dir: &Path) -> i32 {
     let wanted: Vec<&str> = p.val("only").map(|v| v.split(',').map(str::trim).filter(|s| !s.is_empty()).collect()).unwrap_or_else(|| DEFS.iter().filter(|d| d.default).map(|d| d.name).collect());
     if let Some(bad) = wanted.iter().find(|w| !DEFS.iter().any(|d| d.name == **w)) {
-        return fail(format!("unknown backend '{bad}'"), "wf test backends up [--only stt,rca-service,rca-exec,leetcode-backend,agent-desktop]");
+        return fail(format!("unknown backend '{bad}'"), "wf test backends up [--only traces,stt,rca-service,rca-exec,leetcode-backend,agent-desktop]");
     }
     if let Some(state) = read_state(dir) {
         let alive: Vec<String> = recorded(&state).into_iter().filter(is_ours).map(|r| format!("{} (pid {})", r.name, r.pid)).collect();
@@ -118,17 +121,21 @@ fn up(p: &wf_kit::args::Parsed, dir: &Path) -> i32 {
 }
 
 fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, peers: &[Value]) -> Result<Value, String> {
+    let port = || match p.val(def.port_flag) {
+        Some(v) => v.parse::<u16>().map_err(|_| format!("--{} wants a port number, got '{v}'", def.port_flag)),
+        None => free_port(),
+    };
+    if def.kind == Kind::Traces {
+        return start_traces(def, port()?, dir, wait);
+    }
     let bin = binary(def)?;
     if def.kind == Kind::Desktop {
-        return start_desktop(def, &bin, dir, wait);
+        return start_desktop(def, &bin, dir, wait, peers);
     }
     if def.kind == Kind::Exec {
         return start_exec(def, &bin, dir, wait, peers);
     }
-    let port = match p.val(def.port_flag) {
-        Some(v) => v.parse::<u16>().map_err(|_| format!("--{} wants a port number, got '{v}'", def.port_flag))?,
-        None => free_port()?,
-    };
+    let port = port()?;
     let home = dir.join(format!("{}-home", def.name));
     std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
     let (server_env, consumer_env) = environment(def, port, &home, peers)?;
@@ -141,9 +148,9 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
             c.arg(&bin);
             c
         }
-        Kind::Desktop | Kind::Exec => unreachable!("start_desktop and start_exec start them"),
+        Kind::Traces | Kind::Desktop | Kind::Exec => unreachable!("each has its own start"),
     };
-    command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home).envs(server_env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home).envs(server_env.iter().map(|(k, v)| (k.as_str(), v.as_str()))).envs(spans_to(peers));
     // its own process group, so `down` stops it with whatever it started and it outlives this command
     command.process_group(0).stdin(Stdio::null()).stdout(log_file.try_clone().map_err(|e| e.to_string())?).stderr(log_file);
     let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
@@ -172,41 +179,74 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     }))
 }
 
-/// Starts the desktop and waits for the line it says when it listens. It keeps the caller's environment.
-fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration) -> Result<Value, String> {
+/// Where a backend sends its spans: the receiver started before it, if one was.
+fn spans_to(peers: &[Value]) -> Option<(&'static str, &str)> {
+    let traces = peers.iter().find(|p| p["name"] == "traces")?;
+    Some(("WF_PERFORMANCE_ENDPOINT", traces["url"].as_str()?))
+}
+
+/// A started backend that said it is ready, and the line it said it with.
+struct Ready {
+    pid: u32,
+    said: Value,
+    log: PathBuf,
+}
+
+/// Starts `command` detached, with what it says and what it logs in `dir`, and waits for the JSON line that means it is ready.
+fn start_until_it_says(def: &Def, mut command: Command, dir: &Path, wait: Duration, ready: impl Fn(&Value) -> bool) -> Result<Ready, String> {
     let log = dir.join(format!("{}.log", def.name));
     let said = dir.join(format!("{}.json", def.name));
     let open = |path: &Path| std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()));
+    command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
+    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", command.get_program().to_string_lossy()))?;
+    let pid = child.id();
+    let answer = waits::wait_until("the backend says it is ready", wait, || {
+        if let Ok(Some(status)) = child.try_wait() {
+            return Some(Err(status));
+        }
+        let text = std::fs::read_to_string(&said).unwrap_or_default();
+        text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| ready(v)).map(Ok)
+    });
+    match answer {
+        Ok(Ok(line)) => Ok(Ready { pid, said: line, log }),
+        Ok(Err(status)) => Err(format!("{} ended with {status} before it was ready; log {}:\n{}\n{}", def.name, log.display(), tail(&log), tail(&said))),
+        Err(_) => {
+            kill_group(pid, true);
+            let _ = child.wait();
+            Err(format!("{} was not ready within {}s; log {}:\n{}\n{}", def.name, wait.as_secs(), log.display(), tail(&log), tail(&said)))
+        }
+    }
+}
+
+/// Starts the receiver on an empty database, which is also how `ps` tells it from another one.
+fn start_traces(def: &Def, port: u16, dir: &Path, wait: Duration) -> Result<Value, String> {
+    let db = dir.join("traces.sqlite");
+    if db.exists() {
+        std::fs::remove_file(&db).map_err(|e| format!("{}: {e}", db.display()))?;
+    }
+    let mut command = wf_kit::performance::runner();
+    command.args(["--serve", "--port", &port.to_string(), "--db"]).arg(&db);
+    let Ready { pid, said, log } = start_until_it_says(def, command, dir, wait, |v| v["endpoint"].is_string())?;
+    let db = db.display().to_string();
+    Ok(json!({
+        "name": def.name, "url": said["endpoint"], "host": "127.0.0.1", "port": port, "pid": pid, "bin": db, "db": db, "log": log.display().to_string(),
+        "env": { "EXPO_PUBLIC_TRACE_LOOPBACK_URL": said["endpoint"] },
+    }))
+}
+
+/// Starts the desktop and waits for the line it says when it listens. It keeps the caller's environment.
+fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Value]) -> Result<Value, String> {
     let mut command = Command::new(bin);
-    command.args(["--claude-says", DESKTOP_REPLY, "--stay"]);
+    command.args(["--claude-says", DESKTOP_REPLY, "--stay"]).envs(spans_to(peers));
     for (var, program) in DESKTOP_PROGRAMS {
         if named(var).is_none() {
             command.env(var, built(program));
         }
     }
-    command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
-    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
-    let pid = child.id();
-    let said_line = waits::wait_until("the backend says where it listens", wait, || {
-        if let Ok(Some(status)) = child.try_wait() {
-            return Some(Err(status));
-        }
-        let line = std::fs::read_to_string(&said).unwrap_or_default();
-        line.lines().next().and_then(|l| serde_json::from_str::<Value>(l).ok()).map(Ok)
-    });
-    let listening = match said_line {
-        Ok(Ok(value)) => value,
-        Ok(Err(status)) => return Err(format!("{} ended with {status} before it listened; log {}:\n{}", def.name, log.display(), tail(&log))),
-        Err(_) => {
-            kill_group(pid, true);
-            let _ = child.wait();
-            return Err(format!("{} did not listen within {}s; log {}:\n{}", def.name, wait.as_secs(), log.display(), tail(&log)));
-        }
-    };
+    let Ready { pid, said: listening, log } = start_until_it_says(def, command, dir, wait, |v| v["addr"].is_string())?;
     let addr: SocketAddr = listening["addr"].as_str().and_then(|a| a.parse().ok()).ok_or_else(|| format!("{} said no address: {listening}", def.name))?;
     if !health(addr, def.health) {
         kill_group(pid, true);
-        let _ = child.wait();
         return Err(format!("{} listens on {addr} but {} does not answer; log {}:\n{}", def.name, def.health, log.display(), tail(&log)));
     }
     let url = format!("http://{addr}");
@@ -228,33 +268,12 @@ fn start_exec(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Value]
     let root = dir.join("rca-service-home");
     let home = dir.join(format!("{}-home", def.name));
     std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
-    let log = dir.join(format!("{}.log", def.name));
-    let said = dir.join(format!("{}.json", def.name));
-    let open = |path: &Path| std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()));
     let config = wf_kit::root::repo_root().join("infra/rca-exec/opencode-config.json");
     let mut command = Command::new(bin);
     command.args(["serve", "--rca-url", url, "--workspace", EXEC_WORKSPACE, "--root"]).arg(&root).arg("--worktree-base").arg(home.join("worktrees")).arg("--reconnect");
     command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home);
-    command.env("CHAT_AGENT_API_SECRET", bearer).env("OPENCODE_API_KEY", key).env("OPENCODE_CONFIG", config).env("npm_config_cache", home.join("npm-cache"));
-    command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
-    let mut child = waits::spawn(&mut command).map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
-    let pid = child.id();
-    let attached = waits::wait_until("the executor says it is attached", wait, || {
-        if let Ok(Some(status)) = child.try_wait() {
-            return Some(Err(status));
-        }
-        let line = std::fs::read_to_string(&said).unwrap_or_default();
-        line.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| v["event"] == "attached").map(Ok)
-    });
-    match attached {
-        Ok(Ok(_)) => {}
-        Ok(Err(status)) => return Err(format!("{} ended with {status} before it attached; log {}:\n{}\n{}", def.name, log.display(), tail(&log), tail(&said))),
-        Err(_) => {
-            kill_group(pid, true);
-            let _ = child.wait();
-            return Err(format!("{} did not attach within {}s; log {}:\n{}", def.name, wait.as_secs(), log.display(), tail(&log)));
-        }
-    }
+    command.env("CHAT_AGENT_API_SECRET", bearer).env("OPENCODE_API_KEY", key).env("OPENCODE_CONFIG", config).env("npm_config_cache", home.join("npm-cache")).envs(spans_to(peers));
+    let Ready { pid, log, .. } = start_until_it_says(def, command, dir, wait, |v| v["event"] == "attached")?;
     Ok(json!({ "name": def.name, "url": url, "pid": pid, "bin": bin.display().to_string(), "log": log.display().to_string(), "env": {} }))
 }
 
@@ -422,9 +441,12 @@ fn kill_group(pid: u32, hard: bool) {
     let _ = killpg(nix::unistd::Pid::from_raw(pid as i32), if hard { Signal::SIGKILL } else { Signal::SIGTERM });
 }
 
-/// Stops each one still ours: SIGTERM to its group, SIGKILL when it is still there after the grace. Says how each ended.
+/// Stops each one still ours, the last started first, so what a backend sends as it ends still finds the one it sends to: SIGTERM to its group,
+/// SIGKILL when it is still there after the grace. Says how each ended, in start order.
 fn stop_all(all: &[Recorded]) -> Vec<Value> {
-    all.iter()
+    let mut stopped: Vec<Value> = all
+        .iter()
+        .rev()
         .map(|r| {
             let how = if !is_ours(r) {
                 "gone"
@@ -440,7 +462,9 @@ fn stop_all(all: &[Recorded]) -> Vec<Value> {
             };
             json!({ "name": r.name, "pid": r.pid, "how": how })
         })
-        .collect()
+        .collect();
+    stopped.reverse();
+    stopped
 }
 
 const LOG_TAIL_LINES: usize = 80;

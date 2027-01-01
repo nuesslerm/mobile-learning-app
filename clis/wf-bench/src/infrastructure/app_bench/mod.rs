@@ -5,6 +5,7 @@ mod domain;
 mod export;
 mod frames;
 mod lab;
+mod spans;
 mod suites;
 
 use wf_kit::args::{parse_none, parse_spec, Positional, Spec};
@@ -302,6 +303,9 @@ fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&s
     if let Some(samples) = result.get("memorySamplesBytes") {
         snapshot["memorySamplesBytes"] = samples.clone();
     }
+    if let Some(spans) = result.get("spans").filter(|s| !s.is_null()) {
+        snapshot["spans"] = spans.clone();
+    }
     if record != "none" {
         let file = read(suite, "baselines").unwrap_or_else(|| json!({ "suite": suite }));
         write_baseline(&with_recorded(&file, record, &snapshot, suite)?, suite)?;
@@ -320,7 +324,7 @@ fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&s
 
 pub fn run_perf_frames(args: &[String]) -> Option<i32> {
     let options = Spec {
-        values: &["platform", "device", "url", "runs", "record", "journey", "baseline", "out"],
+        values: &["platform", "device", "url", "runs", "record", "journey", "baseline", "out", "spans"],
         required: &["platform", "device", "url"],
         positional: Positional::None,
         ..Spec::NONE
@@ -361,7 +365,10 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
     if parsed.val("out").is_some() && parsed.val("journey").is_none() {
         return failed_with_code("--out requires --journey\n", 2);
     }
-    let params: Vec<_> = ["platform", "device", "url", "journey", "out"].into_iter().filter_map(|key| parsed.val(key).map(|value| (key, value))).collect();
+    if parsed.val("spans").is_some() && parsed.val("out").is_none() {
+        return failed_with_code("--spans requires --journey and --out, where the spans are kept\n", 2);
+    }
+    let params: Vec<_> = ["platform", "device", "url", "journey", "out", "spans"].into_iter().filter_map(|key| parsed.val(key).map(|value| (key, value))).collect();
     match run_suite_command("frames", runs, parsed.val("record").unwrap_or("none"), &params) {
         Ok((text, regressed, mut snapshot)) => {
             print!("{text}");

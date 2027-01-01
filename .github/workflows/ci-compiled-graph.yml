@@ -197,7 +197,7 @@ jobs:
         run: >-
           jq -n --arg bearer e2e-loopback-bearer
           '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: "http://127.0.0.1:8789", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}},
-          {env: {EXPO_PUBLIC_AGENT_BASE_URL: "http://127.0.0.1:8787"}}]}' > "$RUNNER_TEMP/backends.json"
+          {env: {EXPO_PUBLIC_AGENT_BASE_URL: "http://127.0.0.1:8787"}}, {env: {EXPO_PUBLIC_TRACE_LOOPBACK_URL: "http://127.0.0.1:4318"}}]}' > "$RUNNER_TEMP/backends.json"
       - uses: ./.github/actions/transform-cache
         with:
           mode: restore
@@ -286,6 +286,7 @@ jobs:
           EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: http://10.0.2.2:8789
           EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: e2e-loopback-bearer
           EXPO_PUBLIC_AGENT_BASE_URL: http://10.0.2.2:8787
+          EXPO_PUBLIC_TRACE_LOOPBACK_URL: http://10.0.2.2:4318
           EXPO_PUBLIC_VM_OPS_API_BASE_URL: http://127.0.0.1:1
           WF_EAS_POINTER_DIR: ${{ runner.temp }}/eas-pointer
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps

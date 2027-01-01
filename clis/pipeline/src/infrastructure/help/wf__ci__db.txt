@@ -1,8 +1,8 @@
-Usage: wf ci db <merge|record|query|report|runs> [--db-file <path>] ...
+Usage: wf ci db <merge|record|traces|query|report|runs> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
-file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record`
+file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record` and `traces`
 works on a private copy of it, and only `merge` (the report job) puts it back, with rows older than 14
 days dropped.
 
@@ -13,6 +13,9 @@ days dropped.
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
                            HEALTH_REPORTS
+  traces <traces.sqlite>   count what the spans of this job say about its use cases (calls, failures, calls
+                           out by kind, own time) and its screens (FCP, LCP), and add those rows to this
+                           job's local database; the file is the one `wf test backends up --only traces` fills
   query <sql>              run one statement on the working copy and print its
                            rows as JSON
   report [--out <file>] [--baseline <file>]
@@ -50,6 +53,8 @@ Tables of `query` (plain SQL, read only; every column is a real one):
                        the slow or failed tests with failure and location, their steps, and each binary's counts
   cache_events         one per restore or save of a cache layer: outcome ok|miss|timeout|error|skipped, size_bytes
                        (`wf cache event --help`); cache_budgets holds the spending stop's months
+  use_cases, screens   per job: each use case's calls, failures, calls out by kind and own time; each screen's
+                       FCP and LCP samples
   metrics, runner_samples, concurrency_samples
                        every gauge received, the runners' samples, and the jobs busy at each moment
   harness_results, command_usage, reports

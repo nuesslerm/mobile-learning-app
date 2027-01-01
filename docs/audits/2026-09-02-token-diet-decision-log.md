@@ -6974,3 +6974,10 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - The composer store test went: it read back the constant it imported.
 
 - Design library, charts and keyboard toolbar (#141 C8, C9): 75 of 116 members drawn. 1,752 of 1,752 states (219 a skin, Dark and Light) are within 0.2% of the browser, the worst 0.06%; a fresh capture of all of them took 20 minutes and matches what was drawn.
+
+### 2027-01-01: what the test jobs' spans say, on the dashboard (#121 U4, D1, D2)
+
+- `wf test backends up --only traces,...` runs the span receiver before the backends, and the web export and the e2e update carry its address. `wf ci db traces` turns a job's spans into one row per use case and one per screen; the raw spans stay in the run's artifact.
+- Benchmark (Mac, six browser tests, no model): 1,034 spans, 900 kB, 16 use cases and 14 screens. Counting them takes under a second. 743 of the spans were one in-memory check of the Tamil font, asked once per glyph; it is no longer traced.
+- A candidate to split talks to three or more kinds of I/O, or makes ten or more I/O calls per run. These are thresholds for a look, not a verdict, so the table only puts them on top.
+- `wf perf frames --spans <port>` keeps the app's spans beside the frames of a simulator or emulator run.

@@ -1,4 +1,4 @@
-//! `wf ci db merge|record|query|report|runs`: the CI database of `ci_database::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
+//! `wf ci db merge|record|traces|query|report|runs`: the CI database of `ci_database::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
 //! jobs' local files into a working copy of the shared sealed file on the state ref and puts it back (the report job), `record` adds one JSON row to the
 //! job's local file, `query` runs one SQL statement on a working copy and `runs` writes the dashboard's run pages from one. `--db-file <path>` uses a
 //! plain SQLite file instead of the shared one (tests).
@@ -131,6 +131,18 @@ pub fn run(args: &[String]) -> Option<i32> {
                     0
                 }
                 Err(e) => fail(e, "the tables are TEST_RESULTS, WF_USAGE and HEALTH_REPORTS"),
+            }
+        }
+        "traces" => {
+            let [spans] = rest.as_slice() else {
+                return Some(fail("traces wants the trace receiver's database file", "wf ci db traces <traces.sqlite>"));
+            };
+            match crate::infrastructure::ci_traces::keep(std::path::Path::new(spans), db_file.as_deref().map(std::path::Path::new)) {
+                Ok(kept) => {
+                    println!("{kept}");
+                    0
+                }
+                Err(e) => fail(e, "name the database `wf test backends up --only traces` or `wf --performance --serve` wrote"),
             }
         }
         "report" => {

@@ -3254,7 +3254,7 @@ Example:
 
 The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|report|runs> [--db-file <path>] ...`
+Usage: `wf ci db <merge|record|traces|query|report|runs> [--db-file <path>] ...`
 
 Examples:
 
@@ -3262,16 +3262,17 @@ Examples:
 wf ci db query "SELECT job, AVG(secs) FROM jobs GROUP BY job"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 wf ci db runs --out pages-site/ci/runs --runs 50
+wf ci db traces .agents/tmp/e2e-backends/traces.sqlite
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|report|runs> [--db-file <path>] ...
+Usage: wf ci db <merge|record|traces|query|report|runs> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
-file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record`
+file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record` and `traces`
 works on a private copy of it, and only `merge` (the report job) puts it back, with rows older than 14
 days dropped.
 
@@ -3282,6 +3283,9 @@ days dropped.
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
                            HEALTH_REPORTS
+  traces <traces.sqlite>   count what the spans of this job say about its use cases (calls, failures, calls
+                           out by kind, own time) and its screens (FCP, LCP), and add those rows to this
+                           job's local database; the file is the one `wf test backends up --only traces` fills
   query <sql>              run one statement on the working copy and print its
                            rows as JSON
   report [--out <file>] [--baseline <file>]
@@ -3319,6 +3323,8 @@ Tables of `query` (plain SQL, read only; every column is a real one):
                        the slow or failed tests with failure and location, their steps, and each binary's counts
   cache_events         one per restore or save of a cache layer: outcome ok|miss|timeout|error|skipped, size_bytes
                        (`wf cache event --help`); cache_budgets holds the spending stop's months
+  use_cases, screens   per job: each use case's calls, failures, calls out by kind and own time; each screen's
+                       FCP and LCP samples
   metrics, runner_samples, concurrency_samples
                        every gauge received, the runners' samples, and the jobs busy at each moment
   harness_results, command_usage, reports
@@ -4660,8 +4666,20 @@ Tamil Review uses the same flow benchmark locally and in CI. The artifact record
 Collect native frame timing and memory growth on a local iOS simulator or Android emulator. Start the app on the selected device before recording.
 
 ```text
-wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [--record <mode>] [--json]
-wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
+Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journey <name>] [--baseline <report.json>] [--out <dir>] [--spans <port>] [--runs <n>] [--record <mode>] [--json]
+
+Measure frame timing and memory growth with the app running on the selected iOS simulator or Android emulator.
+Pass the simulator UDID or adb serial and the app's deep-link base. Routes are appended to the base.
+--runs defaults to the scenario's count. --record accepts initial, current, both or none (default none).
+--journey runs a shared Lua journey (tamil-review, home, leetcode-collection, leetcode-editor,
+leetcode-settings, tamil-library, tamil-write, coding-agent, dashboards, settings), discards one warmup,
+and reports the scroll and per-cycle memory samples without applying the route sweep's baseline.
+--baseline compares a saved JSON report from the same journey, version, platform and device.
+--out retains the iOS simulator recordings and harness reports. iOS reports captured-frame cadence, while Android reports gfxinfo.
+--spans runs the span receiver of `wf --performance` on that loopback port around the journey and keeps what the app sends in
+<out>/spans.sqlite, beside the recordings; the app is built with EXPO_PUBLIC_TRACE_LOOPBACK_URL=http://127.0.0.1:<port>
+(http://10.0.2.2:<port> for an Android emulator). Check its screens with `wf test run --performance --check-screens --db <out>/spans.sqlite`.
+The JSON result contains the commit, run count, environment and metrics.
 ```
 
 Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or emulator settings and build mode fixed between runs. The comparison is report-only.
@@ -9233,16 +9251,17 @@ Actions:
                          plain URLs and flags as they are and anything else as set:<8 hex of its hash>, memory is the build's largest
                          process; or {ok: false, error, next}. `wf test run` refuses
                          an export whose inputs differ from the tree's; a run's result names the baked keys and a digest, never the values.
-  backends up [--only stt,rca-service,rca-exec,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>]
+  backends up [--only traces,stt,rca-service,rca-exec,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--traces-port <n>]
   backends down [--dir <dir>]
                          the services the e2e tests need, on this machine, so no test reaches a deployed one. up builds rca-service
                          and leetcode-backend-rs the way `wf run` does, so a build of the same sources is restored (RCA_SERVICE_BIN or
                          LEETCODE_BACKEND_BIN names a prebuilt one, --no-build takes what is there), starts each detached in its own process group
                          on a free loopback port (or --rca-port / --leetcode-port) with secrets made for this run, waits up to --wait (default 60) s for
-                         its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: stt, rca-service, rca-exec, leetcode-backend); env is
+                         its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: traces, stt, rca-service, rca-exec, leetcode-backend); env is
                          what a test or an app export is pointed at it with (RCA_HOST, RCA_PORT, CHAT_AGENT_API_SECRET, WF_TAILNET_SOCKS, SECRETS_BACKEND,
-                         EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service answers asks and runs opencode only through an executor (RCA_ASK_EXECUTOR=e2e): a bare up starts neither of the two below; --only
-                         names them. rca-exec is `rca-exec serve` (RCA_EXEC_BIN names a prebuilt one) attached to the rca-service started before it as workspace e2e,
+                         EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service answers asks and runs opencode only through an executor (RCA_ASK_EXECUTOR=e2e): a bare up starts none of those below; --only
+                         names them. traces is the span receiver of `wf --performance`: every backend started after it sends its spans there, an app built with
+                         its EXPO_PUBLIC_TRACE_LOOPBACK_URL does too, and they are in <dir>/traces.sqlite (its entry's db; `wf ci db traces` counts them) once down ran. rca-exec is `rca-exec serve` (RCA_EXEC_BIN names a prebuilt one) attached to the rca-service started before it as workspace e2e,
                          rooted at that service's home, with OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
                          naming it), ready when it prints attached; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
                          requirements, STT_MODEL the model, default tiny.en), started before rca-service, which gets its STT_URL. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs

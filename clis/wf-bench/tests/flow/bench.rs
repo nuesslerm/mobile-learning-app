@@ -268,4 +268,16 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     let report: Value = serde_json::from_str(compared.stdout.trim()).unwrap();
     let metrics = report["comparison"]["metrics"].as_array().unwrap();
     assert!(metrics.iter().any(|metric| metric["metric"] == "android.frames" && metric["delta"].as_f64() == Some(0.0)));
+
+    // Given an app that sends its spans to a receiver's port, When the journey runs with that port, Then the run keeps the spans beside its recordings
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string();
+    let span = json!({ "traceId": "a".repeat(32), "spanId": "b".repeat(16), "name": "ui.lcp", "startTimeUnixNano": "1", "endTimeUnixNano": "9" });
+    let body = json!({ "resourceSpans": [{ "scopeSpans": [{ "spans": [span] }] }] });
+    create_stub(&bin.join("wf"), &format!("curl -sf -H 'Content-Type: application/json' -d '{body}' http://127.0.0.1:{port}/v1/traces"));
+    let out = dir.path().join("out");
+    let traced = run_wf(&[&args[..args.len() - 2], &["--out", out.to_str().unwrap(), "--spans", &port]].concat(), &opts);
+    assert_eq!(traced.exit_code, 0, "{}", traced.stderr);
+    let report: Value = serde_json::from_str(traced.stdout.trim()).unwrap();
+    assert_eq!((report["spans"]["count"].clone(), report["metrics"]["android.frames"]["values"].clone()), (json!(1), json!([200])), "{report}");
+    assert!(out.join("spans.sqlite").is_file());
 }

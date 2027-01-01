@@ -22,6 +22,7 @@ pub mod ci_prune;
 pub mod ci_resources;
 pub mod ci_telemetry;
 pub mod ci_tests;
+pub mod ci_traces;
 pub mod ci_tidy;
 mod ci_step_names;
 pub mod ci_timings;

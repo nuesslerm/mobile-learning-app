@@ -3,6 +3,7 @@
 //! with `xctrace` and reads the app's physical footprint from the host kernel. The scenario scrolls each route and then
 //! opens two routes in turn, so the footprint growth across the cycles is a leak signal.
 use super::domain::summarize;
+use super::spans::Spans;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::process::Command;
@@ -381,6 +382,7 @@ fn run_review(params: &Value, journey: &str, version: u32, runs: f64) -> Res<Val
     if std::fs::read_dir(&evidence).map_err(|e| e.to_string())?.next().is_some() {
         return Err(format!("benchmark output directory must be empty: {}", evidence.display()));
     }
+    let spans = params["spans"].as_str().map(|port| Spans::start(&evidence, port)).transpose()?;
     review_sample(params, journey, target.as_mut(), &evidence.join("warmup"))?;
     pause(cooldown);
     let mut values: Map<String, Value> = Map::new();
@@ -407,6 +409,7 @@ fn run_review(params: &Value, journey: &str, version: u32, runs: f64) -> Res<Val
         "suite": "frames",
         "metrics": values,
         "memorySamplesBytes": memory_samples,
+        "spans": spans.map(Spans::finish).transpose()?,
         "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": journey, "journeyVersion": version, "discardedWarmups": 1 }
     }))
 }
