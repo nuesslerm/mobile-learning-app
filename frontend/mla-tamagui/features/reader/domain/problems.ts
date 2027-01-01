@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { notation, sourceWave } from './presentation';
+import { notation, sourceWave, waveSteps } from './presentation';
 import type { CodeSection } from './answer';
 import {
   append,
@@ -276,9 +276,12 @@ function walkthrough(raw = '') {
     if (!line) continue;
     if (/^Read:/i.test(line)) reading = plainText(line.slice(5));
     else if (/^Key:/i.test(line)) {
-      const key = line.replace(/^Key:\s*`([^`]+)`(?=\s*(?:=|:|—))/i, 'Key: $1');
-      const pair = /^Key:\s*(?:\$([^$]{1,90})\$|\\\((.{1,90}?)\\\))\s*(?:=|:|—)\s*(.+)$/i.exec(key);
-      if (pair) symbols.push({ expression: pair[1] ?? pair[2], meaning: plainText(pair[3]) });
+      const keys = /(?:^Key:|;)\s*`?(?:\$([^$]{1,90})\$|\\\((.{1,90}?)\\\))`?\s*(?:=|:|—)\s*/gi;
+      const terms = [...line.matchAll(keys)];
+      for (const [index, term] of terms.entries()) {
+        const meaning = plainText(line.slice(term.index + term[0].length, terms[index + 1]?.index));
+        if (meaning) symbols.push({ expression: term[1] ?? term[2], meaning });
+      }
     } else if (!/^no (?:nontrivial )?(?:captured |prior |user )*(?:attempt|code)\b.*(?:provided|supplied|visible|captured)/i.test(line)) {
       steps.push(row);
     }
@@ -293,6 +296,9 @@ export function parseStream(text: string) {
   const example = sourceWave(value('example'), sources);
   const formula = displayFormula(fields.get('answer'));
   const detail = walkthrough(fields.get('walkthrough'));
+  if (detail.walkthrough.every((step) => step.startsWith('• '))) {
+    detail.walkthrough = waveSteps(example) ?? detail.walkthrough;
+  }
   if (formula) {
     const [cue, ...extra] = formula.cue.split(/\n{2,}/);
     formula.cue = cue;

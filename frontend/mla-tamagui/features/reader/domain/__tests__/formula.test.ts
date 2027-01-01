@@ -249,3 +249,51 @@ Output:
     expect(fallback.examples[0]).toContain('$5 discounted to $2');
   }
 });
+
+it('Given several keys on one line, when opening the equation, then each symbol has its own meaning', () => {
+  const view = parseStream(String.raw`## Answer
+Find the last arrival.
+$$t=\begin{cases}-1 & \text{if unreachable}\\\max_i a_i & \text{otherwise}\end{cases}$$
+## Walkthrough
+Key: $t$ = final minutes; $a_i$ = arrival minute of orange $i$; $i$ = orange index; $\max$ = largest arrival minute; $-1$ = unreachable result.`).explanation!;
+  expect(view.symbols).toEqual([
+    { expression: 't', meaning: 'final minutes' },
+    { expression: 'a_i', meaning: 'arrival minute of orange i' },
+    { expression: 'i', meaning: 'orange index' },
+    { expression: String.raw`\max`, meaning: 'largest arrival minute' },
+    { expression: '-1', meaning: 'unreachable result.' },
+  ]);
+});
+
+it('Given a key with prose and a partial definition, when streaming, then a semicolon alone never ends its meaning', () => {
+  const view = parseStream(String.raw`## Answer
+Find the price.
+## Walkthrough
+Key: $p$ = normal price; $p$ may be odd; \(d\) = discount; $x$ =`).explanation!;
+  expect(view.symbols).toEqual([
+    { expression: 'p', meaning: 'normal price; p may be odd' },
+    { expression: 'd', meaning: 'discount' },
+  ]);
+});
+
+it('Given conflicting steps, when reading a wave, then use the starts, blocks and final minute in the grid', () => {
+  const view = (cells: string) => parseStream(`## Answer
+Spread together.
+## Example
+Wave: ${cells} → 4 minutes
+## Walkthrough
+- Queue both sources at minute zero.
+- Stop after four minutes.
+Read: Each step takes a minute.`).explanation!;
+  const one = view('0 + + / + + . / . + +');
+  expect(one.walkthrough).toEqual([
+    '• Start at the square marked 0.',
+    '• Spread up, down, left and right each minute. Skip blanks.',
+    '• The last square takes 4 minutes to reach.',
+  ]);
+  expect(one.reading).toBe('Each step takes a minute.');
+  expect(view('0 + 0 / . . .').walkthrough).toContain('• Start at both zeros together.');
+  expect(view('0 . + / + . +').walkthrough.at(-1)).toBe('• Some squares cannot be reached, so return −1.');
+  expect(view('0 . / . .').walkthrough.at(-1)).toBe('• Nothing needs to spread, so return 0.');
+  expect(view('0 + ? / + . +').walkthrough[0]).toContain('both sources');
+});

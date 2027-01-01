@@ -231,6 +231,21 @@ export function gridExample(text: string) {
   return { illustration: !!match[1], rows, result, wave };
 }
 
+// Derive the steps and the picture from the same cells, even when the prose counted different starts.
+export function waveSteps(example: string) {
+  const grid = gridExample(example);
+  if (!grid?.wave || !/\bmin(?:utes?)?\b/i.test(example)) return;
+  const cells = grid.rows.flat();
+  const starts = cells.filter((cell) => cell === '0').length;
+  const start = starts === 1 ? 'the square marked 0' : starts === 2 ? 'both zeros together' : 'all zeros together';
+  const result = grid.result === '−1'
+    ? 'Some squares cannot be reached, so return −1.'
+    : grid.result.startsWith('0 ')
+      ? 'Nothing needs to spread, so return 0.'
+      : `The last square takes ${grid.result} to reach.`;
+  return [`• Start at ${start}.`, '• Spread up, down, left and right each minute. Skip blanks.', `• ${result}`];
+}
+
 export function labelledPath(expression: string) {
   const parts = expression.split(/\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}/);
   if (parts.length < 3 || parts.length > 7) return;
