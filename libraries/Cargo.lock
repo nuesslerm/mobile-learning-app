@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "rca-ladder"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "rca-core",
  "serde",
