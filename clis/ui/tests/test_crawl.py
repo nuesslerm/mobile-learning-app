@@ -1343,6 +1343,17 @@ class CrawlTest(unittest.TestCase):
         rows = [parent, child, other]
         self.assertEqual(workflow.matching(rows, action), [child, other])
 
+    def test_given_an_ios_text_that_wraps_the_same_text_when_resolving_then_it_counts_once(self) -> None:
+        # Given the boxes iOS reports for a text, the text inside it, and another control with that label
+        def text(x: int, width: int) -> dict:
+            return {"AXLabel": "Over time", "frame": {"x": x, "y": 10, "width": width, "height": 20}}
+        outer, inner, elsewhere = text(0, 100), text(0, 100), text(200, 100)
+
+        # When a tap asks for the label, Then each place on the screen is offered once
+        action = {"verb": "tap-on", "strategy": "text", "selector": "Over time"}
+        self.assertEqual(workflow.matching([outer, inner], action), [inner])
+        self.assertEqual(workflow.matching([outer, inner, elsewhere], action), [inner, elsewhere])
+
     def test_given_repeated_browser_ids_when_discovering_controls_then_each_unique_label_can_be_tapped(self):
         rows = [
             {"id": "ToolbarRemove", "role": "button", "label": label}

@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from difflib import SequenceMatcher
+from typing import Any
 
 from ..domain.checkpoints import stable_key
 
@@ -25,6 +26,15 @@ def rows(observation):
     if "dom" in observation:
         return [*observation["dom"], *observation.get("accessibility", [])]
     return observation["elements"]
+
+
+def on_screen(listed: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Without the rows whose centre is beyond the screen: iOS calls those visible too, and a tap there reaches nothing."""
+    screen = next((row["frame"] for row in listed if row.get("type") == "XCUIElementTypeApplication"), None)
+    if screen is None:
+        return listed
+    return [row for row in listed if all(
+        0 <= row["frame"][start] + row["frame"][size] / 2 - screen[start] <= screen[size] for start, size in (("x", "width"), ("y", "height")))]
 
 
 def _text(value):

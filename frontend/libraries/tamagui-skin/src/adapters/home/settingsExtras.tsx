@@ -55,7 +55,7 @@ export function OptionSheet(props: OptionSheetProps) {
               }}
               testID={`skin-option-${option.id}`}
             >
-              <View flexDirection="row" items="center" gap="3" flex={1}>
+              <View flexDirection="row" items="center" gap="3">
                 <View flex={1} gap="1">
                   <Text variant="strong">{option.label}</Text>
                   {option.subtitle ? <Text variant="muted">{option.subtitle}</Text> : null}

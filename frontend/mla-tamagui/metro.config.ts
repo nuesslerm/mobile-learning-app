@@ -217,14 +217,29 @@ config.transformer.getTransformOptions = async () => ({
 // Tamagui's compiler runs for iOS and Android only. On the web the Metro plugin of 3.3.3 flattens an element to class
 // names and drops the CSS for them (it ignores `disableExtraction`), so a web bundle keeps the plain transformer.
 const plain = { transformer: config.transformer.babelTransformerPath, options: config.transformer.getTransformOptions };
-// The plugin keeps its lowering plans by file content, so a changed list or config would keep the old plans: the cache lives under a key of what the plans depend on.
+// The plugin keeps its lowering plans by file content, so a changed list, theme, layout or skin would keep the old plans: the cache lives under a key of what the plans depend on.
 const COMPONENTS = ['tamagui', '@tamagui/stacks', '@lib/tamagui-design-system/primitives'];
+const themeDir = path.dirname(require.resolve('@lib/tamagui-design-system/theme/tamagui.config'));
+const PLAN_SOURCES = [
+  ...fs.readdirSync(themeDir).sort().filter((name: string) => name.endsWith('.ts')).map((name: string) => path.join(themeDir, name)),
+  ...['tamagui', 'orca', 'rn', 'shadcn'].map((skin) => require.resolve(`@lib/${skin}-skin/layout`)),
+  path.join(__dirname, 'metro.config.ts'),
+];
 const compilerCacheKey = crypto.createHash('sha256')
   .update(JSON.stringify(COMPONENTS))
-  .update(fs.readFileSync(path.join(__dirname, 'tamagui.config.ts')))
-  .update(fs.readFileSync(path.join(__dirname, 'metro.config.ts')))
+  .update(carriesEverySkin('ios') ? 'every skin' : `${process.env.EXPO_PUBLIC_SKIN}`)
+  .update(PLAN_SOURCES.map((file) => fs.readFileSync(file, 'utf8')).join('\n'))
   .digest('hex')
   .slice(0, 12);
+/** Metro and its compiler load a transformer by path, so one made here travels as a generated module. */
+function generatedModule(name: string, source: string): string {
+  const file = path.join(__dirname, 'node_modules', '.cache', 'app-build', `${name}.cjs`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, source);
+  return file;
+}
+// The compiler also keeps what each file's imports resolved to, in a second cache keyed by this path: without it a build took the last one's skin.
+config.transformer.babelTransformerPath = generatedModule(`transformer-${compilerCacheKey}`, `module.exports = require(${JSON.stringify(plain.transformer)});\n`);
 // Tamagui scans every project source before Metro resolves routes. Keep the restricted build on plain Expo.
 const compiled = onlyFeature ? config : withTamagui(config, {
   compilerCacheRoot: path.join(__dirname, 'node_modules', '.cache', 'tamagui', compilerCacheKey),
@@ -241,13 +256,10 @@ const compiledOptions = compiled.transformer.getTransformOptions;
 compiled.transformer.getTransformOptions = (entries: unknown, options: { platform?: string }, getDependencies: unknown) =>
   (options.platform === 'web' ? plain.options : compiledOptions)(entries, options, getDependencies);
 
-// Metro loads a transformer by path in each worker, so the two paths travel in a generated module.
 const platforms = JSON.stringify({ web: plain.transformer, native: compiled.transformer.babelTransformerPath });
 const bridge = `module.exports = require(${JSON.stringify(require.resolve('./tamaguiPlatformTransformer.ts'))})(${platforms});\n`;
-const bridgePath = path.join(__dirname, 'node_modules', '.cache', 'app-build', `tamagui-platform-${crypto.createHash('sha256').update(bridge).digest('hex').slice(0, 16)}.cjs`);
-fs.mkdirSync(path.dirname(bridgePath), { recursive: true });
-fs.writeFileSync(bridgePath, bridge);
-compiled.transformer.babelTransformerPath = bridgePath;
+const bridgeHash = crypto.createHash('sha256').update(bridge).digest('hex').slice(0, 16);
+compiled.transformer.babelTransformerPath = generatedModule(`tamagui-platform-${bridgeHash}`, bridge);
 
 // Inspect the whole graph, including dependencies restored from the transform cache.
 const graphFile = process.env.MLA_METRO_GRAPH;

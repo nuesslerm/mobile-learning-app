@@ -4,7 +4,7 @@ from typing import Any, NamedTuple
 from urllib.parse import unquote, urlsplit
 
 from .checkpoints import stable_key
-from .identity import element, rows
+from .identity import element, on_screen, rows
 
 ROUTE_MARKER = "fuzzer-fixture-route"
 SCENARIO_MARKER = "fuzzer-fixture-scenario"
@@ -36,7 +36,7 @@ def _fits(route: str, pattern: str) -> bool:
 
 def _has(observation: Document | list[Document], landmark: dict[str, str]) -> bool:
     fields = ("id", "AXUniqueId") if landmark["strategy"] == "id" else ("text", "label", "name", "AXLabel")
-    return any(row.get(field) == landmark["value"] for row in _shown(observation) for field in fields)
+    return any(row.get(field) == landmark["value"] for row in on_screen(_shown(observation)) for field in fields)
 
 
 class Arrival(NamedTuple):
@@ -67,13 +67,16 @@ def _marked(screen: Document, tapped: bool, observation: Document | list[Documen
 def arrival(screen: Document, before: str | None, observation: Document | list[Document]) -> Arrival:
     """Whether the observation is the listed screen.
 
-    `before` is the picture its last tap started from; a screen without landmarks has to differ from it."""
+    `before` is the picture its last tap started from; a screen without landmarks has to differ from it.
+    A base view that says its route and scenario is arrived where it opens: no scroll to a landmark further down."""
     reason, told, _ = marked = _marked(screen, before is not None, observation)
     if reason:
         return marked
     if landmarks := screen["landmarks"]:
         if any(_has(observation, landmark) for landmark in landmarks):
             return Arrival(None, (*told, "landmark"))
+        if screen["state"]["kind"] == "base" and told == ("route", "scenario"):
+            return marked
         names = ", ".join(landmark["value"] for landmark in landmarks)
         return Arrival(f"None of its elements is on the screen: {names}", absent=landmarks[0])
     if before is not None:

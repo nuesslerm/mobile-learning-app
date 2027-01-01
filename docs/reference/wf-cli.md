@@ -3974,6 +3974,7 @@ Usage: wf ui crawl --platform browser|ios|android --fixture NAME --catalog FILE 
        wf ui crawl dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
        wf ui crawl dataset replay-links --database PATH --map FILE --out FILE [--replay ID]
        wf ui crawl dataset observed-links --database PATH --map FILE --directory DIRECTORY
+       wf ui crawl fixture build --skin tamagui|orca|rn|shadcn --platform browser|ios --out DIRECTORY
        wf ui crawl fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
 
 Crawl starts from a resettable fixture. Breadth-first traversal is the default.
@@ -3996,8 +3997,12 @@ targets/<platform>-<build>/ in the store: for each screen its screenshot and
 elements, toldBy or the reason it was not reached, sameAs when it looks like an
 earlier one, and durationMs. The output is the counts and what was not reached;
 a screen without an opening is not visited and counts as noFixture.
-The app needs its scenarios: an export made with EXPO_PUBLIC_SCENARIOS=1, which
-`fixture serve --export` serves for the fixture app-scenarios.
+The app needs its scenarios: `fixture build` exports it with them in one skin,
+and `fixture serve --export` serves that export for the fixture app-scenarios.
+An iOS export is served as the update Expo Go opens, so a visit needs no Metro:
+give --platform ios, --device and --ios-driver appium. {visit} in a reset URL is
+new each time, which makes the phone load the app afresh as a browser does.
+Expo Go keeps much of each load in memory, so it is restarted every 15 screens.
 
 Configured Better Stack OTLP credentials enable telemetry for crawls and
 queued goals. Set WF_UI_TELEMETRY=off to disable it. The crawl result
@@ -9468,6 +9473,7 @@ Actions:
   prepare-ios --build-input   build the XCTest accessibility and keyboard helper and print its xctestrun path before timing journeys.
   prepare-ios --device UDID --orientation portrait|landscape-left|landscape-right   rotate a simulator with an active XCTest session.
   prepare-ios --device UDID --reduce-motion on|off   switch the simulator's Reduce Motion; relaunch the app (open-link with relaunch) to apply it.
+  prepare-ios --device UDID --status-bar fixed|live   fix the clock at 9:41 with full signal and battery, so two pictures of one screen match, or show the real one again.
   prepare-ios --stop-automation UDID [--shutdown]   close the automation session for the selected simulator and optionally shut down that simulator.
   prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]... [--clear-keychain]
                          a simulator of its own for one piece of work: DEVICE's model and runtime, with the named apps copied from it

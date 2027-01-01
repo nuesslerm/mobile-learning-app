@@ -13,12 +13,14 @@ CLIS = Path(__file__).resolve().parents[2]
 # The harness double: an app of a few pages, where a tap shows what the page lists under the tapped control,
 # a scroll shows what is below, and the address names the scenario the app says it is in.
 HARNESS = '''#!{python}
-import json, os, pathlib, sys
+import json, os, pathlib, re, sys
 app = json.loads(pathlib.Path(os.environ["APP"]).read_text())
 state = pathlib.Path(os.environ["APP"] + ".state")
 verb, *rest = sys.argv[2:]
 if verb == "open-link":
-    path, _, scenario = rest[0].removeprefix("http://127.0.0.1:1").partition("scenario=")
+    with open(os.environ["APP"] + ".opened", "a") as opened:
+        opened.write(" ".join(rest) + "\\n")
+    path, _, scenario = re.sub("^[a-z]+://127.0.0.1:1(/visit-[^/]*/--)?", "", rest[0]).partition("scenario=")
     state.write_text(json.dumps([path.rstrip("?&"), scenario, []]))
     print('{{"ok": true}}')
     sys.exit()
@@ -26,7 +28,7 @@ path, scenario, taps = json.loads(state.read_text())
 page = app.get(path, {{"route": "/", "shows": ["Home"]}})
 page = {{**page, **page.get("under", {{}}).get(scenario, {{}})}}
 if verb in ("tap-on", "scroll-until-visible"):
-    taps.append("below" if verb == "scroll-until-visible" else rest[1].strip("^$"))
+    taps.append("below" if verb == "scroll-until-visible" else re.sub(r"\\\\(.)", r"\\1", rest[1].strip("^$")))
     state.write_text(json.dumps([path, scenario, taps]))
     print('{{"ok": true}}')
 elif verb == "take-screenshot":
@@ -34,11 +36,17 @@ elif verb == "take-screenshot":
     print('{{"ok": true}}')
 elif verb == "hierarchy":
     shows = [*page["shows"], *(name for tap in taps for name in page.get("taps", {{}}).get(tap, []))]
-    rows = [{{"id": name, "visible": True, "enabled": True}} for name in shows]
+    rows = [{{"id": name, "label": name, "visible": True, "enabled": True}} for name in shows]
     if "route" in page:
         rows.append({{"id": "fuzzer-fixture-route", "label": page["route"], "visible": True}})
         rows.append({{"id": "fuzzer-fixture-scenario", "label": page.get("scenario", scenario), "visible": True}})
-    print(json.dumps({{"ok": True, "result": {{"dom": rows, "accessibility": []}}}}))
+    result = {{"dom": rows, "accessibility": []}}
+    if "further" in page:
+        below = 0 if "below" in taps else 900
+        frame = lambda y, height: {{"x": 0, "y": y, "width": 400, "height": height}}
+        result = [{{"type": "XCUIElementTypeApplication", "frame": frame(0, 800)}},
+                  *({{**row, "frame": frame(below if row["id"] in page["further"] else 0, 40)}} for row in rows)]
+    print(json.dumps({{"ok": True, "result": result}}))
 '''
 
 
@@ -58,13 +66,14 @@ class TargetTests(unittest.TestCase):
         self.harness.write_text(HARNESS.format(python=sys.executable))
         self.harness.chmod(self.harness.stat().st_mode | stat.S_IXUSR)
 
-    def crawl(self, app: dict[str, Any], screens: list[dict[str, Any]], *, schema: str = "ui-screens/1") -> dict[str, Any]:
+    def crawl(self, app: dict[str, Any], screens: list[dict[str, Any]], *, schema: str = "ui-screens/1",
+              reset: str = "http://127.0.0.1:1/", platform: str = "browser") -> dict[str, Any]:
         for name, document in (("app", app), ("screens", {"schema": schema, "screens": screens}), ("catalog", {"fixtures": [{
-                "id": "app", "reset": "http://127.0.0.1:1/", "arriveMs": 400}]})):
+                "id": "app", "reset": reset, "arriveMs": 400}]})):
             (self.directory / f"{name}.json").write_text(json.dumps(document), encoding="utf-8")
         ran = subprocess.run(
             [sys.executable, "-B", "-m", "ui", "--wf", str(self.harness), "crawl", "--targets", str(self.directory / "screens.json"),
-             "--platform", "browser", "--device", "double", "--catalog", str(self.directory / "catalog.json"), "--fixture", "app",
+             "--platform", platform, "--device", "double", "--catalog", str(self.directory / "catalog.json"), "--fixture", "app",
              "--build", "app/dark", "--store", str(self.directory / "store")],
             capture_output=True, text=True, timeout=60, check=False,
             env={**os.environ, "PYTHONPATH": str(CLIS), "APP": str(self.directory / "app.json")})
@@ -144,6 +153,75 @@ class TargetTests(unittest.TestCase):
         # Then the second says it is the same picture as the first
         rows = json.loads(Path(receipt["report"]).read_text())["screens"]
         self.assertEqual([row.get("sameAs") for row in rows], [None, "old"])
+
+    def test_given_a_base_view_whose_landmark_is_further_down_when_visited_then_its_picture_is_the_top_of_the_page(self) -> None:
+        # Given a page that says its route and scenario, with the listed element below the fold
+        app = {"/long": {"route": "/long", "shows": ["Title"], "taps": {"below": ["Footer"]}}}
+
+        # When its base view is visited
+        receipt = self.crawl(app, [listed("long", "/long", landmarks=("Footer",))])
+
+        # Then it is reached by its markers and captured before any scroll
+        report = Path(receipt["report"])
+        row = json.loads(report.read_text())["screens"][0]
+        self.assertEqual(row["toldBy"], ["route", "scenario"])
+        self.assertEqual(json.loads((report.parent / row["screenshot"]).read_text()), ["/long", "ready", []])
+
+    def test_given_a_row_iphones_read_as_one_label_when_its_title_leads_on_then_the_row_is_tapped(self) -> None:
+        # Given a row whose title and value are one element, beside a row whose title only starts the same
+        app = {"/chat": {"route": "/chat", "shows": ["Font, System", "Font size, Large"], "taps": {"Font, System": ["Fonts"]}}}
+        sheet = listed("fonts", "/chat", "overlay", landmarks=("Fonts",))
+        sheet["opening"]["tap"] = [{"strategy": "text", "value": "Font"}]
+
+        # When the sheet behind the title is visited
+        receipt = self.crawl(app, [sheet])
+
+        # Then the row was tapped and the sheet is open
+        self.assertEqual(receipt["counts"]["reached"], 1)
+
+    def test_given_an_iphone_that_lists_what_is_beyond_the_screen_when_it_leads_on_then_it_is_scrolled_to_first(self) -> None:
+        # Given a page that lists a control and a card below the fold as visible, and a tap that works only after a scroll
+        app = {"/runs": {"route": "/runs", "shows": ["Title", "Chain", "Card"], "further": ["Chain", "Card"], "taps": {"Chain": ["Steps"]}}}
+        screens = [listed("steps", "/runs", "empty", tap=("Chain",), landmarks=("Steps",)),
+                   listed("card", "/runs", "empty", landmarks=("Card",))]
+
+        # When the state behind the control and the state of the card are visited
+        receipt = self.crawl(app, screens, platform="ios")
+
+        # Then both pictures were taken after the scroll
+        self.assertEqual(receipt["counts"]["reached"], 2)
+        report = Path(receipt["report"])
+        self.assertEqual([json.loads((report.parent / row["screenshot"]).read_text())[2] for row in json.loads(report.read_text())["screens"]],
+                         [["below", "Chain"], ["below"]])
+
+    def test_given_a_native_app_when_screens_are_visited_then_each_opens_it_under_a_new_address(self) -> None:
+        # Given the reset of an app on a phone, where a second link to the same address stacks a screen on the last one
+        app = {"/old": {"route": "/old", "shows": ["Title"]}, "/new": {"route": "/new", "shows": ["Name"]}}
+
+        # When two screens are visited
+        receipt = self.crawl(app, [listed("old", "/old"), listed("new", "/new")], reset="exp://127.0.0.1:1/visit-{visit}/--")
+
+        # Then both are reached, each under an address of its own
+        self.assertEqual(receipt["counts"]["reached"], 2)
+        opened = (self.directory / "app.json.opened").read_text().splitlines()
+        self.assertEqual(len({link.split("/--")[0] for link in opened}), 2)
+
+    def test_given_a_long_list_on_a_native_app_when_visited_then_the_app_is_restarted_now_and_then(self) -> None:
+        # Given more screens than one run of the app has memory for, and the same list for a page
+        app = {f"/row-{index}": {"route": f"/row-{index}", "shows": [f"Row {index}"]} for index in range(17)}
+        screens = [listed(route.strip("/"), route) for route in app]
+
+        # When they are visited in a native app and in a browser
+        native = self.crawl(app, screens, reset="exp://127.0.0.1:1/visit-{visit}/--")
+        log = self.directory / "app.json.opened"
+        restarts = [place for place, link in enumerate(log.read_text().splitlines()) if "--relaunch" in link]
+        log.unlink()
+        self.crawl(app, screens)
+
+        # Then the native app starts afresh at the first screen and after fifteen, and the page never does
+        self.assertEqual(native["counts"]["reached"], 17)
+        self.assertEqual(restarts, [0, 15])
+        self.assertNotIn("--relaunch", log.read_text())
 
     def test_given_a_file_that_is_no_screen_list_when_visited_then_the_error_says_how_to_write_one(self) -> None:
         # Given the interaction map instead of the screen list

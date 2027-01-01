@@ -3,7 +3,8 @@ import type { WorkspaceCatalog } from '../domain/workspaceCatalog';
 import { createDesktopDouble, thread } from './desktopPort';
 
 const MINUTE = 60_000;
-const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#1f6feb"/><rect x="24" y="24" width="272" height="40" rx="8" fill="#fff" opacity=".9"/><rect x="24" y="80" width="180" height="96" rx="8" fill="#fff" opacity=".6"/></svg>')}`;
+// a PNG: an iPhone draws no SVG in an image
+const PICTURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADIAgMAAADkatA4AAAACVBMVEUfb+vp8f2lxfeCggJ4AAAAUElEQVR42u3MMQ0AMAgAMExiEpU7poCEg4RWQCMAgGVygFAoFAqFQqFQKBROhgB81SEUCoVCoVAoFAqFQqFQKBQKhUKhUCgUCoXCsyEAsMADtbO8s8XYUNAAAAAASUVORK5CYII=';
 
 const checkouts: WorkspaceCatalog['checkouts'] = [
   { id: 'repo::/fixture', name: 'Mobile checkout', branch: 'feature/selection', main: false, directory: '/work/mobile-app', workspaceStatus: 'in-progress', pinned: true },

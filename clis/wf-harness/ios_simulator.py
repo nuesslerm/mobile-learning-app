@@ -25,6 +25,8 @@ VERSION = "58.0.7"
 ARCHIVE = f"Expo-Go-{VERSION}.tar.gz"
 DOWNLOAD = f"https://github.com/expo/expo-go-releases/releases/download/Expo-Go-{VERSION}/{ARCHIVE}"
 SHA256 = "17ab20f856c72690a750e79826ab5c90550a1441b1d1d67db6cd252af979b903"
+FIXED_STATUS_BAR = ("override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiBars", "3", "--cellularBars", "4",
+                    "--batteryState", "charged", "--batteryLevel", "100")
 
 
 def sim(*args):
@@ -397,6 +399,7 @@ def main():
     prepare_verb.add_argument("--shutdown", action="store_true")
     prepare_verb.add_argument("--orientation", choices=("portrait", "landscape-left", "landscape-right"))
     prepare_verb.add_argument("--reduce-motion", choices=("on", "off"))
+    prepare_verb.add_argument("--status-bar", choices=("fixed", "live"))
     prepare_verb.add_argument("--expo-go", action="store_true")
     prepare_verb.add_argument("--apps-from", metavar="DEVICE")
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
@@ -431,6 +434,12 @@ def main():
             sim("spawn", args.device, "defaults", "write", "com.apple.Accessibility", "ReduceMotionEnabled",
                 "-bool", "true" if args.reduce_motion == "on" else "false")
             print(json.dumps({"device": args.device, "reduceMotion": args.reduce_motion == "on"}))
+            return 0
+        if args.status_bar:
+            if not args.device:
+                parser.error("--status-bar requires --device UDID")
+            sim("status_bar", args.device, *(FIXED_STATUS_BAR if args.status_bar == "fixed" else ("clear",)))
+            print(json.dumps({"device": args.device, "statusBar": args.status_bar}))
             return 0
         if args.stop_automation:
             try:

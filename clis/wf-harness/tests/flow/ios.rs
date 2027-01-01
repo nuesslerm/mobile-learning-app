@@ -383,6 +383,32 @@ fn prepare_ios_switches_reduce_motion_on_a_named_simulator() {
 }
 
 #[test]
+fn given_a_simulator_when_its_status_bar_is_fixed_and_released_then_the_clock_stands_still_and_runs_again() {
+    // Given the Python entry of the simulator commands and a recorded simulator tool.
+    let sandbox = SlotSandbox::new("wf-ios-status-bar-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    sandbox.stub("xcrun", r#"echo "$*" >> "$(dirname "$0")/xcrun.log""#);
+
+    // When the status bar is fixed and then released.
+    let replies = ["fixed", "live"].map(|bar| {
+        let run = sandbox.run(&["test", "prepare-ios", "--device", "local-sim", "--status-bar", bar], &[("WF_USAGE", "off")]);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        serde_json::from_str::<Value>(run.stdout.trim()).unwrap()
+    });
+
+    // Then the clock is set to one moment first and cleared after, and each answer names the state.
+    assert_eq!(
+        sandbox.calls("xcrun"),
+        [
+            "simctl status_bar local-sim override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100",
+            "simctl status_bar local-sim clear",
+        ]
+    );
+    assert_eq!(replies, ["fixed", "live"].map(|bar| json!({"device": "local-sim", "statusBar": bar})));
+}
+
+#[test]
 fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_exists_in_the_crate() {
     // Given the Python entry the CI step `wf test prepare-ios --stop-automation` runs, which adds crate folders to its import path
     let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

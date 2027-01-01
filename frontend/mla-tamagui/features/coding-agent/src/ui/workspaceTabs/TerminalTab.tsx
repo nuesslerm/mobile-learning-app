@@ -123,7 +123,7 @@ export function TerminalTab({ pair, layout, tab }: Props) {
       </View>
       {!!error && (
         <>
-          <Text accessibilityRole="alert" style={{ color: 'white' }}>
+          <Text accessibilityRole="alert" style={{ color: 'white', padding: 16 }}>
             {error}
           </Text>
           <Button label="Reconnect" onPress={() => stream.reconnect()} />

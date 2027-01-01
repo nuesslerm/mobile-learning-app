@@ -34,9 +34,12 @@ export const codingAgentScenarios = featureScenarios(CODING_AGENT_OVERRIDES, {
       '/coding-agent/runs/[runId] · base': { at: '/coding-agent/runs/fx-run-finished' },
       '/coding-agent/source-control · base': { at: '/coding-agent/source-control?thread=thread-42' },
       '/coding-agent · WorkspaceOptions open · T3WorkspaceOptions': { at: '/coding-agent?host=1', tap: [{ text: 'Workspace options' }] },
-      '/coding-agent · ChatImageViewer open · ImageAttachment': { at: '/coding-agent/thread-42', tap: [{ text: 'selection.png' }] },
       '/coding-agent · SessionTabsSheet open · T3SessionNavigation': { at: '/coding-agent/thread-42', tap: ['skin-session-tab-count'] },
     },
+  },
+  chatAsked: {
+    ports: () => ready({ t3Mobile: createScenarioDesktop({ ...chat, messages: chat.messages.slice(0, 1), turnItems: [], toolTextOffsets: {} }) }),
+    states: { '/coding-agent · ChatImageViewer open · ImageAttachment': { at: '/coding-agent/thread-42', tap: [{ text: 'selection.png' }] } },
   },
   unpaired: {
     ports: () => ready({

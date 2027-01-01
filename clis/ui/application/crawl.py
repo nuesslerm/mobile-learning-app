@@ -225,8 +225,21 @@ def matching(rows, action):
     if action["strategy"] != "text" or len(found) < 2:
         return found
     locations = [row["locator"].rpartition(" :: ") for row in found if row.get("locator")]
-    return [row for row in found if not row.get("locator")
-            or not covered_by_descendant(row["locator"], locations)]
+    return [row for place, row in enumerate(found) if not wraps_a_match(row, found[place + 1:], locations)]
+
+
+def wraps_a_match(row: Document, later: list[Document], locations: list[tuple[str, str, str]]) -> bool:
+    """iOS lists an element before what is inside it and names no parent, so there the boxes tell a text from the text it wraps."""
+    if row.get("locator"):
+        return covered_by_descendant(row["locator"], locations)
+    return any(contains(row.get("frame"), other.get("frame")) for other in later)
+
+
+def contains(outer: dict[str, float] | None, inner: dict[str, float] | None) -> bool:
+    if not outer or not inner:
+        return False
+    return all(outer[start] <= inner[start] and inner[start] + inner[size] <= outer[start] + outer[size]
+               for start, size in (("x", "width"), ("y", "height")))
 
 
 def covered_by_descendant(locator, locations):

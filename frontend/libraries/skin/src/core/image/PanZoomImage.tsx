@@ -1,3 +1,4 @@
+import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
 import { Image, View, type GestureResponderEvent } from 'react-native';
 import {
@@ -35,6 +36,11 @@ function ZoomableImage({ uri, label }: Props) {
   const previous = useRef<PanZoomPoint[]>([]);
   const touchStart = useRef<PanZoomPoint | null>(null);
   const lastTap = useRef<{ point: PanZoomPoint; at: number } | null>(null);
+  // not onLoad: iOS scales a picture down to the view it is loaded for, and reports that size
+  const measure = () =>
+    Image.getSize(uri).then(setContent, (cause: unknown) =>
+      Logger.withError(cause).warn('skin.image.size_failed')
+    );
   const geometry =
     content && viewport
       ? { content, viewport, fitScale: getPanZoomFitScale(content, viewport) }
@@ -109,7 +115,10 @@ function ZoomableImage({ uri, label }: Props) {
   return (
     <View
       style={{ flex: 1, overflow: 'hidden' }}
-      onLayout={({ nativeEvent: { layout } }) => setViewport(layout)}
+      onLayout={({ nativeEvent: { layout } }) => {
+        setViewport(layout);
+        if (!content) void measure();
+      }}
       onStartShouldSetResponder={() => true}
       onResponderGrant={(event) => {
         previous.current = points(event);
@@ -122,25 +131,23 @@ function ZoomableImage({ uri, label }: Props) {
         touchStart.current = null;
       }}
     >
-      <Image
-        accessible={Boolean(offset)}
-        accessibilityLabel={label}
-        source={{ uri }}
-        onLoad={({ nativeEvent: { source } }) => {
-          if (source.width > 0 && source.height > 0) setContent({ width: source.width, height: source.height });
-        }}
-        style={
-          offset && content
-            ? {
-                position: 'absolute',
-                left: offset.x,
-                top: offset.y,
-                width: content.width * scale,
-                height: content.height * scale,
-              }
-            : { position: 'absolute', width: 1, height: 1, opacity: 0 }
-        }
-      />
+      {offset && content ? (
+        // drawn at its own size and scaled, so iOS decodes all of it once and zooming in shows more
+        <Image
+          accessible
+          accessibilityLabel={label}
+          source={{ uri }}
+          style={{
+            position: 'absolute',
+            left: offset.x,
+            top: offset.y,
+            width: content.width,
+            height: content.height,
+            transformOrigin: 'top left',
+            transform: [{ scale }],
+          }}
+        />
+      ) : null}
     </View>
   );
 }

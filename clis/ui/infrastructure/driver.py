@@ -193,8 +193,8 @@ class HarnessDriver:
     def enter_text(self, text):
         return self._run("input-text", text)
 
-    def open(self, url):
-        self._run("open-link", url)
+    def open(self, url: str, *, relaunch: bool = False) -> None:
+        self._run("open-link", url, *(["--relaunch"] if relaunch else []))
 
     @classmethod
     @contextmanager

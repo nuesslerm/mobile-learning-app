@@ -37,6 +37,22 @@ describe('Settings flow (index and appearance screens)', () => {
   });
   afterEach(() => act(() => resetMascotChoice()));
 
+  it('given a settings row with a value, when the index opens, then its label takes the free width, so the value sits on the right', async () => {
+    await app.render('/settings');
+
+    expect(window.getComputedStyle(screen.getByTestId('SettingsRow-ProfileLabel')).flexGrow).toBe('1');
+    expect(screen.getByTestId('SettingsRow-ProfileValue').textContent).toBe('Ada Lovelace');
+  });
+
+  it('given the Notifications screen, when it opens, then a switch is as wide as its two choices, so the label beside it stays clear', async () => {
+    await app.render('/settings/notifications');
+
+    const parts = Array.from(screen.getByTestId('NotificationSettingsScreen-Toggle-push').querySelectorAll('*'));
+    expect(parts.map((part) => part.textContent)).toEqual(expect.arrayContaining(['On', 'Off']));
+    expect(parts.filter((part) => window.getComputedStyle(part).flexGrow === '1')).toEqual([]);
+    expect(window.getComputedStyle(screen.getByTestId('NotificationSettingsScreen-RowLeading-push')).flexGrow).toBe('1');
+  });
+
   it('given the Mascot screen with Pip chosen, when Bolt is tapped, then Bolt carries the check and the index row names it', async () => {
     await app.render('/settings/mascot');
     expect(screen.getByTestId('MascotSettingsScreen-Check-pip')).toBeTruthy();

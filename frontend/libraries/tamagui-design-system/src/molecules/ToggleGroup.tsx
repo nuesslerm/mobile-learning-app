@@ -127,10 +127,10 @@ export function ToggleGroupItem({
     );
   }
 
+  // no flex: on a phone a growing item stretches the group over the whole row, and over the label beside it
   return (
     <TamaguiToggleGroup.Item
       {...BARE}
-      flex={1}
       flexDirection="row"
       items="center"
       justify="center"

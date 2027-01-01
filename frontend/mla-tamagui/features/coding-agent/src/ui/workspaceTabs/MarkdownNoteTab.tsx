@@ -183,7 +183,7 @@ export function MarkdownNoteTab({
       )}
       {!reloading && !draft && !!error && (
         <>
-          <Text accessibilityRole="alert" style={{ color }}>
+          <Text accessibilityRole="alert" style={{ color, padding: 16 }}>
             {error}
           </Text>
           <Button label="Retry" onPress={() => void reload(false)} />

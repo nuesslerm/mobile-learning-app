@@ -29,7 +29,7 @@ export function NotificationSettingsScreen() {
         <InsetGroup testID="NotificationSettingsScreen-Group">
           {NOTIFICATION_CATEGORIES.map((category) => (
             <ListItem key={category.id} variant="grouped" testID={`NotificationSettingsScreen-Row-${category.id}`}>
-              <Row align="center" distribute="between" gap="md" fill testID={`NotificationSettingsScreen-RowContent-${category.id}`}>
+              <Row align="center" distribute="between" gap="md" testID={`NotificationSettingsScreen-RowContent-${category.id}`}>
                 <Row align="center" gap="md" fill testID={`NotificationSettingsScreen-RowLeading-${category.id}`}>
                   <Icon name={category.icon} size={18} tone="muted" testID={`NotificationSettingsScreen-Icon-${category.id}`} />
                   <Text testID={`NotificationSettingsScreen-Label-${category.id}`}>{category.label}</Text>

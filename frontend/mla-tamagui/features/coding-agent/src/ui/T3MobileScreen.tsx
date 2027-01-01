@@ -73,7 +73,7 @@ function ThreadNotice({ state }: { state: MobileState }) {
   if (!state.error) return null;
   return (
     <View role="alert">
-      <Text>{state.error}</Text>
+      <Text marginX="lg" marginTop="md">{state.error}</Text>
     </View>
   );
 }

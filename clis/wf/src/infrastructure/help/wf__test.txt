@@ -7,6 +7,7 @@ Actions:
   prepare-ios --build-input   build the XCTest accessibility and keyboard helper and print its xctestrun path before timing journeys.
   prepare-ios --device UDID --orientation portrait|landscape-left|landscape-right   rotate a simulator with an active XCTest session.
   prepare-ios --device UDID --reduce-motion on|off   switch the simulator's Reduce Motion; relaunch the app (open-link with relaunch) to apply it.
+  prepare-ios --device UDID --status-bar fixed|live   fix the clock at 9:41 with full signal and battery, so two pictures of one screen match, or show the real one again.
   prepare-ios --stop-automation UDID [--shutdown]   close the automation session for the selected simulator and optionally shut down that simulator.
   prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]... [--clear-keychain]
                          a simulator of its own for one piece of work: DEVICE's model and runtime, with the named apps copied from it

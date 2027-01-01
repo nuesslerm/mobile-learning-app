@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from ..infrastructure import crawl, desktop_fixture, image_archive, repository_artifact, targets
+from ..infrastructure import app_export, crawl, desktop_fixture, image_archive, repository_artifact, targets, update_server
 from ..infrastructure.action_priority import load_priorities
 from ..infrastructure.dataset import Dataset
 from ..infrastructure.paths import PathStore, read_document, write_document
@@ -31,6 +31,11 @@ def add(verbs: Verbs) -> None:
     walk.add_argument("--targets", type=Path, metavar="LIST", help="Visit exactly the screens of a list `wf ui chart` wrote")
     _add_dataset(verbs.add_parser("crawl dataset"))
     fixture = verbs.add_parser("crawl fixture").add_subparsers(dest="fixture_op", required=True)
+    build = fixture.add_parser("build", help="Build the app on its scenarios, in one skin")
+    build.set_defaults(run=_build, schema="fuzzer-fixture/1")
+    build.add_argument("--skin", required=True, choices=app_export.SKINS)
+    build.add_argument("--platform", required=True, choices=sorted(app_export.PLATFORMS))
+    build.add_argument("--out", required=True, type=Path)
     serve = fixture.add_parser("serve")
     serve.set_defaults(run=_serve, schema="fuzzer-fixture/1")
     serve.add_argument("--export", type=Path, default=Path("frontend/mla-tamagui/dist"))
@@ -91,8 +96,13 @@ def _add_dataset(parser: argparse.ArgumentParser) -> None:
     screenshot.add_argument("--out", required=True, type=Path)
 
 
+def _build(args: argparse.Namespace, report: Report) -> None:
+    report.update(app_export.build(Path("frontend/mla-tamagui"), args.skin, args.platform, args.out), ok=True)
+
+
 def _serve(args: argparse.Namespace, _report: Report) -> int:
-    return desktop_fixture.serve(args.export, args.out, args.port)
+    server = update_server if update_server.is_update(args.export) else desktop_fixture
+    return server.serve(args.export, args.out, args.port)
 
 
 def _crawl_problem(args: argparse.Namespace) -> str | None:
