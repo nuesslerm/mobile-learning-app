@@ -133,7 +133,7 @@ pub fn cell_name(one: &Listed, visit: &Visit) -> String {
 /// One route's section on one page, and how large it is.
 fn section(route: &str, states: &[&Listed], visits: &[&Visit], verdicts: &[Value], at: (&str, Platform, f64), out: &mut Planned) -> Value {
     let [width, height] = SCREEN;
-    let (area, platform, top) = at;
+    let (area, platform, start) = at;
     let (left, upper) = (PAD + ROW_LABELS, PAD + HEADING + TWIN + COLUMN_LABELS);
     let text = |name: String, text: &str, size: u32, strong: bool, at: [f64; 2], wide: f64| json!({ "name": name, "text": text, "size": size, "strong": strong, "x": at[0], "y": at[1], "width": wide });
     let whole = ROW_LABELS + (width + GAP) * states.len() as f64;
@@ -164,7 +164,7 @@ fn section(route: &str, states: &[&Listed], visits: &[&Visit], verdicts: &[Value
         }
     }
     let size = [left + states.len() as f64 * (width + GAP) - GAP + PAD, upper + visits.len() as f64 * (height + GAP) - GAP + PAD];
-    json!({ "name": route, "x": 0, "y": top, "width": size[0], "height": size[1], "labels": labels, "cells": cells,
+    json!({ "name": route, "x": start, "y": 0, "width": size[0], "height": size[1], "labels": labels, "cells": cells,
         "twin": { "page": page(area, platform.twin()), "text": format!("The same on {}", platform.twin().label()), "x": PAD, "y": PAD + HEADING } })
 }
 
@@ -182,10 +182,11 @@ pub fn plan(listed: &[Listed], visits: &[Visit], skins: &[&str], verdicts: &[Val
         let mut pages = Vec::new();
         for platform in Platform::ALL {
             let rows: Vec<&Visit> = skins.iter().filter_map(|skin| visits.iter().find(|visit| visit.platform == platform && visit.skin == *skin)).collect();
-            let (mut sections, mut top) = (Vec::new(), 0.0);
+            // Side by side, so that a skin is one row through the whole page.
+            let (mut sections, mut start) = (Vec::new(), 0.0);
             for (_, route, states) in routes.iter().filter(|(of, _, _)| *of == area) {
-                let drawn = section(route, states, &rows, verdicts, (area, platform, top), &mut out);
-                top += drawn["height"].as_f64().unwrap_or_default() + BETWEEN;
+                let drawn = section(route, states, &rows, verdicts, (area, platform, start), &mut out);
+                start += drawn["width"].as_f64().unwrap_or_default() + BETWEEN;
                 sections.push(drawn);
             }
             pages.push(json!({ "name": page(area, platform), "sections": sections }));
@@ -229,6 +230,12 @@ mod tests {
         let places = |section: &Value| section["cells"].as_array().unwrap().iter().map(|cell| json!([cell["x"], cell["y"]])).collect::<Vec<_>>();
         assert_eq!(places(ios), places(web));
         assert_eq!((&ios["twin"]["page"], &web["twin"]["page"]), (&json!("Dashboards · Web"), &json!("Dashboards · iOS")));
+        // And routes of one area stand side by side, so that a skin is one row
+        let settings = [listed("about", "/settings/about", "base"), listed("settings", "/settings", "base")];
+        let beside = plan(&settings, &[visit(Platform::Ios, "orca", &[("about", None), ("settings", None)])], &["orca"], &[]).unwrap();
+        let sections = &beside.areas.iter().flat_map(|area| area["pages"].as_array().unwrap()).find(|page| page["name"] == "Settings and account · iOS").unwrap()["sections"];
+        assert_eq!(sections[0]["y"], sections[1]["y"]);
+        assert!(sections[1]["x"].as_f64() > sections[0]["width"].as_f64());
         // And the home route is the library's
         assert_eq!(pages[4]["sections"][0]["name"], "/");
         // And the missed state is named with its reason and not among what is drawn

@@ -1,7 +1,9 @@
 """An iOS export, served on loopback as the update Expo Go opens."""
 
+from base64 import b64encode
 from datetime import datetime, timezone
 from functools import partial
+from hashlib import sha1
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -14,6 +16,8 @@ from .paths import read_document, write_document
 
 # A visit loads the whole bundle again.
 ARRIVE_MS = 20_000
+# RFC 6455, 1.3
+WEBSOCKET = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 
 def _files(export: Path) -> Document | None:
@@ -57,7 +61,21 @@ class UpdateServer(ThreadingHTTPServer):
 class UpdateHandler(SimpleHTTPRequestHandler):
     """Every address that is no file of the export is the app itself, so each `visit-…` opens it anew."""
 
+    def _hold(self, key: str) -> None:
+        """Expo Go asks for a developer server's message socket, and polls ever faster, for as long as it is open, when refused."""
+        self.send_response(101)
+        for name, value in {"Upgrade": "websocket", "Connection": "Upgrade",
+                            "Sec-WebSocket-Accept": b64encode(sha1((key + WEBSOCKET).encode()).digest()).decode()}.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.close_connection = True
+        while self.rfile.read1():
+            pass
+
     def do_GET(self) -> None:
+        if key := self.headers.get("Sec-WebSocket-Key"):
+            self._hold(key)
+            return
         if Path(self.translate_path(self.path)).is_file():
             super().do_GET()
             return
