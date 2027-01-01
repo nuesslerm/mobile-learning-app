@@ -33,7 +33,7 @@ describe('which flow tests read a file', () => {
     ['the crate that asks other models', 'clis/rca/src/infrastructure/dispatch.rs', ['rca', 'wf-bench', 'wf']],
     ['the benchmark crate', 'clis/wf-bench/src/infrastructure/bench.rs', ['wf-bench', 'wf']],
     ['the secrets crate', 'clis/secrets/src/infrastructure/secrets/util.rs', BUILDS_SECRETS],
-    ['the list of secrets, which the test kit reads too', 'clis/secrets/src/data/registry.json', BUILDS_KIT],
+    ['the list of secrets, which the test kit and the model ladder read too', 'clis/secrets/src/data/registry.json', ['rca-ladder', ...BUILDS_KIT]],
     ['a library no service builds into its flow tests', 'libraries/agent-api/agent-api-agent/src/domain/events.rs', []],
     ['the planner crate', 'clis/pipeline/src/infrastructure/ci_comment.rs', ['pipeline', ...WF]],
     ['wf itself', 'clis/wf/src/main.rs', ['wf']],
