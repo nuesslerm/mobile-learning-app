@@ -686,7 +686,8 @@ system member (its data-ds-root mark), for a screen with no test id of its own, 
 gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is
 in (an open sheet or dialog: each child of the body that does not hold the element).
 --screen takes everything the page draws, with the screen as its box, and leaves out what is scrolled out of it. Its
-images, canvases and picture backgrounds bring their own pixels, and a wrapped text its line breaks as shown.
+images, canvases, videos and picture backgrounds bring their own pixels, and a wrapped text its line breaks as shown. A
+page inside the page (an iframe) brings its own layers, or, where it gives no access, a picture of its place (not in a device frame).
 Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers. An inline element with a fill or
 a border that a line break cuts is one frame a line, each holding what lies on its line.
@@ -724,7 +725,7 @@ width, height} and, where they apply:
             An svg with words set upright at their own size is a frame of its drawing and a text layer for each
             of them; turned or scaled words stay in the markup
   src       an image's address
-  pixels    with --screen: an image, a canvas or a picture background on its own, without what stands on it, as a PNG in
+  pixels    with --screen: an image, a canvas, a video or a picture background on its own, without what stands on it, as a PNG in
             base 64 at the screen's pixels; `unread` says instead why the page could not draw it
   brokenAsShown  with --screen: true on a wrapped text whose `characters` break where the page broke its lines
   components  the design system components this layer is the root of, outermost first: each marks its root with a

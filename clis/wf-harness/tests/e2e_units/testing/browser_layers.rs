@@ -361,6 +361,33 @@ fn given_a_webgl_canvas_when_its_layers_are_read_then_a_session_that_keeps_drawi
     assert!(lost["pixels"].is_null() && lost["unread"].as_str().is_some_and(|why| why.contains("--keep-drawings")), "{lost}");
 }
 
+const FRAMED_PAGE: &str = r#"<!doctype html><title>framed</title><body style="margin:0;background:rgb(10,10,11)">
+<iframe data-testid="editor" style="position:absolute;left:20px;top:100px;width:200px;height:120px;border:2px solid rgb(255,255,255);box-sizing:border-box"
+ srcdoc="<body style='margin:0;background:rgb(40,44,52)'><div style='position:absolute;left:10px;top:30px;font:16px/20px Arial;color:rgb(224,108,117)'>class Solution</div></body>"></iframe>
+<iframe data-testid="elsewhere" sandbox srcdoc="<p>Hidden</p>" style="position:absolute;left:20px;top:300px;width:100px;height:50px;border:0"></iframe>"#;
+
+#[test]
+fn given_a_page_inside_the_page_when_the_screens_layers_are_read_then_its_text_is_a_layer_where_it_shows_and_a_closed_one_is_a_picture() {
+    // Given an editor in a frame of the same origin, and a frame that gives no access
+    let s = browser_session("wf-browser-layers-framed-", &serve_page(FRAMED_PAGE));
+    s.open("framed", json!({ "renderMode": "plain" }));
+    s.result(&["open-link", &s.base, "--device", "framed"]);
+
+    // When the layers of the screen are read
+    let read = s.result(&["layers", "--screen", "--device", "framed"]);
+
+    // Then the editor is a box that clips, with its page's colour and its text at their places on the screen
+    let layer = |id: &str| read["root"]["children"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap_or_else(|| panic!("no {id} in {read}"));
+    let (editor, page) = (layer("editor"), &layer("editor")["children"][0]);
+    assert_eq!((&editor["type"], &editor["clip"], &page["fill"]["hex"]), (&json!("frame"), &json!(true), &json!("#282c34")), "{editor}");
+    let words = &page["children"][0]["children"][0];
+    assert_eq!((&words["characters"], &page["children"][0]["x"], &page["children"][0]["y"]), (&json!("class Solution"), &json!(32), &json!(132)), "{editor}");
+    // And the other is a picture of its place, as large as it is on the screen's pixels
+    let closed = base64::engine::general_purpose::STANDARD.decode(layer("elsewhere")["pixels"].as_str().expect("a picture")).unwrap();
+    let side = |at: usize| f64::from(u32::from_be_bytes(closed[at..at + 4].try_into().unwrap())) / read["screen"]["dpr"].as_f64().unwrap();
+    assert_eq!((side(16), side(20)), (100.0, 50.0), "{read}");
+}
+
 const SCROLLED_PAGE: &str = r#"<!doctype html><title>scrolled</title><body style="margin:0;background:rgb(10,10,11)">
 <div style="height:4000px"><div data-testid="bar" style="height:44px;background:rgb(28,28,30)"><span>Settings</span></div>
 <div data-testid="far-box" style="position:absolute;top:3000px;width:50px;height:50px;background:rgb(28,28,30)"></div>

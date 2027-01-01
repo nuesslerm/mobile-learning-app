@@ -518,16 +518,22 @@ export async function readLayers(spec: LayersSpec): Promise<LayersRead> {
     const drawn = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
     return drawn?.getContextAttributes()?.preserveDrawingBuffer === false;
   };
+  const drawnSize = (source: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement): [number, number] => {
+    if (source instanceof HTMLImageElement) return [source.naturalWidth, source.naturalHeight];
+    return source instanceof HTMLVideoElement ? [source.videoWidth, source.videoHeight] : [source.width, source.height];
+  };
   // What a box shows that only a picture can, as a PNG of the box's size: a screenshot would hold what stands on it too.
   const pixelsOf = async (el: Element, cs: CSSStyleDeclaration, { width, height }: { width: number; height: number }): Promise<string> => {
     const own = el instanceof HTMLCanvasElement ? el : null;
     if (own && forgets(own)) throw new Error('a WebGL canvas forgets its pixels: open the session with --keep-drawings');
     const image = el instanceof HTMLImageElement ? el : null;
-    const source = own ?? (await loaded(image ? image.currentSrc || image.src : cs.backgroundImage.slice(5, -2)));
-    const [wide, tall] = source instanceof HTMLImageElement ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height];
-    const fit = image || own ? cs.objectFit : cs.backgroundSize;
+    const film = el instanceof HTMLVideoElement ? el : null;
+    const source = own ?? film ?? (await loaded(image ? image.currentSrc || image.src : cs.backgroundImage.slice(5, -2)));
+    const [wide, tall] = drawnSize(source);
+    const background = !(own ?? film ?? image);
+    const fit = background ? cs.backgroundSize : cs.objectFit;
     const scale = scaled(fit, width / wide, height / tall);
-    const at = (image || own ? cs.objectPosition : cs.backgroundPosition).split(' ').map((part) => (part.endsWith('%') ? parseFloat(part) / 100 : NaN));
+    const at = (background ? cs.backgroundPosition : cs.objectPosition).split(' ').map((part) => (part.endsWith('%') ? parseFloat(part) / 100 : NaN));
     if (!scale || at.length !== 2 || at.some(Number.isNaN)) throw new Error(`a picture placed by ${fit} at ${at.join(' ')}`);
     const sheet = document.createElement('canvas');
     [sheet.width, sheet.height] = [width, height].map((side) => Math.max(1, Math.round(side * devicePixelRatio)));
@@ -539,10 +545,23 @@ export async function readLayers(spec: LayersSpec): Promise<LayersRead> {
     pen.drawImage(source, (width - broad) * at[0], (height - high) * at[1], broad, high);
     return sheet.toDataURL('image/png').replace(/^[^,]*,/, '');
   };
+  // A page inside the page is read by this same function where it runs; one of another origin gives no access.
+  const inside = async (el: HTMLIFrameElement, out: Layer): Promise<void> => {
+    const page = el.contentDocument && (el.contentWindow as (Window & typeof globalThis) | null);
+    if (!page) throw new Error('a page of another origin');
+    const read: LayersRead = await page.eval(`(${readLayers.toString()})({ screen: true })`);
+    if ('error' in read) throw new Error(read.error);
+    if (!read.root) return;
+    const [right, down] = [out.x + el.clientLeft, out.y + el.clientTop];
+    const moved = (one: Layer): Layer => ({ ...one, x: round(one.x + right), y: round(one.y + down), ...(one.children && { children: one.children.map(moved) }) });
+    count += read.layers;
+    Object.assign(out, { type: 'frame', clip: true, children: [{ ...moved(read.root), ...(read.backdrop && { fill: read.root.fill ?? read.backdrop }) }] });
+  };
   const loading: Promise<void>[] = [];
   const pictured = (out: Layer, el: Element, cs: CSSStyleDeclaration): Layer => {
-    if (!whole || !(['image', 'canvas'].includes(out.type) || out.backgroundImage?.startsWith('url("'))) return out;
-    loading.push(pixelsOf(el, cs, out).then((pixels) => void (out.pixels = pixels), (error) => void (out.unread = String(error))));
+    if (!whole || !(['image', 'canvas', 'video', 'iframe'].includes(out.type) || out.backgroundImage?.startsWith('url("'))) return out;
+    const read = el instanceof HTMLIFrameElement ? inside(el, out) : pixelsOf(el, cs, out).then((pixels) => void (out.pixels = pixels));
+    loading.push(read.catch((error) => void (out.unread = String(error))));
     return out;
   };
   // What is one layer whatever it holds; undefined for a box whose children are layers of their own.

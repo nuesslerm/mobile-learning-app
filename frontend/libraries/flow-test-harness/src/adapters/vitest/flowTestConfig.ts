@@ -71,7 +71,6 @@ export const flowTestAliases = (): { find: RegExp; replacement: string }[] => [
     replacement: stub('react-native-gesture-handler'),
   },
   { find: /^react-native-screens$/, replacement: stub('react-native-screens') },
-  { find: /^victory-native$/, replacement: stub('victory-native') },
   {
     find: /^@shopify\/react-native-skia(\/lib\/module\/web)?$/,
     replacement: stub('react-native-skia'),

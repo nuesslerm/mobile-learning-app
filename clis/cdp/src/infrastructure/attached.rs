@@ -463,12 +463,24 @@ impl Attached {
 
     /// The page as a PNG; `full_page` captures the whole document, beyond the viewport.
     pub fn screenshot_png(&mut self, full_page: bool) -> Result<Vec<u8>, String> {
-        let mut params = json!({ "format": "png" });
+        let mut clip = None;
         if full_page {
             let m = self.page_call("Page.getLayoutMetrics", json!({}))?;
             let size = if m["cssContentSize"].is_object() { &m["cssContentSize"] } else { &m["contentSize"] };
-            params["captureBeyondViewport"] = json!(true);
-            params["clip"] = json!({ "x": 0, "y": 0, "width": size["width"], "height": size["height"], "scale": 1 });
+            clip = Some(json!({ "x": 0, "y": 0, "width": size["width"], "height": size["height"], "scale": 1 }));
+        }
+        self.captured(full_page, clip)
+    }
+
+    /// What one box of the viewport shows, as a PNG; the box is in CSS pixels.
+    pub fn screenshot_png_of(&mut self, [x, y, width, height]: [f64; 4]) -> Result<Vec<u8>, String> {
+        self.captured(false, Some(json!({ "x": x, "y": y, "width": width, "height": height, "scale": 1 })))
+    }
+
+    fn captured(&mut self, beyond_viewport: bool, clip: Option<Value>) -> Result<Vec<u8>, String> {
+        let mut params = json!({ "format": "png", "captureBeyondViewport": beyond_viewport });
+        if let Some(clip) = clip {
+            params["clip"] = clip;
         }
         // a capture that comes back tiled (the gap in tiled.rs) is taken again, a little later, up to five times
         let mut failed = None;

@@ -1,6 +1,7 @@
 //! The browser driver: one named session of the browser daemon, driven in process over its `POST /call`. Selectors resolve
 //! in read-only page JS (`browser_find.js`): the app page first, then its same-origin frames (the editor's web view), with
 //! bounds clipped to the screen and to every clipping ancestor. Tap units are the app screen's CSS px.
+use base64::Engine as _;
 use harness_core::device::{Device, Element, Key, Level, Logpoint, Part, Rect, Sel};
 use serde_json::{json, Map, Value};
 use std::cell::{Cell, OnceCell, RefCell};
@@ -246,11 +247,28 @@ impl BrowserDevice {
     /// The element with this test id, or a member's drawn root, as a tree of drawn layers: boxes relative to it, paints, text and layout.
     pub fn layers(&self, spec: &Value) -> Result<Value, String> {
         let expression = format!("(() => {{ {}\nreturn readLayers({spec}); }})()", page_script(LAYERS)?);
-        let read = self.client.eval(true, &expression)?;
-        match read["error"].as_str() {
-            Some(error) => Err(error.to_string()),
-            None => Ok(read),
+        let mut read = self.client.eval(true, &expression)?;
+        if let Some(error) = read["error"].as_str() {
+            return Err(error.to_string());
         }
+        if spec["screen"] == true && !self.framed()? {
+            self.picture_closed_pages(&mut read["root"])?;
+        }
+        Ok(read)
+    }
+
+    /// A page inside the page that gives no access to its layers is shown as the picture of its place.
+    fn picture_closed_pages(&self, layer: &mut Value) -> Result<(), String> {
+        if layer["type"] == "iframe" && layer["unread"].is_string() {
+            let shot = self.client.call("screenshot", json!({ "of": [layer["x"], layer["y"], layer["width"], layer["height"]] }))?;
+            let file = shot["path"].as_str().ok_or("screenshot: the daemon named no file")?;
+            let png = std::fs::read(file).map_err(|e| format!("screenshot: cannot read {file}: {e}"))?;
+            if let Some(fields) = layer.as_object_mut() {
+                fields.remove("unread");
+                fields.insert("pixels".into(), json!(cdp::BASE64.encode(png)));
+            }
+        }
+        layer["children"].as_array_mut().into_iter().flatten().try_for_each(|child| self.picture_closed_pages(child))
     }
 
     fn debug_set(&self, p: &Logpoint) -> Result<Value, String> {

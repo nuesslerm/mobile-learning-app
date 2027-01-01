@@ -327,9 +327,11 @@ impl Daemon {
         let index = self.shots.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = self.screenshot_dir.clone();
         let page = self.find(args)?.page();
-        let png = match args.get("height").and_then(Value::as_f64) {
-            Some(height) => page.screenshot_png_tall(height.ceil() as i64)?,
-            None => page.screenshot_png(full)?,
+        let of: Option<Vec<f64>> = args.get("of").and_then(Value::as_array).map(|sides| sides.iter().filter_map(Value::as_f64).collect());
+        let png = match (of.as_deref(), args.get("height").and_then(Value::as_f64)) {
+            (Some([x, y, width, height]), _) => page.screenshot_png_of([*x, *y, *width, *height])?,
+            (_, Some(height)) => page.screenshot_png_tall(height.ceil() as i64)?,
+            _ => page.screenshot_png(full)?,
         };
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let stamp = rca_core::time::iso(wf_kit::time::now_ms()).replace([':', '.'], "-");
