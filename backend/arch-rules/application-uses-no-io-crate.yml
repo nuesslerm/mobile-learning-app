@@ -13,6 +13,7 @@ files:
   - "**/dbs/perf-store/src/application/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
   - "**/leetcode-backend/core/src/application/**/*.rs"
+  - "**/libraries/model-sources/rust/src/application/**/*.rs"
   - "**/libraries/use-case/rust/src/application/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"
   - "**/remote-chat-agent/core/src/application/**/*.rs"

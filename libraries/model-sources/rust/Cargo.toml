@@ -1,0 +1,28 @@
+[package]
+name = "model-sources"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What the model table is looked up from: the models each subscription offers, asked from its own command line, and the public catalogue's facts and prices (issue 141)"
+# What a published crate holds: fixtures and tests stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "Cargo.toml"]
+
+# Its own workspace and lockfile: every consumer takes it from the mla registry.
+[workspace]
+
+[lib]
+doctest = false
+
+[dependencies]
+rca-ladder = { version = "0.1.3", registry = "mla" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "socks-proxy", "gzip"] }
+waits = { version = "0.3", registry = "mla" }
+
+[dev-dependencies]
+tempfile = "3"
+tiny_http = "0.12"
+
+[package.metadata.arch]
+type = "rust-lib"

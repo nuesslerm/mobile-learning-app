@@ -14,6 +14,7 @@ pub struct Attempt {
     level: u8,
     repair: bool,
     role: &'static str,
+    backup: bool,
     start: Instant,
     expired: Arc<AtomicBool>,
     now: fn() -> Instant,
@@ -27,6 +28,7 @@ impl Attempt {
             level: answer.level,
             repair,
             role: "solution",
+            backup: false,
             start,
             expired: Arc::default(),
             now,
@@ -36,6 +38,14 @@ impl Attempt {
     pub fn role(mut self, role: &'static str) -> Self {
         self.role = role;
         self
+    }
+
+    pub fn mark_backup(&mut self) {
+        self.backup = true;
+    }
+
+    pub fn backup_solution(&self) -> bool {
+        self.backup && self.role == "solution" && !self.repair
     }
 
     pub fn deadline(&self) {
@@ -64,6 +74,7 @@ impl Attempt {
             reader.provider_finished = tracing::field::Empty,
             reader.first_text_ms = tracing::field::Empty,
             reader.outcome = tracing::field::Empty,
+            reader.variant = tracing::field::Empty,
             reader.first_activity_ms = tracing::field::Empty,
             reader.usage.input = tracing::field::Empty,
             reader.usage.output = tracing::field::Empty,
@@ -77,6 +88,7 @@ impl Attempt {
             started: self.elapsed(),
             accepted: false,
             request_id: None,
+            variant: None,
             finished: false,
             first: None,
             activity_ms: None,
@@ -163,6 +175,7 @@ pub struct Measurement<'a> {
     started: u64,
     pub accepted: bool,
     pub request_id: Option<String>,
+    pub variant: Option<&'static str>,
     finished: bool,
     first: Option<u64>,
     activity_ms: Option<u64>,
@@ -235,6 +248,7 @@ impl Drop for Measurement<'_> {
             .record("reader.request_id", self.request_id.as_deref())
             .record("reader.provider_finished", self.finished)
             .record("reader.outcome", self.outcome())
+            .record("reader.variant", self.variant)
             .record("reader.first_activity_ms", self.activity_ms.map(|t| t.saturating_sub(self.started)))
             .record("reader.first_text_ms", self.first.map(|t| t.saturating_sub(self.started)))
             .record("reader.usage.input", self.usage.input)
@@ -246,6 +260,7 @@ impl Drop for Measurement<'_> {
             repair = a.repair, role = a.role, model = %self.model, accepted = self.accepted,
             provider_finished = self.finished, start_ms = self.started,
             outcome = self.outcome(), first_activity_ms = self.activity_ms,
+            variant = self.variant, backup = a.backup,
             first_ms = self.first, end_ms = a.elapsed(), parts = %parts,
             input_tokens = self.usage.input, output_tokens = self.usage.output,
             reported_cost = self.usage.cost

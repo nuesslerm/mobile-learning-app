@@ -73,6 +73,13 @@ impl Document {
                 <= 128 * 1024
     }
 
+    pub fn same_proposal(&self, other: &Self) -> bool {
+        let title = |doc: &Self| doc.blocks.iter().position(|b| !b.text.trim().is_empty());
+        self.design_title() && title(self).zip(title(other)).is_some_and(|(a, b)| {
+            self.blocks[a].text.trim() == other.blocks[b].text.trim()
+        })
+    }
+
     pub fn design_title(&self) -> bool {
         self.blocks
             .iter()
@@ -132,25 +139,66 @@ impl Document {
     }
 }
 
-pub(crate) fn preview(url: &str) -> Option<String> {
+const PREFIX: &str = "data:image/png;base64,";
+
+fn window(url: &str, min_edge: u32) -> Option<(image::DynamicImage, usize)> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use image::{ImageFormat, ImageReader, Limits};
     use std::io::Cursor;
-    const PREFIX: &str = "data:image/png;base64,";
     let bytes = STANDARD.decode(url.strip_prefix(PREFIX)?).ok()?;
     let reader = || ImageReader::with_format(Cursor::new(&bytes), ImageFormat::Png);
     let (width, height) = reader().into_dimensions().ok()?;
-    // Only halve high-resolution windows. Keep at least 900 pixels on the shorter edge.
-    if width.min(height) < 1800 || width.checked_mul(height)? > 16_000_000 {
+    if width.min(height) < min_edge || width.checked_mul(height)? > 16_000_000 {
         return None;
     }
     let mut limits = Limits::default();
     limits.max_alloc = Some(96 * 1024 * 1024);
     let mut input = reader();
     input.limits(limits);
-    let image = input.decode().ok()?.thumbnail_exact(width / 2, height / 2);
+    Some((input.decode().ok()?, bytes.len()))
+}
+
+// Canvas editors can expose an unchanged outline on every page. Ignore the toolbar,
+// side panels and isolated changes such as a cursor or selection.
+pub(crate) fn page_changed(previous: &str, current: &str) -> bool {
+    use image::{GenericImageView, Pixel};
+    let (Some((a, _)), Some((b, _))) = (window(previous, 240), window(current, 240)) else {
+        return false;
+    };
+    if a.dimensions() != b.dimensions() {
+        return false;
+    }
+    let (w, h) = a.dimensions();
+    let mut changed_bands = 0;
+    for band in 0..5 {
+        let mut changed = 0;
+        for row in 0..18 {
+            for col in 50..150 {
+                let y = (24 + band * 18 + row) * h / 120 + col % 5;
+                let x = col * w / 200;
+                let sample = |img: &image::DynamicImage| img.get_pixel(x, y).to_luma()[0];
+                if sample(&a).abs_diff(sample(&b)) > 64 {
+                    changed += 1;
+                }
+            }
+        }
+        if changed >= 36 {
+            changed_bands += 1;
+        }
+    }
+    changed_bands >= 3
+}
+
+pub(crate) fn preview(url: &str) -> Option<String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use image::{GenericImageView, ImageFormat};
+    use std::io::Cursor;
+    // Only halve high-resolution windows. Keep at least 900 pixels on the shorter edge.
+    let (original, size) = window(url, 1800)?;
+    let (width, height) = original.dimensions();
+    let image = original.thumbnail_exact(width / 2, height / 2);
     let mut data = Cursor::new(Vec::new());
     image.write_to(&mut data, ImageFormat::Png).ok()?;
     let png = data.into_inner();
-    (png.len() < bytes.len()).then(|| format!("{PREFIX}{}", STANDARD.encode(png)))
+    (png.len() < size).then(|| format!("{PREFIX}{}", STANDARD.encode(png)))
 }

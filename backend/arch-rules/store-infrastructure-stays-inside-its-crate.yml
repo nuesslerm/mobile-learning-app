@@ -103,6 +103,7 @@ files:
   - "**/libraries/agent-api/exec-testkit/src/**/*.rs"
   - "**/libraries/logging/rust/src/**/*.rs"
   - "**/libraries/model-call/rust/src/**/*.rs"
+  - "**/libraries/model-sources/rust/src/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/**/*.rs"
   - "**/libraries/rca-core/src/**/*.rs"
   - "**/libraries/use-case/rust/src/**/*.rs"

@@ -1,11 +1,28 @@
 use crate::application::ports::generation::measurement::Attempt;
 use crate::application::ports::generation::Task;
 use crate::domain::library::{needs_retry, presses, receipt};
-use crate::domain::problem::{heading, Capture, Mode};
+use crate::domain::problem::{desktop, heading, Capture, Mode, Source};
 use serde_json::Value;
 use std::sync::Arc;
 use super::Problems;
 use use_case::{Handler, Message};
+
+async fn changed_proposal(previous: &Source, current: &Source) -> Result<bool, String> {
+    if !previous.ax().zip(current.ax()).is_some_and(|(a, b)| a.same_proposal(b))
+    {
+        return Ok(false);
+    }
+    let (Some(a), Some(b)) = (&previous.image, &current.image) else {
+        return Ok(false);
+    };
+    if a == b {
+        return Ok(false);
+    }
+    let (a, b) = (a.clone(), b.clone());
+    tokio::task::spawn_blocking(move || desktop::page_changed(&a, &b))
+        .await
+        .map_err(|e| e.to_string())
+}
 
 /// Takes a capture and starts writing its answer. A model says whether material that continues a problem asks something new, corrects the task, or
 /// repeats what is there.
@@ -112,6 +129,7 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
             }
             inputs.extend(capture.sources.iter().cloned());
             let task = Task {
+                design: false,
                 attempt: Attempt::new(&prior, false, start, owner.models.now)
                     .role("route"),
                 prompt,
@@ -137,6 +155,12 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
                     return owner.accept_capture(capture, start, draft);
                 }
                 Some("REPEAT") if previous.is_some() => {
+                    if let Some(last) = &previous {
+                        if changed_proposal(last, &capture.sources[0]).await? {
+                            capture.mode = Mode::Revise;
+                            return owner.accept_capture(capture, start, draft);
+                        }
+                    }
                     let mut library = owner.lock();
                     if let Some(answer) = library.accepted(&capture.id) {
                         return Ok(receipt(answer));

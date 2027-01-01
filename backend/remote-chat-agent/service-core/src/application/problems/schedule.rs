@@ -86,8 +86,8 @@ impl Problems {
             .as_ref()
             .and_then(|id| library.answers.iter().find(|a| a.id == *id));
         let draft = draft.filter(|d| entry.previous.as_ref() == Some(&d.parent));
-        let (prompt, question, sources) = self.material(&entry, prior, &schedule);
-        let steering = schedule.steer.then(|| {
+        let mut task = self.material(&entry, prior, &schedule, start);
+        task.steering = schedule.steer.then(|| {
             let previous = entry.previous.as_deref().filter(|id| {
                 library
                     .answers
@@ -106,13 +106,6 @@ impl Problems {
         });
         let owner = self.clone();
         tokio::spawn(async move {
-            let mut task = Task {
-                attempt: Attempt::new(&entry, false, start, owner.models.now),
-                prompt,
-                question,
-                sources,
-                steering,
-            };
             if entry.base.is_some() {
                 let _ = UseCase::bind(OptimizeAnswerHandler::new(owner)).run(OptimizeAnswer { entry, task, schedule, start }).await;
             } else {
@@ -122,12 +115,43 @@ impl Problems {
         });
     }
 
+    pub(super) fn evidence(
+        &self,
+        entry: &Answer,
+        prompt: &mut String,
+        skip_request: bool,
+        load_images: bool,
+    ) -> Vec<Source> {
+        let mut sources = entry.sources.clone();
+        for source in &mut sources {
+            if skip_request && entry.sources.last().is_some_and(|s| s.id == source.id) {
+                continue;
+            }
+            prompt.push_str("\nEvidence: ");
+            prompt.push_str(&source.text);
+            if let Some(press) = &source.desktop {
+                prompt.push_str(&format!(" (capture {} · {})", press.sequence, source.id));
+                if let Some(ax) = &press.ax {
+                    ax.append_to(prompt);
+                }
+            }
+            if source.kind == "image" && source.image.is_none() && load_images {
+                source.image = self
+                    .store
+                    .get(&entry.problem, &source.id)
+                    .and_then(|v| v.as_str().map(str::to_owned));
+            }
+        }
+        sources
+    }
+
     fn material(
         &self,
         entry: &Answer,
         prior: Option<&Answer>,
         schedule: &Schedule,
-    ) -> (String, Option<String>, Vec<Source>) {
+        start: Instant,
+    ) -> Task {
         let desktop = entry.sources.iter().any(|s| s.desktop.is_some());
         let revision = desktop && entry.previous.is_some();
         let proposal = entry.sources.iter().any(|source| source.ax().is_some_and(|doc| doc.design_title()));
@@ -163,31 +187,19 @@ impl Problems {
                     && matches!(s.kind.as_str(), "chat" | "speech")
             })
             .map(|s| s.text.clone());
-        let mut sources = entry.sources.clone();
-        for source in &mut sources {
-            if question.is_some() && entry.sources.last().is_some_and(|s| s.id == source.id) {
-                continue;
-            }
-            prompt.push_str("\nEvidence: ");
-            prompt.push_str(&source.text);
-            if let Some(press) = &source.desktop {
-                prompt.push_str(&format!(" (capture {} · {})", press.sequence, source.id));
-                if let Some(ax) = &press.ax {
-                    ax.append_to(&mut prompt);
-                }
-            }
-            if source.kind == "image" && source.image.is_none() && !schedule.share_question {
-                source.image = self
-                    .store
-                    .get(&entry.problem, &source.id)
-                    .and_then(|v| v.as_str().map(str::to_owned));
-            }
-        }
+        let sources = self.evidence(entry, &mut prompt, question.is_some(), !schedule.share_question);
         if let Some(request) = &question {
             prompt.push_str("\nThe previous turns above are context. The reader already displays the latest question. Start with ## Answer and directly address only this new question, without repeating the old one:\n");
             prompt.push_str(request);
         }
-        (prompt, question, sources)
+        Task {
+            design: design_revision || (proposal && prior.is_none()),
+            attempt: Attempt::new(entry, false, start, self.models.now),
+            prompt,
+            question,
+            sources,
+            steering: None,
+        }
     }
 
     pub(super) fn draft_revision(
@@ -221,14 +233,7 @@ impl Problems {
             ..Default::default()
         };
         let schedule = Schedule::new(capture.pseudo, false, capture.trial);
-        let (prompt, question, sources) = self.material(&entry, Some(prior), &schedule);
-        let mut task = Task {
-            attempt: Attempt::new(&entry, false, start, self.models.now),
-            prompt,
-            question,
-            sources,
-            steering: None,
-        };
+        let mut task = self.material(&entry, Some(prior), &schedule, start);
         schedule.prepare(self, &entry, &mut task, start);
         let (confirm, ready) = oneshot::channel();
         let summary = crate::domain::problem::heading(&prior.text, "Question")
