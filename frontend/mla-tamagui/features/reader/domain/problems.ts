@@ -230,6 +230,24 @@ function streamedCode(blocks: ReadonlyMap<string, string[]>) {
   return [{ step: 'solution', lines, pseudo, highlighted }];
 }
 
+function directFare(example: string, sources: string) {
+  if (!/\bcoupon\b/i.test(sources) || !/\bhalve\b/i.test(sources) || !/\brounded down\b/i.test(sources)) return;
+  const lines = example.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length !== 7) return;
+  const [label, input, size, leg, calculation, output, total] = lines;
+  if (!/^Illustration[.:]?$/i.test(label) || !/^Input:$/i.test(input) || !/^2\s+1$/.test(size)) return;
+  const edge = /^1\s+2\s+([1-9]\d{0,6})$/.exec(leg);
+  const change = /^Calculation:\s*\$?(\d+) discounted to \$?(\d+)\.?$/i.exec(calculation);
+  if (!edge || !change || !/^Output:$/i.test(output) || total !== change[2]) return;
+  const [, full, paid] = change;
+  if (edge[1] !== full || Math.floor(Number(full) / 2) !== Number(paid)) return;
+  return {
+    cue: 'Illustration',
+    expression: String.raw`1 \xrightarrow{${full}\to${paid}} 2`,
+    after: Number(full) % 2 ? `Half of ${full} rounds down to ${paid}.` : `Half of ${full} is ${paid}.`,
+  };
+}
+
 function displayFormula(answer = '') {
   const block = /(?:^|\n)[ \t]*(?:\$\$([^$]+)\$\$|\$([^$\n]+)\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\))[ \t]*(?=\n|$)/;
   const match = block.exec(answer.trimEnd());
@@ -281,7 +299,7 @@ export function parseStream(text: string) {
         examples: example ? [example] : [],
         takeaway: value('takeaway'),
         ...detail,
-        exampleFormula: displayFormula(fields.get('example')),
+        exampleFormula: displayFormula(fields.get('example')) ?? directFare(example, sources),
         cost: value('cost'),
       }
     : undefined;

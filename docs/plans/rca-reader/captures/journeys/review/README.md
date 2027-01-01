@@ -48,3 +48,9 @@ Web `run-97fffbaaf67a5ae5` reopened that exact answer in History using the 14 Pr
 The iPhone 17 replay `run-4aa6dd93c0c63f9b` also reopened the same hosted answer. GPT-6 vision reviewed `split.png`, `review-wave-fullscreen.png` and `review-wave-closed.png`. On the first screen a beginner can see where the spread starts, trace the minute labels around the gaps and see why the last arrival is 4. The expanded screen shows the entire example, the explanation, the key to the maximum and the cost without scrolling. Closing the formula restores the grid and code position. The example covers reachable cells. The −1 case appears in a bullet, without its own diagram. The recording and bundle are available locally. The separate iOS metrics submission was rejected.
 
 The first regression reproduced the missing diagram. The corrected Reader passed 64 domain tests, 9 UI flows and TypeScript checks. The web and simulator checks above reused the existing response without another inference request.
+
+### One flight, one discount
+
+Hosted Firefox screenshot run `run-b2939c3e7880b7d7` gave a correct program, but the first explanation used seven lines of input and output with escaped dollar signs for a single flight. Web replay `run-24e949e22d928401` used the same 3,307 characters locally on the landscape iPhone 14 Pro profile. No new model call contributed to this rendering check.
+
+GPT-6 vision reviewed the split and expanded screens. The arrow shows the cities and the change from 5 to 2. “Half of 5 rounds down to 2” explains why the traveler pays 2. Both the rule and result fit before scrolling. The split view needs scrolling for the remaining steps. The saved source and response stay intact. The diagram requires the stated discount rule, direction, price, calculation and output to agree. The regression failed before the change. All 65 domain tests, 9 UI flows and TypeScript checks passed after it.

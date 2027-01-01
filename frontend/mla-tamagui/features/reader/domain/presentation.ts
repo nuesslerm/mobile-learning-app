@@ -70,6 +70,7 @@ function indexText(mark: string, value: string) {
 function math(value: string) {
   const part = (x: string) => (/^[\w.]+$/.test(x) ? x : '(' + x + ')');
   return value
+    .replace(/\\\$(?=\d)/g, '$')
     .replace(/\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle|[bB]ig(?:g)?[lrm]?)(?![a-zA-Z])/g, '')
     .replace(/\\(lfloor|lceil|rfloor|rceil|left|right)(?![a-zA-Z])/g, (_, name) => symbols.get(name) ?? '')
     .replace(

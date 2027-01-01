@@ -209,3 +209,43 @@ it('Given a source grid and legend, when the wave copies the input values then s
     expect(read(other).explanation!.examples).toEqual([example]);
   }
 });
+
+it('Given a single fare in a worked example, when prices agree then draw the flight and explain the rounding', () => {
+  const text = String.raw`## Sources
+A coupon can halve the price of any single flight, rounded down.
+## Answer
+Choose the cheapest route.
+## Example
+**Illustration**
+
+Input:
+~~~text
+2 1
+1 2 5
+~~~
+
+Calculation: \(\$5\) discounted to \(\$2\).
+
+Output:
+~~~text
+2
+~~~`;
+  const view = parseStream(text).explanation!;
+  expect(view.exampleFormula).toEqual({
+    cue: 'Illustration',
+    expression: String.raw`1 \xrightarrow{5\to2} 2`,
+    after: 'Half of 5 rounds down to 2.',
+  });
+  expect(labelledPath(view.exampleFormula!.expression)?.labels).toEqual(['5→2']);
+  for (const other of [
+    text.replace('1 2 5', '1 2 7'),
+    text.replace('rounded down', 'rounded up'),
+    text.replace('2 1\n', '2 2\n'),
+    text.replace('2\n~~~', '3\n~~~'),
+    text.replace('1 2 5', '2 1 5'),
+  ]) {
+    const fallback = parseStream(other).explanation!;
+    expect(fallback.exampleFormula).toBeUndefined();
+    expect(fallback.examples[0]).toContain('$5 discounted to $2');
+  }
+});
