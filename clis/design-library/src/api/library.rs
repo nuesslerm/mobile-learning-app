@@ -14,7 +14,7 @@ pub(crate) const SPEC: Spec = Spec { values: &["layers", "light", "skin", "page"
 pub(super) const COVERAGE_SPEC: Spec = Spec { values: &["contract", "showcase", "catalog", "fingerprints"], positional: Positional::None, ..Spec::NONE };
 pub(super) const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin", "scheme", "fingerprints", "out", "catalog", "timeout"], flags: &["write", "sources"], positional: Positional::None, ..Spec::NONE };
 
-pub(super) const STRUCTURE_SPEC: Spec = Spec { values: &["layers", "skins", "page", "out"], flags: &["check"], positional: Positional::None, ..Spec::NONE };
+pub(super) const STRUCTURE_SPEC: Spec = Spec { values: &["layers", "skins", "page", "on", "out"], flags: &["check"], positional: Positional::None, ..Spec::NONE };
 
 /// The page of the library file that holds the component sets, and the skins in the order of their columns.
 const SETS_PAGE: &str = "Components";
@@ -48,16 +48,21 @@ pub(crate) fn script(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     wired.design(super::recorded(p), Sources::default()).run(ask)
 }
 
+fn names(list: &str) -> Vec<&str> {
+    list.split(',').map(str::trim).filter(|name| !name.is_empty()).collect()
+}
+
 pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
-    let usage = "wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]";
+    let usage = "wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--on <page,page,...>] [--check]";
     let (Some(layers), Some(out)) = (p.val("layers"), p.val("out")) else {
         return Err(failed("want --layers <dir> and --out <file>", usage));
     };
-    let skins: Vec<&str> = p.val("skins").unwrap_or(SKINS).split(',').map(str::trim).filter(|skin| !skin.is_empty()).collect();
+    let skins = names(p.val("skins").unwrap_or(SKINS));
+    let on = names(p.val("on").unwrap_or_default());
     if skins.is_empty() {
         return Err(failed("--skins names no skin", usage));
     }
-    let ask = ArrangePages { layers: Path::new(layers), skins: &skins, page: p.val("page").unwrap_or(SETS_PAGE), check: p.flag("check"), out: Path::new(out) };
+    let ask = ArrangePages { layers: Path::new(layers), skins: &skins, page: p.val("page").unwrap_or(SETS_PAGE), check: p.flag("check"), on: &on, out: Path::new(out) };
     wired.design(Place::default(), Sources::default()).run(ask)
 }
 
@@ -892,25 +897,78 @@ mod tests {
         const schemes = figma.variables.createVariableCollection('Scheme'); schemes.renameMode(schemes.modes[0].modeId, 'Dark'); schemes.addMode('Light');
     "#;
 
-    #[test]
-    fn given_two_drawn_components_when_the_structure_script_runs_then_every_page_holds_them_as_strict_grids_that_link_to_each_other_and_a_check_names_what_was_changed_after() {
-        // Given captures that name a card with two states and an icon with one, and a file that holds both drawn in two skins
-        crate::register_help();
-        let dir = std::env::temp_dir().join(format!("wf-design-structure-{}", std::process::id()));
-        let layers = dir.join("layers");
+    /// What `program`, with the drawn library on the canvas double, prints.
+    fn on_the_drawn_library(dir: &Path, program: &str) -> Value {
+        let double = harness_browser::driver::page_script(crate::testing::CANVAS).unwrap();
+        let file = dir.join("run.mjs");
+        std::fs::write(&file, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\n{DRAWN_LIBRARY}\n{program}")).unwrap();
+        let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
+        let out = wf_kit::proc::capture(&node, &[file.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
+        assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
+        serde_json::from_str(&out.stdout).unwrap()
+    }
+
+    /// The structure script of a card with two states and an icon with one in two skins, as `more` asks for it.
+    fn card_and_icon(dir: &Path, more: &[&str]) -> Result<(Value, String), Failure> {
+        let (layers, out) = (dir.join("layers"), dir.join("structure.js"));
         std::fs::create_dir_all(&layers).unwrap();
         for state in ["card.default", "card.pressed", "icon.default"] {
             std::fs::write(layers.join(format!("{state}.json")), json!({ "root": {} }).to_string()).unwrap();
         }
-        let asked = |out: &str, check: bool| {
-            let mut args: Vec<String> = ["--layers", layers.to_str().unwrap(), "--skins", "orca,rn", "--out", dir.join(out).to_str().unwrap()].iter().map(|s| s.to_string()).collect();
-            args.extend(check.then(|| "--check".to_string()));
-            let wrote = structure(&parse_spec(&args, &STRUCTURE_SPEC).unwrap()).map_err(|f| f.error).unwrap();
-            (wrote, std::fs::read_to_string(dir.join(out)).unwrap())
+        let args: Vec<String> = [&["--layers", layers.to_str().unwrap(), "--skins", "orca,rn", "--out", out.to_str().unwrap()], more].concat().iter().map(|s| s.to_string()).collect();
+        let wrote = structure(&parse_spec(&args, &STRUCTURE_SPEC).unwrap())?;
+        Ok((wrote, std::fs::read_to_string(out).unwrap()))
+    }
+
+    #[test]
+    fn given_two_drawn_components_when_the_pages_are_laid_out_one_script_at_a_time_then_the_file_is_the_one_a_single_script_makes() {
+        // Given the script of the whole file, and one script for each of its pages
+        crate::register_help();
+        let dir = tempfile::tempdir().unwrap();
+        let script = |more: &[&str]| card_and_icon(dir.path(), more).map_err(|f| f.error).unwrap().1;
+        let ran = |scripts: &[String]| {
+            let runs: String = scripts.iter().map(|one| format!("answers.push(await (async () => {{ {one} }})());\n")).collect();
+            on_the_drawn_library(dir.path(), &format!("const answers = [];\n{runs}console.log(JSON.stringify([answers, canvas.pages()], (key, value) => (key === 'id' ? undefined : value)));"))
         };
+        let pages = ["Components", "Orca", "RN", "Compare · Dark", "Compare · Light"];
+
+        // When each way runs on a file of its own, the second one followed by a check of two pages
+        let whole = ran(&[script(&[])]);
+        let mut scripts: Vec<String> = pages.iter().map(|page| script(&["--on", page])).collect();
+        scripts.push(script(&["--check", "--on", "Orca, Compare · Light"]));
+        let apart = ran(&scripts);
+
+        // Then both files hold the same, and each script answers only for its own pages, as planned
+        assert_eq!(whole[1], apart[1]);
+        let answered: Vec<(Value, Value)> = apart[0].as_array().unwrap().iter().map(|one| (json!(one["pages"].as_array().unwrap().iter().map(|page| page["name"].clone()).collect::<Vec<_>>()), one["findings"].clone())).collect();
+        let mut wanted: Vec<(Value, Value)> = pages.iter().map(|page| (json!([page]), json!([]))).collect();
+        wanted.push((json!(["Orca", "Compare · Light"]), json!([])));
+        assert_eq!(answered, wanted);
+    }
+
+    #[test]
+    fn given_a_page_the_plan_does_not_have_when_it_is_asked_for_then_the_answer_names_it_and_the_pages_there_are() {
+        // Given a plan with the skins Orca and RN
+        crate::register_help();
+        let dir = tempfile::tempdir().unwrap();
+
+        // When the page of another skin is asked for
+        let refused = card_and_icon(dir.path(), &["--on", "RN,shadcn"]).err().unwrap();
+
+        // Then no script is written, and the answer names that page and the ones the plan has
+        assert_eq!(refused.error, r#"--on names shadcn; the pages are ["Components","Orca","RN","Compare · Dark","Compare · Light"]"#);
+        assert!(!dir.path().join("structure.js").exists());
+    }
+
+    #[test]
+    fn given_two_drawn_components_when_the_structure_script_runs_then_every_page_holds_them_as_strict_grids_that_link_to_each_other_and_a_check_names_what_was_changed_after() {
+        // Given captures that name a card with two states and an icon with one, and a file that holds both drawn in two skins
+        crate::register_help();
+        let dir = tempfile::tempdir().unwrap();
+        let asked = |more: &[&str]| card_and_icon(dir.path(), more).map_err(|f| f.error).unwrap();
 
         // When the structure script is written and run twice, a few things are then changed by hand, and the check script runs
-        let ((wrote, draw), (_, check)) = (asked("structure.js", false), asked("check.js", true));
+        let ((wrote, draw), (_, check)) = (asked(&[]), asked(&["--check"]));
         let changed = r#"
             const on = (page, section) => canvas.figma.root.children.find((one) => one.name === page).children.find((one) => one.name === section);
             on('Components', 'Card').children.find((one) => one.type === 'COMPONENT_SET').children.find((one) => one.name === 'Skin=rn, State=pressed').x += 10;
@@ -919,14 +977,7 @@ mod tests {
             const loose = canvas.figma.combineAsVariants([canvas.figma.createComponent()], canvas.figma.root.children[0]); loose.name = 'Chip';
             const old = canvas.figma.createSection(); old.name = 'Old'; canvas.figma.root.children.find((one) => one.name === 'RN').appendChild(old);
         "#;
-        let double = harness_browser::driver::page_script(crate::testing::CANVAS).unwrap();
-        let program = dir.join("run.mjs");
-        std::fs::write(&program, format!("{double}\nconst canvas = canvasDouble(); globalThis.figma = canvas.figma;\n{DRAWN_LIBRARY}\nconst first = await (async () => {{ {draw} }})();\nconst once = canvas.pages();\nconst second = await (async () => {{ {draw} }})();\nconst twice = canvas.pages();\n{changed}\nconst checked = await (async () => {{ {check} }})();\nconsole.log(JSON.stringify([first, once, second, twice, checked]));")).unwrap();
-        let node = std::env::var("WF_NODE").unwrap_or_else(|_| "node".into());
-        let out = wf_kit::proc::capture(&node, &[program.display().to_string()], None, Some(std::time::Duration::from_secs(60)));
-        std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!((out.code, out.timed_out), (0, false), "{}", out.stderr);
-        let ran: Value = serde_json::from_str(&out.stdout).unwrap();
+        let ran = on_the_drawn_library(dir.path(), &format!("const first = await (async () => {{ {draw} }})();\nconst once = canvas.pages();\nconst second = await (async () => {{ {draw} }})();\nconst twice = canvas.pages();\n{changed}\nconst checked = await (async () => {{ {check} }})();\nconsole.log(JSON.stringify([first, once, second, twice, checked]));"));
 
         // Then the verb says what the script plans: five pages, two components, three rows in 2 + 2 x 2 + 2 x 2 columns
         assert_eq!((&wrote["pages"], &wrote["components"], &wrote["cells"], &wrote["check"]), (&json!(["Components", "Orca", "RN", "Compare · Dark", "Compare · Light"]), &json!(2), &json!(30), &json!(false)));
