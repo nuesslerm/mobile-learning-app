@@ -194,7 +194,8 @@ fn relationships(text: &str) -> Vec<String> {
         .chain(classes.iter().flat_map(|class| &class.body))
         .filter_map(|s| s.as_function_def_stmt())
         .all(|function| {
-            matches!(function.body.as_slice(), [statement]
+            function.name.as_str() != "__init__"
+                && matches!(function.body.as_slice(), [statement]
                 if statement.as_expr_stmt().is_some_and(|s| s.value.as_ellipsis_literal_expr().is_some()))
         });
     if !stubs_only {
@@ -364,12 +365,44 @@ pub fn design_summary(text: &str, previous: &str) -> Option<String> {
     ))
 }
 
+fn design_call(text: &str) -> Option<String> {
+    let section = body(text, "Code")?;
+    if fence(section, "pseudocode").is_some() {
+        return None;
+    }
+    let code = python(text)?;
+    let module = ruff_python_parser::parse_module(code).ok()?;
+    let statements = &module.syntax().body;
+    let last = statements.last()?;
+    let call = last
+        .as_assign_stmt()
+        .map(|s| s.value.as_ref())
+        .or_else(|| last.as_expr_stmt().map(|s| s.value.as_ref()))?
+        .as_call_expr()?;
+    let name = call.func.as_name_expr()?.id.as_str();
+    if !statements
+        .iter()
+        .filter_map(|s| s.as_class_def_stmt())
+        .any(|c| c.name.as_str() == name)
+    {
+        return None;
+    }
+    let example = &code[call.range_start.to_usize()..call.arguments.range.end().to_usize()];
+    let start = text.find("## Code\n")? + "## Code\n".len();
+    let end = start + section.trim_end().len();
+    let mut full = text.to_owned();
+    full.insert_str(end, &format!("\n\n~~~pseudocode\n{example}\n~~~"));
+    Some(full)
+}
+
 pub fn with_design_diagram(text: &str, deadline: bool) -> Option<String> {
     if !design(text) || body(text, "Example").is_some() {
         return None;
     }
     let diagram = design_example(text)?;
-    let full = format!("{text}\n\n{diagram}");
+    let expanded = design_call(text);
+    let response = expanded.as_deref().unwrap_or(text);
+    let full = format!("{response}\n\n{diagram}");
     if deadline {
         // Only a missing provider acknowledgement is recoverable. Never promote a cut-off sentence.
         let walk = body(text, "Walkthrough")?.trim();
@@ -505,6 +538,28 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{edits, problems, replace, steps};
+
+    #[test]
+    fn given_a_design_example_when_the_model_stops_then_reuse_the_actual_constructor_call() {
+        let design = "## Question\nRoster\n## Answer\n- Keep shifts together\n- Assign owners\n## Code\n~~~python\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\nplan = Roster(\n  shifts=[Shift(owner='Jo')],\n)\n~~~\n## Sources\nAssign one owner.\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nChoose one owner\n## Walkthrough\n- Choose an owner.\n- Assign a shift.";
+        let full = super::with_design_diagram(design, true).unwrap();
+        assert!(full.contains("~~~pseudocode\nRoster(\n  shifts=[Shift(owner='Jo')],\n)\n~~~"));
+        assert_eq!(super::python(&full), super::python(design));
+        assert_eq!(super::heading(&full, "Sources").unwrap(), "Assign one owner.");
+        assert_eq!(full.matches("~~~pseudocode").count(), 1);
+        let explicit = design.replace("## Sources", "~~~pseudocode\nCreate roster\n~~~\n## Sources");
+        let kept = super::with_design_diagram(&explicit, false).unwrap();
+        assert!(kept.contains("Create roster"));
+        assert_eq!(kept.matches("~~~pseudocode").count(), 1);
+        let arbitrary = design.replace("plan = Roster(", "save(");
+        assert!(!super::with_design_diagram(&arbitrary, false).unwrap().contains("pseudocode"));
+    }
+
+    #[test]
+    fn given_a_type_only_constructor_when_validating_a_design_then_require_usable_code() {
+        let design = "## Question\nRoster\n## Answer\n- Keep shifts together\n- Assign owners\n## Code\n~~~python\nfrom typing import overload\nclass Shift:\n  owner: str\nclass Roster:\n  shifts: list[Shift]\n  @overload\n  def __init__(self, shift: Shift): ...\n~~~\n## Cost\nDesign trade-off: No swaps.\n## Takeaway\nChoose one owner\n## Walkthrough\n- Choose an owner.\n- Assign a shift.";
+        assert!(super::with_design_diagram(design, true).is_none());
+    }
 
     #[test]
     fn given_a_truncated_design_when_time_expires_then_the_previous_answer_is_not_replaced() {
