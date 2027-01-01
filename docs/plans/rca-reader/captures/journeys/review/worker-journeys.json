@@ -398,5 +398,229 @@
       "credential-choices": true,
       "worker-types": true
     }
+  },
+  {
+    "service": "43016214c",
+    "platform": "ios",
+    "browser": "chrome",
+    "run": "run-22f290476f61219f",
+    "checkout": "43016214c49daeacef86a3e21d532af679530445",
+    "device": "iPhone 17",
+    "screen": "2622x1206",
+    "start": "2027-01-01T07:16:04.043Z",
+    "finish": "2027-01-01T07:19:22.685Z",
+    "duration": 196.816667,
+    "metricsPosted": false,
+    "steps": [
+      {
+        "mode": "hybrid",
+        "source": "59778ee7-7131-4c51-89a7-595050b548de",
+        "capture": "B5E0DDC2-43F6-4A8E-8950-4E99CF944B00",
+        "sequence": 1798787794079,
+        "receipt": "B5E0DDC2-43F6-4A8E-8950-4E99CF944B00",
+        "previous": null,
+        "answer": "d602722b63241595792d96f20a098a9feed4de50df4cc6a0cb764d0fb80beb1c",
+        "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b",
+        "ax": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37",
+        "observedMs": 11169
+      },
+      {
+        "mode": "hybrid",
+        "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "capture": "4465EA94-9438-40E4-A872-9B137246FED2",
+        "sequence": 1798787856159,
+        "receipt": "4465EA94-9438-40E4-A872-9B137246FED2",
+        "previous": "B5E0DDC2-43F6-4A8E-8950-4E99CF944B00",
+        "answer": "2a8435e3afdc8220038cc55bdcf0f049f57533685504f21ad27108ffbca4f87a",
+        "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694",
+        "ax": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e",
+        "observedMs": 13157
+      }
+    ],
+    "history": "2a8435e3afdc8220038cc55bdcf0f049f57533685504f21ad27108ffbca4f87a",
+    "chat": "2a8435e3afdc8220038cc55bdcf0f049f57533685504f21ad27108ffbca4f87a",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "initialFields": {
+      "name": "str",
+      "type": "str"
+    }
+  },
+  {
+    "service": "43016214c",
+    "platform": "ios",
+    "browser": "firefox",
+    "run": "run-1d5553d1a4cd8046",
+    "checkout": "9ef968cb2275fcc7c116702cbdcc7e0f0b2e6ea5",
+    "device": "iPhone 17",
+    "screen": "2622x1206",
+    "start": "2027-01-01T07:19:29.808Z",
+    "finish": "2027-01-01T07:22:36.873Z",
+    "duration": 185.97,
+    "metricsPosted": false,
+    "steps": [
+      {
+        "mode": "screenshot",
+        "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "capture": "11D6A403-9EC8-41CC-B675-F43AFFC95CB3",
+        "sequence": 1798787992330,
+        "receipt": "11D6A403-9EC8-41CC-B675-F43AFFC95CB3",
+        "previous": null,
+        "answer": "dd5cee1635017549ad4e8bd92a0f9ed6acc6989437b68dea15a91dc630e3e3ca",
+        "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc",
+        "ax": null,
+        "observedMs": 15417
+      },
+      {
+        "mode": "screenshot",
+        "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+        "capture": "29A722E8-442D-45AD-B779-1E0D89DF2B42",
+        "sequence": 1798788054377,
+        "receipt": "29A722E8-442D-45AD-B779-1E0D89DF2B42",
+        "previous": "11D6A403-9EC8-41CC-B675-F43AFFC95CB3",
+        "answer": "2dfe7eae12d609c86d68f99d3a8a6bdd3f4642274e4dfd96aabd8a7b2bd8fce1",
+        "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348",
+        "ax": null,
+        "observedMs": 12083
+      }
+    ],
+    "history": "2dfe7eae12d609c86d68f99d3a8a6bdd3f4642274e4dfd96aabd8a7b2bd8fce1",
+    "chat": "2dfe7eae12d609c86d68f99d3a8a6bdd3f4642274e4dfd96aabd8a7b2bd8fce1",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "initialFields": {
+      "name": "str",
+      "type": "str = 'module'"
+    }
+  },
+  {
+    "service": "43016214c",
+    "platform": "web",
+    "browser": "chrome",
+    "run": "run-ab1ff55e4e5200fd",
+    "checkout": "9ef968cb2275fcc7c116702cbdcc7e0f0b2e6ea5",
+    "device": "iphone-14-pro",
+    "screen": "2628x1374",
+    "start": "2027-01-01T07:22:46.470Z",
+    "finish": "2027-01-01T07:23:31.598Z",
+    "duration": 45.48,
+    "metricsPosted": true,
+    "steps": [
+      {
+        "mode": "hybrid",
+        "source": "59778ee7-7131-4c51-89a7-595050b548de",
+        "capture": "57518E8F-76ED-40C9-A47E-E595CC1A54EA",
+        "sequence": 1798788167953,
+        "receipt": "57518E8F-76ED-40C9-A47E-E595CC1A54EA",
+        "previous": null,
+        "answer": "4d9d19e473d5c8faf03c4ada9f26b11454bc19ce1d123b36603428430485055e",
+        "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b",
+        "ax": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37",
+        "observedMs": 12713
+      },
+      {
+        "mode": "hybrid",
+        "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "capture": "F8B17FFE-C127-43B6-8D6C-A65F309CA697",
+        "sequence": 1798788185142,
+        "receipt": "F8B17FFE-C127-43B6-8D6C-A65F309CA697",
+        "previous": "57518E8F-76ED-40C9-A47E-E595CC1A54EA",
+        "answer": "6f23dc5ba7eaf4383b7f4d71cc8156b563f7f29dc4b2683c7a7cfb7e12ae26ca",
+        "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694",
+        "ax": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e",
+        "observedMs": 16623
+      }
+    ],
+    "history": "6f23dc5ba7eaf4383b7f4d71cc8156b563f7f29dc4b2683c7a7cfb7e12ae26ca",
+    "chat": "6f23dc5ba7eaf4383b7f4d71cc8156b563f7f29dc4b2683c7a7cfb7e12ae26ca",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "initialFields": {
+      "name": "str",
+      "type": "Literal['module']"
+    }
+  },
+  {
+    "service": "43016214c",
+    "platform": "web",
+    "browser": "firefox",
+    "run": "run-c3dec2fc01f445e8",
+    "checkout": "9ef968cb2275fcc7c116702cbdcc7e0f0b2e6ea5",
+    "device": "iphone-14-pro",
+    "screen": "2628x1374",
+    "start": "2027-01-01T07:23:36.490Z",
+    "finish": "2027-01-01T07:24:17.101Z",
+    "duration": 41.48,
+    "metricsPosted": true,
+    "steps": [
+      {
+        "mode": "screenshot",
+        "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "capture": "7BC929E4-88D4-4362-B0D6-E9BC12C375A8",
+        "sequence": 1798788217370,
+        "receipt": "7BC929E4-88D4-4362-B0D6-E9BC12C375A8",
+        "previous": null,
+        "answer": "e784f33b5d60c0ee5a140bc2447fff396e171c099788bdb48cf49cf6f8a177ba",
+        "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc",
+        "ax": null,
+        "observedMs": 11687
+      },
+      {
+        "mode": "screenshot",
+        "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+        "capture": "02C9074D-CA18-41F9-83E7-97B203E49B4B",
+        "sequence": 1798788233419,
+        "receipt": "02C9074D-CA18-41F9-83E7-97B203E49B4B",
+        "previous": "7BC929E4-88D4-4362-B0D6-E9BC12C375A8",
+        "answer": "f7012f4a2d5f29baa3ecb427c3d8a82deae8c1bbef4ecab5b8289ff18b2976b6",
+        "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348",
+        "ax": null,
+        "observedMs": 13359
+      }
+    ],
+    "history": "f7012f4a2d5f29baa3ecb427c3d8a82deae8c1bbef4ecab5b8289ff18b2976b6",
+    "chat": "f7012f4a2d5f29baa3ecb427c3d8a82deae8c1bbef4ecab5b8289ff18b2976b6",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "initialFields": {
+      "name": "str",
+      "type": "Literal['classic', 'module']"
+    }
   }
 ]

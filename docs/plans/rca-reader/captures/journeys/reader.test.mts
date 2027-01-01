@@ -185,5 +185,15 @@ test("Given a design example and its declaration, when both Readers reopen chat 
     .filter((run: { platform: string }) => run.platform === platform)
     .map((run: Record<string, string>) => Date.parse(run[key]));
   assert.ok(Math.max(...times("ios", "finish")) < Math.min(...times("web", "start")));
-  assert.equal(identities.size, 16);
+  assert.equal(identities.size, 24);
+  const latest = runs.filter((run: { service: string }) => run.service === "43016214c");
+  assert.equal(latest.length, 4);
+  for (const run of latest) {
+    assert.equal(scores.get([run.service, run.platform, run.browser].join("/")), 9);
+    const expected = run.platform === "ios"
+      ? run.browser === "chrome" ? "str" : "str = 'module'"
+      : run.browser === "chrome" ? "Literal['module']" : "Literal['classic', 'module']";
+    assert.deepEqual(run.initialFields, { name: "str", type: expected });
+    for (const step of run.steps) assert.ok(step.observedMs > 0 && step.observedMs < 30_000);
+  }
 });

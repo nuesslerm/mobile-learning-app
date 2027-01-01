@@ -127,3 +127,18 @@ GPT-6 vision reviewed the saved base programs from the [automatic recovery trial
 In the last replay, review-fare-fullscreen.png explains why each possible discounted flight needs a cheapest way in and out. The key maps the two sums to the starting and destination cities. review-fare-symbols-1.png shows rounding and the minimum over complete candidate totals. The words “adjacency” and “edge” are still less clear than the expanded explanation. The harness trail overlays parts of the equation while scrolling. The equation, cost and last key are reachable above Done. Closing restores the original split view.
 
 The Reader retains the stored example. It only folds a numeric list when the labelled route accounts for every listed edge, one halved price rounds correctly and the paid amounts add to the stated total. The two new tests failed before this change. Incorrect totals, unrelated prose, changed input edges and conflicting prices keep their original text. All three recorded flows passed, along with 72 domain tests, nine UI flows (flow-a1e83e37fab4e896) and TypeScript.
+
+## First example and declared options
+
+[Service 43016214c](https://github.com/nuesslerm/mobile-learning-app/commit/43016214c) ran on the private Mac. The two local pairs had kept both fields open on the first attempt. Only one hosted first answer did so. The first page shows a constructor call. Guessing values that happen to match a later declaration still fails the evidence check.
+
+The [journey records](worker-journeys.json) include field annotations from the first saved Python syntax tree and nine constructor checks against the second page. Times run from submission through the observer seeing settlement. All four revisions corrected or preserved the defaults and argument forms. Eight new identities, both ordered capture hashes per pair, four matching chat histories and all recordings were verified.
+
+| Reader and source | First model of type | First / second (s) | Revision | Private replay |
+| --- | --- | ---: | ---: | --- |
+| ios · chrome hybrid | `str` | 11.17 / 13.16 | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-22f290476f61219f) · [Video](http://127.0.0.1:8894/run-22f290476f61219f/report.html) |
+| ios · firefox screenshot | `str = 'module'` | 15.42 / 12.08 | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-1d5553d1a4cd8046) · [Video](http://127.0.0.1:8894/run-1d5553d1a4cd8046/report.html) |
+| web · chrome hybrid | `Literal['module']` | 12.71 / 16.62 | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-ab1ff55e4e5200fd) · [Video](http://127.0.0.1:8894/run-ab1ff55e4e5200fd/report.html) |
+| web · firefox screenshot | `Literal['classic', 'module']` | 11.69 / 13.36 | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-c3dec2fc01f445e8) · [Video](http://127.0.0.1:8894/run-c3dec2fc01f445e8/report.html) |
+
+GPT-6 vision reviewed the first views. The relationship arrows connect named records and the short bullets describe module loading. On the iPhone screenshot case, the code still assigned module as the default despite the model describing that default as unspecified in Sources. On web the Chrome model restricted type to one literal and the Firefox model anticipated two. All three are model errors before rendering. Keep the final 36/36 separate from the first 1/4. The iOS metrics endpoint rejected both rows with HTTP 400. The individual reports and videos are present.
