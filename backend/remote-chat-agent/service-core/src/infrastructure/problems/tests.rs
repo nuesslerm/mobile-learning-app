@@ -1847,3 +1847,39 @@ async fn given_a_stalled_primary_when_the_backup_code_is_invalid_then_only_keep_
     assert!(last.contains("## Answer\norphan"));
     assert!(!last.contains("## Code"));
 }
+
+#[tokio::test(start_paused = true)]
+async fn given_a_design_outline_when_only_the_document_page_changes_then_keep_the_new_evidence() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use image::{DynamicImage, ImageFormat};
+
+    fn view(id: &str, change: u32) -> Capture {
+        let mut wire = desktop(id, "hybrid", true, true);
+        let source = &mut wire["sources"][0];
+        source["desktop"]["ax"]["blocks"][0]["text"] = "Design doc of reports".into();
+        source["desktop"]["sequence"] = (if id == "original" { 1 } else { 2 }).into();
+        let pixels = image::GrayImage::from_fn(800, 600, |x, y| {
+            let ink = y < change && (200..600).contains(&x) && y % 5 == 0;
+            image::Luma([if ink { 20 } else { 255 }])
+        });
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        DynamicImage::ImageLuma8(pixels).write_to(&mut bytes, ImageFormat::Png).unwrap();
+        source["image"] = format!("data:image/png;base64,{}", STANDARD.encode(bytes.into_inner())).into();
+        if id != "original" {
+            wire["parent"] = "original".into();
+            wire["mode"] = "continue".into();
+        }
+        serde_json::from_value(wire).unwrap()
+    }
+
+    for (height, route, expected) in [(600, "## Answer\nREPEAT", 2), (60, "## Answer\nREPEAT", 1)] {
+        let provider = Arc::new(Script { route: Some(route), ..Default::default() });
+        let (owner, _) = chat_engine(&provider);
+        let first = owner.submit(view("original", 0)).await.unwrap();
+        settle(&owner).await;
+        let next = owner.submit(view("scroll", height)).await.unwrap();
+        settle(&owner).await;
+        assert_eq!(next == first, expected == 1);
+        assert_eq!(owner.lock().answers.last().unwrap().sources.len(), expected);
+    }
+}
