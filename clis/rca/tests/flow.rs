@@ -25,3 +25,6 @@ mod capture;
 
 #[path = "flow/models.rs"]
 mod models;
+
+#[path = "flow/experiment.rs"]
+mod experiment;

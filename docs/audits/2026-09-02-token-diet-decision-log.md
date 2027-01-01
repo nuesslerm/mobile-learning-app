@@ -7043,3 +7043,8 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 - That build gave rn and shadcn Orca's theme, screen headers and box colours under their own names. Each skin now brings its own.
 - Twelve real pages a skin were opened in both builds in a headless browser and compared pixel by pixel. The comparison found one fault the tests had missed: on web Tamagui writes `flex: 1` as `1 auto`, which moved a button on the Tamil review page by 8 points. The test now compares the flex values too.
 - After the fix 22 of the 24 pairs are identical; the other two are the Appearance page, where only one build has the picker. The design library is unaffected: 0 of 2,480 captured states behind, so the record takes the new source hash alone.
+
+### 2027-01-01 · Reader experiment planning (#145 C1)
+
+- One offline `wf rca experiment plan` took 1031 ms and returned 4,713 JSON bytes. Nine settings and four matched cases projected 12 Claude and 24 Codex calls. Planning spent zero.
+- Keep the preflight. Two CLI flow tests verified repeatable output and rejected invalid configurations before dispatch. [Recording](../plans/rca-reader/experiments/C1.cast).

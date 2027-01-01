@@ -4,6 +4,7 @@ pub mod dispatch;
 pub mod dispatch_batch;
 pub mod dispatch_run;
 pub mod entry_tests;
+pub mod experiment;
 pub mod help_table;
 pub mod login;
 pub mod local_services;

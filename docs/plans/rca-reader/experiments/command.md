@@ -1,0 +1,7 @@
+# Planning a Reader comparison
+
+Run `wf rca experiment plan` from the checkout. The default [screen](../../../../backend/remote-chat-agent/service-core/experiments/screen.json) selects four matched captures. Pass another JSON file as the last argument to narrow the screen. The default definition projects 36 generation calls and leaves 24 of the initial 60 available for follow-ups, repetitions and judgments. Timing and token estimates come from the earlier text-only experiment. They are provisional. Plan resolution uses no provider access.
+
+Each candidate contains an ordered list of stages. Independent stages can run concurrently. Use a named [pipeline](../../../../backend/remote-chat-agent/service-core/experiments/pipelines.json) or supply that array directly. Set the stage model and effort to fixed values or inherit them from the candidate. A condition such as `"when":{"stage":"consistency","result":"fail"}` can only reference a declared dependency. Cost is an upper bound including conditional calls before admission limits.
+
+The [revision registry](../../../../backend/remote-chat-agent/service-core/experiments/prompts.json) references the existing Rust builders for the Reader material and routing instructions. Stage templates add only the instructions specific to the comparison. The resolved revision covers the template, schemas and builder sources. Bump the semantic version for a new prompt and retain the prior record. The plan includes the checkout revision. Model names are requested identities until the provider confirms them.

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "experiment": "reader-exploration",
+  "pipeline": "combined",
+  "cases": [
+    "oranges",
+    "flight",
+    "water",
+    "workers"
+  ],
+  "models": [
+    {
+      "model": "claude-sonnet-5-5",
+      "reasoning": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "inputs": [
+        "hybrid"
+      ],
+      "repetitions": 1,
+      "checkpoints": [
+        10,
+        20,
+        30,
+        45,
+        60,
+        90
+      ]
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "reasoning": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "inputs": [
+        "hybrid"
+      ],
+      "repetitions": 1,
+      "checkpoints": [
+        10,
+        20,
+        30,
+        45,
+        60,
+        90
+      ]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "reasoning": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "inputs": [
+        "hybrid"
+      ],
+      "repetitions": 1,
+      "checkpoints": [
+        10,
+        20,
+        30,
+        45,
+        60,
+        90
+      ]
+    }
+  ],
+  "reserve": {
+    "claude": 40,
+    "codex": 40
+  },
+  "budget": 60
+}

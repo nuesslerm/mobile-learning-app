@@ -6,6 +6,7 @@ Options:
   -h, --help       display help for command
 
 Commands:
+  experiment <action>      Plan and compare Reader pipeline configurations
   capture [options] [file] Queue a screenshot for the landscape reader
   ask [options] [prompt]   Run one prompt on the cheap-model ladder; --batch,
                            --runbook, --stats, --savings
