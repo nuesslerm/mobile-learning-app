@@ -1,10 +1,10 @@
-import { useNativeHeaderPath, useNativeHeaderStore } from '@lib/navigation';
+import { useNativeHeaderStore } from '@lib/navigation';
 import { useHydratedColorScheme } from '@lib/skin';
 import { useThemeMode } from '@lib/skin/ui';
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router';
 import { Appearance, Platform } from 'react-native';
 
-import { navigationThemeFor, observeChromeScheme } from './nativeChromeTheme';
+import { observeChromeScheme } from './nativeChromeTheme';
 
 export function useResolvedScheme(): 'light' | 'dark' {
   const themeMode = useThemeMode();
@@ -13,14 +13,9 @@ export function useResolvedScheme(): 'light' | 'dark' {
   return themeMode;
 }
 
-/** The value for the navigator's ThemeProvider. */
+/** The navigator paints this behind every screen, so it follows the app's scheme on each platform. */
 export function useNavigationTheme(): Theme {
-  const active = useNativeHeaderPath();
-  const scheme = useResolvedScheme();
-  return navigationThemeFor(active, scheme, {
-    light: DefaultTheme,
-    dark: DarkTheme,
-  });
+  return useResolvedScheme() === 'dark' ? DarkTheme : DefaultTheme;
 }
 
 export function observeNativeChrome(theme: {

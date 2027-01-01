@@ -151,32 +151,38 @@ describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while
 });
 
 describe.runIf(flowSkin === 'tamagui')('the navigator theme', () => {
-  it('Given the native path and Dark chosen, When the theme is read, Then it is react-navigation dark; and off the native path it is the light one', () => {
-    // Given the native path with Dark
-    nativePath();
-    settings({ native: true, mode: 'dark' });
+  it.each([
+    ['on the native path', () => nativePath(), true],
+    ['on the web', () => setPlatform('web'), false],
+  ])(
+    'Given Dark chosen %s, When the theme is read and Light is chosen, Then it is the dark one and then the light one',
+    (_name, platform, native) => {
+      // Given Dark
+      platform();
+      settings({ native, mode: 'dark' });
 
-    // When the theme is read
-    const { result } = renderHook(() => useNavigationTheme());
+      // When the theme is read
+      const { result } = renderHook(() => useNavigationTheme());
 
-    // Then dark
-    expect(result.current).toBe(DarkTheme);
+      // Then dark
+      expect(result.current).toBe(DarkTheme);
 
-    // When the setting is turned off
-    settings({ native: false });
+      // When Light is chosen
+      settings({ mode: 'light' });
 
-    // Then the light theme the navigator has today
-    expect(result.current).toBe(DefaultTheme);
-  });
+      // Then light
+      expect(result.current).toBe(DefaultTheme);
+    }
+  );
 
-  it('Given the web build with Dark chosen, When the root layout renders, Then the navigator theme is the light one, as it is today', async () => {
+  it('Given the web build with Dark chosen, When the root layout renders, Then a screen without a background of its own stands on the dark theme', async () => {
     // Given Dark chosen on web
     settings({ mode: 'dark' });
 
     // When the root renders
     await appWithRoot.render('/');
 
-    // Then the ThemeProvider got react-navigation's default
-    expect(navigationTheme()).toBe(DefaultTheme);
+    // Then the navigator got react-navigation's dark theme
+    expect(navigationTheme()).toBe(DarkTheme);
   });
 });
