@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { match, percentile, metrics, measure, accuracy, sequences, outcomeCounts } from './distribution.mts';
+import {
+  observations,
+  match,
+  percentile,
+  metrics,
+  measure,
+  accuracy,
+  sequences,
+  outcomeCounts,
+} from './distribution.mts';
 
 const sample = {
   task: 'flight',
@@ -126,4 +135,37 @@ test('Given six submissions, when comparing input modes, then split targets and 
     sequences([{ ...run, sample: { ...sample, target: 'hosted' } }, ...rows.slice(1)]).complete,
     0
   );
+});
+
+test('Given a retry in the same recording, when the second answer passes then retain the first failure and time each press separately', () => {
+  const journey = {
+    ...run,
+    id: 'one-recording',
+    origin: 120,
+    secondOriginMs: 20000,
+    firstSample: { ...sample, passed: false },
+    sample: { ...sample, step: 2 },
+    spans: [
+      { kind: 'settle', startMs: 920, endMs: 920 },
+      { kind: 'settle', startMs: 20120, endMs: 20120 },
+    ],
+  };
+  const presses = observations(journey);
+  assert.deepEqual(
+    presses.map((r) => metrics(r).get('RCA settled')),
+    [800, 120]
+  );
+  assert.deepEqual(
+    presses.map((r) => r.sample.passed),
+    [false, true]
+  );
+  assert.ok(presses.every((r) => r.id === journey.id));
+  for (const invalid of [
+    { secondOriginMs: 100 },
+    { firstSample: null },
+    { firstSample: { ...sample, task: 'other' } },
+  ]) {
+    assert.equal(observations({ ...journey, ...invalid }).length, 1);
+  }
+  assert.deepEqual(observations(run), [run]);
 });

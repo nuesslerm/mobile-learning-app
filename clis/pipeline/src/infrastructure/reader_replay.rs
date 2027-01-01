@@ -216,6 +216,7 @@ pub(super) fn attach(folder: &Path, report: &Value, bundle: &mut Value) -> Resul
         "status":bundle["verdict"], "device":bundle["harness"], "sha":bundle["sha"],
         "video":path,"screen":report["screen"],"report":bundle["report"]["html"], "duration":report["durationS"],
         "offset":trace["videoStartMs"].as_i64().or(origin), "origin":trace["originMs"].as_i64(),
+        "firstSample":sample(&trace["firstSample"]), "secondOriginMs":trace["secondOriginMs"].as_u64(),
         "sample":sample(&trace["sample"]), "masked":trace["masked"]==true, "spans":timing(report,&trace)?, "started": report["started"]
     });
     let mut size = add_inspector(folder, &run, bundle)?;
@@ -240,6 +241,7 @@ fn measurement(run: &Value) -> Value {
             "failed":s["failed"], "route":s["kind"] == "model" && s["detail"].as_str().is_some_and(|d| d.contains(" · route · "))})
     }).collect();
     json!({"id":run["id"], "device":run["device"], "started":run["started"], "sample":run["sample"],
+        "firstSample":run["firstSample"], "secondOriginMs":run["secondOriginMs"],
         "sha":run["sha"], "origin":run["origin"], "title":run["title"], "spans":spans})
 }
 

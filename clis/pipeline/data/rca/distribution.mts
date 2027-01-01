@@ -47,7 +47,7 @@ export function failureCause(sample) {
   if (/TypeScript/i.test(reason)) return 'Missing TypeScript solution';
   if (/document body missing|AX exposed interface/i.test(reason)) return 'Missing source text';
   if (/design constraints|module loading|inclusive validity/i.test(reason)) return 'Missed requirements';
-  if (/wrong output|quadratic time/i.test(reason)) return 'Wrong result or complexity';
+  if (/wrong output|wrong result|quadratic time/i.test(reason)) return 'Wrong result or complexity';
   if (/\w+Error:/.test(reason)) return 'Runtime error';
   if (sample.status === 'failed' || sample.missing?.length) return 'Incomplete answer';
   if (sample.checks?.total > sample.checks?.passed) return 'Other failed checks';
@@ -67,6 +67,32 @@ export function outcomeCounts(rows) {
     })),
     reasons: [...reasons].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)),
   };
+}
+
+// Two scores can share one video. The time spent reading between presses is not model latency.
+export function observations(run) {
+  const { firstSample: first, sample: last, secondOriginMs: split } = run;
+  if (
+    first?.step !== 1 ||
+    last?.step !== 2 ||
+    !Number.isFinite(run.origin) ||
+    !Number.isFinite(split) ||
+    split <= run.origin ||
+    ['experiment', 'revision', 'task', 'browser', 'target', 'mode'].some((key) => first[key] !== last[key])
+  )
+    return [run];
+  return [
+    {
+      ...run,
+      sample: first,
+      spans: run.spans.filter((s) => s.startMs < split),
+    },
+    {
+      ...run,
+      origin: split,
+      spans: run.spans.filter((s) => s.startMs >= split),
+    },
+  ];
 }
 
 export function metrics(r) {

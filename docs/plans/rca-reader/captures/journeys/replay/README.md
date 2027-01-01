@@ -92,3 +92,11 @@ Open `trends.html` in the same output directory as `rca.html`. Use a separate ou
 The December 31 aggregate keeps Python and design notes. In the 84 matched Python submissions the baseline passed 68 and the candidate passed 71. Twelve recovered and nine regressed. Completion p95 rose from 30.191 s to 30.844 s. Code appeared sooner at p95 in the 38 pairs with both observations, from 24.86 s to 23.71 s. Only 12 of 20 candidate groups matched across all six scores. These exploratory results do not settle the default.
 
 The desktop browser check `run-bad89054dc9394bf` verified the totals, matching, first trace label and p95, candidate input counts and AX follow-up filter. Reproduce the distribution checks with `node --test clis/pipeline/data/rca/distribution.test.mts`.
+
+## Score two presses in one recording
+
+For a two-press harness journey, include both verdicts in the same `rca.json`. Set `firstSample` to the initial sample with `step: 1` and `sample` to the follow-up with `step: 2`. Both use the same fields and must identify the same experiment, revision, task, input mode, browser and target. Set `originMs` and `secondOriginMs` to the respective submission times in milliseconds since the harness started. Use `outcome: "wrong_output"` when an executable check returns the wrong result. The public report only keeps recognized outcomes and allowed score fields.
+
+Run the usual `wf test publish`. Both results link to the same video. Trends separates spans at the second submission and computes latency relative to each submission, excluding the time spent reading the first explanation. The recording count stays at one. Without matching samples and a later second timestamp, the report keeps the supplied single score.
+
+The local browser check `run-e1b56f03e5a7163a` filtered [one Flight recording](http://127.0.0.1:8894/trends.html?search=run-ac57dc3f55b26c1f#results) to its first and second presses. The first failed one of four checks. The revision passed all four. An earlier check waited for the offscreen overview chart after jumping directly to the results. The corrected test waits for a visible result cell.

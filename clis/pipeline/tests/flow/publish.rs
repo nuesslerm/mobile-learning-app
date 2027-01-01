@@ -251,8 +251,9 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         if trace {
             s.file(&format!("{name}/rca.json"), json!({
                 "title":"Flight </script><script>unexpected()",
-                "originMs":300, "videoStartMs":100,
-                "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":1,"passed":false,"status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
+                "originMs":300, "videoStartMs":100, "secondOriginMs":710,
+                "firstSample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":1,"passed":true,"private":"UNUSED_SECRET"},
+                "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":2,"passed":false,"status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
                 "waits":[{"name":"Wait for all approaches","detail":"Press 1 settled"}],
                 "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555,"requestId":"../UNUSED_SECRET"},
                          {"name":"M3","kind":"model","startMs":303,"endMs":601,"requestId":"1ad87397-7c19-48ff-acdd-dd1e82be5748","prompt":"UNUSED_SECRET"},
@@ -303,6 +304,8 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     assert_eq!(metrics[0]["id"], "run-archived");
     assert!(!catalog.contains("run-archived"));
     assert!(trends.contains("run-archived"));
+    assert_eq!(metrics[1]["firstSample"]["passed"], true);
+    assert_eq!(metrics[1]["secondOriginMs"], 710);
     assert_eq!(metrics[1]["sample"]["finding"], "RCA timed out before finishing the answer.");
     assert_eq!(metrics[1]["sample"]["missing"], json!(["Cost"]));
     assert_eq!(metrics[1]["sample"]["checks"], json!({"passed":2,"total":3}));

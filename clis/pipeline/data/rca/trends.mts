@@ -1,7 +1,8 @@
 const $ = (id) => document.getElementById(id);
-const archive = JSON.parse($('data').textContent).sort(
+const recordings = JSON.parse($('data').textContent).sort(
   (a, b) => Date.parse(b.started) - Date.parse(a.started)
 );
+const archive = recordings.flatMap(observations);
 const time = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Berlin',
   day: '2-digit',
@@ -11,7 +12,10 @@ const time = new Intl.DateTimeFormat('en-GB', {
   second: '2-digit',
   hourCycle: 'h23',
 });
-const when = (r) => (Date.parse(r.started) ? time.format(new Date(r.started)) : '—');
+const when = (r) => {
+  const started = Date.parse(r.started);
+  return Number.isFinite(started) ? time.format(started + (r.origin ?? 0)) : '—';
+};
 const groups = new Map();
 for (const r of archive) {
   r.metrics = metrics(r);
@@ -99,7 +103,7 @@ function runDetails(rows) {
   const filtered = rows
     .filter((r) => !$('cause').value || failureCause(r.sample) === $('cause').value)
     .filter((r) => [r.sample?.task, r.title, r.id, groupName(r)].join(' ').toLowerCase().includes(q));
-  $('detailCount').textContent = filtered.length + (filtered.length === 1 ? ' run' : ' runs');
+  $('detailCount').textContent = filtered.length + (filtered.length === 1 ? ' result' : ' results');
   table(
     'details',
     [
@@ -194,20 +198,25 @@ function render() {
   const scored = pairs.filter((p) => p.every((r) => typeof r.sample?.passed === 'boolean'));
   const changed = scored.filter(([a, b]) => a.sample.passed !== b.sample.passed);
   const up = changed.filter(([, b]) => b.sample.passed).length;
-  const active = archive.filter((r) => r.available).length;
+  const active = recordings.filter((r) => r.available).length;
   $('latest').hidden = !active;
   $('coverage').textContent =
     rows.length +
     ' of ' +
     archive.length +
-    ' runs · ' +
+    ' observations · ' +
     active +
     ' recordings available · Berlin time. Historical runs without video retain metrics only.';
   const totals = $('totals');
   totals.replaceChildren();
   const acc = accuracy(rows);
   outcomes(rows, acc);
-  tile(totals, 'Answer accuracy', pct(acc.rate), acc.passed + ' of ' + acc.count + ' scored runs passed');
+  tile(
+    totals,
+    'Answer accuracy',
+    pct(acc.rate),
+    acc.passed + ' of ' + acc.count + ' scored observations passed'
+  );
   for (const name of [settle, 'First RCA delta', 'Code visible']) {
     const n = rows.filter((r) => r.metrics.has(name)).length;
     tile(
