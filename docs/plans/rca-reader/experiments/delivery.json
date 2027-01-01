@@ -1,0 +1,192 @@
+{
+  "host": {
+    "health": {
+      "status": "ok",
+      "wsProtocolVersion": 1,
+      "commit": "b9f80a8e6ef676c54a9c6fa93e23e8229aa87632"
+    },
+    "binary": "c23ea2724f09251c792355719efe17c3952843439705082884df128b918e9d7d",
+    "image": "sha256:69bec0e7125b55b56fa71d0dfbec701a95bb6b42631a3bc3fb584a0e5eb1f4ab",
+    "receipt": "a6ad66a0-a9e8-426b-8755-e27aa26e5ed0",
+    "platform": "OrbStack Linux arm64",
+    "inference": 0
+  },
+  "reports": {
+    "host": {
+      "id": "run-5bbb5bb435636ab2",
+      "durationS": 9.2
+    },
+    "dashboard": {
+      "id": "run-4405dc9327d42578",
+      "durationS": 1.6
+    }
+  },
+  "usage": [
+    {
+      "calls": 21,
+      "completed": 21,
+      "estimatedTokens": 394275,
+      "interrupted": 0,
+      "measured": 21,
+      "reportedTokens": 400363,
+      "running": 0,
+      "sub": "claude",
+      "unknownQuota": 21
+    },
+    {
+      "calls": 33,
+      "completed": 33,
+      "estimatedTokens": 888987,
+      "interrupted": 0,
+      "measured": 33,
+      "reportedTokens": 1203248,
+      "running": 0,
+      "sub": "codex",
+      "unknownQuota": 33
+    }
+  ],
+  "routineUsage": [
+    {
+      "calls": 4,
+      "completed": 4,
+      "estimatedTokens": 75100,
+      "interrupted": 0,
+      "measured": 4,
+      "reportedTokens": 85321,
+      "running": 0,
+      "sub": "claude",
+      "unknownQuota": 4
+    },
+    {
+      "calls": 2,
+      "completed": 2,
+      "estimatedTokens": 53878,
+      "interrupted": 0,
+      "measured": 2,
+      "reportedTokens": 80554,
+      "running": 0,
+      "sub": "codex",
+      "unknownQuota": 2
+    }
+  ],
+  "versions": {
+    "claude": "2.1.353 (Claude Code)",
+    "codex": "codex-cli 0.177.4"
+  },
+  "selection": {
+    "decision": {
+      "active": {
+        "checkpoints": [
+          10,
+          20,
+          30,
+          45,
+          60,
+          90
+        ],
+        "effort": "medium",
+        "id": "27943f675b31525be662c79394721079d99c2b1f4fbb4063df40828d13ffe009",
+        "model": "claude-sonnet-5-5",
+        "repetitions": 1,
+        "stages": [
+          {
+            "depends": [],
+            "evaluators": [
+              "structure@1"
+            ],
+            "id": "answer",
+            "inputs": [
+              "$capture"
+            ],
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "prompt": "answer@1.0.0",
+            "revision": "634fc92fb037654a3e925545d90f169bfc1745a09aad5a5577c486c27173e6e8",
+            "subscription": "claude"
+          }
+        ],
+        "variant": "hybrid"
+      },
+      "evidence": "38ebdf5b544e47015caec353766a6c79c671e8aa60af98f3dd5ff29489600544",
+      "id": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+      "reason": "failed regression gate",
+      "stop": "budget"
+    },
+    "live": 0,
+    "ok": true
+  },
+  "check": {
+    "failure": "failed",
+    "graphs": {
+      "checked": {
+        "consistency": "complete",
+        "explanation": "complete",
+        "repair": "skipped",
+        "review": "complete",
+        "solution": "complete"
+      },
+      "combined": {
+        "answer": "complete"
+      },
+      "parallel": {
+        "explanation": "complete",
+        "solution": "complete"
+      },
+      "planned": {
+        "explanation": "complete",
+        "plan": "complete",
+        "solution": "complete"
+      },
+      "sequential": {
+        "explanation": "complete",
+        "solution": "complete"
+      }
+    },
+    "live": 0,
+    "nativeDeltas": 81,
+    "ok": true,
+    "readerUpdates": 81,
+    "replays": 14
+  },
+  "rollback": {
+    "live": 0,
+    "ok": true,
+    "restored": {
+      "model": "recorded",
+      "prompt": "combined-v1"
+    },
+    "scenarios": {
+      "lost": [
+        "failed regression gate",
+        "plateau"
+      ],
+      "partial": [
+        "insufficient matches",
+        "budget"
+      ],
+      "ranking": [
+        "ineligible observation",
+        "plateau"
+      ],
+      "shorter": [
+        "promote",
+        "objectives"
+      ],
+      "tie": [
+        "no meaningful gain",
+        null
+      ],
+      "tie-again": [
+        "no meaningful gain",
+        "plateau"
+      ],
+      "unknown": [
+        "missing required score",
+        "plateau"
+      ]
+    }
+  },
+  "holdout": "ed35db626b96bb29f503da5f63d7d91e3156754b16cd546ee4505152b1a29a32"
+}
