@@ -6,6 +6,7 @@ use rca_core::opencode::OpencodeTokens;
 use rca_ladder::pool_ledger::Ledger;
 use rca_ladder::run::{AttemptMetrics, AttemptOutput, RunHost};
 use rca_ladder::store::CooldownStore;
+use rca_ladder::subscription::{subscriptions, Route};
 use rca_service_log as log;
 use rca_service_core::application::ports::thread_turns;
 use rca_service_core::application::ports::runs::{AttemptHost, HostSetup, RunHosts};
@@ -45,24 +46,27 @@ fn split_model(model: &str) -> Option<(String, String)> {
     Some((model[..slash].to_string(), model[slash + 1..].to_string()))
 }
 
-/// Which CLI a model runs on: the one the request pinned, else the default when it takes the model, else claude for an anthropic model
-/// and opencode for any other.
-fn cli_for_model(model: &str, pinned: Option<&str>) -> &'static str {
+/// Which CLI a model runs on, and what that CLI calls it. The request's pin comes first, then the route of the subscription the model
+/// is of; a Claude model named without a provider runs on `claude`, anything else on the default CLI or opencode. `claude` and `codex`
+/// serve one provider each and take its model without the provider.
+fn cli_for_model(model: &str, pinned: Option<&str>) -> (&'static str, String) {
+    let held = subscriptions();
+    let provider = split_model(model).map(|(provider, _)| provider);
+    let subscription = provider.as_ref().and_then(|p| held.subscriptions.iter().find(|s| s.provider == *p));
     let default = clis::selected(None);
-    let pick = |id: &str| clis::ALL.iter().map(|(known, _)| *known).find(|known| *known == id).unwrap_or("opencode");
-    if let Some(pinned) = pinned {
-        return pick(pinned);
-    }
-    match split_model(model) {
-        Some((provider, _)) if !models::compatible(default, &provider) => {
-            if provider == "anthropic" {
-                "claude"
-            } else {
-                "opencode"
-            }
-        }
+    let cli = match (pinned, subscription, &provider) {
+        (Some(pinned), ..) => clis::ALL.iter().map(|(known, _)| *known).find(|known| *known == pinned).unwrap_or("opencode"),
+        (None, Some(subscription), _) => match subscription.route {
+            Route::Opencode => "opencode",
+            Route::Claude => "claude",
+            Route::Codex => "codex",
+        },
+        (None, None, None) if !held.allowed_on(Route::Opencode, model) => "claude",
+        (None, None, Some(provider)) if !models::compatible(default, provider) => "opencode",
         _ => default,
-    }
+    };
+    let bare = subscription.filter(|s| cli != "opencode" && s.route != Route::Opencode).and_then(|s| model.strip_prefix(&s.provider)?.strip_prefix('/'));
+    (cli, bare.unwrap_or(model).to_string())
 }
 
 /// `git diff --stat` of what a run wrote, so a change made through any tool shows up.
@@ -143,7 +147,7 @@ impl RunHost for Host<'_> {
 
     fn attempt(&mut self, index: usize, model: &str) -> AttemptOutput {
         self.last_attempt = Some(index);
-        let cli = cli_for_model(model, self.pinned_cli.as_deref());
+        let (cli, model) = cli_for_model(model, self.pinned_cli.as_deref());
         let mut text = String::new();
         let mut error = None;
         let opencode_only = self.session.is_some() || self.agent.is_some() || self.variant.is_some() || self.command.is_some() || self.title.is_some();
@@ -152,7 +156,7 @@ impl RunHost for Host<'_> {
             Some(threads) => {
                 let driver = if cli == "claude" { "claudeAgent" } else { cli };
                 let prompt = self.turn_prompt();
-                match self.runtime.block_on(threads.turn(driver, Some(model), &prompt)) {
+                match self.runtime.block_on(threads.turn(driver, Some(&model), &prompt)) {
                     Ok(reply) => {
                         text = reply.text;
                         self.sessions.insert(index, reply.thread);
@@ -266,5 +270,25 @@ mod metrics_tests {
         let t = m.tokens.expect("tokens");
         assert_eq!((t.input, t.output, t.reasoning, t.cache_read, t.cache_write, t.total), (10.0, 5.0, 0.0, 100.0, 0.0, 115.0));
         assert_eq!(m.opencode_session_id.as_deref(), Some("s1"));
+    }
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+
+    #[test]
+    fn given_models_of_each_subscription_when_a_cli_is_chosen_then_it_is_the_subscriptions_route_and_gets_the_name_that_cli_takes() {
+        let cases = [
+            ("minimax/MiniMax-M4", None, ("opencode", "minimax/MiniMax-M4")),
+            ("anthropic/claude-haiku-5-5", None, ("claude", "claude-haiku-5-5")),
+            ("claude-haiku-5-5", None, ("claude", "claude-haiku-5-5")),
+            ("openai/gpt-6-luna", None, ("codex", "gpt-6-luna")),
+            ("openai/gpt-6-luna", Some("opencode"), ("opencode", "openai/gpt-6-luna")),
+            ("unheld/model", None, ("opencode", "unheld/model")),
+        ];
+        for (model, pinned, (cli, name)) in cases {
+            assert_eq!(cli_for_model(model, pinned), (cli, name.to_string()), "{model}");
+        }
     }
 }

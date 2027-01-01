@@ -47,11 +47,11 @@ async fn given_the_thread_backend_when_a_run_names_a_model_then_the_attempt_is_a
     // When a run pins a model of the claude family
     let served = svc.send(post("/runs").secret().json(json!({ "prompt": "say hi", "shape": "document", "models": ["anthropic/claude-haiku-4-5"] }))).await;
 
-    // Then the turn ran on the claudeAgent driver with that model, and the answer, session and tokens are the turn's
+    // Then the turn ran on the claudeAgent driver with the name that CLI takes, and the answer, session and tokens are the turn's
     assert_eq!(served.status, StatusCode::OK, "{}", served.text());
     let body = served.json();
     assert_eq!((body["ok"].clone(), body["output"]["text"].clone(), body["session"].clone(), body["usage"]["input"].clone()), (json!(true), json!("the answer"), json!("t-1"), json!(10.0)));
-    assert_eq!(turns.asked.lock().unwrap().as_slice(), [("claudeAgent".to_string(), Some("anthropic/claude-haiku-4-5".to_string()), "say hi".to_string())]);
+    assert_eq!(turns.asked.lock().unwrap().as_slice(), [("claudeAgent".to_string(), Some("claude-haiku-4-5".to_string()), "say hi".to_string())]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
