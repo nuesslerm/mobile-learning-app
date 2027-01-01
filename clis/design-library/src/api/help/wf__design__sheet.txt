@@ -12,7 +12,7 @@ when no width fits.
   --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
   --skin    the skin the captures show
   --out     the file the script goes to
-  --page    the Figma page the library is on (default: Library (generated))
+  --page    the Figma page the library is on (default: Components)
   --scheme  the mode of the collection `Scheme` the sheet stands in, so paints bound by `wf design script --light`
             show that appearance; --layers is then the capture of the same appearance. Without it the sheet is
             set to no mode, and a bound paint shows the mode its page gives it.

@@ -52,7 +52,7 @@ mod tests {
             const hand = figma.variables.createVariableCollection('Radius');
             figma.variables.createVariable('radius/lg', hand, 'FLOAT').setValueForMode(hand.modes[0].modeId, 10);
             figma.variables.createVariable('radius/full', hand, 'FLOAT').setValueForMode(hand.modes[0].modeId, 999);
-            const page = figma.createPage(); page.name = 'Library (generated)';
+            const page = figma.createPage(); page.name = 'Components';
             const card = figma.createComponent(); card.name = 'Card'; page.appendChild(card);
             Object.assign(card, { topLeftRadius: 12, topRightRadius: 12, bottomRightRadius: 12, bottomLeftRadius: 7, layoutMode: 'VERTICAL', itemSpacing: 8, paddingLeft: 16, paddingRight: 0, paddingTop: 3, paddingBottom: 0 });
             const label = figma.createText(); label.name = 'Label'; label.fontName = { family: 'Inter', style: 'Regular' }; label.fontSize = 13; card.appendChild(label);
@@ -75,7 +75,7 @@ mod tests {
         let ran: Value = serde_json::from_str(&ran.stdout).unwrap();
 
         // Then the verb says what the script will hold
-        assert_eq!((&wrote["page"], &wrote["tokens"], &wrote["collections"]), (&json!("Library (generated)"), &json!(5), &json!([{ "collection": "Space", "variables": 2 }, { "collection": "Radius", "variables": 2 }, { "collection": "Font size", "variables": 1 }])));
+        assert_eq!((&wrote["page"], &wrote["tokens"], &wrote["collections"]), (&json!("Components"), &json!(5), &json!([{ "collection": "Space", "variables": 2 }, { "collection": "Radius", "variables": 2 }, { "collection": "Font size", "variables": 1 }])));
         // And the file holds the three collections with the code's tokens alone, each scoped to what it sizes
         let collection = |name: &str| ran[3].as_array().unwrap().iter().find(|one| one["name"] == name).cloned().unwrap_or_default();
         let held = |name: &str| collection(name)["variables"].as_array().unwrap().iter().map(|one| json!([one["name"], one["values"]["Value"], one["scopes"]])).collect::<Vec<_>>();

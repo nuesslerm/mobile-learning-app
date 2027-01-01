@@ -17,11 +17,8 @@ pub(super) const STALE_SPEC: Spec = Spec { values: &["layers", "export", "skin",
 pub(super) const STRUCTURE_SPEC: Spec = Spec { values: &["layers", "skins", "page", "on", "out"], flags: &["check"], positional: Positional::None, ..Spec::NONE };
 
 /// The page of the library file that holds the component sets, and the skins in the order of their columns.
-const SETS_PAGE: &str = "Components";
+pub(super) const PAGE: &str = "Components";
 const SKINS: &str = "tamagui,orca,rn,shadcn";
-
-/// The page the library is drawn on when `--page` names none.
-pub(super) const PAGE: &str = "Library (generated)";
 
 pub(crate) fn script(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure> {
     let usage = "wf design script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir>";
@@ -62,7 +59,7 @@ pub(super) fn structure(p: &Parsed, wired: &dyn Wiring) -> Result<Value, Failure
     if skins.is_empty() {
         return Err(failed("--skins names no skin", usage));
     }
-    let ask = ArrangePages { layers: Path::new(layers), skins: &skins, page: p.val("page").unwrap_or(SETS_PAGE), check: p.flag("check"), on: &on, out: Path::new(out) };
+    let ask = ArrangePages { layers: Path::new(layers), skins: &skins, page: p.val("page").unwrap_or(PAGE), check: p.flag("check"), on: &on, out: Path::new(out) };
     wired.design(Place::default(), Sources::default()).run(ask)
 }
 
@@ -487,7 +484,7 @@ mod tests {
         // And the first run draws one set on the named page, on the capture's backdrop, a variant per state
         let (first, second, page) = (&ran[0], &ran[1], &ran[2][0]);
         let set = &page["children"][0];
-        assert_eq!((&page["name"], &set["type"], &set["name"]), (&json!("Library (generated)"), &json!("COMPONENT_SET"), &json!("SearchPill")));
+        assert_eq!((&page["name"], &set["type"], &set["name"]), (&json!("Components"), &json!("COMPONENT_SET"), &json!("SearchPill")));
         assert_eq!(set["fills"][0]["color"], json!({ "r": 10.0 / 255.0, "g": 10.0 / 255.0, "b": 11.0 / 255.0 }));
         let names: Vec<&str> = set["children"].as_array().unwrap().iter().map(|v| v["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["Skin=orca, State=empty", "Skin=orca, State=filled"]);

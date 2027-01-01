@@ -14,7 +14,7 @@ radius and each font size that equals a token follows that token's variable, the
 hold the value. An instance is left as its component draws it. A value no token holds stays as it is and is counted.
 
   --out     the file the script goes to
-  --page    the Figma page whose values are bound (default: Library (generated))
+  --page    the Figma page whose values are bound (default: Components)
   --tokens  the token source (default: frontend/libraries/tamagui-design-system/src/core/theme/tokens.ts in the
             repo): a file that declares the three groups as `<key>: <number>` literals
 

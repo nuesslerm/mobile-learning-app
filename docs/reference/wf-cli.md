@@ -1493,7 +1493,7 @@ the page is redrawn in place, so its instances keep pointing at it.
                the other states are drawn. Not with --bind: binding paints is a run of its own
   --skin       the skin the captures show; every variant is named `Skin=<id>, State=<state>`
   --out        where the scripts go: <skin>-01.js, <skin>-02.js, ...
-  --page       the Figma page the sets go on (default: Library (generated))
+  --page       the Figma page the sets go on (default: Components)
   --font       the font family every text is set in; the file must be able to load it (default: the family the
                captures were set in, the system font as SF Pro, or Inter when they hold no text)
   --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
@@ -1581,7 +1581,7 @@ when no width fits.
   --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
   --skin    the skin the captures show
   --out     the file the script goes to
-  --page    the Figma page the library is on (default: Library (generated))
+  --page    the Figma page the library is on (default: Components)
   --scheme  the mode of the collection `Scheme` the sheet stands in, so paints bound by `wf design script --light`
             show that appearance; --layers is then the capture of the same appearance. Without it the sheet is
             set to no mode, and a bound paint shows the mode its page gives it.
@@ -1739,7 +1739,7 @@ radius and each font size that equals a token follows that token's variable, the
 hold the value. An instance is left as its component draws it. A value no token holds stays as it is and is counted.
 
   --out     the file the script goes to
-  --page    the Figma page whose values are bound (default: Library (generated))
+  --page    the Figma page whose values are bound (default: Components)
   --tokens  the token source (default: frontend/libraries/tamagui-design-system/src/core/theme/tokens.ts in the
             repo): a file that declares the three groups as `<key>: <number>` literals
 

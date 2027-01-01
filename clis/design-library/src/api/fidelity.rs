@@ -100,7 +100,7 @@ mod tests {
         // And the second run replaced the first sheet: the library page and one sheet page, each tile a detached copy on its backdrop
         let pages = ran[2].as_array().unwrap();
         let names: Vec<&str> = pages.iter().map(|page| page["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["Library (generated)", "Fidelity sheet (generated)"]);
+        assert_eq!(names, ["Components", "Fidelity sheet (generated)"]);
         let tile = &pages[1]["children"][0]["children"][1];
         assert_eq!((&tile["name"], &tile["x"], &tile["clipsContent"]), (&json!("icon.filled"), &json!(88), &json!(true)));
         assert_eq!(tile["fills"][0]["color"], json!({ "r": 10.0 / 255.0, "g": 10.0 / 255.0, "b": 11.0 / 255.0 }));
