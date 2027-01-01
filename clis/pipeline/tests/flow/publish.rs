@@ -265,7 +265,12 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         assert_eq!(r.exit_code, 0, "{}", r.stderr);
         last_json(&r)
     };
-    s.file("out/metrics-only.json", json!([{"id":"run-archived","spans":[]}]).to_string());
+    s.file("out/metrics-only.json", json!([{
+        "id":"run-archived", "started":"2026-10-15T10:00:00Z", "device":"android",
+        "sample":{"experiment":"Earlier", "revision":"2470d79a1", "task":"Flight", "browser":"Chrome",
+            "mode":"ax", "target":"local", "step":2, "passed":true},
+        "spans":[{"name":"Finished","kind":"settle","startMs":600,"endMs":600}], "origin":100
+    }]).to_string());
     // When both are published, including the first again.
     let first = publish("first", "capture.lua", true);
     let next = publish("second", "e2e/reader.lua", false);
@@ -303,7 +308,14 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     assert_eq!(metrics.as_array().unwrap().len(), 3);
     assert_eq!(metrics[0]["id"], "run-archived");
     assert!(!catalog.contains("run-archived"));
-    assert!(trends.contains("run-archived"));
+    let data = trends.split_once(r#"id="data">"#).unwrap().1.split_once("</script>").unwrap().0;
+    let published: Vec<Value> = serde_json::from_str(data).unwrap();
+    assert_eq!(published.len(), 3);
+    assert_eq!(published[0]["id"], "run-archived");
+    assert_eq!(published[0]["available"], false);
+    assert_eq!(published[0]["sample"]["passed"], true);
+    assert_eq!(published[1]["available"], true);
+    assert_eq!(published[1]["sample"]["passed"], false);
     assert_eq!(metrics[1]["firstSample"]["passed"], true);
     assert_eq!(metrics[1]["secondOriginMs"], 710);
     assert_eq!(metrics[1]["sample"]["finding"], "RCA timed out before finishing the answer.");
