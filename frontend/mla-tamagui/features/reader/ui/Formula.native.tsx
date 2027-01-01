@@ -15,7 +15,10 @@ export default function Formula(content: FormulaContent) {
       injectedJavaScript={measureMath}
       onMessage={({ nativeEvent }) => {
         const measured = Number(nativeEvent.data);
-        if (Number.isFinite(measured) && measured > 0) setHeight(measured);
+        if (Number.isFinite(measured) && measured > 0) {
+          setHeight(measured);
+          content.onMeasured?.();
+        }
       }}
       scrollEnabled={false}
       pointerEvents="none"

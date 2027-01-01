@@ -1,5 +1,5 @@
 import { defaults, rowsFor } from '../reading';
-import { gridExample, labelledPath } from '../presentation';
+import { formulaKey, gridExample, labelledPath } from '../presentation';
 import { expect, it } from 'vitest';
 import { parseStream } from '../problems';
 
@@ -166,4 +166,22 @@ it('Given a four-neighbor spread, when a result conflicts with the cells, then t
   expect(gridExample('Wave: 0 + 0 / . . . → 2 minutes')?.result).toBe('1 minute');
   expect(gridExample('Wave: 0 . + / + . + → 4 minutes')?.result).toBe('−1');
   expect(gridExample('Wave: 0 . / . . → 2 min')?.result).toBe('0 min');
+});
+
+it('Given a formula with an incomplete key, when opening details, then explain the operations and preserve the specific meanings', () => {
+  const expression = String.raw`\min_{(a,b,c)\in E}(d_1[a]+\lfloor c/2\rfloor+d_n[b])`;
+  const terms = [{ expression: 'd_1[a]', meaning: 'Cheapest trip from city 1 to a' }];
+  const key = formulaKey(expression, terms);
+  expect(key).toContainEqual(terms[0]);
+  expect(key.map((s) => s.meaning)).toEqual(expect.arrayContaining([
+    'Compare all the choices and keep the smallest result.',
+    'Use only choices from the set on the right.',
+    'Round down to the nearest whole number. For example, 1.5 becomes 1.',
+  ]));
+  expect(terms).toHaveLength(1);
+});
+
+it('Given specific explanations of operations, when expanding a formula, then avoid duplicates and unrelated TeX commands', () => {
+  const terms = [{ expression: String.raw`\max_i`, meaning: 'Pick the last minute any orange turns rotten' }];
+  expect(formulaKey(String.raw`\max_i d_i + \infty`, terms)).toEqual(terms);
 });

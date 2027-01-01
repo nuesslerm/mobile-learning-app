@@ -1,10 +1,11 @@
 import { PlacedText } from '@lib/skin/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Formula from './Formula';
 import type { Explanation } from '../domain/answer';
-import { gridExample, illustration, labelledPath, notation } from '../domain/presentation';
+import { formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
 function Ownership({ owner, field }: { owner: string; field: string }) {
@@ -47,11 +48,13 @@ type Equation = NonNullable<Explanation['formula']>;
 export function MathBlock({
   equation,
   symbols,
+  onMeasured,
   compact,
 }: {
   equation: Equation;
   compact?: boolean;
   symbols?: Explanation['symbols'];
+  onMeasured?: () => void;
 }) {
   const path = labelledPath(equation.expression);
   if (path && !symbols?.length) {
@@ -77,6 +80,7 @@ export function MathBlock({
   return (
     <View style={styles.equation}>
       <Formula
+        onMeasured={onMeasured}
         expression={equation.expression}
         fallback={notation('$' + equation.expression + '$')}
         symbols={symbols?.map((term) => ({
@@ -133,7 +137,7 @@ function DetailFrame({
   close,
   children,
 }: {
-  id: string;
+  id?: string;
   button: string;
   close: () => void;
   children: React.ReactNode;
@@ -161,9 +165,17 @@ function DetailFrame({
   );
 }
 
+// A native formula first mounts at a provisional height. Wait for its actual scroll extent.
+function useDetailMeasurement(equation?: Equation, terms?: Explanation['symbols']) {
+  const [measured, setMeasured] = useState(false);
+  const ready = measured || Platform.OS === 'web' || !equation || (!terms?.length && !!labelledPath(equation.expression));
+  return { ready, onMeasured: () => setMeasured(true) };
+}
+
 export function ExplanationDetail({ lesson, close }: DetailProps) {
   const safe = useSafeAreaInsets();
   const formula = lesson.formula;
+  const detail = useDetailMeasurement(formula, lesson.symbols);
   const cue = formula ? formula.cue || lesson.reading || lesson.takeaway : lesson.answer;
   const steps = (
     <View style={styles.steps}>
@@ -176,7 +188,7 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
     </View>
   );
   return (
-    <DetailFrame id="ReaderFullExplanation" button="ReaderCloseExplanation" close={close}>
+    <DetailFrame id={detail.ready ? 'ReaderFullExplanation' : undefined} button="ReaderCloseExplanation" close={close}>
       <ScrollView testID="ReaderFullBody" style={styles.body} contentContainerStyle={styles.lesson}>
         <View style={[styles.columnText, styles.compactColumn]}>
           <Cue text={cue} />
@@ -187,7 +199,7 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
         </View>
         <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
           {lesson.reading && lesson.reading !== cue && <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>}
-          {formula && <MathBlock equation={formula} symbols={lesson.symbols} />}
+          {formula && <MathBlock onMeasured={detail.onMeasured} equation={formula} symbols={formulaKey(formula.expression, lesson.symbols)} />}
           {!formula && steps}
         </View>
       </ScrollView>
@@ -198,9 +210,10 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
 export function FormulaDetail({ lesson, close }: DetailProps) {
   const safe = useSafeAreaInsets();
   const equation = lesson.formula ?? lesson.exampleFormula;
+  const detail = useDetailMeasurement(equation, lesson.symbols);
   if (!equation) return null;
   return (
-    <DetailFrame id="ReaderFormulaDetail" button="ReaderCloseFormula" close={close}>
+    <DetailFrame id={detail.ready ? 'ReaderFormulaDetail' : undefined} button="ReaderCloseFormula" close={close}>
       <PlacedText style={styles.headingText}>How to read this formula</PlacedText>
       <ScrollView testID="ReaderFormulaBody" style={styles.body} contentContainerStyle={styles.lesson}>
         <View style={styles.columnText}>
@@ -214,7 +227,7 @@ export function FormulaDetail({ lesson, close }: DetailProps) {
             ))}
         </View>
         <View testID="ReaderFormulaTerms" style={styles.columnText}>
-          <MathBlock equation={equation} symbols={lesson.symbols} />
+          <MathBlock onMeasured={detail.onMeasured} equation={equation} symbols={formulaKey(equation.expression, lesson.symbols)} />
         </View>
       </ScrollView>
     </DetailFrame>

@@ -216,3 +216,20 @@ export function labelledPath(expression: string) {
   if (!labels.every((label) => label.length > 0 && label.length <= 24 && !/[{}]/.test(label))) return;
   return { stops, labels };
 }
+
+const operations = [
+  [/\\min(?![a-zA-Z])/, '\\min', 'Compare all the choices and keep the smallest result.'],
+  [/\\max(?![a-zA-Z])/, '\\max', 'Compare all the choices and keep the largest result.'],
+  [/\\in(?![a-zA-Z])|∈/, '\\in', 'Use only choices from the set on the right.'],
+  [/\\lfloor(?![a-zA-Z])|⌊/, '\\lfloor x \\rfloor', 'Round down to the nearest whole number. For example, 1.5 becomes 1.'],
+  [/\\lceil(?![a-zA-Z])|⌈/, '\\lceil x \\rceil', 'Round up to the nearest whole number. For example, 1.5 becomes 2.'],
+  [/\\(?:lor|vee)(?![a-zA-Z])|∨/, '\\lor', 'At least one side must be true.'],
+  [/\\(?:land|wedge)(?![a-zA-Z])|∧/, '\\land', 'Both sides must be true.'],
+] as const;
+
+export function formulaKey(expression: string, terms: readonly { expression: string; meaning: string }[] = []) {
+  const missing = operations
+    .filter(([op]) => op.test(expression) && !terms.some((term) => op.test(term.expression)))
+    .map(([, symbol, meaning]) => ({ expression: symbol, meaning }));
+  return [...terms, ...missing];
+}
