@@ -304,3 +304,11 @@ Use the original latest screenshot for the primary when there is no accessibilit
 Hosted e3cb926e1 Chrome screenshot Flight `run-7fe814a41a1aeada` and Firefox screenshot Flight `run-d9736b143aff18ec` each passed all four program checks on the initial and revised answers. In the first Chrome diagram the two fares were 4 and 6. The example halved 4, paying 2 + 6 = 8. Halving 6 instead costs 4 + 3 = 7.
 
 The regression failed because only a floor in the equation was recognized. Check the original and paid values on the arrow as well, then correct the diagram and equation together. A local replay over 436 unique completed texts included both known formats. On the Chrome text only the example was flagged. After correction the selected leg, displayed total and validation agreed with no provider call. Original source examples, two discounted arrows, repeated stops and ambiguous mismatches between legs and charges were left alone. All 163 service tests passed.
+
+## January 1 · Compare the route before and after the discount
+
+Hosted iPhone Chrome screenshot Flight on 00e741d97, run `run-0b80a3cc581db611`, passed the four program checks on each press. The first explanation showed two diagrams on separate lines. Original prices 10 and 20 became 5 and 20. The sum of 25 was correct for that choice, but paying 10 and 10 costs only 20. The task spelled out rounding with a floor symbol.
+
+An initially failing regression now compares the original and paid diagrams only for an explicitly generated illustration with the same three distinct cities in the same order. Check that the equation uses the drawn prices. Reject inference about different routes, source examples, changed rounding rules or ambiguous edits. The existing arithmetic repair then produces one labelled arrow change and a matching total. This requires no new provider call.
+
+All 164 service unit tests passed. A separate local check over 446 unique completed drafts found only Example flagged in this answer. Replacing just that section changed the total to 20 and cleared the flag. The earlier floor and inline-arrow regressions also passed. This is a replay of saved text. It does not establish that fresh generations will always choose a correct example.

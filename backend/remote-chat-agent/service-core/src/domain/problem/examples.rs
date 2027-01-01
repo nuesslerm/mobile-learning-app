@@ -98,22 +98,13 @@ fn endpoints(question: &str) -> Option<(&str, &str, &str)> {
 }
 
 // A correct addition can still choose the wrong discount. Only repair self-contained illustrations.
-fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
-    if !question.contains("coupon")
-        || !question.contains("halve")
-        || !question.contains("any single")
-        || !question.contains("rounded down")
-        || !(question.contains("cheapest") || question.contains("minimum-price"))
-    {
-        return None;
-    }
-    let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty());
-    let label = lines.next()?;
-    let route = if label == "### Illustration" {
-        lines.next()?
-    } else {
-        label.strip_prefix("Illustration:")?.trim()
-    };
+struct Fares {
+    cities: [u32; 3],
+    prices: [u32; 2],
+    paid: [Option<u32>; 2],
+}
+
+fn fares(route: &str) -> Option<Fares> {
     let mut segments = math_body(route)?.split(r"\xrightarrow{");
     let start = segments.next()?.trim().parse::<u32>().ok()?;
     let mut leg = || {
@@ -129,6 +120,47 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     if a == 0 || b == 0 || segments.next().is_some() || start == via || start == end || via == end {
         return None;
     }
+    Some(Fares {
+        cities: [start, via, end],
+        prices: [a, b],
+        paid: [paid_a, paid_b],
+    })
+}
+
+fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
+    if !question.contains("coupon")
+        || !question.contains("halve")
+        || !question.contains("any single")
+        || !(question.contains("rounded down") || question.contains("⌊x/2⌋"))
+        || !(question.contains("cheapest") || question.contains("minimum-price"))
+    {
+        return None;
+    }
+    let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty()).peekable();
+    let label = lines.next()?;
+    let route = if matches!(label, "### Illustration" | "**Illustration**") {
+        lines.next()?
+    } else {
+        label.strip_prefix("Illustration:")?.trim()
+    };
+    let Fares { cities, prices, mut paid } = fares(route)?;
+    if let Some(after) = lines.peek().and_then(|line| fares(line)) {
+        if after.cities != cities || paid != [None; 2] || after.paid != [None; 2] {
+            return None;
+        }
+        lines.next();
+        for (i, price) in prices.iter().enumerate() {
+            if after.prices[i] != *price {
+                paid[i] = Some(after.prices[i]);
+            }
+        }
+        if paid == [None; 2] {
+            return None;
+        }
+    }
+    let [start, via, end] = cities;
+    let [a, b] = prices;
+    let [paid_a, paid_b] = paid;
     let equation = lines.flat_map(str::split_whitespace).collect::<String>();
     let (expr, value) = math_body(&equation)?.split_once('=')?;
     let first = (a / 2).checked_add(b)?;
@@ -390,6 +422,39 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_before_and_after_fares_when_the_discount_is_suboptimal_then_check_the_same_route() {
+        let task = r"## Question
+Find the cheapest flight route.
+## Sources
+One coupon can halve the price of any single flight. Its price becomes ⌊x/2⌋.
+## Example
+**Illustration**
+
+$1 \xrightarrow{10} 3 \xrightarrow{20} 2$
+
+$1 \xrightarrow{5} 3 \xrightarrow{20} 2$
+
+$$5+20=25$$";
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        assert!(patch.contains(r"1 \xrightarrow{10} 3 \xrightarrow{20\to10} 2"));
+        assert!(patch.contains("10 + 10 = 20"));
+        let fixed = super::super::parts::replace(task, &patch, &["Example"]);
+        assert_eq!(check(&fixed), Check::Matched);
+        for unknown in [
+            task.replace("**Illustration**", "Input"),
+            task.replace("⌊x/2⌋", "⌈x/2⌉"),
+            task.replace("{5} 3", "{5} 4"),
+            task.replace("{5} 3", r"{10\to5} 3"),
+            task.replace("5+20=25", "10+10=20"),
+            task.replace("$$5+", "$1 \\xrightarrow{5} 3 \\xrightarrow{20} 2$\n$$5+"),
+        ] {
+            assert_eq!(check(&unknown), Check::Unknown);
+            assert!(corrected_example(&unknown).is_none());
+        }
+    }
+
     #[test]
     fn given_an_inline_discount_when_the_wrong_leg_is_cheaper_then_repair_both_diagram_and_sum() {
         let task = r"## Question
