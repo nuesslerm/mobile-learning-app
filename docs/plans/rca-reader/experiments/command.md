@@ -53,3 +53,18 @@ Publish the Reader report with `wf test publish <report> --out <catalog> --no-re
 Run `wf rca experiment decision-check <private-directory>` to verify promotion in a disposable study without inference. The hypothesis, exact configurations, matched observation keys and gates are registered in SQLite before comparison. Compare at least two distinct matched observations. Require every candidate check, including independent beginner review and preservation of earlier constraints. Reject missing data, duplicate comparisons, exploratory ranks, cache hits and regressions. Promote a repaired failure or a median usable or completion time reduction of at least 10% with neither median slower. The study stores the prior selection atomically. Use `wf rca experiment rollback <study-directory>` to restore it. This selection is local to the study.
 
 Stop admitting work at the budget, after two revisions without meaningful gain, or when the checked sample passes every gate and meets the median targets of 10 and 20 seconds and the p95 completion target of 45 seconds. These sample checks cannot establish population reliability.
+
+### Live hybrid screen on the Mac
+
+Keep one durable owner-only directory across all phases and restarts. Store private capture JSON as `{case}-{step}.json` with both presses of oranges, flight, water and workers. The Mac needs signed-in Claude Code and Codex subscriptions. The plan reads their CLIs without inference and freezes the eight captures. Inspect the projected calls and remaining allowance first.
+
+```sh
+wf rca experiment prepare "$study" "$inputs"
+wf rca experiment screen "$study" pilot
+wf rca experiment screen "$study" all
+wf rca experiment results "$study"
+```
+
+Pilot runs the first two Oranges settings. All resumes the same 36-call screen. It skips terminal keys including failures. The CLI starts independent Claude and Codex queues. A provider failure stops its queue for investigation. Keep the same study to continue. Login configuration stays with each CLI. The debug example uses the RCA session driver with a fresh temporary working directory per call. The private directory holds the ledger, request, response and timed events. Never publish it. CLI identity checks and quota signals are recorded separately. An unknown projected percentage requires the explicit invocation cap. This does not guarantee a precise subscription balance.
+
+`results` checks the stored hashes, replays the Python reference vectors under the macOS sandbox and reports all stored observations. A Python fence becoming available is a parsing milestone. It does not by itself prove correctness or visibility on a device. Flight uses stdin. Oranges and Water require Solution methods, with independent checks of standalone algorithms. Worker design checks are provisional until reviewed.

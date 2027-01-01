@@ -7070,3 +7070,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-01 · Selection policy (#145 D3)
 
 - [Seven isolated decisions](../plans/rca-reader/experiments/D3.cast) used zero fresh invocations. Keep automatic promotion behind matched regression checks and persist selection and rollback in the same transaction.
+
+### 2027-01-01 · Native screen pilot (#145 E1)
+
+- [First matched pair](../plans/rca-reader/experiments/E1a.cast) used 16,465 and 34,700 reported tokens. Sonnet low took 10.45 s and Sol low 20.07 s on one Oranges capture. Both passed five examples. Count these calls in the screen and resume without repeating them.

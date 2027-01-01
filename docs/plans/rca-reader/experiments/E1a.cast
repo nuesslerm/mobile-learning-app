@@ -1,0 +1,9 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798840431, "title": "Reader experiments E1a"}
+[4e-05, "o", "$ sh \"$t/demoE1a\"\r\n"]
+[0.01703, "o", "{\"models\":{\"claude-sonnet-5-5\":[\"low\",\"medium\",\"high\",\"xhigh\",\"max\"],\"gpt-6.2-sol\":[\"low\",\"medium\",\"high\",\"xhigh\",\"max\",\"ultra\"],\"gpt-6.3-astra\":[\"low\",\"medium\",\"high\",\"xhigh\",\"max\",\"ultra\",\"persistent\"]},\"versions\":{\"claude\":\"2.1.353 (Claude Code)\",\"codex\":\"codex-cli 0.177.4\"},\"claudeQuota\":\"unknown until provider reports utilization\",\"codexUsedPercent\":8}\r\n"]
+[0.02099, "o", "{\"basis\":\"Historical text only. Sol uses Astra. Tokens are not subscription charges.\",\"maximumCalls\":36,\"parallelSubscriptionSeconds\":588.96,\"subscriptions\":{\"claude\":{\"calls\":12,\"seconds\":170.16,\"tokens\":225300},\"codex\":{\"calls\":24,\"seconds\":588.96,\"tokens\":646536}}}\r\n"]
+[0.02487, "o", "{\"identities\":[\"claude-sonnet-5-5\"],\"receipt\":\"06a5fb39-eda8-44d1-9997-a9ddbbc1b65a\",\"status\":\"complete\",\"ms\":10449,\"tokens\":16465}\r\n"]
+[0.02489, "o", "{\"identities\":[\"gpt-6.2-sol\"],\"receipt\":\"ab596a90-094c-41fe-836e-c6f07932e220\",\"status\":\"complete\",\"ms\":20074,\"tokens\":34700}\r\n"]
+[0.02902, "o", "[{\"task\":\"oranges\",\"effort\":\"low\",\"first\":2890,\"codeAvailableMs\":5219,\"checks\":[true,true,true,true,true]},{\"task\":\"oranges\",\"effort\":\"low\",\"first\":6258,\"codeAvailableMs\":12506,\"checks\":[true,true,true,true,true]}]\r\n"]
+[0.03286, "o", "{\"ok\":true,\"live\":0}\r\n"]
+[0.03324, "o", "exit 0\r\n"]

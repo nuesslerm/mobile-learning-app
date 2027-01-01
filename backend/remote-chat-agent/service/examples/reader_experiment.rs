@@ -1,4 +1,6 @@
 //! Local evaluation host. There is one session and at most one native turn per admitted stage.
+#[path = "reader_experiment/provider.rs"]
+mod provider;
 use async_trait::async_trait;
 use rca_cli_driver::{
     application::ports::{Link, Linker, ReplaySink},
@@ -29,6 +31,8 @@ struct Stage {
     template: String,
     upstream: String,
     recorded: Vec<String>,
+    #[serde(default)]
+    admission: Option<String>,
     replay: std::path::PathBuf,
     #[serde(default)]
     failure: bool,
@@ -189,7 +193,19 @@ impl Generation for Candidate {
         let linker = Channel {
             delivery: delivery.clone(),
             clock: s.clock.clone(),
-            inner: playback(s.recorded.clone(), s.failure),
+            inner: if let Some(key) = &s.admission {
+                if !cfg!(debug_assertions)
+                    || !s.clock.is_empty()
+                    || !s.recorded.is_empty()
+                    || key.len() != 64
+                    || std::env::var("RCA_ADMISSION").as_ref() != Ok(key)
+                {
+                    return Err("invalid experiment admission".into());
+                }
+                Arc::new(provider::Local)
+            } else {
+                playback(s.recorded.clone(), s.failure)
+            },
             images,
             record: replay_sink(&s.replay)?,
         };
@@ -314,6 +330,16 @@ async fn run(input: Input) -> Result<Value, String> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    if std::env::args().nth(1).as_deref() == Some("inspect") {
+        let raw = std::io::read_to_string(std::io::stdin()).expect("read observation");
+        let text = parts::code_heading(&raw).into_owned();
+        let text = parts::with_design_diagram(&text, false).unwrap_or(text);
+        println!(
+            "{}",
+            json!({"missing":parts::problems(&text,true),"code":parts::python(&text),"text":text})
+        );
+        return;
+    }
     let input = serde_json::from_reader(std::io::stdin());
     let result = match input {
         Ok(input) => run(input).await,

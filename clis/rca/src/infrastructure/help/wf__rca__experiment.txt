@@ -34,3 +34,12 @@ invocations by ID. Keep private request files on loopback only.
 
 Exercise automatic promotion and retention in an isolated study with
 zero inference. Rollback restores the prior selection in a study.
+
+  prepare <study> <inputs>
+  screen <study> pilot|all
+  results <study>
+
+Prepare pins hybrid captures, CLI support, stage settings and estimates.
+Only screen calls providers. Pilot admits the first pair and all resumes
+from the same SQLite ledger. Results runs local macOS sandbox checks.
+Keep the study private. Never serve that directory.

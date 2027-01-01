@@ -106,12 +106,20 @@ def build() -> Path:
 def invoke(binary: Path, payload: dict, directory: Path) -> dict:
     start = time.monotonic_ns()
     rows = []
+    env = {"PATH": os.defpath}
+    if payload["stage"].get("admission"):
+        env = {
+            k: os.environ[k]
+            for k in ("PATH", "HOME", "USER", "LANG", "TMPDIR", "SHELL")
+            if k in os.environ
+        }
+        env["RCA_ADMISSION"] = payload["stage"]["admission"]
     with subprocess.Popen(
         [binary],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        env={"PATH": os.defpath},
+        env=env,
     ) as child:
         if child.stdin is None or child.stdout is None:
             raise OSError("no stream")
@@ -136,6 +144,21 @@ def invoke(binary: Path, payload: dict, directory: Path) -> dict:
     require(body["invocation"] == receipt, "receipt mismatch")
     events = [row["event"] for row in rows]
     response = rows[-1]
+    measured = [r for r in rows if r["event"] == "consumption"]
+    usage = (measured[-1]["usage"] if measured else None) or {}
+    tokens = usage.get("totalTokens")
+    if usage.get("output_tokens") is not None:
+        tokens = sum(
+            usage.get(k, 0) or 0
+            for k in (
+                "input_tokens",
+                "output_tokens",
+                "cache_creation_input_tokens",
+                "cache_read_input_tokens",
+            )
+        )
+    identities = sorted({r["model"] for r in rows if r["event"] == "identity"})
+
     ok = child.returncode == 0 and response["event"] == "final"
     return dict(
         status="complete" if ok else "failed",
@@ -144,6 +167,15 @@ def invoke(binary: Path, payload: dict, directory: Path) -> dict:
         start=start,
         end=time.monotonic_ns(),
         events=events,
+        tokens=tokens,
+        usage=usage,
+        identities=identities,
+        code=response.get("code"),
+        missing=response.get("missing"),
+        windows=[r["window"] for r in rows if r["event"] == "quota"],
+        usableMs=next(
+            (r["ms"] for r in rows if r["event"] == "parsed" and r["code"]), None
+        ),
         timing=observe(
             rows,
             stage.get("checkpoints", [10, 20, 30, 45, 60, 90]),
@@ -679,6 +711,11 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) in (2, 3, 4) and args[0] in ("prepare", "screen", "results"):
+        sys.path.insert(0, str(Path(__file__).parent))
+        import experiment_live
+
+        return experiment_live.run(sys.modules[__name__], args)
     if len(args) == 2 and args[0] == "dashboard":
         return dashboard(Path(args[1]))
     if len(args) == 2 and args[0] == "decision-check":
