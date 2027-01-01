@@ -5450,6 +5450,7 @@ Options:
   -h, --help       display help for command
 
 Commands:
+  experiment <action>      Plan and compare Reader pipeline configurations
   capture [options] [file] Queue a screenshot for the landscape reader
   ask [options] [prompt]   Run one prompt on the cheap-model ladder; --batch,
                            --runbook, --stats, --savings
@@ -5795,6 +5796,71 @@ in, which is kept. A job type with a case that got no answer (a capped
 subscription, a login that ended) keeps what was recorded before; ok is then
 false and unanswered says why. The runs are in `wf rca stats` under the shape
 entry:<job type>.
+```
+
+</details>
+
+### `wf rca experiment`
+
+Plan, replay, score and run Reader experiments
+
+Usage: `wf rca experiment <command>`
+
+Examples:
+
+```sh
+wf rca experiment plan
+wf rca experiment history
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca experiment plan [file.json]
+
+Resolve a Reader experiment with the versioned prompt registry in
+backend/remote-chat-agent/service-core/experiments. Defaults to screen.json.
+Print one JSON manifest including stage settings and estimated work.
+Planning never opens a provider session.
+
+  smoke <hybrid.json> <answer.txt> <private-directory>
+  timing <hybrid.json> <answer.txt> <private-directory>
+
+Replay recorded Reader material through the local RCA debug host. Smoke
+exercises all five graphs. Timing checks a virtual 90-second answer,
+stall and cancellation. Both use recorded responses only.
+
+  budget-check <private-directory>
+  reuse <hybrid.json> <answer.txt> <private-directory>
+
+Test SQLite admission and restart with a simulated subscription. Reuse
+changes only the explanation guidance in a recorded three-stage trial.
+Each creates an isolated fixture directory. Neither starts a provider.
+
+  history
+
+Score archived Reader evidence. A null result is unmeasured. No model
+calls, untrusted code execution or access to private captures are needed.
+
+  dashboard <published-reader-catalog>
+
+Create experiments.json for trends.html#experiments. Resolves Reader
+invocations by ID. Keep private request files on loopback only.
+
+  decision-check <private-directory>
+  rollback <study-directory>
+
+Exercise automatic promotion and retention in an isolated study with
+zero inference. Rollback restores the prior selection in a study.
+
+  prepare <study> <inputs>
+  screen <study> pilot|all
+  results <study>
+
+Prepare pins hybrid captures, CLI support, stage settings and estimates.
+Only screen calls providers. Pilot admits the first pair and all resumes
+from the same SQLite ledger. Results runs local macOS sandbox checks.
+Keep the study private. Never serve that directory.
 ```
 
 </details>
