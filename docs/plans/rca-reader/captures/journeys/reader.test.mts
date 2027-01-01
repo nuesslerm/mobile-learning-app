@@ -142,3 +142,48 @@ test("Given the compact flight answer, when replayed, then the recordings follow
     }
   }
 });
+
+test("Given a design example and its declaration, when both Readers reopen chat then the saved model matches the revision", () => {
+  const identities = new Set<string>();
+  const scores = new Map<string, number>();
+  const runs = json("review/worker-journeys.json");
+  for (const run of runs) {
+    const key = [run.service, run.platform, run.browser].join("/");
+    assert.ok(!scores.has(key));
+    assert.match(run.run, /^run-[a-f0-9]{16}$/);
+    assert.ok(run.duration > 0);
+    assert.match(run.checkout, /^[a-f0-9]{40}$/);
+    const input = source.find((item: { browser: string; case: string }) =>
+      item.case === "workers" && item.browser === run.browser);
+    assert.equal(run.steps.length, 2);
+    for (const [i, step] of run.steps.entries()) {
+      const expected = input.steps[i][run.browser === "chrome" ? "hybrid" : "image"];
+      assert.equal(step.source, expected.id);
+      assert.equal(step.mode, run.browser === "chrome" ? "hybrid" : "screenshot");
+      assert.equal(step.image, expected.image.sha256);
+      assert.equal(step.ax, expected.ax?.sha256 ?? null);
+      assert.notEqual(step.capture, step.source);
+      assert.ok(!identities.has(step.capture));
+      identities.add(step.capture);
+      assert.equal(step.receipt, step.capture);
+      assert.match(step.answer, /^[a-f0-9]{64}$/);
+    }
+    assert.equal(run.steps[1].previous, run.steps[0].receipt);
+    assert.equal(run.history, run.steps[1].answer);
+    assert.equal(run.chat, run.history);
+    assert.equal(Object.keys(run.checks).length, 9);
+    scores.set(key, Object.values(run.checks).filter(Boolean).length);
+  }
+  for (const browser of ["chrome", "firefox"]) {
+    for (const platform of ["web", "ios"]) {
+      assert.equal(scores.get("cbec8302a/" + platform + "/" + browser), 9);
+      assert.equal(scores.get("20403406a/" + platform + "/" + browser), platform === "web" && browser === "firefox" ? 7 : 9);
+    }
+  }
+  const first = runs.filter((run: { service: string }) => run.service === "cbec8302a");
+  const times = (platform: string, key: string) => first
+    .filter((run: { platform: string }) => run.platform === platform)
+    .map((run: Record<string, string>) => Date.parse(run[key]));
+  assert.ok(Math.max(...times("ios", "finish")) < Math.min(...times("web", "start")));
+  assert.equal(identities.size, 16);
+});

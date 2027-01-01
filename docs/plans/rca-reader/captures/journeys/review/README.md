@@ -54,3 +54,34 @@ The first regression reproduced the missing diagram. The corrected Reader passed
 Hosted Firefox screenshot run `run-b2939c3e7880b7d7` gave a correct program, but the first explanation used seven lines of input and output with escaped dollar signs for a single flight. Web replay `run-24e949e22d928401` used the same 3,307 characters locally on the landscape iPhone 14 Pro profile. No new model call contributed to this rendering check.
 
 GPT-6 vision reviewed the split and expanded screens. The arrow shows the cities and the change from 5 to 2. “Half of 5 rounds down to 2” explains why the traveler pays 2. Both the rule and result fit before scrolling. The split view needs scrolling for the remaining steps. The saved source and response stay intact. The diagram requires the stated discount rule, direction, price, calculation and output to agree. The regression failed before the change. All 65 domain tests, 9 UI flows and TypeScript checks passed after it.
+
+## Workers on both Readers
+
+[Capture and receipt IDs, hashes, device, timing, checkout and checks](worker-journeys.json) · [Retained inputs](../../comparison/acquisition.json)
+
+Each journey sends the recorded call and the following declaration through the debug CMLA sender to a private hosted RCA. Chrome supplies AX and the image together. Firefox supplies an image. The Reader runs locally. Every submission used a fresh ID. Both pairs on the landscape iPhone 17 finished before the corresponding web pass on cbec8302a. The later 20403406a experiment used web first. The web profile is a landscape iPhone 14 Pro. The report records the checkout at run time, which can move while a prepared web export remains unchanged.
+
+The Reader displayed both revisions in all eight journeys. The second receipt points to the first, the chat contains one revised answer, and that text matched the stored revision byte for byte. The original Chrome AX and PNG and Firefox PNG hashes matched on both clients. Independent constructor checks caught a defect even though the journey completed. The newer Firefox web answer left out the name field, losing the empty default and the ability to construct the first example. The other seven passed all nine checks. The separate iOS metrics request failed. The private dashboard still serves the harness reports, videos and timelines on this Mac.
+
+| Hosted RCA | Reader | Input | Checks | Recording and report |
+| --- | --- | --- | ---: | --- |
+| cbec8302a | ios | chrome | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-d8e5fe62e6d3b393) · [Video](http://127.0.0.1:8894/run-d8e5fe62e6d3b393/run.mp4) · [Report](http://127.0.0.1:8894/run-d8e5fe62e6d3b393/report.html) |
+| cbec8302a | ios | firefox | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-c8bda110baeca6be) · [Video](http://127.0.0.1:8894/run-c8bda110baeca6be/run.mp4) · [Report](http://127.0.0.1:8894/run-c8bda110baeca6be/report.html) |
+| cbec8302a | web | chrome | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-57b070293b8d6a13) · [Video](http://127.0.0.1:8894/run-57b070293b8d6a13/run.mp4) · [Report](http://127.0.0.1:8894/run-57b070293b8d6a13/report.html) |
+| cbec8302a | web | firefox | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-840d77ce9338e8db) · [Video](http://127.0.0.1:8894/run-840d77ce9338e8db/run.mp4) · [Report](http://127.0.0.1:8894/run-840d77ce9338e8db/report.html) |
+| 20403406a | ios | chrome | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-1f49b3a0bc6375ea) · [Video](http://127.0.0.1:8894/run-1f49b3a0bc6375ea/run.mp4) · [Report](http://127.0.0.1:8894/run-1f49b3a0bc6375ea/report.html) |
+| 20403406a | ios | firefox | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-5a8db90d356de494) · [Video](http://127.0.0.1:8894/run-5a8db90d356de494/run.mp4) · [Report](http://127.0.0.1:8894/run-5a8db90d356de494/report.html) |
+| 20403406a | web | chrome | 9/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-d868dfd32f7cea1c) · [Video](http://127.0.0.1:8894/run-d868dfd32f7cea1c/run.mp4) · [Report](http://127.0.0.1:8894/run-d868dfd32f7cea1c/report.html) |
+| 20403406a | web | firefox | 7/9 | [Timeline](http://127.0.0.1:8894/rca.html#run-39e5e30c3f0fe805) · [Video](http://127.0.0.1:8894/run-39e5e30c3f0fe805/run.mp4) · [Report](http://127.0.0.1:8894/run-39e5e30c3f0fe805/report.html) |
+
+### Input comparison in the dashboard
+
+The [aggregate view](http://127.0.0.1:8894/trends.html#sequences) defaults to B4 Python and the Python verification experiment. Using the dashboard's distribution functions on the January 1 measurements, 12/20 candidate groups on fe6249650 had all six scored presses on the same task, target, Reader and source browser. Unmatched groups remain in the full results. Notes and controls have their own experiments.
+
+| Input | First | Latest | Needed press two | Lost the answer | Neither | Model calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AX | 10/12 | 11/12 | 1 | 0 | 1 | 32 |
+| Screenshot | 10/12 | 12/12 | 2 | 0 | 0 | 88 |
+| Hybrid | 10/12 | 10/12 | 0 | 0 | 2 | 76 |
+
+These figures apply to the matched subset only. They are separate from the later design work. The sample does not establish one best input. The owner selected hybrid as the default. Keep the two single-input actions available.

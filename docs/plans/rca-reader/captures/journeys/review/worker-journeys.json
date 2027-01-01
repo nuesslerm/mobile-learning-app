@@ -1,0 +1,402 @@
+[
+  {
+    "service": "cbec8302a",
+    "platform": "ios",
+    "browser": "chrome",
+    "run": "run-d8e5fe62e6d3b393",
+    "checkout": "b5a088b742cbfc76c2d17fbc7fd9685e9e1f076f",
+    "device": "iPhone 17",
+    "screen": "2622x1206",
+    "start": "2027-01-01T02:04:06.501Z",
+    "finish": "2027-01-01T02:07:14.756Z",
+    "duration": 186.911667,
+    "metricsPosted": false,
+    "steps": [
+      {
+        "mode": "hybrid",
+        "source": "59778ee7-7131-4c51-89a7-595050b548de",
+        "capture": "EEDE69B7-49D6-46B3-ACDE-14E31DEB92BD",
+        "sequence": 1798769066132,
+        "receipt": "EEDE69B7-49D6-46B3-ACDE-14E31DEB92BD",
+        "previous": null,
+        "answer": "4fe38b8033794d334fbb397c38daf699d00d193b8d2f3165be66f04da31788d0",
+        "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b",
+        "ax": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37"
+      },
+      {
+        "mode": "hybrid",
+        "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "capture": "AA1D8A2F-A62E-41E5-A4FA-0A7BF82703BA",
+        "sequence": 1798769132658,
+        "receipt": "AA1D8A2F-A62E-41E5-A4FA-0A7BF82703BA",
+        "previous": "EEDE69B7-49D6-46B3-ACDE-14E31DEB92BD",
+        "answer": "b7f1d05b6da28abba596ae65ceebed42c0db79b7d453ef5923ce3d4e9a2d9cf0",
+        "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694",
+        "ax": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e"
+      }
+    ],
+    "history": "b7f1d05b6da28abba596ae65ceebed42c0db79b7d453ef5923ce3d4e9a2d9cf0",
+    "chat": "b7f1d05b6da28abba596ae65ceebed42c0db79b7d453ef5923ce3d4e9a2d9cf0",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "cbec8302a",
+    "platform": "ios",
+    "browser": "firefox",
+    "run": "run-c8bda110baeca6be",
+    "checkout": "f799435dbcf475d3f7d2c827816bec272885d399",
+    "device": "iPhone 17",
+    "screen": "2622x1206",
+    "start": "2027-01-01T02:07:24.701Z",
+    "finish": "2027-01-01T02:10:39.841Z",
+    "duration": 193.655,
+    "metricsPosted": false,
+    "steps": [
+      {
+        "mode": "screenshot",
+        "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "capture": "290FE86A-77E2-4F02-BEA9-F1F0D8598BFB",
+        "sequence": 1798769263742,
+        "receipt": "290FE86A-77E2-4F02-BEA9-F1F0D8598BFB",
+        "previous": null,
+        "answer": "016f0f60400244ce9437042573d4d2604c700b2a81c9cb9f2fad26b79fbda0c7",
+        "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc",
+        "ax": null
+      },
+      {
+        "mode": "screenshot",
+        "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+        "capture": "ABAA6046-C6E9-48E9-9118-643F55703D94",
+        "sequence": 1798769335036,
+        "receipt": "ABAA6046-C6E9-48E9-9118-643F55703D94",
+        "previous": "290FE86A-77E2-4F02-BEA9-F1F0D8598BFB",
+        "answer": "091bf337a5d930dc3df45656f43da04e8b381aabc4591c8f414cbc64afc7b979",
+        "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348",
+        "ax": null
+      }
+    ],
+    "history": "091bf337a5d930dc3df45656f43da04e8b381aabc4591c8f414cbc64afc7b979",
+    "chat": "091bf337a5d930dc3df45656f43da04e8b381aabc4591c8f414cbc64afc7b979",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "cbec8302a",
+    "platform": "web",
+    "browser": "chrome",
+    "run": "run-57b070293b8d6a13",
+    "checkout": "f799435dbcf475d3f7d2c827816bec272885d399",
+    "device": "iphone-14-pro",
+    "screen": "2628x1374",
+    "start": "2027-01-01T02:10:58.930Z",
+    "finish": "2027-01-01T02:11:38.983Z",
+    "duration": 40.76,
+    "metricsPosted": true,
+    "steps": [
+      {
+        "mode": "hybrid",
+        "source": "59778ee7-7131-4c51-89a7-595050b548de",
+        "capture": "129788C6-ABCA-4216-9E89-104A736E5105",
+        "sequence": 1798769459935,
+        "receipt": "129788C6-ABCA-4216-9E89-104A736E5105",
+        "previous": null,
+        "answer": "af45772d8a66479033f977c1f6e59155df1d6b6b9786023a76f9ab204ee4a7ea",
+        "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b",
+        "ax": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37"
+      },
+      {
+        "mode": "hybrid",
+        "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "capture": "C028116E-87FD-469A-BFBC-2DFBA9B33F89",
+        "sequence": 1798769475011,
+        "receipt": "C028116E-87FD-469A-BFBC-2DFBA9B33F89",
+        "previous": "129788C6-ABCA-4216-9E89-104A736E5105",
+        "answer": "3fc08632dc925ffac71b76a66de4d0f2c356bd41f9f043c7335d7e36d39b5a43",
+        "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694",
+        "ax": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e"
+      }
+    ],
+    "history": "3fc08632dc925ffac71b76a66de4d0f2c356bd41f9f043c7335d7e36d39b5a43",
+    "chat": "3fc08632dc925ffac71b76a66de4d0f2c356bd41f9f043c7335d7e36d39b5a43",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "cbec8302a",
+    "platform": "web",
+    "browser": "firefox",
+    "run": "run-840d77ce9338e8db",
+    "checkout": "b6f5e458f38dfce9e10fca644332483e82fff099",
+    "device": "iphone-14-pro",
+    "screen": "2628x1374",
+    "start": "2027-01-01T02:11:46.793Z",
+    "finish": "2027-01-01T02:12:35.272Z",
+    "duration": 49.28,
+    "metricsPosted": true,
+    "steps": [
+      {
+        "mode": "screenshot",
+        "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "capture": "8C3F6C6C-0913-40A5-9247-0D1079B9D979",
+        "sequence": 1798769507794,
+        "receipt": "8C3F6C6C-0913-40A5-9247-0D1079B9D979",
+        "previous": null,
+        "answer": "1d06258b1d41940acbc3b325c9c74644ca01e90f650c76c001cbd3bb1ab24ec0",
+        "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc",
+        "ax": null
+      },
+      {
+        "mode": "screenshot",
+        "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+        "capture": "71477B25-22A9-457D-8873-26FFAF15F699",
+        "sequence": 1798769531316,
+        "receipt": "71477B25-22A9-457D-8873-26FFAF15F699",
+        "previous": "8C3F6C6C-0913-40A5-9247-0D1079B9D979",
+        "answer": "878d441fa1cbf291e89d0de4ef32a528a31ab38f764f0f394f04df8f633535bf",
+        "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348",
+        "ax": null
+      }
+    ],
+    "history": "878d441fa1cbf291e89d0de4ef32a528a31ab38f764f0f394f04df8f633535bf",
+    "chat": "878d441fa1cbf291e89d0de4ef32a528a31ab38f764f0f394f04df8f633535bf",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "20403406a",
+    "platform": "ios",
+    "browser": "chrome",
+    "run": "run-1f49b3a0bc6375ea",
+    "checkout": "b1a3d9a3ef9edd63bcced25e8669565d3474ef48",
+    "device": "iPhone 17",
+    "screen": "2622x1206",
+    "start": "2027-01-01T05:05:31.873Z",
+    "finish": "2027-01-01T05:08:55.914Z",
+    "duration": 203.118333,
+    "metricsPosted": false,
+    "steps": [
+      {
+        "mode": "hybrid",
+        "source": "59778ee7-7131-4c51-89a7-595050b548de",
+        "capture": "86B2AD7B-6B6F-4F87-9AEE-B3A70C5B3450",
+        "sequence": 1798779958371,
+        "receipt": "86B2AD7B-6B6F-4F87-9AEE-B3A70C5B3450",
+        "previous": null,
+        "answer": "8ba20ac49d88760e3d25c3a34a06932dc20e74810043f45f92692ed5a4e5fdba",
+        "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b",
+        "ax": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37"
+      },
+      {
+        "mode": "hybrid",
+        "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "capture": "18E8DAE1-C4C4-4DBB-9214-164BDDA91B72",
+        "sequence": 1798780020430,
+        "receipt": "18E8DAE1-C4C4-4DBB-9214-164BDDA91B72",
+        "previous": "86B2AD7B-6B6F-4F87-9AEE-B3A70C5B3450",
+        "answer": "c551dc3bc869edd0bcc0772580f751ebf8c1d48793fec98c66f4eaea6cf6b225",
+        "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694",
+        "ax": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e"
+      }
+    ],
+    "history": "c551dc3bc869edd0bcc0772580f751ebf8c1d48793fec98c66f4eaea6cf6b225",
+    "chat": "c551dc3bc869edd0bcc0772580f751ebf8c1d48793fec98c66f4eaea6cf6b225",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "20403406a",
+    "platform": "ios",
+    "browser": "firefox",
+    "run": "run-5a8db90d356de494",
+    "checkout": "052a9fb4584fd90411a2df21be3a88b8d035c5d3",
+    "device": "iPhone 17",
+    "screen": "2622x1206",
+    "start": "2027-01-01T05:09:08.410Z",
+    "finish": "2027-01-01T05:12:34.345Z",
+    "duration": 205.186667,
+    "metricsPosted": false,
+    "steps": [
+      {
+        "mode": "screenshot",
+        "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "capture": "26475511-D908-4215-847F-FDA1AE9CB391",
+        "sequence": 1798780175503,
+        "receipt": "26475511-D908-4215-847F-FDA1AE9CB391",
+        "previous": null,
+        "answer": "cfc8c2a0e1b8756857536089bf557e0f29086fbe2f830c776b39485ceeebb101",
+        "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc",
+        "ax": null
+      },
+      {
+        "mode": "screenshot",
+        "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+        "capture": "3E5AB055-7D3E-429B-947D-D89B08B47982",
+        "sequence": 1798780248497,
+        "receipt": "3E5AB055-7D3E-429B-947D-D89B08B47982",
+        "previous": "26475511-D908-4215-847F-FDA1AE9CB391",
+        "answer": "d4aa6ba7b90563de4160e763c42f51cf193f8a41b60750e0b172cac5571ffd85",
+        "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348",
+        "ax": null
+      }
+    ],
+    "history": "d4aa6ba7b90563de4160e763c42f51cf193f8a41b60750e0b172cac5571ffd85",
+    "chat": "d4aa6ba7b90563de4160e763c42f51cf193f8a41b60750e0b172cac5571ffd85",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "20403406a",
+    "platform": "web",
+    "browser": "chrome",
+    "run": "run-d868dfd32f7cea1c",
+    "checkout": "20403406a35cf4bab147416b46e2668fa42a1320",
+    "device": "iphone-14-pro",
+    "screen": "2628x1374",
+    "start": "2027-01-01T05:03:18.444Z",
+    "finish": "2027-01-01T05:04:23.777Z",
+    "duration": 66.12,
+    "metricsPosted": true,
+    "steps": [
+      {
+        "mode": "hybrid",
+        "source": "59778ee7-7131-4c51-89a7-595050b548de",
+        "capture": "0AA9FDC9-A77F-4037-A190-EE1576D39EE0",
+        "sequence": 1798779799630,
+        "receipt": "0AA9FDC9-A77F-4037-A190-EE1576D39EE0",
+        "previous": null,
+        "answer": "dae35abe52ada4a8b7639f9863733bc3585852d7afeb69c07911780616c1659c",
+        "image": "548bc57cc13c0410a3c8824f6273872a7319883ddc2eb45d53b383022949491b",
+        "ax": "845d7cfcabea4938112e83ac0fd942dff6717a01bc1b55ac947dea7fb8a5bc37"
+      },
+      {
+        "mode": "hybrid",
+        "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "capture": "5AAE8B0F-08EF-4725-8B3C-E9869EADCBD5",
+        "sequence": 1798779831473,
+        "receipt": "5AAE8B0F-08EF-4725-8B3C-E9869EADCBD5",
+        "previous": "0AA9FDC9-A77F-4037-A190-EE1576D39EE0",
+        "answer": "37233c78a0166d49e8ccb6aeb92545ffe23090567ce44d67d6cef3957d9d068d",
+        "image": "7d0623f8a393d06a3aa1b2c875edeb5fcbf5fa2d8e86deda355e70bc86705694",
+        "ax": "98c4b4cce205161e81db0cd07abd103ef0dbaa54fade95e7f03992ae9ffe5c1e"
+      }
+    ],
+    "history": "37233c78a0166d49e8ccb6aeb92545ffe23090567ce44d67d6cef3957d9d068d",
+    "chat": "37233c78a0166d49e8ccb6aeb92545ffe23090567ce44d67d6cef3957d9d068d",
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  },
+  {
+    "service": "20403406a",
+    "platform": "web",
+    "browser": "firefox",
+    "run": "run-39e5e30c3f0fe805",
+    "checkout": "b1a3d9a3ef9edd63bcced25e8669565d3474ef48",
+    "device": "iphone-14-pro",
+    "screen": "2628x1374",
+    "start": "2027-01-01T05:04:30.531Z",
+    "finish": "2027-01-01T05:05:13.686Z",
+    "duration": 44.12,
+    "metricsPosted": true,
+    "steps": [
+      {
+        "mode": "screenshot",
+        "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "capture": "79A3BC55-BBE2-4000-883A-7BB2A28F4B80",
+        "sequence": 1798779871389,
+        "receipt": "79A3BC55-BBE2-4000-883A-7BB2A28F4B80",
+        "previous": null,
+        "answer": "ba5b20fc45573c6e6647f4c1bf2080c9df38979c3b14d2d3c40750d7d193da82",
+        "image": "42c5b6d69162ab1ecb92824fa1f21602b5280f9cd64f3231506c87aab34a52cc",
+        "ax": null
+      },
+      {
+        "mode": "screenshot",
+        "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+        "capture": "EE71C66B-2B49-40EA-B8FF-51CF41E4272A",
+        "sequence": 1798779893003,
+        "receipt": "EE71C66B-2B49-40EA-B8FF-51CF41E4272A",
+        "previous": "79A3BC55-BBE2-4000-883A-7BB2A28F4B80",
+        "answer": "78ca307ba8c09f6961128663c60289e68ddb3e4a8d9b5ca681ae1df2fdd81c07",
+        "image": "b6de9112f0a54e47fe61315c842e9cc3df9d250af265d3e7b46da7b5d16cd348",
+        "ax": null
+      }
+    ],
+    "history": "78ca307ba8c09f6961128663c60289e68ddb3e4a8d9b5ca681ae1df2fdd81c07",
+    "chat": "78ca307ba8c09f6961128663c60289e68ddb3e4a8d9b5ca681ae1df2fdd81c07",
+    "checks": {
+      "classic": true,
+      "unnamed": false,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": false,
+      "credential-choices": true,
+      "worker-types": true
+    }
+  }
+]
