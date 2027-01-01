@@ -39,6 +39,6 @@ A Rust function has at most 30 ways through it, counted the same way by `wf chec
 
 ## Typed Python and clean architecture
 
-Annotate Python function parameters and return types. `wf fuzzer check-code` runs Ruff and ty on new Python files and on the Python fuzzer. It also type-checks the TypeScript analyzer. The Python migration baseline records existing fuzzer diagnostics by source, rule, and count and names older standalone Python files awaiting adoption. Remove entries as each file is typed.
+Annotate Python function parameters and return types. `wf ui check-code` runs Ruff and ty on new Python files and on the Python fuzzer. It also type-checks the TypeScript analyzer. The Python migration baseline records existing fuzzer diagnostics by source, rule, and count and names older standalone Python files awaiting adoption. Remove entries as each file is typed.
 
 Python packages use `domain/`, `application/`, and `infrastructure/` today, and add `api/`, `di/` and `testing/` with the layer migration ([`clean-architecture.md`](clean-architecture.md)). Domain code is pure. Application workflows own their ports. Infrastructure implements them. Keep package-level files for initialization and composition and keep fixtures under `tests/` or `testing/`. The check discovers package roots from tracked `__init__.py` files and checks their layout, direction of imports, and domain I/O imports. Local pre-commit and hosted core checks use the same command.

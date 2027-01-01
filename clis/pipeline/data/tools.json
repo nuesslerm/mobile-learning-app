@@ -246,8 +246,7 @@
         "clis/wf-harness/src/infrastructure/ios.rs",
         "clis/wf-harness/src/infrastructure/ios/",
         "clis/wf-bench/src/drivers/",
-        "clis/fuzzer/__main__.py",
-        "clis/fuzzer/infrastructure/driver.py",
+        "clis/ui/infrastructure/driver.py",
         "clis/device-api/src/domain/verbs.rs"
       ]
     }

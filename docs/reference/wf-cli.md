@@ -54,7 +54,7 @@ fixtures                     Prepare device inputs and manage test sessions
 flow                         The flow harness: vitest over the app's *.flow.test.tsx (harness doubles, jsdom)
   goldens                    The flow harness's golden pass, with no device (`wf flow run` calls it after vite
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
-fuzzer                       Observe and exercise a fixture using its platform harness
+ui chart|crawl|fuzz          The app's screens: read them from the source, walk them on a device, feed them input
   probe                      Read the hierarchy before and after an optional tap
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
@@ -1772,7 +1772,7 @@ wf design undeclared --export frontend/mla-tamagui/dist --skin tamagui --item me
 Usage: wf design undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>]
                            [--catalog <file>]
 
-Names the states a showcase item can be brought into that the catalog does not declare. The fuzzer (`wf fuzzer crawl`)
+Names the states a showcase item can be brought into that the catalog does not declare. The fuzzer (`wf ui crawl`)
 crawls every declared state from its own page, <export>/showcase?item=<item>&skin=<skin>&state=<state>, trying each
 named control it sees, in a headless session this run opens and closes. A screen it reaches is declared when some
 declared state of the same item starts on that screen: an opened menu is fine once the item declares its open state.
@@ -3890,76 +3890,133 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 
 </details>
 
-## fuzzer
+## ui
 
-### `wf fuzzer`
-
-Run from the checkout. The driver uses the existing platform harness verbs and
-returns structured UI observations. The iOS and Android fixtures must already
-be provisioned.
-
-```sh
-wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
-```
+### `wf ui`
 
 ```text
-Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
-       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
-       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
-       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
-       wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
-       wf fuzzer dataset stage --directory DIRECTORY --revision SHA
-       wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
-       wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
-       wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
-       wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
-       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+Usage: wf ui chart|crawl|fuzz <verb> [options]
+       wf ui check-code
 
-Observe a fixture through a platform harness. Optionally open its URL and tap
-one element, then observe again. The result is one JSON object with the
-fuzzer-probe/1 schema and the native harness observations.
+The app's screens: what the source says they are, which of them a walk
+reaches, and how they take input. Each verb prints one JSON object.
 
-Explore uses MiniMax through OpenCode to choose one visible control from
-the approved labels. It reports the chosen action and the result using
-fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+  chart                  Read routes, controls and the graph between them from
+                         the source, and plan navigation checks. No device.
+  crawl                  Walk a resettable fixture through a platform harness
+                         and keep every screen and action it reached. Also the
+                         dataset of those walks and the fixtures to walk.
+  fuzz                   Single actions, recorded paths, goals and a goal queue
+                         on a fixture, with or without the text planner.
+  check-code             Check this command's own code: TypeScript types, Python
+                         annotations and types, and the layer boundaries of
+                         every Python package under clis/.
 
-Record saves a verified segment from a JSON plan. Replay looks up that segment
-by fixture, platform, starting checkpoint and feature. Provision the fixture
-at the requested checkpoint before replay. Replay checks that the starting
-and ending landmarks settle. It reports deviations when an action fails or
-the destination differs. An approved recovery can save a separate candidate.
+`wf ui <group> --help` has the details of each.
+```
 
-Completion plans can combine current UI landmarks, Mimic HTTP evidence,
-fixture mock calls, named Orca spans and state projections with all or any. Record indexes
-validated command names, and replay can search by command.
+### `wf ui chart`
+
+```text
+Usage: wf ui chart map [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--rank-against SQLITE [--changed FILE]]
+       wf ui chart contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
+       wf ui chart contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
+                              [--record-to SQLITE --crawl-id ID] [--out FILE]
+
+What the app's source says about its screens, without opening a device.
+
+Map reads Expo routes, layouts, and controls without opening a
+device. It reports source locations, stable candidate IDs, conditions, and
+a graph of route and state nodes linked by actions. A null destination marks
+an effect the source analysis could not resolve.
+
+Contracts plans the navigation checks the source implies, from a saved map.
+--verify replays one runnable check in a browser and --record-to saves the
+result in a crawl database.
+```
+
+### `wf ui crawl`
+
+```text
+Usage: wf ui crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--ranked-map FILE] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf ui crawl dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
+       wf ui crawl dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf ui crawl dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
+       wf ui crawl dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf ui crawl dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...] [--include-linked]
+       wf ui crawl dataset stage --directory DIRECTORY --revision SHA
+       wf ui crawl dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
+       wf ui crawl dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
+       wf ui crawl dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf ui crawl dataset replay-links --database PATH --map FILE --out FILE [--replay ID]
+       wf ui crawl dataset observed-links --database PATH --map FILE --directory DIRECTORY
+       wf ui crawl fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
 
 Crawl starts from a resettable fixture. Breadth-first traversal is the default.
 Use --traversal dfs to follow a verified branch before trying its siblings.
-Both orders can resume the same graph and retain screen and action evidence. The
-catalog contains fixtures with an id, a reset URL, and safe actions. Supply
+Use --traversal ranked to minimize the verified restore path while favoring
+preferActionPrefixes. Ranked compares each unmatched action as if it required
+two extra restore steps. It uses the same exact restore rules as DFS.
+All orders can resume the same graph and retain screen and action evidence. The
+catalog contains fixtures with an id, a reset URL, and safe actions.
+
+Configured Better Stack OTLP credentials enable telemetry for crawls and
+queued goals. Set WF_UI_TELEMETRY=off to disable it. The crawl result
+or queue telemetry event reports the run ID, trace ID and ingest status.
+Loopback browser crawls forward static app events to Mobile Learning App
+when its ingest credentials are configured. Console text and event fields
+stay local. The crawl receipt reports how many events were sent and pending.
+For direct app forwarding, prepare the web export with
+WF_UI_TELEMETRY=betterstack wf test prepare --web and set
+WF_UI_APP_LOGS=direct for the crawl to use only the app's transport.
+
+Supply preferActionPrefixes to order a fixture's DFS choices by selector prefix.
+Other eligible actions still run when DFS reaches their branches. Supply
 tap-on actions with strategy id or text and an exact selector. Use input-text
-with a selector and a synthetic text value. The optional discover list names
+with a selector and a synthetic text value. Set whenEmpty to true for fields
+that should receive a value only while empty. The optional discover list names
 safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
 stable label when available. Gestures are back, dismiss, and
 scroll. Browser fixtures can opt into discoverVisible to discover named,
 uniquely selectable controls in the viewport. excludeLabels lists exact
-labels to skip during visible-control discovery. Use an isolated fixture
+labels to skip during visible-control discovery. discoverBrowserIds adds
+full-match test-ID patterns for known clickable browser rows that have no
+accessibility role. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
-catalogs also accept swipe actions with an exact id or text selector, to as
-two viewport percentages (1–99), and optional duration in milliseconds.
+catalogs also accept swipe actions with an exact id or text selector and an
+optional duration in milliseconds. Use to for two viewport percentages
+(1–99), or toId for the exact test ID of a visible destination element.
+The browser resolves both element centers at execution time for toId.
 A browser tap or id swipe can use within with a containing test ID to
 target a repeated label or drag handle inside a specific panel or row.
 The swipe starts at the current center of the visible target, so the same
 recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
-resumes from the graph for the supplied build and fixture, and reports
+supports draw-strokes-on for browser and Android with an exact id or text
+selector and source guide or template. An optional whenText limits drawing
+to one matching visible prompt or a list of prompts that must all be visible.
+The crawl resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
+A fixture can specify resetActions with tap-on and assert-visible steps using
+exact id or text selectors. The steps run after opening the reset URL and before
+sampling the root fingerprint. They are repeated on replay and restore.
 --replay-to verifies the shortest saved path to the specified fingerprint.
 --recover-to takes a destination from dataset detached. It restores the archived
 edge only after the rooted witness reaches the exact same fingerprints on two
 fresh resets. A failed recovery keeps the existing crawl edges.
+DFS continues directly when the live checkpoint matches the selected
+branch. When it backtracks, it can reuse a shorter verified path from the
+live screen. If that path fails a checkpoint, it resets the fixture and
+restores the shortest verified route from the root.
+For browser fixtures with a fuzzer-fixture-route marker, a replay can match
+the same saved hierarchy despite changes to discovery. After a scroll it
+can also match one clipped duplicate DOM row at each viewport edge. The
+route, landmarks, overlays, and projected state must agree, and the next
+recorded action must be available. The report lists checkpointAdjustments
+and any restoreFailures. Actions that were never dispatched stay pending.
+Historical browser fingerprints that stored the fixture route marker inside
+the hierarchy still require the same marker, hierarchy, and offered controls.
 The optional journeys map gives each name a completion-plan path relative
 to the catalog. --journey checks that plan during discovery and verifies it
 again on replay. A previously verified named journey keeps its exact route.
@@ -4016,10 +4073,88 @@ desktop session. Use the generated catalog with --journey desktop-workspaces.
 The empty fixture reaches the empty workspace view. The populated fixture
 opens a seeded review chat.
 
+Dataset compact-archive builds one lossless screenshot tar from existing archives. It
+keeps the captures selected by the SQLite index and deduplicates identical
+WebP bytes without recompressing. Missing or ambiguous references fail the run.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+```
+
+### `wf ui fuzz`
+
+Run from the checkout. The driver uses the existing platform harness verbs and
+returns structured UI observations. The iOS and Android fixtures must already
+be provisioned.
+
+```sh
+wf ui fuzz probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
+```
+
+```text
+Usage: wf ui fuzz probe|explore|record|replay --platform browser|ios|android [options]
+       wf ui fuzz test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+       wf ui fuzz queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
+       wf ui fuzz queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
+       wf ui fuzz queue steer NOTE --socket PATH
+       wf ui fuzz queue stop --socket PATH
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Explore uses MiniMax through OpenCode to choose one visible control from
+the approved labels. It reports the chosen action and the result using
+fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+
+Record saves a verified segment from a JSON plan. Replay looks up that segment
+by fixture, platform, starting checkpoint and feature. Provision the fixture
+at the requested checkpoint before replay. Replay checks that the starting
+and ending landmarks settle. It reports deviations when an action fails or
+the destination differs. An approved recovery can save a separate candidate.
+
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
+validated command names, and replay can search by command.
+
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths
 are promoted after verification in a fresh fixture. Each case reports
 replayed, passed-with-assistance, or condition-unmet.
+
+Queue run keeps one harness session open. Add submits a prose goal, optionally
+with a literal visible label or a successful command from --command-trace.
+Steer gives the active goal a note for its next decision. The events file
+receives ready, started, action, finished
+and stopped JSON lines. Stop drains the queue and closes the runner.
+Use wf --performance ui fuzz queue run to capture nested accessibility,
+Mimic, model, screen receipt and tap spans in the shared OTLP receiver.
+Job start and finish carry the same epoch-millisecond clock as Mimic trace
+events, so one continuous recording can be correlated with multiple goals.
+Give the completion condition in the goal text, for example "Find the
+control that invokes get_file_metadata". The model can finish when it cites
+a visible approved fixture label or a successful command in the live trace.
+When the goal names a command such as get_file_metadata, completion requires
+that command's successful receipt. A screen label alone leaves the goal unmet.
+Use --expect-text or --expect-command for an explicit deterministic check.
+With --min-actions N on the runner, the model can finish with evidence at
+any point. It can stop as unmet after N actions or once choices run out.
+On iOS, --fixture-anchor LABEL enables full accessibility-tree observations
+on screens showing that fixture marker. The model can tap discovered
+navigation controls there. Use --candidate-text for the exact entry or
+return controls on surrounding screens.
+Use --ios-app-tree APP_LABEL to discover controls across the named app,
+including sheets and menus that replace the fixture marker. When an
+explicit workspace entry is supplied, use it for the workspace picker.
+An unmet result records its stop reason, attempted path, last eligible
+controls and Mimic evidence. The queue advances to the next goal.
+Each action records the selector, the pre-tap screen and a relative path
+to its saved accessibility or DOM observation.
+For an iOS fixture that needs text input, add --compose TEXT and
+--compose-anchor LABEL to the goal. The model can choose to enter that exact
+text once when the anchor and a unique empty composer are visible.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
@@ -4039,6 +4174,11 @@ Options:
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
   --validate FILE      JSON completion plan and fixture evidence sources.
   --catalog FILE       Feature catalog for test (default fuzzer-features.json).
+  --find-cmds COMMAND  In test feature, discover a path from the case start
+                       that produces this successful WebSocket command. Repeat for more.
+  --command-trace FILE Live sanitized Mimic trace written by proxy record --trace.
+                       Required with --find-cmds. A command case may omit its end
+                       checkpoint if an approved landmark remains visible.
 ```
 
 Record a segment by naming its starting screen, selectors and destination
@@ -4057,8 +4197,8 @@ landmarks. The replay starts from the named checkpoint.
 ```
 
 ```sh
-wf fuzzer record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
-wf fuzzer replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
+wf ui fuzz record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
+wf ui fuzz replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
 ```
 
 Completion plans combine `all` and `any` groups with `visible`, `http`,
@@ -4084,7 +4224,7 @@ an HTTP route, include a query key that identifies the expected fixture action.
 ```
 
 A successful `rpc` condition indexes the recorded segment by method. Use
-`wf fuzzer replay --command worktree.prefetchCreateBase` with the fixture,
+`wf ui fuzz replay --command worktree.prefetchCreateBase` with the fixture,
 platform, checkpoint and store to replay the shortest verified segment for
 that command.
 
@@ -4095,7 +4235,7 @@ LeetCode console fixture uses the exported Zod schemas in
 `features/leetcode/testing/consoleCasesProjection.ts` to publish a
 versioned receipt from the Zustand store. It projects the problem ID, the
 custom case IDs and the selected case ID. The flow can write JSONL evidence
-when run with `WF_FUZZER_STATE_FILE` and `WF_FUZZER_RUN_ID`.
+when run with `WF_UI_STATE_FILE` and `WF_UI_RUN_ID`.
 
 ```json
 {
@@ -4116,7 +4256,7 @@ The catalog names the fixture and cases, defines start and destination
 landmarks, and lists the controls the text planner can use.
 
 ```sh
-wf fuzzer test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
+wf ui fuzz test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
 ```
 
 ```json

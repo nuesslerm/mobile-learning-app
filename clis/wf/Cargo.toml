@@ -7,11 +7,11 @@ publish = false
 # The test kit hides every registry secret; the surface test compares each help text with wf-cli.md, mcp-guard reads
 # agent-config-sync's golden.
 [package.metadata.flow]
-inputs = ["../fuzzer/**/*.py", "../secrets/src/data/registry.json", "../../docs/reference/wf-cli.md", "../agent-config-sync/tests/flow/golden-guard-deny.json"]
+inputs = ["../ui/**/*.py", "../secrets/src/data/registry.json", "../../docs/reference/wf-cli.md", "../agent-config-sync/tests/flow/golden-guard-deny.json"]
 
 [package.metadata.e2e]
 tools = ["browser", "ffmpeg"]
-inputs = ["../fuzzer/**/*.py"]
+inputs = ["../ui/**/*.py"]
 prerequisites = ["@tooling/browser-harness:build"]
 
 # The integration tests are one flow binary (tests/flow.rs) driving the built `wf`; the binary's own unit tests run with `--bins`.

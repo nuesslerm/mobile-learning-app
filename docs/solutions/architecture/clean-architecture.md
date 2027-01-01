@@ -116,7 +116,7 @@ The vocabulary is the overlap of five known ones, so a reader of any of them can
 
 Naming, everywhere: Rust and TypeScript types are `PascalCase`; TypeScript values and functions `camelCase`; Python functions `snake_case` and classes `PascalCase`. The **Name** column gives the rule and one example.
 
-Python is the fuzzer under `clis/fuzzer` today (`wf fuzzer check-code` checks it). Its ports are already `typing.Protocol` classes (`clis/fuzzer/application/ports.py`).
+Python is the fuzzer under `clis/ui` today (`wf ui check-code` checks it). Its ports are already `typing.Protocol` classes (`clis/ui/application/ports.py`).
 
 ### domain
 
@@ -584,7 +584,7 @@ What the rename needs in the checks. This doc changes no code and no manifest; e
 1. **Each role is exclusive to its layer.**
    - Rust: one generated ast-grep rule per layer (for example `application-roles-stay-in-application.yml`), from `exclusiveTo`: an `impl` of a role trait in a file outside its layer fails. Domain: `ValueObject`, `Identifier`, `Entity`, `AggregateRoot`, `DomainEvent`, `DomainError`, `Factory`, `Specification`. Application: `Message`, `Command`, `Query`, `ReadModel`, `Handler`, `EventHandler`, and the declaration of a trait that extends `Repository`, `Gateway`, `EventPublisher`, `Clock` or `IdGenerator` (in `application/ports/` only). API: `Controller`, `Presenter`, `Guard`, `Interceptor`. Infrastructure: `Adapter`, `Mapper`, `Driver`, the SeaORM names; an `impl` of a port trait in `infrastructure` or `testing` only. DI: `Config`, `Module::bind`, `Module::default`. Testing: `Double`, `Contract`, `Builder`. The role crate itself is excluded.
    - TypeScript: an ast-grep rule per layer over `.ts` and `.tsx`: a declaration typed with a role type (`: Handler<`, `satisfies Controller<`, a factory returning `Adapter<`) outside its layer fails; dependency-cruiser keeps each layer's entry of the role library to its layer.
-   - Python: the layer check of `wf fuzzer check-code` (`clis/fuzzer/infrastructure/code_checks.py`) fails a class that implements a port `Protocol` outside `infrastructure/` and `testing/`.
+   - Python: the layer check of `wf ui check-code` (`clis/ui/infrastructure/code_checks.py`) fails a class that implements a port `Protocol` outside `infrastructure/` and `testing/`.
 2. **Every public type plays a role** (pass `roles`): each `pub struct`, `pub enum` and `pub trait` in a layer file has an `impl` of one role of that layer, is a trait in `application/ports/`, or (a domain service) the file exports only free `pub fn`s. TypeScript: each export of a layer file is typed with a role of that layer, is a React component in `api/`, or is a pure function in `domain/`. A finding names the file and the layer's role list.
 3. **Every port has an adapter and a double** (pass `ports`): each trait or type in `application/ports/` has at least one implementation in `infrastructure/` (of its package, or of the package whose `di/` binds it), one `Double` in `testing/`, and a `Contract` for that port that a test runs against both (`verify::<XContract, _>` in Rust, `verify(xContract, …)` in TypeScript).
 4. **Every controller is bound in `di/`** (pass `bindings`): each `impl Controller` (Rust) or `Controller<…>` (TypeScript) is the first argument of a `.bind(` in the package's `di/`; every `*Route` module in a feature's `api/` is re-exported by exactly one file under the app's `app/` folder. The dispatcher and `wf`'s help are built from the module, so an unbound verb neither runs nor shows.

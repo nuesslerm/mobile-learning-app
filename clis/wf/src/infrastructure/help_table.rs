@@ -6,7 +6,10 @@
 pub const HELP: &[(&str, bool, &str)] = &[
     ("", true, include_str!("help/wf.txt")),
     ("test", false, include_str!("help/wf__test.txt")),
-    ("fuzzer", true, include_str!("help/wf__fuzzer.txt")),
+    ("ui", true, include_str!("help/wf__ui.txt")),
+    ("ui chart", true, include_str!("help/wf__ui__chart.txt")),
+    ("ui crawl", true, include_str!("help/wf__ui__crawl.txt")),
+    ("ui fuzz", true, include_str!("help/wf__ui__fuzz.txt")),
     ("content", true, include_str!("help/wf__content.txt")),
     ("check", false, include_str!("help/wf__check.txt")),
     ("perf", true, include_str!("help/wf__perf.txt")),

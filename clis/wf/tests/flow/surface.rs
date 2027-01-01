@@ -103,16 +103,16 @@ fn only_json_line(stdout: &str) -> Value {
 }
 
 #[test]
-fn fuzzer_saves_and_reuses_path_segments() {
+fn ui_saves_and_reuses_path_segments() {
     // Given a fixture that exposes two successive screens.
     let root = repo_root();
 
-    // When the fuzzer records and reuses a saved segment, then its normalized
+    // When `wf ui` records and reuses a saved segment, then its normalized
     // observations are deduplicated and replay stays within that fixture.
     let result = Command::new("python3")
         .current_dir(&root)
         .env("PYTHONPATH", root.join("clis"))
-        .args(["-B", "-m", "unittest", "discover", "-s", "clis/fuzzer/tests"])
+        .args(["-B", "-m", "unittest", "discover", "-s", "clis/ui/tests"])
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -147,14 +147,14 @@ fn given_legacy_crawl_when_imported_twice_then_wf_queries_the_named_route() {
     let database = scratch.path().join("dataset.sqlite");
     let database = database.to_str().unwrap();
     let options = RunOpts::default().cwd(&root);
-    let args = ["fuzzer", "dataset", "import", "--database", database, "--store", scratch.path().to_str().unwrap()];
+    let args = ["ui", "crawl", "dataset", "import", "--database", database, "--store", scratch.path().to_str().unwrap()];
     for imported in [1, 0] {
         let run = run_wf(&args, &options);
         assert_eq!(run.exit_code, 0, "{} {}", run.stdout, run.stderr);
         assert_eq!(only_json_line(&run.stdout)["imported"], imported);
     }
     let run = run_wf(&[
-        "fuzzer", "dataset", "journey", "--database", database, "--platform", "browser",
+        "ui", "crawl", "dataset", "journey", "--database", database, "--platform", "browser",
         "--fixture", "settings", "--build", "snapshot", "--journey", "open-settings",
     ], &options);
     assert_eq!(run.exit_code, 0, "{} {}", run.stdout, run.stderr);
@@ -165,17 +165,17 @@ fn given_legacy_crawl_when_imported_twice_then_wf_queries_the_named_route() {
 }
 
 #[test]
-fn fuzzer_probe_requires_an_explicit_device_for_mobile() {
-    // Given a checkout with the fuzzer library.
+fn ui_probe_requires_an_explicit_device_for_mobile() {
+    // Given a checkout with the ui library.
     let root = repo_root();
 
     // When a caller selects Android without selecting a provisioned device.
     let run = run_wf(
-        &["fuzzer", "probe", "--platform", "android"],
+        &["ui", "fuzz", "probe", "--platform", "android"],
         &RunOpts::default().cwd(&root),
     );
 
-    // Then the fuzzer returns a machine-readable error before it touches a device.
+    // Then it returns a machine-readable error before it touches a device.
     assert_eq!(run.exit_code, 1, "{} {}", run.stdout, run.stderr);
     assert_eq!(only_json_line(&run.stdout), json!({
         "schema": "fuzzer-probe/1",
@@ -240,7 +240,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["run", "check", "ship", "rca", "flow", "test", "fuzzer", "ci", "fixtures", "ios", "android", "browser", "design", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["run", "check", "ship", "rca", "flow", "test", "ui", "ci", "fixtures", "ios", "android", "browser", "design", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {

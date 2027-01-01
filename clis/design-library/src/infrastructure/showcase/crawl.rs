@@ -24,11 +24,11 @@ fn fixture(name: &str, url: &str) -> Value {
     json!({ "id": name, "reset": url, "discoverVisible": true, "settleMs": 250, "resetActions": [shown] })
 }
 
-/// One state crawled by `wf fuzzer crawl` in the open session: its graph, and how many controls it did not get to try.
+/// One state crawled by `wf ui crawl` in the open session: its graph, and how many controls it did not get to try.
 fn crawled(exe: &Path, session: &str, name: &str, catalog: &Path, store: &Path, budget: &str) -> Result<(Value, u64), String> {
     let at = |path: &Path| path.display().to_string();
-    let args = ["fuzzer", "crawl", "--platform", "browser", "--device", session, "--fixture", name, "--build", "showcase", "--max-actions", budget];
-    let ran = waits::output(Command::new(exe).args(args).args(["--catalog", &at(catalog), "--store", &at(store)]).env("WF_FUZZER_TELEMETRY", "off"), CRAWL)
+    let args = ["ui", "crawl", "--platform", "browser", "--device", session, "--fixture", name, "--build", "showcase", "--max-actions", budget];
+    let ran = waits::output(Command::new(exe).args(args).args(["--catalog", &at(catalog), "--store", &at(store)]).env("WF_UI_TELEMETRY", "off"), CRAWL)
         .map_err(|e| format!("the crawl did not finish: {e}"))?;
     let said = String::from_utf8_lossy(&ran.stdout);
     let answer: Value = serde_json::from_str(said.trim().lines().last().unwrap_or_default()).map_err(|_| format!("the crawl answered {} {}", said.trim(), String::from_utf8_lossy(&ran.stderr).trim()))?;

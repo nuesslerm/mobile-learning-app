@@ -17,7 +17,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("plan", plan_gone),
     ("run", wf_run::run),
     ("flow", harness_flow::COMMANDS[0].1),
-    ("fuzzer", fuzzer),
+    ("ui", ui),
     ("test", test),
     ("ci", pipeline::ci),
     ("android", wf_harness::android::run),
@@ -55,21 +55,21 @@ fn bucket(args: &[String]) -> Option<i32> {
     build_cache::serve::run(args).or_else(|| ci_database::state_verb::run(args))
 }
 
-fn fuzzer(args: &[String]) -> Option<i32> {
+fn ui(args: &[String]) -> Option<i32> {
     if args.first().is_some_and(|verb| verb == "_dataset-store") {
         return Some(super::fuzzer_store::run(&args[1..]));
     }
     let binary = std::env::current_exe().ok()?;
     let mut python = std::process::Command::new("python3");
-    let mode = std::env::var("WF_FUZZER_TELEMETRY").ok();
+    let mode = std::env::var("WF_UI_TELEMETRY").ok();
     let telemetry = mode.as_deref() == Some("betterstack")
         || (mode.is_none() && std::env::var("SECRETS_LOG_BETTERSTACK").as_deref() != Ok("false"));
-    let verb = args.first().map(String::as_str);
-    let operation = args.get(1).map(String::as_str);
+    let words: Vec<&str> = args.iter().take(3).map(String::as_str).collect();
     if telemetry && !args.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h")) {
-        let run = verb == Some("crawl") || (verb == Some("queue") && operation == Some("run"));
-        let fixture = verb == Some("fixture") && operation == Some("serve");
-        let keys: &[&str] = if verb == Some("crawl") {
+        let crawl = words.first() == Some(&"crawl") && words.get(1).is_some_and(|flag| flag.starts_with("--"));
+        let run = crawl || words == ["fuzz", "queue", "run"];
+        let fixture = words == ["crawl", "fixture", "serve"];
+        let keys: &[&str] = if crawl {
             &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN", "BETTERSTACK_INGEST_HOST",
               "EXPO_PUBLIC_BETTERSTACK_TOKEN"]
         } else if run {
@@ -83,7 +83,7 @@ fn fuzzer(args: &[String]) -> Option<i32> {
         let otlp_configured = ["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"].iter()
             .all(|key| loaded.get(*key).is_some_and(Option::is_some));
         if run && (mode.is_some() || otlp_configured) {
-            python.env("WF_FUZZER_TELEMETRY", "betterstack");
+            python.env("WF_UI_TELEMETRY", "betterstack");
             for (name, value) in loaded {
                 if let Some(value) = value {
                     python.env(name, value);
@@ -93,14 +93,14 @@ fn fuzzer(args: &[String]) -> Option<i32> {
             if let Some(host) = std::env::var("EXPO_PUBLIC_BETTERSTACK_HOST").ok()
                 .or_else(|| loaded.get("BETTERSTACK_INGEST_HOST").cloned().flatten())
             {
-                python.env("WF_FUZZER_TELEMETRY", "betterstack").env("EXPO_PUBLIC_BETTERSTACK_HOST", host);
+                python.env("WF_UI_TELEMETRY", "betterstack").env("EXPO_PUBLIC_BETTERSTACK_HOST", host);
             }
         }
     }
     let status = waits::status(python.env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
-        .args(["-B", "-m", "fuzzer", "--wf"])
+        .args(["-B", "-m", "ui", "--wf"])
         .arg(binary)
-        .args(args), fuzzer_timeout(args));
+        .args(args), ui_timeout(args));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -110,10 +110,10 @@ fn fuzzer(args: &[String]) -> Option<i32> {
     })
 }
 
-fn fuzzer_timeout(args: &[String]) -> std::time::Duration {
+fn ui_timeout(args: &[String]) -> std::time::Duration {
     let standard = std::time::Duration::from_secs(1800);
-    let [verb, operation, options @ ..] = args else { return standard; };
-    if verb != "dataset" || operation != "stage" {
+    let [group, verb, operation, options @ ..] = args else { return standard; };
+    if [group, verb, operation] != ["crawl", "dataset", "stage"] {
         return standard;
     }
     let directory = options.iter().enumerate().rev().find_map(|(index, arg)| match arg.as_str() {
@@ -242,7 +242,7 @@ fn test(rest: &[String]) -> Option<i32> {
             return Some(2);
         }
         Some("prepare") => {
-            if std::env::var("WF_FUZZER_TELEMETRY").as_deref() == Ok("betterstack")
+            if std::env::var("WF_UI_TELEMETRY").as_deref() == Ok("betterstack")
                 && rest.iter().any(|arg| arg == "--web") && !rest.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
             {
                 let pair = [("EXPO_PUBLIC_BETTERSTACK_HOST", "BETTERSTACK_INGEST_HOST"),
@@ -356,7 +356,7 @@ fn mcp_guard(rest: &[String]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn given_a_large_fuzzer_archive_when_staging_then_the_cli_has_time_for_all_parts() {
+    fn given_a_large_crawl_archive_when_staging_then_the_cli_has_time_for_all_parts() {
         // Given a screenshot archive and both forms of SQLite evidence
         let directory = tempfile::tempdir().unwrap();
         let file = |name, bytes| {
@@ -370,18 +370,18 @@ mod tests {
         let path = directory.path().to_str().unwrap();
 
         // When the stage arguments are parsed
-        let stage = super::words(&["dataset", "stage", "--directory", path], &[]);
-        let stage_inline = super::words(&["dataset", "stage"], &[format!("--directory={path}")]);
-        let other = super::words(&["dataset", "verify", "--directory", path], &[]);
+        let stage = super::words(&["crawl", "dataset", "stage", "--directory", path], &[]);
+        let stage_inline = super::words(&["crawl", "dataset", "stage"], &[format!("--directory={path}")]);
+        let other = super::words(&["crawl", "dataset", "verify", "--directory", path], &[]);
 
         // Then only staging uses the size of the selected transport files
         let budget = 1800 + 772 * 16;
-        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), budget);
-        assert_eq!(super::fuzzer_timeout(&stage_inline).as_secs(), budget);
-        assert_eq!(super::fuzzer_timeout(&other).as_secs(), 1800);
+        assert_eq!(super::ui_timeout(&stage).as_secs(), budget);
+        assert_eq!(super::ui_timeout(&stage_inline).as_secs(), budget);
+        assert_eq!(super::ui_timeout(&other).as_secs(), 1800);
 
         std::fs::remove_file(directory.path().join("crawl.sqlite.gz")).unwrap();
-        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), 1800 + 2137 * 16);
+        assert_eq!(super::ui_timeout(&stage).as_secs(), 1800 + 2137 * 16);
     }
 
     #[test]

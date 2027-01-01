@@ -1,0 +1,15 @@
+Usage: wf ui chart map [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--rank-against SQLITE [--changed FILE]]
+       wf ui chart contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
+       wf ui chart contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
+                              [--record-to SQLITE --crawl-id ID] [--out FILE]
+
+What the app's source says about its screens, without opening a device.
+
+Map reads Expo routes, layouts, and controls without opening a
+device. It reports source locations, stable candidate IDs, conditions, and
+a graph of route and state nodes linked by actions. A null destination marks
+an effect the source analysis could not resolve.
+
+Contracts plans the navigation checks the source implies, from a saved map.
+--verify replays one runnable check in a browser and --record-to saves the
+result in a crawl database.
