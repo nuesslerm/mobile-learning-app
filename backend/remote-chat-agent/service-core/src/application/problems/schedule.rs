@@ -123,7 +123,7 @@ impl Problems {
         load_images: bool,
     ) -> Vec<Source> {
         let mut sources = entry.sources.clone();
-        for source in &mut sources {
+        for (i, source) in sources.iter_mut().enumerate() {
             if skip_request && entry.sources.last().is_some_and(|s| s.id == source.id) {
                 continue;
             }
@@ -132,7 +132,8 @@ impl Problems {
             if let Some(press) = &source.desktop {
                 prompt.push_str(&format!(" (capture {} · {})", press.sequence, source.id));
                 if let Some(ax) = &press.ax {
-                    ax.append_to(prompt);
+                    let previous = entry.sources[..i].last().and_then(Source::ax);
+                    ax.append_after(previous, prompt);
                 }
             }
             if source.kind == "image" && source.image.is_none() && load_images {
@@ -211,9 +212,10 @@ impl Problems {
         let [source] = capture.sources.as_slice() else {
             return None;
         };
+        let retry = needs_retry(prior);
         if source.desktop.is_none()
-            || source.image.is_none()
-            || (!prior.is_answered() && !needs_retry(prior))
+            || (source.image.is_none() && !(retry && source.ax().is_some()))
+            || (!prior.is_answered() && !retry)
             || capture.steer
             || capture.trial != Trial::Combined
             || prior.sources.iter().any(|s| s.id == source.id)

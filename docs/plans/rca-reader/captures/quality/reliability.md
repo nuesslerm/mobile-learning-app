@@ -193,3 +193,19 @@ A [Reader change](https://github.com/nuesslerm/mobile-learning-app/commit/468934
 RCA had recorded a complete answer that read three fields from a two-field adjacency list. The service now checks Python syntax trees for a list of empty lists, a consistent tuple width in append calls and a conflicting loop target in the same scope. Mixed writes, unrecognized uses, slices and starred targets fall outside this check. A mismatch enters the existing repair path within the original time limit. No generated Python runs inside the service. In the new hybrid trial the model itself kept the full edge list. The regression test demonstrates detection independently of the live model result.
 
 The new Firefox Oranges trial stopped inside the loop and the next press stopped after the opening cue. Both remain failures. Four correct Flight first answers in this small sample do not establish that the timeout rate improved.
+
+## January 1 · What if both models have the same delay or input?
+
+The failed Firefox Oranges AX capture left an incomplete answer. Its follow-up included all 198 earlier blocks in the same order and added a consent notice. The earlier solver waited for routing. The service now prepares a private solution while routing a failed AX answer, as it does for screenshots. It publishes only a confirmed revision. A test with 12 seconds of simulated routing failed the 14-second completion bound before the change and passed afterward. A successful AX answer still takes the existing route.
+
+The solver prompt also represents a whole unchanged, same-scope prefix once. New blocks follow the repeat notice. Changed roles, reordered blocks and one-character corrections keep both readings. The store always retains both original documents. The regression test saw the same constraint twice before the change and once afterward.
+
+[Isolated follow-up trials](recovery.json) started with a copy of the exact failed first answer. A real CMLA debug submission supplied the same second capture to each local service. Request size is the number of characters in one solver prompt. All three kept the original 30-second budget.
+
+| Change | Characters | First solver start | Backup start | Executable checks | Complete answer |
+| --- | ---: | ---: | ---: | --- | --- |
+| Overlap routing | 23,624 | 0 ms | 5,003 ms | No code | No |
+| Also remove repeated blocks | 16,130 | 0 ms | 5,003 ms | No code | No |
+| Also use fast M3 backup in the experiment | 16,130 | 1 ms | 5,381 ms | 5/5 | No |
+
+The shorter prompt saved 32% of the characters. Neither the overlap nor the shorter prompt alone demonstrated a recovery. One startup control had no executor connection, failed immediately and produced no inference. After checking that the executor attached, the measured requests reached both models. The faster backup ran out of time during pseudocode. It omitted cost, example, takeaway and walkthrough. Keep the existing Python model setting. The separate proposal to move the full task after the code also lost a first screenshot to timeout, then replaced a working partial answer on Firefox with a wrong one. That change was discarded.

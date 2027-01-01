@@ -1222,6 +1222,35 @@ async fn given_a_failed_answer_when_a_new_press_repeats_the_view_then_one_retry_
 }
 
 #[tokio::test(start_paused = true)]
+async fn given_a_longer_ax_document_when_solving_then_send_the_shared_blocks_once_and_keep_both_sources() {
+    let provider = Arc::new(Script {
+        route: Some("## Answer\nEVIDENCE"),
+        ..Default::default()
+    });
+    let (owner, _) = chat_engine(&provider);
+    owner.submit(reading("root", 1, "B is closed")).await.unwrap();
+    settle(&owner).await;
+    let mut wire = desktop("more", "ax", false, true);
+    wire["parent"] = "root".into();
+    wire["mode"] = "continue".into();
+    wire["sources"][0]["desktop"]["ax"]["blocks"][1]["text"] = "B is closed".into();
+    wire["sources"][0]["desktop"]["ax"]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"role":"AXStaticText","text":"The last stop is D"}));
+    owner.submit(serde_json::from_value(wire).unwrap()).await.unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let task = tasks.iter().find(|t| t.sources.len() == 2 && !t.prompt.starts_with("Classify")).unwrap();
+    assert_eq!(task.prompt.matches("B is closed").count(), 1);
+    assert!(task.prompt.contains("The last stop is D"));
+    let saved = owner.snapshot();
+    let sources = &saved["answers"][1]["sources"];
+    assert_eq!(sources[0]["desktop"]["ax"]["blocks"][1]["text"], "B is closed");
+    assert_eq!(sources[1]["desktop"]["ax"]["blocks"][1]["text"], "B is closed");
+}
+
+#[tokio::test(start_paused = true)]
 async fn given_a_repeated_document_when_the_press_id_changes_then_the_saved_receipt_needs_no_model()
 {
     let provider = Arc::new(Script::default());
@@ -1327,6 +1356,10 @@ async fn given_a_one_character_correction_when_the_router_would_ignore_it_then_t
         state["answers"][1]["sources"][1]["desktop"]["ax"]["blocks"][1]["text"],
         "n <= 7"
     );
+    let tasks = provider.tasks.lock().unwrap();
+    let revision = tasks.iter().find(|t| t.sources.len() == 2).unwrap();
+    assert!(revision.prompt.contains("n < 7"));
+    assert!(revision.prompt.contains("n <= 7"));
 }
 
 #[tokio::test(start_paused = true)]
@@ -1458,20 +1491,25 @@ async fn given_a_large_window_when_solving_then_the_model_sees_a_preview_and_sou
 #[tokio::test(start_paused = true)]
 async fn given_a_slow_route_when_a_window_adds_evidence_then_solving_overlaps_without_publishing_early(
 ) {
-    slow_revision("complete", "## Answer\nEVIDENCE").await;
+    slow_revision("complete", "## Answer\nEVIDENCE", false).await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn given_a_failed_answer_when_a_second_view_repeats_it_then_solving_uses_the_routing_time() {
-    slow_revision("failed", "## Answer\nREPEAT").await;
+    slow_revision("failed", "## Answer\nREPEAT", false).await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn given_an_interrupted_answer_when_more_evidence_arrives_then_solving_uses_the_routing_time() {
-    slow_revision("interrupted", "## Answer\nEVIDENCE").await;
+    slow_revision("interrupted", "## Answer\nEVIDENCE", false).await;
 }
 
-async fn slow_revision(status: &str, classification: &'static str) {
+#[tokio::test(start_paused = true)]
+async fn given_a_failed_answer_when_ax_adds_context_then_solving_uses_the_routing_time() {
+    slow_revision("failed", "## Answer\nEVIDENCE", true).await;
+}
+
+async fn slow_revision(status: &str, classification: &'static str, ax: bool) {
     let provider = Arc::new(Script {
         route: Some(classification),
         route_delay: 12,
@@ -1491,11 +1529,16 @@ async fn slow_revision(status: &str, classification: &'static str) {
     settle(&owner).await;
     owner.lock().answers[0].status = status.into();
     let before = owner.snapshot();
-    let mut wire = desktop("scroll", "screenshot", true, false);
-    wire["parent"] = "root".into();
-    wire["mode"] = "continue".into();
+    let capture = if ax {
+        reading("scroll", 3, "The last stop must be reached before noon")
+    } else {
+        let mut wire = desktop("scroll", "screenshot", true, false);
+        wire["parent"] = "root".into();
+        wire["mode"] = "continue".into();
+        serde_json::from_value(wire).unwrap()
+    };
     let start = TEST_CLOCK();
-    let request = owner.submit(serde_json::from_value(wire).unwrap());
+    let request = owner.submit(capture);
     tokio::pin!(request);
     tokio::select! {
         _ = waits::pace_async("before route decision", Duration::from_secs(11)) => {},

@@ -1,0 +1,111 @@
+[
+  {
+    "experiment": "Overlap",
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "calls": [
+      {
+        "backup": false,
+        "variant": "low",
+        "startMs": 0,
+        "endMs": 30003,
+        "result": "deadline",
+        "characters": 23624
+      },
+      {
+        "backup": true,
+        "variant": null,
+        "startMs": 5003,
+        "endMs": 30004,
+        "result": "deadline",
+        "characters": 23624
+      }
+    ],
+    "code": null,
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "experiment": "Overlap and exact prefix",
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "calls": [
+      {
+        "backup": false,
+        "variant": "low",
+        "startMs": 0,
+        "endMs": 30001,
+        "result": "deadline",
+        "characters": 16130
+      },
+      {
+        "backup": true,
+        "variant": null,
+        "startMs": 5003,
+        "endMs": 30008,
+        "result": "deadline",
+        "characters": 16130
+      }
+    ],
+    "code": null,
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "experiment": "Overlap, prefix and fast backup",
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "failed",
+    "missing": [
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "calls": [
+      {
+        "backup": false,
+        "variant": "low",
+        "startMs": 1,
+        "endMs": 8177,
+        "result": "cancelled",
+        "characters": 16130
+      },
+      {
+        "backup": true,
+        "variant": "none",
+        "startMs": 5381,
+        "endMs": 30003,
+        "result": "deadline",
+        "characters": 16130
+      }
+    ],
+    "code": "04f3fa1f8bbec63b3487c29b002272f4abe38ffd5b0926b4d45109193f11bce6",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  }
+]

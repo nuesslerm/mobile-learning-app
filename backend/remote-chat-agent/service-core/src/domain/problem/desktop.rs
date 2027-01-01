@@ -128,12 +128,32 @@ impl Document {
     }
 
     pub fn append_to(&self, prompt: &mut String) {
+        self.append_after(None, prompt);
+    }
+
+    pub fn append_after(&self, previous: Option<&Self>, prompt: &mut String) {
         let scope = match self.scope {
             Scope::Visible => "visible content only",
             Scope::Document => "document including offscreen content",
         };
-        let _ = write!(prompt, "\nAccessibility text ({scope}):");
-        for block in &self.blocks {
+        // Preserve edits and ordering. Only elide an exact, complete preceding observation.
+        let blocks = match previous
+            .filter(|doc| doc.scope == self.scope)
+            .and_then(|doc| self.blocks.strip_prefix(doc.blocks.as_slice()))
+        {
+            Some(extra) => {
+                let _ = write!(prompt, "\nAccessibility text ({scope}) repeats the previous capture in full.");
+                if !extra.is_empty() {
+                    prompt.push_str(" Additional blocks:");
+                }
+                extra
+            }
+            None => {
+                let _ = write!(prompt, "\nAccessibility text ({scope}):");
+                self.blocks.as_slice()
+            }
+        };
+        for block in blocks {
             let _ = write!(prompt, "\n[{}] {}", block.role, block.text);
         }
     }

@@ -244,3 +244,27 @@ test("Given identical recorded flights and grids, when scoring a fix then keep f
   assert.equal(cases[4].code, null);
   assert.deepEqual(cases[12].checks, Array(4).fill("pass"));
 });
+
+test("Given a failed AX answer, when replaying the same follow-up then account for the shared budget and partial recovery", () => {
+  const cases = json("recovery.json");
+  const source = inputs.find((item: { browser: string; case: string }) =>
+    item.browser === "firefox" && item.case === "oranges").steps[1].ax.id;
+  assert.equal(cases.length, 3);
+  for (const row of cases) {
+    assert.equal(row.source, source);
+    assert.equal(row.calls.length, 2);
+    const [primary, backup] = row.calls;
+    assert.equal(primary.backup, false);
+    assert.equal(backup.backup, true);
+    assert.ok(primary.startMs < 100);
+    assert.ok(backup.startMs >= 5000);
+    assert.equal(primary.characters, backup.characters);
+    assert.equal(backup.result, "deadline");
+    assert.equal(row.status, "failed");
+    assert.ok(row.missing.includes("Example"));
+  }
+  assert.ok(cases[1].calls[0].characters < cases[0].calls[0].characters);
+  assert.deepEqual(cases[1].checks, ["no code"]);
+  assert.deepEqual(cases[2].checks, Array(5).fill("pass"));
+  assert.match(cases[2].code, /^[0-9a-f]{64}$/);
+});
