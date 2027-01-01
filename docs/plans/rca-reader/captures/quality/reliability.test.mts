@@ -198,3 +198,26 @@ test("Given two Flight timeouts, when scoring the first press then separate runn
     }
   }
 });
+
+test("Given two views of a design, when checking the revision then keep first-view guesses separate", () => {
+  const cases = json("defaults.json");
+  assert.equal(cases.length, 16);
+  for (const row of cases) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === "workers");
+    const mode = row.browser === "chrome" ? "hybrid" : "image";
+    assert.deepEqual(row.source, input.steps.map((s: Record<string, { id: string }>) => s[mode].id));
+    assert.equal(row.status.length, 2);
+    assert.equal(row.digest.length, 2);
+    for (const hash of row.digest) assert.match(hash, /^[0-9a-f]{64}$/);
+    if (row.executionExit === 0) assert.equal(Object.keys(row.checks).length, 9);
+    else assert.equal(row.checks, null);
+  }
+  const hosted = cases.filter((r: { client: string }) => r.client !== "local-api");
+  assert.equal(hosted.length, 4);
+  for (const row of hosted) {
+    assert.match(row.run, /^run-[a-f0-9]{16}$/);
+    assert.ok(Object.values(row.checks).every(Boolean));
+  }
+  assert.equal(hosted.filter((r: { firstTypeDefaults: string[] }) => r.firstTypeDefaults.length).length, 3);
+});

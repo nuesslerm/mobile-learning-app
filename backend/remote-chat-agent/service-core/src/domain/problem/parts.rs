@@ -208,6 +208,10 @@ pub fn design(text: &str) -> bool {
     body(text, "Cost").is_some_and(|cost| cost.trim_start().starts_with("Design trade-off:"))
 }
 
+fn unknown_type(name: &str, declared: &std::collections::BTreeSet<&str>) -> bool {
+    name.starts_with(char::is_uppercase) && !declared.contains(name) && !declared.contains("*")
+}
+
 fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
     let Some(code) = python(text) else {
         return Vec::new();
@@ -258,6 +262,15 @@ fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
             }
         }
     }
+    let body = &module.syntax().body;
+    let imports = body.iter().filter_map(|s| s.as_import_from_stmt()).flat_map(|s| &s.names)
+        .map(|a| a.asname.as_ref().unwrap_or(&a.name).as_str());
+    let aliases = body.iter().filter_map(|s| s.as_assign_stmt()).flat_map(|s| &s.targets)
+        .chain(body.iter().filter_map(|s| s.as_type_alias_stmt()).map(|a| a.name.as_ref()))
+        .chain(body.iter().filter_map(|s| s.as_ann_assign_stmt()).map(|a| a.target.as_ref()))
+        .filter_map(|t| t.as_name_expr().map(|n| n.id.as_str()));
+    let declared: std::collections::BTreeSet<_> = classes.iter().map(|c| c.name.as_str())
+        .chain(imports).chain(aliases).collect();
     let mut links = Vec::new();
     let mut settings = std::collections::BTreeSet::new();
     for owner in &classes {
@@ -272,6 +285,13 @@ fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
             let mut types = vec![field.annotation.as_ref()];
             while let Some(ty) = types.pop() {
                 if let Some(union) = ty.as_bin_op_expr().filter(|op| op.op.as_str() == "|") {
+                    // A platform type copied from an API signature can make the class fail at import.
+                    if [&union.left, &union.right].iter()
+                        .filter_map(|arm| arm.as_name_expr())
+                        .any(|n| unknown_type(n.id.as_str(), &declared))
+                    {
+                        return Vec::new();
+                    }
                     types.push(&union.right);
                     types.push(&union.left);
                 } else if let Some(generic) = ty.as_subscript_expr() {
@@ -614,6 +634,23 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_an_undeclared_field_type_when_screening_a_design_then_wait_for_a_runnable_model() {
+        let draft = "## Question\nModel a feed\n## Answer\n- Feed owns settings.\n- Supply a location.\n## Code\n~~~python\nfrom dataclasses import dataclass\n@dataclass\nclass Settings:\n  enabled: bool\n@dataclass\nclass Feed:\n  location: str | Address\n  settings: Settings\n~~~\n## Cost\nDesign trade-off: One extra record.";
+        assert_eq!(super::design_backup_valid(draft), Some(false));
+        assert!(super::problems(draft, true).contains(&"Code"));
+        for definition in [
+            "from pathlib import Path as Address",
+            "Address = str",
+            "Address: type = str",
+            "class Address: pass",
+        ] {
+            let fixed = draft.replace("from dataclasses", &format!("{definition}\nfrom dataclasses"));
+            assert_eq!(super::design_backup_valid(&fixed), Some(true));
+            assert!(!super::problems(&fixed, true).contains(&"Code"));
+        }
+    }
+
     #[test]
     fn given_a_nested_example_when_the_keyword_belongs_to_the_wrong_class_then_the_backup_cannot_win() {
         let design = "## Question\nModel an export\n## Answer\n- Export owns settings.\n- Choose the format.\n## Code\n~~~python\nfrom dataclasses import dataclass\n@dataclass\nclass Settings:\n  name: str = ''\n@dataclass\nclass Export:\n  settings: Settings\n  kind: str = 'csv'\nExport(settings=Settings(kind='json'))\n~~~";
