@@ -1,4 +1,5 @@
-Usage: wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]
+Usage: wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>]
+                           [--on <page,page,...>] [--check]
 
 Writes the script that lays the library file out and reads it back. Every component becomes a named section holding a
 strict grid: its showcase states are the rows, and the page decides the columns.
@@ -18,6 +19,7 @@ strip again, and a new one stands outside a section.
   --out     where the script goes
   --skins   the skins, in the order of their columns (default: tamagui,orca,rn,shadcn)
   --page    the page that holds the component sets (default: Components)
+  --on      the script lays out and reads only these pages: a large file takes one script a page, or Figma ends the run
   --check   the script lays nothing out and only reads the file back
 
 Result: {script, chars, pages, components, cells, check}: the pages in their order, and how many components and grid

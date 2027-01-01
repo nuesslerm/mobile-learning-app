@@ -2,7 +2,7 @@
 // section holding a strict grid, its showcase states the rows and the page's columns across: the component set itself
 // on the sets page, instances standing in a skin's and an appearance's variable modes on the others. A heading links
 // each section to the same component on the other pages. It then reads the file back and answers what is not as planned;
-// with `check` it only reads.
+// with `check` it only reads, and with `on` it lays out and reads only the pages named there.
 
 interface Column {
   label: string;
@@ -20,6 +20,7 @@ interface StructureData {
   pages: PagePlan[];
   items: { set: string; states: string[] }[];
   check?: boolean;
+  on?: string[];
 }
 
 interface Box {
@@ -107,6 +108,7 @@ const variantName = (skin: string, state: string) => `Skin=${skin}, State=${stat
 const cellName = (column: Column, state: string) => `${column.label}/${state}`;
 const named = (nodes: StructureNode[], type: string, name: string) => nodes.find((node) => node.type === type && node.name === name);
 const pageNamed = (name: string) => figma.root.children.find((page) => page.name === name);
+const asked = (data: StructureData) => data.pages.filter((plan) => data.on?.includes(plan.name) ?? true);
 
 // Where each column and row starts, the widest and tallest cell deciding, and the size of the whole grid.
 function grid(sizes: (Box | undefined)[][], columns: number) {
@@ -131,6 +133,23 @@ function label(section: StructureNode, name: string, characters: string, strong:
   return text;
 }
 
+// Every page's section of every component, a missing one made empty: a link needs the section it leads to, laid out yet or not.
+async function everySection(data: StructureData): Promise<Map<string, StructureNode>> {
+  const sections = new Map<string, StructureNode>();
+  for (const plan of data.pages) {
+    const page = pageNamed(plan.name) ?? figma.createPage();
+    page.name = plan.name;
+    await figma.setCurrentPageAsync(page);
+    for (const item of data.items) {
+      const section = named(page.children, 'SECTION', item.set) ?? figma.createSection();
+      section.name = item.set;
+      page.appendChild(section);
+      sections.set(`${plan.name}/${item.set}`, section);
+    }
+  }
+  return sections;
+}
+
 async function draw(data: StructureData): Promise<void> {
   await figma.loadFontAsync(REGULAR);
   await figma.loadFontAsync(STRONG);
@@ -151,18 +170,13 @@ async function draw(data: StructureData): Promise<void> {
     stand(frame, skins, column.skin);
     stand(frame, schemes, column.scheme);
   };
-  const sections = new Map<string, StructureNode>();
-  for (const plan of data.pages) {
-    const page = pageNamed(plan.name) ?? figma.createPage();
-    page.name = plan.name;
-    await figma.setCurrentPageAsync(page);
+  const sections = await everySection(data);
+  for (const plan of asked(data)) {
+    await figma.setCurrentPageAsync(pageNamed(plan.name) as StructureNode);
     let top = 0;
     for (const item of data.items) {
       const set = named(sets, 'COMPONENT_SET', item.set);
-      const section = named(page.children, 'SECTION', item.set) ?? figma.createSection();
-      section.name = item.set;
-      page.appendChild(section);
-      sections.set(`${plan.name}/${item.set}`, section);
+      const section = sections.get(`${plan.name}/${item.set}`) as StructureNode;
       for (const child of [...section.children]) if (child !== set) child.remove();
       const variants = item.states.map((state) => plan.columns.map((column) => set?.children.find((node) => node.name === variantName(column.skin, state))));
       const { xs, ys, wide, width, height } = grid(variants, plan.columns.length);
@@ -213,7 +227,7 @@ async function draw(data: StructureData): Promise<void> {
       top += section.height + BETWEEN_SECTIONS;
     }
   }
-  for (const plan of data.pages) {
+  for (const plan of asked(data)) {
     await figma.setCurrentPageAsync(pageNamed(plan.name) as StructureNode);
     for (const item of data.items) {
       const section = sections.get(`${plan.name}/${item.set}`) as StructureNode;
@@ -296,9 +310,14 @@ async function read(data: StructureData): Promise<Pick<Structured, 'pages' | 'fi
     const found = collections.find((one) => one.name === collection);
     return found ? ([found.id, found.modes.find((one) => one.name === name)?.modeId] as const) : undefined;
   };
+  // Figma loads a page's nodes only once it was shown, and a link is checked against the page it leads to.
+  for (const plan of data.pages) {
+    const page = pageNamed(plan.name);
+    if (page) await figma.setCurrentPageAsync(page);
+  }
   const order = data.pages.map((plan) => figma.root.children.findIndex((page) => page.name === plan.name));
   if (order.some((at, i) => at >= 0 && order.slice(0, i).some((before) => before > at))) findings.push({ page: '', what: `the pages are not in the order ${data.pages.map((plan) => plan.name).join(', ')}` });
-  for (const plan of data.pages) {
+  for (const plan of asked(data)) {
     const page = pageNamed(plan.name);
     if (!page) {
       findings.push({ page: plan.name, what: 'the page is missing' });

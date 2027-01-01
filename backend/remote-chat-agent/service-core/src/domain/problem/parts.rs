@@ -232,6 +232,32 @@ fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
     if !stubs_only {
         return Vec::new();
     }
+    if screen_backup {
+        let mut calls: Vec<_> = module.syntax().body.iter().filter_map(|stmt| {
+            stmt.as_assign_stmt()
+                .map(|s| s.value.as_ref())
+                .or_else(|| stmt.as_expr_stmt().map(|s| s.value.as_ref()))?
+                .as_call_expr()
+        }).collect();
+        while let Some(call) = calls.pop() {
+            calls.extend(call.arguments.args.iter().filter_map(|arg| arg.as_call_expr()));
+            calls.extend(call.arguments.keywords.iter().filter_map(|arg| arg.value.as_call_expr()));
+            let Some(name) = call.func.as_name_expr() else {
+                continue;
+            };
+            let Some(class) = classes.iter().find(|class| class.name.as_str() == name.id.as_str()) else {
+                continue;
+            };
+            for key in call.arguments.keywords.iter().filter_map(|arg| arg.arg.as_ref()) {
+                let declared = class.body.iter().filter_map(|s| s.as_ann_assign_stmt()).any(|field| {
+                    field.target.as_name_expr().is_some_and(|target| target.id.as_str() == key.as_str())
+                });
+                if !declared {
+                    return Vec::new();
+                }
+            }
+        }
+    }
     let mut links = Vec::new();
     let mut settings = std::collections::BTreeSet::new();
     for owner in &classes {
@@ -588,6 +614,14 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_nested_example_when_the_keyword_belongs_to_the_wrong_class_then_the_backup_cannot_win() {
+        let design = "## Question\nModel an export\n## Answer\n- Export owns settings.\n- Choose the format.\n## Code\n~~~python\nfrom dataclasses import dataclass\n@dataclass\nclass Settings:\n  name: str = ''\n@dataclass\nclass Export:\n  settings: Settings\n  kind: str = 'csv'\nExport(settings=Settings(kind='json'))\n~~~";
+        assert_eq!(super::design_backup_valid(design), Some(false));
+        let valid = design.replace("Settings(kind='json')", "Settings(name='daily'), kind='json'");
+        assert_eq!(super::design_backup_valid(&valid), Some(true));
+    }
+
     #[test]
     fn given_a_fast_proposal_when_a_setting_has_two_owners_then_keep_waiting_for_the_primary() {
         let start = "## Question\nConfigure reports\n## Code\n~~~python\nclass Preferences:\n  mode: Literal['fast', 'slow'] = 'fast'\n";

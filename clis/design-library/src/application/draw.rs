@@ -139,6 +139,8 @@ pub struct ArrangePages<'a> {
     pub page: &'a str,
     /// The program only reads the file back.
     pub check: bool,
+    /// The pages it lays out and reads; empty for all of them.
+    pub on: &'a [&'a str],
     pub out: &'a Path,
 }
 
@@ -149,11 +151,17 @@ impl Message for ArrangePages<'_> {
 
 impl Handler<ArrangePages<'_>> for Design {
     fn handle(&mut self, ask: ArrangePages<'_>) -> Result<Value, Failure> {
-        let ArrangePages { layers, skins, page, check, out } = ask;
+        let ArrangePages { layers, skins, page, check, on, out } = ask;
         let mut planned = plan(&self.showcase.captured(layers)?, skins, page);
         let pages: Vec<Value> = planned["pages"].as_array().into_iter().flatten().map(|one| one["name"].clone()).collect();
         let (components, cells) = (planned["items"].as_array().map_or(0, Vec::len), cells(&planned));
         planned["check"] = json!(check);
+        if let Some(unknown) = on.iter().find(|name| !pages.contains(&json!(name))) {
+            return Err(failed(format!("--on names {unknown}; the pages are {}", json!(pages)), "name pages of the plan, separated by commas"));
+        }
+        if !on.is_empty() {
+            planned["on"] = json!(on);
+        }
         let text = self.canvas.program(&Plan::Structure(&planned))?;
         self.canvas.hand_over(&text, out, A_FILE)?;
         Ok(json!({ "script": out, "chars": text.chars().count(), "pages": pages, "components": components, "cells": cells, "check": check }))
