@@ -112,7 +112,7 @@ def algorithms(case: str, code: str, vectors: list) -> tuple[list, bool | None]:
 
 def worker_checks(text: str, step: int) -> list:
     """Only credit explicit, observable claims. Ambiguous prose needs review."""
-    text = text.lower()
+    text = re.sub(r"(?m)^(from|import) .*?$", "", text.lower())
     claims = [r"\bmodule\b", r"\bimports?\b", r"\bname\b", r"\bclass\s+\w+"]
     if step == 2:
         claims.extend(

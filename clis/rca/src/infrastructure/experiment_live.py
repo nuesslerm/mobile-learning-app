@@ -351,6 +351,7 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
 
 def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
     from libraries.evaluation.python.score import score
+    from libraries.evaluation.python.summary import summarize
     from experiment_checks import verify, algorithms, worker_checks
 
     verify()
@@ -466,6 +467,7 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
         )
     return dict(
         rows=rows,
+        summary=summarize(rows),
         usage=ledger.summary("exploration"),
         definition=plan["definition"],
         versions=plan["access"]["versions"],

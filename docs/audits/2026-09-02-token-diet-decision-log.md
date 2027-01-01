@@ -7074,3 +7074,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-01 · Native screen pilot (#145 E1)
 
 - [First matched pair](../plans/rca-reader/experiments/E1a.cast) used 16,465 and 34,700 reported tokens. Sonnet low took 10.45 s and Sol low 20.07 s on one Oranges capture. Both passed five examples. Count these calls in the screen and resume without repeating them.
+
+### 2027-01-01 · Hybrid screen (#145 E1)
+
+- [36 native receipts](../plans/rca-reader/experiments/screen.md) include the pilot. 35 passed and 29 finished by 30 seconds. Pick Sonnet medium and Sol low for focused repetitions. Keep the two subscriptions independent and update usage estimates from hybrid observations.

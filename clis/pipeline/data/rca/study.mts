@@ -1,7 +1,10 @@
 function studyReason(row) {
   const c = row.card;
   if (c.generated === false) return 'Generation failed';
-  if (c.structure === false) return 'Missing sections';
+  if (c.structure === false)
+    return 'Invalid or missing ' + (row.missing?.join(', ') || 'sections');
+  if (c.retained === false) return 'Lost earlier constraint';
+  if (c.requirements === false) return 'Design requirement missed';
   if (c.interface === false) return 'Wrong interface';
   if (c.algorithm === false) return 'Failed checks';
   if (c.applied === false) return 'Missed requirement';
@@ -22,6 +25,41 @@ function studyDetails(rows, chosen) {
       '   /   '
     )
   );
+  if (opened.phase) {
+    el(
+      'p',
+      panel,
+      timestamp(
+        { started: new Date(Number(opened.startedNs) / 1e6).toISOString() },
+        true
+      ) +
+        ' Berlin   /   ' +
+        opened.phase +
+        '   /   Repeat ' +
+        opened.rep +
+        '   /   ' +
+        (opened.tokens?.toLocaleString() ?? 'Unknown') +
+        ' tokens'
+    );
+    el(
+      'p',
+      panel,
+      'First text ' +
+        fmt(opened.first) +
+        '   /   Python parsed ' +
+        fmt(opened.codeAvailableMs) +
+        '   /   CLI complete ' +
+        fmt(opened.card.completionMs)
+    );
+    el(
+      'p',
+      panel,
+      'Input ' +
+        opened.inputHash +
+        '   /   Revision ' +
+        opened.revision.slice(0, 9)
+    );
+  }
   const links = el('div', panel, null, 'actions');
   if (opened.run && /^run-[a-zA-Z0-9-]+$/.test(opened.run)) {
     const run = recordings.find((r) => r.id === opened.run && r.available);
@@ -78,6 +116,7 @@ function studyDetails(rows, chosen) {
 
 export async function studyView() {
   shell('Reader benchmarks');
+  main.classList.add('model-study');
   heading(
     'Model experiments',
     'Fresh calls only   /   Unknown scores stay unscored   /   CLI durations exclude Reader rendering'
@@ -112,7 +151,10 @@ export async function studyView() {
       row.prompt,
       row.variant,
       step(row.card),
-    ].join(' · ');
+      row.phase,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   }
@@ -178,7 +220,7 @@ export async function studyView() {
       'p',
       box,
       'Median ' +
-        fmt(percentile(times, 0.5)) +
+        fmt(studyMedian(times)) +
         '   /   p95 ' +
         fmt(percentile(times)) +
         '   /   n = ' +
@@ -237,5 +279,74 @@ export async function studyView() {
       go(el('td', tr), 'Inspect →', 'experiments', { call: r.id });
     }
   );
+  studyOverview(groups);
   if (history.state?.y) scrollTo(0, history.state.y);
+}
+
+function studyOverview(groups) {
+  const measured = [...groups].filter(([, all]) => all.some((r) => r.phase));
+  if (!measured.length) return;
+  const panel = section(
+    main,
+    'All measured settings',
+    'Every scored submission   /   Sorted by pass rate, then completion time   /   Compare only matching inputs above'
+  );
+  const summary = measured.map(([key, all]) => {
+    const times = all.map((r) => r.card.completionMs).filter(Number.isFinite);
+    const count = all.filter((r) => r.card.correctness === true).length;
+    const tokens = all.map((r) => r.tokens).filter(Number.isFinite);
+    const link = document.createElement('a');
+    const r = all[0];
+    link.title = key;
+    link.textContent = [
+      r.model,
+      r.effort,
+      step(r.card),
+      r.phase === 'routine' ? r.prompt.split(' · ')[0] : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    link.href = urlFor('experiments', { candidate: key, call: null });
+    return {
+      pass: count / all.length,
+      latency: studyMedian(times) ?? Infinity,
+      cells: [
+        link,
+        new Set(all.map((r) => r.task)).size,
+        count + ' / ' + all.length,
+        all.filter((r) => r.card.correctness == null).length,
+        fmt(studyMedian(times)),
+        fmt(percentile(times)),
+        times.filter((ms) => ms <= 30000).length + ' / ' + all.length,
+        tokens.length
+          ? tokens.reduce((a, b) => a + b, 0).toLocaleString()
+          : '—',
+      ],
+    };
+  });
+  summary.sort((a, b) => b.pass - a.pass || a.latency - b.latency);
+  compactTable(
+    panel,
+    [
+      'Choose candidate',
+      'Cases',
+      'Passed',
+      'Unknown',
+      'Median',
+      'p95',
+      '≤30 s',
+      'Tokens',
+    ],
+    summary.map((s) => s.cells)
+  ).id = 'study-ranks';
+}
+
+function studyMedian(times) {
+  if (!times.length) return undefined;
+  const sorted = [...times].sort((a, b) => a - b);
+  return (
+    (sorted[Math.floor((times.length - 1) / 2)] +
+      sorted[Math.floor(times.length / 2)]) /
+    2
+  );
 }

@@ -587,7 +587,7 @@ def historical_report() -> dict:
     return historical(observations)
 
 
-def dashboard(directory: Path) -> dict:
+def dashboard(directory: Path, study: Path | None = None) -> dict:
     require((directory / "trends.html").is_file(), "publish a Reader catalog first")
     cases = load(ROOT / "docs/plans/rca-reader/captures/quality/single-solver.json")
     cards = {r["id"]: r["card"] for r in historical_report()["results"]}
@@ -631,10 +631,19 @@ def dashboard(directory: Path) -> dict:
                     ),
                 )
             )
+    linked = len(rows) - len(cases)
+    published = []
+    if study:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import experiment_live
+
+        report = experiment_live.run(sys.modules[__name__], ["results", str(study)])
+        published = report["rows"]
+        rows = published + rows
     with tempfile.NamedTemporaryFile(dir=directory, delete=False) as out:
         out.write(encode(dict(version=1, rows=rows)).encode())
     Path(out.name).replace(directory / "experiments.json")
-    return dict(live=0, archived=len(cases), linked=len(rows) - len(cases))
+    return dict(live=0, archived=len(cases), linked=linked, measured=len(published))
 
 
 def decision_check(private: Path) -> dict:
@@ -716,8 +725,8 @@ def main(args: list[str]) -> dict:
         import experiment_live
 
         return experiment_live.run(sys.modules[__name__], args)
-    if len(args) == 2 and args[0] == "dashboard":
-        return dashboard(Path(args[1]))
+    if len(args) in (2, 3) and args[0] == "dashboard":
+        return dashboard(Path(args[1]), Path(args[2]) if len(args) == 3 else None)
     if len(args) == 2 and args[0] == "decision-check":
         return decision_check(Path(args[1]))
     if len(args) == 2 and args[0] == "rollback":

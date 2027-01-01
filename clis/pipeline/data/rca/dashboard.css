@@ -1021,3 +1021,14 @@ body {
     justify-content: space-between;
   }
 }
+.model-study .sheet {
+  min-height: 0;
+  margin-bottom: 20px;
+}
+#dashboard #study-ranks td:first-child a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#dashboard #study-ranks td:first-child {
+  min-width: 250px;
+}
