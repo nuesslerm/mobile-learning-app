@@ -6981,3 +6981,9 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - Benchmark (Mac, six browser tests, no model): 1,034 spans, 900 kB, 16 use cases and 14 screens. Counting them takes under a second. 743 of the spans were one in-memory check of the Tamil font, asked once per glyph; it is no longer traced.
 - A candidate to split talks to three or more kinds of I/O, or makes ten or more I/O calls per run. These are thresholds for a look, not a verdict, so the table only puts them on top.
 - `wf perf frames --spans <port>` keeps the app's spans beside the frames of a simulator or emulator run.
+
+### 2027-01-01: every file store of the services opens a `db.*` span (#121 B4, U4)
+
+- One request to a deployed service reached Better Stack without its store: only the store in Oracle opened a span, and the ten stores in files did not. The dashboard therefore said "no I/O" for every use case of the agent service.
+- `backend/arch-rules/store-operations-are-traced.yml` refuses a store operation without `db_span` or `traced_db`. It has no exceptions; a store in memory does no I/O. The whole scan of the services takes 1.5 s with it.
+- The stored session, the threads, the schedules and the other files are named by what they keep (`db.schedules.load`), as the app names its ports.

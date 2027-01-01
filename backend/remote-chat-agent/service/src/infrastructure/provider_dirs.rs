@@ -3,6 +3,7 @@
 //! wrote it and reads it, and what it holds does not pass through the service. Which provider is chosen is a file beside the directories.
 use rca_cli_driver::domain::{credential_files, provider_env, Driver};
 use rca_group_accounts::ProviderDirs;
+use service_kit::trace::db_span;
 use std::path::{Path, PathBuf};
 
 pub struct ProviderFiles {
@@ -33,6 +34,7 @@ fn private(dir: &Path) -> Result<(), String> {
 
 impl ProviderDirs for ProviderFiles {
     fn ensure(&self, driver: Driver) -> Result<(), String> {
+        let _span = db_span("provider_dirs", "ensure").entered();
         let root = self.root.to_string_lossy();
         private(&self.root)?;
         private(&self.own(driver))?;
@@ -43,10 +45,12 @@ impl ProviderDirs for ProviderFiles {
     }
 
     fn signed_in(&self, driver: Driver) -> bool {
+        let _span = db_span("provider_dirs", "signed_in").entered();
         credential_files(driver).iter().any(|file| std::fs::metadata(self.own(driver).join(file)).is_ok_and(|m| m.is_file() && m.len() > 0))
     }
 
     fn clear(&self, driver: Driver) -> Result<(), String> {
+        let _span = db_span("provider_dirs", "clear").entered();
         for file in credential_files(driver) {
             let path = self.own(driver).join(file);
             match std::fs::remove_file(&path) {
@@ -59,15 +63,18 @@ impl ProviderDirs for ProviderFiles {
     }
 
     fn selected(&self) -> Option<Driver> {
+        let _span = db_span("provider_dirs", "selected").entered();
         Driver::parse(std::fs::read_to_string(self.root.join(SELECTED)).ok()?.trim())
     }
 
     fn select(&self, driver: Driver) -> Result<(), String> {
+        let _span = db_span("provider_dirs", "select").entered();
         private(&self.root)?;
         std::fs::write(self.root.join(SELECTED), driver.id()).map_err(|e| format!("{}: {e}", self.root.join(SELECTED).display()))
     }
 
     fn deselect(&self) -> Result<(), String> {
+        let _span = db_span("provider_dirs", "deselect").entered();
         match std::fs::remove_file(self.root.join(SELECTED)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", self.root.join(SELECTED).display())),
             _ => Ok(()),

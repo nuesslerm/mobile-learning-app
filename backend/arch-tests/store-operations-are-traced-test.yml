@@ -1,0 +1,10 @@
+id: store-operations-are-traced
+valid:
+  - "impl PaneStore for PaneFile { fn load(&self) -> R { let _span = db_span(\"panes\", \"load\").entered(); 1 } }"
+  - "#[async_trait] impl SessionStore for FileSessionStore { async fn get(&self) -> R { traced_db(\"session\", \"get\", async { 1 }).await } }"
+  - "impl TokenStore for MemoryGrants { fn get(&self) -> R { 1 } }"
+  - "impl ScheduleClock for SystemTime { fn now_ms(&self) -> u64 { 1 } }"
+  - "impl PaneFile { fn read(&self) -> R { 1 } }"
+invalid:
+  - "impl PaneStore for PaneFile { fn load(&self) -> R { std::fs::read(&self.path) } }"
+  - "impl ports::SessionStore for FileSessionStore { async fn get(&self) -> R { self.read().await } }"

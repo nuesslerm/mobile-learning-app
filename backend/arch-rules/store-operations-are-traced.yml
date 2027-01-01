@@ -1,0 +1,22 @@
+id: store-operations-are-traced
+language: rust
+severity: error
+message: Every operation of a store that keeps its data in files opens `service_kit::trace::db_span` (or runs in `traced_db`), so it is a `db.<store>.<op>` span like one in a database.
+note: "`ords-calls-are-traced` covers the store that is not in files. A store named `Memory…` keeps nothing outside the process."
+files:
+  - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/service/src/infrastructure/**/*.rs"
+  - "**/leetcode-backend/service/src/infrastructure/**/*.rs"
+rule:
+  kind: function_item
+  inside:
+    kind: impl_item
+    stopBy: end
+    all:
+      - has: { field: trait, regex: '(Store|WorkspaceLedger|Bearers|ProviderDirs)$' }
+      - not: { has: { field: type, regex: '^Memory' } }
+  not:
+    has:
+      kind: identifier
+      regex: ^(db_span|traced_db)$
+      stopBy: end
