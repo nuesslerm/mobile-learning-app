@@ -563,6 +563,12 @@ pub fn unpack_mismatch(text: &str) -> bool {
         .is_some_and(|ast| super::unpack::mismatch(&ast.syntax().body))
 }
 
+pub fn direction_mismatch(text: &str) -> bool {
+    python(text)
+        .and_then(|code| ruff_python_parser::parse_module(code).ok())
+        .is_some_and(|ast| super::direction::mismatch(text, &ast.syntax().body))
+}
+
 pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
     let mut invalid = Vec::new();
     for name in SECTIONS {
@@ -572,7 +578,10 @@ pub fn problems(text: &str, requires_code: bool) -> Vec<&'static str> {
             }
             if python(text)
                 .is_none_or(|v| v.trim().is_empty() || ruff_python_parser::parse_module(v)
-                    .map_or(true, |ast| super::unpack::mismatch(&ast.syntax().body)))
+                    .map_or(true, |ast| {
+                        let body = &ast.syntax().body;
+                        super::unpack::mismatch(body) || super::direction::mismatch(text, body)
+                    }))
                 || (!design(text) && deferred_hints(text).is_some())
             {
                 invalid.push("Code");
@@ -907,6 +916,22 @@ mod tests {
             .replace("import List", "import Optional, List")
             .replace("TreeNode", "int");
         assert!(problems(&imported, true).is_empty());
+    }
+
+    #[test]
+    fn given_one_way_routes_when_code_invents_return_edges_then_request_a_repair() {
+        let task = "## Question\nFind the cheapest route.\n## Sources\nEach connection is unidirectional.\n## Answer\nFind the cheapest legs\n## Code\n~~~python\ndef solve(edges):\n  for a, b, cost in edges:\n    graph[a].append((b, cost))\n    graph[b].append((a, cost))\n~~~\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)";
+        assert_eq!(problems(task, true), ["Code"]);
+        for corrected in [
+            task.replace("graph[b]", "reverse[b]"),
+            task.replace("unidirectional", "undirected"),
+            task.replace("unidirectional", "not unidirectional"),
+            task.replace("cheapest route", "weakly connected components"),
+            task.replace("(a, cost)", "(a, return_fare)"),
+            task.replace("    graph[b]", "    if two_way:\n      graph[b]"),
+        ] {
+            assert!(problems(&corrected, true).is_empty(), "{corrected}");
+        }
     }
 
     #[test]

@@ -298,3 +298,40 @@ test("Given the same six pairs, when comparing routes then separate retained res
   assert.equal(cases[23].status, "no receipt");
   assert.deepEqual(cases[35].checks, Array(5).fill("pass"));
 });
+
+test("Given the same captures, when checking transcription order then measure fresh code separately from retained answers", () => {
+  const cases = json("transcription.json");
+  const receipts = new Map<string, { digest: string | null; checks: string[] }>();
+  let retained = 0;
+  let deferred = 0;
+  for (const row of cases) {
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === row.task);
+    const mode = row.mode === "screenshot" ? "image" : row.mode;
+    assert.equal(row.source, input.steps[row.press - 1][mode].id);
+    const key = [row.trial, row.task, row.browser, row.mode].join("/");
+    if (row.press === 1) {
+      assert.ok(!receipts.has(key));
+      receipts.set(key, row);
+    } else {
+      assert.equal(row.press, 2);
+      assert.ok(receipts.has(key));
+    }
+    for (const ms of Object.values(row.delta_ms)) {
+      if (ms !== null) assert.ok(typeof ms === "number" && ms >= 0 && ms <= row.settled_ms);
+    }
+    if (row.retained) {
+      retained++;
+      assert.equal(row.press, 2);
+      assert.equal(row.delta_ms.code, null);
+      assert.equal(row.digest, receipts.get(key)!.digest);
+      assert.deepEqual(row.checks, receipts.get(key)!.checks);
+    }
+    const { code, sources } = row.delta_ms;
+    if (code !== null && sources !== null && sources > code) deferred++;
+    if (row.digest) assert.match(row.digest, /^[0-9a-f]{64}$/);
+    else assert.deepEqual(row.checks, ["no code"]);
+  }
+  assert.equal(receipts.size * 2, cases.length);
+  assert.ok(retained > 0 && deferred > 0);
+});

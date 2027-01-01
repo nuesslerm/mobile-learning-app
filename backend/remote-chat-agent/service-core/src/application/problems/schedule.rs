@@ -162,7 +162,7 @@ impl Problems {
         } else if proposal && prior.is_none() {
             crate::domain::problem::model_design()
         } else {
-            instructions(entry.level, schedule.pseudo, prior.is_some() && !revision)
+            instructions(entry.level, schedule.pseudo, prior.is_some() && !revision, desktop)
         };
         if desktop {
             prompt.push_str("\nDesktop observations are in press order. A later correction supersedes the earlier value, including a one-character operator change. Scrolling alone is not deletion. Each desktop capture is one observation. Combine its accessibility content and any matching image. Use images for diagrams and visible state, and consistent text for exact characters and additional constraints. Offscreen facts can complement the visible view. If evidence conflicts, explain the assumption that affects the answer. Keep generated illustrations separate from source facts.");

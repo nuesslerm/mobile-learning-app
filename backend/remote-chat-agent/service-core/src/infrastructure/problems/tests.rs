@@ -71,6 +71,18 @@ impl Generation for Script {
             }
             return Ok(());
         }
+        if model == "mirrored" {
+            let repair = task.prompt.starts_with("Repair only");
+            let second = if repair { "reverse" } else { "graph" };
+            let code = format!("## Code\n~~~python\nfor a, b, cost in routes:\n  graph[a].append((b, cost))\n  {second}[b].append((a, cost))\n~~~");
+            let answer = if repair {
+                code
+            } else {
+                format!("## Question\nCheapest route\n## Answer\nFind both legs\n{code}\n## Sources\nEach connection is unidirectional.\n## Example\nOne\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)")
+            };
+            output.send(answer).await.unwrap();
+            return Ok(());
+        }
         if task.prompt.starts_with("Classify") {
             if model == "ambiguous" {
                 output.send("## Answer\nREQUEST".into()).await.unwrap();
@@ -1658,6 +1670,21 @@ async fn given_a_slow_repeat_when_the_draft_is_pending_then_no_backup_or_chat_is
 }
 
 #[tokio::test(start_paused = true)]
+async fn given_a_desktop_task_when_streaming_then_request_the_solution_before_the_full_transcription() {
+    let provider = Arc::new(Script::default());
+    let (owner, _) = chat_engine(&provider);
+    let wire = desktop("root", "hybrid", true, true);
+    owner.submit(serde_json::from_value(wire).unwrap()).await.unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let prompt = &tasks[0].prompt;
+    let code = prompt.find("\n## Code\n").unwrap();
+    let facts = prompt.find("\n## Sources\n").expect("retain the full problem separately");
+    let walkthrough = prompt.find("\n## Walkthrough\n").unwrap();
+    assert!(code < facts && facts < walkthrough, "do not block the code on transcribing every example");
+}
+
+#[tokio::test(start_paused = true)]
 async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_instructions() {
     let provider = Arc::new(Script::default());
     let (owner, _) = chat_engine(&provider);
@@ -1911,6 +1938,31 @@ async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_p
         assert!(frames.last().unwrap().contains(winner));
         assert!(frames.iter().all(|text| !text.contains("orphan")));
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_mirrored_one_way_edges_when_time_remains_then_one_capture_corrects_only_the_code() {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "mirrored", None),
+        "/work".into(),
+    ).unwrap();
+    let wire = desktop("root", "screenshot", true, false);
+    owner.capture(serde_json::from_value(wire).unwrap()).unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let repair = tasks.iter().find(|t| t.prompt.starts_with("Repair only")).unwrap();
+    assert!(repair.prompt.contains("both directions"));
+    assert!(repair.sources[0].image.is_some());
+    let snapshot = owner.snapshot();
+    let answer = &snapshot["answers"][0];
+    assert_eq!(answer["status"], "complete");
+    let text = answer["text"].as_str().unwrap();
+    assert!(text.contains("reverse[b].append"));
+    assert!(!text.contains("graph[b].append"));
+    assert_eq!(text.matches("Each connection is unidirectional.").count(), 1);
 }
 
 #[tokio::test(start_paused = true)]

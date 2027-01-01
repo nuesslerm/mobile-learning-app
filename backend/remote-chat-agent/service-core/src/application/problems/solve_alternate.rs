@@ -177,7 +177,7 @@ impl Alternative {
         let remaining = Duration::from_secs(30)
             .saturating_sub((owner.models.now)().saturating_duration_since(start));
         let solve = UseCase::bind(SolveAlternateHandler::new(owner.clone()));
-        let prompt = format!("{}\nThe screenshot is ambiguous. Use the same input but solve ONLY the alternate request. Do not generate any further alternatives.\nInput and first reading:\n{main}\nAlternate request:\n{other}", instructions(entry.level, self.pseudo, false));
+        let prompt = format!("{}\nThe screenshot is ambiguous. Use the same input but solve ONLY the alternate request. Do not generate any further alternatives.\nInput and first reading:\n{main}\nAlternate request:\n{other}", instructions(entry.level, self.pseudo, false, false));
         let other = other.to_owned();
         tokio::spawn(async move {
             let asked = SolveAlternate { defer: self.defer, parent, other, prompt, start };

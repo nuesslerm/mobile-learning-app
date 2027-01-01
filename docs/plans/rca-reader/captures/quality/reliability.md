@@ -245,3 +245,31 @@ Fresh headless local trials on the same inputs, one pair each, no retries:
 | Firefox Oranges AX | 5/5 | 5/5 retained |
 
 Only the screenshot revision exercises the new branch. A successful second press does not count as a successful first response. The two Flight failures still matter for one-press reliability.
+
+## January 1 · What starting the alternate earlier changed
+
+A local experiment allowed a private alternate draft as soon as the five-second threshold elapsed when prior extraction and a second screenshot were available. Classification still had to confirm the parent before anything could be published. A controlled test delayed classification to eight seconds. Before the experiment the alternate missed the five-to-six-second assertion. With it, both the timing and unchanged library at seven seconds passed, along with all 156 service tests.
+
+The isolated Flight revision had identical images and earlier wording in both trials. The alternate moved from 9.34 s to 5.00 s. Neither solution returned text. This time both classification attempts also expired and the capture received no receipt. The runtime logged cancellation around 80 s from acceptance, even though the service stopped waiting at 30 s. The four abort and four delete requests timed out. A shared stalled runtime can defeat several concurrent requests. These observations do not establish which component caused the stall. The experimental timer change was removed. No third solver or extended deadline was added.
+
+In the hosted [web case](http://127.0.0.1:8894/rca.html#run-ac57dc3f55b26c1f) on 4b35eeea6, the initial answer copied “Each flight is unidirectional” correctly but appended both directions to the same graph. The one-way fare check failed. The revision scored 4/4 and the saved chat matched all 4,091 characters. Providing text on follow-up can help with ambiguity. It still cannot guarantee first-press correctness.
+
+The [iPhone 17 replay](http://127.0.0.1:8894/rca.html#run-2b81d089c43783c7) on 4b35eeea6 reproduced the same mistake on the first press. Its comment said the route was one-way. The implementation appended both directions to the same graph. The revised program passed 4/4. The stored discussion matched all 3,621 characters. These headless runs used separate submissions, in sequence, with the same original Chrome screenshots. In both of these two-press replays the aggregate score is the **latest** answer. The first and second check results appear separately in the waterfall.
+
+## January 1 · Give the code before the full transcription
+
+[Per-press data](transcription.json) comes from native CMLA fixture submissions to local RCA. The four matched Flight pairs are Chrome AX, hybrid and screenshot plus Firefox AX. Each input ID matches the original acquisition manifest. Each press used a fresh capture ID. The saved program ran against all four cases, including the cheap return ticket that would let an incorrect two-way graph beat the actual fare. A missing explanation or a failed check counts against the first press even if the second succeeds.
+
+| Local Flight trial | Correct and complete first | Latest | Median first code delta on press one | Initial code observed |
+| --- | ---: | ---: | ---: | ---: |
+| stated, name direction before solving | 2/4 | 3/4 | 26.05 s | 3/4 |
+| directcue, move transcription after code | 3/4 | 3/4 | 14.23 s | 4/4 |
+| weightedview, preserve weights and check one-way edges | 4/4 | 4/4 | 18.47 s | 4/4 |
+
+Timing starts at sender invocation. The code milestone is the first nonempty Python content seen in the RCA delta stream, before rendering. Null means no matching delta, including retained answers. The first trial timed out twice on screenshots and produced correct but incomplete hybrid output. In directcue the Chrome AX solver stored a price with the forward edge and dropped it from the reverse edge, then attempted to read both as pairs. The follow-up retained that broken program. In weightedview, all four initial answers passed. Three were retained and the screenshot revision also passed. These small trials cannot isolate changes in provider load or establish a production success rate.
+
+The final instructions preserve the price in both graphs. A narrow check uses the parsed Python syntax tree when the generated task explicitly describes a one-way shortest or cheapest route. It flags consecutive mirrored writes of the same price into the same graph within a loop. A controlled provider demonstrated a targeted correction on the same capture. It kept the source, used the original image, and replaced the erroneous code without another press. This is not a general proof of correctness. Separate reverse graphs, conditional writes, genuine two-way tasks, distinct prices and connectivity tasks are controls. Once the 30 seconds expire, there is no time for automatic repair.
+
+The two Oranges controls matter. Chrome hybrid passed both presses in directcue and weightedview. Firefox AX passed both in directcue but fell to 3/5 on the first weightedview submission and retained the error. It initialized time at zero, then incremented it exactly once when no fresh fruit remained. A nearby target taking one minute did not catch that mistake. The revised guidance puts the arrival time on each queued item and asks for a two-step check.
+
+In arrivalview, the final local trial, Firefox AX and Chrome hybrid both passed all five Oranges checks on the first press and retained them on the second. Chrome screenshot Flight still reached the deadline without code on the first press. It produced 4/4 on the second. That is two of three first responses and three of three latest responses. The four-of-four Flight measurement above belongs to the preceding trial. It does not imply reliable one-press answers on the final version.
