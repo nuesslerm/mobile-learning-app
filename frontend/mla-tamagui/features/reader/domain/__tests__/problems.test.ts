@@ -305,3 +305,18 @@ it('Given a design example added after the diagram, when reading it, then the ca
   expect(result.code?.[0].lines).toEqual(['class Roster: ...']);
   expect(result.explanation?.examples).toEqual(parseStream(draft + example).explanation?.examples);
 });
+
+it('Given a single-line chat follow-up, when opening History, then the equation is separate from the question', () => {
+  const followup = answer('reply', 'q2', 'fork', first.id);
+  const expression = String.raw`dp[i] = \bigvee_{0 \le j < i} (dp[j] \land s[j:i] \in D)`;
+  followup.text = '## Question\nWhy are both parts required? $$' + expression + '$$\n\n## Answer\nCheck both pieces.';
+  const book = project({ ...initial, answers: [first, followup] }, empty);
+  expect(book.turns.q2.questionFormula).toEqual({ cue: 'Why are both parts required?', expression });
+  expect(book.turns.q2.question).toContain('Why are both parts required?');
+});
+
+it('Given prices or a partial equation, when a question streams, then History keeps its text label', () => {
+  for (const question of ['Is $3 less than $5?', 'What about $$x', 'Compare $$a$$ and $$b$$']) {
+    expect(parseStream('## Question\n' + question).questionFormula).toBeUndefined();
+  }
+});

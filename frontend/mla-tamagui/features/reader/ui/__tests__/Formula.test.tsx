@@ -66,3 +66,32 @@ it('Given untrusted terms when rendering native math then fractions stay typeset
   expect(page.querySelector('section')?.textContent).toContain('<img');
   expect(page.querySelector('img,script')).toBeNull();
 });
+
+it('Given a narrow native History row, when wrapping Word Break then every right-hand side remains', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const { mathDocument, measureMath } = await import('../mathDocument');
+  const page = new DOMParser().parseFromString(
+    mathDocument({
+      expression: String.raw`dp[0]=\mathrm{true},\qquad dp[i]=\bigvee_{0\le j<i}\left(dp[j]\land\left(s[j:i]\in wordDict\right)\right)`,
+      fallback: 'unrendered',
+      compact: true,
+    }),
+    'text/html'
+  );
+  const host = page.querySelector('span')!;
+  Object.defineProperties(host, {
+    clientWidth: { value: 300 },
+    scrollWidth: { get: () => (host.querySelectorAll('math').length === 1 ? 440 : 300) },
+  });
+  runInNewContext(measureMath, {
+    document: page,
+    window: { ReactNativeWebView: { postMessage: vi.fn() } },
+    ResizeObserver: class {
+      observe() {}
+    },
+  });
+  const lines = [...host.querySelectorAll('math')];
+  expect(lines.map((line) => line.textContent).join('').replace(/\s/g, '')).toBe(
+    'dp[0]=true,dp[i]=⋁0≤j<i(dp[j]∧(s[j:i]∈wordDict))'
+  );
+});

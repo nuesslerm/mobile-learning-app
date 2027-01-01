@@ -85,3 +85,19 @@ The [aggregate view](http://127.0.0.1:8894/trends.html#sequences) defaults to B4
 | Hybrid | 10/12 | 10/12 | 0 | 0 | 2 | 76 |
 
 These figures apply to the matched subset only. They are separate from the later design work. The sample does not establish one best input. The owner selected hybrid as the default. Keep the two single-input actions available.
+
+### Word Break follow-up
+
+A local RCA follow-up asked why a valid prefix and a dictionary word are both required. In chat the question and its display equation share one line. The first attempt waited for a changed selection after reconnecting, but the Reader had correctly kept the last local choice. Opening the existing discussion in History reproduced the actual problem in `run-ee819bbcf1a45eb3`. The follow-up showed a flattened subscript.
+
+Parsing the expression independently restored the notation. In `run-815eb667b9dbefe6` and `run-7e58544205eae1ce`, the last line still sat below the list boundary. The list now measures the row relative to the content and uses the available height above the controls. It stops repositioning after the reader begins dragging.
+
+GPT-6 vision reviewed the full landscape frames from the 14 Pro browser device in `run-abf9eef572aaffc8`. In position.png the original, alternative and selected follow-up are visible together. The final row displays the range under the OR sign, the AND sign between the two conditions, membership and both indices. The check mark and closing control remain separate. The previously saved original example still only checks a one-character slice. This is a rendering check. The test did not regenerate that explanation.
+
+The single-line regression failed before the change. All 67 domain tests, 9 UI flows and TypeScript checks passed after it. Inputs with two prices, an incomplete equation or two separate expressions stay in text.
+
+On the hosted iPhone 17, an old simulator bundle in `run-17785d0ff7c193a1` still flattened the follow-up. A fresh export in `run-a8f3fdcfd358acd1` showed the selected formula but broke the **original** display above it. In word-history.png it read only `dp[0] = dp[i] =`. The native renderer moved each term out of a live DOM collection as it traversed that collection. This skipped every other term. The native regression reproduced that exact result before the change.
+
+Taking a snapshot before moving terms kept both right-hand sides. GPT-6 vision reviewed the saved conversation in iPhone run `run-17e41ad07ea7e776`. In word-history.png the original starts with a true empty prefix and shows the OR range, earlier prefix, AND and dictionary test. The complete selected question and equation fit above the bottom-right close button. Tapping the selection returned to the same revision in word-reading.png. A beginner still needs the explanation to understand *why* both tests matter. This verifies legibility in History, not the educational quality of the original answer.
+
+All three formula tests passed along with 67 domain tests, 9 UI flows (`flow-8a583d53b4acc00b`) and TypeScript. The iPhone recording and report were published to the local bundle. The separate test-metrics endpoint refused the iOS row with HTTP 400.

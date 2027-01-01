@@ -46,7 +46,7 @@ function measure() {
     if (!math || !fallback || host.scrollWidth <= host.clientWidth) continue;
     host.style.fontSize = '14px';
     if (host.scrollWidth > host.clientWidth && math.children.length > 1) {
-      math.replaceWith(...Array.from(math.children, term => {
+      math.replaceWith(...Array.from(math.children).map(term => {
         const part = math.cloneNode(false);
         part.append(term);
         return part;

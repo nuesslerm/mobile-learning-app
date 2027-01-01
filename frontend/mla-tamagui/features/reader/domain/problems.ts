@@ -261,6 +261,12 @@ function displayFormula(answer = '') {
   };
 }
 
+function questionFormula(question = '') {
+  // A chat turn flattens the original line break before a display equation.
+  const inline = /^([^$\n]+?)\s+(\$\$[^$\n]+\$\$)\s*$/.exec(question);
+  return displayFormula(inline ? inline[1] + '\n' + inline[2] : question);
+}
+
 function walkthrough(raw = '') {
   const symbols = [];
   let reading;
@@ -305,7 +311,7 @@ export function parseStream(text: string) {
     : undefined;
   return {
     question: [value('question'), sources].filter(Boolean).join('\n\n'),
-    questionFormula: displayFormula(fields.get('question')),
+    questionFormula: questionFormula(fields.get('question')),
     code: streamedCode(blocks),
     explanation,
   };

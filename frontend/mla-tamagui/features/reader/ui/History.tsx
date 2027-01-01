@@ -1,6 +1,6 @@
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { Journal, Path, Position } from '../domain/journal';
 import type { Explanation } from '../domain/answer';
 import { MathBlock } from './Examples';
@@ -70,16 +70,16 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
   const root = active.prefix.length ? book.turns[active.prefix[0].turn].path : active.id;
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const selectedRow = useRef<React.ComponentRef<typeof View>>(null);
-  const positioned = useRef(false);
-  const { height } = useWindowDimensions();
+  const content = useRef<React.ComponentRef<typeof View>>(null);
+  const height = useRef(0);
+  const moved = useRef(false);
   function revealSelection() {
-    if (positioned.current) return;
-    positioned.current = true;
-    selectedRow.current?.measureInWindow((_x, y, _w, h) => {
-      if (y + h > height - 12) {
-        const offset = Math.min(y - 44, y + h - height + 24);
-        list.current?.scrollTo({ y: Math.max(0, offset), animated: false });
-      }
+    if (moved.current || !height.current || !content.current) return;
+    // Measure against the scroll content so a scaled web device and native use the same coordinates.
+    selectedRow.current?.measureLayout(content.current, (_x, y, _w, h) => {
+      if (moved.current || !h) return;
+      const offset = Math.min(y, y + h - height.current + 8);
+      if (offset > 0) list.current?.scrollTo({ y: offset, animated: false });
     });
   }
   const [open, setOpen] = useState(
@@ -210,13 +210,22 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
           ref={list}
           testID="ReaderHistoryPane"
           style={styles.scroll}
-          contentContainerStyle={styles.list}
+          onLayout={(event) => {
+            height.current = event.nativeEvent.layout.height;
+            revealSelection();
+          }}
+          onContentSizeChange={revealSelection}
+          onScrollBeginDrag={() => {
+            moved.current = true;
+          }}
         >
-          <PlacedText accessibilityRole="header" style={styles.heading}>
-            History
-          </PlacedText>
-          {roots.filter((p) => p.id === root).map(problem)}
-          {roots.filter((p) => p.id !== root).map(problem)}
+          <View ref={content} style={styles.list} collapsable={false}>
+            <PlacedText accessibilityRole="header" style={styles.heading}>
+              History
+            </PlacedText>
+            {roots.filter((p) => p.id === root).map(problem)}
+            {roots.filter((p) => p.id !== root).map(problem)}
+          </View>
         </ScrollView>
       </Glass>
     </View>
@@ -232,7 +241,7 @@ const styles = StyleSheet.create({
     right: 0,
     width: '50%',
   },
-  scroll: { marginBottom: 70 },
+  scroll: { flex: 1, marginBottom: 70 },
   list: {
     paddingLeft: 9,
     paddingRight: 60,
