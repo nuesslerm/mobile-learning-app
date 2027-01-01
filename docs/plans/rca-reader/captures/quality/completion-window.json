@@ -1,0 +1,817 @@
+[
+  {
+    "limit": 45,
+    "case": "flight",
+    "browser": "chrome",
+    "step": 1,
+    "mode": "hybrid",
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "id": "36BE6818-0E1B-4ADD-8C50-097BD2C84ED6",
+    "receipt": "36BE6818-0E1B-4ADD-8C50-097BD2C84ED6",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 30856,
+    "firstMs": 24266,
+    "codeMs": 29224,
+    "observedMs": 31700,
+    "missing": [],
+    "chars": 4032,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5003,
+        "endMs": 24428,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1137,
+        "endMs": 30856,
+        "reportedCost": 0.00284229
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "457760e9083fd18fabee77ef95dd3405e0318f4b961f3ed494d4c983172597f7"
+  },
+  {
+    "limit": 45,
+    "case": "flight",
+    "browser": "chrome",
+    "step": 2,
+    "mode": "hybrid",
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "id": "EB028D54-A098-416A-B7BB-3A97D08F2E4A",
+    "receipt": "36BE6818-0E1B-4ADD-8C50-097BD2C84ED6",
+    "status": "complete",
+    "reuse": true,
+    "solutionMs": null,
+    "firstMs": null,
+    "codeMs": null,
+    "observedMs": 9841,
+    "missing": [],
+    "chars": 4032,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1665,
+        "endMs": 8470,
+        "reportedCost": 0.00109071
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5000,
+        "endMs": 8798,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "cancelled",
+        "startMs": 1676,
+        "endMs": 8799,
+        "reportedCost": null
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "457760e9083fd18fabee77ef95dd3405e0318f4b961f3ed494d4c983172597f7"
+  },
+  {
+    "limit": 45,
+    "case": "workers",
+    "browser": "chrome",
+    "step": 1,
+    "mode": "hybrid",
+    "source": "59778ee7-7131-4c51-89a7-595050b548de",
+    "id": "98370699-A22B-447A-BB58-97A8BD2933F8",
+    "receipt": "98370699-A22B-447A-BB58-97A8BD2933F8",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 12314,
+    "firstMs": 9533,
+    "codeMs": 11472,
+    "observedMs": 13222,
+    "missing": [],
+    "chars": 1514,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "cancelled",
+        "startMs": 1182,
+        "endMs": 10349,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "finished",
+        "startMs": 5004,
+        "endMs": 12314,
+        "reportedCost": 0.00233628
+      }
+    ],
+    "narrowedExample": true
+  },
+  {
+    "limit": 45,
+    "case": "workers",
+    "browser": "chrome",
+    "step": 2,
+    "mode": "hybrid",
+    "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "id": "46FAAA62-9DA7-4F46-9EDE-41A195613FF7",
+    "receipt": "46FAAA62-9DA7-4F46-9EDE-41A195613FF7",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 15614,
+    "firstMs": 12872,
+    "codeMs": 15043,
+    "observedMs": 16625,
+    "missing": [],
+    "chars": 1537,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1847,
+        "endMs": 7432,
+        "reportedCost": 0.00088665
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 7470,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "cancelled",
+        "startMs": 1839,
+        "endMs": 14131,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "finished",
+        "startMs": 7777,
+        "endMs": 15614,
+        "reportedCost": 0.00310728
+      }
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "digest": "66138a44c05a4c8ca971988c1984d1842ff760f658ed7ac41ef06bf4c81faae4"
+  },
+  {
+    "limit": 45,
+    "case": "flight",
+    "browser": "firefox",
+    "step": 1,
+    "mode": "screenshot",
+    "source": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+    "id": "F164EBF7-03D8-4913-88F6-1D881D8421C4",
+    "receipt": "F164EBF7-03D8-4913-88F6-1D881D8421C4",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 39446,
+    "firstMs": 32834,
+    "codeMs": 38465,
+    "observedMs": 40339,
+    "missing": [],
+    "chars": 3745,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 32980,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1141,
+        "endMs": 39446,
+        "reportedCost": 0.00347958
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "fbfc8b4cd7c0537c428cdca2876466482b71ba0a9eccbf1312076d270ef1396c"
+  },
+  {
+    "limit": 45,
+    "case": "flight",
+    "browser": "firefox",
+    "step": 2,
+    "mode": "screenshot",
+    "source": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+    "id": "53EBB126-0B9C-4903-A28B-FDEAFBE665D9",
+    "receipt": "53EBB126-0B9C-4903-A28B-FDEAFBE665D9",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 33905,
+    "firstMs": 25449,
+    "codeMs": 31518,
+    "observedMs": 34900,
+    "missing": [],
+    "chars": 4281,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1722,
+        "endMs": 8785,
+        "reportedCost": 0.00068226
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5001,
+        "endMs": 8823,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 9123,
+        "endMs": 25619,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1721,
+        "endMs": 33905,
+        "reportedCost": 0.00310515
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "a6ac15e18955750bd9335d92efc5db35737eca6908181060dae2cb6f0b6eab38"
+  },
+  {
+    "limit": 45,
+    "case": "workers",
+    "browser": "firefox",
+    "step": 1,
+    "mode": "screenshot",
+    "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "id": "739AA0E8-00C2-4F0C-9FC7-C58948E8BDAC",
+    "receipt": "739AA0E8-00C2-4F0C-9FC7-C58948E8BDAC",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 22394,
+    "firstMs": 20993,
+    "codeMs": 21791,
+    "observedMs": 23375,
+    "missing": [],
+    "chars": 1473,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 21020,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1204,
+        "endMs": 22394,
+        "reportedCost": 0.00136302
+      }
+    ],
+    "narrowedExample": true
+  },
+  {
+    "limit": 45,
+    "case": "workers",
+    "browser": "firefox",
+    "step": 2,
+    "mode": "screenshot",
+    "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "id": "0BEA72F0-146B-4BA0-B726-74285736F337",
+    "receipt": "0BEA72F0-146B-4BA0-B726-74285736F337",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 17098,
+    "firstMs": 14378,
+    "codeMs": 16578,
+    "observedMs": 17913,
+    "missing": [],
+    "chars": 1796,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1747,
+        "endMs": 7782,
+        "reportedCost": 0.00067116
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 7839,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "cancelled",
+        "startMs": 1752,
+        "endMs": 15667,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "finished",
+        "startMs": 8130,
+        "endMs": 17098,
+        "reportedCost": 0.0024372
+      }
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "digest": "9c28b50a78ff7af2df1f85f4370e926a84de3e5cdf8812019a3cf6bb7a1ba200"
+  },
+  {
+    "limit": 30,
+    "case": "flight",
+    "browser": "chrome",
+    "step": 1,
+    "mode": "hybrid",
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "id": "B35097DF-2048-4655-8C5D-9962D52D622D",
+    "receipt": "B35097DF-2048-4655-8C5D-9962D52D622D",
+    "status": "failed",
+    "reuse": false,
+    "solutionMs": null,
+    "firstMs": null,
+    "codeMs": null,
+    "observedMs": 31447,
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "chars": 0,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "deadline",
+        "startMs": 1121,
+        "endMs": 30589,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "deadline",
+        "startMs": 5001,
+        "endMs": 30590,
+        "reportedCost": null
+      }
+    ],
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "limit": 30,
+    "case": "flight",
+    "browser": "chrome",
+    "step": 2,
+    "mode": "hybrid",
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "id": "0ABF8B08-E9A6-4A40-B592-22A6FB7F117E",
+    "receipt": "0ABF8B08-E9A6-4A40-B592-22A6FB7F117E",
+    "status": "failed",
+    "reuse": false,
+    "solutionMs": null,
+    "firstMs": null,
+    "codeMs": null,
+    "observedMs": 31433,
+    "missing": [
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "chars": 1942,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1685,
+        "endMs": 6083,
+        "reportedCost": 0.00126867
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5001,
+        "endMs": 6112,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 6418,
+        "endMs": 26964,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "deadline",
+        "startMs": 1701,
+        "endMs": 30609,
+        "reportedCost": null
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "bbd6c7dad81dbbf3c45e6808e3434cf0cd2d76ac435f85f5a1dd512b7a169c19"
+  },
+  {
+    "limit": 30,
+    "case": "workers",
+    "browser": "chrome",
+    "step": 1,
+    "mode": "hybrid",
+    "source": "59778ee7-7131-4c51-89a7-595050b548de",
+    "id": "319874B3-49F1-49D6-8C98-45F95EB6D20A",
+    "receipt": "319874B3-49F1-49D6-8C98-45F95EB6D20A",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 10782,
+    "firstMs": 9521,
+    "codeMs": 10350,
+    "observedMs": 11740,
+    "missing": [],
+    "chars": 1662,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "cancelled",
+        "startMs": 1222,
+        "endMs": 9912,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "finished",
+        "startMs": 5002,
+        "endMs": 10782,
+        "reportedCost": 0.00172026
+      }
+    ],
+    "narrowedExample": true
+  },
+  {
+    "limit": 30,
+    "case": "workers",
+    "browser": "chrome",
+    "step": 2,
+    "mode": "hybrid",
+    "source": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+    "id": "8EDCE7AE-4004-49D4-B54D-D80A5E493E3A",
+    "receipt": "8EDCE7AE-4004-49D4-B54D-D80A5E493E3A",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 16071,
+    "firstMs": 13420,
+    "codeMs": 15592,
+    "observedMs": 17033,
+    "missing": [],
+    "chars": 1742,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1772,
+        "endMs": 6883,
+        "reportedCost": 0.00109407
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 6931,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "cancelled",
+        "startMs": 1768,
+        "endMs": 14743,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "finished",
+        "startMs": 7243,
+        "endMs": 16071,
+        "reportedCost": 0.0028896
+      }
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "digest": "0cd08cfbed7a37944b5ae898c1e43ce7d2178db2cf5dbd2191c3e51515b9bb3e"
+  },
+  {
+    "limit": 30,
+    "case": "flight",
+    "browser": "firefox",
+    "step": 1,
+    "mode": "screenshot",
+    "source": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+    "id": "2839F9D1-3317-4D80-92AB-A9A617A42E39",
+    "receipt": "2839F9D1-3317-4D80-92AB-A9A617A42E39",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 29605,
+    "firstMs": 22643,
+    "codeMs": 27205,
+    "observedMs": 31159,
+    "missing": [],
+    "chars": 4011,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5001,
+        "endMs": 22805,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1146,
+        "endMs": 29605,
+        "reportedCost": 0.00247227
+      }
+    ],
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "d3a8b1bca5233a9040ba995fe8cd40411c1b7dbaa76d2ca2157da0bfd5b2eb87"
+  },
+  {
+    "limit": 30,
+    "case": "flight",
+    "browser": "firefox",
+    "step": 2,
+    "mode": "screenshot",
+    "source": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+    "id": "6C1C38F9-040B-410C-B698-63DBA5A62E9A",
+    "receipt": "6C1C38F9-040B-410C-B698-63DBA5A62E9A",
+    "status": "failed",
+    "reuse": false,
+    "solutionMs": null,
+    "firstMs": null,
+    "codeMs": null,
+    "observedMs": 31654,
+    "missing": [
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "chars": 1003,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1692,
+        "endMs": 6684,
+        "reportedCost": 0.00068541
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 6723,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 7007,
+        "endMs": 28885,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "deadline",
+        "startMs": 1694,
+        "endMs": 30706,
+        "reportedCost": null
+      }
+    ],
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "limit": 30,
+    "case": "workers",
+    "browser": "firefox",
+    "step": 1,
+    "mode": "screenshot",
+    "source": "352e18bf-1638-4a20-bd52-7305a314cb68",
+    "id": "6D0B6F45-13F1-45E1-8881-240DD72394BB",
+    "receipt": "6D0B6F45-13F1-45E1-8881-240DD72394BB",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 22196,
+    "firstMs": 19795,
+    "codeMs": 21521,
+    "observedMs": 23147,
+    "missing": [],
+    "chars": 1627,
+    "calls": [
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5001,
+        "endMs": 20186,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1260,
+        "endMs": 22196,
+        "reportedCost": 0.00146904
+      }
+    ],
+    "narrowedExample": true
+  },
+  {
+    "limit": 30,
+    "case": "workers",
+    "browser": "firefox",
+    "step": 2,
+    "mode": "screenshot",
+    "source": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+    "id": "C038CBFA-AFA3-4DFE-B806-A73066DE7D6B",
+    "receipt": "C038CBFA-AFA3-4DFE-B806-A73066DE7D6B",
+    "status": "complete",
+    "reuse": false,
+    "solutionMs": 16650,
+    "firstMs": 15795,
+    "codeMs": 16408,
+    "observedMs": 17468,
+    "missing": [],
+    "chars": 1788,
+    "calls": [
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1761,
+        "endMs": 10212,
+        "reportedCost": 0.00077958
+      },
+      {
+        "role": "route",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 5002,
+        "endMs": 10272,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3",
+        "outcome": "cancelled",
+        "startMs": 10565,
+        "endMs": 15796,
+        "reportedCost": null
+      },
+      {
+        "role": "solution",
+        "model": "opencode-go/minimax-m3.1-flash",
+        "outcome": "finished",
+        "startMs": 1758,
+        "endMs": 16650,
+        "reportedCost": 0.00245937
+      }
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "digest": "788dea35155ca73bcd253a6574c1b5a0ee027659a851768a80d68c59f5bcde27"
+  }
+]

@@ -476,3 +476,36 @@ test("Given shared quota exhaustion, when comparing plans then count failed subm
   for (const values of Object.values(scores)) values.sort();
   assert.deepEqual(scores, { calllive: [0, 4, 9, 9], defaults: [0], defaultsgo: [0], defaultsgoeffort: [9, 9], crossplan: [0, 9] });
 });
+
+test("Given a longer trial window, when scoring a press then separate late answers, timeouts and reused results", () => {
+  const rows = json("completion-window.json");
+  const seen = new Set<string>();
+  const late: number[] = [];
+  for (const row of rows) {
+    const key = [row.browser, row.case, row.mode, row.step].join("/");
+    const input = inputs.find((item: { browser: string; case: string }) =>
+      item.browser === row.browser && item.case === row.case);
+    assert.ok([30, 45].includes(row.limit));
+    assert.equal(row.source, input.steps[row.step - 1][row.mode === "screenshot" ? "image" : row.mode].id);
+    assert.ok(!seen.has(row.limit + key));
+    seen.add(row.limit + key);
+    assert.equal(row.reuse, row.id !== row.receipt);
+    if (row.reuse) {
+      assert.equal(row.step, 2);
+      assert.equal(row.solutionMs, null);
+      assert.ok(rows.some((prior: { id: string }) => prior.id === row.receipt));
+    } else if (row.status === "complete") {
+      assert.ok(row.firstMs > 0 && row.firstMs <= row.codeMs && row.codeMs <= row.solutionMs);
+      assert.ok(row.solutionMs <= row.limit * 1000);
+      if (row.solutionMs > 30000) {
+        assert.equal(row.case, "flight");
+        assert.deepEqual(row.checks, ["pass", "pass", "pass", "pass"]);
+        late.push(row.firstMs > 30000 ? 0 : row.codeMs > 30000 ? 1 : 2);
+      }
+    } else {
+      assert.ok(row.calls.some((call: { outcome: string }) => call.outcome === "deadline"));
+    }
+  }
+  assert.equal(seen.size, 16);
+  assert.deepEqual(late.sort(), [0, 1, 2]);
+});

@@ -393,3 +393,31 @@ The three completed hosted pairs matched the saved text in both clients. Firefox
 The local and hosted execution logs both recorded MiniMax token plan error 2056. Both direct models used one plan. Three requests for the local revision reached the deadline without provider activity. A separate account helped with access. On Chrome the independent Go backup delivered usable code on both presses, finishing at 11.51 and 23.78 s. The first page had accessibility text identifying a design document. On Firefox the Go router returned a decision at 11.15 s but the alternate solver only started at 11.52 s and still missed the deadline. The original 30 s limit stays in force.
 
 For the private comparison, Go M3.1 Flash requests low reasoning and Go M3 requests none only as the known design backup. Firefox's second solver completed at 15.92 s and retained even the empty string. Chrome's primary finished at 15.79 s. The first Firefox draft still restricted the type to one observed example. The adjusted trial changed both the backup and effort, so it cannot isolate either effect. Both Go models can still share a billing limit. These measurements do not justify a universal provider switch.
+
+## January 1 · What does another 15 seconds buy?
+
+A grace period helped in three different ways. One solver had no text yet, one was writing the program and one was finishing the explanation. Requiring visible output at 30 seconds would have lost the slowest correct answer.
+
+[Sixteen local CMLA submissions and model timings](completion-window.json) · [Capture IDs](../comparison/acquisition.json). One acceptance clock per press. The 45 s trial ran first and the ordinary 30 s service ran second. Each used the same retained input hashes, fresh IDs and the same two OpenCode Go models (MiniMax M3.1 Flash, then M3). No new tap or third solver at 30 s. The order in both arms was Firefox Workers, Chrome Flight, Firefox Flight and Chrome Workers. Each first view was followed by the second recorded view, even on failure. Browser names identify the source. These are service checks with a socket observer, without a Reader attached.
+
+| Limit | Fresh base by 30 s | Fresh at 30–45 s | Prior result reused | Deadline | Complete observed by 30 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 s | 5 | 0 | 0 | 3 | 4 |
+| 45 s | 4 | 3 | 1 | 0 | 5 |
+
+Fresh completion uses the winning provider's finish measured from service acceptance. Observed completion includes upload, notification and waiting for the library to settle. The control Firefox first answer finished at 29.61 s but was observed at 31.16 s. Deadline cleanup emitted the three control stop records at 30.59–30.71 s. The 45 s trial's last fresh completion was observed at 40.34 s. The in-process clock tests stop active generation at 45 s. They cannot bound network or cleanup time.
+
+| Flight Discount | 30 s control | First text in trial | Code section ended | Trial finish |
+| --- | --- | ---: | ---: | ---: |
+| Chrome hybrid first | No text | 24.27 s | 29.22 s | 30.86 s |
+| Chrome hybrid second | Code passed, missing example and explanation | Reused first | — | Route at 8.47 s |
+| Firefox screenshot first | Complete | 32.83 s | 38.47 s | 39.45 s |
+| Firefox screenshot second | Incomplete program | 25.45 s | 31.52 s | 33.91 s |
+
+Each of the three fresh trial programs passed all four isolated checks. Chrome's repeated receipt is the same program and does not increase the count. The first Chrome stream already contained the example at 30 s. The remaining definitions arrived late. Its discounted 3 becomes 1, plus 1 gives 2. The Firefox illustration halves 7 to 3, then pays 5 and 3 for a total of 11. Its revision uses the supplied example and gives 2. The first illustration still printed raw input. Both executable control programs passed 4/4, including the incomplete answer. The first scoring script also sent Flight to the Workers constructor check without stdin. Its two input errors were evaluator mistakes. Only the Flight checks count here.
+
+Workers completed on time in both arms and both revisions passed 9/9 constructor checks in each. All four initial models narrowed a sample type to a literal enum before seeing a declaration. More time does not establish missing requirements. Separately, on hosted 26cf70888 with the 30 s limit, the Chrome hybrid pair passed on both Readers. Firefox browser stalled twice, while the simulator finished twice. All three completed revisions passed 9/9. See [design delivery](../checkpoints.md#january-1-design-delivery).
+
+The trial recorded 23 base and routing calls versus 24 in the control. Only 11 and 9 respectively reported cost (totals 0.022002 and 0.014838 in provider units). Cancelled work and missing prices prevent a total cost comparison. The samples are small, sequential and subject to provider variation. The 45 s arm itself demonstrates what arrived after the target. Differences between arms do not estimate the expected gain.
+
+For reproduction, use the service source on f647c96c9. In the trial only, use 45 seconds for level-zero solution attempts excluding repairs in both remaining-time calculations in Models::race_when_ready. Subtract time since the original acceptance even after routing. Keep all other timers, including the five-second hedge, at their original values. The test clock recovered a 35-second solution and stopped a stalled pair after 33 more seconds when 12 were spent earlier. Both tests failed on the old limit. The trial passed 170 service tests. The original binary was restored before running the control. The hosted and shipping defaults remain 30 seconds.
