@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cues, notation, illustration, sourcePreview } from '../presentation';
+import { cues, notation, illustration, labelledPath, sourcePreview } from '../presentation';
 import { parseStream } from '../problems';
 
 it('Given a long flight problem, when folded, then show the goal, the single coupon and the rounding rule', () => {
@@ -124,4 +124,12 @@ it('Given editor controls, When there is no heading, Then preview usable text or
 
 it('Given a discount step, When shown as text, Then show the change and floor symbols', () => {
   expect(notation(String.raw`$5 \longrightarrow \left\lfloor\frac{5}{2}\right\rfloor=2$`)).toBe('5 → ⌊5/2⌋ = 2');
+});
+
+it('Given a paid fare, when a route uses a mapping arrow, then show its price change on the edge', () => {
+  expect(labelledPath(String.raw`1 \xrightarrow{3\mapsto1} 2 \xrightarrow{1} 3`)).toEqual({
+    stops: ['1', '2', '3'],
+    labels: ['3↦1', '1'],
+  });
+  expect(notation(String.raw`$x \longmapsto 2x$`)).toBe('x ↦ 2x');
 });

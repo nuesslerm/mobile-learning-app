@@ -17,6 +17,8 @@ const symbols = new Map(
     pm: '±',
     infty: '∞',
     to: '→',
+    mapsto: '↦',
+    longmapsto: '↦',
     rightarrow: '→',
     longrightarrow: '→',
     longleftarrow: '←',
