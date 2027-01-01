@@ -161,3 +161,30 @@ it.each(['online', 'reopened'])(
     restored.close();
   }
 );
+
+it('Given a large history, when opening Reader and revisiting an answer, then only the visible screenshots are requested', async () => {
+  vi.stubGlobal('WebSocket', Socket);
+  const answers = Array.from({ length: 225 }, (_, index) => {
+    const id = String(index);
+    return {
+      id, thread: id, question: id, problem: id, parent: null, previous: null, level: 1,
+      generation: 1, status: 'complete', text: '', read: true, archived: false,
+      sources: [{ id, kind: 'image', at: index, text: '' }],
+    };
+  });
+  let visible = '14';
+  const feed = openProblems({ url: 'https://reader.test', token: 'test', scope: 'device' }, () => visible, vi.fn());
+  await vi.waitFor(() => expect(Socket.opened[0]).toBeDefined());
+  const socket = Socket.opened[0];
+  socket.onopen?.();
+  socket.reply(0, { seq: 1, selected: '224', answers });
+  const images = () => socket.requests.filter((r) => r.method === 'problem.source').map((r) => r.params);
+  expect(images()).toHaveLength(1);
+  expect(images()).toEqual([{ id: '14', source: '14' }]);
+  visible = '3';
+  feed.select(visible);
+  expect(images().at(-1)).toEqual({ id: '3', source: '3' });
+  feed.select('14');
+  expect(images()).toHaveLength(2);
+  feed.close();
+});

@@ -172,6 +172,8 @@ export function useJournal() {
           }));
         setJobs(tasks.filter((j) => j.status === 'working'));
         setFailed(tasks.filter((j) => j.status !== 'working'));
+        const at = next.paths.find((p) => p.id === next.active)?.cursor;
+        return at && readingVersion(next, at).answer.revision;
       },
       warning: setMessage,
       progress: setDelivery,
