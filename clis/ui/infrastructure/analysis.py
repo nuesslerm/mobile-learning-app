@@ -29,8 +29,8 @@ def interaction_map(root: Path, app: Path) -> dict[str, Any]:
     return _invoke("map", str(root.resolve()), str(app))
 
 
-def screens(mapping: dict[str, Any], excluded: list[dict[str, str]], states: int | None) -> dict[str, Any]:
-    return _invoke("screens", document={"mapping": mapping, "excluded": excluded, **({} if states is None else {"states": states})})
+def screens(root: Path, app: Path, excluded: list[dict[str, str]], states: int | None) -> dict[str, Any]:
+    return _invoke("screens", str(root.resolve()), str(app), document={"mapping": interaction_map(root, app), "excluded": excluded, **({} if states is None else {"states": states})})
 
 
 def plan(mapping: dict[str, Any]) -> dict[str, Any]:

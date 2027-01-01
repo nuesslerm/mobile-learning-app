@@ -92,6 +92,8 @@ struct Browser {
     /// The id of the last input action (tap, type, press, ...): input-log lines carry it, debug hits record it.
     actions: Arc<AtomicU64>,
     hierarchy_baselines: [Option<Vec<Value>>; 2],
+    /// Whether taps and swipes leave their dot and arrow on the page.
+    markers: bool,
 }
 
 /// Commands that act on the page like a user; each gets the next action id.
@@ -199,7 +201,7 @@ impl Daemon {
             if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
                 summary.insert("owner".into(), json!(owner));
             }
-            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
+            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default(), markers: args["markers"] != false });
             self.active = Some(name);
             return Ok(self.summaries().pop().unwrap_or(Value::Null));
         }
@@ -232,7 +234,7 @@ impl Daemon {
         if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
             summary.insert("owner".into(), json!(owner));
         }
-        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
+        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default(), markers: args["markers"] != false });
         self.active = Some(name);
         Ok(self.summaries().pop().unwrap_or(Value::Null))
     }
@@ -437,9 +439,9 @@ impl Daemon {
     fn dispatch_inner(&mut self, method: &str, args: &Value) -> Res<Value> {
         // `--indicator <colour>` tints the on-page markers, `--no-indicator` (sent as `false`) turns them off.
         if matches!(method, "tap" | "drag" | "stroke" | "trace" | "swipe" | "type") {
-            let off = args.get("indicator") == Some(&Value::Bool(false));
             let color = args.get("indicator").and_then(Value::as_str).map(str::to_string);
             if let Ok(b) = self.find(args) {
+                let off = !b.markers || args.get("indicator") == Some(&Value::Bool(false));
                 b.page().set_indicator(color, off);
             }
         }

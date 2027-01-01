@@ -148,7 +148,8 @@ export function T3SessionNavigation({
 
   const canOpen = currentCheckout && !missing;
   return (
-    <View ref={invalidateSelection}>
+    // on the web every view stacks on its own: without an order the chat below is drawn over the sheet
+    <View ref={invalidateSelection} style={{ zIndex: 1 }}>
       {known.receivesCaptures && session && (
         <ReaderDestination key={id} id={id} session={session} onError={setError} />
       )}

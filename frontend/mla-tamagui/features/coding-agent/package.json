@@ -12,6 +12,7 @@
     "./package.json": "./package.json",
     "./routes/*": "./src/routes/*.tsx",
     "./testing": "./src/testing/index.ts",
+    "./testing/scenarios": "./src/testing/scenarios.ts",
     "./AgentDock": "./src/ui/dock/AgentDock.tsx",
     "./CodingAgentContainer": "./src/di/CodingAgentContainer.tsx"
   },

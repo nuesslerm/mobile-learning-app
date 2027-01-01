@@ -64,6 +64,11 @@ const InputSession =
     ? require('@/lib/device-lab/InputSession').InputSession
     : Fragment;
 
+const FixtureLaunch =
+  process.env.EXPO_PUBLIC_SCENARIOS === '1'
+    ? (require('../lib/fixture-build/FixtureLaunch') as typeof import('../lib/fixture-build/FixtureLaunch')).FixtureLaunch
+    : Fragment;
+
 /**
  * The toast host, pushed clear of the screen header.
  *
@@ -207,6 +212,7 @@ export default function RootLayout() {
   return (
     <ReportingBoundary name="root" fallback={(recover) => <FailureNotice onRetry={recover} />}>
     <SafeAreaProvider>
+      <FixtureLaunch>
       <NavigationTouchBoundary>
         <ContextBoundary name="root-provider"><RootProvider><InputSession>
             {/* Headers are ON here. The leetcode routes set their own titles
@@ -271,6 +277,7 @@ export default function RootLayout() {
             )}
         </InputSession></RootProvider></ContextBoundary>
       </NavigationTouchBoundary>
+      </FixtureLaunch>
     </SafeAreaProvider>
     </ReportingBoundary>
   );

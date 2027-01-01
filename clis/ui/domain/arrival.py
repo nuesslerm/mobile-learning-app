@@ -1,11 +1,13 @@
 """Whether the screen on the device is the one the screen list names."""
 
-from typing import Any
+from typing import Any, NamedTuple
+from urllib.parse import unquote, urlsplit
 
 from .checkpoints import stable_key
 from .identity import element, rows
 
 ROUTE_MARKER = "fuzzer-fixture-route"
+SCENARIO_MARKER = "fuzzer-fixture-scenario"
 Document = dict[str, Any]
 
 
@@ -13,17 +15,23 @@ def _shown(observation: Document | list[Document]) -> list[Document]:
     return [row for row in rows(observation) if row.get("visible", True)]
 
 
-def route_of(observation: Document | list[Document]) -> str | None:
-    """The route the app says it is on, when the build carries the marker."""
+def _said(observation: Document | list[Document], marker: str) -> str | None:
+    """What a fixture build says of itself; None from a build without the marker."""
     for row in rows(observation):
-        if ROUTE_MARKER in (row.get("id"), row.get("AXUniqueId")):
+        if marker in (row.get("id"), row.get("AXUniqueId")):
             return row.get("label") or row.get("AXLabel")
     return None
 
 
 def picture(observation: Document | list[Document]) -> str:
     """Equal for two observations that show the same elements."""
-    return stable_key([element(row) for row in _shown(observation) if ROUTE_MARKER not in (row.get("id"), row.get("AXUniqueId"))])
+    return stable_key([element(row) for row in _shown(observation)
+                       if not {ROUTE_MARKER, SCENARIO_MARKER} & {row.get("id"), row.get("AXUniqueId")}])
+
+
+def _fits(route: str, pattern: str) -> bool:
+    parts, wanted = route.split("/"), pattern.split("/")
+    return len(parts) == len(wanted) and all(want.startswith("[") or part == want for part, want in zip(parts, wanted, strict=True))
 
 
 def _has(observation: Document | list[Document], landmark: dict[str, str]) -> bool:
@@ -31,25 +39,45 @@ def _has(observation: Document | list[Document], landmark: dict[str, str]) -> bo
     return any(row.get(field) == landmark["value"] for row in _shown(observation) for field in fields)
 
 
-def missing(screen: Document, path: str, before: str | None, observation: Document | list[Document]) -> tuple[str | None, list[str]]:
-    """Why the observation is not the listed screen, or None and what told it apart.
+class Arrival(NamedTuple):
+    """Whether an observation is what a visit waits for: `reason` says why not, `told` what told it apart."""
+    reason: str | None
+    told: tuple[str, ...] = ()
+    absent: dict[str, str] | None = None
+    """The element to scroll to, when only that is missing."""
 
-    `before` is the picture the actions started from; a screen without landmarks has to differ from it."""
-    told: list[str] = []
-    route = route_of(observation)
+
+def _marked(screen: Document, tapped: bool, observation: Document | list[Document]) -> Arrival:
+    """The app's own word on its route and its scenario, where the build gives it."""
+    told: tuple[str, ...] = ()
+    route = _said(observation, ROUTE_MARKER)
     if route is not None:
-        if route != path:
-            return f"The app is on {route}, not on {path}", told
-        told.append("route")
-    if screen["landmarks"]:
-        if not any(_has(observation, landmark) for landmark in screen["landmarks"]):
-            names = ", ".join(landmark["value"] for landmark in screen["landmarks"])
-            return f"None of its elements is on the screen: {names}", told
-        told.append("landmark")
-    elif before is not None:
-        if picture(observation) == before:
-            return "Its actions changed nothing on the screen", told
-        told.append("change")
-    if not told or (screen["state"]["kind"] != "base" and told == ["route"]):
-        return "Nothing on the screen tells this state apart", told
-    return None, told
+        path = urlsplit(screen["opening"]["at"]).path
+        if unquote(route) != unquote(path) and not (tapped and _fits(route, screen["route"])):
+            return Arrival(f"The app is on {route}, not on {path}")
+        told = ("route",)
+    scenario, wanted = _said(observation, SCENARIO_MARKER), screen["opening"]["scenario"]
+    if scenario is not None:
+        if scenario != wanted:
+            return Arrival(f"The app is in the scenario {scenario}, not in {wanted}")
+        told = (*told, "scenario")
+    return Arrival(None, told)
+
+
+def arrival(screen: Document, before: str | None, observation: Document | list[Document]) -> Arrival:
+    """Whether the observation is the listed screen.
+
+    `before` is the picture its last tap started from; a screen without landmarks has to differ from it."""
+    reason, told, _ = marked = _marked(screen, before is not None, observation)
+    if reason:
+        return marked
+    if landmarks := screen["landmarks"]:
+        if any(_has(observation, landmark) for landmark in landmarks):
+            return Arrival(None, (*told, "landmark"))
+        names = ", ".join(landmark["value"] for landmark in landmarks)
+        return Arrival(f"None of its elements is on the screen: {names}", absent=landmarks[0])
+    if before is not None:
+        return Arrival("Its actions changed nothing on the screen") if picture(observation) == before else Arrival(None, (*told, "change"))
+    if not told or (screen["state"]["kind"] != "base" and told == ("route",)):
+        return Arrival("Nothing on the screen tells this state apart")
+    return marked

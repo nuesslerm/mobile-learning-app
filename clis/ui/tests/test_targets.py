@@ -10,39 +10,42 @@ import unittest
 
 
 CLIS = Path(__file__).resolve().parents[2]
-# The harness double: an app of a few pages, where a tap shows what the page lists under the tapped control.
+# The harness double: an app of a few pages, where a tap shows what the page lists under the tapped control,
+# a scroll shows what is below, and the address names the scenario the app says it is in.
 HARNESS = '''#!{python}
 import json, os, pathlib, sys
 app = json.loads(pathlib.Path(os.environ["APP"]).read_text())
 state = pathlib.Path(os.environ["APP"] + ".state")
 verb, *rest = sys.argv[2:]
 if verb == "open-link":
-    state.write_text(json.dumps([rest[0].removeprefix("http://127.0.0.1:1"), []]))
+    path, _, scenario = rest[0].removeprefix("http://127.0.0.1:1").partition("scenario=")
+    state.write_text(json.dumps([path.rstrip("?&"), scenario, []]))
     print('{{"ok": true}}')
     sys.exit()
-path, taps = json.loads(state.read_text())
+path, scenario, taps = json.loads(state.read_text())
 page = app.get(path, {{"route": "/", "shows": ["Home"]}})
-if verb == "tap-on":
-    taps.append(rest[1].strip("^$"))
-    state.write_text(json.dumps([path, taps]))
+page = {{**page, **page.get("under", {{}}).get(scenario, {{}})}}
+if verb in ("tap-on", "scroll-until-visible"):
+    taps.append("below" if verb == "scroll-until-visible" else rest[1].strip("^$"))
+    state.write_text(json.dumps([path, scenario, taps]))
     print('{{"ok": true}}')
 elif verb == "take-screenshot":
-    pathlib.Path(rest[0]).write_text(json.dumps([path, taps]))
+    pathlib.Path(rest[0]).write_text(json.dumps([path, scenario, taps]))
     print('{{"ok": true}}')
 elif verb == "hierarchy":
     shows = [*page["shows"], *(name for tap in taps for name in page.get("taps", {{}}).get(tap, []))]
     rows = [{{"id": name, "visible": True, "enabled": True}} for name in shows]
     if "route" in page:
         rows.append({{"id": "fuzzer-fixture-route", "label": page["route"], "visible": True}})
+        rows.append({{"id": "fuzzer-fixture-scenario", "label": page.get("scenario", scenario), "visible": True}})
     print(json.dumps({{"ok": True, "result": {{"dom": rows, "accessibility": []}}}}))
 '''
 
 
-def listed(name: str, route: str, kind: str = "base", *, path: list[str] | None, landmarks: tuple[str, ...] = (),
-           event: str = "onPress") -> dict[str, Any]:
-    steps = None if path is None else [
-        {"action": control, "component": "Screen", "event": event, "selector": {"strategy": "id", "value": control}} for control in path]
-    return {"id": name, "name": f"{route} · {name}", "route": route, "state": {"kind": kind}, "path": steps,
+def listed(name: str, route: str, kind: str = "base", *, at: str | None = None, tap: tuple[str, ...] = (), landmarks: tuple[str, ...] = (),
+           scenario: str = "ready") -> dict[str, Any]:
+    return {"id": name, "name": f"{route} · {name}", "route": route, "state": {"kind": kind},
+            "opening": {"scenario": scenario, "at": at or route, "tap": [{"strategy": "id", "value": control} for control in tap]},
             "landmarks": [{"strategy": "id", "value": value} for value in landmarks]}
 
 
@@ -57,7 +60,7 @@ class TargetTests(unittest.TestCase):
 
     def crawl(self, app: dict[str, Any], screens: list[dict[str, Any]], *, schema: str = "ui-screens/1") -> dict[str, Any]:
         for name, document in (("app", app), ("screens", {"schema": schema, "screens": screens}), ("catalog", {"fixtures": [{
-                "id": "app", "reset": "http://127.0.0.1:1/", "arriveMs": 400, "paths": {"/problem/[id]": "/problem/two-sum"}}]})):
+                "id": "app", "reset": "http://127.0.0.1:1/", "arriveMs": 400}]})):
             (self.directory / f"{name}.json").write_text(json.dumps(document), encoding="utf-8")
         ran = subprocess.run(
             [sys.executable, "-B", "-m", "ui", "--wf", str(self.harness), "crawl", "--targets", str(self.directory / "screens.json"),
@@ -68,56 +71,63 @@ class TargetTests(unittest.TestCase):
         return json.loads(ran.stdout)
 
     def test_given_screens_the_app_reaches_when_visited_then_each_is_captured_with_what_told_it_apart(self) -> None:
-        # Given a list of a base view, a screen with a sample path, and a sheet one tap opens
+        # Given a list of a base view, a sheet one tap opens, an error under a scenario, and a note further down the page
         app = {
-            "/problem/two-sum": {"route": "/problem/two-sum", "shows": ["Title", "Choose"], "taps": {"Choose": ["Sheet"]}},
+            "/problem/two-sum": {"route": "/problem/two-sum", "shows": ["Title", "Choose"],
+                                 "taps": {"Choose": ["Sheet"], "below": ["Note"]}, "under": {"library.offline": {"shows": ["Retry"]}}},
         }
-        screens = [listed("problem", "/problem/[id]", path=[], landmarks=("Title",)),
-                   listed("sheet", "/problem/[id]", "overlay", path=["Choose"], landmarks=("Sheet",))]
+        here = "/problem/two-sum"
+        screens = [listed("problem", "/problem/[id]", at=here, landmarks=("Title",)),
+                   listed("sheet", "/problem/[id]", "overlay", at=here, tap=("Choose",), landmarks=("Sheet",)),
+                   listed("error", "/problem/[id]", "error", at=here, scenario="library.offline"),
+                   listed("note", "/problem/[id]", "empty", at=here, landmarks=("Note",))]
 
         # When the list is visited
         receipt = self.crawl(app, screens)
 
-        # Then both are reached, in the order of the list, and nothing else was visited
-        self.assertEqual(receipt["counts"], {"listed": 2, "reached": 2, "notReached": 0})
+        # Then all are reached, in the order of the list, and nothing else was visited
+        self.assertEqual(receipt["counts"], {"listed": 4, "reached": 4, "notReached": 0, "noFixture": 0})
         report = Path(receipt["report"])
         rows = json.loads(report.read_text())["screens"]
-        self.assertEqual([(row["id"], row["toldBy"]) for row in rows], [("problem", ["route", "landmark"]), ("sheet", ["route", "landmark"])])
+        self.assertEqual([(row["id"], row["toldBy"]) for row in rows], [
+            ("problem", ["route", "scenario", "landmark"]), ("sheet", ["route", "scenario", "landmark"]),
+            ("error", ["route", "scenario"]), ("note", ["route", "scenario", "landmark"])])
 
         # And the capture of the sheet was taken with the sheet open
-        self.assertEqual(json.loads((report.parent / rows[1]["screenshot"]).read_text()), ["/problem/two-sum", ["Choose"]])
+        self.assertEqual(json.loads((report.parent / rows[1]["screenshot"]).read_text()), ["/problem/two-sum", "ready", ["Choose"]])
         self.assertIn("Sheet", [row["id"] for row in json.loads((report.parent / rows[1]["elements"]).read_text())["dom"]])
 
     def test_given_screens_the_app_does_not_reach_when_visited_then_each_says_why_and_the_rest_go_on(self) -> None:
         # Given screens that each miss something else, and a last one that is fine
-        app = {"/settings": {"route": "/settings", "shows": ["Title", "Row"]}, "/plain": {"shows": ["Text"]}}
+        app = {"/settings": {"route": "/settings", "shows": ["Title", "Row"]}, "/plain": {"shows": ["Text"]},
+               "/stuck": {"route": "/stuck", "shows": ["Text"], "scenario": "ready"}}
         screens = [
-            listed("moved", "/gone", path=[]),
-            listed("no-sample", "/user/[id]", path=[]),
-            listed("failure", "/settings", "error", path=None, landmarks=("Retry",)),
-            listed("sheet", "/settings", "overlay", path=["Row"], landmarks=("Sheet",)),
-            listed("same", "/settings", "selection", path=["Row"]),
-            listed("hidden", "/settings", "overlay", path=["Menu"], landmarks=("Sheet",)),
-            listed("typed", "/settings", "selection", path=["Row"], event="onChange"),
-            listed("unmarked", "/plain", path=[]),
-            listed("settings", "/settings", path=[], landmarks=("Title",)),
+            listed("moved", "/gone"),
+            {**listed("failure", "/settings", "error"), "opening": None, "noFixture": "No scenario provides it"},
+            listed("sheet", "/settings", "overlay", tap=("Row",), landmarks=("Sheet",)),
+            listed("same", "/settings", "selection", tap=("Row",)),
+            listed("hidden", "/settings", "overlay", tap=("Menu",), landmarks=("Sheet",)),
+            listed("unmarked", "/plain"),
+            listed("stuck", "/stuck", "error", scenario="library.offline"),
+            listed("settings", "/settings", landmarks=("Title",)),
+            listed("idle", "/settings", "error", scenario="settings.offline"),
         ]
 
         # When the list is visited
         receipt = self.crawl(app, screens)
 
-        # Then the reasons tell a wrong route, a missing sample, a missing way, and a screen that did not change apart
+        # Then the reasons tell a wrong route, a missing scenario, a missing way, and a screen that did not change apart
         self.assertTrue(receipt["ok"])
-        self.assertEqual(receipt["counts"], {"listed": 9, "reached": 1, "notReached": 8})
+        self.assertEqual(receipt["counts"], {"listed": 9, "reached": 1, "notReached": 7, "noFixture": 1})
         self.assertEqual({row["id"]: row["reason"] for row in receipt["notReached"]}, {
             "moved": "The app is on /, not on /gone",
-            "no-sample": "The fixture's paths have no entry for /user/[id]",
-            "failure": "No action leads here, and no scenario provides it",
+            "failure": "No fixture: No scenario provides it",
             "sheet": "None of its elements is on the screen: Sheet",
             "same": "Its actions changed nothing on the screen",
             "hidden": "Menu, which leads here, is not on the screen",
-            "typed": "Row needs onChange, which a tap does not do",
             "unmarked": "Nothing on the screen tells this state apart",
+            "stuck": "The app is in the scenario ready, not in library.offline",
+            "idle": "Under settings.offline the screen looks exactly like settings",
         })
 
         # And a screen that was opened but is the wrong one still has its picture
@@ -129,7 +139,7 @@ class TargetTests(unittest.TestCase):
         app = {"/old": {"route": "/old", "shows": ["Title"]}, "/new": {"route": "/new", "shows": ["Title"]}}
 
         # When both are visited
-        receipt = self.crawl(app, [listed("old", "/old", path=[]), listed("new", "/new", path=[])])
+        receipt = self.crawl(app, [listed("old", "/old"), listed("new", "/new")])
 
         # Then the second says it is the same picture as the first
         rows = json.loads(Path(receipt["report"]).read_text())["screens"]

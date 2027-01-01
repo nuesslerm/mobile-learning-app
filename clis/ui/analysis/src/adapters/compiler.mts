@@ -1,9 +1,17 @@
+import { globSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import type { ScenarioSource } from '../core/scenarios.mts';
 import type { Compiler } from '../core/source.mts';
 
 export function loadCompiler(app: string): Compiler {
   return createRequire(path.join(app, 'package.json'))('typescript') as Compiler;
+}
+
+/** Each feature's scenarios, in its `testing/` ring. */
+export function scenarioSources(app: string): ScenarioSource[] {
+  return globSync(['features/*/testing/scenarios.ts', 'features/*/src/testing/scenarios.ts'], { cwd: app }).sort()
+    .map(file => ({ feature: file.split(path.sep)[1], path: file, text: readFileSync(path.join(app, file), 'utf8') }));
 }
 
 export function sourceProgram(ts: Compiler, app: string) {

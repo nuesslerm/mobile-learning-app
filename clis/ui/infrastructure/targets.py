@@ -25,13 +25,6 @@ class FileCaptures:
         return {"screenshot": picture.name, "elements": elements.name}
 
 
-def _paths(fixture: Document) -> dict[str, str]:
-    paths = fixture.get("paths", {})
-    if not isinstance(paths, dict) or not all(isinstance(path, str) and path.startswith("/") for path in paths.values()):
-        raise ValueError("A fixture's paths must map routes to paths that start with /")
-    return paths
-
-
 def _arrive_ms(fixture: Document) -> int:
     limit = fixture.get("arriveMs", targets.ARRIVE_MS)
     if type(limit) is not int or not 0 < limit <= 120_000:
@@ -47,7 +40,7 @@ def run(driver: Any, listed: Path, fixture: Document, *, store: Path, platform: 
         raise ValueError(f"{listed} is not a screen list; write one with `wf ui chart --out`")
     directory = store / "targets" / f"{platform}-{re.sub(r'[^A-Za-z0-9._-]', '-', build)}"
     directory.mkdir(parents=True, exist_ok=True)
-    report = targets.visit(driver, screens["screens"], reset=fixture["reset"], paths=_paths(fixture),
+    report = targets.visit(driver, screens["screens"], reset=fixture["reset"],
                            captures=FileCaptures(directory), arrive_ms=_arrive_ms(fixture))
     out = directory / "report.json"
     write_document(out, {"schema": "ui-targets/1", "platform": platform, "build": build, **report})

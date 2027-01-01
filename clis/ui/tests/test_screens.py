@@ -88,7 +88,7 @@ class ScreenListTests(unittest.TestCase):
 
         # Then the bytes are the same, and the receipt says what the file holds
         self.assertEqual(first.read_bytes(), second.read_bytes())
-        self.assertEqual(receipt["counts"], {"base": 2, "states": 3, "listed": 5})
+        self.assertEqual(receipt["counts"], {"base": 2, "states": 3, "listed": 5, "noFixture": 2})
 
     def test_given_an_exclude_list_when_listed_then_what_it_names_is_absent_with_its_reason(self) -> None:
         # Given a route left out, and the limit of one state beside the base views
@@ -98,11 +98,53 @@ class ScreenListTests(unittest.TestCase):
         # Then the route is not a screen but its reason is in the list, and only the first state is listed
         self.assertNotIn("/old", [row["route"] for row in listed["screens"]])
         self.assertEqual(listed["excluded"], self.excluded)
-        self.assertEqual(listed["counts"], {"base": 2, "states": 3, "listed": 3})
+        self.assertEqual(listed["counts"], {"base": 2, "states": 3, "listed": 3, "noFixture": 0})
 
         # And an entry for something the app no longer has is an error that names it
         self.excluded.append({"route": "/gone", "reason": "Was a prototype"})
         self.assertEqual(self.chart()["error"], "Excluded, but not in the app: /gone")
+
+    def test_given_scenarios_that_provide_states_when_listed_then_each_screen_says_how_to_open_it_or_why_nothing_can(self) -> None:
+        # Given a route with a parameter, and a feature whose scenarios name its address and two of the library's states
+        self.write("app/book/[id].tsx", "export default function Book() { return <Text testID=\"Book\" />; }")
+        self.write("features/library/testing/scenarios.ts", """
+            const atShelf = { at: '/?shelf=2' };
+            export const libraryScenarios = featureScenarios(LIBRARY, {
+              ready: { ports: () => ready(), states: { '/book/[id] · base': { at: '/book/42' } } },
+              offline: { ports: () => offline(), states: {
+                '/ · error · Library': { ...atShelf, tap: ['LibraryRetry', { text: 'Show why' }] },
+              } },
+            });
+        """)
+
+        # When the source is charted
+        screens = {row["name"]: row for row in self.chart()["screens"]}
+
+        # Then a claimed state opens under its scenario, and any other from its route with the actions that lead there
+        self.assertEqual(screens["/ · error · Library"]["opening"], {"scenario": "library.offline", "at": "/?shelf=2", "tap": [
+            {"strategy": "id", "value": "LibraryRetry"}, {"strategy": "text", "value": "Show why"}]})
+        self.assertEqual(screens["/book/[id] · base"]["opening"], {"scenario": "ready", "at": "/book/42", "tap": []})
+        self.assertEqual(screens["/ · Sheet open · Library"]["opening"],
+                         {"scenario": "ready", "at": "/", "tap": [{"strategy": "id", "value": "LibraryChoose"}]})
+
+        # And a state nothing brings up says so
+        self.assertEqual((screens["/ · empty · Library"]["opening"], screens["/ · empty · Library"]["noFixture"]),
+                         (None, "No action leads here, and no scenario provides it"))
+
+    def test_given_a_scenario_for_a_state_the_app_does_not_have_when_listed_then_the_error_names_both(self) -> None:
+        # Given a scenario that outlived the state it provides
+        self.write("features/library/testing/scenarios.ts", """
+            export const libraryScenarios = featureScenarios(LIBRARY, {
+              ready: { ports: ready, states: {} },
+              full: { ports: ready, states: { '/ · full · Library': {} } },
+            });
+        """)
+
+        # When the source is charted
+        receipt = self.chart()
+
+        # Then it fails with the state and the scenario
+        self.assertEqual((receipt["ok"], receipt["error"]), (False, "Scenarios provide states that the app does not have: / · full · Library (library.full)"))
 
 
 if __name__ == "__main__":

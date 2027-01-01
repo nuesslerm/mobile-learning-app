@@ -1,0 +1,202 @@
+{
+ "start": 0,
+ "screens": [
+  {
+   "name": "Dashboards",
+   "fingerprint": "75ebfbbe66c0c522adeb469c0f8ce3a2f0889fd408c8762d1f63579194537df3",
+   "preview": "064853d1414c26c634ce4e1039731a6b22ad77185935a65ed3723abbb5e1e088",
+   "route": "/dashboards",
+   "platform": "browser",
+   "visible": 48,
+   "actions": 3,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "f90dbea8ceb87369b52396d5f74bdd18721fcf82f2b8cc5c4b8bd99c53f143e2",
+    "7d6c8ea22fc356469cf0b31a0abd81d1004c02aaf81ea808e9da9dbf188fe431",
+    "21785dc16165f43869ae14c376b68dd6e61e3fe2f9f10a9901fd01b747826a48"
+   ]
+  },
+  {
+   "name": "Agents overview",
+   "fingerprint": "148bbc32e4db1bbfe95cfb968d56713446f61d5720005d46ff94b95f1f9d8ca2",
+   "preview": "0c8c5a8ad651a9f16b673fed488d22b17d81d61d858b59f603ebfbc106ca39fb",
+   "route": "/dashboards/agents",
+   "platform": "browser",
+   "visible": 57,
+   "actions": 5,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "593dc40d054fb90653922a6be501276ecba74c35c40bf53e41b52152e42e74f8",
+    "8c868d0b918b07382682a77f541c6233bdeb84620c01072c3492bcbd5c5cf6da",
+    "8544e08b3df44b5bc4e6c16a6cefc5538128bcc42a782aaff12654640085484d"
+   ]
+  },
+  {
+   "name": "Agents overview",
+   "fingerprint": "8bfc2bfd07060a1260016e3d6c2b2f9362bfe06eedc386e9b11121345f034604",
+   "preview": "9cae4e4d13dd66216465761e2183a79098b9b0cd68ba881c168a75451266f230",
+   "route": "/dashboards/agents",
+   "platform": "browser",
+   "visible": 63,
+   "actions": 6,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "593dc40d054fb90653922a6be501276ecba74c35c40bf53e41b52152e42e74f8",
+    "0b4f5441fb7bb66c6fccde54ee1df557410c57506d423ff143d546f861e6c13e",
+    "d1f579d5308a5f497f709947136e4638cddc98f2ff239c36be69df4e83d15855"
+   ]
+  },
+  {
+   "name": "Agents overview",
+   "fingerprint": "243b918218eeb801a1f0c08facfd19e0e96243e9ccabdf49a159734246b397cd",
+   "preview": "897e439ca62a5f591970208acd4cbca42610e846a3fa339b0dc58accdcd0d37e",
+   "route": "/dashboards/agents",
+   "platform": "browser",
+   "visible": 59,
+   "actions": 4,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "593dc40d054fb90653922a6be501276ecba74c35c40bf53e41b52152e42e74f8",
+    "b6d5d92507074c7666e2d216d46616c73546a68009dd5b8b352c306b5974be7d",
+    "b434dbf98a44fe1795687a888cb5e0204bdb5c7628ac096aec238a73373af2e3"
+   ]
+  },
+  {
+   "name": "Runs \u00b7 [detail]",
+   "fingerprint": "3bb1e47b18f4d000a1987721c2b5baae977018f876ea18aa5fe324ba288af1c1",
+   "preview": "f989694edd63b47f61f2c637377662abe9a95f9088dea5cd956d8e759724f8bb",
+   "route": "/coding-agent/runs/[detail]",
+   "platform": "browser",
+   "visible": 39,
+   "actions": 3,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "c695c4bf3a03a07fb0b9b36e28ae11dada0b539d44575b1b585a4c53d88a32b6",
+    "5b00a7148580ae8c04fc02ee82cecffe5dbff9f546ed7fe256b3a52e678c4b24",
+    "903d1b9180046998a708798e0917d73cfa797e1fe2aaf88e46c384df823b4320"
+   ]
+  },
+  {
+   "name": "Agents overview",
+   "fingerprint": "0bd9302350b1ef1a4d8eef4e7530e54fde488d90ad8ce91f75d9d326f4b4ecf9",
+   "preview": "0e6c564b21106a30d25d4b025ac38297d49a868b2362379abb8b792d046490a9",
+   "route": "/dashboards/agents",
+   "platform": "browser",
+   "visible": 59,
+   "actions": 4,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "593dc40d054fb90653922a6be501276ecba74c35c40bf53e41b52152e42e74f8",
+    "bacf4226782e76bf417001884ed89c22d8b881bfbc3a77dff7b6eb605a8aef03",
+    "b434dbf98a44fe1795687a888cb5e0204bdb5c7628ac096aec238a73373af2e3"
+   ]
+  },
+  {
+   "name": "Runs \u00b7 [detail]",
+   "fingerprint": "21f30bae6edef8b59e7cede69eaab675888e006e923338fb9c10481a7ce2096f",
+   "preview": "01924de9c624b74c6c74ef01dbd94e4e03efedb72b0a7fd3b5e95c3dc00c77ad",
+   "route": "/coding-agent/runs/[detail]",
+   "platform": "browser",
+   "visible": 39,
+   "actions": 3,
+   "overlays": [],
+   "landmarks": [],
+   "fields": [],
+   "match": true,
+   "parts": [
+    "4da4641a19b3781621289d5eb82770a0d4a9b1a4a99a8fa758909cb7c1a8f4c2",
+    "018897d0b955d51fbb58009c2721d85c3434526a5ab2ecead5d8290906c33636",
+    "903d1b9180046998a708798e0917d73cfa797e1fe2aaf88e46c384df823b4320"
+   ]
+  }
+ ],
+ "edges": [
+  [
+   0,
+   "Tap Agents",
+   1
+  ],
+  [
+   1,
+   "Tap Agents Overview Chart Bar 0 Segment 0",
+   2
+  ],
+  [
+   2,
+   "Tap Agents Plan Chart Bar 0 Segment 0",
+   3
+  ],
+  [
+   2,
+   "Tap Agents Plan Chart Bar 1 Segment 0",
+   5
+  ],
+  [
+   3,
+   "Tap Agents Unit Chart Bar 0 Segment 0",
+   4
+  ],
+  [
+   5,
+   "Tap Agents Unit Chart Bar 0 Segment 0",
+   6
+  ],
+  [
+   0,
+   "Scroll up",
+   0
+  ],
+  [
+   0,
+   "Scroll down",
+   0
+  ]
+ ],
+ "paths": [
+  [
+   false,
+   4,
+   [
+    0,
+    1,
+    2,
+    4
+   ]
+  ],
+  [
+   false,
+   6,
+   [
+    0,
+    1,
+    3,
+    5
+   ]
+  ],
+  [
+   false,
+   1,
+   [
+    0
+   ]
+  ]
+ ]
+}

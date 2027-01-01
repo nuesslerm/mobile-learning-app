@@ -49,7 +49,7 @@ def add(verbs: Verbs) -> None:
 
 def _screens(args: argparse.Namespace, report: Report) -> None:
     excluded = json.loads(args.exclude.read_text(encoding="utf-8"))
-    screens = analysis.screens(analysis.interaction_map(args.root, args.app), excluded, args.states)
+    screens = analysis.screens(args.root, args.app, excluded, args.states)
     if args.out:
         write_json(args.out, screens)
         report.update(out=str(args.out.resolve()), counts=screens["counts"])

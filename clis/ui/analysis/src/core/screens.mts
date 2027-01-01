@@ -1,7 +1,9 @@
+import { READY } from './scenarios.mts';
 import { stableId } from './source.mts';
 import type { InteractionGraph } from './graph.mts';
 import type { Interaction, InteractionMap, Route } from './map.mts';
 import type { RenderBranch, RenderStatus } from './render-states.mts';
+import type { Claims, Opening } from './scenarios.mts';
 import type { Selector } from './source.mts';
 
 export const SCREENS_SCHEMA = 'ui-screens/1';
@@ -10,8 +12,10 @@ export const SCREENS_SCHEMA = 'ui-screens/1';
 export type Exclusion = ({ route: string } | { component: string }) & { reason: string };
 type Named = { strategy: Selector['strategy']; value: string };
 type Step = { action: string; component: string; event: string | null; selector: Named };
+/** How to bring the screen up, or why nothing can yet. */
+type Arrival = { opening: Opening & { at: string } } | { opening: null; noFixture: string };
 type State = { kind: 'base' } | { kind: RenderStatus; component: string; condition: string; label?: string };
-export type Screen = {
+export type Screen = Arrival & {
   rank: number;
   id: string;
   name: string;
@@ -28,7 +32,7 @@ export type Screen = {
 };
 export type ScreenList = {
   schema: typeof SCREENS_SCHEMA;
-  counts: { base: number; states: number; listed: number };
+  counts: { base: number; states: number; listed: number; noFixture: number };
   screens: Screen[];
   excluded: Exclusion[];
 };
@@ -103,7 +107,7 @@ function nameOf(route: string, state: State): string {
   return `${route} · ${what} · ${state.component}`;
 }
 
-type Unranked = Omit<Screen, 'rank'>;
+type Unranked = Omit<Screen, 'rank' | 'opening' | 'noFixture'>;
 
 const baseNodes = ({ nodes }: InteractionGraph, route: string | null, layout?: string): string[] =>
   nodes.filter(node => node.route === route && node.layout === layout && node.state.kind === 'base').map(node => node.id);
@@ -158,7 +162,20 @@ function distinctNames(screens: Unranked[]): Unranked[] {
     ? { ...screen, name: `${screen.name} (${screen.state.condition})` } : screen);
 }
 
-export function listScreens(mapping: InteractionMap, excluded: Exclusion[], states?: number): ScreenList {
+/** A scenario that provides the state says how to open it; any other state opens from its route's base view. */
+function arrival({ name, route, path }: Unranked, claims: Claims): Arrival {
+  const base = claims.get(nameOf(route, { kind: 'base' }));
+  const claimed = claims.get(name);
+  const at = claimed?.at ?? base?.at ?? route;
+  if (at.includes('[')) return { opening: null, noFixture: `No scenario gives an address for ${route}` };
+  if (claimed) return { opening: { ...claimed, at } };
+  if (!path) return { opening: null, noFixture: 'No action leads here, and no scenario provides it' };
+  const untappable = path.find(({ event }) => event !== null && event !== 'onPress');
+  if (untappable) return { opening: null, noFixture: `${untappable.selector.value} needs ${untappable.event}, which a tap does not do` };
+  return { opening: { scenario: base?.scenario ?? READY, at, tap: [...base?.tap ?? [], ...path.map(({ selector }) => selector)] } };
+}
+
+export function listScreens(mapping: InteractionMap, excluded: Exclusion[], claims: Claims, states?: number): ScreenList {
   const { graph, interactions, renderBranches = [] } = mapping;
   if (!graph) throw new Error('The interaction map has no graph');
   const leftOut = new Set(excluded.map(entry => 'route' in entry ? entry.route : entry.component));
@@ -175,9 +192,13 @@ export function listScreens(mapping: InteractionMap, excluded: Exclusion[], stat
     .flatMap(([key, moments]) => stateScreen(key, moments, routes, pathTo)))
     .sort((first, second) => second.actions - first.actions || second.alsoOn.length - first.alsoOn.length ||
       byText(first.name, second.name) || byText(first.id, second.id));
+  const names = new Set([...base, ...other].map(({ name }) => name));
+  const rotten = [...claims].filter(([name]) => !names.has(name)).map(([name, { scenario }]) => `${name} (${scenario})`);
+  if (rotten.length) throw new Error(`Scenarios provide states that the app does not have: ${rotten.join(', ')}`);
   const shownOn = Map.groupBy([...base, ...other].flatMap(({ id, route, landmarks }) => landmarks.map(landmark => ({ id, place: JSON.stringify([route, landmark]) }))),
     ({ place }) => place);
-  const screens = [...base, ...other.slice(0, states)].map((screen, index) => ({ rank: index + 1, ...screen,
+  const screens = [...base, ...other.slice(0, states)].map((screen, index) => ({ rank: index + 1, ...screen, ...arrival(screen, claims),
     landmarks: screen.landmarks.filter(landmark => shownOn.get(JSON.stringify([screen.route, landmark]))?.length === 1) }));
-  return { schema: SCREENS_SCHEMA, counts: { base: base.length, states: other.length, listed: screens.length }, screens, excluded };
+  return { schema: SCREENS_SCHEMA, counts: { base: base.length, states: other.length, listed: screens.length,
+    noFixture: screens.filter(({ opening }) => !opening).length }, screens, excluded };
 }

@@ -13,6 +13,12 @@ the route, the component and the condition, so moved lines do not change it,
 and the fewest actions that lead to it from the route's own URL. `path` is
 null when only data, a failure or a scenario brings the state up. `landmarks`
 are the elements that show in no other state of the same route.
+`opening` is how to bring the screen up: a scenario, an address and taps. It
+comes from the scenarios in the features' testing/scenarios.ts, each a set of
+port doubles with the screens it provides, or from `path` in the scenario
+`ready`. It is null when neither reaches the screen; noFixture then says why,
+and the count of these is the list of scenarios still to write. A scenario that
+provides a screen the app does not have fails the command.
 Base views rank first, then the other states by how many actions lead to them
 and on how many other routes they show. A state is listed once, on the first
 of its routes; an error component counts once whatever the error.

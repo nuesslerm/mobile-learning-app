@@ -1,6 +1,6 @@
 """Drive one fixture through the existing wf harness command surface."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import json
 import subprocess
 from uuid import uuid4
@@ -182,6 +182,11 @@ class HarnessDriver:
         else:
             raise DriverError("gesture", f"Unsupported gesture {verb!r}")
 
+    def scroll_to(self, strategy: str, selector: str) -> None:
+        """Swipes down to an element; a page without it stays where it ends."""
+        with suppress(DriverError):
+            self._run("scroll-until-visible", f"--element-{strategy}", literal_selector(selector), "--timeout", "6000")
+
     def screenshot(self, path):
         return self._run("take-screenshot", str(path))
 
@@ -204,7 +209,7 @@ class HarnessDriver:
         if platform != "browser":
             raise DriverError("connect", "a provisioned device is required")
         driver = cls(wf, platform, f"fuzzer-{uuid4().hex}")
-        driver._run("start-device", "--headless", "--plain")
+        driver._run("start-device", "--headless", "--plain", "--no-markers")
         try:
             yield driver
         except BaseException as error:

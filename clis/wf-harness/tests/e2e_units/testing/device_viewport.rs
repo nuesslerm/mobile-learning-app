@@ -158,9 +158,20 @@ fn a_phone_framed_session_looks_and_behaves_like_the_device_it_was_opened_as() {
     assert_eq!(again.exit_code, 0, "{}", again.stdout);
 
     // When a browser is started with launch flags and an environment through the daemon
-    let launched = s.call("open", json!({ "name": "l", "renderMode": "plain", "keyboardMode": "none", "headless": true, "launchArgs": ["--force-prefers-reduced-motion"], "launchEnv": { "TZ": "Asia/Tokyo" } }));
+    let launched = s.call("open", json!({ "name": "l", "renderMode": "plain", "keyboardMode": "none", "headless": true, "launchArgs": ["--force-prefers-reduced-motion"], "launchEnv": { "TZ": "Asia/Tokyo" }, "markers": false }));
     s.rpc("navigate", json!({ "name": "l", "url": s.base }));
     // Then the page sees the flag and the environment
     assert!(launched.is_ok(), "{launched:?}");
     assert_eq!(s.eval_json("l", "JSON.stringify({ reduced: matchMedia(\"(prefers-reduced-motion: reduce)\").matches, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })"), json!({ "reduced": true, "tz": "Asia/Tokyo" }));
+
+    // When the button is tapped there, opened without markers, and in a plain session that has them
+    s.call("open", json!({ "name": "m", "renderMode": "plain", "keyboardMode": "none", "headless": true })).unwrap();
+    s.rpc("navigate", json!({ "name": "m", "url": s.base }));
+    let marked = |name: &str| {
+        s.rpc("eval", json!({ "name": name, "expression": "window.marked = false, new MutationObserver(() => { window.marked ||= !!document.querySelector(\"[data-testid=wf-browser-tap-indicator]\") }).observe(document, { childList: true, subtree: true }), \"watching\"" }));
+        s.rpc("tap", json!({ "name": name, "ref": "#b" }));
+        s.eval_json(name, "JSON.stringify(window.marked)")
+    };
+    // Then only the session with markers drew one
+    assert_eq!((marked("l"), marked("m")), (json!(false), json!(true)));
 }

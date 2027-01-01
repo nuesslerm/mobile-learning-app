@@ -6,7 +6,7 @@ from functools import partial
 from time import monotonic
 from typing import Any, Protocol
 
-from ..domain.arrival import missing, picture
+from ..domain.arrival import Arrival, arrival, picture
 from ..domain.interaction import DriverError
 from .crawl import matching, perform, visible_rows
 from .ports import Document
@@ -22,62 +22,62 @@ class NotReached(Exception):
     pass
 
 
-def _actions(screen: Document) -> list[Document]:
-    if screen["path"] is None:
-        raise NotReached("No action leads here, and no scenario provides it")
-    for step in screen["path"]:
-        if step["event"] not in (None, "onPress"):
-            raise NotReached(f"{step['selector']['value']} needs {step['event']}, which a tap does not do")
-    return [{"verb": "tap-on", "strategy": step["selector"]["strategy"], "selector": step["selector"]["value"]}
-            for step in screen["path"]]
+def _address(reset: str, opening: Document) -> str:
+    joined = "&" if "?" in opening["at"] else "?"
+    return f"{reset}{opening['at']}{joined}scenario={opening['scenario']}"
 
 
-def _path(screen: Document, paths: dict[str, str]) -> str:
-    path = paths.get(screen["route"], screen["route"])
-    if "[" in path:
-        raise NotReached(f"The fixture's paths have no entry for {screen['route']}")
-    return path
-
-
-def _offers(action: Document, observation: Any) -> str | None:
-    shown = matching(visible_rows(observation, selectors=True), action)
-    return None if shown else f"{action['selector']}, which leads here, is not on the screen"
+def _offers(action: Document, tap: dict[str, str], observation: Any) -> Arrival:
+    if matching(visible_rows(observation, selectors=True), action):
+        return Arrival(None)
+    return Arrival(f"{tap['value']}, which leads here, is not on the screen", absent=tap)
 
 
 class Visit:
-    def __init__(self, driver: Any, reset: str, paths: dict[str, str], captures: Captures, arrive_ms: int) -> None:
+    def __init__(self, driver: Any, reset: str, captures: Captures, arrive_ms: int) -> None:
         self.driver = driver
         self.reset = reset.rstrip("/")
-        self.paths = paths
         self.captures = captures
         self.seconds = arrive_ms / 1000
         self.pictures: dict[str, str] = {}
         self.seen: Any = None
 
-    def _settled(self, check: Callable[[Any], str | None]) -> Any:
-        """What the screen shows once it passes the check and two readings in a row agree."""
+    def _settled(self, check: Callable[[Any], Arrival]) -> Any:
+        """What the screen shows once it passes the check and two readings in a row agree, scrolled to what was further down."""
         deadline = monotonic() + self.seconds
-        last = None
+        last, scrolled = None, False
         while True:
             self.seen = self.driver.observe_for_path()
-            reason, now = check(self.seen), picture(self.seen)
+            (reason, _, absent), now = check(self.seen), picture(self.seen)
             if reason is None and (now == last or monotonic() >= deadline):
                 return self.seen
             if monotonic() >= deadline:
                 raise NotReached(reason)
+            if absent and now == last and not scrolled:
+                self.driver.scroll_to(absent["strategy"], absent["value"])
+                scrolled = True
+                deadline = monotonic() + self.seconds
             last = now
 
     def _reach(self, screen: Document) -> Document:
-        actions, path = _actions(screen), _path(screen, self.paths)
-        self.driver.open(self.reset + path)
+        opening = screen["opening"]
+        if opening is None:
+            raise NotReached(f"No fixture: {screen['noFixture']}")
+        self.driver.open(_address(self.reset, opening))
         before = None
-        for action in actions:
-            shown = self._settled(partial(_offers, action))
+        for tap in opening["tap"]:
+            action = {"verb": "tap-on", "strategy": tap["strategy"], "selector": tap["value"]}
+            shown = self._settled(partial(_offers, action, tap))
             before = picture(shown)
             perform(self.driver, action, shown)
-        shown = self._settled(lambda seen: missing(screen, path, before, seen)[0])
+        shown = self._settled(partial(arrival, screen, before))
+        told = arrival(screen, before, shown).told
         first = self.pictures.setdefault(picture(shown), screen["id"])
-        return {"toldBy": missing(screen, path, before, shown)[1], **({} if first == screen["id"] else {"sameAs": first})}
+        if first == screen["id"]:
+            return {"toldBy": told}
+        if opening["scenario"] != "ready" and not {"landmark", "change"} & set(told):
+            raise NotReached(f"Under {opening['scenario']} the screen looks exactly like {first}")
+        return {"toldBy": told, "sameAs": first}
 
     def one(self, screen: Document) -> Document:
         started = monotonic()
@@ -96,10 +96,10 @@ class Visit:
         return row
 
 
-def visit(driver: Any, screens: list[Document], *, reset: str, paths: dict[str, str], captures: Captures,
-          arrive_ms: int = ARRIVE_MS) -> Document:
+def visit(driver: Any, screens: list[Document], *, reset: str, captures: Captures, arrive_ms: int = ARRIVE_MS) -> Document:
     """One row for each listed screen, in the list's order."""
-    visiting = Visit(driver, reset, paths, captures, arrive_ms)
+    visiting = Visit(driver, reset, captures, arrive_ms)
     rows = [visiting.one(screen) for screen in screens]
-    counts = Counter("reached" if row["reached"] else "notReached" for row in rows)
-    return {"counts": {"listed": len(rows), "reached": counts["reached"], "notReached": counts["notReached"]}, "screens": rows}
+    counts = Counter("noFixture" if screen["opening"] is None else "reached" if row["reached"] else "notReached"
+                     for screen, row in zip(screens, rows, strict=True))
+    return {"counts": {"listed": len(rows), **{key: counts[key] for key in ("reached", "notReached", "noFixture")}}, "screens": rows}

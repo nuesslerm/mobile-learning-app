@@ -5,7 +5,8 @@ from hashlib import sha1
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from urllib.parse import parse_qs, urlsplit
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from ..infrastructure.paths import write_document
 from ..infrastructure.tracing import ingest_origin, with_run_id
@@ -27,6 +28,8 @@ PREFERENCES = {
     },
 }
 STATES = ("empty", "populated")
+# What the web build draws mascots and letters with.
+CANVASKIT = "https://cdn.jsdelivr.net/npm/canvaskit-wasm@0.41.0/"
 
 
 def response(state, route, query):
@@ -54,13 +57,24 @@ def response(state, route, query):
     }.get(route)
 
 
+def page_of(export: Path, relative: str) -> Path | None:
+    """The page Expo wrote for an address; a folder or page named `[id]` stands for any one part of it."""
+    folders = [export]
+    *parents, name = relative.rstrip("/").split("/")
+    for part in parents:
+        folders = [found for folder in folders for found in (folder / part, *sorted(folder.glob("[[]*]"))) if found.is_dir()]
+    pages = [page for folder in folders
+             for page in (folder / f"{name}.html", folder / name / "index.html", *sorted(folder.glob("[[]*].html")), *sorted(folder.glob("[[]*]/index.html")))]
+    return next((page for page in pages if page.is_file() and page.resolve().is_relative_to(export)), None)
+
+
 class DesktopHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
-        allowed = ""
+        allowed = f" {CANVASKIT}"
         if os.getenv("WF_UI_TELEMETRY") == "betterstack":
             host = ingest_origin(os.getenv("EXPO_PUBLIC_BETTERSTACK_HOST", ""))
             if host:
-                allowed = f" {host}"
+                allowed += f" {host}"
         self.send_header("Content-Security-Policy", f"connect-src 'self'{allowed}; form-action 'self'; object-src 'none'; frame-src 'self' blob: data:")
         super().end_headers()
 
@@ -108,10 +122,7 @@ class DesktopHandler(SimpleHTTPRequestHandler):
             self.path = "/" + relative
             super().do_GET()
             return
-        paths = [candidate.with_suffix(".html"), candidate / "index.html"]
-        if relative.startswith("coding-agent/"):
-            paths.append(self.server.export / "coding-agent/[threadId].html")
-        page = next((path for path in paths if path.is_file() and path.resolve().is_relative_to(self.server.export)), None)
+        page = page_of(Path(self.directory), unquote(relative))
         if page is None:
             self.send_error(404)
             return
@@ -155,7 +166,7 @@ def serve(export, output, port):
     with ThreadingHTTPServer(("127.0.0.1", port), lambda *args: DesktopHandler(*args, directory=export)) as server:
         server.export = export
         base = f"http://127.0.0.1:{server.server_port}"
-        fixtures = []
+        fixtures = [{"id": "app-scenarios", "reset": f"{base}/mla-tamagui"}]
         for state in STATES:
             empty = state == "empty"
             ready = "No workspaces." if empty else CHECKOUT["name"]

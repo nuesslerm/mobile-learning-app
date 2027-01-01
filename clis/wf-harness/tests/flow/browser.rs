@@ -147,9 +147,9 @@ fn client_cases() -> Vec<ClientCase> {
     vec![
         (vec!["start-device", "--device", "a"], "open", json!({ "name": "a", "devicePreset": "iphone-15-pro", "orientation": "portrait", "colorScheme": "system", "frame": "screen" }), opened.clone(), json!("a"), opened.clone()),
         (
-            vec!["start-device", "--device", "a", "--screen-size", "pixel-8", "--frame", "bezel", "--color-scheme", "dark", "--tailnet", "--plain", "--headless", "--json"],
+            vec!["start-device", "--device", "a", "--screen-size", "pixel-8", "--frame", "bezel", "--color-scheme", "dark", "--tailnet", "--plain", "--headless", "--no-markers", "--json"],
             "open",
-            json!({ "name": "a", "devicePreset": "pixel-8", "orientation": "portrait", "colorScheme": "dark", "frame": "bezel", "tailnetProxy": true, "renderMode": "plain", "headless": true }),
+            json!({ "name": "a", "devicePreset": "pixel-8", "orientation": "portrait", "colorScheme": "dark", "frame": "bezel", "tailnetProxy": true, "renderMode": "plain", "headless": true, "markers": false }),
             opened.clone(),
             json!("a"),
             opened,

@@ -22,16 +22,19 @@ All orders can resume the same graph and retain screen and action evidence. The
 catalog contains fixtures with an id, a reset URL, and safe actions.
 
 --targets visits exactly the screens of a list `wf ui chart --out` wrote, in
-its order, and explores nothing. Each is opened from the fixture's reset URL
-plus the route, then brought up with the actions of its path. The fixture's
-paths map gives every route with a parameter a real one, as in
-{"/leetcode/[id]": "/leetcode/two-sum"}; arriveMs is how long a screen may take
-(default 10000). A screen counts as reached when the app's route marker agrees
-and one of the landmarks the list names for it shows; without landmarks its
-actions have to change the screen. The captures and report.json go to
+its order, and explores nothing. Each is opened as its `opening` says: the
+fixture's reset URL plus the address, with ?scenario= naming the scenario, then
+the taps. An element below the fold is scrolled to once. arriveMs in the
+fixture is how long a screen may take (default 10000).
+A screen counts as reached when the app's route and scenario markers agree and
+one of the landmarks the list names for it shows; without landmarks its actions
+have to change the screen. The captures and report.json go to
 targets/<platform>-<build>/ in the store: for each screen its screenshot and
 elements, toldBy or the reason it was not reached, sameAs when it looks like an
-earlier one, and durationMs. The output is the counts and what was not reached.
+earlier one, and durationMs. The output is the counts and what was not reached;
+a screen without an opening is not visited and counts as noFixture.
+The app needs its scenarios: an export made with EXPO_PUBLIC_SCENARIOS=1, which
+`fixture serve --export` serves for the fixture app-scenarios.
 
 Configured Better Stack OTLP credentials enable telemetry for crawls and
 queued goals. Set WF_UI_TELEMETRY=off to disable it. The crawl result
@@ -140,8 +143,9 @@ action timing, time to completion on an exact replay, and replay deviations.
 To save exact before and after frames even when the hierarchy fingerprint is
 unchanged, enable captureTransitions in the crawl fixture.
 
-Fixture serve uses the local web export and prints paths for desktop-empty
-and desktop-populated. Both use a read-only loopback backend and a mock paired
+Fixture serve uses the local web export and prints paths for desktop-empty,
+desktop-populated and app-scenarios, which a --targets visit opens. The two
+desktop fixtures use a read-only loopback backend and a mock paired
 desktop session. Use the generated catalog with --journey desktop-workspaces.
 The empty fixture reaches the empty workspace view. The populated fixture
 opens a seeded review chat.

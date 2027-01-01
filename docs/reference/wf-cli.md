@@ -541,7 +541,7 @@ Exit: 0 pass, 1 the script failed or the harness errored (the report says which)
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro; `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START). --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes the page through the tailnet; --plain opens a plain page with no device frame. A preset given to --device exits 2 and names --screen-size. Record with start-recording and stop-recording.
 
-Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless]`
+Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]`
 
 Examples:
 
@@ -553,14 +553,15 @@ wf browser start-device --device primary --color-scheme dark
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless]
+Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro;
 `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START).
 --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the
 phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes
 the page through the tailnet; --plain opens a plain page with no device frame. A preset given to --device exits 2 and
-names --screen-size. Record with start-recording and stop-recording.
+names --screen-size. --no-markers leaves the dots and arrows of taps and swipes off the page, for screenshots of the
+app alone. Record with start-recording and stop-recording.
 
 Result: the session's summary {name, engine, renderMode, devicePreset, orientation, keyboardMode, colorScheme, ...}
 ```
@@ -3934,6 +3935,12 @@ the route, the component and the condition, so moved lines do not change it,
 and the fewest actions that lead to it from the route's own URL. `path` is
 null when only data, a failure or a scenario brings the state up. `landmarks`
 are the elements that show in no other state of the same route.
+`opening` is how to bring the screen up: a scenario, an address and taps. It
+comes from the scenarios in the features' testing/scenarios.ts, each a set of
+port doubles with the screens it provides, or from `path` in the scenario
+`ready`. It is null when neither reaches the screen; noFixture then says why,
+and the count of these is the list of scenarios still to write. A scenario that
+provides a screen the app does not have fails the command.
 Base views rank first, then the other states by how many actions lead to them
 and on how many other routes they show. A state is listed once, on the first
 of its routes; an error component counts once whatever the error.
@@ -3978,16 +3985,19 @@ All orders can resume the same graph and retain screen and action evidence. The
 catalog contains fixtures with an id, a reset URL, and safe actions.
 
 --targets visits exactly the screens of a list `wf ui chart --out` wrote, in
-its order, and explores nothing. Each is opened from the fixture's reset URL
-plus the route, then brought up with the actions of its path. The fixture's
-paths map gives every route with a parameter a real one, as in
-{"/leetcode/[id]": "/leetcode/two-sum"}; arriveMs is how long a screen may take
-(default 10000). A screen counts as reached when the app's route marker agrees
-and one of the landmarks the list names for it shows; without landmarks its
-actions have to change the screen. The captures and report.json go to
+its order, and explores nothing. Each is opened as its `opening` says: the
+fixture's reset URL plus the address, with ?scenario= naming the scenario, then
+the taps. An element below the fold is scrolled to once. arriveMs in the
+fixture is how long a screen may take (default 10000).
+A screen counts as reached when the app's route and scenario markers agree and
+one of the landmarks the list names for it shows; without landmarks its actions
+have to change the screen. The captures and report.json go to
 targets/<platform>-<build>/ in the store: for each screen its screenshot and
 elements, toldBy or the reason it was not reached, sameAs when it looks like an
-earlier one, and durationMs. The output is the counts and what was not reached.
+earlier one, and durationMs. The output is the counts and what was not reached;
+a screen without an opening is not visited and counts as noFixture.
+The app needs its scenarios: an export made with EXPO_PUBLIC_SCENARIOS=1, which
+`fixture serve --export` serves for the fixture app-scenarios.
 
 Configured Better Stack OTLP credentials enable telemetry for crawls and
 queued goals. Set WF_UI_TELEMETRY=off to disable it. The crawl result
@@ -4096,8 +4106,9 @@ action timing, time to completion on an exact replay, and replay deviations.
 To save exact before and after frames even when the hierarchy fingerprint is
 unchanged, enable captureTransitions in the crawl fixture.
 
-Fixture serve uses the local web export and prints paths for desktop-empty
-and desktop-populated. Both use a read-only loopback backend and a mock paired
+Fixture serve uses the local web export and prints paths for desktop-empty,
+desktop-populated and app-scenarios, which a --targets visit opens. The two
+desktop fixtures use a read-only loopback backend and a mock paired
 desktop session. Use the generated catalog with --journey desktop-workspaces.
 The empty fixture reaches the empty workspace view. The populated fixture
 opens a seeded review chat.
