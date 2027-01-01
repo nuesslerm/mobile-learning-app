@@ -1,10 +1,10 @@
 {
   "subscriptions": [
-    { "name": "opencode-go", "provider": "opencode-go",           "route": "opencode", "secret": "OPENCODE_GO_API_KEY",     "billing": "flat-rate", "resetHint": "daily" },
-    { "name": "minimax",     "provider": "minimax",               "route": "opencode", "secret": "MINIMAX_API_KEY",         "billing": "flat-rate", "resetHint": "5h" },
-    { "name": "kimi",        "provider": "kimi-code-plan-global", "route": "opencode", "secret": "KIMI_API_KEY",            "billing": "flat-rate", "resetHint": "5h" },
-    { "name": "claude-max",  "provider": "anthropic",             "route": "claude",   "secret": "CLAUDE_CODE_OAUTH_TOKEN", "billing": "flat-rate", "resetHint": "5h" },
-    { "name": "codex",       "provider": "openai",                "route": "codex",    "secret": "CODEX_OAUTH_JSON_B64",    "billing": "flat-rate", "resetHint": "5h" }
+    { "name": "opencode-go", "provider": "opencode-go",           "route": "opencode", "envVar": "OPENCODE_GO_API_KEY",     "billing": "flat-rate", "resetHint": "daily" },
+    { "name": "minimax",     "provider": "minimax",               "route": "opencode", "envVar": "MINIMAX_API_KEY",         "billing": "flat-rate", "resetHint": "5h" },
+    { "name": "kimi",        "provider": "kimi-code-plan-global", "route": "opencode", "envVar": "KIMI_API_KEY",            "billing": "flat-rate", "resetHint": "5h" },
+    { "name": "claude-max",  "provider": "anthropic",             "route": "claude",   "envVar": "CLAUDE_CODE_OAUTH_TOKEN", "billing": "flat-rate", "resetHint": "5h" },
+    { "name": "codex",       "provider": "openai",                "route": "codex",    "envVar": "CODEX_OAUTH_JSON_B64",    "billing": "flat-rate", "resetHint": "5h" }
   ],
   "onlyWhenNamed": ["opus", "fable", "contributor", "free"],
   "onlyOnRoute": { "claude": "claude" }

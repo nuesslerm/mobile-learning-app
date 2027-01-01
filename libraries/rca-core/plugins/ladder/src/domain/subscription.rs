@@ -29,8 +29,8 @@ pub struct Subscription {
     /// What the route and the catalogue call the provider: the part of a model id before the slash.
     pub provider: String,
     pub route: Route,
-    /// The secrets-registry key that holds the credential.
-    pub secret: String,
+    /// The variable the secrets registry keeps the credential under.
+    pub env_var: String,
     pub billing: Billing,
     /// When a used-up allowance comes back, as `pool_ledger::cold_window_for_reset_hint` reads it.
     pub reset_hint: String,

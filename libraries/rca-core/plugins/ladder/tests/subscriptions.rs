@@ -16,7 +16,7 @@ fn given_the_list_when_it_is_read_then_every_subscription_is_named_once_and_has_
 
     // And each credential is an entry of the registry
     for s in &held {
-        assert!(text.contains(&format!("\"envVar\":\"{}\"", s.secret)), "{} is not in the secrets registry", s.secret);
+        assert!(text.contains(&format!("\"envVar\":\"{}\"", s.env_var)), "{} is not in the secrets registry", s.env_var);
     }
 
     // And Claude and Codex are on, each on its own command line
