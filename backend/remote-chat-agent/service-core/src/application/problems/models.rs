@@ -1,6 +1,6 @@
 //! The models that write an answer: the first that says something useful is the answer, the alternate starts when the primary is slow.
 use crate::application::ports::generation::{Generation, Task};
-use crate::domain::problem::{desktop, useful};
+use crate::domain::problem::{desktop, parts, useful};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Duration, Instant};
@@ -66,6 +66,11 @@ impl Models {
         if remaining.is_zero() {
             return Err("reader deadline".into());
         }
+        let original = task
+            .sources
+            .last()
+            .filter(|s| task.design && s.desktop.is_some() && self.fallback.is_some())
+            .and_then(|s| s.image.clone());
         if task
             .sources
             .iter()
@@ -102,6 +107,9 @@ impl Models {
         let launch = |model: String, attempt: usize| {
             let (provider, mut task, tx) = (self.provider.clone(), task.clone(), tx.clone());
             if attempt != 0 {
+                if let (Some(image), Some(last)) = (&original, task.sources.last_mut()) {
+                    last.image = Some(image.clone());
+                }
                 task.attempt.mark_backup();
                 task.steering = None;
                 if let Some(facts) = &summary {
@@ -146,6 +154,7 @@ impl Models {
         let mut fallback = self.fallback.clone().filter(|m| m != &self.primary);
         let mut buffers = [String::new(), String::new()];
         let mut winner = None;
+        let mut backup_valid = None;
         let mut finished = [false, false];
         let elapsed = (self.now)().saturating_duration_since(start);
         let deadline = waits::pace_async(
@@ -166,6 +175,15 @@ impl Models {
                 biased;
                 _=&mut deadline=>{
                     task.attempt.deadline();
+                    if winner.is_none() && backup_valid == Some(false) {
+                        let draft = parts::code_heading(&buffers[1]);
+                        if let Some((before_code, _)) = draft.split_once("## Code\n") {
+                            let partial = parts::replace("", before_code, &["Question", "Answer"]);
+                            if useful(&partial) {
+                                emit(&partial)?;
+                            }
+                        }
+                    }
                     return Err("reader deadline".into());
                 },
                 confirmed = async { ready.as_mut().expect("guarded").await }, if ready.is_some() => {
@@ -183,6 +201,11 @@ impl Models {
                             buffer.push_str(&delta);
                             if buffer.len()>128*1024{return Err("answer too long".into());}
                             if winner.is_none() && useful(buffer) {
+                                // The fast design model may describe a relationship it never implements.
+                                if attempt == 1 && task.design && question.is_none() {
+                                    backup_valid = backup_valid.or_else(|| parts::design_backup_valid(buffer));
+                                    if backup_valid != Some(true) {continue;}
+                                }
                                 winner=Some(attempt);
                                 if attempt==1 {primary.abort();} else if let Some(other)=&alternate {other.abort();}
                             }

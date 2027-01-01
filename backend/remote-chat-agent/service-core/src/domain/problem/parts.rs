@@ -208,9 +208,11 @@ pub fn design(text: &str) -> bool {
     body(text, "Cost").is_some_and(|cost| cost.trim_start().starts_with("Design trade-off:"))
 }
 
-fn relationships(text: &str) -> Vec<String> {
-    let Some(module) = python(text).and_then(|code| ruff_python_parser::parse_module(code).ok())
-    else {
+fn relationships(text: &str, screen_backup: bool) -> Vec<String> {
+    let Some(code) = python(text) else {
+        return Vec::new();
+    };
+    let Ok(module) = ruff_python_parser::parse_module(code) else {
         return Vec::new();
     };
     let classes: Vec<_> = module
@@ -231,8 +233,16 @@ fn relationships(text: &str) -> Vec<String> {
         return Vec::new();
     }
     let mut links = Vec::new();
+    let mut settings = std::collections::BTreeSet::new();
     for owner in &classes {
         for field in owner.body.iter().filter_map(|s| s.as_ann_assign_stmt()) {
+            // A copied choice with a default can give one setting two conflicting values.
+            if screen_backup && field.value.is_some() && field.annotation.as_subscript_expr()
+                .is_some_and(|ty| ty.value.as_name_expr().is_some_and(|name| name.id.as_str() == "Literal"))
+                && !settings.insert(&code[field.range.start().to_usize()..field.range.end().to_usize()])
+            {
+                return Vec::new();
+            }
             let mut types = vec![field.annotation.as_ref()];
             while let Some(ty) = types.pop() {
                 if let Some(union) = ty.as_bin_op_expr().filter(|op| op.op.as_str() == "|") {
@@ -255,7 +265,20 @@ fn relationships(text: &str) -> Vec<String> {
             }
         }
     }
+    if screen_backup && classes.iter().any(|class| {
+        class.body.iter().any(|stmt| stmt.as_ann_assign_stmt().is_some())
+            && !links.iter().any(|link| link.split(" --> ").any(|name| name == class.name.as_str()))
+    }) {
+        return Vec::new();
+    }
     links
+}
+
+pub fn design_backup_valid(text: &str) -> Option<bool> {
+    let draft = code_heading(text);
+    python(&draft)?;
+    let question = body(&draft, "Question").is_some_and(|s| !s.trim().is_empty());
+    Some(question && !relationships(&draft, true).is_empty())
 }
 
 // A bare dataclass instance cannot be another dataclass's field default in Python 3.11+.
@@ -446,7 +469,7 @@ pub fn with_design_diagram(text: &str, deadline: bool) -> Option<String> {
 }
 
 pub fn design_example(text: &str) -> Option<String> {
-    let links = relationships(text);
+    let links = relationships(text, false);
     (!links.is_empty()).then(|| {
         format!(
             "## Example\n~~~mermaid\nflowchart LR\n{}\n~~~",
@@ -462,7 +485,7 @@ fn design_problems(text: &str, invalid: &mut Vec<&'static str>) {
     {
         invalid.push("Answer");
     }
-    let fields = relationships(text);
+    let fields = relationships(text, false);
     if fields.is_empty() || fresh_defaults(text).is_some() {
         invalid.push("Code");
         return;
@@ -565,6 +588,24 @@ pub fn replace(text: &str, repair: &str, keys: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_fast_proposal_when_a_setting_has_two_owners_then_keep_waiting_for_the_primary() {
+        let start = "## Question\nConfigure reports\n## Code\n~~~python\nclass Preferences:\n  mode: Literal['fast', 'slow'] = 'fast'\n";
+        let field = "  mode: Literal['fast', 'slow'] = 'fast'\n";
+        for code in [
+            format!("class Report:\n  prefs: Preferences\n{field}"),
+            format!("class Copy:\n{field}class Report:\n  prefs: Copy | Preferences\n"),
+        ] {
+            let draft = format!("{start}{code}");
+            assert_eq!(super::design_backup_valid(&draft), None);
+            assert_eq!(super::design_backup_valid(&format!("{draft}~~~")), Some(false));
+        }
+        let valid = format!("{start}class Report:\n  prefs: Preferences\n  id: str\n~~~");
+        assert_eq!(super::design_backup_valid(&valid), Some(true));
+        let missing_question = valid.split_once("## Code").unwrap().1;
+        assert_eq!(super::design_backup_valid(&format!("## Code{missing_question}")), Some(false));
+    }
+
     use super::{edits, problems, replace, steps};
 
     #[test]

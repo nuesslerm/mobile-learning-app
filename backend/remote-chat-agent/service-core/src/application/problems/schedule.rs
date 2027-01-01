@@ -2,7 +2,7 @@
 use crate::application::ports::generation::measurement::Attempt;
 use crate::application::ports::generation::Task;
 use crate::domain::library::{needs_retry, presses, Library};
-use crate::domain::problem::{instructions, parts, Answer, Capture, Trial};
+use crate::domain::problem::{instructions, parts, Answer, Capture, Source, Trial};
 use std::future::Future;
 use std::sync::Arc;
 use super::generate_answer::{GenerateAnswer, GenerateAnswerHandler};
@@ -115,6 +115,36 @@ impl Problems {
         });
     }
 
+    pub(super) fn evidence(
+        &self,
+        entry: &Answer,
+        prompt: &mut String,
+        skip_request: bool,
+        load_images: bool,
+    ) -> Vec<Source> {
+        let mut sources = entry.sources.clone();
+        for source in &mut sources {
+            if skip_request && entry.sources.last().is_some_and(|s| s.id == source.id) {
+                continue;
+            }
+            prompt.push_str("\nEvidence: ");
+            prompt.push_str(&source.text);
+            if let Some(press) = &source.desktop {
+                prompt.push_str(&format!(" (capture {} · {})", press.sequence, source.id));
+                if let Some(ax) = &press.ax {
+                    ax.append_to(prompt);
+                }
+            }
+            if source.kind == "image" && source.image.is_none() && load_images {
+                source.image = self
+                    .store
+                    .get(&entry.problem, &source.id)
+                    .and_then(|v| v.as_str().map(str::to_owned));
+            }
+        }
+        sources
+    }
+
     fn material(
         &self,
         entry: &Answer,
@@ -157,26 +187,7 @@ impl Problems {
                     && matches!(s.kind.as_str(), "chat" | "speech")
             })
             .map(|s| s.text.clone());
-        let mut sources = entry.sources.clone();
-        for source in &mut sources {
-            if question.is_some() && entry.sources.last().is_some_and(|s| s.id == source.id) {
-                continue;
-            }
-            prompt.push_str("\nEvidence: ");
-            prompt.push_str(&source.text);
-            if let Some(press) = &source.desktop {
-                prompt.push_str(&format!(" (capture {} · {})", press.sequence, source.id));
-                if let Some(ax) = &press.ax {
-                    ax.append_to(&mut prompt);
-                }
-            }
-            if source.kind == "image" && source.image.is_none() && !schedule.share_question {
-                source.image = self
-                    .store
-                    .get(&entry.problem, &source.id)
-                    .and_then(|v| v.as_str().map(str::to_owned));
-            }
-        }
+        let sources = self.evidence(entry, &mut prompt, question.is_some(), !schedule.share_question);
         if let Some(request) = &question {
             prompt.push_str("\nThe previous turns above are context. The reader already displays the latest question. Start with ## Answer and directly address only this new question, without repeating the old one:\n");
             prompt.push_str(request);

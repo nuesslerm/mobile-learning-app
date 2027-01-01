@@ -149,6 +149,11 @@ impl Generation for Script {
             output.send("\n## Code\n~~~python\nreturn 2\n~~~\n## Example\naa → ab → bb\n## Takeaway\nTwo\n## Walkthrough\nAdd\n## Cost\nO(1)".into()).await.unwrap();
             return Ok(());
         }
+        if model == "orphan" || model == "linked" {
+            let orphan = if model == "orphan" { "class Duplicate:\n  name: str\n" } else { "" };
+            output.send(format!("\n## Code\n~~~python\n{orphan}class Settings:\n  name: str\nclass Panel:\n  settings: Settings\n~~~")).await.unwrap();
+            return Ok(());
+        }
         if model == "malformed" {
             output.send("\n## Code\n~~~python\nvalue = 1\n~~~\n## Example\nTrace\n~~~mermaid\ngraph LR\nstart-->\n## Takeaway\nOne\n## Walkthrough\nOne\n## Cost\nO(1)".into()).await.unwrap();
             return Ok(());
@@ -1580,6 +1585,32 @@ async fn given_a_design_doc_when_captured_then_the_model_gets_only_the_design_in
 }
 
 #[tokio::test(start_paused = true)]
+async fn given_fine_print_in_a_proposal_when_the_backup_runs_then_it_reads_the_original_window(
+) {
+    let provider = Arc::new(Script::default());
+    let mut request = task();
+    request.design = true;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use image::{DynamicImage, ImageFormat};
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    DynamicImage::new_rgb8(3024, 1900)
+        .write_to(&mut bytes, ImageFormat::Png)
+        .unwrap();
+    let actual = format!("data:image/png;base64,{}", STANDARD.encode(bytes.into_inner()));
+    let mut wire = desktop("proposal", "hybrid", true, true);
+    wire["sources"][0]["image"] = actual.clone().into();
+    request.sources = serde_json::from_value(wire["sources"].clone()).unwrap();
+    models(&provider, "late", Some("alternate"))
+        .race(request, TEST_CLOCK(), |_| Ok(()))
+        .await
+        .unwrap();
+    let tasks = provider.tasks.lock().unwrap();
+    assert_eq!(tasks.len(), 2);
+    assert!(tasks[0].sources[0].image.as_deref().is_some_and(|image| image.len() < actual.len()));
+    assert!(tasks[1].sources[0].image.as_deref() == Some(actual.as_str()), "the backup must retain original resolution");
+}
+
+#[tokio::test(start_paused = true)]
 async fn given_an_extracted_task_when_a_revision_is_slow_then_the_backup_reads_the_new_image_and_prior_facts(
 ) {
     let provider = Arc::new(Script {
@@ -1761,4 +1792,58 @@ async fn given_a_proposal_in_a_screen_when_its_cue_arrives_then_no_algorithm_cal
     let answers = state["answers"].as_array().unwrap();
     assert_eq!(answers[0]["status"], "complete");
     assert!(answers[1..].iter().all(|a| a["status"] == "unavailable"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_fast_design_backup_when_it_offers_disconnected_types_then_the_primary_survives() {
+    for (backup, winner) in [("orphan", "late"), ("linked", "linked")] {
+        let provider = Arc::new(Script::default());
+        let mut request = task();
+        request.design = true;
+        let mut frames = Vec::new();
+        models(&provider, "late", Some(backup))
+            .race(request, TEST_CLOCK(), |text| {
+                frames.push(text.to_owned());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert!(frames.last().unwrap().contains(winner));
+        assert!(frames.iter().all(|text| !text.contains("orphan")));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_desktop_draft_when_an_example_needs_repair_then_it_has_the_capture_and_exact_text() {
+    let provider = Arc::new(Script::default());
+    let owner = Problems::new(
+        Arc::new(MemoryThreads::default()),
+        Arc::new(MemoryStore::default()),
+        models(&provider, "malformed", None),
+        "/work".into(),
+    ).unwrap();
+    let wire = desktop("root", "hybrid", true, true);
+    owner.capture(serde_json::from_value(wire).unwrap()).unwrap();
+    settle(&owner).await;
+    let tasks = provider.tasks.lock().unwrap();
+    let repair = tasks.iter().find(|t| t.prompt.starts_with("Repair only")).unwrap();
+    assert!(repair.prompt.contains("B is closed."));
+    assert!(repair.sources[0].image.is_some());
+}
+
+#[tokio::test(start_paused = true)]
+async fn given_a_stalled_primary_when_the_backup_code_is_invalid_then_only_keep_the_finished_explanation() {
+    let provider = Arc::new(Script::default());
+    let mut request = task();
+    request.design = true;
+    let mut last = String::new();
+    let result = models(&provider, "stalled", Some("orphan"))
+        .race(request, TEST_CLOCK(), |text| {
+            last = text.to_owned();
+            Ok(())
+        })
+        .await;
+    assert_eq!(result.unwrap_err(), "reader deadline");
+    assert!(last.contains("## Answer\norphan"));
+    assert!(!last.contains("## Code"));
 }
