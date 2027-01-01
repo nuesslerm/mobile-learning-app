@@ -15,6 +15,7 @@ doctest = false
 testing = []
 
 [dependencies]
+telemetry-model = { version = "=0.1.1", registry = "mla", features = ["service"] }
 use-case.workspace = true
 rca-service-log = { path = "../service-log" }
 waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }

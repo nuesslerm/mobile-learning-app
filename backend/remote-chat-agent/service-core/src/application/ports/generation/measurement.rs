@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use telemetry_model::model::Progress;
 use tokio::time::Instant;
 
 #[derive(Clone)]
@@ -53,9 +54,7 @@ impl Attempt {
     }
 
     fn elapsed(&self) -> u64 {
-        (self.now)()
-            .saturating_duration_since(self.start)
-            .as_millis() as u64
+        (self.now)().saturating_duration_since(self.start).as_millis() as u64
     }
 
     pub fn span(&self, model: &str, index: usize) -> tracing::Span {
@@ -78,6 +77,19 @@ impl Attempt {
             reader.first_activity_ms = tracing::field::Empty,
             reader.usage.input = tracing::field::Empty,
             reader.usage.output = tracing::field::Empty,
+            app.contract = tracing::field::Empty,
+            app.invocation.id = tracing::field::Empty,
+            gen_ai.provider.name = tracing::field::Empty,
+            gen_ai.request.model = tracing::field::Empty,
+            app.observation.method = tracing::field::Empty,
+            app.outcome = tracing::field::Empty,
+            app.model.first_activity_ms = tracing::field::Empty,
+            app.model.first_text_ms = tracing::field::Empty,
+            app.model.duration_ms = tracing::field::Empty,
+            app.usage.input = tracing::field::Empty,
+            app.usage.output = tracing::field::Empty,
+            app.reported_cost = tracing::field::Empty,
+            app.reasoning.effort = tracing::field::Empty,
         )
     }
 
@@ -85,16 +97,11 @@ impl Attempt {
         Measurement {
             attempt: self,
             model: model.to_owned(),
-            started: self.elapsed(),
+            progress: Progress::starting(self.elapsed()),
             accepted: false,
             request_id: None,
             variant: None,
-            finished: false,
-            first: None,
-            activity_ms: None,
-            error: None,
             parts: Parts::default(),
-            usage: Usage::default(),
         }
     }
 }
@@ -121,9 +128,11 @@ impl Parts {
                 let candidate = piece.trim_end_matches('\n');
                 if self.heading.len() + candidate.len() <= 24 {
                     self.heading.push_str(candidate);
-                    if let Some(part) = self.heading.strip_prefix("## ").and_then(|title| {
-                        SECTIONS.into_iter().find(|name| *name == title.trim_end())
-                    }) {
+                    if let Some(part) = self
+                        .heading
+                        .strip_prefix("## ")
+                        .and_then(|title| SECTIONS.into_iter().find(|name| *name == title.trim_end()))
+                    {
                         if piece.ends_with('\n') {
                             self.finish(ms);
                             self.current = Some(part);
@@ -135,9 +144,7 @@ impl Parts {
                             continue;
                         }
                     }
-                    if !piece.ends_with('\n')
-                        && ("## ".starts_with(&self.heading) || self.heading.starts_with("## "))
-                    {
+                    if !piece.ends_with('\n') && ("## ".starts_with(&self.heading) || self.heading.starts_with("## ")) {
                         continue;
                     }
                 }
@@ -162,35 +169,23 @@ impl Parts {
     }
 }
 
-#[derive(Default)]
-struct Usage {
-    input: Option<u64>,
-    output: Option<u64>,
-    cost: Option<f64>,
-}
-
 pub struct Measurement<'a> {
     attempt: &'a Attempt,
     model: String,
-    started: u64,
+    progress: Progress,
     pub accepted: bool,
     pub request_id: Option<String>,
     pub variant: Option<&'static str>,
-    finished: bool,
-    first: Option<u64>,
-    activity_ms: Option<u64>,
-    error: Option<&'static str>,
     parts: Parts,
-    usage: Usage,
 }
 
 impl Measurement<'_> {
     pub fn activity(&mut self) {
-        self.activity_ms.get_or_insert_with(|| self.attempt.elapsed());
+        self.progress.activity(self.attempt.elapsed());
     }
 
     pub fn provider_error(&mut self, error: &Value) {
-        self.error = Some(match error["data"]["statusCode"].as_u64() {
+        self.progress.error = Some(match error["data"]["statusCode"].as_u64() {
             Some(429) => "rate_limited",
             Some(401 | 403) => "access_denied",
             Some(500..=599) => "provider_unavailable",
@@ -200,42 +195,31 @@ impl Measurement<'_> {
     }
 
     pub fn fail(&mut self) {
-        self.error.get_or_insert("error");
+        self.progress.error.get_or_insert("error");
     }
 
     fn outcome(&self) -> &'static str {
-        if self.finished {
-            "finished"
-        } else if let Some(reason) = self.error {
-            reason
-        } else if self.attempt.expired.load(Ordering::Relaxed) {
-            "deadline"
-        } else {
-            "cancelled"
-        }
+        self.progress.outcome(self.attempt.expired.load(Ordering::Relaxed))
     }
 
     pub fn delta(&mut self, text: &str) {
         if !text.is_empty() {
             let at = self.attempt.elapsed();
-            self.activity_ms.get_or_insert(at);
-            self.first.get_or_insert(at);
+            self.progress.text(at);
             self.parts.push(text, at);
         }
     }
 
     pub fn usage(&mut self, info: &Value) {
         if info["role"] == "assistant" && info["time"]["completed"].is_number() {
-            self.usage = Usage {
-                input: info["tokens"]["input"].as_u64(),
-                output: info["tokens"]["output"].as_u64(),
-                cost: info["cost"].as_f64(),
-            };
+            self.progress.input = info["tokens"]["input"].as_u64();
+            self.progress.output = info["tokens"]["output"].as_u64();
+            self.progress.cost = info["cost"].as_f64();
         }
     }
 
     pub fn finish(&mut self) {
-        self.finished = true;
+        self.progress.finished = true;
         self.parts.finish(self.attempt.elapsed());
     }
 }
@@ -243,27 +227,49 @@ impl Measurement<'_> {
 impl Drop for Measurement<'_> {
     fn drop(&mut self) {
         let a = self.attempt;
+        let end = a.elapsed();
+        let id = self.request_id.clone().unwrap_or_else(|| {
+            let span = tracing::Span::current().id().map_or(0, |id| id.into_u64());
+            format!("{}.{}.{}.{}", a.answer, a.generation, a.role, span)
+        });
+        let meta = serde_json::json!({"invocation":id,"provider":"opencode","method":"stream",
+            "requested_model":self.model,"effort":self.variant});
+        match self.progress.observation(
+            meta,
+            end,
+            a.expired.load(Ordering::Relaxed),
+            &telemetry_model::redact::Redactor::default(),
+        ) {
+            Ok(item) => item.record(),
+            Err(reason) => tracing::warn!(event = "model.metadata_rejected", reason),
+        }
         let parts = serde_json::json!(&self.parts.times);
         tracing::Span::current()
             .record("reader.request_id", self.request_id.as_deref())
-            .record("reader.provider_finished", self.finished)
+            .record("reader.provider_finished", self.progress.finished)
             .record("reader.outcome", self.outcome())
             .record("reader.variant", self.variant)
-            .record("reader.first_activity_ms", self.activity_ms.map(|t| t.saturating_sub(self.started)))
-            .record("reader.first_text_ms", self.first.map(|t| t.saturating_sub(self.started)))
-            .record("reader.usage.input", self.usage.input)
-            .record("reader.usage.output", self.usage.output);
+            .record(
+                "reader.first_activity_ms",
+                self.progress.activity_ms.map(|t| t.saturating_sub(self.progress.started)),
+            )
+            .record(
+                "reader.first_text_ms",
+                self.progress.first.map(|t| t.saturating_sub(self.progress.started)),
+            )
+            .record("reader.usage.input", self.progress.input)
+            .record("reader.usage.output", self.progress.output);
         tracing::info!(
             event = "reader.model_attempt",
             request_id = self.request_id.as_deref(),
             answer = %a.answer, generation = a.generation, level = a.level,
             repair = a.repair, role = a.role, model = %self.model, accepted = self.accepted,
-            provider_finished = self.finished, start_ms = self.started,
-            outcome = self.outcome(), first_activity_ms = self.activity_ms,
+            provider_finished = self.progress.finished, start_ms = self.progress.started,
+            outcome = self.outcome(), first_activity_ms = self.progress.activity_ms,
             variant = self.variant, backup = a.backup,
-            first_ms = self.first, end_ms = a.elapsed(), parts = %parts,
-            input_tokens = self.usage.input, output_tokens = self.usage.output,
-            reported_cost = self.usage.cost
+            first_ms = self.progress.first, end_ms = end, parts = %parts,
+            input_tokens = self.progress.input, output_tokens = self.progress.output,
+            reported_cost = self.progress.cost
         );
     }
 }
@@ -283,7 +289,7 @@ mod tests {
         backup.provider_error(&serde_json::json!({"data":{"statusCode":429,"message":"private"}}));
         assert_eq!(backup.outcome(), "rate_limited");
         primary.activity();
-        assert_eq!(primary.first, None);
+        assert_eq!(primary.progress.first, None);
         failure.fail();
         complete.delta("## Answer\nTry one step");
         complete.finish();
@@ -292,7 +298,7 @@ mod tests {
         assert_eq!(backup.outcome(), "rate_limited");
         assert_eq!(failure.outcome(), "error");
         assert_eq!(complete.outcome(), "finished");
-        assert!(primary.activity_ms.is_some());
+        assert!(primary.progress.activity_ms.is_some());
     }
 
     #[test]
@@ -313,15 +319,9 @@ mod tests {
             parts.push(text, i as u64);
         }
         let question = &parts.times["Question"];
-        assert_eq!(
-            (question.start_ms, question.first_ms, question.finish_ms),
-            (2, Some(3), Some(4))
-        );
+        assert_eq!((question.start_ms, question.first_ms, question.finish_ms), (2, Some(3), Some(4)));
         let answer = &parts.times["Answer"];
-        assert_eq!(
-            (answer.start_ms, answer.first_ms, answer.finish_ms),
-            (4, Some(5), Some(6))
-        );
+        assert_eq!((answer.start_ms, answer.first_ms, answer.finish_ms), (4, Some(5), Some(6)));
         assert_eq!(parts.times["Code"].first_ms, Some(6));
         assert_eq!(parts.times["Code"].finish_ms, None);
         parts.finish(8);

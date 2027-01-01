@@ -28,7 +28,7 @@ fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 struct Thread {
     rca: String,
-    tx: Option<mpsc::Sender<ExecEvent>>,
+    tx: Option<super::observed::Stream>,
     turn: Option<String>,
     translator: Translator,
     provider_events: bool,
@@ -360,7 +360,7 @@ impl Server {
     }
 
     async fn end(&self, why: String) {
-        let streams: Vec<mpsc::Sender<ExecEvent>> = {
+        let streams: Vec<super::observed::Stream> = {
             let mut inner = self.inner();
             inner.ended = Some(why.clone());
             for (_, waiting) in inner.pending.drain() {
@@ -462,6 +462,7 @@ impl Server {
             if t.waits_for_goal(method, params) {
                 return;
             }
+            tx.frame(method, params);
             let followed = t.follow(thread, turn, method, params);
             if t.tx.is_none() {
                 inner.asks.retain(|_, w| w.thread != thread);
@@ -522,7 +523,7 @@ impl Server {
         }
     }
 
-    async fn submit_goal(self: Arc<Self>, thread: String, objective: String, resume: bool, tx: mpsc::Sender<ExecEvent>, provider_events: bool) {
+    async fn submit_goal(self: Arc<Self>, thread: String, objective: String, resume: bool, tx: super::observed::Stream, provider_events: bool) {
         let replacement = (!resume).then_some(objective.as_str());
         let outcome = self.request(|id| codex::thread_goal_set(id, &thread, "active", replacement)).await;
         let event = match outcome {
@@ -658,7 +659,7 @@ impl SessionDriver for CodexSessions {
         } else {
             req.goal_objective.clone()
         };
-        let (tx, rx) = mpsc::channel(256);
+        let (tx, rx) = super::observed::Stream::channel(Driver::Codex, req);
         {
             let mut inner = server.inner();
             let thread = inner.threads.get_mut(&codex).ok_or("the Codex app-server ended")?;
@@ -750,6 +751,7 @@ impl SessionDriver for CodexSessions {
         let turn = {
             let mut inner = server.inner();
             let Some(t) = inner.threads.get_mut(&codex).filter(|t| t.tx.is_some()) else { return false };
+            if let Some(tx) = &t.tx { tx.cancel(); }
             t.cleanup_on_stop = true;
             if t.turn.is_none() {
                 t.stop_asked = true;

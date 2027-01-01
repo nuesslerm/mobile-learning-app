@@ -2082,7 +2082,10 @@ dependencies = [
  "futures-util",
  "rca-cli-driver",
  "serde_json",
+ "telemetry",
+ "telemetry-model",
  "tokio",
+ "tracing",
  "use-case",
  "uuid",
  "waits 0.3.4",
@@ -2493,6 +2496,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "telemetry-model",
  "time",
  "tokio",
  "tracing",
@@ -3363,15 +3367,26 @@ dependencies = [
 
 [[package]]
 name = "telemetry"
-version = "0.1.6"
+version = "0.1.7"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "c6ad586e53ea76f9b7516913a0153fbf2af81b7b5aabbf811b0858fa7df47ea0"
+checksum = "4df501a126f744ec66778f1748b21c3ea2c014093bdc191d225e00062832d384"
 dependencies = [
  "regex",
  "serde_json",
  "tracing",
  "tracing-subscriber",
  "ureq",
+]
+
+[[package]]
+name = "telemetry-model"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "bc40d4e178245a8c20f969aba99712c8e5322fb5fafaba6886e74eec4e21ff54"
+dependencies = [
+ "regex",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

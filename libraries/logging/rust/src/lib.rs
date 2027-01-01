@@ -9,7 +9,7 @@ mod infrastructure;
 pub mod testing;
 
 pub use infrastructure::destination::Destination;
-pub use infrastructure::metrics::{MetricsSink, Reading};
+pub use telemetry_model::{model, MetricsSink, Reading};
 #[cfg(feature = "metrics")]
 pub use infrastructure::otlp_metrics::OtlpMetricsSink;
 pub use infrastructure::spans;
@@ -74,5 +74,3 @@ pub use infrastructure::{cli};
 #[cfg(feature = "oneshot")]
 pub use infrastructure::{oneshot};
 pub use infrastructure::{redact};
-
-pub use infrastructure::model;

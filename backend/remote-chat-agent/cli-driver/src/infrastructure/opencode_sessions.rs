@@ -33,7 +33,7 @@ fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Thread {
     rca: String,
     cwd: String,
-    tx: Option<mpsc::Sender<ExecEvent>>,
+    tx: Option<super::observed::Stream>,
     translator: Translator,
     model: Option<String>,
     plan: bool,
@@ -249,7 +249,7 @@ impl Server {
     }
 
     async fn end(&self, why: String) {
-        let (streams, why): (Vec<mpsc::Sender<ExecEvent>>, String) = {
+        let (streams, why): (Vec<super::observed::Stream>, String) = {
             let mut inner = self.inner();
             // the reason that took the server down (a stream that ended, an interrupt that was not obeyed) is the one the turns are told
             let why = inner.ended.get_or_insert(why).clone();
@@ -355,6 +355,7 @@ impl Server {
             // What the session says outside a turn, and what its old one says before the new prompt is on its way, belongs to no turn
             let Some(tx) = t.tx.clone().filter(|_| t.armed || !matches!(kind, "session.idle" | "session.status")) else { return };
             let mut events = Vec::new();
+            tx.frame(kind, properties);
             let (mut over, mut failed) = (false, false);
             for step in t.translator.event(kind, properties) {
                 match step {
@@ -416,7 +417,7 @@ impl SessionDriver for OpencodeSessions {
     async fn turn(&self, workspace: &str, linker: &dyn Linker, req: &TurnRequest) -> Result<mpsc::Receiver<ExecEvent>, String> {
         let server = self.server(workspace, linker, Path::new(&req.cwd)).await?;
         let (session, fresh) = self.session_of(&server, req).await?;
-        let (tx, rx) = mpsc::channel(256);
+        let (tx, rx) = super::observed::Stream::channel(Driver::Opencode, req);
         let patch = {
             let mut inner = server.inner();
             let thread = inner.threads.get_mut(&session).ok_or("the opencode server ended")?;
@@ -491,6 +492,7 @@ impl SessionDriver for OpencodeSessions {
         let turn = {
             let mut inner = server.inner();
             let Some(t) = inner.threads.get_mut(&session).filter(|t| t.tx.is_some()) else { return false };
+            if let Some(tx) = &t.tx { tx.cancel(); }
             if !t.armed {
                 // the prompt is not on its way yet: the turn that is starting aborts itself once it is
                 t.stop_asked = true;

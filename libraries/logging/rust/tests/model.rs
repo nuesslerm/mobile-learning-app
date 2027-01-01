@@ -3,13 +3,6 @@ use telemetry::{model::Invocation, redact::Redactor, testing::InMemoryMetricsSin
 fn cases() -> Vec<Value> {
     serde_json::from_str(include_str!("../../contracts/cases.json")).unwrap()
 }
-fn check(index: usize) {
-    let case = &cases()[index];
-    let actual = Invocation::decode(case["record"].clone(), &Redactor::from_values([]));
-    assert_eq!(actual.is_ok(), case["valid"].as_bool().unwrap());
-}
-include!("fixtures/model_cases.rs");
-
 #[test]
 fn given_old_result_when_read_then_pin_and_absent_values_survive() {
     let record = cases()[0]["record"].clone();

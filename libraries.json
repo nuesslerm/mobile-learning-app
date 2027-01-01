@@ -6,6 +6,7 @@
   ],
   "libraries": [
     { "name": "service-kit", "kind": "rust", "path": "backend/service-kit", "registry": "mla" },
+    { "name": "telemetry-model", "kind": "rust", "path": "libraries/logging/model-rust", "registry": "mla" },
     { "name": "telemetry", "kind": "rust", "path": "libraries/logging/rust", "registry": "mla" },
     { "name": "use-case", "kind": "rust", "path": "libraries/use-case/rust", "registry": "mla" },
     { "name": "waits", "kind": "rust", "path": "libraries/waits/rust", "registry": "mla" },

@@ -785,10 +785,22 @@ dependencies = [
  "rustls",
  "serde_json",
  "telemetry",
+ "telemetry-model",
  "tempfile",
  "tracing",
  "tracing-subscriber",
  "ureq",
+]
+
+[[package]]
+name = "telemetry-model"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "bc40d4e178245a8c20f969aba99712c8e5322fb5fafaba6886e74eec4e21ff54"
+dependencies = [
+ "regex",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

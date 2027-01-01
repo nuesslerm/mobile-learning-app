@@ -3,8 +3,6 @@ pub mod callsite;
 #[cfg(feature = "cli")]
 pub mod cli;
 pub mod destination;
-pub mod metrics;
-pub mod model;
 #[cfg(feature = "oneshot")]
 pub mod oneshot;
 #[cfg(any(feature = "oneshot", feature = "metrics"))]

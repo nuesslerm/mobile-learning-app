@@ -11,7 +11,7 @@ include = ["src/**", "Cargo.toml"]
 
 [features]
 # The process-wide `tracing` subscriber of a long-running service: console lines, OTLP logs and spans (hand-written OTLP/HTTP JSON over `ureq`, one export thread).
-service = ["oneshot", "dep:tracing", "dep:tracing-subscriber"]
+service = ["telemetry-model/service", "oneshot", "dep:tracing", "dep:tracing-subscriber"]
 # One record at a time, blocking, for a CLI.
 oneshot = ["dep:ureq"]
 # `logger emit`, the shell scripts' logger, as a library (`wf log emit`) and as the static `logger` binary.
@@ -35,6 +35,7 @@ name = "callsite-check"
 required-features = ["callsite"]
 
 [dependencies]
+telemetry-model = { version = "=0.1.1", registry = "mla" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde_json = "1"
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"], optional = true }

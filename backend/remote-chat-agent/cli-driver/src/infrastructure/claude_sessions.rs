@@ -30,7 +30,7 @@ fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Turn {
     seq: u64,
     run: String,
-    tx: mpsc::Sender<ExecEvent>,
+    tx: super::observed::Stream,
     provider_events: bool,
     messages: Vec<String>,
     /// The steers no result has covered yet: the result of what a steer aborted does not end the turn.
@@ -351,7 +351,7 @@ impl Proc {
     }
 
     /// Ends the turn that runs: its stream gets `events`, and what it waited for is let go.
-    fn finish_turn(&self, inner: &mut Inner) -> Option<(mpsc::Sender<ExecEvent>, Vec<ExecEvent>)> {
+    fn finish_turn(&self, inner: &mut Inner) -> Option<(super::observed::Stream, Vec<ExecEvent>)> {
         let turn = inner.turn.take()?;
         inner.asks.clear();
         inner.last_active = Some(Instant::now());
@@ -412,6 +412,7 @@ impl Proc {
             let Some(turn) = inner.turn.as_ref() else { return };
             let tx = turn.tx.clone();
             let kind = frame["type"].as_str();
+            tx.frame(kind.unwrap_or_default(), frame);
             let native_frame = matches!(kind, Some("assistant"))
                 || (kind == Some("system") && frame["subtype"] == "init")
                 || (kind == Some("result") && ended.is_some());
@@ -575,7 +576,7 @@ impl SessionDriver for ClaudeSessions {
             proc.request(|id| claude::set_model(id, model)).await.map_err(|why| format!("claude did not take the model {model}: {why}"))?;
             proc.inner().model = Some(model.clone());
         }
-        let (tx, rx) = mpsc::channel(256);
+        let (tx, rx) = super::observed::Stream::channel(Driver::ClaudeAgent, req);
         let message = uuid::Uuid::new_v4().to_string();
         {
             let mut inner = proc.inner();
@@ -618,6 +619,7 @@ impl SessionDriver for ClaudeSessions {
         let seq = {
             let mut inner = proc.inner();
             let Some(turn) = inner.turn.as_mut() else { return false };
+            turn.tx.cancel();
             turn.stop_asked = true;
             turn.seq
         };
