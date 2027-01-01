@@ -35,7 +35,7 @@ def _parse(words: list[str]) -> argparse.Namespace:
         group.add(verbs)
     code = verbs.add_parser("check-code", help="Check analyzer types, Python annotations and types, and layer boundaries")
     code.set_defaults(run=_check_code, schema="fuzzer-check-code/1")
-    # A verb is a group and a word of it ("chart map"); `crawl` alone is a verb too.
+    # A verb is a group and a word of it ("chart map"); `chart` and `crawl` alone are verbs too.
     flags, verb = words[:2], words[2:4]
     if len(verb) == 2 and verb[0] in GROUPS and not verb[1].startswith("-"):
         words = [*flags, " ".join(verb), *words[4:]]

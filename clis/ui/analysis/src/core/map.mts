@@ -526,7 +526,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
     if (bindings.length) {
       const id = stableId([entry.source, source.path, name, tag, control, 'overlay', overlayGuards]);
       renders.set(id, {
-        id, ...place, status: 'overlay', label: tag, source, selector: control, conditions: [...overlayGuards], ...layout,
+        id, ...place, component: name, status: 'overlay', label: tag, source, selector: control, conditions: [...overlayGuards], ...layout,
         matches: bindings.map(({ declaration, field, store, match }) => ({ binding: bindingId(ts, relative, declaration, field, store), ...match })),
       });
     }
@@ -549,7 +549,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
     const previous = renders.get(id);
     if (previous && (previous.selector || !control)) return;
     renders.set(id, {
-      id, ...place, status, source, selector: control, conditions: [...conditions],
+      id, ...place, component: scope.name, status, source, selector: control, conditions: [...conditions],
       ...(selection && binding && (match?.kind === 'equals' || match?.kind === 'not-equals')
         ? { label: `${binding.getText()} ${match.kind === 'equals' ? '=' : '≠'} ${match.value}` } : {}),
       ...layout,

@@ -6,7 +6,9 @@ import subprocess
 from typing import Any, cast
 
 
-_ANALYZER = Path(__file__).resolve().parents[1] / "analysis" / "src" / "cli.mts"
+_ANALYSIS = Path(__file__).resolve().parents[1] / "analysis"
+_ANALYZER = _ANALYSIS / "src" / "cli.mts"
+EXCLUDED = _ANALYSIS / "excluded-screens.json"
 
 
 def _invoke(verb: str, *args: str, document: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -25,6 +27,10 @@ def _invoke(verb: str, *args: str, document: dict[str, Any] | None = None) -> di
 
 def interaction_map(root: Path, app: Path) -> dict[str, Any]:
     return _invoke("map", str(root.resolve()), str(app))
+
+
+def screens(mapping: dict[str, Any], excluded: list[dict[str, str]], states: int | None) -> dict[str, Any]:
+    return _invoke("screens", document={"mapping": mapping, "excluded": excluded, **({} if states is None else {"states": states})})
 
 
 def plan(mapping: dict[str, Any]) -> dict[str, Any]:

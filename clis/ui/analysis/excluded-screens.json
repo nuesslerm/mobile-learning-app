@@ -1,0 +1,8 @@
+[
+  { "route": "/ds-golden-tests", "reason": "A harness page for golden images, not a screen of the app" },
+  { "route": "/leetcode/[id]/submission/[submissionId]", "reason": "Only redirects, to the problem" },
+  { "route": "/leetcode/glass-prototype", "reason": "Only redirects, to the library" },
+  { "route": "/reader", "reason": "Left out for now by the owner; remove this entry to bring it back" },
+  { "route": "/showcase", "reason": "The component catalog, which the design library already draws" },
+  { "component": "DashboardsTabsScreen", "reason": "Each of its tabs is a route of its own, listed as that route's base view" }
+]

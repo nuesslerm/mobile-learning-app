@@ -1,11 +1,12 @@
-Usage: wf ui chart|crawl|fuzz <verb> [options]
+Usage: wf ui chart|crawl|fuzz [<verb>] [options]
        wf ui check-code
 
 The app's screens: what the source says they are, which of them a walk
 reaches, and how they take input. Each verb prints one JSON object.
 
-  chart                  Read routes, controls and the graph between them from
-                         the source, and plan navigation checks. No device.
+  chart                  List the app's screens from the source, ranked, with
+                         the way to each; map its controls and plan navigation
+                         checks. No device.
   crawl                  Walk a resettable fixture through a platform harness
                          and keep every screen and action it reached. Also the
                          dataset of those walks and the fixtures to walk.

@@ -11,6 +11,7 @@ export type RenderBranch = {
   route: string | null;
   entryMode: string | null;
   layout?: string;
+  component: string;
   status: RenderStatus;
   label?: string;
   source: ReturnType<typeof location>;

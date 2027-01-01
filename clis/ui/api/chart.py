@@ -16,10 +16,16 @@ from .command import Report, Verbs, write_json
 
 
 def add(verbs: Verbs) -> None:
-    source_map = verbs.add_parser("chart map", help="Extract a source-only interaction inventory")
+    source = argparse.ArgumentParser(add_help=False)
+    source.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
+    source.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
+    listed = verbs.add_parser("chart", parents=[source], help="List the app's screens, ranked")
+    listed.set_defaults(run=_screens, schema="ui-screens/1")
+    listed.add_argument("--out", type=Path, help="Write the list to this JSON file")
+    listed.add_argument("--states", type=int, metavar="N", help="List only the N highest-ranked states beside the base views")
+    listed.add_argument("--exclude", type=Path, default=analysis.EXCLUDED, help="What to leave out, each entry with its reason")
+    source_map = verbs.add_parser("chart map", parents=[source], help="Extract a source-only interaction inventory")
     source_map.set_defaults(run=_map, schema="fuzzer-interaction-map/1")
-    source_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
-    source_map.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
     source_map.add_argument("--out", type=Path, help="Write the full map to this JSON file")
     source_map.add_argument("--rank-against", type=Path, metavar="SQLITE",
                             help="Rank static actions using a saved crawl database")
@@ -39,6 +45,17 @@ def add(verbs: Verbs) -> None:
     contracts.add_argument("--limit", type=int, help="Maximum number of ranked checks")
     contracts.add_argument("--record-to", type=Path, metavar="SQLITE", help="Save the verification in a crawl database")
     contracts.add_argument("--crawl-id", help="Crawl to associate with the verification")
+
+
+def _screens(args: argparse.Namespace, report: Report) -> None:
+    excluded = json.loads(args.exclude.read_text(encoding="utf-8"))
+    screens = analysis.screens(analysis.interaction_map(args.root, args.app), excluded, args.states)
+    if args.out:
+        write_json(args.out, screens)
+        report.update(out=str(args.out.resolve()), counts=screens["counts"])
+    else:
+        report.update(screens)
+    report["ok"] = True
 
 
 def _map(args: argparse.Namespace, report: Report) -> None:

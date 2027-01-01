@@ -3895,14 +3895,15 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 ### `wf ui`
 
 ```text
-Usage: wf ui chart|crawl|fuzz <verb> [options]
+Usage: wf ui chart|crawl|fuzz [<verb>] [options]
        wf ui check-code
 
 The app's screens: what the source says they are, which of them a walk
 reaches, and how they take input. Each verb prints one JSON object.
 
-  chart                  Read routes, controls and the graph between them from
-                         the source, and plan navigation checks. No device.
+  chart                  List the app's screens from the source, ranked, with
+                         the way to each; map its controls and plan navigation
+                         checks. No device.
   crawl                  Walk a resettable fixture through a platform harness
                          and keep every screen and action it reached. Also the
                          dataset of those walks and the fixtures to walk.
@@ -3918,12 +3919,26 @@ reaches, and how they take input. Each verb prints one JSON object.
 ### `wf ui chart`
 
 ```text
-Usage: wf ui chart map [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--rank-against SQLITE [--changed FILE]]
+Usage: wf ui chart [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--states N] [--exclude FILE]
+       wf ui chart map [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--rank-against SQLITE [--changed FILE]]
        wf ui chart contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
        wf ui chart contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
                               [--record-to SQLITE --crawl-id ID] [--out FILE]
 
 What the app's source says about its screens, without opening a device.
+
+Alone it lists the app's screens, as ui-screens/1. A screen is a route in one
+of its states: its base view, or a branch the code picks on a condition
+(loading, empty, error, success, selection, overlay). Each has an id made of
+the route, the component and the condition, so moved lines do not change it,
+and the fewest actions that lead to it from the route's own URL. `path` is
+null when only data, a failure or a scenario brings the state up.
+Base views rank first, then the other states by how many actions lead to them
+and on how many other routes they show. A state is listed once, on the first
+of its routes; an error component counts once whatever the error.
+--states N keeps the N highest-ranked states beside the base views.
+--exclude names the routes and components to leave out, each with its reason
+(default clis/ui/analysis/excluded-screens.json); the list repeats them.
 
 Map reads Expo routes, layouts, and controls without opening a
 device. It reports source locations, stable candidate IDs, conditions, and
