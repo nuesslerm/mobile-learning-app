@@ -235,13 +235,22 @@ def run(api: ModuleType, args: list) -> dict:
         require(len(args) == 3, "prepare <study> <inputs>")
         return prepare(api, ledger, Path(args[2]))
     plan = api.load(root / "plan.json")
+    if args[0] == "review":
+        require(len(args) == 4, "review <study> <revision> <frames>")
+        return review(api, ledger, plan, args[2], Path(args[3]))
+    if args[0] == "replay":
+        require(len(args) == 4, "replay <study> <receipt> <new-home>")
+        return replay(api, ledger, args[2], Path(args[3]))
     if args[0] == "results":
         return results(api, ledger, plan)
     return screen(api, ledger, plan, args)
 
 
 def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
-    require(args[2:] in (["pilot"], ["all"]), "screen <study> pilot|all")
+    require(
+        args[2:] in (["pilot"], ["all"], ["finalists"]),
+        "screen <study> pilot|all|finalists",
+    )
     binary = api.build()
     root = ledger.path
     prompts = api.registry()
@@ -253,7 +262,7 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
     trial = api.manifest(api.REGISTRY / "screen.json")
     require(trial["candidates"] == plan["candidates"], "prompt or settings changed")
     tasks = [
-        (case, c)
+        (case, c, 1, 1)
         for case in plan["cases"]
         for c in sorted(
             plan["candidates"],
@@ -262,10 +271,19 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
     ]
     if args[-1] == "pilot":
         tasks = tasks[:2]
+    if args[-1] == "finalists":
+        finalists = api.load(api.REGISTRY / "finalists.json")
+        tasks = [
+            (case, c, step, rep)
+            for step, rep in [(2, 1), (1, 2)]
+            for case, c, _, _ in tasks
+            if finalists.get(c["model"]) == c["effort"]
+        ]
+        require(len(tasks) == 16, "unexpected finalist plan")
 
     def worker(sub: str) -> list:
         log = []
-        for case, candidate in tasks:
+        for case, candidate, step, rep in tasks:
             stage = candidate["stages"][0]
             if stage["subscription"] != sub:
                 continue
@@ -276,7 +294,28 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
             name = case + "-1.json"
             capture = api.load(root / name)
             require(digest(capture) == plan["inputs"][name], "input changed")
-            key = fingerprint(stage, [plan["inputs"][name]], {}, 1, runtime)
+            history = [plan["inputs"][name]]
+            prior = None
+            parent = {}
+            if step == 2:
+                first = fingerprint(stage, history, {}, 1, runtime)
+                with ledger.transaction() as db:
+                    row = db.execute(
+                        "SELECT state,output_hash FROM calls WHERE key=?", (first,)
+                    ).fetchone()
+                require(
+                    row and row["state"] == "complete", "missing baseline for revision"
+                )
+                result1 = api.load(root / (first + ".json"))
+                require(digest(result1) == row["output_hash"], "baseline changed")
+                parent["answer"] = dict(key=first, outputHash=row["output_hash"])
+                prior = result1["text"]
+                second = case + "-2.json"
+                extra = api.load(root / second)
+                require(digest(extra) == plan["inputs"][second], "follow-up changed")
+                capture["sources"].extend(extra["sources"])
+                history.append(plan["inputs"][second])
+            key = fingerprint(stage, history, parent, rep, runtime)
             with ledger.transaction() as db:
                 if db.execute(
                     "SELECT 1 FROM calls WHERE key=? AND state!='running'", (key,)
@@ -284,9 +323,11 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
                     continue
             meta = dict(
                 case=case,
-                inputHash=plan["inputs"][name],
-                step=1,
-                repetition=1,
+                inputHash=history[0] if step == 1 else digest(history),
+                history=history,
+                parent=parent,
+                step=step,
+                repetition=rep,
                 revision=trial["revision"],
                 candidate=candidate["id"],
                 runtime=runtime,
@@ -317,7 +358,9 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
             result: dict
             try:
                 result = api.invoke(
-                    binary, dict(stage=call, capture=capture, end_to_end=False), root
+                    binary,
+                    dict(stage=call, capture=capture, prior=prior, end_to_end=False),
+                    root,
                 )
             except (
                 OSError,
@@ -349,6 +392,74 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
     return dict(batches=batches, usage=ledger.summary("exploration"))
 
 
+def assessments(api: ModuleType, ledger: Ledger, records: list) -> tuple[dict, list]:
+    reviews = {}
+    details = []
+    for row in records:
+        meta = json.loads(row["meta"])
+        stage = meta["stage"]
+        if stage["id"] != "visual" or row["state"] != "complete":
+            continue
+        output = api.load(ledger.path / (row["key"] + ".json"))
+        require(digest(output) == row["output_hash"], "review changed")
+        require(output["identities"] == [stage["model"]], "judge not confirmed")
+        body = api.load(ledger.path / (row["receipt"] + ".json"))
+        require(
+            [
+                digest(
+                    dict(
+                        id=uid + name, kind="image", text=name, at=0, image=part["url"]
+                    )
+                )
+                for (uid, name), part in zip(
+                    [
+                        (id_, frame)
+                        for id_ in meta["judges"]
+                        for frame in ("answer.png", "review-answer-fullscreen.png")
+                    ],
+                    body["parts"][1:],
+                    strict=True,
+                )
+            ]
+            == meta["hashes"],
+            "missing review images",
+        )
+        try:
+            grades = json.loads(
+                output["text"].strip().removeprefix("```json").removesuffix("```")
+            )
+        except json.JSONDecodeError:
+            grades = []
+        if not isinstance(grades, list) or len(grades) != 2:
+            continue
+        for uid, grade in zip(meta["judges"], grades, strict=True):
+            if not isinstance(grade, dict) or not all(
+                type(grade.get(field)) is bool
+                for field in ("diagram", "glanceable", "pass")
+            ):
+                continue
+            summary = dict(
+                identity=stage["model"],
+                evidence=row["receipt"],
+                **{"pass": grade["pass"] and grade["diagram"] and grade["glanceable"]},
+            )
+            reviews.setdefault(uid, []).append(summary)
+            details.append(
+                dict(
+                    target=uid,
+                    **summary,
+                    reason=grade.get("reason"),
+                    diagram=grade["diagram"],
+                    glanceable=grade["glanceable"],
+                    key=row["key"],
+                    tokens=row["used"],
+                    effort=stage["parameters"]["effort"],
+                    hashes=meta["hashes"],
+                )
+            )
+    return reviews, details
+
+
 def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
     from libraries.evaluation.python.score import score
     from libraries.evaluation.python.summary import summarize
@@ -365,11 +476,12 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
     )
     with ledger.transaction() as db:
         records = db.execute("SELECT * FROM calls ORDER BY started").fetchall()
+    reviews, details = assessments(api, ledger, records)
     rows = []
     for record in records:
         meta = json.loads(record["meta"])
         stage = meta["stage"]
-        if record["state"] == "running":
+        if record["state"] == "running" or stage["id"] == "visual":
             continue
         output = ledger.path / (record["key"] + ".json")
         result = api.load(output) if output.is_file() else {}
@@ -411,8 +523,29 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
             else:
                 checks, interface = algorithms(task, code, tests[task])
                 data.update(algorithm=checks, interface=interface)
-        card = score(data)
         receipt = record["receipt"]
+        data["visual"] = reviews.get(receipt, [])
+        if step == 2:
+            parent = meta["parent"]["answer"]
+            previous = next(r for r in rows if r["id"] == parent["key"])
+            before = api.load(ledger.path / (previous["id"] + ".json"))
+            require(digest(before) == parent["outputHash"], "parent changed")
+            data.update(
+                previous=previous["card"]["correctness"],
+                needed=task != "water",
+                changed=code != before.get("code"),
+            )
+            if design:
+                data.update(
+                    retained=all(checks[:4]) if checks else False,
+                    applied=all(checks[4:]) if checks else False,
+                )
+            else:
+                data.update(
+                    retained=all(checks) and data.get("interface") is True,
+                    applied=all(checks) and bool(checks),
+                )
+        card = score(data)
         if receipt:
             request = api.load(ledger.path / (receipt + ".json"))
             require(
@@ -444,6 +577,8 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
                 tokens=record["used"],
                 card=card,
                 checks=checks,
+                parent=meta.get("parent"),
+                history=meta.get("history", [meta["inputHash"]]),
                 receipt=receipt,
                 state=record["state"],
                 startedNs=str(record["started"]),
@@ -468,8 +603,206 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
     return dict(
         rows=rows,
         summary=summarize(rows),
+        judgments=details,
         usage=ledger.summary("exploration"),
         definition=plan["definition"],
         versions=plan["access"]["versions"],
         contract=plan["contract"],
     )
+
+
+def replay(api: ModuleType, ledger: Ledger, receipt: str, home: Path) -> dict:
+    """Materialize an offline Reader snapshot in a fresh service home."""
+    binary = api.build()
+    with ledger.transaction() as db:
+        target = db.execute(
+            "SELECT * FROM calls WHERE receipt=? AND state='complete'", (receipt,)
+        ).fetchone()
+        require(target, "unknown completed receipt")
+        meta = json.loads(target["meta"])
+        entries = [target]
+        if meta["step"] == 2:
+            entries.insert(
+                0,
+                db.execute(
+                    "SELECT * FROM calls WHERE key=?",
+                    (meta["parent"]["answer"]["key"],),
+                ).fetchone(),
+            )
+    require(not home.exists(), "use a fresh service home")
+    state = home / ".local/state/rca"
+    images = state / "problems.sources"
+    images.mkdir(mode=0o700, parents=True)
+    answers = []
+    shared = entries[0]["receipt"]
+    for row in entries:
+        uid = row["receipt"]
+        output = api.load(ledger.path / (row["key"] + ".json"))
+        require(digest(output) == row["output_hash"], "saved observation changed")
+        formatted = json.loads(
+            subprocess.check_output(
+                [binary, "inspect"],
+                input=output["text"].encode(),
+                env={"PATH": os.defpath},
+            )
+        )
+        require(not formatted["missing"], "incomplete answer")
+        sources = []
+        attachments = {}
+        info = json.loads(row["meta"])
+        for press in range(1, info["step"] + 1):
+            capture = api.load(ledger.path / f"{info['case']}-{press}.json")
+            require(
+                digest(capture) == info.get("history", [info["inputHash"]])[press - 1],
+                "capture changed",
+            )
+            for source in capture["sources"]:
+                attachments[source["id"]] = source.pop("image")
+                if source.get("desktop"):
+                    source["desktop"].pop("ax", None)
+                sources.append(source)
+        (images / (shared.encode().hex() + ".json")).write_text(
+            encode({shared: attachments})
+        )
+        answers.append(
+            dict(
+                id=uid,
+                problem=shared,
+                question=shared,
+                thread="replay-" + shared,
+                parent=None,
+                previous=shared if answers else None,
+                level=0,
+                sources=sources,
+                status="complete",
+                read=True,
+                archived=False,
+                generation=info["step"],
+                base=None,
+                base_complete=True,
+                steps=formatted["steps"],
+                text=formatted["text"],
+                missing=[],
+                example_check="unknown",
+            )
+        )
+    library = dict(
+        answers=answers,
+        deleted=[],
+        repeats=[],
+        selected=receipt,
+        seq=100 * len(entries),
+    )
+    (state / "problems.json").write_text(encode(dict(reader=dict(library=library))))
+    return dict(
+        live=0,
+        selected=receipt,
+        steps=[
+            dict(
+                id=r["id"],
+                previous=r["previous"],
+                sources=len(r["sources"]),
+                sha=digest(r["text"]),
+            )
+            for r in answers
+        ],
+    )
+
+
+def review(
+    api: ModuleType, ledger: Ledger, plan: dict, receipt: str, folder: Path
+) -> dict:
+    import base64
+
+    with ledger.transaction() as db:
+        target = db.execute(
+            "SELECT meta,sub FROM calls WHERE receipt=? AND state='complete'",
+            (receipt,),
+        ).fetchone()
+        require(target, "unknown completed revision")
+        meta = json.loads(target["meta"])
+        require(
+            meta["step"] == 2 and meta["case"] == "workers", "need Workers revision"
+        )
+        first = db.execute(
+            "SELECT receipt FROM calls WHERE key=?", (meta["parent"]["answer"]["key"],)
+        ).fetchone()[0]
+    sub = "codex" if target["sub"] == "claude" else "claude"
+    model = "gpt-6.2-sol" if sub == "codex" else "claude-sonnet-5-5"
+    text = (api.REGISTRY / "visual-v1.txt").read_text()
+    stage = dict(
+        id="visual",
+        model=model,
+        parameters=dict(effort="low"),
+        subscription=sub,
+        prompt="visual@1.0.0",
+        revision=digest(text),
+    )
+    sources = []
+    for uid in (first, receipt):
+        for name in ("answer.png", "review-answer-fullscreen.png"):
+            data = (folder / uid / name).read_bytes()
+            require(data.startswith(b"\x89PNG\r\n\x1a\n"), "expected PNG evidence")
+            sources.append(
+                dict(
+                    id=uid + name,
+                    kind="image",
+                    text=name,
+                    at=0,
+                    image="data:image/png;base64," + base64.b64encode(data).decode(),
+                )
+            )
+    hashes = [digest(s) for s in sources]
+    key = fingerprint(stage, hashes, meta["parent"], 1, meta["runtime"])
+    root = ledger.path
+    binary = api.build()
+    settings = access()
+    require("low" in settings["models"].get(model, []), "judge unavailable")
+    slot = ledger.admit(
+        "exploration",
+        key,
+        stage,
+        plan["budget"],
+        plan["reserve"],
+        quota(ledger, sub),
+        api.MODELS[model]["tokens"],
+        dict(
+            case="workers",
+            judges=[first, receipt],
+            hashes=hashes,
+            revision=api.manifest(api.REGISTRY / "screen.json")["revision"],
+        ),
+    )
+    if slot["status"] == "admitted":
+        call = dict(
+            admission=key,
+            model=model,
+            effort="low",
+            replay=str(root),
+            template=text,
+            upstream="",
+            recorded=[],
+        )
+        result: dict
+        try:
+            result = api.invoke(
+                binary,
+                dict(
+                    stage=call,
+                    capture=dict(id="review", sources=sources),
+                    end_to_end=False,
+                ),
+                root,
+            )
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            subprocess.SubprocessError,
+        ) as err:
+            result = dict(status="failed", verdict="error", error=type(err).__name__)
+        ledger.finish(key, result)
+    elif not slot.get("reused"):
+        return dict(status=slot["status"])
+    return dict(status="recorded", key=key, usage=ledger.summary("exploration"))

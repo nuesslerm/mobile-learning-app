@@ -5854,12 +5854,17 @@ Exercise automatic promotion and retention in an isolated study with
 zero inference. Rollback restores the prior selection in a study.
 
   prepare <study> <inputs>
-  screen <study> pilot|all
+  screen <study> pilot|all|finalists
   results <study>
+  replay <study> <receipt> <new-home>
+  review <study> <workers-revision-receipt> <frames>
 
 Prepare pins hybrid captures, CLI support, stage settings and estimates.
-Only screen calls providers. Pilot admits the first pair and all resumes
-from the same SQLite ledger. Results runs local macOS sandbox checks.
+Screen and review use live calls in one exploration ledger. Pilot admits
+the first pair, all resumes the screen and finalists adds revisions and
+independent repetitions. Results runs local macOS sandbox checks.
+Replay writes an isolated RCA home. For review put answer.png and
+review-answer-fullscreen.png under <frames>/<receipt>/ for both steps.
 Keep the study private. Never serve that directory.
 ```
 

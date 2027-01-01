@@ -720,7 +720,13 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
-    if len(args) in (2, 3, 4) and args[0] in ("prepare", "screen", "results"):
+    if len(args) in (2, 3, 4, 5) and args[0] in (
+        "prepare",
+        "screen",
+        "results",
+        "replay",
+        "review",
+    ):
         sys.path.insert(0, str(Path(__file__).parent))
         import experiment_live
 

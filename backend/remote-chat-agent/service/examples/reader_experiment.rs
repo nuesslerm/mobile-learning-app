@@ -336,7 +336,7 @@ async fn main() {
         let text = parts::with_design_diagram(&text, false).unwrap_or(text);
         println!(
             "{}",
-            json!({"missing":parts::problems(&text,true),"code":parts::python(&text),"text":text})
+            json!({"missing":parts::problems(&text,true),"code":parts::python(&text),"steps":parts::steps(&text),"text":text})
         );
         return;
     }

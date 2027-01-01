@@ -7078,3 +7078,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-01 · Hybrid screen (#145 E1)
 
 - [36 native receipts](../plans/rca-reader/experiments/screen.md) include the pilot. 35 passed and 29 finished by 30 seconds. Pick Sonnet medium and Sol low for focused repetitions. Keep the two subscriptions independent and update usage estimates from hybrid observations.
+
+### 2027-01-01 · Hybrid finalists (#145 E2)
+
+- [Eight revisions, eight repetitions and two independent vision calls](../plans/rca-reader/experiments/finalists.md) brought exploration to 54/60. Sol low passed 12/12 versus 10/12 for Sonnet medium. Only 1/4 assessed screens passed beginner review. Stop exploration and retain the incumbent.
