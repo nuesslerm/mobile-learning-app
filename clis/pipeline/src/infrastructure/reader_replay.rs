@@ -265,6 +265,7 @@ fn performance(root: &Path, runs: &[Value]) -> Result<(), String> {
     let html = include_str!("../../data/rca/trends.html")
         .replace("/* FONT */", FONT)
         .replace("/* DASHBOARD */", include_str!("../../data/rca/dashboard.css"))
+        .replace("/* COMPARISON */", include_str!("../../data/rca/comparison.mts"))
         .replace("/* OUTCOMES */", include_str!("../../data/rca/outcomes.mts"))
         .replace("/* VIEWS */", include_str!("../../data/rca/dashboard.mts"))
         .replace("/* CSS */", include_str!("../../data/rca/trends.css"))

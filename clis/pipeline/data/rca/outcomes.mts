@@ -98,15 +98,7 @@ export function scopeRows() {
     to = params.get('to');
   return (name ? groups.get(name) || [] : archive).filter((r) => {
     const d = dateOf(r);
-    return (
-      (!from || d >= from) &&
-      (!to || (d && d <= to)) &&
-      filterKeys.every(
-        (key) =>
-          !params.get(key) ||
-          String(key === 'device' ? r.device : r.sample?.[key === 'press' ? 'step' : key]) === params.get(key)
-      )
-    );
+    return (!from || d >= from) && (!to || (d && d <= to)) && matchesFilters(r);
   });
 }
 const filterKeys = ['mode', 'target', 'press', 'device', 'browser'];
@@ -281,4 +273,12 @@ export function resultsView() {
     }
   );
   filterPanel();
+}
+
+export function matchesFilters(r) {
+  return filterKeys.every(
+    (key) =>
+      !params.get(key) ||
+      String(key === 'device' ? r.device : r.sample?.[key === 'press' ? 'step' : key]) === params.get(key)
+  );
 }

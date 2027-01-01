@@ -164,3 +164,48 @@ export function sequences(items) {
     }),
   };
 }
+
+export function pairedScores(baseline, candidate) {
+  return match(baseline, candidate).filter((pair) => pair.every((r) => typeof r.sample.passed === 'boolean'));
+}
+
+export function earlierBaseline(ordered, selected) {
+  const candidate = ordered.get(selected);
+  if (!candidate) return;
+  let best,
+    max = 0;
+  let earlier = false;
+  for (const [name, items] of ordered) {
+    if (name === selected) {
+      earlier = true;
+      continue;
+    }
+    if (!earlier || Date.parse(items[0].started) >= Date.parse(candidate[0].started)) continue;
+    const count = pairedScores(items, candidate).length;
+    if (count > max) {
+      best = name;
+      max = count;
+    }
+  }
+  return best;
+}
+
+export function summarizePairs(pairs) {
+  const recovered = pairs.filter(([a, b]) => !a.sample.passed && b.sample.passed);
+  const regressed = pairs.filter(([a, b]) => a.sample.passed && !b.sample.passed);
+  const before = accuracy(pairs.map((pair) => pair[0])),
+    after = accuracy(pairs.map((pair) => pair[1]));
+  return {
+    before,
+    after,
+    recovered,
+    regressed,
+    net: after.passed - before.passed,
+    counts: [
+      before.passed - regressed.length,
+      recovered.length,
+      regressed.length,
+      before.count - before.passed - recovered.length,
+    ],
+  };
+}

@@ -60,7 +60,7 @@ function heading(title, caption) {
   document.title = title + ' · Reader benchmarks';
   const top = el('div', main, null, 'title-row');
   const copy = el('div', top);
-  el('h1', copy, title);
+  el('h1', copy, title).tabIndex = -1;
   if (caption) el('p', copy, caption);
   return el('div', top, null, 'actions');
 }
@@ -71,7 +71,13 @@ function shell(scope, tabs = false) {
     const back = go(
       inner,
       '←  Back',
-      tabs && view !== 'tests' ? 'tests' : 'history',
+      ['matrix', 'traces', 'answers'].includes(view)
+        ? 'comparison'
+        : ['results', 'scope'].includes(view)
+          ? 'outcomes'
+          : tabs && view !== 'tests'
+            ? 'tests'
+            : 'history',
       { journeys: null },
       'back'
     );
@@ -202,11 +208,17 @@ function testView() {
 function route() {
   params = new URLSearchParams(location.search);
   view = location.hash.slice(1) || 'history';
-  selected = params.get('after') || defaults.after;
+  selected = params.get('after') || named[0] || benchmarkNames[0] || '';
   dashboard.replaceChildren();
-  $('legacy').hidden = true;
+
   const routes = {
     history: historyView,
+    revisions: historyView,
+    regressions: comparisonView,
+    comparison: comparisonView,
+    matrix: comparisonView,
+    traces: comparisonView,
+    answers: comparisonView,
     tests: testView,
     outcomes: outcomeView,
     scope: scopeView,
@@ -214,13 +226,8 @@ function route() {
     modes: outcomeView,
     sequences: outcomeView,
   };
-  if (routes[view]) routes[view]();
-  else {
-    shell(experiment(selected), true);
-    $('legacy').hidden = false;
-    restore();
-    document.getElementById(view === 'regressions' ? 'answers' : view)?.scrollIntoView();
-  }
+  if (Object.hasOwn(routes, view)) routes[view]();
+  else historyView();
 }
 function savePosition() {
   history.replaceState(
@@ -234,7 +241,9 @@ function savePosition() {
 }
 function resume() {
   route();
-  scrollTo(0, history.state?.y || 0);
+  if (view === 'answers' && history.state?.y == null)
+    main.querySelector('.detail-grid:last-of-type')?.scrollIntoView();
+  else scrollTo(0, history.state?.y || 0);
   dashboard
     .querySelectorAll('.overflow')
     .forEach((a, i) => a.scrollTo(...(history.state?.offsets?.[i] || [0, 0])));
@@ -250,7 +259,9 @@ dashboard.addEventListener('click', (event) => {
   visit(a.href);
 });
 function visit(url) {
-  history.pushState({ inside: true }, '', url);
+  savePosition();
+  const keep = view === 'regressions' && new URL(url).searchParams.has('row');
+  history.pushState({ ...(keep ? history.state : {}), inside: true }, '', url);
   resume();
   main?.querySelector('h1')?.focus({ preventScroll: true });
 }

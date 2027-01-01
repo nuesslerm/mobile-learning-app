@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   observations,
+  earlierBaseline,
+  pairedScores,
+  summarizePairs,
   match,
   percentile,
   metrics,
@@ -168,4 +171,32 @@ test('Given a retry in the same recording, when the second answer passes then re
     assert.equal(observations({ ...journey, ...invalid }).length, 1);
   }
   assert.deepEqual(observations(run), [run]);
+});
+
+test('Given earlier revisions, when choosing the baseline, then prefer the largest unique scored overlap and newest tie', () => {
+  const entry = (task, started, passed = true) => ({ ...run, started, sample: { ...sample, task, passed } });
+  const revision = (date, ...tasks) => tasks.map((t) => entry(t, date));
+  const groups = new Map([
+    ['newer', revision('2027-01-06', 'a', 'b', 'c')],
+    ['selected', revision('2027-01-05', 'a', 'b', 'c')],
+    ['ambiguous', [...revision('2027-01-04', 'a', 'a', 'b'), entry('c', '2027-01-04', null)]],
+    ['best', revision('2027-01-03', 'a', 'b')],
+    ['tie', revision('2027-01-02', 'a', 'c')],
+    ['last', revision('2027-01-01', 'z')],
+  ]);
+  assert.equal(earlierBaseline(groups, 'selected'), 'best');
+  assert.equal(earlierBaseline(groups, 'tie'), undefined);
+});
+
+test('Given mixed verdicts, when comparing scores, then retain recoveries and losses even if net passes are unchanged', () => {
+  const make = (values) =>
+    values.map((passed, i) => ({ ...run, sample: { ...sample, task: String(i), passed } }));
+  const result = summarizePairs(
+    pairedScores(make([true, true, false, false, null]), make([true, false, true, false, true]))
+  );
+  assert.deepEqual(result.counts, [1, 1, 1, 1]);
+  assert.equal(result.net, 0);
+  assert.equal(result.before.count, 4);
+  assert.equal(result.regressed[0][1].sample.task, '1');
+  assert.equal(result.recovered[0][1].sample.task, '2');
 });
