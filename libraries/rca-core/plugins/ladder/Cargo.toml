@@ -6,6 +6,10 @@ publish = false
 # What a published crate holds: fixtures, cassettes and tests stay out unless named here (`wf lib release` refuses a manifest without it).
 include = ["src/**", "data/**", "Cargo.toml"]
 
+# Every subscription's credential is looked up in the registry by a test.
+[package.metadata.flow]
+inputs = ["../../../../clis/secrets/src/data/registry.json"]
+
 [dependencies]
 rca-core = { version = "0.1", registry = "mla", path = "../.." }
 serde = { version = "1", features = ["derive"] }
