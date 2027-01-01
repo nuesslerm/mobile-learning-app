@@ -65,7 +65,7 @@ def validate_swipe(action):
         raise ValueError("A scoped swipe requires simple exact test IDs for its handle and containing element")
 
 
-def validate_fixture(fixture):
+def validate_reset(fixture: Document) -> None:
     if not isinstance(fixture, dict):
         raise ValueError("A crawl fixture must be an object")
     if not isinstance(fixture.get("id"), str) or not fixture["id"]:
@@ -73,6 +73,10 @@ def validate_fixture(fixture):
     reset = urlparse(fixture.get("reset", ""))
     if not reset.scheme or not (reset.netloc or reset.path):
         raise ValueError("A crawl fixture requires an absolute reset URL")
+
+
+def validate_fixture(fixture):
+    validate_reset(fixture)
     if "settleMs" in fixture and (type(fixture["settleMs"]) is not int or not 0 <= fixture["settleMs"] < 5000):
         raise ValueError("settleMs must be a nonnegative integer below 5000")
     ready_ids = fixture.get("routeReadyIds", {})

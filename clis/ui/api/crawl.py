@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from ..infrastructure import crawl, desktop_fixture, image_archive, repository_artifact
+from ..infrastructure import crawl, desktop_fixture, image_archive, repository_artifact, targets
 from ..infrastructure.action_priority import load_priorities
 from ..infrastructure.dataset import Dataset
 from ..infrastructure.paths import PathStore, read_document, write_document
@@ -28,6 +28,7 @@ def add(verbs: Verbs) -> None:
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
     mode.add_argument("--recover-to", help="Reattach an archived destination after two exact replays")
     walk.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
+    walk.add_argument("--targets", type=Path, metavar="LIST", help="Visit exactly the screens of a list `wf ui chart` wrote")
     _add_dataset(verbs.add_parser("crawl dataset"))
     fixture = verbs.add_parser("crawl fixture").add_subparsers(dest="fixture_op", required=True)
     serve = fixture.add_parser("serve")
@@ -98,7 +99,17 @@ def _crawl_problem(args: argparse.Namespace) -> str | None:
     return "crawl reads the fixture reset and action policy from --catalog" if args.validate or args.open else None
 
 
+def _visit(args: argparse.Namespace, report: Report) -> None:
+    fixture = crawl.catalog_fixture(args.catalog, args.fixture)
+    with open_driver(args) as driver:
+        report.update(targets.run(driver, args.targets, fixture, store=args.store, platform=args.platform, build=args.build))
+    report.update(schema="ui-targets/1", ok=True)
+
+
 def _crawl(args: argparse.Namespace, report: Report) -> None:
+    if args.targets:
+        _visit(args, report)
+        return
     priorities = None
     if args.ranked_map is not None:
         if args.traversal != "ranked" or args.replay_to or args.recover_to:

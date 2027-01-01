@@ -3932,7 +3932,8 @@ of its states: its base view, or a branch the code picks on a condition
 (loading, empty, error, success, selection, overlay). Each has an id made of
 the route, the component and the condition, so moved lines do not change it,
 and the fewest actions that lead to it from the route's own URL. `path` is
-null when only data, a failure or a scenario brings the state up.
+null when only data, a failure or a scenario brings the state up. `landmarks`
+are the elements that show in no other state of the same route.
 Base views rank first, then the other states by how many actions lead to them
 and on how many other routes they show. A state is listed once, on the first
 of its routes; an error component counts once whatever the error.
@@ -3954,6 +3955,7 @@ result in a crawl database.
 
 ```text
 Usage: wf ui crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--ranked-map FILE] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf ui crawl --targets LIST --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY
        wf ui crawl dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
        wf ui crawl dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf ui crawl dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
@@ -3974,6 +3976,18 @@ preferActionPrefixes. Ranked compares each unmatched action as if it required
 two extra restore steps. It uses the same exact restore rules as DFS.
 All orders can resume the same graph and retain screen and action evidence. The
 catalog contains fixtures with an id, a reset URL, and safe actions.
+
+--targets visits exactly the screens of a list `wf ui chart --out` wrote, in
+its order, and explores nothing. Each is opened from the fixture's reset URL
+plus the route, then brought up with the actions of its path. The fixture's
+paths map gives every route with a parameter a real one, as in
+{"/leetcode/[id]": "/leetcode/two-sum"}; arriveMs is how long a screen may take
+(default 10000). A screen counts as reached when the app's route marker agrees
+and one of the landmarks the list names for it shows; without landmarks its
+actions have to change the screen. The captures and report.json go to
+targets/<platform>-<build>/ in the store: for each screen its screenshot and
+elements, toldBy or the reason it was not reached, sameAs when it looks like an
+earlier one, and durationMs. The output is the counts and what was not reached.
 
 Configured Better Stack OTLP credentials enable telemetry for crawls and
 queued goals. Set WF_UI_TELEMETRY=off to disable it. The crawl result

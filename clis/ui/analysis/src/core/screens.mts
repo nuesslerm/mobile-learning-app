@@ -8,7 +8,8 @@ export const SCREENS_SCHEMA = 'ui-screens/1';
 
 /** A route, or a component whose states are all shown elsewhere. */
 export type Exclusion = ({ route: string } | { component: string }) & { reason: string };
-type Step = { action: string; component: string; event: string | null; selector: Selector | null };
+type Named = { strategy: Selector['strategy']; value: string };
+type Step = { action: string; component: string; event: string | null; selector: Named };
 type State = { kind: 'base' } | { kind: RenderStatus; component: string; condition: string; label?: string };
 export type Screen = {
   rank: number;
@@ -22,6 +23,8 @@ export type Screen = {
   actions: number;
   /** From the route's own URL; null when only data, a failure or a scenario brings the state up. */
   path: Step[] | null;
+  /** Elements that show only here on this route: any one of them says the screen is reached. */
+  landmarks: Named[];
 };
 export type ScreenList = {
   schema: typeof SCREENS_SCHEMA;
@@ -45,6 +48,12 @@ function stateKey(branch: RenderBranch): string {
     : [source.path, component, status, label ?? null, ownCondition(branch)]);
 }
 
+/** The selectors a caller can use as they are, each once. */
+function named(selectors: (Selector | null)[]): Named[] {
+  const known = selectors.flatMap(selector => selector?.value ? [{ strategy: selector.strategy, value: selector.value }] : []);
+  return [...new Map(known.map(selector => [JSON.stringify(selector), selector])).values()];
+}
+
 /** The fewest actions from a route's base view to every state the graph reaches on it. */
 function pathsFrom(starts: string[], { edges, renderEdges }: InteractionGraph, actions: ReadonlyMap<string, Interaction>): Map<string, Step[]> {
   const outgoing = Map.groupBy(edges, edge => edge.from);
@@ -62,21 +71,23 @@ function pathsFrom(starts: string[], { edges, renderEdges }: InteractionGraph, a
     for (const { to } of shown.get(node) ?? []) visit(to, path);
     for (const { to, action } of outgoing.get(node) ?? []) {
       const used = actions.get(action);
-      if (to && used?.selector && !used.template) {
-        visit(to, [...path, { action, component: used.component, event: used.event ?? null, selector: used.selector }]);
+      const [selector] = used && !used.template ? named([used.selector]) : [];
+      if (to && used && selector) {
+        visit(to, [...path, { action, component: used.component, event: used.event ?? null, selector }]);
       }
     }
   }
   return found;
 }
 
-type Shown = { branch: RenderBranch; triggers: string[] };
+type Shown = { branch: RenderBranch; triggers: string[]; landmarks: Named[] };
 
 /** Branches of one place under the very same conditions show together; the outermost, which the map reads first, names them. */
 function shownTogether(branches: RenderBranch[], triggers: ReadonlyMap<string, InteractionGraph['renderEdges']>): Shown[] {
   const moments = Map.groupBy(branches, ({ route, layout, status, conditions }) => JSON.stringify([route, layout ?? null, status, conditions]));
   return [...moments.values()].map(together => ({ branch: together[0],
-    triggers: together.flatMap(({ id }) => (triggers.get(id) ?? []).flatMap(edge => edge.triggers)) }));
+    triggers: together.flatMap(({ id }) => (triggers.get(id) ?? []).flatMap(edge => edge.triggers)),
+    landmarks: named(together.map(({ selector }) => selector)) }));
 }
 
 /** The routes a branch shows on: its own, or every route under its layout. */
@@ -97,12 +108,14 @@ type Unranked = Omit<Screen, 'rank'>;
 const baseNodes = ({ nodes }: InteractionGraph, route: string | null, layout?: string): string[] =>
   nodes.filter(node => node.route === route && node.layout === layout && node.state.kind === 'base').map(node => node.id);
 
-function baseScreens(routes: Route[], graph: InteractionGraph): Unranked[] {
+function baseScreens(routes: Route[], graph: InteractionGraph, interactions: Interaction[]): Unranked[] {
   const state: State = { kind: 'base' };
   return routes.map(({ route }) => {
     const nodes = new Set(baseNodes(graph, route));
     return { id: stableId([route, 'base']), name: nameOf(route, state), route, alsoOn: [], state,
-      actions: graph.edges.filter(edge => edge.to && nodes.has(edge.to)).length, path: [] };
+      actions: graph.edges.filter(edge => edge.to && nodes.has(edge.to)).length, path: [],
+      landmarks: named(interactions.filter(action => action.route === route && !action.template && !action.conditions.length)
+        .map(({ selector }) => selector)).filter(({ strategy }) => strategy === 'id') };
   });
 }
 
@@ -127,12 +140,14 @@ function stateScreen(key: string, moments: Shown[], routes: Route[], pathTo: Ret
     .sort((first, second) => (first.path?.length ?? Infinity) - (second.path?.length ?? Infinity) || byText(first.route, second.route));
   if (!places.length) return [];
   const [{ route, branch, path }] = places;
+  const here = places.filter(place => place.route === route);
   const state: State = { kind: branch.status, component: branch.component, condition: ownCondition(branch),
     ...(branch.label ? { label: branch.label } : {}) };
   return [{
     id: stableId([route, key]), name: nameOf(route, state), route,
     alsoOn: [...new Set(places.map(place => place.route))].filter(name => name !== route).sort(byText), state,
-    actions: new Set(places.filter(place => place.route === route).flatMap(place => place.triggers)).size, path,
+    actions: new Set(here.flatMap(place => place.triggers)).size, path,
+    landmarks: named(here.flatMap(place => place.landmarks)),
   }];
 }
 
@@ -152,7 +167,7 @@ export function listScreens(mapping: InteractionMap, excluded: Exclusion[], stat
   if (unknown.length) throw new Error(`Excluded, but not in the app: ${unknown.join(', ')}`);
 
   const routes = mapping.routes.filter(({ route }) => !leftOut.has(route)).sort((first, second) => byText(first.route, second.route));
-  const base = baseScreens(routes, graph);
+  const base = baseScreens(routes, graph, interactions);
   const shown = shownTogether(renderBranches, Map.groupBy(graph.renderEdges, edge => edge.branch))
     .filter(({ branch }) => !leftOut.has(branch.component));
   const pathTo = wayTo(graph, interactions);
@@ -160,6 +175,9 @@ export function listScreens(mapping: InteractionMap, excluded: Exclusion[], stat
     .flatMap(([key, moments]) => stateScreen(key, moments, routes, pathTo)))
     .sort((first, second) => second.actions - first.actions || second.alsoOn.length - first.alsoOn.length ||
       byText(first.name, second.name) || byText(first.id, second.id));
-  const screens = [...base, ...other.slice(0, states)].map((screen, index) => ({ rank: index + 1, ...screen }));
+  const shownOn = Map.groupBy([...base, ...other].flatMap(({ id, route, landmarks }) => landmarks.map(landmark => ({ id, place: JSON.stringify([route, landmark]) }))),
+    ({ place }) => place);
+  const screens = [...base, ...other.slice(0, states)].map((screen, index) => ({ rank: index + 1, ...screen,
+    landmarks: screen.landmarks.filter(landmark => shownOn.get(JSON.stringify([screen.route, landmark]))?.length === 1) }));
   return { schema: SCREENS_SCHEMA, counts: { base: base.length, states: other.length, listed: screens.length }, screens, excluded };
 }

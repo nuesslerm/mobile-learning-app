@@ -73,6 +73,10 @@ class ScreenListTests(unittest.TestCase):
         self.assertEqual([step["selector"]["value"] for step in sheet["path"]], ["LibraryChoose"])
         self.assertEqual([row["path"] for row in listed["screens"][3:]], [None, None])
 
+        # And each names the elements that tell it apart on its route
+        self.assertEqual([[mark["value"] for mark in row["landmarks"]] for row in listed["screens"] if row["route"] == "/"], [
+            ["LibraryChoose", "LibraryChooseToo"], ["LibrarySheet"], ["LibraryEmpty"], ["LibraryError", "LibraryStaleError"]])
+
     def test_given_lines_moved_in_the_source_when_listed_again_then_the_list_has_the_same_bytes(self) -> None:
         # Given a list written from the source
         first, second = self.workspace / "first.json", self.workspace / "second.json"
