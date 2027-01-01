@@ -99,32 +99,31 @@ fn endpoints(question: &str) -> Option<(&str, &str, &str)> {
 
 // A correct addition can still choose the wrong discount. Only repair self-contained illustrations.
 struct Fares {
-    cities: [u32; 3],
-    prices: [u32; 2],
-    paid: [Option<u32>; 2],
+    cities: Vec<u32>,
+    prices: Vec<u32>,
+    paid: Vec<Option<u32>>,
 }
 
 fn fares(route: &str) -> Option<Fares> {
     let mut segments = math_body(route)?.split(r"\xrightarrow{");
     let start = segments.next()?.trim().parse::<u32>().ok()?;
-    let mut leg = || {
-        let (price, end) = segments.next()?.split_once('}')?;
+    let mut result = Fares { cities: vec![start], prices: vec![], paid: vec![] };
+    for segment in segments {
+        let (price, end) = segment.split_once('}')?;
         let (full, paid) = match price.split_once(r"\to") {
             Some((x, y)) => (x.trim(), Some(y.trim().parse::<u32>().ok()?)),
             None => (price, None),
         };
-        Some((full.parse::<u32>().ok()?, paid, end.trim().parse::<u32>().ok()?))
-    };
-    let (a, paid_a, via) = leg()?;
-    let (b, paid_b, end) = leg()?;
-    if a == 0 || b == 0 || segments.next().is_some() || start == via || start == end || via == end {
-        return None;
+        let full = full.parse::<u32>().ok()?;
+        let end = end.trim().parse::<u32>().ok()?;
+        if full == 0 || result.cities.contains(&end) || result.prices.len() >= 16 {
+            return None;
+        }
+        result.cities.push(end);
+        result.prices.push(full);
+        result.paid.push(paid);
     }
-    Some(Fares {
-        cities: [start, via, end],
-        prices: [a, b],
-        paid: [paid_a, paid_b],
-    })
+    (result.prices.len() >= 2).then_some(result)
 }
 
 fn labelled_route(example: &str) -> Option<String> {
@@ -133,8 +132,8 @@ fn labelled_route(example: &str) -> Option<String> {
     let discount = math_body(lines.next()?.strip_prefix("Discounted flight price: ")?)?;
     let paid = math_body(lines.next()?.strip_prefix("Paid route: ")?)?;
     let (path, total) = paid.split_once('=')?;
-    let [start, via, end] = original.cities;
-    let [a, b] = original.prices;
+    let [start, via, end] = <[u32; 3]>::try_from(original.cities).ok()?;
+    let [a, b] = <[u32; 2]>::try_from(original.prices).ok()?;
     if original.paid != [None; 2] || lines.next().is_some() {
         return None;
     }
@@ -174,6 +173,66 @@ fn joined_route(example: &str) -> Option<String> {
     Some(format!("Illustration: {route}\n$ {total} $"))
 }
 
+fn discounted_leg(prices: &[u32], paid: &[Option<u32>], expr: &str) -> Option<usize> {
+    let terms = expr.split('+').collect::<Vec<_>>();
+    if terms.len() != prices.len() {
+        return None;
+    }
+    let mut selected = None;
+    for (i, &price) in prices.iter().enumerate() {
+        let term = terms[i];
+        if paid[i].is_none() && term == price.to_string() {
+            continue;
+        }
+        if selected.is_some() || paid[i].is_some_and(|cost| cost != price / 2)
+            || !(term == format!(r"\lfloor{price}/2\rfloor")
+                || term == format!(r"\lfloor\frac{{{price}}}{{2}}\rfloor")
+                || term == format!("⌊{price}/2⌋")
+                || paid[i].is_some_and(|cost| term == cost.to_string()))
+        {
+            return None;
+        }
+        selected = Some(i);
+    }
+    selected
+}
+
+fn paid_equation<'a>(
+    cities: &[u32],
+    prices: &[u32],
+    paid: &mut [Option<u32>],
+    mut lines: impl Iterator<Item = &'a str>,
+) -> Option<(String, bool)> {
+    let mut wrong_start = false;
+    let mut equation = lines.next()?;
+    let (path, total) = equation.split_once(", total ").unzip();
+    if let Some(after) = fares(path.unwrap_or(equation)) {
+        if paid.iter().chain(&after.paid).any(Option::is_some) || after.cities[1..] != cities[1..] {
+            return None;
+        }
+        // A model sometimes copies the first fare into the origin of the paid diagram.
+        wrong_start = after.cities[0] != cities[0];
+        if wrong_start && (after.cities[0] != prices[0] || total.is_none()) {
+            return None;
+        }
+        for (i, price) in prices.iter().enumerate() {
+            if after.prices[i] != *price {
+                paid[i] = Some(after.prices[i]);
+            }
+        }
+        if paid.iter().all(Option::is_none) || (wrong_start && paid[0].is_none()) {
+            return None;
+        }
+        equation = match total {
+            Some(value) => value.trim_end_matches('.'),
+            None => lines.next()?,
+        };
+    }
+    let equation = std::iter::once(equation).chain(lines).flat_map(str::split_whitespace)
+        .collect::<String>().replace(r"\left", "").replace(r"\right", "");
+    Some((equation, wrong_start))
+}
+
 fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     if !question.contains("coupon")
         || !question.contains("halve")
@@ -186,7 +245,7 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     let joined = joined_route(example);
     let normalized = labelled_route(example);
     let example = joined.as_deref().or(normalized.as_deref()).unwrap_or(example);
-    let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty()).peekable();
+    let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty());
     let label = lines.next()?;
     let route = if matches!(label, "### Illustration" | "**Illustration**" | "Illustration:") {
         lines.next()?
@@ -194,67 +253,40 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
         label.strip_prefix("Illustration:")?.trim()
     };
     let Fares { cities, prices, mut paid } = fares(route)?;
-    if let Some(after) = lines.peek().and_then(|line| fares(line)) {
-        if after.cities != cities || paid != [None; 2] || after.paid != [None; 2] {
-            return None;
-        }
-        lines.next();
-        for (i, price) in prices.iter().enumerate() {
-            if after.prices[i] != *price {
-                paid[i] = Some(after.prices[i]);
-            }
-        }
-        if paid == [None; 2] {
-            return None;
-        }
-    }
-    let [start, via, end] = cities;
-    let [a, b] = prices;
-    let [paid_a, paid_b] = paid;
-    let equation = lines.flat_map(str::split_whitespace).collect::<String>()
-        .replace(r"\left", "").replace(r"\right", "");
+    let (equation, wrong_start) = paid_equation(&cities, &prices, &mut paid, lines)?;
     let (expr, value) = math_body(&equation)?.split_once('=')?;
-    let first = (a / 2).checked_add(b)?;
-    let second = a.checked_add(b / 2)?;
-    let left = format!(r"\lfloor {a}/2 \rfloor + {b}");
-    let right = format!(r"{a} + \lfloor {b}/2 \rfloor");
-    let (lhs, rhs) = expr.split_once('+')?;
-    let halved = |term: &str, price: u32, paid: Option<u32>| {
-        paid.is_none_or(|v| v == price / 2)
-            && (term == format!(r"\lfloor{price}/2\rfloor")
-                || term == format!(r"\lfloor\frac{{{price}}}{{2}}\rfloor")
-                || term == format!("⌊{price}/2⌋")
-                || paid.is_some_and(|v| term == v.to_string()))
-    };
-    let selected = if paid_b.is_none() && rhs == b.to_string() && halved(lhs, a, paid_a) {
-        first
-    } else if paid_a.is_none() && lhs == a.to_string() && halved(rhs, b, paid_b) {
-        second
-    } else {
+    let selected = discounted_leg(&prices, &paid, expr)?;
+    let saving = |i: usize| prices[i].div_ceil(2);
+    let best = (0..prices.len()).max_by_key(|&i| saving(i))?;
+    let mut costs = prices.clone();
+    costs[best] /= 2;
+    let amount = costs.iter().try_fold(0u32, |sum, &cost| sum.checked_add(cost))?;
+    let value = value.parse::<u32>().ok()?;
+    if wrong_start && value != amount.checked_add(saving(best) - saving(selected))? {
         return None;
-    };
-    let amount = first.min(second);
-    let status = if value.parse::<u32>().ok()? == amount && selected == amount {
+    }
+    let matches = value == amount && saving(selected) == saving(best);
+    if joined.is_some() && !matches {
+        return None;
+    }
+    let status = if matches && joined.is_none() && !wrong_start {
         Check::Matched
     } else {
         Check::Contradicted
     };
-    let status = match (joined.is_some(), status) {
-        (true, Check::Matched) => Check::Contradicted,
-        (true, _) => return None,
-        (false, result) => result,
-    };
-    if paid_a.is_none() && paid_b.is_none() {
-        let best = if first <= second { left } else { right };
-        return Some((status, format!("## Example\n### Illustration\n{route}\n\n${best} = {amount}$")));
+    let mut sum = costs.iter().map(u32::to_string).collect::<Vec<_>>();
+    if paid.iter().all(Option::is_none) {
+        sum[best] = format!(r"\lfloor {}/2 \rfloor", prices[best]);
+        let sum = sum.join(" + ");
+        return Some((status, format!("## Example\n### Illustration\n{route}\n\n${sum} = {amount}$")));
     }
-    let (x, y, sum) = if first <= second {
-        (format!(r"{a}\to{}", a / 2), b.to_string(), format!("{} + {b}", a / 2))
-    } else {
-        (a.to_string(), format!(r"{b}\to{}", b / 2), format!("{a} + {}", b / 2))
-    };
-    let path = format!(r"{start} \xrightarrow{{{x}}} {via} \xrightarrow{{{y}}} {end}");
-    Some((status, format!("## Example\nIllustration: \\({path}\\)\n\n\\[\n{sum} = {amount}\n\\]")))
+    let mut path = cities[0].to_string();
+    for (i, price) in prices.iter().enumerate() {
+        let label = if i == best { format!(r"{price}\to{}", costs[i]) } else { price.to_string() };
+        path.push_str(&format!(r" \xrightarrow{{{label}}} {}", cities[i + 1]));
+    }
+    let sum = sum.join(" + ");
+    Some((status, format!("## Example\nIllustration:\n\\({path}\\)\n\n\\[\n{sum} = {amount}\n\\]")))
 }
 
 fn math_body(text: &str) -> Option<&str> {
@@ -270,8 +302,8 @@ fn verified_sample<'a>(sources: &'a str, trace: &str) -> Option<&'a str> {
         return None;
     }
     let route = fares(trace.lines().next()?.strip_prefix("Original route: ")?)?;
-    let [start, via, end] = route.cities;
-    let [a, b] = route.prices;
+    let [start, via, end] = <[u32; 3]>::try_from(route.cities).ok()?;
+    let [a, b] = <[u32; 2]>::try_from(route.prices).ok()?;
     let amount = (a / 2).checked_add(b)?.min(a.checked_add(b / 2)?);
     let claimed = claim.split_once(r"minimum is \(")?.1.split_once(r"\)")?.0;
     if claimed.parse::<u32>().ok()? <= amount || !claim.contains(&format!(r"output \({amount}\)")) {
@@ -520,6 +552,35 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_longer_route_when_the_coupon_misses_the_best_saving_then_fix_the_illustration() {
+        let task = r"## Question
+Find the cheapest route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+## Example
+Illustration: \(1 \xrightarrow{5} 2 \xrightarrow{7} 3 \xrightarrow{4} 4\)
+
+\(5 \xrightarrow{2} 2 \xrightarrow{7} 3 \xrightarrow{4} 4\), total \(2+7+4=13\).";
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        assert!(patch.contains(r"1 \xrightarrow{5} 2 \xrightarrow{7\to3} 3 \xrightarrow{4} 4"));
+        assert!(patch.contains("5 + 3 + 4 = 12"));
+        assert!(patch.lines().any(|line| line.starts_with(r"\(1 \xrightarrow")));
+        let fixed = super::super::parts::replace(task, &patch, &["Example"]);
+        assert_eq!(check(&fixed), Check::Matched);
+        for unknown in [
+            task.replace(r"\(5 \x", r"\(8 \x"),
+            task.replace("{2} 2", "{2} 6"),
+            task.replace("2+7+4", "2+6+5"),
+            task.replace("2+7+4=13", "2+7+4=14"),
+            task.replace("rounded down", "rounded up"),
+            task.replace("Illustration: ", "Actual route: "),
+        ] {
+            assert!(corrected_example(&unknown).is_none());
+        }
+    }
+
     #[test]
     fn given_a_route_joined_to_its_discounted_copy_when_the_total_confirms_it_then_show_one_trip() {
         let task = r"## Question
