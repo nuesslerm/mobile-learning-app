@@ -74,3 +74,5 @@ pub use infrastructure::{cli};
 #[cfg(feature = "oneshot")]
 pub use infrastructure::{oneshot};
 pub use infrastructure::{redact};
+
+pub use infrastructure::model;

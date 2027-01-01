@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mla:invocation:1.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "x-span": "llm.chat",
+  "x-openinference": "LLM",
+  "required": [
+    "contract",
+    "invocation",
+    "provider",
+    "requested_model",
+    "outcome",
+    "method",
+    "duration_ms"
+  ],
+  "properties": {
+    "contract": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.contract",
+      "const": "1.1.0"
+    },
+    "invocation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.invocation.id"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "gen_ai.provider.name",
+      "enum": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    "requested_model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "gen_ai.request.model"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "llm.model_name"
+    },
+    "cli": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.cli.version"
+    },
+    "effort": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.reasoning.effort"
+    },
+    "outcome": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.outcome",
+      "enum": [
+        "finished",
+        "cancelled",
+        "incomplete",
+        "deadline",
+        "error",
+        "rate_limited",
+        "access_denied",
+        "provider_unavailable",
+        "request_rejected",
+        "provider_error"
+      ]
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.observation.method",
+      "enum": [
+        "stream",
+        "process",
+        "replay"
+      ]
+    },
+    "queue_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "ms",
+      "x-privacy": "metadata",
+      "x-otel": "app.model.queue_ms"
+    },
+    "first_activity_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "ms",
+      "x-privacy": "metadata",
+      "x-otel": "app.model.first_activity_ms"
+    },
+    "first_text_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "ms",
+      "x-privacy": "metadata",
+      "x-otel": "app.model.first_text_ms"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "ms",
+      "x-privacy": "metadata",
+      "x-otel": "app.model.duration_ms"
+    },
+    "input": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "{token}",
+      "x-privacy": "metadata",
+      "x-otel": "app.usage.input"
+    },
+    "output": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "{token}",
+      "x-privacy": "metadata",
+      "x-otel": "app.usage.output"
+    },
+    "reported_cost": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "USD",
+      "x-privacy": "metadata",
+      "x-otel": "app.reported_cost"
+    },
+    "experiment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.experiment"
+    },
+    "candidate": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.candidate"
+    },
+    "case": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.case"
+    },
+    "variant": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.variant"
+    },
+    "step": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.step"
+    },
+    "stage": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.stage"
+    },
+    "prompt_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.prompt_revision"
+    },
+    "input_hash": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.input_hash"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[a-zA-Z0-9._:/@+-]+$",
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.revision"
+    },
+    "repetition": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "x-unit": "1",
+      "x-privacy": "metadata",
+      "x-otel": "app.repetition"
+    }
+  }
+}

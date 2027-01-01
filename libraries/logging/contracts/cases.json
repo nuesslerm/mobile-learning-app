@@ -1,0 +1,151 @@
+[
+  {
+    "name": "cancelled_without_text",
+    "valid": true,
+    "record": {
+      "contract": "1.0.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80
+    }
+  },
+  {
+    "name": "measured",
+    "valid": true,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "finished",
+      "duration_ms": 400,
+      "first_activity_ms": 12,
+      "first_text_ms": 25,
+      "input": 345,
+      "output": 2
+    }
+  },
+  {
+    "name": "negative_duration",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": -1
+    }
+  },
+  {
+    "name": "wrong_unit",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": "3s"
+    }
+  },
+  {
+    "name": "private_data",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80,
+      "prompt": "private"
+    }
+  },
+  {
+    "name": "unknown_version",
+    "valid": false,
+    "record": {
+      "contract": "2.0.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80
+    }
+  },
+  {
+    "name": "untrusted_outcome",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "unclear",
+      "duration_ms": 80
+    }
+  },
+  {
+    "name": "empty_id",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80
+    }
+  },
+  {
+    "name": "inline_context",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80,
+      "model": "a sentence about this problem"
+    }
+  },
+  {
+    "name": "missing_provider",
+    "valid": false,
+    "record": {
+      "contract": "1.1.0",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80
+    }
+  },
+  {
+    "name": "unsupported_field_for_pin",
+    "valid": false,
+    "record": {
+      "contract": "1.0.0",
+      "provider": "codex",
+      "invocation": "run-1",
+      "method": "replay",
+      "requested_model": "fixture",
+      "outcome": "cancelled",
+      "duration_ms": 80,
+      "input": 1
+    }
+  }
+]
