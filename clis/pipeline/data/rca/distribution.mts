@@ -6,15 +6,6 @@ const keyOf = (r) => {
     return;
   return JSON.stringify([s.task, s.browser, s.target, r.device, s.mode, s.step]);
 };
-export const groupName = (r) =>
-  [
-    r.sample?.experiment || 'Reader journeys',
-    r.sample?.revision
-      ? 'RCA ' + r.sample.revision.slice(0, 9)
-      : r.sha
-        ? 'Harness ' + r.sha.slice(0, 9)
-        : 'Unknown revision',
-  ].join(' · ');
 function unique(items) {
   const map = new Map();
   for (const item of items) {

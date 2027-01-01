@@ -199,7 +199,13 @@ export function outcomeView() {
     'First submission vs follow-up',
     seq.complete + ' of ' + seq.total + ' groups have both submissions for all three inputs.'
   );
-  const fraction = (s) => s.passed + '/' + s.count;
+  const fraction = (s) => {
+    const label = document.createElement('abbr');
+    label.textContent = s.passed + '/' + s.count;
+    label.title =
+      pct(s.rate) + ' passed · ' + s.passed + ' of ' + s.count + ' scored submissions in complete groups';
+    return label;
+  };
   compactTable(
     panel,
     ['Input', 'First', 'Follow-up', 'Gained', 'Lost', 'Neither', 'Calls', 'Time'],
@@ -221,6 +227,7 @@ export function outcomeView() {
   const links = el('div', main, null, 'more actions');
   go(links, 'All submissions', 'results', { cause: null, search: null });
   if (selected) go(links, 'Compare revisions  →', 'comparison', { after: selected });
+  stageSummary(rows);
   filterPanel();
 }
 export function resultsView() {
@@ -280,5 +287,57 @@ export function matchesFilters(r) {
     (key) =>
       !params.get(key) ||
       String(key === 'device' ? r.device : r.sample?.[key === 'press' ? 'step' : key]) === params.get(key)
+  );
+}
+
+export function revisionView() {
+  shell('Reader benchmarks');
+  heading('Benchmark results', 'Newest first   /   Times in Berlin   /   Accuracy counts scored submissions');
+  pageTable(
+    [
+      'Benchmark · revision',
+      'Last test',
+      'Submissions',
+      'Accuracy',
+      'Incomplete',
+      'First delta p95',
+      'Settled p95',
+    ],
+    [...groups]
+      .map(([name, items]) => [name, items.filter(matchesFilters)])
+      .filter(([, items]) => items.length),
+    12,
+    ([name, items], row) => {
+      go(el('td', row), name, 'tests', {
+        after: name,
+        before: name === selected ? params.get('before') : null,
+      });
+      const a = accuracy(items);
+      el('td', row, timestamp(items[0], true));
+      el('td', row, items.length);
+      el('td', row, a.count ? pct(a.rate) + ' · ' + a.passed + '/' + a.count : 'Unscored');
+      el('td', row, items.filter((r) => score(r).text === 'Incomplete').length);
+      for (const stage of ['First RCA delta', settle])
+        el('td', row, fmt(percentile(items.map((r) => r.metrics.get(stage)))));
+    }
+  );
+  filterPanel();
+}
+function stageSummary(rows) {
+  const details = el('details', main, null, 'tools');
+  el('summary', details, 'All stage timings in this scope');
+  el(
+    'p',
+    details,
+    'Times start at submission. Model and harness stages use the longest call per submission. With fewer than 20 samples, p95 is the slowest sample.'
+  );
+  const stages = [...new Set(rows.flatMap((r) => [...r.metrics.keys()]))].sort();
+  compactTable(
+    details,
+    ['Stage', 'Samples', 'Median', 'p95'],
+    stages.map((stage) => {
+      const values = rows.map((r) => r.metrics.get(stage)).filter(Number.isFinite);
+      return [stage, values.length, fmt(percentile(values, 0.5)), fmt(percentile(values))];
+    })
   );
 }

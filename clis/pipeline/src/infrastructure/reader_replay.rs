@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use std::path::Path;
 
+const IDENTITY: &str = include_str!("../../data/rca/identity.mts");
 const PAGE: &str = include_str!("../../data/rca/replay.html");
 const FONT: &str = include_str!("../../data/rca/inter.css");
 const CSS: &str = include_str!("../../data/rca/replay.css");
@@ -9,6 +10,7 @@ const JS: &str = include_str!("../../data/rca/replay.mts");
 fn page(runs: &[Value]) -> String {
     let data = json!(runs).to_string().replace('<', "\\u003c");
     PAGE.replace("/* FONT */", FONT).replace("/* CSS */", CSS)
+        .replace("/* IDENTITY */", IDENTITY)
         .replace("/* JS */", JS)
         .replace("/* RUNS */", &data)
 }
@@ -28,7 +30,7 @@ fn timing(report: &Value, trace: &Value) -> Result<Vec<Value>, String> {
             );
         }
         let request = span["requestId"].as_str().filter(|id| {
-            id.len() == 36
+            trace["masked"] != true && id.len() == 36
                 && id.bytes().enumerate().all(|(i, b)| match i {
                     8 | 13 | 18 | 23 => b == b'-',
                     _ => b.is_ascii_hexdigit(),
@@ -270,6 +272,7 @@ fn performance(root: &Path, runs: &[Value]) -> Result<(), String> {
         .replace("/* VIEWS */", include_str!("../../data/rca/dashboard.mts"))
         .replace("/* CSS */", include_str!("../../data/rca/trends.css"))
         .replace("/* CORE */", include_str!("../../data/rca/distribution.mts"))
+        .replace("/* IDENTITY */", IDENTITY)
         .replace("/* JS */", include_str!("../../data/rca/trends.mts"))
         .replace("/* RUNS */", &json!(history).to_string().replace('<', "\\u003c"));
     write(&root.join("trends.html"), &html)

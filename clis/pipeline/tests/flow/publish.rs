@@ -250,7 +250,7 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         s.file(&format!("{name}/run.mp4"), "clip");
         if trace {
             s.file(&format!("{name}/rca.json"), json!({
-                "title":"Flight </script><script>unexpected()",
+                "masked":name == "masked", "title":"Flight </script><script>unexpected()",
                 "originMs":300, "videoStartMs":100, "secondOriginMs":710,
                 "firstSample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":1,"passed":true,"private":"UNUSED_SECRET"},
                 "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":2,"passed":false,"status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
@@ -328,4 +328,13 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
         assert!(trends.contains(item["runId"].as_str().unwrap()));
         assert!(catalog.contains(&format!("{}/run.mp4", item["runId"].as_str().unwrap())));
     }
+    // When the same model trace accompanies a masked recording, then no private request can be opened.
+    let masked = publish("masked", "masked.lua", true);
+    let public = out.join(masked["runId"].as_str().unwrap());
+    let data = read_json(&public.join("replay.json"));
+    assert_eq!(data["masked"], true);
+    assert!(data["spans"][1]["requestId"].is_null());
+    let html = std::fs::read_to_string(public.join("rca.html")).unwrap();
+    assert!(!html.contains("1ad87397-7c19-48ff-acdd-dd1e82be5748"));
+
 }

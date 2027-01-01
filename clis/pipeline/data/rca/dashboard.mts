@@ -114,7 +114,7 @@ function pageTable(head, rows, size, render) {
   rows.slice((page - 1) * size, page * size).forEach((item) => {
     const row = el('tr', body);
     render(item, row);
-    const a = row.querySelector('a');
+    const a = row.querySelector('td:last-child a') || row.querySelector('a');
     if (a) {
       row.className = 'clickable';
       row.onclick = (e) => {
@@ -160,8 +160,9 @@ function historyView() {
       cause: null,
     });
   });
+  go(main, 'Benchmark results  ›', 'revisions', {}, 'more');
   if (!journeys && named.length < benchmarkNames.length)
-    go(main, 'Other Reader journeys', 'history', { journeys: 1 }, 'more');
+    go(main, '  ·  Other Reader journeys', 'history', { journeys: 1 }, 'more');
 }
 function resultCells(row, r) {
   const s = r.sample;
@@ -213,7 +214,7 @@ function route() {
 
   const routes = {
     history: historyView,
-    revisions: historyView,
+    revisions: revisionView,
     regressions: comparisonView,
     comparison: comparisonView,
     matrix: comparisonView,
@@ -243,6 +244,8 @@ function resume() {
   route();
   if (view === 'answers' && history.state?.y == null)
     main.querySelector('.detail-grid:last-of-type')?.scrollIntoView();
+  else if (['sequences', 'modes'].includes(view) && history.state?.y == null)
+    main.querySelector('.outcome-grid section:last-child')?.scrollIntoView();
   else scrollTo(0, history.state?.y || 0);
   dashboard
     .querySelectorAll('.overflow')

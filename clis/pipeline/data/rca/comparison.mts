@@ -1,7 +1,7 @@
 const breakdown = ['Still passing', 'Recovered', 'Regressed', 'Still failing'];
 const signed = (n) => (n > 0 ? '+' + n : String(n).replace('-', '−'));
 const tone = (n) => (n > 0 ? 'good' : n < 0 ? 'bad' : '');
-function compareStrip(baseline, count) {
+function compareStrip(baseline, count, a, b) {
   const strip = el('div', main, null, 'compare-strip');
   for (const [key, title, name] of [
     ['before', 'Baseline', baseline],
@@ -26,7 +26,11 @@ function compareStrip(baseline, count) {
       );
     if (key === 'before') el('span', strip, '→');
   }
-  el('span', strip, plural(count, 'pair'));
+  el(
+    'span',
+    strip,
+    a === b && count < a ? count + ' of ' + a + ' submissions matched per revision' : plural(count, 'pair')
+  );
 }
 function summaryBar(parent, counts, tiles = false) {
   const bar = el('div', parent, null, tiles ? 'squares' : 'segments');
@@ -34,11 +38,11 @@ function summaryBar(parent, counts, tiles = false) {
   bar.setAttribute('aria-label', counts.map((n, i) => n + ' ' + breakdown[i].toLowerCase()).join(', '));
   counts.forEach((n, i) => {
     if (!n) return;
-    const blocks = tiles && counts.reduce((x, y) => x + y, 0) <= 16 ? n : 1;
+    const blocks = tiles ? n : 1;
     for (let k = 0; k < blocks; k++) {
       const segment = el('span', bar, null, 'outcome-' + i);
       segment.title = breakdown[i] + ': ' + n;
-      if (blocks === 1) segment.style.flexGrow = n;
+      if (!tiles) segment.style.flexGrow = n;
     }
   });
 }
@@ -71,8 +75,14 @@ function accuracyCard(grid, total, cells) {
   );
   const fields = el('div', card, null, 'accuracy-line columns');
   for (const s of ['Input', 'Submission', 'Passed before → after', 'Net passes']) el('span', fields, s);
-  for (const { mode, press, before, after, counts, net } of cells) {
-    const row = el('div', card, null, 'accuracy-line ' + (net > 0 ? 'gain' : net < 0 ? 'loss' : ''));
+  const ordered = cells.toSorted((a, b) => Math.max(0, b.net) - Math.max(0, a.net));
+  for (const { mode, press, before, after, counts, net } of ordered) {
+    const row = el(
+      'div',
+      card,
+      null,
+      'accuracy-line ' + (net > 0 ? 'gain' : net < 0 && total.net <= 0 ? 'loss' : '')
+    );
     el('strong', row, inputName(mode));
     el('span', row, press);
     const cell = el('div', row, null, 'pass-count');
@@ -96,14 +106,24 @@ function overview(pairs, total, cells) {
         ' answer' +
         (Math.abs(net) === 1 ? '' : 's') +
         ' passed';
+  const gains = cells.filter((c) => c.net > 0);
+  const highlight = gains[0];
   const actions = heading(
     title,
-    recovered.length +
-      ' recovered and ' +
-      regressed.length +
-      ' regressed across ' +
-      plural(total.before.count, 'matched submission') +
-      '.'
+    gains.length === 1 && cells.every((c) => c === highlight || c.net === -1)
+      ? inputName(highlight.mode) +
+          ' ' +
+          (highlight.press === 'First' ? 'first submissions' : 'follow-ups') +
+          ' gained ' +
+          highlight.net +
+          (highlight.net === 1 ? ' pass' : ' passes') +
+          '. The other groups each lost one.'
+      : recovered.length +
+          ' recovered and ' +
+          regressed.length +
+          ' regressed across ' +
+          plural(total.before.count, 'matched submission') +
+          '.'
   );
   go(
     actions,
@@ -134,9 +154,12 @@ function overview(pairs, total, cells) {
   );
 }
 function matrixView(pairs, cells) {
+  const equal = cells.every((c) => c.before.count === cells[0].before.count);
   const actions = heading(
     'Where did accuracy change?',
-    'Counts show passes before and after. Follow-ups can reuse an earlier answer.'
+    (equal
+      ? 'Each cell compares ' + plural(cells[0].before.count, 'submission') + '.'
+      : 'Counts show passes before and after.') + ' Follow-ups can reuse an earlier answer.'
   );
   go(actions, 'Show timing and outcomes  →', 'comparison');
   const grid = el('div', main, null, 'panel matrix');
@@ -156,8 +179,7 @@ function matrixView(pairs, cells) {
       el(
         'p',
         box,
-        plural(c.before.count, 'pair') +
-          '   /   ' +
+        (equal ? '' : plural(c.before.count, 'pair') + '   /   ') +
           c.recovered.length +
           ' recovered   /   ' +
           c.regressed.length +
@@ -175,11 +197,8 @@ function matrixView(pairs, cells) {
   go(foot, 'View regressions  →', 'regressions', {}, 'primary');
 }
 function traceDetails(pairs, scored, baseline) {
-  const actions = heading(
-    'Paired latency and answer changes',
-    experiment(baseline) + '   →   ' + experiment(selected)
-  );
-  go(actions, 'Overview', 'comparison');
+  heading('Paired latency and answer changes', experiment(baseline) + '   →   ' + experiment(selected));
+
   const stages = section(
     main,
     '95th percentile by stage',
@@ -206,6 +225,8 @@ function traceDetails(pairs, scored, baseline) {
     change.textContent = (d > 0 ? '+' : '') + fmt(d);
     values.push([name, a.n, fmt(a.p95), fmt(b.p95), change]);
   }
+  stages.querySelector('p').textContent =
+    'Lower is faster   /   ' + plural(values.length, 'stage') + '   /   Measured on both sides';
   compactTable(stages, ['Stage', 'Pairs', 'Baseline', 'Selected', 'Change'], values);
   const changed = scored.filter(([a, b]) => a.sample.passed !== b.sample.passed);
   const list = section(
@@ -246,8 +267,10 @@ export function comparisonView() {
     b = (groups.get(selected) || []).filter(matchesFilters);
   const pairs = baseline === selected ? [] : match(a, b),
     scored = baseline === selected ? [] : pairedScores(a, b);
-  shell(experiment(selected), true);
-  if (!['traces', 'answers'].includes(view) || !scored.length) compareStrip(baseline, scored.length);
+  const details = ['traces', 'answers'].includes(view) && scored.length;
+  shell(experiment(selected) + (details ? '   /   Comparison details' : ''), !details);
+  if (!['traces', 'answers'].includes(view) || !scored.length)
+    compareStrip(baseline, scored.length, a.length, b.length);
   const total = summarizePairs(scored);
   if (!scored.length) {
     heading(view === 'regressions' ? 'Regressions' : 'Comparison');
@@ -280,22 +303,30 @@ function regressionView({ regressed, counts, before }) {
   const rank = ([, r]) =>
     (causes.indexOf(failureCause(r.sample)) + 1 || 4) * 10 +
     ['screenshot', 'ax', 'hybrid'].indexOf(r.sample.mode);
+  const tasks = [...new Set(regressed.map(([, r]) => r.sample.task))];
   regressed.sort(
     (a, b) =>
       rank(a) - rank(b) ||
-      a[1].sample.task.localeCompare(b[1].sample.task) ||
+      tasks.indexOf(a[1].sample.task) - tasks.indexOf(b[1].sample.task) ||
       a[1].sample.step - b[1].sample.step
   );
   const n = regressed.length;
+  const breakdown = outcomeCounts(regressed.map(([, r]) => r)).reasons;
+  const reused = regressed.filter(([, r]) => r.sample.step === 2 && /reused/i.test(r.sample.finding)).length;
   heading(
     (n ? plural(n, 'answer') : 'No answers') + ' went from pass to fail',
-    'Across ' +
-      before.count +
-      ' matched submissions, ' +
-      counts[1] +
-      ' recovered and ' +
-      counts[3] +
-      ' failed in both benchmarks.'
+    reused
+      ? breakdown.map(([label, count]) => label + ' ' + count).join(' · ') +
+          '. ' +
+          plural(reused, 'follow-up') +
+          ' reused an earlier answer.'
+      : 'Across ' +
+          before.count +
+          ' matched submissions, ' +
+          counts[1] +
+          ' recovered and ' +
+          counts[3] +
+          ' failed in both benchmarks.'
   );
   if (!n) {
     const card = section(

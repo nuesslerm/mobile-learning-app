@@ -187,6 +187,7 @@ function navigate(hash) {
     history.replaceState(
       {
         ...history.state,
+        more: $('more').open,
         recent: $('recent').open,
         summary: $('summary').open,
         y: scrollY,
@@ -198,7 +199,10 @@ function navigate(hash) {
       },
       ''
     );
-    history.pushState({ inside: true }, '', '#' + hash);
+    const next = new URL(location.href);
+    next.searchParams.delete('press');
+    next.hash = hash;
+    history.pushState({ inside: true }, '', next);
   }
   renderRoute();
 }
@@ -211,6 +215,8 @@ function renderRoute(saved) {
   const overview = !group;
   const compareGroup = group && hash.startsWith('compare=');
   const name = group?.[0] ?? experiments.keys().next().value;
+  $('more').open =
+    saved?.more ?? (Boolean(compareGroup) || hash === 'latest' || (!hash && archive.length > 1));
   $('recent').open = saved?.recent ?? (overview && archive.length > 2);
   selectGroup(name, hash);
   $('summary').open = saved?.summary ?? (overview || Boolean(compareGroup));
@@ -218,8 +224,9 @@ function renderRoute(saved) {
     $('recentRuns').scrollTop = saved.recentTop;
     $('cases').parentElement.scrollTop = saved.casesTop;
     $('cases').parentElement.scrollLeft = saved.casesLeft;
-    cursor = clamp(saved.cursor, limit);
+    cursor = clamp(saved.cursor ?? cursor, limit);
     selection = saved.selection;
+    seek(cursor, selection);
   }
   scrollTo(0, saved?.y || 0);
 }
@@ -388,7 +395,7 @@ let selectedCall;
 dialog.onclose = () => $('parts').replaceChildren();
 $('inspect').onclick = async () => {
   const call = selectedCall;
-  if (!local || !validId.test(call?.requestId)) return;
+  if (run.masked || !local || !validId.test(call?.requestId)) return;
   pause();
   const box = $('parts');
   box.textContent = 'Loading request…';
@@ -427,7 +434,7 @@ async function loadBody(call, box, visible) {
 function inspect(index) {
   const s = spans[index];
   selectedCall = s;
-  const canInspect = s?.call && local && validId.test(s.requestId);
+  const canInspect = !run.masked && s?.call && local && validId.test(s.requestId);
   $('inspect').hidden = !canInspect;
   $('unavailable').hidden = !s?.call || canInspect;
   $('unavailable').textContent = local
@@ -450,7 +457,14 @@ function inspect(index) {
 }
 
 function draw() {
-  $('time').textContent = clock(cursor - origin);
+  $('time').textContent = secondsLabel(cursor - origin);
+  $('position').textContent = 'Cursor   ' + secondsLabel(cursor - origin);
+  for (const btn of $('presses').children)
+    btn.classList.toggle(
+      'current',
+      (btn.dataset.press === '2') === (run.secondOriginMs != null && cursor >= run.secondOriginMs)
+    );
+
   $('seek').value = String(cursor);
   const win = limit / zoom;
   start = clamp(cursor - win / 2, limit - win);
@@ -482,6 +496,8 @@ function seek(t, selected) {
 function play() {
   if (!video.paused) {
     pause();
+    cursor = clamp(video.currentTime * 1000 + offset, limit);
+    draw();
     return;
   }
   if (video.ended || cursor >= playbackEnd) seek(Math.max(origin, offset));
@@ -508,29 +524,35 @@ function play() {
 function chart() {
   $('rows').replaceChildren();
   $('surface').replaceChildren();
+  const rowHeader = make('div', $('rows'), 'Event');
+  make('span', rowHeader, 'Duration / time');
   rows = [];
   bars = [];
   const w = width() * zoom;
-  const step = Math.pow(10, Math.floor(Math.log10((limit * 84) / w)));
-  const interval = [1, 2, 5, 10].find((i) => (i * step * w) / limit >= 72) * step;
+  const step = Math.pow(10, Math.floor(Math.log10((limit * 60) / w)));
+  const interval = [1, 1.5, 2, 3, 5, 6, 9, 10].find((i) => (i * step * w) / limit >= 60) * step;
   for (let t = origin - Math.floor(origin / interval) * interval; t < limit; t += interval) {
     const tick = make('div', $('surface'), +((t - origin) / 1000).toFixed(3) + 's');
     tick.className = 'tick';
     tick.style.left = (t * w) / limit + 'px';
+    if ((t * w) / limit > w - 35) tick.style.textIndent = '-32px';
   }
   spans.forEach((s, i) => {
     const label = make('button', $('rows'));
     label.title = [s.name, s.detail].filter(Boolean).join(' · ');
     make('span', label, s.name);
     make('small', label, s.startMs === s.endMs ? clock(s.startMs - origin) : duration(s.endMs - s.startMs));
-    label.onclick = () => seek(s.startMs, i);
+    label.onclick = () => {
+      seek(s.startMs, i);
+      $('active').scrollIntoView({ block: 'nearest' });
+    };
     rows.push(label);
     const bar = make('div', $('surface'));
     bar.title = label.title;
     bar.dataset.index = i;
     bar.className = 'bar';
     bar.style.setProperty('--color', color(s));
-    bar.style.top = 'calc(' + (i + 1) + ' * var(--row) + 10px)';
+    bar.style.top = 'calc(' + (i + 1) + ' * var(--row) + 7px)';
     bar.style.left = (s.startMs * w) / limit + 'px';
     bar.style.width = Math.max(3, ((s.endMs - s.startMs) * w) / limit) + 'px';
     bars.push(bar);
@@ -607,7 +629,8 @@ function metrics() {
     const event = first(kind);
     const b = make('button', $('metrics'), name);
     b.disabled = !event;
-    make('strong', b, event ? duration(event.startMs - origin) : '—');
+    b.classList.toggle('miss', Boolean(event?.failed));
+    make('strong', b, event ? secondsLabel(event.startMs - origin) : '—');
     b.title = event?.detail || (event ? 'Jump to ' + name : 'No observation recorded');
     if (event) b.onclick = () => seek(event.startMs, spans.indexOf(event));
   }
@@ -620,21 +643,82 @@ function legend() {
     make('span', $('legend'), name).style.setProperty('--color', colors[key]);
   }
 }
-function selectRun(index) {
-  pause();
-  run = runs[index];
+function secondsLabel(ms) {
+  return (ms / 1000).toFixed(2) + ' s';
+}
+function renderEvidence() {
+  const sample = run.sample;
+  const title = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+  const task = title(sample?.task) || run.title;
+  $('crumb').textContent = [sample?.experiment, task, 'Replay'].filter(Boolean).join('   /   ');
+  $('case').textContent = [task, title(sample?.browser), displayMode(sample?.mode), title(sample?.target)]
+    .filter(Boolean)
+    .join('   /   ');
+  $('axis').textContent = run.origin == null ? 'Seconds from harness start' : 'Seconds from first submission';
+  $('eventsCount').textContent = spans.length + ' events   ·   Scroll for all spans';
+  const models = $('models');
+  models.replaceChildren();
+  const calls = spans.filter((s) => s.kind === 'model');
+  $('calls').textContent = calls.length + ' calls';
+  for (const s of calls) {
+    const btn = make('button', models);
+    make('strong', btn, s.name + '   ·   ' + duration(s.endMs - s.startMs));
+    make('span', btn, s.detail);
+    btn.onclick = () => {
+      seek(s.startMs, spans.indexOf(s));
+      $('active').scrollIntoView({ block: 'nearest' });
+    };
+  }
+  if (!calls.length) make('p', models, 'No model requests recorded.');
+  pressCheckpoints(sample);
+}
+function pressCheckpoints(sample) {
+  const target = $('presses');
+  target.replaceChildren();
+  const requested = Number(new URLSearchParams(location.search).get('press')) || sample?.step;
+  for (const result of [run.firstSample, sample].filter(Boolean)) {
+    const follow = result.step === 2;
+    const within = spans.filter(
+      (s) => run.secondOriginMs == null || s.startMs >= run.secondOriginMs === follow
+    );
+    const checkpoint =
+      within.find((s) => s.kind === 'reader') ||
+      within.find((s) => s.kind === 'settle') ||
+      within.find((s) => s.kind === 'capture');
+    const btn = make('button', target, follow ? 'Follow-up' : 'First submission');
+    const c = result.checks;
+    const verdict = outcome({ sample: result, spans: within });
+    btn.dataset.press = follow ? '2' : '1';
+    const label = make(
+      'strong',
+      btn,
+      verdict.label + (c?.total ? '   ·   ' + c.passed + '/' + c.total + ' checks' : '')
+    );
+    label.className = verdict.tone;
+    btn.title = verdict.detail;
+    btn.disabled = !checkpoint;
+    if (checkpoint) {
+      btn.onclick = () => seek(checkpoint.startMs, spans.indexOf(checkpoint));
+      if (requested === result.step) {
+        cursor = clamp(checkpoint.startMs, limit);
+        selection = spans.indexOf(checkpoint);
+      }
+    }
+  }
+  $('chart').scrollTop = 0;
+}
+function describeRun(index) {
   const catalog = document.querySelector('a[href="trends.html"]');
   const parent = new URL('trends.html', location.href);
-  if (run.sample?.experiment) {
-    const revision = run.sample.revision
-      ? 'RCA ' + run.sample.revision.slice(0, 9)
-      : 'Harness ' + run.sha?.slice(0, 9);
-    parent.searchParams.set('after', run.sample.experiment + ' · ' + revision);
-    parent.hash = 'tests';
-  }
+  parent.searchParams.set('after', groupName(run));
+  parent.hash = 'tests';
+  if (!run.sample?.experiment) parent.searchParams.set('journeys', '1');
   $('back').href = catalog ? parent.href : run.report || 'report.html';
   $('back').onclick = (e) => {
-    if (history.state?.inside || document.referrer.split('?')[0].endsWith('/trends.html')) {
+    if (
+      history.state?.inside ||
+      (history.length > 1 && document.referrer.split('?')[0].endsWith('/trends.html'))
+    ) {
       e.preventDefault();
       history.back();
     }
@@ -643,10 +727,16 @@ function selectRun(index) {
   $('prev').disabled = index === 0;
   $('next').disabled = index === runs.length - 1;
   $('count').textContent = index + 1 + ' / ' + runs.length;
-  const verdict = outcome(run);
+  const verdict = outcome({
+    ...run,
+    spans: run.spans.filter((s) => run.secondOriginMs == null || s.startMs >= run.secondOriginMs),
+  });
   $('verdict').textContent = 'Answer · ' + verdict.label;
   $('verdict').className = verdict.tone;
-  $('reason').textContent = verdict.detail;
+  $('reason').textContent =
+    run.firstSample && run.firstSample.finding === run.sample?.finding && run.sample?.finding
+      ? 'Both submissions · ' + run.sample.finding
+      : verdict.detail;
   $('reason').hidden = !verdict.detail;
   $('status').textContent = 'Harness · ' + run.status;
   $('status').classList.toggle('bad', run.status !== 'pass');
@@ -662,6 +752,11 @@ function selectRun(index) {
   $('device').textContent = run.device;
   $('report').hidden = !run.report;
   if (run.report) $('report').href = run.report;
+}
+function selectRun(index) {
+  pause();
+  run = runs[index];
+  describeRun(index);
   $('missing').hidden = true;
   $('play').disabled = true;
   zoom = 1;
@@ -669,7 +764,7 @@ function selectRun(index) {
   origin = run.origin ?? 0;
   selection = undefined;
   $('mask').hidden = !run.masked;
-  spans = timeline(run);
+  spans = timeline(run).sort((a, b) => Number(a.kind === 'device') - Number(b.kind === 'device'));
   limit = Math.max(1, (run.duration || 0) * 1000, ...spans.map((s) => s.endMs));
   const result = Math.max(
     0,
@@ -677,13 +772,15 @@ function selectRun(index) {
   );
   cursor = clamp(Math.max(origin, offset), limit);
   playbackEnd = run.origin != null && result > cursor ? Math.min(limit, result + 1000) : limit;
-  $('original').href = run.video;
-  $('total').textContent = clock(limit - origin);
+  $('original').hidden = !run.video;
+  $('original').href = run.video || '';
+  $('total').textContent = '/  ' + secondsLabel(limit - origin);
   $('seek').max = limit;
   $('note').textContent =
     (run.origin == null ? 'Times from harness start. ' : 'Zero is the first submission. ') +
     (run.offset == null ? 'Video start estimated from harness start. ' : '') +
     'Dashes indicate missing measurements.';
+  renderEvidence();
   legend();
   $('film').replaceChildren();
   metrics();
@@ -694,7 +791,12 @@ function selectRun(index) {
     preview.load();
     preview = undefined;
   }
-  video.src = run.video;
+  if (run.video) video.src = run.video;
+  else {
+    video.removeAttribute('src');
+    video.load();
+    $('missing').hidden = false;
+  }
   video.playbackRate = parseFloat($('speed').value);
   document.title = run.title + ' · Reader replay';
 }
@@ -717,6 +819,7 @@ video.onended = () => {
 };
 video.onerror = () => {
   $('missing').hidden = false;
+  $('original').hidden = true;
   $('play').disabled = true;
 };
 $('play').onclick = play;
@@ -759,7 +862,7 @@ for (const zone of document.querySelectorAll('.scrub')) {
   zone.addEventListener(
     'wheel',
     (e) => {
-      if (e.ctrlKey || e.metaKey) return;
+      if (e.ctrlKey || e.metaKey || (zone.id === 'track' && Math.abs(e.deltaY) > Math.abs(e.deltaX))) return;
       if (matchMedia('(max-width: 850px)').matches && Math.abs(e.deltaY) > Math.abs(e.deltaX)) return;
       e.preventDefault();
       let delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -823,7 +926,7 @@ async function traceList() {
     make('summary', row, title);
     make('p', row, e.detail || 'No further details recorded.');
     if (e.call && e.kind === 'model') {
-      if (!local || !validId.test(e.requestId))
+      if (item.masked || !local || !validId.test(e.requestId))
         make('small', row, local ? 'Request not recorded.' : 'Private request omitted.');
       else {
         const container = make('div', row);
