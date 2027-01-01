@@ -17,19 +17,23 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createChatTextStore } from '../../domain/chatTextStore';
+import { createDesktopDouble } from '../../testing/desktopPort';
 import { createFixturePorts } from '../../testing/fixturePorts';
+import { createWorkspaceTabsDouble } from '../../testing/workspaceTabsPort';
 import { CodingAgentProvider, codingAgentHandlers, type CodingAgent } from '../useCases';
 import { useThreadCommands } from '../../state/useThreadCommands';
 import { useComposerStore } from '../composerStore';
 import { useGatewayStore } from '../gatewayStore';
-import { FakeGateway } from './fakeGateway';
+import { FakeGateway } from '../../testing/fakeGateway';
 
 const THREAD_ID = ThreadId.parse('thread-1');
 
 const codingAgent: CodingAgent = {
-  run: bindUseCases(codingAgentHandlers, createFixturePorts()),
+  run: bindUseCases(codingAgentHandlers, { ...createFixturePorts(), t3Mobile: createDesktopDouble(), workspaceTabs: createWorkspaceTabsDouble() }),
   chatText: createChatTextStore({ load: async () => null, save: async () => undefined }),
+  newId: () => 'new',
   hasDispatchRuns: false,
+  hasWorkspaceTabs: false,
   pastesPairingLink: false,
 };
 const Provided = ({ children }: { children: ReactNode }) => <CodingAgentProvider value={codingAgent}>{children}</CodingAgentProvider>;

@@ -2,38 +2,35 @@ import { BottomSheet, Button } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
-import type {
-  NoteDraft,
-  WorkspaceTabsPort,
-} from '../../domain/workspaceTabs/tabs';
+import type { NoteDraft } from '../../domain/workspaceTabs/tabs';
 import { Logger } from '@lib/logging';
 
 import { RichNoteEditor, type RichNoteEditorHandle } from './RichNoteEditor';
 import { useTabColors } from './TabControls';
 import { useCopyMessage } from '../../state/useCopyMessage';
+import { useCodingAgent } from '../../state/useCases';
 import { useNoteDraft } from '../../state/workspaceTabs/noteQuery';
 import { TabText as Text } from './tabParts';
 
 type Props = {
   directory: string;
-  api: WorkspaceTabsPort;
   pair: Pairing;
   checkout: string;
   path: string;
   color: string;
 };
 export function MarkdownNoteTab({
-  api,
   pair,
   checkout,
   path,
   color,
   directory,
 }: Props) {
+  const { run } = useCodingAgent();
   const copyMessage = useCopyMessage();
   const c = useTabColors();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const query = useNoteDraft(api, pair, checkout, path);
+  const query = useNoteDraft(pair, checkout, path);
   const [localDraft, setDraft] = useState<NoteDraft>();
   const [message, setError] = useState<string>();
   const [reloading, setReloading] = useState(false);
@@ -47,7 +44,7 @@ export function MarkdownNoteTab({
     : query.data?.conflict ? 'The desktop file changed. Your draft is saved on this device.' : '');
   const persist = (next: NoteDraft | null) => {
     writes.current = writes.current
-      .then(() => api.keepDraft(pair, checkout, path, next))
+      .then(() => run({ kind: 'KeepNoteDraft', pair, checkoutId: checkout, path, draft: next }))
       .catch((cause) => {
         Logger.withError(cause).warn('coding_agent.note_draft_failed');
         setError('Could not store the draft on this device.');
@@ -59,7 +56,7 @@ export function MarkdownNoteTab({
     setSaving(true);
     editor.current?.setEditable(false);
     try {
-      const file = await api.save(pair, checkout, path, draft);
+      const file = await run({ kind: 'SaveNote', pair, checkoutId: checkout, path, draft });
       setDraft({ previous: file.content, content: file.content });
       await persist(null);
       setError('');

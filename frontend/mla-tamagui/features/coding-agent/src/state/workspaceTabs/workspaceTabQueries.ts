@@ -2,18 +2,18 @@ import { Logger } from '@lib/logging';
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 
 import type { Pairing } from '../../domain/mobile';
-import type { T3MobilePort } from '../../domain/t3Mobile';
-import type { TabAgent, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import type { TabAgent } from '../../domain/workspaceTabs/tabs';
 import { queryIdentity } from '../../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from '../useCases';
 
 const NO_AGENTS: TabAgent[] = [];
 
-function workspaceAgentsQuery(api: WorkspaceTabsPort, pair: Pairing, enabled: boolean) {
+function workspaceAgentsQuery(run: CodingAgent['run'], pair: Pairing, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 'workspace-agents', queryIdentity(api), queryIdentity(pair)],
+    queryKey: ['coding-agent', 'workspace-agents', queryIdentity(pair)],
     queryFn: enabled ? async ({ signal }) => {
       try {
-        return await api.agents(pair);
+        return await run({ kind: 'ListTabAgents', pair });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.workspace_agents_failed');
         throw error;
@@ -22,17 +22,18 @@ function workspaceAgentsQuery(api: WorkspaceTabsPort, pair: Pairing, enabled: bo
   });
 }
 
-export function useWorkspaceAgents(api: WorkspaceTabsPort, pair: Pairing, enabled: boolean) {
-  const { data = NO_AGENTS, isError } = useQuery(workspaceAgentsQuery(api, pair, enabled));
+export function useWorkspaceAgents(pair: Pairing, enabled: boolean) {
+  const { run } = useCodingAgent();
+  const { data = NO_AGENTS, isError } = useQuery(workspaceAgentsQuery(run, pair, enabled));
   return { agents: data, agentError: isError ? 'Could not load desktop agents.' : '' };
 }
 
-function workspaceChatsQuery(api: T3MobilePort, pair: Pairing, checkout: string, sheet?: 'new' | 'tabs') {
+function workspaceChatsQuery(run: CodingAgent['run'], pair: Pairing, checkout: string, sheet?: 'new' | 'tabs') {
   return queryOptions({
-    queryKey: ['coding-agent', 'workspace-chats', queryIdentity(api), queryIdentity(pair), checkout, sheet],
+    queryKey: ['coding-agent', 'workspace-chats', queryIdentity(pair), checkout, sheet],
     queryFn: async ({ signal }) => {
       try {
-        const { sessions } = await api.checkoutSessions(pair, checkout, signal);
+        const { sessions } = await run({ kind: 'ListSessions', pair, checkoutId: checkout, signal });
         return sessions;
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.workspace_chats_failed');
@@ -43,6 +44,7 @@ function workspaceChatsQuery(api: T3MobilePort, pair: Pairing, checkout: string,
   });
 }
 
-export function useWorkspaceChats(api: T3MobilePort, pair: Pairing, checkout: string, sheet?: 'new' | 'tabs') {
-  return useQuery(workspaceChatsQuery(api, pair, checkout, sheet)).data ?? [];
+export function useWorkspaceChats(pair: Pairing, checkout: string, sheet?: 'new' | 'tabs') {
+  const { run } = useCodingAgent();
+  return useQuery(workspaceChatsQuery(run, pair, checkout, sheet)).data ?? [];
 }

@@ -6,7 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { agentDock, useAgentDock } from '../../state/agentDock';
+import { useAgentDock } from '../../state/agentDock';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { useDockStatus } from '../../state/useDockStatus';
 import { useDockToggle } from '../../state/useDockToggle';
@@ -55,14 +55,14 @@ export function AgentDock({
 
   const pull = Gesture.Pan()
     .onEnd((event) => {
-      if (event.translationY > 16) runOnJS(agentDock.open)();
+      if (event.translationY > 16) runOnJS(useAgentDock.open)();
     });
   const push = Gesture.Pan()
     .onUpdate((event) => {
       drag.value = Math.max(0, event.translationY);
     })
     .onEnd((event) => {
-      if (event.translationY > 100 || event.velocityY > 800) runOnJS(agentDock.close)();
+      if (event.translationY > 100 || event.velocityY > 800) runOnJS(useAgentDock.close)();
       drag.value = withSpring(0, { damping: 28, stiffness: 260 });
     });
 
@@ -75,7 +75,7 @@ export function AgentDock({
         style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
         pointerEvents={open ? 'auto' : 'none'}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={agentDock.close} accessibilityLabel="Close the agent" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={useAgentDock.close} accessibilityLabel="Close the agent" />
       </Animated.View>
       {opened ? (
         <Animated.View
@@ -141,4 +141,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export const openAgent = (thread?: string) => thread ? agentDock.openThread(thread) : agentDock.open();
+export const openAgent = (thread?: string) => thread ? useAgentDock.openThread(thread) : useAgentDock.open();

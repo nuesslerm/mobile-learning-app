@@ -3,15 +3,15 @@ import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
 
 import type { Pairing } from '../domain/mobile';
-import { RcaUnavailable, WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
+import { RcaUnavailable, WorktreeMissing } from '../domain/t3Mobile';
 import { chatRoute, workspaceTabRoute, type CheckoutRow, type CheckoutSessions } from '../domain/workspaceCatalog';
 import { useAgentNav } from './agentNav';
-import { useCodingAgentPorts } from './ports';
+import { useCodingAgent } from './useCases';
 
 /** Opening a workspace: straight into its active tab or chat, or its list of chats when none is active. */
-export function useCheckoutOpening(api: T3MobilePort, pair: Pairing) {
+export function useCheckoutOpening(pair: Pairing) {
   const nav = useAgentNav();
-  const { workspaceTabs } = useCodingAgentPorts();
+  const { run, hasWorkspaceTabs } = useCodingAgent();
   const [selected, setSelected] = useState<CheckoutRow>();
   const [sessions, setSessions] = useState<CheckoutSessions>();
   const [error, setError] = useState('');
@@ -22,7 +22,7 @@ export function useCheckoutOpening(api: T3MobilePort, pair: Pairing) {
 
   /** Where the workspace is to be left for, undefined to stay with its chats. */
   async function destination(row: CheckoutRow, found: CheckoutSessions) {
-    const tabs = workspaceTabs && await workspaceTabs.layout(pair, row.id);
+    const tabs = hasWorkspaceTabs && await run({ kind: 'LoadTabs', pair, checkoutId: row.id });
     if (tabs && (tabs.active || !found.sessions.length)) return workspaceTabRoute(row.id, row.name);
     return found.active ? chatRoute(found.active, row.name, row.id) : undefined;
   }
@@ -40,7 +40,7 @@ export function useCheckoutOpening(api: T3MobilePort, pair: Pairing) {
     setError('');
     if (row.missing) return;
     try {
-      const found = await api.checkoutSessions(pair, row.id, signal);
+      const found = await run({ kind: 'ListSessions', pair, checkoutId: row.id, signal });
       if (signal.aborted) return;
       const route = await destination(row, found);
       if (signal.aborted) return;

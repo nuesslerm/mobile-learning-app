@@ -1,23 +1,22 @@
 import { Logger } from '@lib/logging';
 
-import type { Pairing } from '../../domain/mobile';
-import { PageElement } from '../../domain/workspaceTabs/pageContext';
-import { pageContext } from '../pageContextStore';
-import type { BrowserConnection, WorkspaceLayout, WorkspaceTab, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import { PageElement } from './pageContext';
+import type { BrowserConnection, BrowserEvents } from './tabs';
 
 type BrowserSnapshot = { uri: string; url: string; back: boolean; forward: boolean; error: string };
 type BrowserSize = { width: number; height: number; mobile: boolean };
 const EMPTY: BrowserSnapshot = { uri: '', url: '', back: false, forward: false, error: '' };
 
-export function createBrowserConnectionStore(
-  api: WorkspaceTabsPort,
-  pair: Pairing,
-  layout: WorkspaceLayout,
-  tab: WorkspaceTab,
-  getSize: () => BrowserSize,
-  keyboard?: (editable: boolean) => void,
-  pickImage?: () => Promise<string | null>,
-) {
+export type BrowserTarget = {
+  open(events: BrowserEvents): Promise<BrowserConnection>;
+  /** A text field of the page took or lost the focus; absent where the page has its own keyboard. */
+  onTextFocus?: (editable: boolean) => void;
+  pickImage?: () => Promise<string | null>;
+  onElement(element: PageElement): void;
+};
+
+/** One browser of the desktop: attached while someone listens, and attached again only when asked. */
+export function createBrowserConnectionStore({ open, onTextFocus, pickImage, onElement }: BrowserTarget, getSize: () => BrowserSize) {
   let snapshot = EMPTY;
   let active: symbol | null = null;
   let connection: BrowserConnection | null = null;
@@ -40,20 +39,17 @@ export function createBrowserConnectionStore(
     const attempt = Symbol();
     active = attempt;
     publish({ uri: '', error: '' });
-    void api.browser(
-      pair,
-      layout,
-      tab,
-      (uri) => { if (active === attempt) publish({ uri }); },
-      (error) => { if (active === attempt) publish({ error }); },
-      (url, back, forward) => { if (active === attempt) publish({ url, back, forward }); },
-      keyboard && ((editable) => { if (active === attempt) keyboard(editable); }),
+    void open({
+      onFrame: (uri) => { if (active === attempt) publish({ uri }); },
+      onError: (error) => { if (active === attempt) publish({ error }); },
+      onNavigation: (url, back, forward) => { if (active === attempt) publish({ url, back, forward }); },
+      onTextFocus: onTextFocus && ((editable) => { if (active === attempt) onTextFocus(editable); }),
       pickImage,
-      (picked) => {
+      onElement: (picked) => {
         const parsed = PageElement.safeParse(picked);
-        if (active === attempt && parsed.success) pageContext.set(parsed.data);
+        if (active === attempt && parsed.success) onElement(parsed.data);
       },
-    ).then((opened) => {
+    }).then((opened) => {
       if (active !== attempt) {
         opened.close();
         return;

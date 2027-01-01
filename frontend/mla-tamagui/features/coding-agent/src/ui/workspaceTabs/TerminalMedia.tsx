@@ -1,83 +1,24 @@
-import type { TerminalInputs, TerminalRecording } from '../../domain/ports';
-import { pickTerminalImage } from './pickTerminalImage';
+import type { TerminalRecording } from '../../domain/ports';
 import { useOnUnmount } from '@lib/effects';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import {
-  AudioQuality,
-  IOSOutputFormat,
-  RecordingPresets,
-  requestRecordingPermissionsAsync,
-  setAudioModeAsync,
-  useAudioRecorder,
-} from 'expo-audio';
 import { Logger } from '@lib/logging';
 import type { Pairing } from '../../domain/mobile';
-import type { WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import { useCodingAgent } from '../../state/useCases';
 import { TabControl, useTabColors } from './TabControls';
 import { TabIcon, TabText as Text } from './tabParts';
 
-const options = {
-  ...RecordingPresets.HIGH_QUALITY,
-  extension: '.wav',
-  numberOfChannels: 1,
-  sampleRate: 16000,
-  ios: {
-    outputFormat: IOSOutputFormat.LINEARPCM,
-    audioQuality: AudioQuality.HIGH,
-    linearPCMBitDepth: 16,
-    linearPCMIsBigEndian: false,
-    linearPCMIsFloat: false,
-  },
-};
 type Props = {
   pair: Pairing;
   checkout: string;
-  api: WorkspaceTabsPort;
   editable: boolean;
   insert: (text: string) => void;
   notify: (message: string) => void;
 };
-export function TerminalMedia({ inputs, ...props }: Props & { inputs?: TerminalInputs }) {
-  return inputs ? <Controls {...props} media={inputs} /> : <Hardware {...props} />;
-}
 
-function Hardware(props: Props) {
-  const recorder = useAudioRecorder(options);
-  async function record(): Promise<TerminalRecording> {
-    if (!(await requestRecordingPermissionsAsync()).granted)
-      throw new Error('Allow microphone access in Settings to dictate.');
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    try {
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-    } catch (error) {
-      await setAudioModeAsync({ allowsRecording: false });
-      throw error;
-    }
-    const finish = async (keep: boolean) => {
-      try {
-        await recorder.stop();
-        if (!recorder.uri) throw new Error('The recording could not be read.');
-        const { File } = await import('expo-file-system');
-        const file = new File(recorder.uri);
-        try {
-          return keep ? await file.arrayBuffer() : new ArrayBuffer(0);
-        } finally {
-          if (file.exists) file.delete();
-        }
-      } finally {
-        await setAudioModeAsync({ allowsRecording: false });
-      }
-    };
-    return { stop: () => finish(true), cancel: async () => { await finish(false); } };
-  }
-  return <Controls {...props} media={{ record, pickImage: pickTerminalImage }} />;
-}
-
-function Controls({
-  pair, checkout, api, editable, insert, notify, media,
-}: Props & { media: Pick<TerminalInputs, 'record' | 'pickImage'> }) {
+/** Puts a picture or dictated words into the terminal's input. */
+export function TerminalMedia({ pair, checkout, editable, insert, notify }: Props) {
+  const { run } = useCodingAgent();
   const c = useTabColors();
   const active = useRef<TerminalRecording | null>(null);
   const [recording, setRecording] = useState(false),
@@ -88,7 +29,7 @@ function Controls({
     holdStart = useRef<Promise<void> | null>(null);
   useOnUnmount(() => {
     live.current = false;
-    void active.current?.cancel()
+    if (active.current) void run({ kind: 'CancelDictation', recording: active.current })
       .catch((error) => Logger.withError(error).warn('coding_agent.audio_stop_failed'));
     active.current = null;
   });
@@ -100,10 +41,10 @@ function Controls({
     working.current = true;
     setBusy(true);
     try {
-      const encoded = await media.pickImage();
+      const encoded = await run({ kind: 'PickImage' });
       if (encoded === null) return;
       const jpeg = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
-      const path = await api.terminalImage(pair, checkout, jpeg.buffer);
+      const path = await run({ kind: 'UploadTerminalImage', pair, checkoutId: checkout, jpeg: jpeg.buffer });
       if (live.current) insert("'" + path.replace(/'/g, "'\\''") + "' ");
     } catch (e) {
       Logger.withError(e).warn('coding_agent.terminal_image_failed');
@@ -122,13 +63,13 @@ function Controls({
         const clip = active.current;
         active.current = null;
         setRecording(false);
-        const wav = await clip.stop();
+        const wav = await run({ kind: 'StopDictation', recording: clip });
         if (!live.current) return;
-        const text = await api.transcribe(pair, wav);
+        const text = await run({ kind: 'Transcribe', pair, wav });
         if (live.current && text) insert(text);
       } else {
-        const clip = await media.record();
-        if (!live.current) return await clip.cancel();
+        const clip = await run({ kind: 'StartDictation' });
+        if (!live.current) return await run({ kind: 'CancelDictation', recording: clip });
         active.current = clip;
         setRecording(true);
       }

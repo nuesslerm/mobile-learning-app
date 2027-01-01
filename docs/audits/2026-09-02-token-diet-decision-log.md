@@ -6966,4 +6966,11 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - The gateway store lost `setGateway`, `connect`, `disconnect`, and the thread list lost `refresh` and `createThread`: nothing but tests called them.
 - A trace sees one level of a port, so the runs of the agent are a port of their own and no longer a field inside one.
 
+### Coding agent, parts B and C: the paired desktop and the workspace tabs (#121 U3.8)
+
+- 52 more use cases, 76 in all: desktop, workspaces, sessions, conversation and source control in part B, workspace tabs in part C.
+- The use-case lint rules now match `features/*`. No feature is listed by name, so a new one is checked from its first file.
+- The dictation recorder is an adapter behind the `terminalInputs` port. It was a hook in `state/`, where no trace could see it.
+- The composer store test went: it read back the constant it imported.
+
 - Design library, charts and keyboard toolbar (#141 C8, C9): 75 of 116 members drawn. 1,752 of 1,752 states (219 a skin, Dark and Light) are within 0.2% of the browser, the worst 0.06%; a fresh capture of all of them took 20 minutes and matches what was drawn.

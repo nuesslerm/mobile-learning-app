@@ -5,7 +5,6 @@ import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
 import { chatRoute, desktopPlatform, type WorkspaceCatalog, type CheckoutRow } from '../domain/workspaceCatalog';
 import { useWorkspacePreferences, useWorkspaceStatuses } from '../state/workspaceQueries';
 import { T3WorkspaceOptions } from './T3WorkspaceOptions';
@@ -16,9 +15,9 @@ import { useWorkspaceEditing } from '../state/useWorkspaceEditing';
 import { hostWorkspaceSections } from './hostWorkspaceSections';
 import { T3SourceControl } from './T3SourceControl';
 import { useAgentNav } from '../state/agentNav';
+import { useCodingAgent } from '../state/useCases';
 
 type Props = {
-  api: T3MobilePort;
   pair: Pairing;
   catalog: WorkspaceCatalog;
   offline: boolean;
@@ -29,7 +28,8 @@ type Props = {
 };
 
 /** Reading the desktop's workspaces again. */
-function useCatalogRefresh({ api, pair, onCatalogUpdated }: Props) {
+function useCatalogRefresh({ pair, onCatalogUpdated }: Props) {
+  const { run } = useCodingAgent();
   const [error, setError] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef<AbortController | undefined>(undefined);
@@ -42,7 +42,7 @@ function useCatalogRefresh({ api, pair, onCatalogUpdated }: Props) {
     request.current = controller;
     setRefreshing(true);
     try {
-      const result = await api.workspaces(pair, controller.signal);
+      const result = await run({ kind: 'ListWorkspaces', pair, signal: controller.signal });
       if (!controller.signal.aborted) onCatalogUpdated(result);
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -57,11 +57,11 @@ function useCatalogRefresh({ api, pair, onCatalogUpdated }: Props) {
 }
 
 /** How the workspaces are grouped, read from the desktop: `ready` once nothing about it is still to come. */
-function useGrouping(api: T3MobilePort, pair: Pairing) {
-  const { data: preferences, isPending } = useWorkspacePreferences(api, pair);
-  const disclosure = useWorkspaceDisclosure(api, pair);
+function useGrouping(pair: Pairing) {
+  const { data: preferences, isPending } = useWorkspacePreferences(pair);
+  const disclosure = useWorkspaceDisclosure(pair);
   const byStatus = preferences?.groupBy === 'workspace-status';
-  const { statuses, failed, reload, remember } = useWorkspaceStatuses(api, pair, byStatus);
+  const { statuses, failed, reload, remember } = useWorkspaceStatuses(pair, byStatus);
   const waitsForStatuses = byStatus && !statuses && !failed;
   const waitsForDisclosure = !disclosure.ready && !disclosure.error;
   const retryStatuses = failed ? () => void reload() : undefined;
@@ -124,17 +124,17 @@ function RowActions({ row, editing, onSourceControl }: { row: CheckoutRow; editi
 }
 
 export function T3HostWorkspaces(props: Props) {
-  const { api, pair, catalog, offline } = props;
-  const grouping = useGrouping(api, pair);
+  const { pair, catalog, offline } = props;
+  const grouping = useGrouping(pair);
   const refresh = useCatalogRefresh(props);
-  const opening = useCheckoutOpening(api, pair);
-  const editing = useWorkspaceEditing(api, pair, { onSave: refresh.stop, onSaved: props.onUpdated, onStatuses: grouping.remember });
+  const opening = useCheckoutOpening(pair);
+  const editing = useWorkspaceEditing(pair, { onSave: refresh.stop, onSaved: props.onUpdated, onStatuses: grouping.remember });
   const [search, setSearch] = useState('');
   const [sourceCheckout, setSourceCheckout] = useState<CheckoutRow>();
   const rowOf = (id: string) => catalog.checkouts.find((r) => r.id === id);
   if (sourceCheckout) return (
     <View style={hostStyle}>
-      <T3SourceControl api={api} pair={pair} checkout={sourceCheckout} onBack={(changed) => {
+      <T3SourceControl pair={pair} checkout={sourceCheckout} onBack={(changed) => {
         setSourceCheckout(undefined);
         if (changed) refresh.reload();
       }} />
@@ -179,7 +179,6 @@ export function T3HostWorkspaces(props: Props) {
         onBack={props.onBack}
         options={
           <T3WorkspaceOptions
-            api={api}
             pair={pair}
             projects={[{ id: catalog.repo, title: catalog.repo }]}
           />

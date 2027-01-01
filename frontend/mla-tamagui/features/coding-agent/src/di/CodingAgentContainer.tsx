@@ -1,6 +1,7 @@
 import { ContextBoundary, type DeviceInputs } from '@lib/app-platform';
 import { tracedPort } from '@lib/tracing';
 import { bindUseCases } from '@lib/use-case';
+import { deviceTerminalInputs } from '../data/t3/deviceTerminalInputs';
 import { terminalInputs } from '../data/t3/terminalInputs';
 import { createWorkspaceTabsApi } from '../data/t3/workspaceTabs';
 import { ChatTextGate } from './ChatTextGate';
@@ -30,7 +31,6 @@ import { createMobileApi } from '../data/rca/mobileApi';
 import { createWsOrchestration } from '../data/wsOrchestration';
 import { createChatTextStore, type ChatTextStore } from '../domain/chatTextStore';
 import type { CodingAgentPorts, SettingsPreferencesPort } from '../domain/ports';
-import { CodingAgentPortsProvider } from '../state/ports';
 import { useAppearancePreference } from '../state/devicePreferenceQueries';
 import { codingAgentHandlers, CodingAgentProvider, type CodingAgent } from '../state/useCases';
 import { createCodingAgentQueryClient } from './queryClient';
@@ -55,7 +55,7 @@ export function createDefaultPorts(
     copyMessage: overrides.copyMessage ?? copyMessage,
     pairingCamera: overrides.pairingCamera ?? pairingCamera,
     pastePairingLink: overrides.pastePairingLink,
-    terminalInputs: overrides.terminalInputs,
+    terminalInputs: overrides.terminalInputs ?? deviceTerminalInputs,
     workspaceTabs: traceOptional(overrides.workspaceTabs ?? (overrides.t3Mobile ? undefined : createWorkspaceTabsApi()), 'workspace_tabs'),
     t3Mobile: tracedPort(overrides.t3Mobile ?? createT3MobileApi(), 't3_mobile'),
     mobile: traceOptional(
@@ -82,7 +82,14 @@ function bindCodingAgent(ports: CodingAgentPorts): CodingAgent {
     save: (changed) => run({ kind: 'SaveChatText', chatText: changed }),
   });
   chatTexts.set(ports.preferences, chatText);
-  return { run, chatText, hasDispatchRuns: ports.dispatchRuns !== undefined, pastesPairingLink: ports.pastePairingLink !== undefined };
+  return {
+    run,
+    chatText,
+    newId: () => ports.t3Mobile.newId(),
+    hasDispatchRuns: ports.dispatchRuns !== undefined,
+    hasWorkspaceTabs: ports.workspaceTabs !== undefined,
+    pastesPairingLink: ports.pastePairingLink !== undefined,
+  };
 }
 
 /** Hands the theme choice to the skin, once the use cases are in place. */
@@ -99,7 +106,7 @@ export function CodingAgentContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(CODING_AGENT_OVERRIDES);
   const { inputs } = useDependencyOverrides<{ inputs: DeviceInputs }>('deviceInputs');
   const media = useMemo(() => inputs && terminalInputs(inputs), [inputs]);
-  const { ports, codingAgent, queryClient } = useMemo(() => {
+  const { codingAgent, queryClient } = useMemo(() => {
     const ports = createDefaultPorts(media ? {
       pairingCamera: {
         get: async () => ({ granted: false, canAskAgain: false }),
@@ -109,21 +116,19 @@ export function CodingAgentContainer({ children }: { children: ReactNode }) {
       pastePairingLink: media.paste,
       ...overrides,
     } : overrides);
-    return { ports, codingAgent: bindCodingAgent(ports), queryClient: createCodingAgentQueryClient() };
+    return { codingAgent: bindCodingAgent(ports), queryClient: createCodingAgentQueryClient() };
   }, [overrides, media]);
   return (
     <ContextBoundary name="coding-agent">
-      <CodingAgentPortsProvider value={ports}>
-        <CodingAgentProvider value={codingAgent}>
-          <QueryClientProvider client={queryClient}>
-            <AppearanceGate>
-              <ChatTextGate>
-                <SkinGate>{children}</SkinGate>
-              </ChatTextGate>
-            </AppearanceGate>
-          </QueryClientProvider>
-        </CodingAgentProvider>
-      </CodingAgentPortsProvider>
+      <CodingAgentProvider value={codingAgent}>
+        <QueryClientProvider client={queryClient}>
+          <AppearanceGate>
+            <ChatTextGate>
+              <SkinGate>{children}</SkinGate>
+            </ChatTextGate>
+          </AppearanceGate>
+        </QueryClientProvider>
+      </CodingAgentProvider>
     </ContextBoundary>
   );
 }

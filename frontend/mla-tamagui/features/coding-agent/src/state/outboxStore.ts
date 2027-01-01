@@ -4,7 +4,7 @@
 // the pure ops (`enqueue`/`remove`/`markAttempt`/`nextDue`) live in
 // `src/domain/outbox.ts` so they can be unit tested
 // without IO; this module wraps them, holds the cached list, and
-// re-persists after every mutation through `outboxStorage`. Persistence
+// re-persists after every mutation through `saveOutbox`. Persistence
 // is fire-and-forget after a set: the in-memory cache is the source of
 // truth for the drain (in `useOutboxDrain`) and the AsyncStorage write
 // is a durability backstop — a crash between two writes can drop at
@@ -13,19 +13,109 @@
 // rather than throwing, so a corrupt storage row doesn't take down the
 // `enqueue` call site.
 import { Logger } from '@lib/logging';
+import { tracedPort } from '@lib/tracing';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   enqueue as enqueuePure,
   markAttempt as markAttemptPure,
   remove as removePure,
+  OutboxItemSchema,
   type OutboxItem,
 } from '../domain';
 import { create } from 'zustand';
 
-import {
-  loadOutbox,
-  saveOutbox,
-  type OutboxStorageOptions,
-} from './outboxStorage';
+const CODING_AGENT_OUTBOX_STORAGE_KEY = 'coding-agent.outbox';
+
+type OutboxStorage = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+};
+
+type OutboxStorageOptions = {
+  storage?: OutboxStorage;
+};
+
+const defaultStorage: OutboxStorage = tracedPort(AsyncStorage, 'outbox');
+
+function isOutboxItem(value: unknown): value is OutboxItem {
+  return OutboxItemSchema.safeParse(value).success;
+}
+
+async function loadOutbox(
+  options: OutboxStorageOptions = {},
+): Promise<OutboxItem[]> {
+  const storage = options.storage ?? defaultStorage;
+  let raw: string | null;
+  try {
+    raw = await storage.getItem(CODING_AGENT_OUTBOX_STORAGE_KEY);
+  } catch (cause) {
+    Logger.withError(cause).withMetadata({
+      key: CODING_AGENT_OUTBOX_STORAGE_KEY,
+    }).warn('coding-agent.outbox.load_failed');
+    return [];
+  }
+  if (raw === null || raw.length === 0) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (cause) {
+    Logger.withError(cause).withMetadata({
+      key: CODING_AGENT_OUTBOX_STORAGE_KEY,
+    }).warn('coding-agent.outbox.parse_failed');
+    return [];
+  }
+  if (!Array.isArray(parsed)) {
+    Logger.withMetadata({
+      key: CODING_AGENT_OUTBOX_STORAGE_KEY,
+    }).warn('coding-agent.outbox.parse_failed');
+    return [];
+  }
+  const items: OutboxItem[] = [];
+  for (const entry of parsed) {
+    if (isOutboxItem(entry)) {
+      items.push(entry);
+    }
+  }
+  warnDropped('load', parsed.length, items.length);
+  return items;
+}
+
+function warnDropped(
+  phase: 'load' | 'save',
+  total: number,
+  kept: number,
+): void {
+  if (kept === total) return;
+  Logger.warn('coding-agent.outbox.items_dropped', {
+    phase,
+    dropped: total - kept,
+    kept,
+  });
+}
+
+async function saveOutbox(
+  items: readonly OutboxItem[],
+  options: OutboxStorageOptions = {},
+): Promise<void> {
+  const storage = options.storage ?? defaultStorage;
+  const validated: OutboxItem[] = [];
+  for (const entry of items) {
+    if (isOutboxItem(entry)) {
+      validated.push(entry);
+    }
+  }
+  warnDropped('save', items.length, validated.length);
+  try {
+    await storage.setItem(
+      CODING_AGENT_OUTBOX_STORAGE_KEY,
+      JSON.stringify(validated),
+    );
+  } catch (cause) {
+    Logger.withError(cause).withMetadata({
+      key: CODING_AGENT_OUTBOX_STORAGE_KEY,
+    }).warn('coding-agent.outbox.save_failed');
+  }
+}
 
 type OutboxStoreState = {
   items: OutboxItem[];

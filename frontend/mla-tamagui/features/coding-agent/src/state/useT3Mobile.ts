@@ -1,13 +1,14 @@
 import { readerDiscussion } from '@lib/app-platform';
 import { withPageContext } from '../domain/workspaceTabs/pageContext';
-import { pageContext } from './pageContextStore';
+import { usePageContextStore } from './pageContextStore';
 import type { CheckoutRow } from '../domain/workspaceCatalog';
 import { Logger } from '@lib/logging';
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { RcaUnavailable, WorktreeMissing, resumeCommand, type T3ComposerEntry, type T3Effort } from '../domain/t3Mobile';
-import type { T3Conversation, T3MobilePort } from '../domain/t3Mobile';
-import { createT3ConversationStore } from './t3ConversationStore';
+import type { T3Conversation } from '../domain/t3Mobile';
 import { useSavedPair, useT3Catalog, useT3Home } from './t3MobileQueries';
+import { useCodingAgent } from './useCases';
+import { useConversation } from './useConversation';
 
 function createNoticeStore() {
   let text = '';
@@ -38,11 +39,12 @@ function named<T extends { slug: string; name: string }>(choices: readonly T[], 
   return choices.find(row => row.name.toLowerCase() === name || row.slug.toLowerCase() === name);
 }
 
-export function useT3Mobile(api: T3MobilePort, hostOpen: boolean, threadId?: string, checkoutId?: string) {
-  const { pair, failed: restoreFailed, remember: rememberPair } = useSavedPair(api);
-  const homeLoad = useT3Home(api, pair, !threadId && !hostOpen);
-  const { query: catalogLoad, replace: replaceCatalog } = useT3Catalog(api, pair, !threadId && hostOpen);
-  const conversation = useMemo(() => createT3ConversationStore(api, pair, threadId, checkoutId), [api, pair, threadId, checkoutId]);
+export function useT3Mobile(hostOpen: boolean, threadId?: string, checkoutId?: string) {
+  const { run, newId } = useCodingAgent();
+  const { pair, failed: restoreFailed, remember: rememberPair } = useSavedPair();
+  const homeLoad = useT3Home(pair, !threadId && !hostOpen);
+  const { query: catalogLoad, replace: replaceCatalog } = useT3Catalog(pair, !threadId && hostOpen);
+  const conversation = useConversation(pair, threadId, checkoutId);
   const { connected, conversation: imageSession, snapshot, ...connection } = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.serverSnapshot);
 
   const localFailure = hostOpen ? catalogLoad.failureReason : homeLoad.failureReason;
@@ -89,8 +91,8 @@ export function useT3Mobile(api: T3MobilePort, hostOpen: boolean, threadId?: str
     else void homeLoad.refetch();
   }
 
-  async function connect(host: string, code: string, signal: AbortSignal) {
-    const saved = await api.pair(host, code, signal);
+  async function connect(endpoint: string, code: string, signal: AbortSignal) {
+    const saved = await run({ kind: 'PairDesktop', endpoint, code, signal });
     if (!signal.aborted) rememberPair(saved);
   }
 
@@ -140,12 +142,12 @@ export function useT3Mobile(api: T3MobilePort, hostOpen: boolean, threadId?: str
   async function sendPrompt(session: T3Conversation, id: string, text: string): Promise<boolean> {
     const reader = readerDiscussion.get();
     const prompt = reader ? reader.text + '\n\nFollow-up\n' + text : text;
-    await session.send(id, withPageContext(prompt, pageContext.get()));
+    await session.send(id, withPageContext(prompt, usePageContextStore.getState().element));
     if (reader && pair && threadId) {
       readerDiscussion.sent(reader, id, text, threadId, pair.endpoint);
-      conversation.deliverReplies();
+      conversation.deliverReaderAnswers();
     }
-    pageContext.clear();
+    usePageContextStore.getState().clear();
     return true;
   }
 
@@ -171,7 +173,7 @@ export function useT3Mobile(api: T3MobilePort, hostOpen: boolean, threadId?: str
     sending.current = true;
     setBusy(true);
     if (pending.current?.text !== text)
-      pending.current = { text, id: api.newId() };
+      pending.current = { text, id: newId() };
     try {
       if (!await perform(session, pending.current.id, text, isPickedSkill)) return;
       if (conversation.snapshot().conversation !== session) return;

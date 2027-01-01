@@ -1,4 +1,3 @@
-import { useCodingAgentPorts } from '../../state/ports';
 import { type WorkspaceTabInputHandle } from '@lib/skin';
 import { Button } from '@lib/skin/ui';
 import {
@@ -19,12 +18,12 @@ import type { Pairing } from '../../domain/mobile';
 import type {
   WorkspaceLayout,
   WorkspaceTab,
-  WorkspaceTabsPort,
 } from '../../domain/workspaceTabs/tabs';
 import { Logger } from '@lib/logging';
 
 import { TerminalMedia } from './TerminalMedia';
-import { createTerminalConnectionStore, type TerminalSnapshot } from '../../state/workspaceTabs/terminalConnectionStore';
+import { createTerminalConnectionStore, type TerminalSnapshot } from '../../domain/workspaceTabs/terminalConnectionStore';
+import { useCodingAgent } from '../../state/useCases';
 import { TabControl, useTabColors } from './TabControls';
 import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
@@ -42,20 +41,23 @@ function terminalSize({ width, height }: { width: number; height: number }, fit:
 }
 
 type Props = {
-  api: WorkspaceTabsPort;
   pair: Pairing;
   layout: WorkspaceLayout;
   tab: WorkspaceTab;
 };
-export function TerminalTab({ api, pair, layout, tab }: Props) {
-  const { terminalInputs } = useCodingAgentPorts();
+export function TerminalTab({ pair, layout, tab }: Props) {
+  const { run } = useCodingAgent();
   const dimensions = useRef(initialSize);
   const viewport = useRef({ width: 440, height: 0 });
   const [size, setSize] = useState(initialSize);
   const [command, setCommand] = useState('');
   const [fit, setFit] = useState(true);
   const previousFrame = useRef<Pick<TerminalSnapshot, 'output' | 'snapshot'>>({ output: '', snapshot: 0 });
-  const stream = useMemo(() => createTerminalConnectionStore(api, pair, layout, tab, () => dimensions.current, previousFrame.current), [api, pair, layout, tab]);
+  const stream = useMemo(() => createTerminalConnectionStore(
+    (events) => run({ kind: 'OpenTerminal', pair, layout, tab, ...events }),
+    () => dimensions.current,
+    previousFrame.current,
+  ), [run, pair, layout, tab]);
   const currentFrame = useSyncExternalStore(stream.subscribe, stream.snapshot, stream.serverSnapshot);
   const { output, snapshot, ready, error } = currentFrame;
   previousFrame.current = { output, snapshot };
@@ -164,7 +166,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
             terminal
             label="Paste"
             onPress={() =>
-              void (terminalInputs ? terminalInputs.paste() : import('expo-clipboard').then((m) => m.getStringAsync()))
+              void run({ kind: 'PasteText' })
                 .then((value) => {
                   setMediaError('');
                   if (value) stream.current()?.write(value);
@@ -275,10 +277,8 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
             </View>
           </Pressable>
           <TerminalMedia
-            inputs={terminalInputs}
             pair={pair}
             checkout={layout.checkout}
-            api={api}
             editable={ready}
             insert={(value) => {
               setMediaError('');

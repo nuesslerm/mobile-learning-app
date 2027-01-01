@@ -3,7 +3,7 @@ import { useSaveWorkspacePreferences, useWorkspacePreferences } from '../state/w
 import { type WorkspaceOptionGroup, type WorkspaceOptionRow } from '@lib/skin';
 import { WorkspaceOptions } from '@lib/skin/ui';
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort, T3Shell } from '../domain/t3Mobile';
+import type { T3Shell } from '../domain/t3Mobile';
 import type {
   WorkspacePatch,
   WorkspacePreferences,
@@ -96,18 +96,16 @@ function toggle(ids: string[], id: string) {
 }
 
 export function T3WorkspaceOptions({
-  api,
   pair,
   projects,
 }: {
-  api: T3MobilePort;
   pair: Pairing;
   projects: T3Shell['projects'];
 }) {
   const [visible, setVisible] = useState(false);
   const [page, setPage] = useState<Page>();
-  const query = useWorkspacePreferences(api, pair);
-  const mutation = useSaveWorkspacePreferences(api, pair);
+  const query = useWorkspacePreferences(pair);
+  const mutation = useSaveWorkspacePreferences(pair);
   const value = query.data;
   const loading = query.isFetching;
   const saving = mutation.isPending;

@@ -19,11 +19,7 @@ import type {
 import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { create } from 'zustand';
 
-const DEFAULT_RUNTIME_MODE: RuntimeMode = 'approval-required';
-const DEFAULT_INTERACTION_MODE: InteractionMode = 'default';
-
 export type QueuedThreadMessage = string;
-export const EMPTY_QUEUE: readonly QueuedThreadMessage[] = [];
 
 type ComposerStoreState = {
   drafts: Record<ThreadId, string>;
@@ -135,15 +131,3 @@ export const useComposerStore = create<ComposerStoreState>((set, get) => ({
     });
   },
 }));
-
-export function getDefaultRuntimeMode(threadId: ThreadId): RuntimeMode {
-  return useComposerStore.getState().runtimeMode[threadId] ?? DEFAULT_RUNTIME_MODE;
-}
-
-export function getDefaultInteractionMode(
-  threadId: ThreadId,
-): InteractionMode {
-  return (
-    useComposerStore.getState().interactionMode[threadId] ?? DEFAULT_INTERACTION_MODE
-  );
-}

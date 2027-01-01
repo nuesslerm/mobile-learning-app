@@ -1,27 +1,22 @@
 import { Logger } from '@lib/logging';
 import { queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { CheckoutChanges } from '../domain/checkoutHistory';
-import type { Pairing } from '../domain/mobile';
-import { RcaUnavailable, WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
+import type { CheckoutChanges, CheckoutFileRequest } from '../domain/checkoutHistory';
+import { RcaUnavailable, WorktreeMissing } from '../domain/t3Mobile';
 import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
+import type { Checkout } from './useCases/sourceControl';
 
-export type Checkout = {
-  api: T3MobilePort;
-  pair: Pairing;
-  checkoutId: string;
-};
-
-function checkoutQueryKey({ api, pair, checkoutId }: Checkout) {
-  return ['coding-agent', 'source-control', queryIdentity(api), queryIdentity(pair), checkoutId] as const;
+function checkoutQueryKey({ pair, checkoutId }: Checkout) {
+  return ['coding-agent', 'source-control', queryIdentity(pair), checkoutId] as const;
 }
 
-function checkoutChangesQuery(checkout: Checkout, enabled: boolean) {
+function checkoutChangesQuery(run: CodingAgent['run'], checkout: Checkout, enabled: boolean) {
   return queryOptions({
     queryKey: [...checkoutQueryKey(checkout), 'changes'],
     queryFn: enabled ? async ({ signal }) => {
       try {
-        return await checkout.api.checkoutChanges(checkout.pair, checkout.checkoutId, signal);
+        return await run({ kind: 'LoadChanges', ...checkout, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.checkout_comparison_failed');
         throw error;
@@ -31,7 +26,8 @@ function checkoutChangesQuery(checkout: Checkout, enabled: boolean) {
 }
 
 export function useCheckoutChanges(checkout: Checkout, enabled: boolean) {
-  const options = checkoutChangesQuery(checkout, enabled);
+  const { run } = useCodingAgent();
+  const options = checkoutChangesQuery(run, checkout, enabled);
   const client = useQueryClient();
   const result = useQuery(options);
   return {
@@ -40,12 +36,12 @@ export function useCheckoutChanges(checkout: Checkout, enabled: boolean) {
   };
 }
 
-function checkoutCommitQuery(checkout: Checkout, sha: string | undefined) {
+function checkoutCommitQuery(run: CodingAgent['run'], checkout: Checkout, sha: string | undefined) {
   return queryOptions({
     queryKey: [...checkoutQueryKey(checkout), 'commit', sha],
     queryFn: sha ? async ({ signal }) => {
       try {
-        return await checkout.api.checkoutCommit(checkout.pair, checkout.checkoutId, sha, signal);
+        return await run({ kind: 'LoadCommit', ...checkout, sha, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.checkout_comparison_failed');
         throw error;
@@ -55,17 +51,16 @@ function checkoutCommitQuery(checkout: Checkout, sha: string | undefined) {
 }
 
 export function useCheckoutCommit(checkout: Checkout, sha: string | undefined) {
-  return useQuery(checkoutCommitQuery(checkout, sha));
+  const { run } = useCodingAgent();
+  return useQuery(checkoutCommitQuery(run, checkout, sha));
 }
 
-type DiffRequest = { head: string; base?: string; path: string; oldPath?: string };
-
-function checkoutFileQuery(checkout: Checkout, file: DiffRequest | undefined) {
+function checkoutFileQuery(run: CodingAgent['run'], checkout: Checkout, file: CheckoutFileRequest | undefined) {
   return queryOptions({
     queryKey: [...checkoutQueryKey(checkout), 'file', file],
     queryFn: file ? async ({ signal }) => {
       try {
-        return await checkout.api.checkoutFile(checkout.pair, checkout.checkoutId, file, signal);
+        return await run({ kind: 'LoadFileDiff', ...checkout, file, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.checkout_file_failed');
         throw error;
@@ -74,16 +69,17 @@ function checkoutFileQuery(checkout: Checkout, file: DiffRequest | undefined) {
   });
 }
 
-export function useCheckoutFile(checkout: Checkout, file: DiffRequest | undefined) {
-  return useQuery(checkoutFileQuery(checkout, file));
+export function useCheckoutFile(checkout: Checkout, file: CheckoutFileRequest | undefined) {
+  const { run } = useCodingAgent();
+  return useQuery(checkoutFileQuery(run, checkout, file));
 }
 
-function checkoutPullRequestQuery(checkout: Checkout, enabled: boolean) {
+function checkoutPullRequestQuery(run: CodingAgent['run'], checkout: Checkout, enabled: boolean) {
   return queryOptions({
     queryKey: [...checkoutQueryKey(checkout), 'pull-request'],
     queryFn: enabled ? async ({ signal }) => {
       try {
-        return await checkout.api.checkoutPullRequest(checkout.pair, checkout.checkoutId, signal);
+        return await run({ kind: 'LoadPullRequest', ...checkout, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.checkout_pull_request_failed');
         throw error;
@@ -93,22 +89,16 @@ function checkoutPullRequestQuery(checkout: Checkout, enabled: boolean) {
 }
 
 export function useCheckoutPullRequest(checkout: Checkout, enabled: boolean) {
-  return useQuery(checkoutPullRequestQuery(checkout, enabled));
+  const { run } = useCodingAgent();
+  return useQuery(checkoutPullRequestQuery(run, checkout, enabled));
 }
 
-function chatCheckoutQuery(api: T3MobilePort | undefined, thread?: string, checkoutId?: string) {
+function chatCheckoutQuery(run: CodingAgent['run'], thread?: string, checkoutId?: string) {
   return queryOptions({
-    queryKey: ['coding-agent', 'chat-checkout', api ? queryIdentity(api) : null, thread, checkoutId],
-    queryFn: api && (thread || checkoutId) ? async ({ signal }) => {
+    queryKey: ['coding-agent', 'chat-checkout', thread, checkoutId],
+    queryFn: thread || checkoutId ? async ({ signal }) => {
       try {
-        const pair = await api.restore();
-        if (signal.aborted) throw new Error('Checkout lookup canceled.');
-        if (!pair) return { state: 'unpaired' as const };
-        const row = thread
-          ? await api.threadCheckout(pair, thread, checkoutId, signal)
-          : (await api.workspaces(pair, signal)).checkouts.find((item) => item.id === checkoutId);
-        if (!row || row.missing) throw new WorktreeMissing();
-        return { state: 'ready' as const, pair, row };
+        return await run({ kind: 'FindCheckout', threadId: thread, checkoutId, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.thread_checkout_failed');
         throw error;
@@ -117,9 +107,10 @@ function chatCheckoutQuery(api: T3MobilePort | undefined, thread?: string, check
   });
 }
 
-export function useChatCheckout(api: T3MobilePort | undefined, thread?: string, checkoutId?: string) {
-  const query = useQuery(chatCheckoutQuery(api, thread, checkoutId));
-  const error = !api || (!thread && !checkoutId)
+export function useChatCheckout(thread?: string, checkoutId?: string) {
+  const { run } = useCodingAgent();
+  const query = useQuery(chatCheckoutQuery(run, thread, checkoutId));
+  const error = !thread && !checkoutId
     ? 'Open Source Control from a chat.'
     : query.data?.state === 'unpaired'
       ? 'Pair a desktop to open Source Control.'

@@ -2,17 +2,17 @@ import { Logger } from '@lib/logging';
 import { queryOptions, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
 import type { WorkspaceStatus } from '../domain/workspaceCatalog';
 import type { WorkspacePatch } from '../domain/workspacePreferences';
 import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
-function workspacePreferencesQuery(api: T3MobilePort, pair: Pairing) {
+function workspacePreferencesQuery(run: CodingAgent['run'], pair: Pairing) {
   return queryOptions({
-    queryKey: ['coding-agent', 'workspace-preferences', queryIdentity(api), queryIdentity(pair)],
+    queryKey: ['coding-agent', 'workspace-preferences', queryIdentity(pair)],
     queryFn: async ({ signal }) => {
       try {
-        return await api.workspacePreferences(pair, signal);
+        return await run({ kind: 'LoadWorkspacePreferences', pair, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.workspace_preferences.load_failed');
         throw error;
@@ -22,18 +22,20 @@ function workspacePreferencesQuery(api: T3MobilePort, pair: Pairing) {
   });
 }
 
-export function useWorkspacePreferences(api: T3MobilePort, pair: Pairing) {
-  return useQuery(workspacePreferencesQuery(api, pair));
+export function useWorkspacePreferences(pair: Pairing) {
+  const { run } = useCodingAgent();
+  return useQuery(workspacePreferencesQuery(run, pair));
 }
 
-export function useSaveWorkspacePreferences(api: T3MobilePort, pair: Pairing) {
+export function useSaveWorkspacePreferences(pair: Pairing) {
+  const { run } = useCodingAgent();
   const client = useQueryClient();
-  const { queryKey } = workspacePreferencesQuery(api, pair);
+  const { queryKey } = workspacePreferencesQuery(run, pair);
   return useMutation({
     scope: { id: JSON.stringify(queryKey) },
     mutationFn: async (patch: WorkspacePatch) => {
       try {
-        return await api.saveWorkspacePreferences(pair, patch);
+        return await run({ kind: 'SaveWorkspacePreferences', pair, patch });
       } catch (error) {
         Logger.withError(error).warn('coding_agent.workspace_preferences.save_failed');
         throw error;
@@ -46,12 +48,12 @@ export function useSaveWorkspacePreferences(api: T3MobilePort, pair: Pairing) {
   });
 }
 
-function workspaceStatusesQuery(api: T3MobilePort, pair: Pairing, enabled: boolean) {
+function workspaceStatusesQuery(run: CodingAgent['run'], pair: Pairing, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 'workspace-statuses', queryIdentity(api), queryIdentity(pair)],
+    queryKey: ['coding-agent', 'workspace-statuses', queryIdentity(pair)],
     queryFn: enabled ? async ({ signal }) => {
       try {
-        return await api.workspaceStatuses(pair, signal);
+        return await run({ kind: 'ListWorkspaceStatuses', pair, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.status_groups_failed');
         throw error;
@@ -60,9 +62,10 @@ function workspaceStatusesQuery(api: T3MobilePort, pair: Pairing, enabled: boole
   });
 }
 
-export function useWorkspaceStatuses(api: T3MobilePort, pair: Pairing, enabled: boolean) {
+export function useWorkspaceStatuses(pair: Pairing, enabled: boolean) {
+  const { run } = useCodingAgent();
   const client = useQueryClient();
-  const options = workspaceStatusesQuery(api, pair, enabled);
+  const options = workspaceStatusesQuery(run, pair, enabled);
   const query = useQuery(options);
   return {
     statuses: enabled ? query.data : undefined,

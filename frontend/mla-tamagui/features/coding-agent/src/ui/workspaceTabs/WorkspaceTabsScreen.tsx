@@ -16,11 +16,7 @@ import type { Pairing } from '../../domain/mobile';
 import {
   WorktreeMissing,
   RcaUnavailable,
-  type T3MobilePort,
 } from '../../domain/t3Mobile';
-import type {
-  WorkspaceTabsPort,
-} from '../../domain/workspaceTabs/tabs';
 import { useWorkspaceTabs } from '../../state/workspaceTabs/useWorkspaceTabs';
 import { useWorkspaceAgents, useWorkspaceChats } from '../../state/workspaceTabs/workspaceTabQueries';
 import { ChatKeyboardArea } from '../ChatKeyboardArea';
@@ -30,10 +26,9 @@ import { BrowserTab } from './BrowserTab';
 import { MarkdownNoteTab } from './MarkdownNoteTab';
 import { TabText as Text } from './tabParts';
 import { useAgentNav } from '../../state/agentNav';
+import { useCodingAgent } from '../../state/useCases';
 
 type Props = {
-  api: WorkspaceTabsPort;
-  mobile: T3MobilePort;
   pair: Pairing;
   checkout: string;
   name: string;
@@ -78,7 +73,7 @@ function TabsNotice({ error, message, color, onReload, onHome }: { error: Tabs['
   );
 }
 
-function TabContent({ active, layout, api, pair, checkout, color, fullscreen, toggleFullscreen }: Pick<Props, 'api' | 'pair' | 'checkout'> & {
+function TabContent({ active, layout, pair, checkout, color, fullscreen, toggleFullscreen }: Pick<Props, 'pair' | 'checkout'> & {
   active: Layout['tabs'][number];
   layout: Layout;
   color: string;
@@ -93,7 +88,6 @@ function TabContent({ active, layout, api, pair, checkout, color, fullscreen, to
       {active.kind === 'terminal' && (
         <TerminalTab
           key={active.id}
-          api={api}
           pair={pair}
           layout={layout}
           tab={active}
@@ -101,7 +95,6 @@ function TabContent({ active, layout, api, pair, checkout, color, fullscreen, to
       )}
       {active.kind === 'browser' && (
         <BrowserTab
-          api={api}
           pair={pair}
           layout={layout}
           tab={active}
@@ -113,7 +106,6 @@ function TabContent({ active, layout, api, pair, checkout, color, fullscreen, to
       {active.kind === 'markdown' && (
         <MarkdownNoteTab
           key={active.id}
-          api={api}
           pair={pair}
           checkout={checkout}
           directory={layout.directory}
@@ -143,7 +135,7 @@ function NoTabs({ disabled, onNewTab }: { disabled: boolean; onNewTab: () => voi
   );
 }
 
-function TabSheets({ sheet, setSheet, name, agents, tabs, layout, active, newId, run, onAgent, onSelect }: Pick<Tabs, 'layout' | 'run'> & {
+function TabSheets({ sheet, setSheet, name, agents, tabs, layout, active, newId, apply, onAgent, onSelect }: Pick<Tabs, 'layout' | 'apply'> & {
   sheet: Sheet;
   setSheet: (sheet: Sheet) => void;
   name: string;
@@ -166,7 +158,7 @@ function TabSheets({ sheet, setSheet, name, agents, tabs, layout, active, newId,
           onAgent={onAgent}
           onCreate={(kind, url) => {
             setSheet(undefined);
-            void run({
+            void apply({
               action: 'create',
               kind,
               url,
@@ -183,10 +175,10 @@ function TabSheets({ sheet, setSheet, name, agents, tabs, layout, active, newId,
           activeId={active}
           bottomInset={bottom}
           onClose={() => setSheet(undefined)}
-          onRetry={() => void run()}
+          onRetry={() => void apply()}
           onSelect={onSelect}
           closeableIds={layout?.tabs.map((t) => t.id)}
-          onCloseTab={(id) => void run({ action: 'close', id })}
+          onCloseTab={(id) => void apply({ action: 'close', id })}
         />
       )}
     </>
@@ -231,8 +223,6 @@ function TabArea({
 }
 
 export function WorkspaceTabsScreen({
-  api,
-  mobile,
   pair,
   checkout,
   name,
@@ -240,14 +230,14 @@ export function WorkspaceTabsScreen({
   onBack,
 }: Props) {
   const nav = useAgentNav();
-  const { layout, error, busy, run, foreground } = useWorkspaceTabs(
-    api,
+  const { run, newId } = useCodingAgent();
+  const { layout, error, busy, apply, foreground } = useWorkspaceTabs(
     pair,
     checkout
   );
   const [sheet, setSheet] = useSheet(showNew);
-  const { agents, agentError: agentsError } = useWorkspaceAgents(api, pair, sheet === 'new');
-  const chats = useWorkspaceChats(mobile, pair, checkout, sheet);
+  const { agents, agentError: agentsError } = useWorkspaceAgents(pair, sheet === 'new');
+  const chats = useWorkspaceChats(pair, checkout, sheet);
   const [startError, setAgentError] = useState('');
   const agentError = startError || agentsError;
   const { top } = useSafeAreaInsets();
@@ -258,10 +248,10 @@ export function WorkspaceTabsScreen({
   const select = async (id: string) => {
     setSheet(undefined);
     if (layout?.tabs.some((t) => t.id === id)) {
-      await run({ action: 'select', id });
+      await apply({ action: 'select', id });
       return;
     }
-    if (await run({ action: 'select', id: null }))
+    if (await apply({ action: 'select', id: null }))
       nav.replace(chatRoute(id, name, checkout));
   };
   const startAgent = async (id: string) => {
@@ -269,8 +259,8 @@ export function WorkspaceTabsScreen({
     const agent = agents.find((a) => a.id === id);
     if (!agent || !layout) return;
     try {
-      const next = await api.startAgent(pair, layout, agent);
-      await run({ action: 'select', id: null });
+      const next = await run({ kind: 'StartTabAgent', pair, layout, agent });
+      await apply({ action: 'select', id: null });
       nav.replace(chatRoute(next, name, checkout));
     } catch (cause) {
       Logger.withError(cause).withMetadata({ reason: cause instanceof Error ? cause.message : String(cause) }).warn('coding_agent.workspace_start_agent_failed');
@@ -302,12 +292,12 @@ export function WorkspaceTabsScreen({
               topInset={top}
               directory={layout?.directory}
               onBack={onBack}
-              onReconnect={() => void run()}
+              onReconnect={() => void apply()}
               onShowTabs={() => setSheet('tabs')}
               onNewTab={() => setSheet('new')}
             />
           )}
-          <TabsNotice error={error} message={agentError} color={color} onReload={() => void run()} onHome={() => nav.replace('/coding-agent?host=1')} />
+          <TabsNotice error={error} message={agentError} color={color} onReload={() => void apply()} onHome={() => nav.replace('/coding-agent?host=1')} />
           {layout && (
             <TabArea
               error={error}
@@ -316,7 +306,6 @@ export function WorkspaceTabsScreen({
               onNewTab={() => setSheet('new')}
               active={active}
               layout={layout}
-              api={api}
               pair={pair}
               checkout={checkout}
               color={color}
@@ -332,8 +321,8 @@ export function WorkspaceTabsScreen({
             tabs={tabs}
             layout={layout}
             active={active?.id ?? ''}
-            newId={mobile.newId}
-            run={run}
+            newId={newId}
+            apply={apply}
             onAgent={(id) => void startAgent(id)}
             onSelect={(id) => void select(id)}
           />

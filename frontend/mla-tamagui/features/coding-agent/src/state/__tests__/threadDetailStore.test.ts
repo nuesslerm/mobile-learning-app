@@ -23,7 +23,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useOutboxStore } from '../outboxStore';
 import { useThreadDetailStore } from '../threadDetailStore';
-import { FakeGateway } from './fakeGateway';
+import { FakeGateway } from '../../testing/fakeGateway';
 
 // The `src/domain` barrel re-exports `./fixtures`, whose
 // `threads.ts` parses every fixture through `OrchestrationThreadSchema` at

@@ -6,15 +6,15 @@ import { Logger } from '@lib/logging';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { parsePullRequestReference, type CheckoutChanges, type CheckoutCommit, type CheckoutHistory } from '../domain/checkoutHistory';
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
 import type { CheckoutRow } from '../domain/workspaceCatalog';
-import { useCheckoutChanges, useCheckoutCommit, useCheckoutPullRequest, type Checkout } from '../state/sourceControlQueries';
+import { useCheckoutChanges, useCheckoutCommit, useCheckoutPullRequest } from '../state/sourceControlQueries';
 import { useBranchPicker } from '../state/useBranchPicker';
 import { useCheckoutHistory } from '../state/useCheckoutHistory';
+import { useCodingAgent } from '../state/useCases';
+import type { Checkout } from '../state/useCases/sourceControl';
 import { useFileReview, type ReviewedFiles } from '../state/useFileReview';
 
 type SourceControlProps = {
-  api: T3MobilePort;
   pair: Pairing;
   checkout: CheckoutRow;
   backLabel?: string;
@@ -26,6 +26,7 @@ export function T3SourceControl(props: SourceControlProps) {
 }
 
 function usePullRequestPanel(target: Checkout, shown: boolean) {
+  const { run } = useCodingAgent();
   const query = useCheckoutPullRequest(target, shown);
   const [openError, setOpenError] = useState<string>();
   const clearOpenError = () => setOpenError(undefined);
@@ -36,7 +37,7 @@ function usePullRequestPanel(target: Checkout, shown: boolean) {
       parseReference: parsePullRequestReference,
       link: async (number: number) => {
         try {
-          await target.api.linkCheckoutPullRequest(target.pair, target.checkoutId, number);
+          await run({ kind: 'LinkPullRequest', ...target, number });
         } catch (cause) {
           Logger.withError(cause).warn('coding_agent.checkout_link_pull_request_failed');
           throw cause;
@@ -89,11 +90,11 @@ function namedCheckout(checkout: CheckoutRow, changes: CheckoutChanges | undefin
   return { head: history?.head ?? known.head ?? null, branch: history ? history.branch : known.branch };
 }
 
-function CheckoutSourceControl({ api, pair, checkout, backLabel, onBack }: SourceControlProps) {
+function CheckoutSourceControl({ pair, checkout, backLabel, onBack }: SourceControlProps) {
   const [page, setPage] = useState<Page>('changes');
   const [tab, setTab] = useState<'changes' | 'pr'>('changes');
   const [selected, setSelected] = useState<SourceCommit>();
-  const target = { api, pair, checkoutId: checkout.id };
+  const target = { pair, checkoutId: checkout.id };
   const pullRequest = usePullRequestPanel(target, tab === 'pr');
   const { result: comparison, remember: rememberChanges } = useCheckoutChanges(target, page === 'changes');
   const selectedCommit = useCheckoutCommit(target, page === 'detail' ? selected?.sha : undefined);

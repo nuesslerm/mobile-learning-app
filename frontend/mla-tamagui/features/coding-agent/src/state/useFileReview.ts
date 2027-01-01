@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 
 import type { CheckoutChanges } from '../domain/checkoutHistory';
 import { buildMobileDiffLines } from '../domain/diff/mobile-diff-lines';
-import { useCheckoutFile, type Checkout } from './sourceControlQueries';
+import { useCheckoutFile } from './sourceControlQueries';
+import type { Checkout } from './useCases/sourceControl';
 
 type ChangedFile = NonNullable<CheckoutChanges['comparison']>['files'][number];
 

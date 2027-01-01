@@ -3,17 +3,18 @@ import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
 
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
 import { resolveWorkspaceStatus, type CheckoutEdit, type CheckoutRow, type WorkspaceStatus } from '../domain/workspaceCatalog';
+import { useCodingAgent } from './useCases';
 
 type StatusPicker = { choices?: WorkspaceStatus[]; selected?: string; failed: boolean };
 
 /** The workspace whose actions are open, the statuses it can take, and saving one change of it at a time. */
-export function useWorkspaceEditing(api: T3MobilePort, pair: Pairing, { onSave, onSaved, onStatuses }: {
+export function useWorkspaceEditing(pair: Pairing, { onSave, onSaved, onStatuses }: {
   onSave: () => void;
   onSaved: (row: CheckoutRow) => void;
   onStatuses: (statuses: WorkspaceStatus[]) => void;
 }) {
+  const { run } = useCodingAgent();
   const [row, setRow] = useState<CheckoutRow>();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -30,7 +31,7 @@ export function useWorkspaceEditing(api: T3MobilePort, pair: Pairing, { onSave, 
     setStatusPicker({ failed: false });
     setError('');
     try {
-      const choices = await api.workspaceStatuses(pair, signal);
+      const choices = await run({ kind: 'ListWorkspaceStatuses', pair, signal });
       if (signal.aborted) return;
       onStatuses(choices);
       setStatusPicker({ choices, selected: resolveWorkspaceStatus(choices, row.workspaceStatus)?.id, failed: false });
@@ -40,14 +41,14 @@ export function useWorkspaceEditing(api: T3MobilePort, pair: Pairing, { onSave, 
       setStatusPicker({ failed: true });
     }
   }
-  async function edit(patch: CheckoutEdit) {
+  async function save(edit: CheckoutEdit) {
     if (!row || pending.current) return;
     onSave();
     pending.current = true;
     setSaving(true);
     setError('');
     try {
-      onSaved(await api.editWorkspace(pair, row.id, patch));
+      onSaved(await run({ kind: 'EditWorkspace', pair, checkoutId: row.id, edit }));
       setRow(undefined);
     } catch {
       Logger.warn('coding_agent.t3.workspace_edit_failed');
@@ -75,6 +76,6 @@ export function useWorkspaceEditing(api: T3MobilePort, pair: Pairing, { onSave, 
       setRow(undefined);
     },
     openStatuses: () => void openStatuses(),
-    edit: (patch: CheckoutEdit) => void edit(patch),
+    edit: (edit: CheckoutEdit) => void save(edit),
   };
 }

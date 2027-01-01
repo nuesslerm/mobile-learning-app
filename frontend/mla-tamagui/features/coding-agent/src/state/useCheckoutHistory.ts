@@ -2,21 +2,13 @@ import { useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { useCallback, useRef, useState } from 'react';
 
-import { CheckoutHeadChanged, type CheckoutHistory, type HistoryCursor } from '../domain/checkoutHistory';
-import type { Checkout } from './sourceControlQueries';
-
-/** The page at `cursor`; a branch that moved meanwhile is read again from its new head. */
-async function readPage({ api, pair, checkoutId }: Checkout, cursor: HistoryCursor | null, signal: AbortSignal) {
-  try {
-    return { page: await api.checkoutHistory(pair, checkoutId, cursor, signal), continues: cursor !== null };
-  } catch (cause) {
-    if (!(cause instanceof CheckoutHeadChanged) || !cursor || signal.aborted) throw cause;
-    return { page: await api.checkoutHistory(pair, checkoutId, null, signal), continues: false };
-  }
-}
+import type { CheckoutHistory, HistoryCursor } from '../domain/checkoutHistory';
+import { useCodingAgent } from './useCases';
+import type { Checkout } from './useCases/sourceControl';
 
 /** The commits of a checkout, read page by page; one request at a time, and none before the list is opened. */
-export function useCheckoutHistory({ api, pair, checkoutId }: Checkout) {
+export function useCheckoutHistory({ pair, checkoutId }: Checkout) {
+  const { run } = useCodingAgent();
   const request = useRef<AbortController | undefined>(undefined);
   const [history, setHistory] = useState<CheckoutHistory>();
   const [loading, setLoading] = useState(true);
@@ -32,7 +24,7 @@ export function useCheckoutHistory({ api, pair, checkoutId }: Checkout) {
       setLoading(!cursor);
       setLoadingMore(!!cursor);
       try {
-        const { page, continues } = await readPage({ api, pair, checkoutId }, cursor, controller.signal);
+        const { page, continues } = await run({ kind: 'LoadHistory', pair, checkoutId, cursor, signal: controller.signal });
         if (controller.signal.aborted) return;
         setHistory((prev) => (continues && prev?.head === page.head ? { ...page, commits: [...prev.commits, ...page.commits] } : page));
       } catch {
@@ -47,7 +39,7 @@ export function useCheckoutHistory({ api, pair, checkoutId }: Checkout) {
         }
       }
     },
-    [api, pair, checkoutId]
+    [run, pair, checkoutId]
   );
   function stop() {
     request.current?.abort();

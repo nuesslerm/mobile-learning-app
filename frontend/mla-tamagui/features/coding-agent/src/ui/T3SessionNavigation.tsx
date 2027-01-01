@@ -1,5 +1,5 @@
 import { useLifetime } from '@lib/effects';
-import { useCodingAgentPorts } from '../state/ports';
+import { useCodingAgent } from '../state/useCases';
 import { useChatResourceTabs, useSessionContext } from '../state/sessionQueries';
 import { workspaceTabRoute, chatRoute, type CheckoutRow } from '../domain/workspaceCatalog';
 import { SessionHeader, SessionTabsSheet } from '@lib/skin/ui';
@@ -9,7 +9,7 @@ import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Pairing } from '../domain/mobile';
-import type { T3Conversation, T3MobilePort } from '../domain/t3Mobile';
+import type { T3Conversation } from '../domain/t3Mobile';
 import { useAgentNav } from '../state/agentNav';
 
 function ReaderDestination({ id, session, onError }: {
@@ -32,8 +32,7 @@ const sourceControlRoute = (thread: string, checkoutId: string | undefined) =>
   `/coding-agent/source-control?thread=${encodeURIComponent(thread)}${checkoutId ? '&checkoutId=' + encodeURIComponent(checkoutId) : ''}` as const;
 
 /** The chats and the other tabs of the workspace a chat runs in, this chat among them even before the desktop lists it. */
-function useSessionTabs({ api, pair, id, title, connected, focused, checkoutId }: {
-  api: T3MobilePort;
+function useSessionTabs({ pair, id, title, connected, focused, checkoutId }: {
   pair?: Pairing | null;
   id: string;
   title: string;
@@ -41,9 +40,9 @@ function useSessionTabs({ api, pair, id, title, connected, focused, checkoutId }
   focused: boolean;
   checkoutId?: string;
 }) {
-  const { workspaceTabs } = useCodingAgentPorts();
-  const context = useSessionContext(api, pair, id, connected);
-  const resources = useChatResourceTabs(workspaceTabs, pair, checkoutId, connected && focused);
+  const { hasWorkspaceTabs } = useCodingAgent();
+  const context = useSessionContext(pair, id, connected);
+  const resources = useChatResourceTabs(pair, checkoutId, connected && focused);
   const tabs = context.data?.sessions ?? [];
   const own = tabs.find((tab) => tab.id === id);
   const others = resources.data ?? [];
@@ -58,14 +57,13 @@ function useSessionTabs({ api, pair, id, title, connected, focused, checkoutId }
     refetch() {
       if (!pair || !connected) return;
       void context.refetch();
-      if (workspaceTabs && checkoutId && focused) void resources.refetch();
+      if (hasWorkspaceTabs && checkoutId && focused) void resources.refetch();
     },
   };
 }
 
 export function T3SessionNavigation({
   session,
-  api,
   pair,
   id,
   title,
@@ -79,7 +77,6 @@ export function T3SessionNavigation({
   focused,
 }: {
   session?: T3Conversation;
-  api: T3MobilePort;
   pair?: Pairing | null;
   id: string;
   checkout?: string;
@@ -96,9 +93,9 @@ export function T3SessionNavigation({
   const { top, bottom } = useSafeAreaInsets();
   const [actionError, setError] = useState('');
   const [open, setOpen] = useState(false);
-  const { workspaceTabs } = useCodingAgentPorts();
+  const { run, hasWorkspaceTabs } = useCodingAgent();
   const resourceCheckout = currentCheckout?.id;
-  const known = useSessionTabs({ api, pair, id, title, connected, focused, checkoutId: resourceCheckout });
+  const known = useSessionTabs({ pair, id, title, connected, focused, checkoutId: resourceCheckout });
   const { tabs, resources } = known;
   const selection = useRef(0);
   const currentSession = useRef(session);
@@ -118,9 +115,9 @@ export function T3SessionNavigation({
   async function selectTab(next: string) {
     const request = ++selection.current;
     const isCurrent = () => request === selection.current && session === currentSession.current;
-    if (workspaceTabs && pair && resourceCheckout && resources.some(tab => tab.id === next)) {
+    if (hasWorkspaceTabs && pair && resourceCheckout && resources.some(tab => tab.id === next)) {
       try {
-        await workspaceTabs.layout(pair, resourceCheckout, { action: 'select', id: next });
+        await run({ kind: 'ChangeTabs', pair, checkoutId: resourceCheckout, action: { action: 'select', id: next } });
         if (!isCurrent()) return;
         dismiss();
         nav.replace(workspaceTabRoute(resourceCheckout, workspace));

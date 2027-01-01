@@ -43,7 +43,7 @@ function show(open: boolean) {
 }
 
 /** Android Back closes the layer before the app: its listener lives exactly while the layer is open. */
-export const agentDock = {
+const agentDock = {
   open: () => show(true),
   openThread: (thread: string) => {
     set({ destination: { thread, key: (state.destination?.key ?? 0) + 1 } });
@@ -58,6 +58,5 @@ export const agentDock = {
   },
 };
 
-export function useAgentDock(): AgentDockState {
-  return useSyncExternalStore(subscribe, getState, getState);
-}
+/** The agent layer, for a component; outside one the same name opens, closes and toggles it. */
+export const useAgentDock = Object.assign((): AgentDockState => useSyncExternalStore(subscribe, getState, getState), agentDock);

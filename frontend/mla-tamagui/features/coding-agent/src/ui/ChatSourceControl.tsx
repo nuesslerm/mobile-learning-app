@@ -5,14 +5,12 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatRoute } from '../domain/workspaceCatalog';
 import { useChatCheckout } from '../state/sourceControlQueries';
-import { useCodingAgentPorts } from '../state/ports';
 import { T3SourceControl } from './T3SourceControl';
 
 export function ChatSourceControl() {
-  const { t3Mobile: api } = useCodingAgentPorts();
   const nav = useAgentNav();
   const { thread, checkoutId } = useAgentParams();
-  const { target, error, reload } = useChatCheckout(api, thread, checkoutId);
+  const { target, error, reload } = useChatCheckout(thread, checkoutId);
   function back() {
     if (nav.canGoBack()) nav.back();
     else
@@ -22,10 +20,9 @@ export function ChatSourceControl() {
           : '/coding-agent'
       );
   }
-  if (api && target)
+  if (target)
     return (
       <T3SourceControl
-        api={api}
         pair={target.pair}
         checkout={target.row}
         backLabel="Back to chat"
@@ -44,7 +41,7 @@ export function ChatSourceControl() {
           <View role="alert">
             <Text>{error}</Text>
           </View>
-          <Button label="Try again" onPress={() => { if (api && (thread || checkoutId)) void reload(); }} />
+          <Button label="Try again" onPress={() => { if (thread || checkoutId) void reload(); }} />
         </>
       ) : (
         <Spinner accessibilityLabel="Loading checkout" />

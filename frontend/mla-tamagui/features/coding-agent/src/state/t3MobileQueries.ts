@@ -2,18 +2,19 @@ import { Logger } from '@lib/logging';
 import { queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Pairing } from '../domain/mobile';
-import { WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
+import { WorktreeMissing } from '../domain/t3Mobile';
 import type { WorkspaceCatalog } from '../domain/workspaceCatalog';
 import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 const REFRESH_MS = 30_000;
 
-function savedPairQuery(api: T3MobilePort) {
+function savedPairQuery(run: CodingAgent['run']) {
   return queryOptions({
-    queryKey: ['coding-agent', 'saved-pair', queryIdentity(api)],
+    queryKey: ['coding-agent', 'saved-pair'],
     queryFn: async () => {
       try {
-        return await api.restore();
+        return await run({ kind: 'LoadPairing' });
       } catch (error) {
         Logger.withError(error).warn('coding_agent.t3.restore_failed');
         throw error;
@@ -24,9 +25,10 @@ function savedPairQuery(api: T3MobilePort) {
   });
 }
 
-export function useSavedPair(api: T3MobilePort) {
+export function useSavedPair() {
+  const { run } = useCodingAgent();
   const client = useQueryClient();
-  const options = savedPairQuery(api);
+  const options = savedPairQuery(run);
   const query = useQuery(options);
   return { pair: query.isError ? null : query.data, failed: query.isError, remember: (pair: Pairing) => client.setQueryData(options.queryKey, pair) };
 }
@@ -39,12 +41,12 @@ function reconnectDelay(attempt: number): number {
   return Math.min(1000 * 2 ** attempt, 15_000);
 }
 
-function homeQuery(api: T3MobilePort, pair: Pairing | null | undefined, enabled: boolean) {
+function homeQuery(run: CodingAgent['run'], pair: Pairing | null | undefined, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 't3-home', queryIdentity(api), pair ? queryIdentity(pair) : null],
+    queryKey: ['coding-agent', 't3-home', pair ? queryIdentity(pair) : null],
     queryFn: pair && enabled ? async ({ signal }) => {
       try {
-        return await api.home(pair, signal);
+        return await run({ kind: 'LoadHome', pair, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.connection_failed');
         throw error;
@@ -57,12 +59,12 @@ function homeQuery(api: T3MobilePort, pair: Pairing | null | undefined, enabled:
   });
 }
 
-function catalogQuery(api: T3MobilePort, pair: Pairing | null | undefined, enabled: boolean) {
+function catalogQuery(run: CodingAgent['run'], pair: Pairing | null | undefined, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 't3-catalog', queryIdentity(api), pair ? queryIdentity(pair) : null],
+    queryKey: ['coding-agent', 't3-catalog', pair ? queryIdentity(pair) : null],
     queryFn: pair && enabled ? async ({ signal }) => {
       try {
-        return await api.workspaces(pair, signal);
+        return await run({ kind: 'ListWorkspaces', pair, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.connection_failed');
         throw error;
@@ -75,13 +77,15 @@ function catalogQuery(api: T3MobilePort, pair: Pairing | null | undefined, enabl
   });
 }
 
-export function useT3Home(api: T3MobilePort, pair: Pairing | null | undefined, enabled: boolean) {
-  return useQuery(homeQuery(api, pair, enabled));
+export function useT3Home(pair: Pairing | null | undefined, enabled: boolean) {
+  const { run } = useCodingAgent();
+  return useQuery(homeQuery(run, pair, enabled));
 }
 
-export function useT3Catalog(api: T3MobilePort, pair: Pairing | null | undefined, enabled: boolean) {
+export function useT3Catalog(pair: Pairing | null | undefined, enabled: boolean) {
+  const { run } = useCodingAgent();
   const client = useQueryClient();
-  const options = catalogQuery(api, pair, enabled);
+  const options = catalogQuery(run, pair, enabled);
   const query = useQuery(options);
   return {
     query,

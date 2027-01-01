@@ -4,15 +4,16 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import type { Pairing } from '../../domain/mobile';
-import type { TabAction, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import type { TabAction } from '../../domain/workspaceTabs/tabs';
 import { queryIdentity } from '../../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from '../useCases';
 
-function layoutQuery(api: WorkspaceTabsPort, pair: Pairing, checkout: string) {
+function layoutQuery(run: CodingAgent['run'], pair: Pairing, checkout: string) {
   return queryOptions({
-    queryKey: ['coding-agent', 'workspace-layout', queryIdentity(api), queryIdentity(pair), checkout],
+    queryKey: ['coding-agent', 'workspace-layout', queryIdentity(pair), checkout],
     queryFn: async ({ signal }) => {
       try {
-        return await api.layout(pair, checkout);
+        return await run({ kind: 'LoadTabs', pair, checkoutId: checkout });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.workspace_tabs_failed');
         throw error;
@@ -24,9 +25,10 @@ function layoutQuery(api: WorkspaceTabsPort, pair: Pairing, checkout: string) {
 const foregroundSnapshot = () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
 const foregroundServerSnapshot = () => true;
 
-export function useWorkspaceTabs(api: WorkspaceTabsPort, pair: Pairing, checkout: string) {
+export function useWorkspaceTabs(pair: Pairing, checkout: string) {
+  const { run } = useCodingAgent();
   const client = useQueryClient();
-  const options = layoutQuery(api, pair, checkout);
+  const options = layoutQuery(run, pair, checkout);
   const subscribe = useCallback((listener: () => void) => {
     const subscription = AppState.addEventListener('change', listener);
     return () => subscription.remove();
@@ -37,7 +39,7 @@ export function useWorkspaceTabs(api: WorkspaceTabsPort, pair: Pairing, checkout
     scope: { id: JSON.stringify(options.queryKey) },
     mutationFn: async (action: TabAction) => {
       try {
-        return await api.layout(pair, checkout, action);
+        return await run({ kind: 'ChangeTabs', pair, checkoutId: checkout, action });
       } catch (error) {
         Logger.withError(error).warn('coding_agent.workspace_tabs_failed');
         throw error;
@@ -51,7 +53,8 @@ export function useWorkspaceTabs(api: WorkspaceTabsPort, pair: Pairing, checkout
   const applying = useRef(false);
   const { mutateAsync, reset } = mutation;
   const { refetch } = query;
-  const run = useCallback(async (action?: TabAction) => {
+  /** Changes the tabs, or reads them again without an action. One change runs at a time. */
+  const apply = useCallback(async (action?: TabAction) => {
     if (applying.current) return;
     if (!action) {
       reset();
@@ -72,7 +75,7 @@ export function useWorkspaceTabs(api: WorkspaceTabsPort, pair: Pairing, checkout
     layout: query.data,
     error: mutation.error ?? query.error ?? undefined,
     busy: query.isFetching || mutation.isPending,
-    run,
+    apply,
     foreground,
   };
 }

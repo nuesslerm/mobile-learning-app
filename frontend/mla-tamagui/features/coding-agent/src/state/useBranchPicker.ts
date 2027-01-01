@@ -3,7 +3,8 @@ import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
 
 import type { CheckoutBranches, CheckoutChanges } from '../domain/checkoutHistory';
-import type { Checkout } from './sourceControlQueries';
+import { useCodingAgent } from './useCases';
+import type { Checkout } from './useCases/sourceControl';
 
 type BranchPickerEvents = {
   onMoved: (changes: CheckoutChanges) => void;
@@ -13,7 +14,8 @@ type BranchPickerEvents = {
 };
 
 /** The branches of a checkout and moving it to one of them. Leaving while a move runs waits for it. */
-export function useBranchPicker({ api, pair, checkoutId }: Checkout, { onMoved, onSettled, onLeave }: BranchPickerEvents) {
+export function useBranchPicker(checkout: Checkout, { onMoved, onSettled, onLeave }: BranchPickerEvents) {
+  const { run } = useCodingAgent();
   const [open, setOpen] = useState(false);
   const [branches, setBranches] = useState<CheckoutBranches>();
   const [error, setError] = useState<string>();
@@ -42,7 +44,7 @@ export function useBranchPicker({ api, pair, checkoutId }: Checkout, { onMoved, 
     setBranches(undefined);
     setOpen(true);
     try {
-      const result = await api.checkoutBranches(pair, checkoutId, controller.signal);
+      const result = await run({ kind: 'ListBranches', ...checkout, signal: controller.signal });
       if (!controller.signal.aborted) setBranches(result);
     } catch {
       if (controller.signal.aborted) return;
@@ -69,7 +71,7 @@ export function useBranchPicker({ api, pair, checkoutId }: Checkout, { onMoved, 
     switchPending.current = true;
     setSwitching(true);
     try {
-      const moved = await api.switchCheckoutBranch(pair, checkoutId, branch, controller.signal);
+      const moved = await run({ kind: 'SwitchBranch', ...checkout, branch, signal: controller.signal });
       if (!controller.signal.aborted) onMoved({ ...moved, comparison: null });
     } catch (cause) {
       if (!controller.signal.aborted) {

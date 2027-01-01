@@ -17,11 +17,7 @@ import {
 } from '@app/remote-chat-agent-contracts/orchestration';
 
 import type { OrchestrationGateway } from '../domain/ports';
-import {
-  getDefaultInteractionMode,
-  getDefaultRuntimeMode,
-  useComposerStore,
-} from '../state/composerStore';
+import { useComposerStore } from '../state/composerStore';
 import { useGatewayStore } from '../state/gatewayStore';
 import { useOutboxStore } from '../state/outboxStore';
 import { useThreadDetailStore } from '../state/threadDetailStore';
@@ -290,11 +286,11 @@ function turnCommandValues(threadId: ThreadId): {
     runtimeMode:
       composer.runtimeMode[threadId] ??
       source?.runtimeMode ??
-      getDefaultRuntimeMode(threadId),
+      'approval-required',
     interactionMode:
       composer.interactionMode[threadId] ??
       source?.interactionMode ??
-      getDefaultInteractionMode(threadId),
+      'default',
   };
 }
 

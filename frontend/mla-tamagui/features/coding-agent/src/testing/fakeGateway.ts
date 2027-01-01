@@ -1,4 +1,4 @@
-// features/coding-agent/src/state/__tests__/fakeGateway.ts
+// features/coding-agent/src/testing/fakeGateway.ts
 //
 // In-memory `OrchestrationGateway` for the `threadDetailStore` state tests.
 // `dispatch` records every command it receives into `dispatched` (and throws
@@ -22,7 +22,7 @@ import type {
   OrchestrationShellListener,
   OrchestrationStatusListener,
   OrchestrationThreadListener,
-} from '../../domain/ports';
+} from '../domain/ports';
 
 export class FakeGateway implements OrchestrationGateway {
   dispatched: ClientOrchestrationCommand[] = [];

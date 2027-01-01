@@ -8,6 +8,7 @@ const NOT_DATA: Record<string, string> = {
   imageActionsFor: 'a function that picks the platform image actions',
   copyMessage: 'clipboard',
   pairingCamera: 'device camera',
+  terminalInputs: 'clipboard, photo library and microphone',
   appUpdate: 'Expo Updates native module',
   appInfo: 'Expo Constants, read-only',
   externalLinks: 'the OS link opener',

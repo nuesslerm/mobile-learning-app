@@ -4,11 +4,11 @@ import { Logger } from '@lib/logging';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { Pairing } from '../../domain/mobile';
-import type { T3MobilePort } from '../../domain/t3Mobile';
 import { chatRoute } from '../../domain/workspaceCatalog';
 import { useDesktopAgents } from '../../state/sessionQueries';
 import { useRouteFocus } from '../../state/useRouteFocus';
 import { useAgentNav } from '../../state/agentNav';
+import { useCodingAgent } from '../../state/useCases';
 
 const statusRank = {
   waiting: 0,
@@ -73,7 +73,6 @@ function agentSections(catalog: AgentCatalog, shown: Shown, now: number): Map<st
 }
 
 export function PairedAgents({
-  api,
   pair,
   computer,
   active,
@@ -81,7 +80,6 @@ export function PairedAgents({
   unreadOnly,
   groupBy,
 }: {
-  api: T3MobilePort;
   pair: Pairing;
   computer?: string | null;
   active: boolean;
@@ -90,13 +88,14 @@ export function PairedAgents({
   groupBy: string;
 }) {
   const nav = useAgentNav();
+  const { run } = useCodingAgent();
   const focused = useRouteFocus();
-  const result = useDesktopAgents(api, pair, focused && active);
+  const result = useDesktopAgents(pair, focused && active);
   const catalog = result.data;
   const [actionError, setError] = useState('');
   const error = actionError || (result.isError && !result.isFetching ? 'Could not load agents from this desktop.' : '');
   const selection = useRef<AbortController | undefined>(undefined);
-  useFocusEffect(useCallback(() => () => selection.current?.abort(), [active, api, pair]));
+  useFocusEffect(useCallback(() => () => selection.current?.abort(), [active, pair]));
 
   const open = async (id: string) => {
     const row = catalog?.agents.find((agent) => agent.threadId === id);
@@ -107,11 +106,7 @@ export function PairedAgents({
     selection.current = controller;
     setError('');
     try {
-      const sessions = await api.checkoutSessions(
-        pair,
-        place.id,
-        controller.signal
-      );
+      const sessions = await run({ kind: 'ListSessions', pair, checkoutId: place.id, signal: controller.signal });
       if (controller.signal.aborted) return;
       const target =
         sessions.sessions.find((session) => session.id === id)?.id ??

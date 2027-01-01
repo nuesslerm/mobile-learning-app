@@ -1,16 +1,13 @@
 import { Logger } from '@lib/logging';
 
-import type { Pairing } from '../../domain/mobile';
-import type { TerminalConnection, WorkspaceLayout, WorkspaceTab, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import type { TerminalConnection, TerminalEvents } from './tabs';
 
 export type TerminalSnapshot = { output: string; snapshot: number; ready: boolean; error: string };
 const EMPTY: TerminalSnapshot = { output: '', snapshot: 0, ready: false, error: '' };
 
+/** One terminal: attached while someone listens, and attached again only when asked. */
 export function createTerminalConnectionStore(
-  api: Pick<WorkspaceTabsPort, 'terminal'>,
-  pair: Pairing,
-  layout: WorkspaceLayout,
-  tab: WorkspaceTab,
+  open: (events: TerminalEvents) => Promise<TerminalConnection>,
   getSize: () => { cols: number; rows: number },
   previous: Pick<TerminalSnapshot, 'output' | 'snapshot'>,
 ) {
@@ -36,11 +33,8 @@ export function createTerminalConnectionStore(
     const attempt = Symbol();
     active = attempt;
     publish({ ready: false, error: '' });
-    void api.terminal(
-      pair,
-      layout,
-      tab,
-      (text, reset) => {
+    void open({
+      onOutput: (text, reset) => {
         if (active !== attempt) return;
         publish({
           ready: true,
@@ -48,8 +42,8 @@ export function createTerminalConnectionStore(
           output: ((reset ? '' : snapshot.output) + text).slice(-200000),
         });
       },
-      (error) => { if (active === attempt) publish({ error, ready: false }); },
-    ).then((opened) => {
+      onError: (error) => { if (active === attempt) publish({ error, ready: false }); },
+    }).then((opened) => {
       if (active !== attempt) {
         opened.close();
         return;

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 import { DEFAULT_PLACEMENT, placementOf, type DockPlacement } from '../domain/edgeDock';
 
-export const DOCK_PLACEMENT_KEY = 'coding-agent.dock.placement';
+const DOCK_PLACEMENT_KEY = 'coding-agent.dock.placement';
 
 let placement: DockPlacement = DEFAULT_PLACEMENT;
 let loading: Promise<void> | null = null;
@@ -36,7 +36,7 @@ function load() {
 }
 
 /** Where the mascot rests, read once from the device; a move is kept there for the next launch. */
-export const dockPlacement = {
+const dockPlacement = {
   get: () => placement,
   load,
   save(next: DockPlacement) {
@@ -61,6 +61,4 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-export function useDockPlacement(): DockPlacement {
-  return useSyncExternalStore(subscribe, dockPlacement.get, dockPlacement.get);
-}
+export const useDockPlacement = Object.assign((): DockPlacement => useSyncExternalStore(subscribe, dockPlacement.get, dockPlacement.get), dockPlacement);

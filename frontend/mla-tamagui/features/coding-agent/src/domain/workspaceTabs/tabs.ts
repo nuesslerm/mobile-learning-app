@@ -48,6 +48,20 @@ export interface BrowserConnection {
   resize(width: number, height: number, mobile?: boolean): void;
   close(): void;
 }
+/** What an attached terminal tells; `reset` when the text replaces what came before. */
+export type TerminalEvents = {
+  onOutput: (text: string, reset: boolean) => void;
+  onError: (message: string) => void;
+};
+/** What an attached browser tells, and asks: the page can want a picture. */
+export type BrowserEvents = {
+  onFrame: (uri: string) => void;
+  onError: (message: string) => void;
+  onNavigation: (url: string, back: boolean, forward: boolean) => void;
+  onTextFocus: ((editable: boolean) => void) | undefined;
+  pickImage: (() => Promise<string | null>) | undefined;
+  onElement: (element: unknown) => void;
+};
 export type TabAgent = { id: string; name: string; model: string };
 export interface WorkspaceTabsPort {
   terminalImage(
