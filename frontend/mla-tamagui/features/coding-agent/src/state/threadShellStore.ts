@@ -1,52 +1,16 @@
-// features/coding-agent/src/state/threadShellStore.ts
-//
-// Zustand store for the shell list of threads: a cached
-// `OrchestrationThreadSummary[]` plus the actions that drive it. The
-// `applyShellItem` reducer projects a single `OrchestrationSubscribeShellItem`
-// (snapshot, synchronized marker, or a per-thread event) into the cached
-// list — summary-only fields are folded in place; events that don't touch
-// summary fields are no-ops, so the projection is total over the full
-// event union. `refresh(gateway)` re-issues `orchestration.listThreads`
-// from scratch (used on cold start and after a reconnect), and
-// `createThread(gateway, input)` dispatches a `thread.create` command
-// and lets the shell subscription pick the new thread up via the
-// resulting `thread.created` event so the projection and the wire stay
-// in sync without a separate optimistic-update path.
+// The list of threads as the shell shows it. `applyShellItem` folds one item of the shell subscription into it;
+// an event that touches nothing the list shows leaves it as it is.
 import { Logger } from '@lib/logging';
-import type { ModelSelection } from '../domain';
-import {
-  CommandId,
-  InteractionMode,
-  RuntimeMode,
-  ThreadId,
-  type OrchestrationCommandReceipt,
-  type OrchestrationEvent,
-  type OrchestrationSubscribeShellItem,
-  type OrchestrationThreadSummary,
+import type {
+  OrchestrationEvent,
+  OrchestrationSubscribeShellItem,
+  OrchestrationThreadSummary,
 } from '@app/remote-chat-agent-contracts/orchestration';
 import { create } from 'zustand';
 
-import type { OrchestrationGateway } from '../domain/ports';
-
-export type CreateThreadInput = {
-  title: string;
-  cwd: string;
-  modelSelection: ModelSelection;
-  runtimeMode: RuntimeMode;
-  interactionMode: InteractionMode;
-  branch?: string;
-  worktreePath?: string;
-};
-
 type ThreadShellState = {
   threads: OrchestrationThreadSummary[];
-  loading: boolean;
   applyShellItem: (item: OrchestrationSubscribeShellItem) => void;
-  refresh: (gateway: OrchestrationGateway) => Promise<void>;
-  createThread: (
-    gateway: OrchestrationGateway,
-    input: CreateThreadInput,
-  ) => Promise<{ receipt: OrchestrationCommandReceipt | null; threadId: string }>;
 };
 
 function compareByUpdatedAt(
@@ -183,21 +147,8 @@ function projectEvent(
   }
 }
 
-function nextCommandId(): string {
-  return `cmd-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-}
-
-function nextThreadId(): string {
-  return `th-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-}
-
 export const useThreadShellStore = create<ThreadShellState>((set, get) => ({
   threads: [],
-  loading: false,
   applyShellItem: (item) => {
     switch (item.kind) {
       case 'synchronized':
@@ -225,65 +176,6 @@ export const useThreadShellStore = create<ThreadShellState>((set, get) => ({
         set({ threads: next });
         return;
       }
-    }
-  },
-  refresh: async (gateway) => {
-    Logger.info('coding-agent.store.thread_shell.refresh', {});
-    set({ loading: true });
-    try {
-      const threads = await gateway.listThreads();
-      Logger.info('coding-agent.store.thread_shell.refreshed', {
-        count: threads.length,
-      });
-      set({ threads: [...threads].sort(compareByUpdatedAt), loading: false });
-    } catch (cause) {
-      Logger.withError(cause).warn(
-        'coding-agent.store.thread_shell.refresh_failed',
-      );
-      set({ loading: false });
-    }
-  },
-  createThread: async (gateway, input) => {
-    const commandId = CommandId.parse(nextCommandId());
-    const threadId = ThreadId.parse(nextThreadId());
-    const createdAt = new Date().toISOString();
-    Logger.info('coding-agent.store.thread_shell.create_thread', {
-      threadId,
-      titleLength: input.title.length,
-    });
-    try {
-      const receipt = await gateway.dispatch({
-        type: 'thread.create',
-        commandId,
-        threadId,
-        title: input.title,
-        cwd: input.cwd,
-        modelSelection: input.modelSelection,
-        runtimeMode: input.runtimeMode,
-        interactionMode: input.interactionMode,
-        createdAt,
-        ...(input.branch !== undefined ? { branch: input.branch } : {}),
-        ...(input.worktreePath !== undefined
-          ? { worktreePath: input.worktreePath }
-          : {}),
-      });
-      const done = {
-        commandId,
-        threadId,
-        status: receipt.status,
-        code: receipt.error?.code,
-      };
-      if (receipt.status === 'rejected') {
-        Logger.warn('coding-agent.store.thread_shell.create_thread_done', done);
-      } else {
-        Logger.info('coding-agent.store.thread_shell.create_thread_done', done);
-      }
-      return { receipt, threadId };
-    } catch (cause) {
-      Logger.withError(cause).warn(
-        'coding-agent.store.thread_shell.create_thread_failed',
-      );
-      return { receipt: null, threadId };
     }
   },
 }));

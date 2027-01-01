@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useMutationState, useQuery, useQueryClient }
 
 import type { Pairing } from '../domain/mobile';
 import type { T3MobilePort } from '../domain/t3Mobile';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
 
 type DisclosureChange = { key: string; collapsed: boolean };
 

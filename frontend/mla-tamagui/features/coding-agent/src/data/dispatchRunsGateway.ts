@@ -7,7 +7,6 @@ import { Logger } from '@lib/logging';
 import {
   DispatchRunsGatewayError,
   type DispatchRunsGateway,
-  type DispatchRunsPort,
   type TokenStorePort,
 } from '../domain/ports';
 
@@ -76,7 +75,7 @@ async function fetchAndParse<T>(
   }
 }
 
-export function createHttpDispatchRunsGateway(
+function createHttpGateway(
   baseUrl: string,
   tokenStore: TokenStorePort,
   fetchImpl: FetchLike = fetch as FetchLike,
@@ -105,11 +104,7 @@ export function createHttpDispatchRunsGateway(
   };
 }
 
-/** The dispatch-runs port for the agent's base URL; without one the section hides and a run screen stays empty. */
-export function createHttpDispatchRunsPort(
-  baseUrl: string | undefined,
-  tokenStore: TokenStorePort,
-): DispatchRunsPort {
-  if (baseUrl === undefined) return { gateway: undefined };
-  return { gateway: createHttpDispatchRunsGateway(stripTrailingSlash(baseUrl), tokenStore) };
+/** The runs of the agent at this base URL; without one there is no agent to ask. */
+export function createHttpDispatchRuns(baseUrl: string | undefined, tokenStore: TokenStorePort): DispatchRunsGateway | undefined {
+  return baseUrl === undefined ? undefined : createHttpGateway(stripTrailingSlash(baseUrl), tokenStore);
 }

@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import type { Pairing } from '../../domain/mobile';
 import type { WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
-import { queryIdentity } from '../queryIdentity';
+import { queryIdentity } from '../../domain/queryIdentity';
 
 function noteQuery(api: WorkspaceTabsPort, pair: Pairing, checkout: string, path: string) {
   return queryOptions({

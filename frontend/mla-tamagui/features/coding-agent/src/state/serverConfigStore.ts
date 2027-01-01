@@ -11,7 +11,8 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import type { ServerProbeResult } from '@app/remote-chat-agent-contracts/orchestration';
 
 import type { OrchestrationGateway } from '../domain/ports';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 function probeToSummary(probe: ServerProbeResult): ServerProbeSummary {
   const models: Partial<
@@ -33,13 +34,13 @@ function probeToSummary(probe: ServerProbeResult): ServerProbeSummary {
   };
 }
 
-function serverConfigQuery(gateway: OrchestrationGateway | null, enabled: boolean) {
+function serverConfigQuery(run: CodingAgent['run'], gateway: OrchestrationGateway | null, enabled: boolean) {
   return queryOptions({
     queryKey: ['coding-agent', 'server-config', gateway ? queryIdentity(gateway) : null],
     queryFn: gateway && enabled ? async () => {
       Logger.info('coding-agent.store.server_config.load', {});
       try {
-        const probe = await gateway.probe();
+        const probe = await run({ kind: 'ProbeServer', gateway });
         Logger.info('coding-agent.store.server_config.loaded', {
           availableClis: probe.availableClis,
           selectedCli: probe.selectedCli,
@@ -59,6 +60,7 @@ export function useServerModelOptions(
   current: ModelSelection | null,
   enabled: boolean,
 ): CliModelGroup[] {
-  const { data: summary } = useQuery(serverConfigQuery(gateway, enabled));
+  const { run } = useCodingAgent();
+  const { data: summary } = useQuery(serverConfigQuery(run, gateway, enabled));
   return summary ? buildModelOptions(summary, current) : [];
 }

@@ -1,4 +1,3 @@
-import { useCodingAgentPorts } from '../state/ports';
 import { useState } from 'react';
 import { useT3Image } from '../state/useT3Image';
 import { ChatImage, ChatImageViewer, Text } from '@lib/skin/ui';
@@ -17,10 +16,9 @@ function ImageAttachment({
   session?: T3Conversation;
 }) {
   const insets = useSafeAreaInsets();
-  const { imageActionsFor } = useCodingAgentPorts();
   const [viewing, setViewing] = useState(false);
   const { name } = attachment;
-  const { source, failed, actions } = useT3Image(imageActionsFor, session, attachment, viewing);
+  const { source, failed, actions } = useT3Image(session, attachment, viewing);
   return (
     <>
       <ChatImage

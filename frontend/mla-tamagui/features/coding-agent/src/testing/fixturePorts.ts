@@ -18,9 +18,7 @@ export function createFixturePorts(): CodingAgentPorts {
       request: async () => ({ granted: true, canAskAgain: true }),
     },
     orchestration: { transport: 'fixture', open: async () => createFixtureGateway() },
-    dispatchRuns: {
-      gateway: createFixtureDispatchRunsGateway(),
-    },
+    dispatchRuns: createFixtureDispatchRunsGateway(),
     tokenStore: {
       read: async () => token,
       write: async (next) => {

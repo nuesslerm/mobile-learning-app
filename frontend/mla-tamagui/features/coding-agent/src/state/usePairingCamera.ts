@@ -1,14 +1,14 @@
 import { Logger } from '@lib/logging';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { PairingCameraPort } from '../domain/ports';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
-function cameraPermissionQuery(camera: PairingCameraPort) {
+function cameraPermissionQuery(run: CodingAgent['run']) {
   return queryOptions({
     queryKey: ['coding-agent', 'pairing-camera-permission'],
     queryFn: async () => {
       try {
-        return await camera.get();
+        return await run({ kind: 'LoadCameraPermission' });
       } catch (error) {
         Logger.withError(error).warn('coding_agent.pairing.camera_status_failed');
         return { granted: false, canAskAgain: true };
@@ -20,13 +20,14 @@ function cameraPermissionQuery(camera: PairingCameraPort) {
   });
 }
 
-export function usePairingCamera(camera: PairingCameraPort) {
+export function usePairingCamera() {
+  const { run } = useCodingAgent();
   const client = useQueryClient();
-  const options = cameraPermissionQuery(camera);
+  const options = cameraPermissionQuery(run);
   const { data: permission } = useQuery(options);
   const { mutateAsync: request } = useMutation({
     networkMode: 'always',
-    mutationFn: () => camera.request(),
+    mutationFn: () => run({ kind: 'AskForCamera' }),
     onSuccess: async (value) => {
       await client.cancelQueries({ queryKey: options.queryKey, exact: true });
       client.setQueryData(options.queryKey, value);

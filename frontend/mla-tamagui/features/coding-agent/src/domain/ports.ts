@@ -75,11 +75,6 @@ export type OrchestrationPort = {
   open(): Promise<OrchestrationGateway>;
 };
 
-export type DispatchRunsPort = {
-  /** Undefined while the agent base URL is unset: the section hides and a run screen stays empty. */
-  gateway: DispatchRunsGateway | undefined;
-};
-
 export type TokenStorePort = {
   read(): Promise<string | null>;
   write(token: string): Promise<void>;
@@ -153,7 +148,8 @@ export type CodingAgentPorts = {
   workspaceTabs?: WorkspaceTabsPort;
   mobile?: MobilePort;
   orchestration: OrchestrationPort;
-  dispatchRuns: DispatchRunsPort;
+  /** Undefined while the agent base URL is unset: the section hides and a run screen stays empty. */
+  dispatchRuns?: DispatchRunsGateway;
   tokenStore: TokenStorePort;
   preferences: SettingsPreferencesPort;
   appUpdate: AppUpdatePort;

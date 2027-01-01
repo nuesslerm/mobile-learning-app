@@ -5,7 +5,7 @@ import type { Pairing } from '../domain/mobile';
 import type { T3MobilePort } from '../domain/t3Mobile';
 import type { WorkspaceStatus } from '../domain/workspaceCatalog';
 import type { WorkspacePatch } from '../domain/workspacePreferences';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
 
 function workspacePreferencesQuery(api: T3MobilePort, pair: Pairing) {
   return queryOptions({

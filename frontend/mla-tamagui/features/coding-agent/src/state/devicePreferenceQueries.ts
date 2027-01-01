@@ -1,7 +1,8 @@
 import { Logger } from '@lib/logging';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { AppearancePreference, SettingsPreferencesPort } from '../domain/ports';
+import type { AppearancePreference } from '../domain/ports';
+import { useCodingAgent } from './useCases';
 
 type PreferenceName = 'appearance' | 'notifications' | 'last-update-check';
 type PreferenceValue = string | boolean | number | null;
@@ -53,16 +54,19 @@ function useStoredPreference<T extends PreferenceValue>(
   return { preference: data, select: mutate };
 }
 
-export function useAppearancePreference(port: SettingsPreferencesPort) {
-  return useStoredPreference<AppearancePreference>('appearance', () => port.readAppearance(), (value) => port.writeAppearance(value), 'dark');
+export function useAppearancePreference() {
+  const { run } = useCodingAgent();
+  return useStoredPreference<AppearancePreference>('appearance', () => run({ kind: 'LoadAppearance' }), (appearance) => run({ kind: 'SaveAppearance', appearance }), 'dark');
 }
 
-export function useNotificationsPreference(port: SettingsPreferencesPort) {
-  return useStoredPreference('notifications', () => port.readNotificationsEnabled(), (value) => port.writeNotificationsEnabled(value), false);
+export function useNotificationsPreference() {
+  const { run } = useCodingAgent();
+  return useStoredPreference('notifications', () => run({ kind: 'LoadNotifications' }), (enabled) => run({ kind: 'SaveNotifications', enabled }), false);
 }
 
-export function useLastUpdateCheck(port: SettingsPreferencesPort) {
-  return useStoredPreference('last-update-check', () => port.readLastUpdateCheckAt(), (value) => (
-    value === null ? Promise.resolve() : port.writeLastUpdateCheckAt(value)
+export function useLastUpdateCheck() {
+  const { run } = useCodingAgent();
+  return useStoredPreference('last-update-check', () => run({ kind: 'LoadLastUpdateCheck' }), (at) => (
+    at === null ? Promise.resolve() : run({ kind: 'SaveLastUpdateCheck', at })
   ), null);
 }

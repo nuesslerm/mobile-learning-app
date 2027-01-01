@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import type { Pairing } from '../../domain/mobile';
 import type { TabAction, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
-import { queryIdentity } from '../queryIdentity';
+import { queryIdentity } from '../../domain/queryIdentity';
 
 function layoutQuery(api: WorkspaceTabsPort, pair: Pairing, checkout: string) {
   return queryOptions({
