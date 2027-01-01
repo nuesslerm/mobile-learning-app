@@ -1,12 +1,15 @@
-import { SkinThemeProvider } from '@lib/skin';
+import { SkinThemeProvider, type SkinTheme } from '@lib/skin';
 import { useMemo, type ReactNode } from 'react';
 
 import { rnThemeFor, useRnScheme } from './palette';
 
-export function RnThemeProvider({ children }: { children: ReactNode }) {
+export function useRnSkinTheme(): SkinTheme {
   const scheme = useRnScheme();
-  const theme = useMemo(() => rnThemeFor(scheme), [scheme]);
-  return <SkinThemeProvider value={theme}>{children}</SkinThemeProvider>;
+  return useMemo(() => rnThemeFor(scheme), [scheme]);
+}
+
+export function RnThemeProvider({ children }: { children: ReactNode }) {
+  return <SkinThemeProvider value={useRnSkinTheme()}>{children}</SkinThemeProvider>;
 }
 
 /** Nothing sits around the whole app: the theme is mounted where a subtree's appearance is known. */

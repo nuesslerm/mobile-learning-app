@@ -7037,3 +7037,9 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 - All 356 pairs took 110 minutes at three pairs at a time, about 3.3 a minute. 214 places are likely defects two models agree on, 690 are platform style, and 804 were named by one model only. Three asks got no answer, and MiniMax-M3.1-Flash was given up on (its allowance was used up).
 - The code editor and the note editor are pages inside the page, so 18 browser frames showed an empty box. Same-origin ones now give their own layers; a sandboxed one is a picture of its place.
 - The library was behind on five components in 56 of 2,480 captured states. Two runs of `wf design stale --export` named the same 56. Redrawing them took one call, laying out the seven pages four.
+
+### 2027-01-01: own themes in the build with the skin picker (#141 C3)
+
+- That build gave rn and shadcn Orca's theme, screen headers and box colours under their own names. Each skin now brings its own.
+- Twelve real pages a skin were opened in both builds in a headless browser and compared pixel by pixel. The comparison found one fault the tests had missed: on web Tamagui writes `flex: 1` as `1 auto`, which moved a button on the Tamil review page by 8 points. The test now compares the flex values too.
+- After the fix 22 of the 24 pairs are identical; the other two are the Appearance page, where only one build has the picker. The design library is unaffected: 0 of 2,480 captured states behind, so the record takes the new source hash alone.

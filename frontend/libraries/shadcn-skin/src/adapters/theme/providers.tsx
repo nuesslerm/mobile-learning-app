@@ -1,12 +1,15 @@
-import { SkinThemeProvider } from '@lib/skin';
+import { SkinThemeProvider, type SkinTheme } from '@lib/skin';
 import { useMemo, type ReactNode } from 'react';
 
 import { shadcnThemeFor, useShadcnScheme } from './palette';
 
-export function ShadcnThemeProvider({ children }: { children: ReactNode }) {
+export function useShadcnSkinTheme(): SkinTheme {
   const scheme = useShadcnScheme();
-  const theme = useMemo(() => shadcnThemeFor(scheme), [scheme]);
-  return <SkinThemeProvider value={theme}>{children}</SkinThemeProvider>;
+  return useMemo(() => shadcnThemeFor(scheme), [scheme]);
+}
+
+export function ShadcnThemeProvider({ children }: { children: ReactNode }) {
+  return <SkinThemeProvider value={useShadcnSkinTheme()}>{children}</SkinThemeProvider>;
 }
 
 /** Nothing sits around the whole app: the theme is mounted where a subtree's appearance is known. */

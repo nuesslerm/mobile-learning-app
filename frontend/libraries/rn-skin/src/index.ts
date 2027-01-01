@@ -37,4 +37,4 @@ export const rnSkin = {
   ...sourceControlEntries,
 } as Skin;
 
-export { RnRootProvider, RnThemeProvider } from './adapters/theme/providers';
+export { RnRootProvider, RnThemeProvider, useRnSkinTheme } from './adapters/theme/providers';

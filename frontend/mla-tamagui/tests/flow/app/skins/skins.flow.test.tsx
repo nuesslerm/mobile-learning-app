@@ -30,11 +30,11 @@ const STILL_ORCAS: Record<'rn' | 'shadcn', string[]> = {
 };
 
 describe('The four skins', () => {
-  it('Given a skin package, when it is imported, then it exposes its skin, its root provider and its theme provider and nothing else', () => {
+  it('Given a skin package, when it is imported, then it exposes its skin, its root provider, its theme provider, the theme hook of the build with the skin picker, and nothing else', () => {
     expect(SKINS.orca.exports).toEqual(expect.arrayContaining(['OrcaRootProvider', 'OrcaThemeProvider', 'orcaSkin']));
     expect(SKINS.tamagui.exports.sort()).toEqual(['TamaguiRootProvider', 'TamaguiThemeProvider', 'tamaguiSkin']);
-    expect(SKINS.rn.exports.sort()).toEqual(['RnRootProvider', 'RnThemeProvider', 'rnSkin']);
-    expect(SKINS.shadcn.exports.sort()).toEqual(['ShadcnRootProvider', 'ShadcnThemeProvider', 'shadcnSkin']);
+    expect(SKINS.rn.exports.sort()).toEqual(['RnRootProvider', 'RnThemeProvider', 'rnSkin', 'useRnSkinTheme']);
+    expect(SKINS.shadcn.exports.sort()).toEqual(['ShadcnRootProvider', 'ShadcnThemeProvider', 'shadcnSkin', 'useShadcnSkinTheme']);
   });
 
   it('Given the four skins, when their entries are listed, then each implements every entry of the contract', () => {

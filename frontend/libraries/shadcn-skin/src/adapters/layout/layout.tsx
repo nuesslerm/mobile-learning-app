@@ -12,7 +12,7 @@ const RADIUS = { none: 0, sm: shadcnRadii.mark, md: shadcnRadii.control, lg: sha
 const ALIGN = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' } as const;
 const JUSTIFY = { start: 'flex-start', center: 'center', end: 'flex-end', between: 'space-between' } as const;
 
-function useBoxStyle(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
+export function useShadcnBoxStyle(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
   const colors = shadcnPalettes[useShadcnScheme()];
   const surfaces = { none: undefined, base: colors.bgBase, group: colors.bgGroup, raised: colors.bgRaised, accent: colors.accentBlue, onAccent: 'rgba(255,255,255,0.2)', done: 'rgba(52,199,89,0.16)' };
   return {
@@ -37,11 +37,11 @@ function useBoxStyle(props: LayoutProps, direction: 'row' | 'column'): ViewStyle
 }
 
 export function Row(props: LayoutProps) {
-  return <View testID={props.testID} style={useBoxStyle(props, 'row')}>{props.children}</View>;
+  return <View testID={props.testID} style={useShadcnBoxStyle(props, 'row')}>{props.children}</View>;
 }
 
 export function Stack(props: LayoutProps) {
-  return <View testID={props.testID} style={useBoxStyle(props, 'column')}>{props.children}</View>;
+  return <View testID={props.testID} style={useShadcnBoxStyle(props, 'column')}>{props.children}</View>;
 }
 
 const VARIANT: Record<NonNullable<TextProps['variant']>, TextStyle> = {
