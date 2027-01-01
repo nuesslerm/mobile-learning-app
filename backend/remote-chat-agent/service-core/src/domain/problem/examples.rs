@@ -109,34 +109,38 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     }
     let mut lines = example.lines().map(str::trim).filter(|line| !line.is_empty());
     let label = lines.next()?;
-    let route = lines.next()?;
-    let equation = lines.next()?;
-    if label != "### Illustration" || lines.next().is_some() {
-        return None;
-    }
-    let mut segments = route.strip_prefix('$')?.strip_suffix('$')?.split(r"\xrightarrow{");
+    let route = if label == "### Illustration" {
+        lines.next()?
+    } else {
+        label.strip_prefix("Illustration:")?.trim()
+    };
+    let mut segments = math_body(route)?.split(r"\xrightarrow{");
     let start = segments.next()?.trim().parse::<u32>().ok()?;
     let mut leg = || {
         let (price, end) = segments.next()?.split_once('}')?;
-        Some((price.parse::<u32>().ok()?, end.trim().parse::<u32>().ok()?))
+        let (full, paid) = match price.split_once(r"\to") {
+            Some((x, y)) => (x.trim(), Some(y.trim().parse::<u32>().ok()?)),
+            None => (price, None),
+        };
+        Some((full.parse::<u32>().ok()?, paid, end.trim().parse::<u32>().ok()?))
     };
-    let (a, via) = leg()?;
-    let (b, end) = leg()?;
+    let (a, paid_a, via) = leg()?;
+    let (b, paid_b, end) = leg()?;
     if a == 0 || b == 0 || segments.next().is_some() || start == via || start == end || via == end {
         return None;
     }
-    let compact = equation.split_whitespace().collect::<String>();
-    let (expr, value) = compact.strip_prefix('$')?.strip_suffix('$')?.split_once('=')?;
-    let left = format!(r"\lfloor {a}/2 \rfloor + {b}");
-    let right = format!(r"{a} + \lfloor {b}/2 \rfloor");
+    let equation = lines.flat_map(str::split_whitespace).collect::<String>();
+    let (expr, value) = math_body(&equation)?.split_once('=')?;
     let first = (a / 2).checked_add(b)?;
     let second = a.checked_add(b / 2)?;
-    let selected = if expr == left.replace(' ', "") {
-        first
-    } else if expr == right.replace(' ', "") {
-        second
-    } else {
-        return None;
+    let left = format!(r"\lfloor {a}/2 \rfloor + {b}");
+    let right = format!(r"{a} + \lfloor {b}/2 \rfloor");
+    let selected = match (paid_a, paid_b) {
+        (None, None) if expr == left.replace(' ', "") => first,
+        (None, None) if expr == right.replace(' ', "") => second,
+        (Some(x), None) if x == a / 2 && expr == format!("{x}+{b}") => first,
+        (None, Some(y)) if y == b / 2 && expr == format!("{a}+{y}") => second,
+        _ => return None,
     };
     let amount = first.min(second);
     let status = if value.parse::<u32>().ok()? == amount && selected == amount {
@@ -144,8 +148,23 @@ fn half_price(question: &str, example: &str) -> Option<(Check, String)> {
     } else {
         Check::Contradicted
     };
-    let best = if first <= second { left } else { right };
-    Some((status, format!("## Example\n{label}\n{route}\n\n${best} = {amount}$")))
+    if paid_a.is_none() && paid_b.is_none() {
+        let best = if first <= second { left } else { right };
+        return Some((status, format!("## Example\n### Illustration\n{route}\n\n${best} = {amount}$")));
+    }
+    let (x, y, sum) = if first <= second {
+        (format!(r"{a}\to{}", a / 2), b.to_string(), format!("{} + {b}", a / 2))
+    } else {
+        (a.to_string(), format!(r"{b}\to{}", b / 2), format!("{a} + {}", b / 2))
+    };
+    let path = format!(r"{start} \xrightarrow{{{x}}} {via} \xrightarrow{{{y}}} {end}");
+    Some((status, format!("## Example\nIllustration: \\({path}\\)\n\n\\[\n{sum} = {amount}\n\\]")))
+}
+
+fn math_body(text: &str) -> Option<&str> {
+    [("$$", "$$"), ("$", "$"), (r"\(", r"\)"), (r"\[", r"\]")]
+        .into_iter()
+        .find_map(|(open, close)| text.strip_prefix(open)?.strip_suffix(close))
 }
 
 pub fn corrected_example(text: &str) -> Option<String> {
@@ -371,6 +390,35 @@ pub fn check(text: &str) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_an_inline_discount_when_the_wrong_leg_is_cheaper_then_repair_both_diagram_and_sum() {
+        let task = r"## Question
+Find the cheapest route.
+## Sources
+One coupon can halve the price of any single flight, rounded down.
+## Example
+Illustration: \(1 \xrightarrow{4\to2} 2 \xrightarrow{6} 3\)
+
+\[
+2+6=8
+\]";
+        assert_eq!(check(task), Check::Contradicted);
+        let patch = corrected_example(task).unwrap();
+        assert!(patch.contains(r"1 \xrightarrow{4} 2 \xrightarrow{6\to3} 3"));
+        assert!(patch.contains("4 + 3 = 7"));
+        let fixed = super::super::parts::replace(task, &patch, &["Example"]);
+        assert_eq!(check(&fixed), Check::Matched);
+        for unknown in [
+            task.replace("Illustration: ", ""),
+            task.replace(r"{6}", r"{6\to3}"),
+            task.replace("2+6=8", "3+6=9"),
+            task.replace("1 \\x", "2 \\x"),
+        ] {
+            assert_eq!(check(&unknown), Check::Unknown);
+            assert!(corrected_example(&unknown).is_none());
+        }
+    }
+
     #[test]
     fn given_a_two_leg_illustration_when_the_cheaper_coupon_was_missed_then_correct_the_worked_sum() {
         let task = r"## Question
