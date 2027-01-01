@@ -8,6 +8,14 @@
     "builder": "schedule.rs"
   },
   {
+    "id": "answer",
+    "version": "1.0.1",
+    "template": "{reader}\nFor a coding judge, preserve the required Python entry point exactly. On LeetCode, define class Solution with the expected method, self and parameters. A standalone function alone will not be accepted.",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
+  },
+  {
     "id": "route",
     "version": "1.0.0",
     "template": "{route}",

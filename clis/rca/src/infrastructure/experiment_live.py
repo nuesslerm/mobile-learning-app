@@ -235,6 +235,8 @@ def run(api: ModuleType, args: list) -> dict:
         require(len(args) == 3, "prepare <study> <inputs>")
         return prepare(api, ledger, Path(args[2]))
     plan = api.load(root / "plan.json")
+    if args[0] == "optimize":
+        return optimize(api, ledger, plan, args)
     if args[0] == "review":
         require(len(args) == 4, "review <study> <revision> <frames>")
         return review(api, ledger, plan, args[2], Path(args[3]))
@@ -246,11 +248,128 @@ def run(api: ModuleType, args: list) -> dict:
     return screen(api, ledger, plan, args)
 
 
-def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
-    require(
-        args[2:] in (["pilot"], ["all"], ["finalists"]),
-        "screen <study> pilot|all|finalists",
+def optimization(api: ModuleType, ledger: Ledger, plan: dict) -> tuple:
+    from libraries.evaluation.python.decision import Decisions, propose
+
+    config = api.load(api.REGISTRY / "optimization.json")
+    candidates = [
+        c
+        for c in plan["candidates"]
+        if (c["model"], c["effort"]) == (config["model"], config["effort"])
+    ]
+    require(len(candidates) == 1, "need one baseline")
+    before = candidates[0]
+    key = config["prompt"]
+    prompts = api.registry()
+    require(key in prompts and len(before["stages"]) == 1, "unknown prompt or pipeline")
+    stage = dict(before["stages"][0], prompt=key, revision=prompts[key]["digest"])
+    after: dict = dict(before, stages=[stage])
+    after["id"] = digest(
+        {k: after[k] for k in ("model", "effort", "variant", "stages")}
     )
+    rep = config["repetition"]
+    require(
+        type(rep) is int and rep > 2 and config["cases"] == ["water", "oranges"],
+        "need fresh matched inputs",
+    )
+    pairs = [
+        digest([plan["inputs"][case + "-1.json"], 1, rep]) for case in config["cases"]
+    ]
+    change = propose(before, after, config["hypothesis"], pairs)
+    engine = Decisions(ledger, before)
+    return engine, change, config
+
+
+def optimize(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
+    require(
+        args[2:] in (["plan"], ["run"], ["decide"])
+        or len(args) == 4
+        and args[2] == "judge",
+        "optimize <study> plan|run|judge <frames>|decide",
+    )
+    engine, change, config = optimization(api, ledger, plan)
+    key = digest(change)
+    if args[2] == "plan":
+        return dict(proposal=change, id=key, budget=config["budget"], live=0)
+    with ledger.transaction() as db:
+        past = db.execute(
+            "SELECT decision FROM proposals WHERE id=?", (key,)
+        ).fetchone()
+        if past and past["decision"]:
+            return dict(decision=json.loads(past["decision"]), live=0)
+    engine.register(change)
+    if args[2] == "run":
+        return screen(api, ledger, plan, args, change, config)
+    report = results(api, ledger, plan)
+    rows = [
+        row
+        for row in report["rows"]
+        if row["phase"] == "routine" and row.get("proposal") == key
+    ]
+    receipt_pairs = []
+    observations = []
+    for i, match in enumerate(change["window"]):
+        pair = []
+        for side in ["before", "after"] if i % 2 == 0 else ["after", "before"]:
+            target = change[side]
+            line = [
+                r
+                for r in rows
+                if r["match"] == match and r["candidate"] == target["id"]
+            ]
+            if not line:
+                continue
+            require(len(line) == 1, "duplicate observation")
+            row = line[0]
+            require(
+                row["promptHash"] == target["stages"][0]["revision"]
+                and row["model"] == target["model"]
+                and row["effort"] == target["effort"],
+                "candidate mismatch",
+            )
+            pair.append(row["receipt"])
+            observations.append(
+                dict(
+                    config=side,
+                    identity=digest(target),
+                    match=match,
+                    card=dict(row["card"], usableMs=row["codeAvailableMs"]),
+                )
+            )
+        if len(pair) == 2 and all(pair):
+            receipt_pairs.append(pair)
+    if args[2] == "judge":
+        require(len(receipt_pairs) == len(change["window"]), "need all matched pairs")
+        return dict(
+            reviews=[
+                review(api, ledger, plan, b, Path(args[3]), a, config)
+                for a, b in receipt_pairs
+            ]
+        )
+    remaining = config["budget"] - sum(s["calls"] for s in report["routineUsage"])
+    decision = engine.decide(key, observations, remaining)
+    return dict(
+        decision=decision,
+        observations=observations,
+        usage=report["routineUsage"],
+        live=0,
+    )
+
+
+def screen(
+    api: ModuleType,
+    ledger: Ledger,
+    plan: dict,
+    args: list,
+    change: dict | None = None,
+    config: dict | None = None,
+) -> dict:
+    phase = "routine" if change else "exploration"
+    if not change:
+        require(
+            args[2:] in (["pilot"], ["all"], ["finalists"]),
+            "screen <study> pilot|all|finalists",
+        )
     binary = api.build()
     root = ledger.path
     prompts = api.registry()
@@ -280,6 +399,13 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
             if finalists.get(c["model"]) == c["effort"]
         ]
         require(len(tasks) == 16, "unexpected finalist plan")
+
+    if change and config:
+        tasks = [
+            (case, change[side], 1, config["repetition"])
+            for i, case in enumerate(config["cases"])
+            for side in (["before", "after"] if i % 2 == 0 else ["after", "before"])
+        ]
 
     def worker(sub: str) -> list:
         log = []
@@ -329,14 +455,15 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
                 step=step,
                 repetition=rep,
                 revision=trial["revision"],
+                proposal=digest(change) if change else None,
                 candidate=candidate["id"],
                 runtime=runtime,
             )
             slot = ledger.admit(
-                "exploration",
+                phase,
                 key,
                 stage,
-                plan["budget"],
+                config["budget"] if config else plan["budget"],
                 plan["reserve"],
                 quota(ledger, sub),
                 api.MODELS[candidate["model"]]["tokens"],
@@ -389,7 +516,7 @@ def screen(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         batches = list(pool.map(worker, ["claude", "codex"]))
-    return dict(batches=batches, usage=ledger.summary("exploration"))
+    return dict(batches=batches, usage=ledger.summary(phase))
 
 
 def assessments(api: ModuleType, ledger: Ledger, records: list) -> tuple[dict, list]:
@@ -589,6 +716,8 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
                 outputHash=record["output_hash"],
                 revision=meta["revision"],
                 phase=record["phase"],
+                proposal=meta.get("proposal"),
+                candidate=meta["candidate"],
                 thresholds=[
                     dict(
                         second=c["second"],
@@ -605,6 +734,7 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
         summary=summarize(rows),
         judgments=details,
         usage=ledger.summary("exploration"),
+        routineUsage=ledger.summary("routine"),
         definition=plan["definition"],
         versions=plan["access"]["versions"],
         contract=plan["contract"],
@@ -710,7 +840,13 @@ def replay(api: ModuleType, ledger: Ledger, receipt: str, home: Path) -> dict:
 
 
 def review(
-    api: ModuleType, ledger: Ledger, plan: dict, receipt: str, folder: Path
+    api: ModuleType,
+    ledger: Ledger,
+    plan: dict,
+    receipt: str,
+    folder: Path,
+    partner: str | None = None,
+    config: dict | None = None,
 ) -> dict:
     import base64
 
@@ -721,21 +857,33 @@ def review(
         ).fetchone()
         require(target, "unknown completed revision")
         meta = json.loads(target["meta"])
-        require(
-            meta["step"] == 2 and meta["case"] == "workers", "need Workers revision"
-        )
-        first = db.execute(
-            "SELECT receipt FROM calls WHERE key=?", (meta["parent"]["answer"]["key"],)
-        ).fetchone()[0]
+        if partner and config:
+            require(
+                meta["step"] == 1
+                and meta["case"] in config["cases"]
+                and target["sub"] == "claude",
+                "unexpected comparison",
+            )
+            first = partner
+        else:
+            require(
+                meta["step"] == 2 and meta["case"] == "workers", "need Workers revision"
+            )
+            first = db.execute(
+                "SELECT receipt FROM calls WHERE key=?",
+                (meta["parent"]["answer"]["key"],),
+            ).fetchone()[0]
+    phase = "routine" if config else "exploration"
+    rubric = "algorithm-visual" if config else "visual"
     sub = "codex" if target["sub"] == "claude" else "claude"
     model = "gpt-6.2-sol" if sub == "codex" else "claude-sonnet-5-5"
-    text = (api.REGISTRY / "visual-v1.txt").read_text()
+    text = (api.REGISTRY / (rubric + "-v1.txt")).read_text()
     stage = dict(
         id="visual",
         model=model,
         parameters=dict(effort="low"),
         subscription=sub,
-        prompt="visual@1.0.0",
+        prompt=rubric + "@1.0.0",
         revision=digest(text),
     )
     sources = []
@@ -759,15 +907,15 @@ def review(
     settings = access()
     require("low" in settings["models"].get(model, []), "judge unavailable")
     slot = ledger.admit(
-        "exploration",
+        phase,
         key,
         stage,
-        plan["budget"],
+        config["budget"] if config else plan["budget"],
         plan["reserve"],
         quota(ledger, sub),
         api.MODELS[model]["tokens"],
         dict(
-            case="workers",
+            case=meta["case"],
             judges=[first, receipt],
             hashes=hashes,
             revision=api.manifest(api.REGISTRY / "screen.json")["revision"],
@@ -805,4 +953,4 @@ def review(
         ledger.finish(key, result)
     elif not slot.get("reused"):
         return dict(status=slot["status"])
-    return dict(status="recorded", key=key, usage=ledger.summary("exploration"))
+    return dict(status="recorded", key=key, usage=ledger.summary(phase))

@@ -48,3 +48,10 @@ independent repetitions. Results runs local macOS sandbox checks.
 Replay writes an isolated RCA home. For review put answer.png and
 review-answer-fullscreen.png under <frames>/<receipt>/ for both steps.
 Keep the study private. Never serve that directory.
+
+  optimize <study> plan|run|judge <frames>|decide
+
+Plan previews the registered comparison. Run schedules matched fresh
+generations. Judge uses paired rendered screenshots. Decide applies
+the declared checks once and stores the outcome. Run and judge share
+one routine allowance. Use results to inspect it without fresh calls.

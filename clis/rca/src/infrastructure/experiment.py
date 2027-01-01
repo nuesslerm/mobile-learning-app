@@ -723,6 +723,7 @@ def main(args: list[str]) -> dict:
     if len(args) in (2, 3, 4, 5) and args[0] in (
         "prepare",
         "screen",
+        "optimize",
         "results",
         "replay",
         "review",

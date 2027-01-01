@@ -1,0 +1,9 @@
+{
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "cases": ["water", "oranges"],
+  "repetition": 3,
+  "prompt": "answer@1.0.1",
+  "budget": 6,
+  "hypothesis": "Explicitly preserving the judge's class and method signature prevents the standalone-function failure seen twice on Water without breaking Oranges or delaying usable code."
+}

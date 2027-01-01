@@ -70,3 +70,19 @@ Pilot runs the first two Oranges settings. All resumes the same 36-call screen. 
 `results` checks the stored hashes, replays the Python reference vectors under the macOS sandbox and reports all stored observations. A Python fence becoming available is a parsing milestone. It does not by itself prove correctness or visibility on a device. Flight uses stdin. Oranges and Water require Solution methods, with independent checks of standalone algorithms. Worker design checks are provisional until reviewed.
 
 Pass the private study directory as the second argument to `wf rca experiment dashboard <catalog> [study]` for measured settings and their scorecards. For a private local viewer, put only the referenced UUID request files in the loopback catalog's `requests` directory. Never share that catalog. See the [live screen](screen.md).
+
+### Matched follow-ups and optimization
+
+After the screen, follow [the finalist replay procedure](finalists.md) using the same study directory. Inspect the [declared change](../../../../backend/remote-chat-agent/service-core/experiments/optimization.json) before the next phase.
+
+```sh
+wf rca experiment optimize "$study" plan
+wf rca experiment optimize "$study" run
+wf rca experiment results "$study"
+# Replay the four new receipts in individual Reader homes and collect compact and expanded PNGs.
+wf rca experiment optimize "$study" judge "$frames"
+wf rca experiment results "$study"
+wf rca experiment optimize "$study" decide
+```
+
+The plan previews a fixed comparison. Run registers it before the first admission and schedules four generations. Judge uses two paired, independently authored reviews with the same frame directory layout as the finalists. Decide stores the outcome. Missing evidence retains the baseline. A resumed run after that decision returns it without provider calls. See [measurements and limitations](optimization.md).
