@@ -1,7 +1,7 @@
 -- Given a settled answer, when reading down, then capture every screen through the last line.
 return function(prefix, take)
  local function tap(id) device:tap_on({id=id}) end
- local function see(id,ms) device:extended_wait_until{visible={id=id},timeout=ms} end
+ local function see(id) device:extended_wait_until{visible={id=id},timeout=30000} end
  local function page(id,tail,name,x)
   local pane=assert(device:get_element({id=id})).bounds
   for i=0,10 do
@@ -27,19 +27,19 @@ return function(prefix, take)
  end
  if device:get_element({id="ReaderExpandExplanation"}) then
   tap("ReaderExpandExplanation")
-  see("ReaderFullExplanation",5000)
+  see("ReaderFullExplanation")
   take("review-"..prefix.."fullscreen")
   page("ReaderFullBody","ReaderFullEnd","full","27%")
   tap("ReaderCloseExplanation")
-  see("ReaderExplanation",5000)
+  see("ReaderExplanation")
  end
  if device:get_element({id="ReaderEquation"}) then
   tap("ReaderEquation")
-  see("ReaderFormulaDetail",5000)
+  see("ReaderFormulaDetail")
   take("review-"..prefix.."formula")
   page("ReaderFormulaBody","ReaderFormulaTerms","symbols","27%")
   tap("ReaderCloseFormula")
-  see("ReaderEquation",5000)
+  see("ReaderEquation")
   take("review-"..prefix.."closed")
  end
 end

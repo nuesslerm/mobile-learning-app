@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cues, notation, illustration } from '../presentation';
+import { cues, notation, illustration, sourcePreview } from '../presentation';
 import { parseStream } from '../problems';
 
 it('Given a long flight problem, when folded, then show the goal, the single coupon and the rounding rule', () => {
@@ -91,4 +91,37 @@ it('Given single-token TeX fractions and a set of edges, when typeset, then each
 
 it('Given a domain expressed in words, when showing an extremum, then introduce the domain explicitly', () => {
   expect(notation(String.raw`$time = \max_{\text{fresh orange}} distance$`)).toBe('time = max over fresh orange distance');
+});
+
+it('Given a desktop task, When previewing its text, Then show the task once and keep the original blocks', () => {
+  const blocks = [
+    { role: 'AXImage', text: 'https://example.org/' },
+    { role: 'AXStaticText', text: 'Login' },
+    { role: 'AXStaticText', text: '\uF042' },
+    { role: 'AXHeading', text: 'Problem Set' },
+    { role: 'AXStaticText', text: 'Problem Set' },
+    { role: 'AXHeading', text: 'Flight Discount' },
+    { role: 'AXStaticText', text: 'Flight Discount' },
+    { role: 'AXStaticText', text: 'TASK' },
+    { role: 'AXHeading', text: 'Input' },
+  ];
+  const original = JSON.stringify(blocks);
+  expect(sourcePreview(blocks)).toBe('Flight Discount');
+  expect(JSON.stringify(blocks)).toBe(original);
+});
+
+it('Given editor controls, When there is no heading, Then preview usable text or leave the label alone', () => {
+  const controls = [
+    { role: 'AXStaticText', text: 'Sign in to continue' },
+    { role: 'AXStaticText', text: 'Anmelden' },
+    { role: 'AXTextField', text: 'Search for commands' },
+  ];
+  expect(sourcePreview(controls)).toBe('');
+  expect(sourcePreview([...controls, { role: 'AXStaticText', text: 'Design\n  notes for workers' }])).toBe(
+    'Design notes for workers'
+  );
+});
+
+it('Given a discount step, When shown as text, Then show the change and floor symbols', () => {
+  expect(notation(String.raw`$5 \longrightarrow \left\lfloor\frac{5}{2}\right\rfloor=2$`)).toBe('5 → ⌊5/2⌋ = 2');
 });

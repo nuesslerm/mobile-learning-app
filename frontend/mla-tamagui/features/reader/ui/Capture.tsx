@@ -4,7 +4,9 @@ import { Icon, PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Glass, GlassMenu } from './GlassMenu';
-import { statement } from '../domain/presentation';
+import { notation, sourcePreview, statement } from '../domain/presentation';
+import type { Evidence } from '../domain/journal';
+import { useScreen } from './useScreen';
 import { parseStream } from '../domain/problems';
 import type { useJournal } from '../state/useJournal';
 
@@ -363,9 +365,37 @@ export function Recovery({ session, close }: { session: Session; close: () => vo
   );
 }
 
+function CaptureText({ source }: { source: Evidence }) {
+  const [expanded, setExpanded] = useState(false);
+  const ax = source.desktop?.ax;
+  if (!ax) return <PlacedText style={styles.sourceText}>{source.text}</PlacedText>;
+  const preview = sourcePreview(ax.blocks);
+  return (
+    <>
+      {!expanded && !!preview && (
+        <PlacedText numberOfLines={3} style={styles.sourceText}>{preview}</PlacedText>
+      )}
+      <Pressable
+        testID={'ReaderOriginal-' + source.id}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={styles.original}
+      >
+        <PlacedText style={styles.sourceLabel}>{expanded ? 'Hide original text' : 'Show original text'}</PlacedText>
+        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} color="#dce8f8" size={16} />
+      </Pressable>
+      {expanded && (
+        <PlacedText style={styles.sourceText}>{ax.blocks.map((block) => block.text).join('\n')}</PlacedText>
+      )}
+    </>
+  );
+}
+
 export function Sources({ session, add }: { session: Session; add: () => void }) {
   const [selected, setSelected] = useState('');
   const [showProblem, setShowProblem] = useState(false);
+  const { right } = useScreen();
   const history = session.answer?.revisions?.slice(0, -1).reverse() ?? [];
   const previous = history.find((r) => r.id === selected);
   const problem = previous ? parseStream(previous.text).question : session.answer?.question;
@@ -373,7 +403,11 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   const captures = sources.filter((s) => s.kind === 'image' || s.kind === 'ax').length;
   const labels = { ax: 'Accessibility text', image: 'Image', chat: 'RCA chat', speech: 'Dictation', example: 'Follow-up' };
   return (
-    <ScrollView testID="ReaderSourceList" style={styles.pane} contentContainerStyle={styles.sources}>
+    <ScrollView
+      testID="ReaderSourceList"
+      style={styles.pane}
+      contentContainerStyle={[styles.sources, { paddingRight: right + 10 }]}
+    >
       <View style={styles.sourceHeader}>
         <PlacedText accessibilityRole="header" style={styles.sourceHeading}>
           Sources{captures > 0 ? ` · ${captures} ${captures === 1 ? 'capture' : 'captures'}` : ''}
@@ -394,7 +428,7 @@ export function Sources({ session, add }: { session: Session; add: () => void })
             <PlacedText style={styles.sourceLabel}>Full problem</PlacedText>
             <Icon name={showProblem ? 'chevron-up' : 'chevron-down'} color="#dce8f8" size={16} />
           </Pressable>
-          {showProblem && <PlacedText style={styles.sourceText}>{statement(problem)}</PlacedText>}
+          {showProblem && <PlacedText style={styles.sourceText}>{notation(statement(problem))}</PlacedText>}
         </View>
       )}
       {!previous && !!session.answer?.attempt && (
@@ -425,12 +459,7 @@ export function Sources({ session, add }: { session: Session; add: () => void })
               ? ' · Partial capture'
               : ''}
           </PlacedText>
-          <PlacedText style={styles.sourceText}>{s.text}</PlacedText>
-          {s.desktop?.ax && (
-            <PlacedText style={styles.sourceText}>
-              {s.desktop.ax.blocks.map((block) => block.text).join('\n')}
-            </PlacedText>
-          )}
+          <CaptureText source={s} />
           {s.kind === 'image' && s.uri && (
             <ScrollView maximumZoomScale={5} minimumZoomScale={1}>
               <Image
@@ -461,7 +490,8 @@ const styles = StyleSheet.create({
   choice: { flex: 1, minHeight: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#283749' },
   retry: { backgroundColor: '#84e6d1' },
   retryLabel: { color: '#102129', fontWeight: '600', fontSize: 15 },
-  sources: { paddingHorizontal: 10, paddingBottom: 86, gap: 9 },
+  original: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minHeight: 44 },
+  sources: { paddingLeft: 10, paddingBottom: 86, gap: 9 },
   sourceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6 },
   sourceHeading: { color: '#edf3fe', fontSize: 16, fontWeight: '600' },
   add: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },

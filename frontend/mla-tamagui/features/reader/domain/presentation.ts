@@ -18,6 +18,9 @@ const symbols = new Map(
     infty: '∞',
     to: '→',
     rightarrow: '→',
+    longrightarrow: '→',
+    longleftarrow: '←',
+    Longrightarrow: '⇒',
     leftarrow: '←',
     Rightarrow: '⇒',
     sum: '∑',
@@ -114,6 +117,20 @@ export function statement(question: string) {
   if (!cues(question).length) return question;
   const body = question.replace(/^(?:[-*•][ \t]+[^\n]*\n){1,3}\s*/, '');
   return body.trim() || question;
+}
+
+export function sourcePreview(blocks: readonly { role: string; text: string }[]) {
+  let heading = '';
+  for (const { role, text } of blocks) {
+    if (role !== 'AXHeading' && role !== 'AXStaticText') continue;
+    const line = text.replace(/[\uE000-\uF8FF\uFFFD]/gu, '').replace(/\s+/gu, ' ').trim();
+    if (!/\p{L}/u.test(line) || line === heading) continue;
+    if (/^(?:log ?in|sign ?in|sign up|register|anmelden|registrieren)\b|^https?:\/\//i.test(line)) continue;
+    if (role === 'AXHeading') heading = line;
+    else if (heading) break;
+    else if (line.length >= 5 && !/^[A-Z ]+$/.test(line)) return notation(line);
+  }
+  return notation(heading);
 }
 
 function paths(source: string) {

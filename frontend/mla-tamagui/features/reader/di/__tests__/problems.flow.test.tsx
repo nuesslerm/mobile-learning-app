@@ -251,7 +251,16 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
         desktop: {
           requested: 'hybrid',
           sequence: 2,
-          ax: { scope: 'document', blocks: [{ role: 'AXStaticText', text: 'Return every pair' }] },
+          ax: {
+            scope: 'document',
+            blocks: [
+              { role: 'AXStaticText', text: 'Login' },
+              { role: 'AXStaticText', text: '\u{f042}' },
+              { role: 'AXHeading', text: 'Return every pair' },
+              { role: 'AXStaticText', text: 'Return every pair' },
+              { role: 'AXStaticText', text: 'Distinct indices only' },
+            ],
+          },
         },
       },
     ],
@@ -305,7 +314,13 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
   expect(sources()).toContain('Find all matching pairs in the list.');
   expect(sources()).toContain('2 captures');
   expect(sources()).toContain('Image and accessibility text');
-  expect(sources()).toContain('Return every pair');
+  expect(sources().match(/Return every pair/g)).toHaveLength(1);
+  expect(sources()).not.toMatch(/Login|\u{f042}|Distinct indices only/u);
+  await session.tap('ReaderOriginal-two');
+  expect(sources()).toContain('Distinct indices only');
+  expect(sources()).toContain('Login');
+  await session.tap('ReaderOriginal-two');
+  expect(sources()).not.toContain('Login');
   await session.tap('ReaderCloseHistory');
   await session.tap('ReaderToggle');
 });
