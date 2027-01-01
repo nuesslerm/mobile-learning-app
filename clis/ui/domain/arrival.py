@@ -29,6 +29,11 @@ def picture(observation: Document | list[Document]) -> str:
                        if not {ROUTE_MARKER, SCENARIO_MARKER} & {row.get("id"), row.get("AXUniqueId")}])
 
 
+def standing(observation: Document | list[Document]) -> str:
+    """Equal for two observations that show the same elements in the same places: what slides in is not there yet."""
+    return stable_key([[element(row), row.get("bounds") or row.get("frame")] for row in _shown(observation)])
+
+
 def _fits(route: str, pattern: str) -> bool:
     parts, wanted = route.split("/"), pattern.split("/")
     return len(parts) == len(wanted) and all(want.startswith("[") or part == want for part, want in zip(parts, wanted, strict=True))
@@ -68,7 +73,7 @@ def arrival(screen: Document, before: str | None, observation: Document | list[D
     """Whether the observation is the listed screen.
 
     `before` is the picture its last tap started from; a screen without landmarks has to differ from it.
-    A base view that says its route and scenario is arrived where it opens: no scroll to a landmark further down."""
+    A base view is the top of its page: it is never scrolled, and has arrived once it says its route and scenario."""
     reason, told, _ = marked = _marked(screen, before is not None, observation)
     if reason:
         return marked
@@ -78,7 +83,8 @@ def arrival(screen: Document, before: str | None, observation: Document | list[D
         if screen["state"]["kind"] == "base" and told == ("route", "scenario"):
             return marked
         names = ", ".join(landmark["value"] for landmark in landmarks)
-        return Arrival(f"None of its elements is on the screen: {names}", absent=landmarks[0])
+        absent = None if screen["state"]["kind"] == "base" else landmarks[0]
+        return Arrival(f"None of its elements is on the screen: {names}", absent=absent)
     if before is not None:
         return Arrival("Its actions changed nothing on the screen") if picture(observation) == before else Arrival(None, (*told, "change"))
     if not told or (screen["state"]["kind"] != "base" and told == ("route",)):

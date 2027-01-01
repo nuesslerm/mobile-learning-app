@@ -1,5 +1,5 @@
 import { type WorkspaceTabInputHandle } from '@lib/skin';
-import { Button, Chip } from '@lib/skin/ui';
+import { Chip } from '@lib/skin/ui';
 import { FullscreenControl } from './FullscreenControl';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Platform, View } from 'react-native';
@@ -11,7 +11,7 @@ import { createBrowserConnectionStore } from '../../domain/workspaceTabs/browser
 import { useCodingAgent } from '../../state/useCases';
 import { TabControl, useTabColors } from './TabControls';
 import type { Pairing } from '../../domain/mobile';
-import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
+import { TabFailure, TabIcon, TabInput as TextInput } from './tabParts';
 import type {
   WorkspaceLayout,
   WorkspaceTab,
@@ -243,14 +243,7 @@ export function BrowserTab({
           }}
         />
       </View>
-      {!!error && (
-        <>
-          <Text accessibilityRole="alert" style={{ color, padding: 16 }}>
-            {error}
-          </Text>
-          <Button label="Reconnect browser" onPress={() => stream.reconnect()} />
-        </>
-      )}
+      {!!error && <TabFailure message={error} color={color} action="Reconnect browser" onAction={() => stream.reconnect()} />}
     </View>
   );
 }

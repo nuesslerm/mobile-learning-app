@@ -439,7 +439,8 @@ fn start_device(p: &Args) -> Result<Value, Out> {
         return Err(Out::Usage(format!("--device names the session; the screen preset '{name}' goes in --screen-size")));
     }
     let size = screen_size(p.val("screen-size")).map_err(Out::Usage)?;
-    let frame = frame(p).map_err(Out::Usage)?;
+    let bare = p.val("frame") == Some("none");
+    let frame = if bare { "none".into() } else { frame(p).map_err(Out::Usage)? };
     let scheme = p.val("color-scheme").unwrap_or("system");
     if !["light", "dark", "system"].contains(&scheme) {
         return Err(Out::Usage(format!("--color-scheme is light, dark or system, got '{scheme}'")));
@@ -453,7 +454,7 @@ fn start_device(p: &Args) -> Result<Value, Out> {
     if p.flag("tailnet") || std::env::var_os("WF_BROWSER_TAILNET").is_some() {
         m["tailnetProxy"] = json!(true);
     }
-    if p.flag("plain") {
+    if bare || p.flag("plain") {
         m["renderMode"] = json!("plain");
     }
     if p.flag("headless") {
@@ -516,11 +517,12 @@ fn set_camera_input(name: &str, p: &Args) -> Result<Value, Out> {
 }
 
 fn layers(name: &str, p: &Args) -> Result<Value, Out> {
-    let spec = match (p.val("id"), p.val("member"), p.flag("page")) {
-        (Some(id), None, false) => json!({ "id": id }),
-        (Some(id), None, true) => json!({ "id": id, "page": true }),
-        (None, Some(member), false) => json!({ "member": member }),
-        _ => return Err(Out::Usage("want --id <test id> [--page] or --member <name>, one of them".into())),
+    let spec = match (p.val("id"), p.val("member"), p.flag("page"), p.flag("screen")) {
+        (Some(id), None, false, false) => json!({ "id": id }),
+        (Some(id), None, true, false) => json!({ "id": id, "page": true }),
+        (None, Some(member), false, false) => json!({ "member": member }),
+        (None, None, false, true) => json!({ "screen": true }),
+        _ => return Err(Out::Usage("want --id <test id> [--page], --member <name> or --screen, one of them".into())),
     };
     let read = crate::infrastructure::driver::BrowserDevice::attach(name.to_string())
         .layers(&spec)
@@ -601,7 +603,7 @@ fn spec(verb: &str) -> Spec {
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),
         "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
-        "layers" => (&["device", "id", "member", "out"], &["page"], Positional::None),
+        "layers" => (&["device", "id", "member", "out"], &["page", "screen"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),

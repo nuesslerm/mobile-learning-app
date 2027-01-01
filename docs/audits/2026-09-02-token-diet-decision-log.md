@@ -7012,3 +7012,23 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 ## 2027-01-01 · Wait for Reader detail on Appium (#143)
 
 The five-second wait for the formula dialog failed in the first screenshot journey even though the timeout image and element tree both showed the dialog. That lookup took 14.231 s. The same saved answer opened in place. Allow 30 s for visibility, returning as soon as the requested element is present. In the next three iPhone journeys, all 20 visibility checks in the review helper passed. The slowest took 11.503 s. This changes neither the solver timer nor how we score a failed press.
+
+### 2027-01-01: the app's screens captured, drawn, compared and judged (#141 S2 to S8)
+
+- A fixture build for one skin and platform takes 42 to 49 s. A visit of the 91 listed screens takes 14 to 16 minutes on an iPhone simulator and 3 in a headless browser.
+- A picture travels inside the one SVG that is uploaded, as an `<image>` whose id names it. 89 browser screens are four uploads, and each package is drawn in one call of the connector, about 0.6 s a screen. A call a picture would have been more than 700 calls for both platforms.
+- What a wrapped text shows is kept with the page's own line breaks, and spacing in the design system's `grow` and `gap` shorthands is a listed name per number: `styled.dynamic` turned the compiler off for each element that used it.
+- Isolated showcase snapshots: 23 GB to 268 MB on disk, and the run 19 to 8 minutes.
+- Vision judges, one pair (Orca's editor, iPhone beside browser), the same prompt, each alone in a folder that holds the two pictures:
+
+| Model (subscription) | Time | Differences named |
+|---|---|---|
+| gpt-6.1-terra (codex) | 14 s | 7 |
+| qwen3.8-flash (opencode-go) | 66 s | 7 |
+| muse-ember-1.1 (opencode-go) | 101 s | 10 |
+| k3.2-flash (kimi) | 113 s | 10 |
+| MiniMax-M3.1-Flash (minimax) | 220 s | 10, inside a code fence |
+| hy4-flash (opencode-go), the cheapest | none within 280 s | none |
+
+- All five that answered named the same three real faults: the editor's other theme, a key toolbar only the browser shows, and the console bar it pushes up.
+- Decision: three seats of different subscriptions, cheapest first. A seat without an answer in 180 s goes to the next model, and a model silent twice in a row is not asked again. A place counts when two name it. `--agent read-only` and `--variant` fail on the service for these models, so neither is passed.

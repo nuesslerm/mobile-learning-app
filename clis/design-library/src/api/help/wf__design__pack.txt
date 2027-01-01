@@ -14,7 +14,8 @@ In the directory:
                  the file there as image/svg+xml
   NN-<name>.js   runs the script of that name from the page and answers what the script answers; it fails when the
                  page holds no such script, or another one than was packed
+  all.js         runs every one of them in one call, for as many as the canvas draws before a call is cut off
   close.js       removes the page
 
-Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
+Result: {package, type, bytes, open, runs: [{script, of, chars}], all, close}: `runs` are the short scripts in their order,
 each with the script it runs.

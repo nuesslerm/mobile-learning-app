@@ -1034,6 +1034,11 @@ describe('Orca chat with the T3 transport', () => {
     expect(screen.getByTitle('Markdown note')).toBe(editor);
     expect(keepDraft).toHaveBeenLastCalledWith(pair, checkout, 'untitled-2.md', { previous: '', content: 'Phone edit' });
     expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+    // And the page of the note has the surface of its tab, whatever the scheme of the device
+    const swatch = document.createElement('div');
+    swatch.style.backgroundColor = editor.srcdoc.match(/--editor-surface:(#\w+|\w+\([^)]*\))/)?.[1] ?? '';
+    expect(swatch.style.backgroundColor).not.toBe('');
+    expect(swatch.style.backgroundColor).toBe(getComputedStyle(editor.parentElement!).backgroundColor);
   });
 
   it('Given a paired desktop, when opening its checkout and sending in the saved chat, then the reply and cleared composer are visible', async () => {

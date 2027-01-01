@@ -60,6 +60,24 @@ fn given_a_framed_fixture_when_its_reset_url_is_opened_again_then_the_document_r
 }
 
 #[test]
+fn given_a_phone_with_no_frame_when_a_page_is_opened_then_the_page_and_its_picture_have_the_phones_own_size_and_safe_areas() {
+    // Given an iPhone 16 Pro with nothing drawn around its page
+    let s = browser_session("wf-browser-frameless-", &serve_page(PHONE_PAGE));
+    let opened = s.result(&["start-device", "--device", "bare", "--screen-size", "iphone-16-pro", "--frame", "none", "--headless"]);
+
+    // When a page is opened and pictured
+    s.result(&["open-link", &s.base, "--device", "bare"]);
+    let picture = s.root.path().join("bare.png").display().to_string();
+    s.result(&["take-screenshot", &picture, "--device", "bare"]);
+
+    // Then both are the phone's 402 by 874 points at three pixels a point, inside its safe areas
+    assert_eq!((&opened["renderMode"], &opened["keyboardMode"]), (&json!("plain"), &json!("none")));
+    assert_eq!(s.eval_json("bare", "JSON.stringify([innerWidth, innerHeight, devicePixelRatio])"), json!([402, 874, 3]));
+    assert_eq!(png_size(&picture), (1206, 2622));
+    assert_eq!(s.eval_json("bare", INSETS), json!(["59px", "0px", "34px", "0px"]));
+}
+
+#[test]
 fn a_phone_framed_session_looks_and_behaves_like_the_device_it_was_opened_as() {
     let s = browser_session("wf-flow-browser-phone-", &serve_page(PHONE_PAGE));
 

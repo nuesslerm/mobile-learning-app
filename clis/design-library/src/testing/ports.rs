@@ -1,8 +1,10 @@
-//! The two ports held in memory, so a use case is tested with no Figma, no browser and no file.
-use crate::application::ports::{Canvas, Package, Plan, Record, Showcase, Shown};
+//! The ports held in memory, so a use case is tested with no Figma, no browser and no file.
+use crate::application::ports::{Canvas, Judge, Judges, Package, Plan, Question, Record, Showcase, Shown, Visits};
 use crate::application::{failed, Design, Failure};
+use crate::domain::app::journeys::Link;
+use crate::domain::app::pages::{Cell, Listed, Platform, Visit};
 use crate::domain::library::publish::Change;
-use crate::domain::library::tree::State;
+use crate::domain::library::tree::{Picture, State};
 use crate::domain::screen::reach::Crawl;
 use crate::domain::tokens::Tokens;
 use harness_core::golden::Image;
@@ -11,6 +13,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use use_case::blocking::UseCase;
 
 const NOT_GIVEN: &str = "give the double what the test needs";
@@ -45,6 +48,9 @@ impl Canvas for MemoryCanvas {
             Plan::Tokens(data) => ("tokens", data),
             Plan::Structure(data) => ("structure", data),
             Plan::Refresh(data) => ("refresh", data),
+            Plan::AppPages(data) => ("app pages", data),
+            Plan::AppFrames(data) => ("app frames", data),
+            Plan::AppJourneys(data) => ("app journeys", data),
         };
         Ok(json!({ "plan": kind, "data": data }).to_string())
     }
@@ -62,14 +68,15 @@ impl Canvas for MemoryCanvas {
         self.handed.borrow().iter().rev().find(|(to, _)| to == from).map(|(_, program)| program.clone()).ok_or_else(|| failed(format!("nothing at {}", from.display()), next))
     }
 
-    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure> {
+    fn pack(&self, programs: &[(String, String)], pictures: &[Picture]) -> Result<Package, Failure> {
         let step = |step: &str, name: &str| json!({ "step": step, "name": name }).to_string();
         Ok(Package {
-            upload: json!(programs).to_string(),
+            upload: json!({ "programs": programs, "pictures": pictures.iter().map(|one| &one.name).collect::<Vec<_>>() }).to_string(),
             file: "package.json",
             kind: "application/json",
             open: step("open", ""),
             runs: programs.iter().map(|(name, _)| step("run", name)).collect(),
+            all: step("all", ""),
             close: step("close", ""),
         })
     }
@@ -180,6 +187,82 @@ impl Showcase for GivenShowcase {
     }
 
     fn keep(&self, _image: &Image, _file: &Path) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+/// Visits that captured every screen named, in every skin given, on both platforms; a screenshot is `shot` bytes.
+#[derive(Default)]
+pub(crate) struct GivenVisits {
+    /// `(id, route, state)`.
+    pub(crate) screens: Vec<(&'static str, &'static str, &'static str)>,
+    pub(crate) skins: Vec<&'static str>,
+    pub(crate) shot: usize,
+}
+
+impl Visits for GivenVisits {
+    fn listed(&self) -> Result<Vec<Listed>, Failure> {
+        Ok(self.screens.iter().map(|(id, route, state)| Listed { id: id.to_string(), name: format!("{route} · {state}"), route: route.to_string() }).collect())
+    }
+
+    fn links(&self) -> Result<Vec<Link>, Failure> {
+        Ok(Vec::new())
+    }
+
+    fn visits(&self) -> Result<Vec<Visit>, Failure> {
+        let one = |platform: Platform, skin: &str| Visit { platform, skin: skin.to_string(), missed: self.screens.iter().map(|(id, ..)| (id.to_string(), None)).collect() };
+        Ok(Platform::ALL.into_iter().flat_map(|platform| self.skins.iter().map(move |skin| one(platform, skin))).collect())
+    }
+
+    fn elements(&self, _cell: &Cell) -> Result<Value, Failure> {
+        Ok(json!([{ "type": "XCUIElementTypeApplication", "visible": true, "frame": { "x": 0, "y": 0, "width": 402, "height": 874 } }]))
+    }
+
+    fn layers(&self, _cell: &Cell) -> Result<Value, Failure> {
+        Ok(json!({ "screen": { "width": 402, "height": 874, "dpr": 3 }, "root": { "type": "frame", "name": "screen", "x": 0, "y": 0, "width": 402, "height": 874 } }))
+    }
+
+    fn shot(&self, _cell: &Cell) -> Result<String, Failure> {
+        Ok("A".repeat(self.shot))
+    }
+
+    fn verdicts(&self, _file: &Path) -> Result<Vec<Value>, Failure> {
+        Err(failed("no verdicts", NOT_GIVEN))
+    }
+}
+
+/// Models that answer as `answers` says for their name, and a record in memory; clones share both.
+#[derive(Clone)]
+pub(crate) struct GivenJudges {
+    offered: Vec<Judge>,
+    answers: fn(&str) -> Option<String>,
+    /// Every model asked, in order.
+    pub(crate) asked: Arc<Mutex<Vec<String>>>,
+    pub(crate) record: Arc<Mutex<Option<Value>>>,
+}
+
+impl GivenJudges {
+    pub(crate) fn new(offered: Vec<Judge>, answers: fn(&str) -> Option<String>) -> Self {
+        GivenJudges { offered, answers, asked: Arc::default(), record: Arc::default() }
+    }
+}
+
+impl Judges for GivenJudges {
+    fn offered(&self) -> Result<Vec<Judge>, Failure> {
+        Ok(self.offered.clone())
+    }
+
+    fn ask(&self, judge: &Judge, _question: &Question) -> Result<String, String> {
+        self.asked.lock().unwrap().push(judge.model.clone());
+        (self.answers)(&judge.model).ok_or_else(|| "no answer".into())
+    }
+
+    fn recorded(&self, _file: &Path) -> Result<Option<Value>, Failure> {
+        Ok(self.record.lock().unwrap().clone())
+    }
+
+    fn record(&self, _file: &Path, verdicts: &Value) -> Result<(), Failure> {
+        *self.record.lock().unwrap() = Some(verdicts.clone());
         Ok(())
     }
 }

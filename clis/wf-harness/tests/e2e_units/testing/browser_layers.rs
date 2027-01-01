@@ -1,4 +1,5 @@
 use crate::browser_support::{browser_session, line, serve_page};
+use base64::Engine as _;
 use serde_json::{json, Value};
 
 const CARD_PAGE: &str = r#"<!doctype html><title>card</title><body style="margin:0;background:rgb(10,10,11)">
@@ -301,4 +302,66 @@ fn given_a_button_with_a_test_id_and_a_label_when_layers_are_read_then_the_layer
     let buttons = read["root"]["children"].as_array().unwrap();
     assert_eq!((&buttons[0]["name"], &buttons[0]["id"], &buttons[0]["label"]), (&json!("bar-back"), &json!("bar-back"), &json!("Back to the list")), "{read}");
     assert_eq!((&buttons[1]["name"], &buttons[1]["label"]), (&json!("More actions"), &Value::Null), "{read}");
+}
+
+const CAPTIONED_PAGE: &str = r#"<!doctype html><title>captioned</title><body style="margin:0;background:rgb(0,0,0)">
+<div data-testid="hero" style="position:relative;width:200px;height:100px;background:center/cover no-repeat url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==')">
+<div data-testid="caption" style="position:absolute;top:0;left:0;width:200px;height:100px;background:rgb(255,255,255)"></div></div>
+<div data-testid="broken" style="width:50px;height:50px;background-image:url('data:image/png;base64,AAAA');background-size:cover"></div>
+<div style="width:120px;font:20px/24px sans-serif;text-align:center">Two words that wrap here</div>"#;
+
+#[test]
+fn given_a_picture_with_a_box_on_it_when_the_screens_layers_are_read_then_the_picture_comes_without_the_box_and_wrapped_text_with_its_breaks() {
+    // Given a red picture that a white box covers, a picture that is none, and a text that wraps
+    let s = browser_session("wf-browser-layers-captioned-", &serve_page(CAPTIONED_PAGE));
+    s.open("captioned", json!({}));
+    s.result(&["open-link", &s.base, "--device", "captioned"]);
+
+    // When the layers of the screen are read
+    let read = s.result(&["layers", "--screen", "--device", "captioned"]);
+
+    // Then the picture has the box's size in the screen's pixels and is red all over
+    let layer = |id: &str| read["root"]["children"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap_or_else(|| panic!("no {id} in {read}"));
+    let png = base64::engine::general_purpose::STANDARD.decode(layer("hero")["pixels"].as_str().unwrap_or_else(|| panic!("no pixels in {read}"))).unwrap();
+    let picture = harness_core::golden::decode(&png).unwrap();
+    let dpr = read["screen"]["dpr"].as_f64().unwrap();
+    assert_eq!((picture.width as f64, picture.height as f64), (200.0 * dpr, 100.0 * dpr));
+    assert!(picture.rgba.chunks(4).all(|pixel| pixel == [255, 0, 0, 255]), "{:?}", &picture.rgba[..4]);
+    // And the one that cannot be drawn says so
+    assert!(layer("broken")["pixels"].is_null() && layer("broken")["unread"].is_string(), "{read}");
+    // And the text breaks where the page broke it
+    let text = read["root"]["children"].as_array().unwrap().iter().find_map(|c| c["children"].as_array()?.iter().find(|t| t["type"] == "text")).unwrap();
+    let characters = text["characters"].as_str().unwrap();
+    assert_eq!((characters.matches('\n').count() as u64 + 1, text["brokenAsShown"].as_bool()), (text["lines"].as_u64().unwrap(), Some(true)), "{text}");
+    assert_eq!(characters.replace('\n', " "), "Two words that wrap here");
+}
+
+const SCROLLED_PAGE: &str = r#"<!doctype html><title>scrolled</title><body style="margin:0;background:rgb(10,10,11)">
+<div style="height:4000px"><div data-testid="bar" style="height:44px;background:rgb(28,28,30)"><span>Settings</span></div>
+<div data-testid="far-box" style="position:absolute;top:3000px;width:50px;height:50px;background:rgb(28,28,30)"></div>
+<div style="position:absolute;top:3200px">Further down</div></div>
+<div data-testid="sheet" style="position:fixed;bottom:0;left:0;right:0;height:120px;background:rgb(44,44,46)">Options</div>"#;
+
+#[test]
+fn given_a_long_page_with_an_open_sheet_when_the_screens_layers_are_read_then_it_is_what_the_screen_shows_in_the_screens_box() {
+    // Given a page much taller than the screen with no test id at its root, and a sheet beside its tree
+    let s = browser_session("wf-browser-layers-screen-", &serve_page(SCROLLED_PAGE));
+    s.open("long", json!({}));
+    s.result(&["open-link", &s.base, "--device", "long"]);
+
+    // When the layers of the screen are read, and then of the screen and an element at once
+    let read = s.result(&["layers", "--screen", "--device", "long"]);
+    let both = s.wf(&["layers", "--screen", "--id", "bar", "--device", "long"]);
+
+    // Then the root is the size of the screen and stands on the page's colour
+    let root = &read["root"];
+    assert_eq!((&root["name"], &root["width"], &root["height"]), (&json!("screen"), &read["screen"]["width"], &read["screen"]["height"]), "{read}");
+    assert_eq!(read["backdrop"], json!({ "hex": "#0a0a0b", "alpha": 1 }));
+    // And it holds the bar and the sheet, and nothing of what is further down
+    let text = root.to_string();
+    for (part, there) in [("\"bar\"", true), ("Settings", true), ("\"sheet\"", true), ("Options", true), ("far-box", false), ("Further down", false)] {
+        assert_eq!(text.contains(part), there, "{part} in {text}");
+    }
+    // And both at once is a wrong call
+    assert_eq!(both.exit_code, 2, "{}", both.stdout);
 }

@@ -23,7 +23,8 @@ out = pathlib.Path(words[words.index("--output-dir") + 1])
 out.mkdir(parents=True)
 (out / "index-abc.js").write_text(json.dumps([words, {{key: value for key, value in os.environ.items() if key.startswith("EXPO_PUBLIC_")}}]))
 (out / "font").write_text("letters")
-assets = [{{"path": "font", "ext": "ttf"}}]
+(out / "page.html").write_text("a page of the app")
+assets = [{{"path": "font", "ext": "ttf"}}, {{"path": "page.html", "ext": "html"}}]
 (out / "metadata.json").write_text(json.dumps({{"fileMetadata": {{words[words.index("--platform") + 1]: {{"bundle": "index-abc.js", "assets": assets}}}}}}))
 '''
 
@@ -67,7 +68,9 @@ class AppExportTests(unittest.TestCase):
         self.assertEqual(kind, "application/expo+json")
         self.assertEqual(update["runtimeVersion"], "exposdk:58.0.0")
         self.assertEqual(update["extra"]["expoClient"]["userInterfaceStyle"], "automatic")
-        self.assertEqual([asset["contentType"] for asset in update["assets"]], ["font/ttf"])
+        self.assertEqual([asset["contentType"] for asset in update["assets"]], ["font/ttf", "text/html"])
+        # And the phone keeps a page under the name the app opens it by
+        self.assertEqual([asset["key"] + asset["fileExtension"] for asset in update["assets"]], ["font.ttf", "page.html"])
 
         # And its bundle is this skin's alone, on scenarios, in a form Expo Go reads
         self.assertEqual(public, {"EXPO_PUBLIC_SCENARIOS": "1", "EXPO_PUBLIC_SKIN": "orca", "EXPO_PUBLIC_SINGLE_SKIN": "1"})

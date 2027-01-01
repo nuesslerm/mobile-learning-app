@@ -29,10 +29,11 @@ impl Handler<PackPrograms<'_>> for Design {
         if named.iter().any(|(_, program)| program.trim().is_empty()) {
             return Err(failed("a script to pack is empty", A_PROGRAM));
         }
-        let package = self.canvas.pack(&named)?;
-        let (upload, open, close) = (out.join(package.file), out.join("open.js"), out.join("close.js"));
+        let package = self.canvas.pack(&named, &[])?;
+        let [upload, open, all, close] = [package.file, "open.js", "all.js", "close.js"].map(|name| out.join(name));
         self.canvas.hand_over(&package.upload, &upload, A_DIRECTORY)?;
         self.canvas.hand_over(&package.open, &open, A_DIRECTORY)?;
+        self.canvas.hand_over(&package.all, &all, A_DIRECTORY)?;
         self.canvas.hand_over(&package.close, &close, A_DIRECTORY)?;
         let mut runs = Vec::new();
         for (((name, _), run), of) in named.iter().zip(&package.runs).zip(programs) {
@@ -40,6 +41,6 @@ impl Handler<PackPrograms<'_>> for Design {
             self.canvas.hand_over(run, &script, A_DIRECTORY)?;
             runs.push(json!({ "script": script, "of": of, "chars": run.chars().count() }));
         }
-        Ok(json!({ "package": upload, "type": package.kind, "bytes": package.upload.len(), "open": open, "runs": runs, "close": close }))
+        Ok(json!({ "package": upload, "type": package.kind, "bytes": package.upload.len(), "open": open, "runs": runs, "all": all, "close": close }))
     }
 }

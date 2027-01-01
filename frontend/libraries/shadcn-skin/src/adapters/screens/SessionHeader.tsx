@@ -149,6 +149,7 @@ export function SessionHeader(props: SessionHeaderProps) {
               accessibilityRole="button"
               accessibilityHint="Shows all tabs"
               accessibilityLabel={tabCountLabel(props.tabCount)}
+              testID="skin-session-tab-count"
               onPress={props.onShowTabs}
               style={styles.countCell}
             >

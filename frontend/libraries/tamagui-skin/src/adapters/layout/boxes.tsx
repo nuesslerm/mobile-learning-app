@@ -43,7 +43,7 @@ export const Text = styled(SizableText, {
       strong: { fontWeight: '600' },
       code: { size: '3', fontFamily: 'Menlo, Courier, monospace' },
     },
-    tone: { default: {}, muted: { color: 'color11' }, onAccent: { color: 'white' }, danger: { color: 'red10' } },
+    tone: { default: {}, muted: { color: 'color11' }, onAccent: { color: 'white' }, onColor: { color: 'white' }, danger: { color: 'red10' } },
     caps: { true: { textTransform: 'uppercase', letterSpacing: 0.5 } },
     dimmed: { true: { opacity: 0.85 } },
     grow: { true: { flex: 1 } },

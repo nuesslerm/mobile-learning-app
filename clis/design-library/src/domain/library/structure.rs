@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 const SCHEMES: [&str; 2] = ["Dark", "Light"];
 
 /// What a skin's column and page are called; a skin the table lacks goes by its id.
-fn label(skin: &str) -> &str {
+pub(crate) fn label(skin: &str) -> &str {
     match skin {
         "tamagui" => "App",
         "orca" => "Orca",

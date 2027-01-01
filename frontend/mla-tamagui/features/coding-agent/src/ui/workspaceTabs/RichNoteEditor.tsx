@@ -1,4 +1,5 @@
 import { Logger } from '@lib/logging';
+import type { SkinTabColors } from '@lib/skin';
 import { useCallback, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import {
   Linking,
@@ -28,7 +29,15 @@ const items = [
   ['link', 'Link', 'link'],
   ['image', 'Image', 'image'],
 ] as const;
-const source = { html: editorHtml };
+
+/** The document in the skin's colours: its own follow the device's scheme, which the app's may differ from. */
+function inColors(html: string, c: SkinTabColors) {
+  return html.replace(
+    '</style>',
+    `:root{--background:${c.bg};--editor-surface:${c.bg};--foreground:${c.ink};--muted-foreground:${c.muted};--muted:${c.surface};--border:${c.border};--primary:${c.ink};--primary-foreground:${c.bg};--accent-link:${c.focus}}</style>`
+  );
+}
+
 export type RichNoteEditorHandle = { setEditable: (enabled: boolean) => void };
 
 export function RichNoteEditor({
@@ -75,8 +84,9 @@ export function RichNoteEditor({
     }
     if (m.type === 'ready') {
       loaded.current = true;
-      last.current = seed.current;
-      inject('window.note.setMarkdown(' + JSON.stringify(seed.current) + ',0);window.note.setEditable(' + JSON.stringify(initialMode.current) + ')');
+      // A change of scheme loads the document anew: what was typed by then goes back in.
+      last.current ??= seed.current;
+      inject('window.note.setMarkdown(' + JSON.stringify(last.current) + ',0);window.note.setEditable(' + JSON.stringify(initialMode.current) + ')');
       setReady(true);
     }
     if (m.type === 'change' && m.markdown !== last.current) {
@@ -113,19 +123,20 @@ export function RichNoteEditor({
   }, []);
   const WebView =
     Platform.OS === 'web' ? null : require('react-native-webview').WebView;
+  const document = inColors(WebView ? editorHtml : webDocument, c);
   const surface = useMemo(
     () =>
       WebView ? (
         <WebView
           ref={bridge}
-          source={source}
+          source={{ html: document }}
           originWhitelist={['about:blank']}
           keyboardDisplayRequiresUserAction={false}
           hideKeyboardAccessoryView
           onMessage={(e: { nativeEvent: { data: string } }) =>
             receive.current(e.nativeEvent.data)
           }
-          style={{ flex: 1 }}
+          style={{ flex: 1, backgroundColor: c.bg }}
         />
       ) : (
         <iframe
@@ -133,10 +144,10 @@ export function RichNoteEditor({
           title="Markdown note"
           sandbox="allow-scripts"
           style={{ border: 0, flex: 1, width: '100%' }}
-          srcDoc={webDocument}
+          srcDoc={document}
         />
       ),
-    [WebView, bindBrowser]
+    [WebView, bindBrowser, document, c.bg]
   );
   const finish = (answer: string | null) => {
     inject('window.noteUrl(' + JSON.stringify(answer) + ')');

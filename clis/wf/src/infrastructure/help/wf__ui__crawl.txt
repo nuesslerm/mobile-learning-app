@@ -31,7 +31,8 @@ A screen counts as reached when the app's route and scenario markers agree and
 one of the landmarks the list names for it shows; without landmarks its actions
 have to change the screen. The captures and report.json go to
 targets/<platform>-<build>/ in the store: for each screen its screenshot and
-elements, toldBy or the reason it was not reached, sameAs when it looks like an
+elements, in the browser also the layers it is drawn from (`wf browser layers
+--screen`), toldBy or the reason it was not reached, sameAs when it looks like an
 earlier one, and durationMs. The output is the counts and what was not reached;
 a screen without an opening is not visited and counts as noFixture.
 The app needs its scenarios: `fixture build` exports it with them in one skin,

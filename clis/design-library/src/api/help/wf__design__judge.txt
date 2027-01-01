@@ -1,0 +1,23 @@
+Usage: wf design judge --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>] [--jobs <n>]
+
+Puts each of the app's screens on the iPhone beside the same screen in the browser to three vision models at once, and
+records the differences they name, each as `platform style` or `likely defect`. It is advice: nothing fails on it.
+
+The models are the first three automatic ones of different subscriptions in `wf rca models --job judge:vision`, cheapest
+first. One that gives no answer within three minutes is replaced by the next that fits, and after two in a row it is not
+asked again. Two have to answer before a pair counts as judged.
+
+A place is an element two answers name by the same id, or by ids whose boxes mostly cover each other. It is `agreed` when
+at least two models name it, and a likely defect when two call it one.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
+  --skins    the skins to judge (default: tamagui,orca,rn,shadcn)
+  --only     judge only the screens whose name holds this text
+  --jobs     how many pairs at once (default 3, which are nine questions; the service stops answering at about ten)
+  --out      the record: {schema: "design-verdicts/1", pairs: [{screen, id, skin, of, models, places: [{element, agreed,
+             kind, said: [{model, kind, difference}]}]}]}. It is read first and written after each pair, so a run that was
+             stopped goes on where it was, and a pair is judged again only when a picture or the question changed
+
+Result: {verdicts, judged, kept, unjudged, likelyDefects, platformStyle, byOneOnly, gaveUpOn, noAnswers, unpaired}.
+`wf design app --verdicts <file>` writes the verdicts under the frames.

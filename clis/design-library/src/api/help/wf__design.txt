@@ -29,6 +29,12 @@ Commands:
   tokens --out <file> [--page <name>]
                          writes the script that makes the app's spacing, radii and font sizes Figma variables and
                          binds a page's equal values to them
+  app --screens <list> --visits <dir> --out <dir>
+                         draws the app's screens, as visits captured them, as pages of a design file
+  twins --screens <list> --visits <dir> --out <file>
+                         compares each screen on the iPhone with the same one in the browser, element by element
+  judge --screens <list> --visits <dir> --out <file>
+                         puts each such pair to three vision models at once and records what they name
   pack <script>... --out <dir>
                          packs written scripts into one file to upload and a short script a script that runs it
                          from the canvas, so an agent uploads a file where it would write every script out

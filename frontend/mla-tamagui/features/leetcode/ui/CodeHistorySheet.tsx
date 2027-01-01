@@ -119,12 +119,13 @@ export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
       </SheetHeader>
 
       {ordered.length === 0 ? (
-        <Stack paddingY={32} align="center" gap="sm" testID="CodeHistoryEmpty">
-          <Text variant="muted">
-            Versions are saved automatically before Format, Reset, a
-          </Text>
-          <Text variant="muted">language switch, or a voice edit.</Text>
-        </Stack>
+        <SheetScroll testID="CodeHistoryScroll">
+          <Stack paddingY={32} testID="CodeHistoryEmpty">
+            <Text variant="muted">
+              Versions are saved automatically before Format, Reset, a language switch, or a voice edit.
+            </Text>
+          </Stack>
+        </SheetScroll>
       ) : (
         <SheetScroll testID="CodeHistoryScroll">
           {ordered.map((snapshot) => (

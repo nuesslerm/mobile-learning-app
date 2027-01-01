@@ -37,7 +37,8 @@ export interface LayoutProps {
 export interface TextProps {
   children?: ReactNode;
   variant?: 'body' | 'title' | 'heading' | 'large' | 'small' | 'muted' | 'strong' | 'code';
-  tone?: 'default' | 'muted' | 'onAccent' | 'danger';
+  /** `onColor` is white in every skin and scheme: text on a colour or a picture the feature paints itself. */
+  tone?: 'default' | 'muted' | 'onAccent' | 'onColor' | 'danger';
   /** Set in capitals, as the label over a group. */
   caps?: boolean;
   /** Less than fully opaque, for a secondary line on an accent surface. */

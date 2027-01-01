@@ -1,4 +1,4 @@
-type Carry = { step: 'open' | 'run' | 'close'; page: string; name?: string; hash?: string };
+type Carry = { step: 'open' | 'run' | 'close'; page: string; programs?: { name: string; hash: string }[] };
 
 function hashed(text: string): string {
   let hash = 0x811c9dc5;
@@ -25,9 +25,14 @@ export async function carryPrograms(data: Carry) {
   }
   if (!held) throw new Error(`no page ${data.page}: run open.js and upload the package first`);
   await held.loadAsync();
-  const packed = held.findAll((node) => node.type === 'TEXT' && node.name === data.name).pop()?.characters;
-  if (packed === undefined) throw new Error(`the page ${data.page} holds no ${data.name}: upload the package first`);
-  if (hashed(packed) !== data.hash) throw new Error(`the page ${data.page} holds another ${data.name}: upload this package`);
-  const run = new Function('figma', `return (async () => {\n${decodeURIComponent(packed)}\n})();`);
-  return await run(figma);
+  const texts = held.findAll((node) => node.type === 'TEXT');
+  const programs = (data.programs ?? []).map(({ name, hash }) => {
+    const packed = texts.filter((node) => node.name === name).pop()?.characters;
+    if (packed === undefined) throw new Error(`the page ${data.page} holds no ${name}: upload the package first`);
+    if (hashed(packed) !== hash) throw new Error(`the page ${data.page} holds another ${name}: upload this package`);
+    return new Function('figma', `return (async () => {\n${decodeURIComponent(packed)}\n})();`);
+  });
+  const answers: unknown[] = [];
+  for (const program of programs) answers.push(await program(figma));
+  return answers.length === 1 ? answers[0] : answers;
 }

@@ -1,5 +1,5 @@
 // A page script: `wf browser layers` strips its types with Node and calls readLayers in the app's page.
-type LayersSpec = { id: string; page?: true } | { member: string };
+type LayersSpec = { id: string; page?: true } | { member: string } | { screen: true };
 interface Paint {
   hex: string;
   alpha: number;
@@ -52,6 +52,7 @@ interface Layer extends Box {
   layout?: FlexLayout;
   characters?: string;
   lines?: number;
+  brokenAsShown?: boolean;
   font?: Font;
   align?: string;
   decoration?: string;
@@ -60,6 +61,8 @@ interface Layer extends Box {
   field?: boolean;
   svg?: string;
   src?: string;
+  pixels?: string;
+  unread?: string;
   components?: string[];
   children?: Layer[];
 }
@@ -71,16 +74,23 @@ interface Edges {
 }
 type LayersRead = { error: string } | { screen: { width: number; height: number; dpr: number }; origin: { x: number; y: number }; backdrop: Paint | null; layers: number; root: Layer | null };
 
-export function readLayers(spec: LayersSpec): LayersRead {
+export async function readLayers(spec: LayersSpec): Promise<LayersRead> {
   const marked = (name: string, value: string) => Array.from(document.querySelectorAll(`[${name}]`)).find((e) => e.getAttribute(name) === value);
   const drawn = (e: Element | undefined): Element | undefined => (e && getComputedStyle(e).display === 'contents' ? drawn(e.firstElementChild ?? undefined) : e);
-  const root = 'id' in spec ? marked('data-testid', spec.id) : drawn(marked('data-ds-root', spec.member));
-  if (!root) return { error: 'id' in spec ? `no element with the test id ${spec.id}` : `no drawn root of the member ${spec.member}` };
-  const [asked, called] = 'id' in spec ? [spec.id, `the element with the test id ${spec.id}`] : [spec.member, `the member ${spec.member}`];
-  const paged = 'id' in spec && spec.page === true;
+  const find = (): { root?: Element; asked: string; called: string } => {
+    if ('screen' in spec) return { root: document.body, asked: 'screen', called: 'screen' };
+    if ('id' in spec) return { root: marked('data-testid', spec.id), asked: spec.id, called: `element with the test id ${spec.id}` };
+    return { root: drawn(marked('data-ds-root', spec.member)), asked: spec.member, called: `drawn root of the member ${spec.member}` };
+  };
+  const { root, asked, called } = find();
+  if (!root) return { error: `no ${called}` };
+  const whole = 'screen' in spec;
+  const paged = whole || ('id' in spec && spec.page === true);
   // What a page draws outside the tree the element is in: an open dialog or sheet, each a child of the body.
-  const outside = paged ? Array.from(document.body.children).filter((el) => !el.contains(root)) : [];
+  const outside = paged ? Array.from(document.body.children).filter((el) => !el.contains(root) && !root.contains(el)) : [];
   const LIMIT = 2000;
+  // A screen is what it shows: what is scrolled out of it is left out.
+  const offScreen = (r: Edges) => whole && (r.left >= innerWidth || r.top >= innerHeight || r.left + r.width <= 0 || r.top + r.height <= 0);
   let count = 0;
   // With the page, the element's box is the screen: what is drawn outside its tree is fixed to that.
   const boxOf = (el: Element): Edges => (el === root && paged ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : el.getBoundingClientRect());
@@ -237,12 +247,15 @@ export function readLayers(spec: LayersSpec): LayersRead {
     range.setStart(node, from);
     range.setEnd(node, to);
     const rect = range.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return [];
+    if (rect.width === 0 || rect.height === 0 || offScreen(rect)) return [];
     const lines = rows(range.getClientRects());
     // A run that starts part-way along a line is no box of wrapped text: the canvas would start it at the line's edge.
     const startsWithin = ['start', 'left'].includes(cs.textAlign) && lines.slice(1).some((line) => line.left < lines[0].left - 0.5);
     if (lines.length > 1 && (startsWithin || broken(el, cs).length)) return linesOf(node, range, cs, el);
-    return [textLayer(characters, rect, lines.length, cs, ink, el)];
+    const text = textLayer(characters, rect, lines.length, cs, ink, el);
+    // A screen stays as large as it is, so its text breaks where the page broke it.
+    const shownAs = whole && lines.length > 1 && !text.truncated ? linesOf(node, range, cs, el) : [];
+    return [shownAs.length === lines.length ? { ...text, characters: shownAs.map((line) => line.characters).join('\n'), brokenAsShown: true } : text];
   };
   // A field of one of these types shows no text; a password shows a dot for each character.
   const TEXTLESS = ['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'image'];
@@ -487,6 +500,45 @@ export function readLayers(spec: LayersSpec): LayersRead {
     if (role) out.role = role;
     return out;
   };
+  // How large a picture is drawn in a box, as a share of its own size; undefined for a fit the page script does not know.
+  const scaled = (fit: string, across: number, down: number): [number, number] | undefined => {
+    if (fit === 'cover') return [Math.max(across, down), Math.max(across, down)];
+    if (fit === 'contain') return [Math.min(across, down), Math.min(across, down)];
+    return fit === 'fill' || fit === '100% 100%' ? [across, down] : undefined;
+  };
+  const loaded = async (address: string): Promise<HTMLImageElement> => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.src = address;
+    await image.decode();
+    return image;
+  };
+  // What a box shows that only a picture can, as a PNG of the box's size: a screenshot would hold what stands on it too.
+  const pixelsOf = async (el: Element, cs: CSSStyleDeclaration, { width, height }: { width: number; height: number }): Promise<string> => {
+    const own = el instanceof HTMLCanvasElement ? el : null;
+    const image = el instanceof HTMLImageElement ? el : null;
+    const source = own ?? (await loaded(image ? image.currentSrc || image.src : cs.backgroundImage.slice(5, -2)));
+    const [wide, tall] = source instanceof HTMLImageElement ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height];
+    const fit = image || own ? cs.objectFit : cs.backgroundSize;
+    const scale = scaled(fit, width / wide, height / tall);
+    const at = (image || own ? cs.objectPosition : cs.backgroundPosition).split(' ').map((part) => (part.endsWith('%') ? parseFloat(part) / 100 : NaN));
+    if (!scale || at.length !== 2 || at.some(Number.isNaN)) throw new Error(`a picture placed by ${fit} at ${at.join(' ')}`);
+    const sheet = document.createElement('canvas');
+    [sheet.width, sheet.height] = [width, height].map((side) => Math.max(1, Math.round(side * devicePixelRatio)));
+    const pen = sheet.getContext('2d');
+    if (!pen) throw new Error('the page gives no canvas to draw on');
+    pen.imageSmoothingQuality = 'high';
+    pen.scale(devicePixelRatio, devicePixelRatio);
+    const [broad, high] = [wide * scale[0], tall * scale[1]];
+    pen.drawImage(source, (width - broad) * at[0], (height - high) * at[1], broad, high);
+    return sheet.toDataURL('image/png').replace(/^[^,]*,/, '');
+  };
+  const loading: Promise<void>[] = [];
+  const pictured = (out: Layer, el: Element, cs: CSSStyleDeclaration): Layer => {
+    if (!whole || !(['image', 'canvas'].includes(out.type) || out.backgroundImage?.startsWith('url("'))) return out;
+    loading.push(pixelsOf(el, cs, out).then((pixels) => void (out.pixels = pixels), (error) => void (out.unread = String(error))));
+    return out;
+  };
   // What is one layer whatever it holds; undefined for a box whose children are layers of their own.
   const leaf = (el: Element, cs: CSSStyleDeclaration, tag: string, out: Layer): Layer | undefined => {
     const picture = pictureOf(el, cs);
@@ -514,8 +566,9 @@ export function readLayers(spec: LayersSpec): LayersRead {
     const tag = el.tagName.toLowerCase();
     const out = named(el, tag, isRoot);
     if (tag === 'svg') {
-      const { width, height } = el.getBoundingClientRect();
-      if (width === 0 || height === 0) return null;
+      const edge = el.getBoundingClientRect();
+      const { width, height } = edge;
+      if (width === 0 || height === 0 || offScreen(edge)) return null;
       count += 1;
       const { lifted, words } = wordsOf(el);
       const svg = svgMarkup(el, { width, height }, lifted);
@@ -526,17 +579,18 @@ export function readLayers(spec: LayersSpec): LayersRead {
     }
     paint(cs, out);
     layout(el, cs, out);
-    const whole = leaf(el, cs, tag, out);
-    if (whole) {
+    const gone = !isRoot && offScreen(el.getBoundingClientRect());
+    const single = gone ? undefined : leaf(el, cs, tag, out);
+    if (single) {
       count += 1;
-      return whole;
+      return pictured(single, el, cs);
     }
     const children = childrenOf(el, cs);
     const painted = out.fill || out.backgroundImage || out.border || out.shadow || out.backdropFilter;
-    if (!isRoot && !painted && children.length === 0) return null;
+    if (!isRoot && (gone || !painted) && children.length === 0) return null;
     count += 1;
     if (children.length) out.children = children;
-    return out;
+    return pictured(out, el, cs);
   };
   // A painted inline box a line break cuts, as one box a line: each holds what lies on its line, the first keeps the
   // start's corners and edge, the last the end's.
@@ -560,7 +614,8 @@ export function readLayers(spec: LayersSpec): LayersRead {
   const tree = layer(root, true);
   const beside = tree ? outside.flatMap(pieces) : [];
   if (tree && beside.length) tree.children = [...(tree.children ?? []), ...beside];
-  if (count >= LIMIT) return { error: `${called} holds more than ${LIMIT} layers` };
+  if (count >= LIMIT) return { error: `the ${called} holds more than ${LIMIT} layers` };
+  await Promise.all(loading);
   const edge = boxOf(root);
   // elementsFromPoint skips what takes no pointer events, so the search is by box: the last opaque one in document order.
   const behind = (): Paint | null => {

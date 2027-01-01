@@ -27,7 +27,8 @@ def is_update(export: Path) -> bool:
 
 def _asset(base: str, asset: dict[str, str]) -> Document:
     kind = mimetypes.guess_type(f"asset.{asset['ext']}")[0] or "application/octet-stream"
-    return {"key": Path(asset["path"]).name, "url": f"{base}/{asset['path']}", "fileExtension": f".{asset['ext']}", "contentType": kind}
+    # The device keeps an asset as its key and its extension, and looks a page of the app up by that name.
+    return {"key": Path(asset["path"]).stem, "url": f"{base}/{asset['path']}", "fileExtension": f".{asset['ext']}", "contentType": kind}
 
 
 def manifest(export: Path, base: str) -> Document:

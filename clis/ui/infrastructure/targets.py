@@ -17,12 +17,16 @@ class FileCaptures:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
 
-    def save(self, screen: str, observation: object, screenshot: Callable[[str], object], /) -> Document:
-        picture, elements = self.directory / f"{screen}.png", self.directory / f"{screen}.json"
+    def save(self, screen: str, observation: object, records: dict[str, tuple[str, Callable[[str], object]]], /) -> Document:
+        elements = self.directory / f"{screen}.json"
         write_document(elements, observation)
-        picture.unlink(missing_ok=True)
-        screenshot(str(picture.resolve()))
-        return {"screenshot": picture.name, "elements": elements.name}
+        saved: Document = {"elements": elements.name}
+        for name, (extension, write) in records.items():
+            file = self.directory / f"{screen}.{extension}"
+            file.unlink(missing_ok=True)
+            write(str(file.resolve()))
+            saved[name] = file.name
+        return saved
 
 
 def _arrive_ms(fixture: Document) -> int:

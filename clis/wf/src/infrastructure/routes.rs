@@ -110,9 +110,20 @@ fn ui(args: &[String]) -> Option<i32> {
     })
 }
 
+/// A server runs until it is stopped; this only ends one that was forgotten.
+const SERVED: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
+/// A visit is bounded a screen at a time; this is for a whole list, a screen in up to two minutes.
+const VISITED: std::time::Duration = std::time::Duration::from_secs(4 * 3600);
+
 fn ui_timeout(args: &[String]) -> std::time::Duration {
     let standard = std::time::Duration::from_secs(1800);
     let [group, verb, operation, options @ ..] = args else { return standard; };
+    if [group, verb, operation] == ["crawl", "fixture", "serve"] {
+        return SERVED;
+    }
+    if group == "crawl" && args.iter().any(|arg| arg == "--targets" || arg.starts_with("--targets=")) {
+        return VISITED;
+    }
     if [group, verb, operation] != ["crawl", "dataset", "stage"] {
         return standard;
     }
@@ -355,6 +366,18 @@ fn mcp_guard(rest: &[String]) -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_fixture_server_and_a_visit_of_a_list_when_timed_then_neither_ends_after_half_an_hour() {
+        // Given the server of a fixture build, a visit of a whole screen list, and a crawl
+        let words = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
+        let hours = |line: &str| super::ui_timeout(&words(line)).as_secs_f64() / 3600.0;
+        // When each is given its time
+        let [server, visit, crawl] = ["crawl fixture serve --export site", "crawl --targets list.json --platform ios", "crawl --platform ios --device one"].map(hours);
+        // Then the server outlives every visit it serves, the visit has hours, and the crawl its half hour
+        assert!(server > visit && visit >= 3.0, "{server} {visit}");
+        assert_eq!(crawl, 0.5);
+    }
+
     #[test]
     fn given_a_large_crawl_archive_when_staging_then_the_cli_has_time_for_all_parts() {
         // Given a screenshot archive and both forms of SQLite evidence

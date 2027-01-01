@@ -35,7 +35,16 @@ function useColors() {
 
 type Colors = ReturnType<typeof useColors>;
 
-function buttonInk({ look, emphasis = CONTROL.defaultEmphasis, tone }: ButtonProps, colors: Colors) {
+/** One choice of a set is filled while it is the picked one, as in a segmented control. */
+function emphasisOf({ emphasis, selected }: ButtonProps): NonNullable<ButtonProps['emphasis']> {
+  if (emphasis) return emphasis;
+  if (selected === undefined) return CONTROL.defaultEmphasis;
+  return selected ? 'primary' : 'outline';
+}
+
+function buttonInk(props: ButtonProps, colors: Colors) {
+  const { look, tone } = props;
+  const emphasis = emphasisOf(props);
   const danger = tone === 'danger';
   if (look?.color) return look.color;
   if (emphasis === 'primary') return danger ? colors.inkOnFill : colors.onAccent;
@@ -44,7 +53,9 @@ function buttonInk({ look, emphasis = CONTROL.defaultEmphasis, tone }: ButtonPro
   return emphasis === 'plain' ? colors.accentStrong : colors.textPrimary;
 }
 
-function buttonStyle({ look, emphasis = CONTROL.defaultEmphasis, tone, selected, size, shape }: ButtonProps, colors: Colors): ViewStyle {
+function buttonStyle(props: ButtonProps, colors: Colors): ViewStyle {
+  const { look, tone, selected, size, shape } = props;
+  const emphasis = emphasisOf(props);
   const danger = tone === 'danger';
   const surface = {
     primary: danger ? colors.statusRed : colors.accentBlue,

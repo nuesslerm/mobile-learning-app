@@ -10,7 +10,7 @@ import { useTabColors } from './TabControls';
 import { useCopyMessage } from '../../state/useCopyMessage';
 import { useCodingAgent } from '../../state/useCases';
 import { useNoteDraft } from '../../state/workspaceTabs/noteQuery';
-import { TabText as Text } from './tabParts';
+import { TabFailure, TabText as Text } from './tabParts';
 
 type Props = {
   directory: string;
@@ -181,19 +181,12 @@ export function MarkdownNoteTab({
           </View>
         </View>
       )}
-      {!reloading && !draft && !!error && (
-        <>
-          <Text accessibilityRole="alert" style={{ color, padding: 16 }}>
-            {error}
-          </Text>
-          <Button label="Retry" onPress={() => void reload(false)} />
-        </>
-      )}
+      {!reloading && !draft && !!error && <TabFailure message={error} color={color} action="Retry" onAction={() => void reload(false)} />}
       {confirmDiscard && (
         <BottomSheet
           onClose={() => setConfirmDiscard(false)}
           style={{
-            backgroundColor: c.bg,
+            backgroundColor: c.surface,
             borderTopLeftRadius: 22,
             borderTopRightRadius: 22,
             padding: 16,
@@ -212,9 +205,9 @@ export function MarkdownNoteTab({
                 Replace the phone draft with the latest desktop file?
               </Text>
               <View
-                style={{ flexDirection: 'row', justifyContent: 'flex-end' }}
+                style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}
               >
-                <Button label="Cancel" onPress={() => dismiss()} />
+                <Button label="Cancel" emphasis="secondary" onPress={() => dismiss()} />
                 <Button
                   label="Discard"
                   tone="danger"

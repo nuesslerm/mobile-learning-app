@@ -1,44 +1,8 @@
 // The Figma half of the library generator: draws packed layer trees (`wf figma script`) as component sets, one variant
 // per showcase state. A set or variant that exists is redrawn in place, so its instances keep pointing at it.
 
-type Colour = string | [string, number];
-// A number is a place in the data's `colours`: a dark and light pair, painted through its Scheme variable.
-type Ink = Colour | number;
-type Side = 0 | [number, Ink];
-
-interface Tree {
-  b: [number, number, number, number];
-  p?: string;
-  n?: string;
-  v?: number;
-  f?: Ink;
-  tx?: string;
-  fs?: [number, number];
-  // The family the page named, when it is not the system font.
-  ff?: string;
-  ln?: number;
-  // The whole points the text's width reaches on the page, where its box on whole pixels reaches another.
-  rw?: number;
-  bx?: 1;
-  tn?: 1;
-  // The page cuts the text off in its box, with an ellipsis.
-  cu?: 1;
-  // The space the page sets between letters, in pixels, on top of the font's own.
-  ls?: number;
-  a?: 'c' | 'r';
-  s?: Side | Side[];
-  // The shadows of the box, first on top: [x, y, blur, spread, colour, 1 where it falls inside the box].
-  e?: [number, number, number, number, Ink, 0 | 1][];
-  r?: number | number[];
-  o?: number;
-  c?: 1;
-  // A flex box as auto-layout: [h | v, gap, padding (one number or top, right, bottom, left), justify, align, hugs].
-  l?: [string, number, number | number[], string, string, string?];
-  // Inside an auto-layout: which way the box fills it (`f-`, `-f`, `ff`), or `ab` where it stands out of the flow.
-  z?: string;
-  ab?: 1;
-  k?: Tree[];
-}
+import { artist, loadFonts, paint, paintBorder, paintFrame } from './layers.mts';
+import type { CanvasNode, Colour, Effect, FontName, Frame, Icon, Ink, Inks, Page, Paint, Text, TextFit, Tree, Variable } from './layers.mts';
 
 interface LibraryData {
   page: string;
@@ -47,35 +11,10 @@ interface LibraryData {
   colours?: [string, Colour, Colour][];
   // Device pixels a point of the captures: an auto-layout is kept where every box stays on its pixels.
   dpr?: number;
-  icons: (string | [string, Record<string, number>])[];
+  icons: Icon[];
   // A variant marked `bind` is in the file as captured: its tree holds paints only, and only they are set.
   // A variant marked `arrange` is in the file too: its tree holds layouts only, and only its auto-layout is switched on.
   sets: { name: string; backdrop: Ink | null; variants: { name: string; tree: Tree; bind?: 1; arrange?: 1 }[] }[];
-}
-
-interface Paint {
-  type: 'SOLID';
-  visible?: boolean;
-  color: { r: number; g: number; b: number };
-  opacity: number;
-  boundVariables?: { color?: unknown };
-}
-
-interface Effect {
-  type: 'INNER_SHADOW' | 'DROP_SHADOW';
-  color: { r: number; g: number; b: number; a: number };
-  offset: { x: number; y: number };
-  radius: number;
-  spread: number;
-  visible: boolean;
-  blendMode: 'NORMAL';
-}
-
-interface Variable {
-  id: string;
-  name: string;
-  variableCollectionId: string;
-  setValueForMode(mode: string, value: unknown): void;
 }
 
 interface Collection {
@@ -84,84 +23,6 @@ interface Collection {
   modes: { modeId: string; name: string }[];
   addMode(name: string): string;
   renameMode(mode: string, name: string): void;
-}
-
-interface FontName {
-  family: string;
-  style: string;
-}
-
-interface CanvasNode {
-  fills?: unknown;
-  strokes?: unknown;
-  children?: readonly CanvasNode[];
-  id: string;
-  name: string;
-  type: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  opacity: number;
-  constraints: { horizontal: string; vertical: string };
-  layoutPositioning?: string;
-  absoluteBoundingBox: { x: number; y: number; width: number; height: number };
-  parent?: { layoutMode?: string } | null;
-  layoutSizingHorizontal?: string;
-  layoutSizingVertical?: string;
-  remove(): void;
-}
-
-interface Parent {
-  children: readonly CanvasNode[];
-  appendChild(node: CanvasNode): void;
-}
-
-interface Frame extends Omit<CanvasNode, 'children'>, Parent {
-  fills: Paint[];
-  strokes: Paint[];
-  effects: Effect[];
-  strokeAlign: string;
-  strokeTopWeight: number;
-  strokeRightWeight: number;
-  strokeBottomWeight: number;
-  strokeLeftWeight: number;
-  topLeftRadius: number;
-  topRightRadius: number;
-  bottomRightRadius: number;
-  bottomLeftRadius: number;
-  clipsContent: boolean;
-  layoutMode: string;
-  layoutWrap: string;
-  itemSpacing: number;
-  counterAxisSpacing: number;
-  paddingLeft: number;
-  paddingRight: number;
-  paddingTop: number;
-  paddingBottom: number;
-  primaryAxisSizingMode: string;
-  counterAxisSizingMode: string;
-  primaryAxisAlignItems: string;
-  counterAxisAlignItems: string;
-  strokesIncludedInLayout: boolean;
-  resize(width: number, height: number): void;
-}
-
-interface Text extends CanvasNode {
-  fontName: FontName;
-  fontSize: number;
-  characters: string;
-  lineHeight: { unit: 'PIXELS'; value: number };
-  letterSpacing: { unit: 'PIXELS'; value: number };
-  fills: Paint[];
-  textAutoResize: string;
-  textTruncation: 'DISABLED' | 'ENDING';
-  resize(width: number, height: number): void;
-}
-
-interface Page extends Parent {
-  id: string;
-  name: string;
 }
 
 interface Figma {
@@ -185,13 +46,6 @@ interface Figma {
   combineAsVariants(nodes: Frame[], parent: Page): Frame;
 }
 
-interface TextFit {
-  variant: string;
-  text: string;
-  web: number;
-  figma: number;
-}
-
 interface Built {
   page: string;
   sets: { name: string; id: string; created: boolean; variants: { name: string; id: string; created: boolean; width: number; height: number }[] }[];
@@ -208,38 +62,12 @@ interface Built {
 
 declare const figma: Figma;
 
-const STYLES: Record<number, string[]> = {
-  100: ['Thin'],
-  200: ['Extra Light', 'ExtraLight', 'Ultralight'],
-  300: ['Light'],
-  400: ['Regular'],
-  500: ['Medium'],
-  600: ['Semi Bold', 'Semibold', 'SemiBold'],
-  700: ['Bold'],
-  800: ['Extra Bold', 'ExtraBold', 'Heavy'],
-  900: ['Black'],
-};
-
-// A fixed-width family a canvas may lack, with the one drawn in its place: such a text is spaced to the page's width.
-const STAND_INS: Record<string, string> = { Menlo: 'Roboto Mono', 'SF Mono': 'Roboto Mono', Monaco: 'Roboto Mono', 'ui-monospace': 'Roboto Mono', monospace: 'Roboto Mono' };
-
-// The system font spaces its letters by size (its `trak` table, in 1/2048 em); Figma's SF Pro does not.
-const TRACKING: Record<string, [number, number][]> = {
-  'SF Pro': [[6, 82], [9, 38], [10, 24], [11, 12], [12, 0], [13, -12], [14, -22], [15, -32], [16, -40], [17, -52], [20, -46], [22, -24], [24, 6], [28, 28], [32, 26], [36, 21], [50, 14], [64, 7], [80, 0]],
-};
-const PINS: Record<string, string> = { l: 'MIN', r: 'MAX', c: 'CENTER', s: 'STRETCH', x: 'SCALE' };
 const ALONG: Record<string, string> = { l: 'MIN', c: 'CENTER', r: 'MAX', b: 'SPACE_BETWEEN' };
 const ACROSS: Record<string, string> = { l: 'MIN', c: 'CENTER', r: 'MAX', b: 'BASELINE' };
 const SET_GAP = 64;
 const SKINS = 'Skin';
 const SCHEMES = 'Scheme';
 const SET_WIDTH = 1248;
-
-function paint(colour: Colour): Paint {
-  const [hex, alpha] = typeof colour === 'string' ? [colour, 1] : colour;
-  const n = Number.parseInt(hex.slice(1), 16);
-  return { type: 'SOLID', color: { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }, opacity: alpha };
-}
 
 // A pair's variable in the Scheme collection, `<skin>/<name>`, holds its dark colour in the Dark mode and its light one
 // in the Light mode, alpha included: what is painted with it follows the mode it stands in.
@@ -283,83 +111,6 @@ async function skinBackdrop(skin: string, backdrop: Colour, pair: Variable | und
   const variable = named('backdrop', 'COLOR');
   variable.setValueForMode(mode, pair ? figma.variables.createVariableAlias(pair) : { ...color, a: opacity });
   return variable;
-}
-
-function tracking(family: string, size: number): number {
-  const table = TRACKING[family] ?? [[0, 0]];
-  const above = table.findIndex(([at]) => at >= size);
-  const [high, units] = table[above < 0 ? table.length - 1 : above];
-  const [low, before] = above > 0 ? table[above - 1] : [high, units];
-  const between = high === low ? units : before + ((units - before) * (size - low)) / (high - low);
-  return (between * size) / 2048;
-}
-const face = (family: string | undefined, weight: number) => `${family ?? ''}/${weight}`;
-
-function faces(tree: Tree, into: Map<string, [string | undefined, number]>): Map<string, [string | undefined, number]> {
-  if (tree.fs) into.set(face(tree.ff, tree.fs[1]), [tree.ff, tree.fs[1]]);
-  for (const child of tree.k ?? []) faces(child, into);
-  return into;
-}
-
-async function loadFace(family: string, weight: number): Promise<FontName | undefined> {
-  for (const style of STYLES[weight] ?? ['Regular']) {
-    const font = { family, style };
-    if (await figma.loadFontAsync(font).then(() => true, () => false)) return font;
-  }
-  return undefined;
-}
-
-interface Fonts {
-  loaded: Map<string, FontName>;
-  standIns: Record<string, string>;
-}
-
-async function loadFonts(data: LibraryData): Promise<Fonts> {
-  const used = new Map<string, [string | undefined, number]>();
-  for (const set of data.sets) for (const variant of set.variants) faces(variant.tree, used);
-  const fonts: Fonts = { loaded: new Map(), standIns: {} };
-  for (const [key, [named, weight]] of used) {
-    const family = named ?? data.font;
-    const other = STAND_INS[family];
-    const own = await loadFace(family, weight);
-    const font = own ?? (other ? await loadFace(other, weight) : undefined);
-    if (!font) throw new Error(`the font ${family} has no style for weight ${weight} that this file can load`);
-    if (!own && other) fonts.standIns[family] = other;
-    fonts.loaded.set(key, font);
-  }
-  return fonts;
-}
-
-function sidesOf(tree: Tree): Side[] {
-  const border = tree.s ?? 0;
-  return Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
-}
-
-type Inks = { ink: (colour: Ink) => Paint; shade: (colour: Ink, lengths: number[], inside: boolean) => Effect };
-// The way into a box from its top, right, bottom and left side.
-const INWARD = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-
-// One stroke has one colour: a side in another colour is an inner shadow as deep as the side is wide, which shows on a fill.
-function paintBorder(node: Frame, tree: Tree, { ink, shade }: Inks): void {
-  const sides = sidesOf(tree);
-  const first = sides.find((side): side is [number, Ink] => side !== 0);
-  const apart = (side: Side): side is [number, Ink] => side !== 0 && JSON.stringify(side[1]) !== JSON.stringify(first?.[1]);
-  node.strokes = first ? [ink(first[1])] : [];
-  node.strokeAlign = 'INSIDE';
-  [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight] = sides.map((side) => (side === 0 || apart(side) ? 0 : side[0]));
-  const edges = sides.flatMap((side, at) => (apart(side) ? [shade(side[1], [INWARD[at][0] * side[0], INWARD[at][1] * side[0], 0, 0], true)] : []));
-  node.effects = [...edges, ...(tree.e ?? []).map(([x, y, blur, spread, colour, inside]) => shade(colour, [x, y, blur, spread], inside === 1))];
-}
-
-function paintFrame(node: Frame, tree: Tree, inks: Inks): void {
-  const [, , width, height] = tree.b;
-  node.resize(Math.max(width, 0.01), Math.max(height, 0.01));
-  node.fills = tree.f !== undefined ? [inks.ink(tree.f)] : [];
-  node.clipsContent = tree.c === 1;
-  const radii = typeof tree.r === 'number' ? [tree.r, tree.r, tree.r, tree.r] : (tree.r ?? [0, 0, 0, 0]);
-  [node.topLeftRadius, node.topRightRadius, node.bottomRightRadius, node.bottomLeftRadius] = radii;
-  paintBorder(node, tree, inks);
-  node.opacity = tree.o ?? 1;
 }
 
 type Spot = Pick<CanvasNode, 'x' | 'y' | 'width' | 'height' | 'constraints'>;
@@ -436,14 +187,13 @@ function arrange(node: CanvasNode, tree: Tree, path: string, run: Run): void {
 }
 
 export async function buildLibrary(data: LibraryData): Promise<Built> {
-  const fonts = await loadFonts(data);
+  const fonts = await loadFonts(data.sets.flatMap((set) => set.variants.map((variant) => variant.tree)), data.font);
   let page = figma.root.children.find((candidate) => candidate.name === data.page);
   if (!page) {
     page = figma.createPage();
     page.name = data.page;
   }
   await figma.setCurrentPageAsync(page);
-  const texts: TextFit[] = [];
   const pairs = data.colours ?? [];
   const scheme = await schemeColours(data.skin, pairs);
   const dark = (colour: Ink): Colour => (typeof colour === 'number' ? pairs[colour][1] : colour);
@@ -496,62 +246,10 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     return layers.length === drawn.length && layers.every((layer, at) => rebind(drawn[at], layer));
   }
 
-  function drawIcon(tree: Tree, place: number, variant: string): CanvasNode {
-    const icon = data.icons[place] ?? '<svg/>';
-    const node = figma.createNodeFromSvg(typeof icon === 'string' ? icon : icon[0]);
-    if (typeof icon !== 'string' && !bindIcon(node, icon[1])) built.uneven.push(`${variant}/${tree.n ?? 'icon'}`);
-    node.name = tree.n ?? 'icon';
-    return node;
-  }
-
-  function drawText(tree: Tree, characters: string, [size, weight]: NonNullable<Tree['fs']>, variant: string): CanvasNode {
-    const [, , width, height] = tree.b;
-    const lines = tree.ln ?? 1;
-    const text = figma.createText();
-    text.fontName = fonts.loaded.get(face(tree.ff, weight)) ?? { family: data.font, style: 'Regular' };
-    const standsIn = tree.ff !== undefined && text.fontName.family !== tree.ff;
-    text.fontSize = size;
-    text.letterSpacing = { unit: 'PIXELS', value: tracking(text.fontName.family, size) + (tree.ls ?? 0) };
-    text.characters = characters;
-    text.lineHeight = { unit: 'PIXELS', value: height / lines };
-    text.fills = tree.f !== undefined ? [ink(tree.f)] : [];
-    text.name = tree.n ?? characters;
-    // A field's text keeps the field's box whatever its words need; wrapped text keeps its width and grows down.
-    text.textAutoResize = tree.bx || tree.cu ? 'NONE' : lines > 1 ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
-    if (tree.cu) text.textTruncation = 'ENDING';
-    // The canvas cannot set figures tabular, a stand-in is not as wide, and its own font can land a point off: such a text
-    // is spaced to the whole point the page's width reaches. Further off in its own font is a difference to report.
-    const reach = tree.rw ?? Math.ceil(width - 0.01);
-    if (text.textAutoResize !== 'WIDTH_AND_HEIGHT') text.resize(width, height);
-    else if (characters && (tree.tn || standsIn || Math.abs(reach - text.width) <= 1)) text.letterSpacing = { unit: 'PIXELS', value: text.letterSpacing.value + (reach - text.width) / characters.length };
-    texts.push({ variant, text: characters, web: width, figma: Math.round(text.width * 100) / 100 });
-    return text;
-  }
-
-  function drawBox(tree: Tree, variant: string): CanvasNode {
-    const [x, y] = tree.b;
-    const frame = figma.createFrame();
-    frame.name = tree.n ?? 'box';
-    paintFrame(frame, tree, pens);
-    for (const child of tree.k ?? []) draw(child, frame, x, y, variant);
-    return frame;
-  }
-
-  function draw(tree: Tree, parent: Parent, originX: number, originY: number, variant: string): void {
-    const [x, y, width] = tree.b;
-    const node = tree.v !== undefined ? drawIcon(tree, tree.v, variant)
-      : tree.tx !== undefined && tree.fs ? drawText(tree, tree.tx, tree.fs, variant) : drawBox(tree, variant);
-    parent.appendChild(node);
-    const spare = tree.tx !== undefined ? width - node.width : 0;
-    node.x = x - originX + (tree.a === 'c' ? spare / 2 : tree.a === 'r' ? spare : 0);
-    node.y = y - originY;
-    const pins = tree.p ?? 'll';
-    node.constraints = { horizontal: PINS[pins[0] ?? 'l'] ?? 'MIN', vertical: PINS[pins[1] ?? 'l'] ?? 'MIN' };
-  }
-
+  const { draw, drawn } = artist({ icons: data.icons, font: data.font, fonts, pens, bindIcon });
   const backdrop = data.sets.find((set) => set.backdrop !== null)?.backdrop ?? null;
   const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
-  const built: Built = { page: page.id, sets: [], texts, standIns: fonts.standIns, unbound: [], uneven: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
+  const built: Built = { page: page.id, sets: [], texts: drawn.texts, standIns: fonts.standIns, unbound: [], uneven: drawn.uneven, arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   // Brings one variant up to date; undefined where it was only to be changed and could not be.
   function drawVariant(variant: LibraryData['sets'][number]['variants'][number], kept: Frame | undefined, path: string): Frame | undefined {

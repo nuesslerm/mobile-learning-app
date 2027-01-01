@@ -11,7 +11,7 @@ import unittest
 
 CLIS = Path(__file__).resolve().parents[2]
 # The harness double: an app of a few pages, where a tap shows what the page lists under the tapped control,
-# a scroll shows what is below, and the address names the scenario the app says it is in.
+# a scroll shows what is below or above, and the address names the scenario the app says it is in.
 HARNESS = '''#!{python}
 import json, os, pathlib, re, sys
 app = json.loads(pathlib.Path(os.environ["APP"]).read_text())
@@ -28,12 +28,23 @@ path, scenario, taps = json.loads(state.read_text())
 page = app.get(path, {{"route": "/", "shows": ["Home"]}})
 page = {{**page, **page.get("under", {{}}).get(scenario, {{}})}}
 if verb in ("tap-on", "scroll-until-visible"):
-    taps.append("below" if verb == "scroll-until-visible" else re.sub(r"\\\\(.)", r"\\1", rest[1].strip("^$")))
+    scrolled = "above" if "UP" in rest else "below"
+    taps.append(scrolled if verb == "scroll-until-visible" else re.sub(r"\\\\(.)", r"\\1", rest[1].strip("^$")))
     state.write_text(json.dumps([path, scenario, taps]))
     print('{{"ok": true}}')
 elif verb == "take-screenshot":
     pathlib.Path(rest[0]).write_text(json.dumps([path, scenario, taps]))
     print('{{"ok": true}}')
+elif verb == "layers":
+    pathlib.Path(rest[rest.index("--out") + 1]).write_text(json.dumps({{"root": {{"name": rest[0], "shows": taps}}}}))
+    print('{{"ok": true}}')
+elif verb == "get-logs-since":
+    print(json.dumps({{"ok": True, "result": {{"lines": ["error: chunk failed on " + path], "cursor": 1, "dropped": 0}}}}))
+elif verb == "hierarchy" and page.get("dies") and not taps:
+    page_of = json.loads(pathlib.Path(os.environ["APP"]).read_text())
+    page_of[path]["dies"] = False
+    pathlib.Path(os.environ["APP"]).write_text(json.dumps(page_of))
+    print(json.dumps({{"ok": False, "error": "The app is not running"}}))
 elif verb == "hierarchy":
     shows = [*page["shows"], *(name for tap in taps for name in page.get("taps", {{}}).get(tap, []))]
     rows = [{{"id": name, "label": name, "visible": True, "enabled": True}} for name in shows]
@@ -42,10 +53,15 @@ elif verb == "hierarchy":
         rows.append({{"id": "fuzzer-fixture-scenario", "label": page.get("scenario", scenario), "visible": True}})
     result = {{"dom": rows, "accessibility": []}}
     if "further" in page:
-        below = 0 if "below" in taps else 900
+        below = 900 * max(page.get("scrolls", 1) - taps.count("below"), 0)
         frame = lambda y, height: {{"x": 0, "y": y, "width": 400, "height": height}}
         result = [{{"type": "XCUIElementTypeApplication", "frame": frame(0, 800)}},
                   *({{**row, "frame": frame(below if row["id"] in page["further"] else 0, 40)}} for row in rows)]
+    if "slides" in page:
+        readings = page["slides"][min(len(taps), len(page["slides"]) - 1)]
+        taps.append("read")
+        state.write_text(json.dumps([path, scenario, taps]))
+        rows[0]["bounds"] = {{"top": readings, "bottom": readings + 40}}
     print(json.dumps({{"ok": True, "result": result}}))
 '''
 
@@ -67,9 +83,9 @@ class TargetTests(unittest.TestCase):
         self.harness.chmod(self.harness.stat().st_mode | stat.S_IXUSR)
 
     def crawl(self, app: dict[str, Any], screens: list[dict[str, Any]], *, schema: str = "ui-screens/1",
-              reset: str = "http://127.0.0.1:1/", platform: str = "browser") -> dict[str, Any]:
+              reset: str = "http://127.0.0.1:1/", platform: str = "browser", arrive_ms: int = 400) -> dict[str, Any]:
         for name, document in (("app", app), ("screens", {"schema": schema, "screens": screens}), ("catalog", {"fixtures": [{
-                "id": "app", "reset": reset, "arriveMs": 400}]})):
+                "id": "app", "reset": reset, "arriveMs": arrive_ms}]})):
             (self.directory / f"{name}.json").write_text(json.dumps(document), encoding="utf-8")
         ran = subprocess.run(
             [sys.executable, "-B", "-m", "ui", "--wf", str(self.harness), "crawl", "--targets", str(self.directory / "screens.json"),
@@ -105,6 +121,8 @@ class TargetTests(unittest.TestCase):
         # And the capture of the sheet was taken with the sheet open
         self.assertEqual(json.loads((report.parent / rows[1]["screenshot"]).read_text()), ["/problem/two-sum", "ready", ["Choose"]])
         self.assertIn("Sheet", [row["id"] for row in json.loads((report.parent / rows[1]["elements"]).read_text())["dom"]])
+        # And so were its layers, read from the whole screen
+        self.assertEqual(json.loads((report.parent / rows[1]["layers"]).read_text())["root"], {"name": "--screen", "shows": ["Choose"]})
 
     def test_given_screens_the_app_does_not_reach_when_visited_then_each_says_why_and_the_rest_go_on(self) -> None:
         # Given screens that each miss something else, and a last one that is fine
@@ -142,6 +160,8 @@ class TargetTests(unittest.TestCase):
         # And a screen that was opened but is the wrong one still has its picture
         moved = json.loads(Path(receipt["report"]).read_text())["screens"][0]
         self.assertIn("screenshot", moved)
+        # And what the page said on its console
+        self.assertEqual(moved["console"], ["error: chunk failed on /gone"])
 
     def test_given_a_state_that_looks_like_an_earlier_one_when_visited_then_the_report_names_the_earlier_one(self) -> None:
         # Given two routes that show the same elements
@@ -153,6 +173,31 @@ class TargetTests(unittest.TestCase):
         # Then the second says it is the same picture as the first
         rows = json.loads(Path(receipt["report"]).read_text())["screens"]
         self.assertEqual([row.get("sameAs") for row in rows], [None, "old"])
+
+    def test_given_a_sheet_that_slides_in_when_visited_then_its_picture_waits_until_it_stands(self) -> None:
+        # Given a sheet whose elements are all there from the first reading, at another height in each of the first four
+        app = {"/sheet": {"route": "/sheet", "shows": ["Sheet"], "slides": [800, 500, 200, 50, 0]}}
+
+        # When it is visited
+        receipt = self.crawl(app, [listed("sheet", "/sheet", landmarks=("Sheet",))], arrive_ms=5_000)
+
+        # Then the picture was taken after two readings found it in the same place
+        report = Path(receipt["report"])
+        row = json.loads(report.read_text())["screens"][0]
+        self.assertEqual(json.loads((report.parent / row["screenshot"]).read_text())[2], ["read"] * 6)
+
+    def test_given_a_sheet_that_starts_to_slide_under_the_camera_when_visited_then_its_picture_is_taken_again(self) -> None:
+        # Given a sheet that two readings find in one place, and that moves only after them
+        app = {"/sheet": {"route": "/sheet", "shows": ["Sheet"], "slides": [800, 800, 300, 0]}}
+
+        # When it is visited
+        receipt = self.crawl(app, [listed("sheet", "/sheet", landmarks=("Sheet",))], arrive_ms=5_000)
+
+        # Then the picture and the elements kept are of the sheet where it came to stand
+        report = Path(receipt["report"])
+        row = json.loads(report.read_text())["screens"][0]
+        self.assertEqual(json.loads((report.parent / row["screenshot"]).read_text())[2], ["read"] * 4)
+        self.assertEqual(json.loads((report.parent / row["elements"]).read_text())["dom"][0]["bounds"]["top"], 0)
 
     def test_given_a_base_view_whose_landmark_is_further_down_when_visited_then_its_picture_is_the_top_of_the_page(self) -> None:
         # Given a page that says its route and scenario, with the listed element below the fold
@@ -179,6 +224,24 @@ class TargetTests(unittest.TestCase):
         # Then the row was tapped and the sheet is open
         self.assertEqual(receipt["counts"]["reached"], 1)
 
+    def test_given_an_iphone_page_of_several_screens_when_what_tells_the_state_is_at_its_foot_then_it_is_scrolled_to_in_turns(self) -> None:
+        # Given a page whose empty note comes on the screen with the third scroll
+        app = {"/reports": {"route": "/reports", "shows": ["Title", "EmptyNote"], "further": ["EmptyNote"], "scrolls": 3}}
+        # When it is visited
+        receipt = self.crawl(app, [listed("empty", "/reports", "empty", landmarks=("EmptyNote",))], reset="exp://127.0.0.1:1/visit-{visit}/--", platform="ios")
+        # Then it is reached
+        self.assertEqual(receipt["counts"]["reached"], 1, receipt)
+
+    def test_given_a_tile_that_loads_after_the_page_was_scrolled_past_it_when_visited_then_it_is_found_further_up(self) -> None:
+        # Given a page whose tile shows only on the way back up
+        app = {"/reports": {"route": "/reports", "shows": ["Title"], "taps": {"above": ["CostTile"]}}}
+        # When it is visited
+        receipt = self.crawl(app, [listed("cost", "/reports", "success", landmarks=("CostTile",))])
+        # Then it is reached, after one scroll each way
+        report = Path(receipt["report"])
+        row = json.loads(report.read_text())["screens"][0]
+        self.assertEqual((receipt["counts"]["reached"], json.loads((report.parent / row["screenshot"]).read_text())[2]), (1, ["below", "above"]))
+
     def test_given_an_iphone_that_lists_what_is_beyond_the_screen_when_it_leads_on_then_it_is_scrolled_to_first(self) -> None:
         # Given a page that lists a control and a card below the fold as visible, and a tap that works only after a scroll
         app = {"/runs": {"route": "/runs", "shows": ["Title", "Chain", "Card"], "further": ["Chain", "Card"], "taps": {"Chain": ["Steps"]}}}
@@ -193,6 +256,8 @@ class TargetTests(unittest.TestCase):
         report = Path(receipt["report"])
         self.assertEqual([json.loads((report.parent / row["screenshot"]).read_text())[2] for row in json.loads(report.read_text())["screens"]],
                          [["below", "Chain"], ["below"]])
+        # And an iPhone, which cannot say how a screen was drawn, is asked for no layers
+        self.assertNotIn("layers", json.loads(report.read_text())["screens"][0])
 
     def test_given_a_native_app_when_screens_are_visited_then_each_opens_it_under_a_new_address(self) -> None:
         # Given the reset of an app on a phone, where a second link to the same address stacks a screen on the last one
@@ -222,6 +287,18 @@ class TargetTests(unittest.TestCase):
         self.assertEqual(native["counts"]["reached"], 17)
         self.assertEqual(restarts, [0, 15])
         self.assertNotIn("--relaunch", log.read_text())
+
+    def test_given_a_native_app_that_ends_as_a_screen_is_opened_when_visited_then_it_is_started_again(self) -> None:
+        # Given an app that is gone at the first reading of its second screen
+        app = {"/old": {"route": "/old", "shows": ["Title"]}, "/new": {"route": "/new", "shows": ["Name"], "dies": True}}
+
+        # When both screens are visited
+        receipt = self.crawl(app, [listed("old", "/old"), listed("new", "/new")], reset="exp://127.0.0.1:1/visit-{visit}/--")
+
+        # Then both are reached, the second after a fresh start of the app
+        self.assertEqual(receipt["counts"]["reached"], 2)
+        opened = (self.directory / "app.json.opened").read_text().splitlines()
+        self.assertEqual(["--relaunch" in link for link in opened], [True, False, True])
 
     def test_given_a_file_that_is_no_screen_list_when_visited_then_the_error_says_how_to_write_one(self) -> None:
         # Given the interaction map instead of the screen list

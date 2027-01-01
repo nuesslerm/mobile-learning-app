@@ -462,7 +462,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
-  layers --id T [--page] | --member M [--out F]    one element as a tree of drawn layers
+  layers --id T [--page] | --member M | --screen [--out F]    one element, or the screen, as a tree of drawn layers
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -539,9 +539,9 @@ Exit: 0 pass, 1 the script failed or the harness errored (the report says which)
 
 ### `wf browser start-device`
 
-Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro; `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START). --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes the page through the tailnet; --plain opens a plain page with no device frame. A preset given to --device exits 2 and names --screen-size. Record with start-recording and stop-recording.
+Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro; `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START). --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes the page through the tailnet; --plain opens a plain page with no device frame, a little larger than the phone; --frame none one of exactly the phone's size. A preset given to --device exits 2 and names --screen-size. Record with start-recording and stop-recording.
 
-Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]`
+Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]`
 
 Examples:
 
@@ -553,14 +553,14 @@ wf browser start-device --device primary --color-scheme dark
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]
+Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers]
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro;
 `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START).
 --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the
 phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes
-the page through the tailnet; --plain opens a plain page with no device frame. A preset given to --device exits 2 and
-names --screen-size. --no-markers leaves the dots and arrows of taps and swipes off the page, for screenshots of the
+the page through the tailnet; --plain opens a plain page with no device frame, a little larger than the phone; --frame none
+one of exactly the phone's size. A preset given to --device exits 2 and names --screen-size. --no-markers leaves the dots and arrows of taps and swipes off the page, for screenshots of the
 app alone. Record with start-recording and stop-recording.
 
 Result: the session's summary {name, engine, renderMode, devicePreset, orientation, keyboardMode, colorScheme, ...}
@@ -663,9 +663,9 @@ view with markup omits form field values.
 
 ### `wf browser layers`
 
-One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is in (an open sheet or dialog: each child of the body that does not hold the element). Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is in (an open sheet or dialog: each child of the body that does not hold the element). --screen takes everything the page draws, with the screen as its box, and leaves out what is scrolled out of it. Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
 
-Usage: `wf browser layers --id <test id> [--page] | --member <name> [--out <file>] [--device N]`
+Usage: `wf browser layers --id <test id> [--page] | --member <name> | --screen [--out <file>] [--device N]`
 
 Examples:
 
@@ -678,13 +678,15 @@ wf browser layers --member ChatSurface --out .context/tmp/pilot2/real-tamagui-da
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser layers --id <test id> [--page] | --member <name> [--out <file>] [--device N]
+Usage: wf browser layers --id <test id> [--page] | --member <name> | --screen [--out <file>] [--device N]
 
 One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything
 visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design
 system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page
 gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is
 in (an open sheet or dialog: each child of the body that does not hold the element).
+--screen takes everything the page draws, with the screen as its box, and leaves out what is scrolled out of it. Its
+images, canvases and picture backgrounds bring their own pixels, and a wrapped text its line breaks as shown.
 Boxes are CSS px relative to the element's own top left corner.
 An element that paints nothing and holds nothing is left out; at most 2000 layers. An inline element with a fill or
 a border that a line break cuts is one frame a line, each holding what lies on its line.
@@ -722,6 +724,9 @@ width, height} and, where they apply:
             An svg with words set upright at their own size is a frame of its drawing and a text layer for each
             of them; turned or scaled words stay in the markup
   src       an image's address
+  pixels    with --screen: an image, a canvas or a picture background on its own, without what stands on it, as a PNG in
+            base 64 at the screen's pixels; `unread` says instead why the page could not draw it
+  brokenAsShown  with --screen: true on a wrapped text whose `characters` break where the page broke its lines
   components  the design system components this layer is the root of, outermost first: each marks its root with a
             `display: contents` wrapper carrying data-ds-root; such a wrapper has no box and is never a layer itself
   children  the layers inside, in document order
@@ -1078,6 +1083,12 @@ Commands:
   tokens --out <file> [--page <name>]
                          writes the script that makes the app's spacing, radii and font sizes Figma variables and
                          binds a page's equal values to them
+  app --screens <list> --visits <dir> --out <dir>
+                         draws the app's screens, as visits captured them, as pages of a design file
+  twins --screens <list> --visits <dir> --out <file>
+                         compares each screen on the iPhone with the same one in the browser, element by element
+  judge --screens <list> --visits <dir> --out <file>
+                         puts each such pair to three vision models at once and records what they name
   pack <script>... --out <dir>
                          packs written scripts into one file to upload and a short script a script that runs it
                          from the canvas, so an agent uploads a file where it would write every script out
@@ -1087,6 +1098,58 @@ Commands:
                          writes the script that swaps a file's instances to the published version of their components,
                          or only reports the ones on an older version
   unpublished            what the library file holds that its published library does not
+```
+
+</details>
+
+### `wf design app`
+
+Draws the app's screens as pages of a design file, from what `wf ui crawl --targets` captured: two pages an area, one for the iPhone and one for the browser, with the same grid of states and skins. An iPhone's cell is the screenshot with a named layer an element; a browser's is rebuilt from its layers.
+
+Usage: `wf design app --screens <list> --visits <dir> --out <dir> [--skins <id>,...] [--only <text>] [--verdicts <file>]`
+
+Examples:
+
+```sh
+wf design app --screens .context/tmp/screens.json --visits .context/tmp/store/targets --out .context/tmp/app
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design app --screens <list> --visits <dir> --out <dir> [--skins <id>,...] [--only <text>] [--verdicts <file>]
+
+Draws the app's screens as pages of a design file, from what visits of them captured. Each area of the app has two
+pages, `<Area> · iOS` and `<Area> · Web`, with the same grid: a section a route, the route's states as columns, the
+skins as rows. A section links to the same one on the other page. A cell is named `<route> · <state> · <skin> ·
+<platform>`.
+
+An iPhone's cell shows the screenshot, with a layer without ink over each element the phone listed, named by its test
+id and label. A browser's cell is rebuilt from the layers the page was drawn from, by the generator that draws the
+library; what only a picture can show (an image, a canvas) is the picture the visit kept. A state a visit did not
+capture is an outline that says why; neither platform stands in for the other.
+
+Each area also has `<Area> · Journeys · iOS` and `<Area> · Journeys · Web`: the first skin's cells in the order one is
+reached from another, as the list's `links` say. An arrow an action, named and labelled by it and dashed where a
+scenario or an address brings the screen up; the other ways on and the ways back are noted under their frame. The same
+ways are links of the prototype, on the layer of the control.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, which holds `<platform>-<skin>/` for each
+             visit made with `--build <skin>`; a visit that is not there leaves its row out
+  --skins    the rows, in their order (default: tamagui,orca,rn,shadcn)
+  --only     draw only the cells whose name holds this text; the pages are laid out whole
+  --verdicts the record of `wf design judge`: its counts stand under each judged cell, and the cell carries the whole
+             verdict as shared plugin data (`wf_design`, `verdict`). They come with the pages package alone
+  --out      the directory the scripts and uploads go to
+
+Result: {open, pages: {package, bytes, pictures, run}, packages: [the same each], journeys: {the same}, close, drawn, empty: [{cell, why}],
+skipped}. An agent runs open.js through the Figma connector's use_figma, then takes the pages package and each other one
+in turn: upload package.svg to the page open.js answered (upload_assets), then run run.js. Each package is under the
+connector's 10 MB, and its run draws all it holds in one call. The journeys package comes last, as it copies what the
+cells hold; its answer's `unlinked` names the ways no layer could carry. The pages can be laid out again at any time: what is
+drawn stays, and the answer's `undrawn` lists the cells that hold nothing yet. `skipped` names what a browser showed
+that the canvas cannot draw.
 ```
 
 </details>
@@ -1223,6 +1286,48 @@ higher than the library looks at its own size. `texts` counts the capture's text
 
 </details>
 
+### `wf design judge`
+
+Puts each of the app's screens on the iPhone beside the same screen in the browser to three vision models at once and records the differences they name. Advice only: nothing fails on it, and a pair is judged again only when a picture changed.
+
+Usage: `wf design judge --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>] [--jobs <n>]`
+
+Examples:
+
+```sh
+wf design judge --screens .context/tmp/screens.json --visits .context/tmp/store/targets --out .context/tmp/verdicts.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design judge --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>] [--jobs <n>]
+
+Puts each of the app's screens on the iPhone beside the same screen in the browser to three vision models at once, and
+records the differences they name, each as `platform style` or `likely defect`. It is advice: nothing fails on it.
+
+The models are the first three automatic ones of different subscriptions in `wf rca models --job judge:vision`, cheapest
+first. One that gives no answer within three minutes is replaced by the next that fits, and after two in a row it is not
+asked again. Two have to answer before a pair counts as judged.
+
+A place is an element two answers name by the same id, or by ids whose boxes mostly cover each other. It is `agreed` when
+at least two models name it, and a likely defect when two call it one.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
+  --skins    the skins to judge (default: tamagui,orca,rn,shadcn)
+  --only     judge only the screens whose name holds this text
+  --jobs     how many pairs at once (default 3, which are nine questions; the service stops answering at about ten)
+  --out      the record: {schema: "design-verdicts/1", pairs: [{screen, id, skin, of, models, places: [{element, agreed,
+             kind, said: [{model, kind, difference}]}]}]}. It is read first and written after each pair, so a run that was
+             stopped goes on where it was, and a pair is judged again only when a picture or the question changed
+
+Result: {verdicts, judged, kept, unjudged, likelyDefects, platformStyle, byOneOnly, gaveUpOn, noAnswers, unpaired}.
+`wf design app --verdicts <file>` writes the verdicts under the frames.
+```
+
+</details>
+
 ### `wf design layout`
 
 Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box and the layers inside it against the same component of the real screen. It exits 1 when the screen does not pass.
@@ -1327,9 +1432,10 @@ In the directory:
                  the file there as image/svg+xml
   NN-<name>.js   runs the script of that name from the page and answers what the script answers; it fails when the
                  page holds no such script, or another one than was packed
+  all.js         runs every one of them in one call, for as many as the canvas draws before a call is cut off
   close.js       removes the page
 
-Result: {package, type, bytes, open, runs: [{script, of, chars}], close}: `runs` are the short scripts in their order,
+Result: {package, type, bytes, open, runs: [{script, of, chars}], all, close}: `runs` are the short scripts in their order,
 each with the script it runs.
 ```
 
@@ -1750,6 +1856,42 @@ removed}], skin: {variables, created, partial}, page, bound, newly, offToken, re
 follow a variable, `newly` those of them this run bound, `offToken` counts by group (space, radius, size) and value
 what no token holds, and `resized` names each layer whose box changed when it was bound (none is expected). The script
 is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf design twins`
+
+Compares each of the app's screens on the iPhone with the same screen in the browser, element by element on test ids: what is missing, hidden, or has another size or place.
+
+Usage: `wf design twins --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>]`
+
+Examples:
+
+```sh
+wf design twins --screens .context/tmp/screens.json --visits .context/tmp/store/targets --out .context/tmp/twins.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design twins --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>]
+
+Compares each of the app's screens on the iPhone with the same screen in the browser, element by element, from what
+visits captured. Elements are matched on their test id. A finding is an element that is `missing on the iPhone`, `missing
+on the web` or `hidden on the iPhone`, or one with another `size` or `place`: more than 4 points and 2 percent off. What
+moved with its holder, or with what stands above it, is no finding, so a button that is taller is one and the rows it
+pushes down are none. Parts of a control, what another layer covers and the keyboard are left out.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
+  --skins    the skins to compare (default: tamagui,orca,rn,shadcn)
+  --only     compare only the screens whose name holds this text
+  --out      the report: {schema: "design-twins/1", elements, screens, unpaired}. `elements` holds each finding once with
+             how many screens have it, most first: one on many screens has one cause. `screens` holds them screen by screen
+
+Result: {report, compared, alike, matched, different, most: the ten findings on most screens, unpaired: [{screen, why}]}.
+Nothing fails on a finding.
 ```
 
 </details>
@@ -3941,6 +4083,8 @@ port doubles with the screens it provides, or from `path` in the scenario
 `ready`. It is null when neither reaches the screen; noFixture then says why,
 and the count of these is the list of scenarios still to write. A scenario that
 provides a screen the app does not have fails the command.
+`links` are the ways between the listed screens: the control to press and its
+handler (`onBack` is a way back), or the scenario that brings the screen up.
 Base views rank first, then the other states by how many actions lead to them
 and on how many other routes they show. A state is listed once, on the first
 of its routes; an error component counts once whatever the error.
@@ -3994,7 +4138,8 @@ A screen counts as reached when the app's route and scenario markers agree and
 one of the landmarks the list names for it shows; without landmarks its actions
 have to change the screen. The captures and report.json go to
 targets/<platform>-<build>/ in the store: for each screen its screenshot and
-elements, toldBy or the reason it was not reached, sameAs when it looks like an
+elements, in the browser also the layers it is drawn from (`wf browser layers
+--screen`), toldBy or the reason it was not reached, sameAs when it looks like an
 earlier one, and durationMs. The output is the counts and what was not reached;
 a screen without an opening is not visited and counts as noFixture.
 The app needs its scenarios: `fixture build` exports it with them in one skin,

@@ -19,6 +19,7 @@ interface DoubleNode {
   letterSpacing?: { unit: string; value: number };
   lineHeight?: { unit: string; value: number };
   textAutoResize?: string;
+  textAlignHorizontal?: string;
   visible: boolean;
   fills?: unknown;
   strokes?: unknown;
@@ -59,6 +60,11 @@ interface DoubleNode {
   key?: string;
   remote?: boolean;
   loadAsync?(): Promise<void>;
+  clone(): DoubleNode;
+  setReactionsAsync(reactions: unknown[]): Promise<void>;
+  reactions?: unknown[];
+  setSharedPluginData(namespace: string, key: string, value: string): void;
+  pluginData?: Record<string, string>;
 }
 
 // The spelling of semibold each family lacks, so the builder has to find the one it has.
@@ -197,6 +203,15 @@ function node(type: string): DoubleNode {
       };
       return made;
     },
+    clone() {
+      return copy(self, self.type);
+    },
+    async setReactionsAsync(reactions) {
+      self.reactions = reactions;
+    },
+    setSharedPluginData(namespace, key, value) {
+      self.pluginData = { ...self.pluginData, [`${namespace}/${key}`]: value };
+    },
     detachInstance() {
       self.type = 'FRAME';
       return self;
@@ -249,6 +264,7 @@ function node(type: string): DoubleNode {
 function copy(from: DoubleNode, type: string): DoubleNode {
   const made = node(type);
   [made.name, made.x, made.y, made.fills, made.textAutoResize, made.visible] = [from.name, from.x, from.y, from.fills, from.textAutoResize, from.visible];
+  if (from.characters !== undefined) made.characters = from.characters;
   made.resize(from.width, from.height);
   for (const child of from.children) made.appendChild(copy(child, child.type));
   return made;
@@ -266,7 +282,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 

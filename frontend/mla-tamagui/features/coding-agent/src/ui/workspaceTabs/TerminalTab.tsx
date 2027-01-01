@@ -1,5 +1,4 @@
 import { type WorkspaceTabInputHandle } from '@lib/skin';
-import { Button } from '@lib/skin/ui';
 import {
   lazy,
   Suspense,
@@ -25,7 +24,7 @@ import { TerminalMedia } from './TerminalMedia';
 import { createTerminalConnectionStore, type TerminalSnapshot } from '../../domain/workspaceTabs/terminalConnectionStore';
 import { useCodingAgent } from '../../state/useCases';
 import { TabControl, useTabColors } from './TabControls';
-import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
+import { TabFailure, TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
 const TerminalScreen = lazy(() => import('./TerminalScreen'));
 
@@ -121,14 +120,7 @@ export function TerminalTab({ pair, layout, tab }: Props) {
           />
         </Suspense>
       </View>
-      {!!error && (
-        <>
-          <Text accessibilityRole="alert" style={{ color: 'white', padding: 16 }}>
-            {error}
-          </Text>
-          <Button label="Reconnect" onPress={() => stream.reconnect()} />
-        </>
-      )}
+      {!!error && <TabFailure message={error} color={c.terminal.foreground} action="Reconnect" onAction={() => stream.reconnect()} />}
       <View
         style={{
           backgroundColor: c.bg,

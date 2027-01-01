@@ -309,8 +309,17 @@ struct Packer<'a, 'p> {
     /// A state that is only bound needs no markup of its icons.
     bind: bool,
     icons: &'a mut Vec<Value>,
+    /// Where the boxes go that only a picture can show; without it such a box stays empty and is named as skipped.
+    pictures: Option<&'a mut Vec<Picture>>,
     skipped: &'a mut Vec<String>,
     path: String,
+}
+
+/// A PNG in base 64 that a layer shows, which finds it by its name.
+#[derive(Debug, PartialEq)]
+pub struct Picture {
+    pub name: String,
+    pub png: String,
 }
 
 impl Packer<'_, '_> {
@@ -487,8 +496,16 @@ impl Packer<'_, '_> {
         if !matches!(name, "" | "div" | "svg") {
             out.insert("n".into(), json!(name));
         }
+        let pictured = self.pictures.as_mut().zip(layer["pixels"].as_str()).map(|(pictures, png)| {
+            let name = format!("{}.{}", self.path, pictures.len());
+            out.insert("i".into(), json!(name));
+            pictures.push(Picture { name, png: png.into() });
+        }).is_some();
+        if let Some(why) = layer["unread"].as_str() {
+            self.skipped.push(format!("{}: the picture of {name}: {why}", self.path));
+        }
         for key in UNSUPPORTED {
-            if !layer[key].is_null() {
+            if !layer[key].is_null() && !(pictured && key == "backgroundImage") {
                 self.skipped.push(format!("{}: {key}", self.path));
             }
         }
@@ -516,7 +533,7 @@ impl Packer<'_, '_> {
             }
             return Value::Object(out);
         }
-        if !matches!(kind, "frame") {
+        if kind != "frame" && !pictured {
             self.skipped.push(format!("{}: {kind} drawn as an empty box", self.path));
         }
         self.stroke(layer, light, &mut out);
@@ -565,6 +582,9 @@ fn letters(layer: &Value, out: &mut Map<String, Value>) {
     }
     if layer["lines"].as_u64().unwrap_or(1) > 1 {
         out.insert("ln".into(), layer["lines"].clone());
+    }
+    if layer["brokenAsShown"] == json!(true) {
+        out.insert("br".into(), json!(1));
     }
     if layer["field"] == json!(true) {
         out.insert("bx".into(), json!(1));
@@ -619,7 +639,7 @@ fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>, arranged: &Arra
         let light = both.and_then(|pairs| pairs.light.get(&path)).unwrap_or(&Value::Null);
         let bind = both.is_some_and(|pairs| pairs.bound.contains(&path));
         let arrange = arranged.contains(&path);
-        let mut packer = Packer { dpr, palette: palette.as_mut(), bind: bind || arrange, icons: &mut icons, skipped: &mut skipped, path };
+        let mut packer = Packer { dpr, palette: palette.as_mut(), bind: bind || arrange, icons: &mut icons, pictures: None, skipped: &mut skipped, path };
         let tree = packer.pack(&s.capture["root"], &light["root"], None);
         let mut variant = json!({ "name": variant_name(skin, &s.state), "tree": if arrange { layouts(&tree) } else if bind { paints(&tree) } else { tree } });
         if arrange {
@@ -646,6 +666,28 @@ fn batch_of(states: &[&State], skin: &str, both: Option<&Pairs>, arranged: &Arra
         data["colours"] = Value::Array(palette.used);
     }
     Batch { data, sets: names, skipped }
+}
+
+/// A whole screen as the canvas draws it: its layers placed as captured, its icons, and the pictures it shows.
+#[derive(Debug)]
+pub(crate) struct Screen {
+    pub tree: Value,
+    pub icons: Vec<Value>,
+    pub pictures: Vec<Picture>,
+    pub skipped: Vec<String>,
+}
+
+/// The screen captured as `name`, in the colours of the appearance it was captured in.
+pub(crate) fn screen(name: &str, capture: &Value) -> Screen {
+    let (mut icons, mut pictures, mut skipped) = (Vec::new(), Vec::new(), Vec::new());
+    let dpr = capture["screen"]["dpr"].as_f64().unwrap_or(1.0);
+    let mut packer = Packer { dpr, palette: None, bind: false, icons: &mut icons, pictures: Some(&mut pictures), skipped: &mut skipped, path: name.into() };
+    let mut tree = packer.pack(&capture["root"], &Value::Null, None);
+    placed(&mut tree);
+    if tree["f"].is_null() && !capture["backdrop"].is_null() {
+        tree["f"] = colour(&capture["backdrop"]);
+    }
+    Screen { tree, icons, pictures, skipped }
 }
 
 /// Everything one state draws, as one string: its Figma variant is stale once this differs from what it was drawn from.

@@ -19,6 +19,8 @@ port doubles with the screens it provides, or from `path` in the scenario
 `ready`. It is null when neither reaches the screen; noFixture then says why,
 and the count of these is the list of scenarios still to write. A scenario that
 provides a screen the app does not have fails the command.
+`links` are the ways between the listed screens: the control to press and its
+handler (`onBack` is a way back), or the scenario that brings the screen up.
 Base views rank first, then the other states by how many actions lead to them
 and on how many other routes they show. A state is listed once, on the first
 of its routes; an error component counts once whatever the error.

@@ -1,5 +1,6 @@
 """Drive one fixture through the existing wf harness command surface."""
 
+from collections.abc import Callable
 from contextlib import contextmanager, suppress
 import json
 import subprocess
@@ -54,6 +55,10 @@ class HarnessDriver:
 
     def console_logs_since(self, cursor):
         return self._run("get-logs-since", str(cursor), timeout=5)
+
+    def last_lines(self, count: int) -> list[str]:
+        """The end of the page's console; a phone keeps none for the driver."""
+        return self.console_logs_since(0)["lines"][-count:] if self.platform == "browser" else []
 
     def observe_for_path(self):
         if self.platform != "browser":
@@ -182,13 +187,23 @@ class HarnessDriver:
         else:
             raise DriverError("gesture", f"Unsupported gesture {verb!r}")
 
-    def scroll_to(self, strategy: str, selector: str) -> None:
-        """Swipes down to an element; a page without it stays where it ends."""
+    def scroll_to(self, strategy: str, selector: str, *, up: bool = False) -> None:
+        """Swipes to an element further down, or further up; a page without it stays where it ends."""
         with suppress(DriverError):
-            self._run("scroll-until-visible", f"--element-{strategy}", literal_selector(selector), "--timeout", "6000")
+            self._run("scroll-until-visible", f"--element-{strategy}", literal_selector(selector),
+                      "--direction", "UP" if up else "DOWN", "--timeout", "6000")
 
     def screenshot(self, path):
         return self._run("take-screenshot", str(path))
+
+    def layers(self, path: str) -> object:
+        return self._run("layers", "--screen", "--out", str(path))
+
+    @property
+    def records(self) -> dict[str, tuple[str, Callable[[str], object]]]:
+        """What a screen is kept as, each by its name and how it is written; only a page can say how it was drawn."""
+        drawn = {"layers": ("layers.json", self.layers)} if self.platform == "browser" else {}
+        return {"screenshot": ("png", self.screenshot), **drawn}
 
     def enter_text(self, text):
         return self._run("input-text", text)

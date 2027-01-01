@@ -7,6 +7,7 @@ mod publish;
 use crate::application::ports::{Canvas, Package, Place, Plan, Record};
 use crate::application::{failed, Failure};
 use crate::domain::library::publish::Change;
+use crate::domain::library::tree::Picture;
 use crate::infrastructure::files;
 use harness_core::golden::Image;
 use serde_json::{json, Value};
@@ -14,12 +15,16 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+const LAYERS: &str = include_str!("layers.mts");
 const BUILD: &str = include_str!("build.mts");
 const SHEET: &str = include_str!("sheet.mts");
 const SCREEN: &str = include_str!("screen.mts");
 const TOKENS: &str = include_str!("tokens.mts");
 const STRUCTURE: &str = include_str!("structure.mts");
 const REFRESH: &str = include_str!("refresh.mts");
+const APP_PAGES: &str = include_str!("app_pages.mts");
+const APP_FRAMES: &str = include_str!("app_frames.mts");
+const APP_JOURNEYS: &str = include_str!("app_journeys.mts");
 const CARRY: &str = include_str!("carry.mts");
 
 /// Where the fingerprints of what Figma was last drawn from are kept, with the fidelity threshold beside them.
@@ -53,11 +58,11 @@ impl FigmaCanvas {
         self.file.clone().map_or_else(recorded, |given| Ok(Some(given)))?.ok_or_else(|| failed(format!("{} names no library file", self.record.display()), next))
     }
 
-    /// The script that calls `entry` of `source` with `data`.
-    fn calling(&self, source: &str, entry: &'static str, data: &Value) -> Result<String, Failure> {
+    /// The script that calls `entry` of the last of `sources` with `data`; the ones before it hold what it imports.
+    fn calling(&self, sources: &[&str], entry: &'static str, data: &Value) -> Result<String, Failure> {
         let mut scripts = self.scripts.borrow_mut();
         if !scripts.contains_key(entry) {
-            scripts.insert(entry, runnable(source)?);
+            scripts.insert(entry, runnable(&sources.join("\n"))?);
         }
         Ok(format!("{}\nreturn await {entry}({data});\n", scripts[entry]))
     }
@@ -81,23 +86,27 @@ fn hashed(text: &str) -> String {
     format!("{:08x}", text.bytes().fold(0x811c_9dc5_u32, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)))
 }
 
-/// A script as the JavaScript Figma runs: types blanked out, then the blank lines and comments that leaves dropped.
+/// A script as the JavaScript Figma runs: types blanked out, then the blank lines and comments that leaves dropped, and
+/// the imports, whose files stand before it.
 fn runnable(source: &str) -> Result<String, Failure> {
     let js = harness_browser::driver::page_script(source).map_err(|e| failed(e, "put Node 22.13 or later on the PATH, or name it in WF_NODE"))?;
-    Ok(js.lines().map(str::trim_end).filter(|line| !line.is_empty() && !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n"))
+    Ok(js.lines().map(str::trim_end).filter(|line| !line.is_empty() && !line.trim_start().starts_with("//") && !line.starts_with("import ")).collect::<Vec<_>>().join("\n"))
 }
 
 impl Canvas for FigmaCanvas {
     fn program(&self, plan: &Plan) -> Result<String, Failure> {
-        let (source, entry, data) = match plan {
-            Plan::Library(data) => (BUILD, "buildLibrary", data),
-            Plan::Sheet(data) => (SHEET, "buildSheet", data),
-            Plan::Screens(data) => (SCREEN, "readScreens", data),
-            Plan::Tokens(data) => (TOKENS, "syncTokens", data),
-            Plan::Structure(data) => (STRUCTURE, "structureLibrary", data),
-            Plan::Refresh(data) => (REFRESH, "refreshInstances", data),
+        let (sources, entry, data): (&[&str], _, _) = match plan {
+            Plan::Library(data) => (&[LAYERS, BUILD], "buildLibrary", data),
+            Plan::Sheet(data) => (&[SHEET], "buildSheet", data),
+            Plan::Screens(data) => (&[SCREEN], "readScreens", data),
+            Plan::Tokens(data) => (&[TOKENS], "syncTokens", data),
+            Plan::Structure(data) => (&[STRUCTURE], "structureLibrary", data),
+            Plan::Refresh(data) => (&[REFRESH], "refreshInstances", data),
+            Plan::AppPages(data) => (&[APP_PAGES], "layOutApp", data),
+            Plan::AppFrames(data) => (&[LAYERS, APP_FRAMES], "drawFrames", data),
+            Plan::AppJourneys(data) => (&[APP_PAGES, APP_JOURNEYS], "drawJourneys", data),
         };
-        self.calling(source, entry, data)
+        self.calling(sources, entry, data)
     }
 
     fn longest(&self) -> usize {
@@ -112,22 +121,29 @@ impl Canvas for FigmaCanvas {
         std::fs::read_to_string(from).map_err(|e| failed(format!("cannot read {}: {e}", from.display()), next))
     }
 
-    fn pack(&self, programs: &[(String, String)]) -> Result<Package, Failure> {
-        let step = |data: Value| self.calling(CARRY, "carryPrograms", &data);
-        let mut texts = String::new();
-        let mut runs = Vec::new();
+    fn pack(&self, programs: &[(String, String)], pictures: &[Picture]) -> Result<Package, Failure> {
+        let step = |data: Value| self.calling(&[CARRY], "carryPrograms", &data);
+        let mut layers = String::new();
+        let (mut runs, mut all) = (Vec::new(), Vec::new());
         for (name, program) in programs {
             let name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '-' }).collect();
             let text = packed(program);
-            runs.push(step(json!({ "step": "run", "page": PACKAGE_PAGE, "name": name, "hash": hashed(&text) }))?);
-            texts.push_str(&format!("<text id=\"{name}\" x=\"0\" y=\"5\" font-family=\"Inter\" font-size=\"1\">{text}</text>\n"));
+            let one = json!({ "name": name, "hash": hashed(&text) });
+            runs.push(step(json!({ "step": "run", "page": PACKAGE_PAGE, "programs": [one] }))?);
+            all.push(one);
+            layers.push_str(&format!("<text id=\"{name}\" x=\"0\" y=\"5\" font-family=\"Inter\" font-size=\"1\">{text}</text>\n"));
+        }
+        // The canvas makes each a rectangle of this name filled with the picture, which stays in the file once a layer shows it.
+        for Picture { name, png } in pictures {
+            layers.push_str(&format!("<image id=\"{name}\" x=\"0\" y=\"0\" width=\"10\" height=\"10\" href=\"data:image/png;base64,{png}\"/>\n"));
         }
         Ok(Package {
-            upload: format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\">\n{texts}</svg>\n"),
+            upload: format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\">\n{layers}</svg>\n"),
             file: "package.svg",
             kind: "image/svg+xml",
             open: step(json!({ "step": "open", "page": PACKAGE_PAGE }))?,
             runs,
+            all: step(json!({ "step": "run", "page": PACKAGE_PAGE, "programs": all }))?,
             close: step(json!({ "step": "close", "page": PACKAGE_PAGE }))?,
         })
     }

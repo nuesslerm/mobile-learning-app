@@ -49,7 +49,7 @@ export interface SheetHeaderProps {
   testID: string;
 }
 
-/** The part of a sheet that scrolls: a sheet's own drag and a plain scroller would fight over the touch. */
+/** The part of a sheet that scrolls: a sheet's own drag and a plain scroller would fight over the touch. The sheet keeps its content off its sides. */
 export interface SheetScrollProps {
   children: ReactNode;
   /** A tap on a control lands while the keyboard is up, instead of only putting it away. */

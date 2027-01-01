@@ -50,7 +50,7 @@ function PairedHome({ state, pair, onPairDesktop }: { state: MobileState; pair: 
               onPair={onPairDesktop}
             />
             {offline ? <AvailabilityNotice reconnecting onAction={retry} /> : error ? (
-              <View>
+              <View style={{ paddingVertical: 12, gap: 12 }}>
                 <View role="alert">
                   <Text>{error}</Text>
                 </View>

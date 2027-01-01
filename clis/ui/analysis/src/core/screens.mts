@@ -1,6 +1,8 @@
 import { READY } from './scenarios.mts';
+import { linksBetween } from './links.mts';
 import { stableId } from './source.mts';
 import type { InteractionGraph } from './graph.mts';
+import type { Link } from './links.mts';
 import type { Interaction, InteractionMap, Route } from './map.mts';
 import type { RenderBranch, RenderStatus } from './render-states.mts';
 import type { Claims, Opening } from './scenarios.mts';
@@ -10,7 +12,7 @@ export const SCREENS_SCHEMA = 'ui-screens/1';
 
 /** A route, or a component whose states are all shown elsewhere. */
 export type Exclusion = ({ route: string } | { component: string }) & { reason: string };
-type Named = { strategy: Selector['strategy']; value: string };
+export type Named = { strategy: Selector['strategy']; value: string };
 type Step = { action: string; component: string; event: string | null; selector: Named };
 /** How to bring the screen up, or why nothing can yet. */
 type Arrival = { opening: Opening & { at: string } } | { opening: null; noFixture: string };
@@ -34,6 +36,7 @@ export type ScreenList = {
   schema: typeof SCREENS_SCHEMA;
   counts: { base: number; states: number; listed: number; noFixture: number };
   screens: Screen[];
+  links: Link[];
   excluded: Exclusion[];
 };
 
@@ -200,5 +203,5 @@ export function listScreens(mapping: InteractionMap, excluded: Exclusion[], clai
   const screens = [...base, ...other.slice(0, states)].map((screen, index) => ({ rank: index + 1, ...screen, ...arrival(screen, claims),
     landmarks: screen.landmarks.filter(landmark => shownOn.get(JSON.stringify([screen.route, landmark]))?.length === 1) }));
   return { schema: SCREENS_SCHEMA, counts: { base: base.length, states: other.length, listed: screens.length,
-    noFixture: screens.filter(({ opening }) => !opening).length }, screens, excluded };
+    noFixture: screens.filter(({ opening }) => !opening).length }, screens, links: linksBetween(screens, graph, interactions), excluded };
 }

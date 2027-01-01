@@ -117,7 +117,11 @@ pub fn open(args: &Value) -> Res<Session> {
     let color_scheme = text(args, "colorScheme").unwrap_or("system").to_string();
     let keyboard_mock = !plain && text(args, "keyboardMode").unwrap_or("mock") == "mock";
     let (sw, sh) = oriented_viewport(&spec, &orientation);
-    let (vw, vh) = if frame == "bezel" { ((sw + 140.0) as i64, (sh + 220.0) as i64) } else { fitted_shell_size(sw, sh) };
+    let (vw, vh) = match frame.as_str() {
+        "bezel" => ((sw + 140.0) as i64, (sh + 220.0) as i64),
+        "none" => (sw as i64, sh as i64),
+        _ => fitted_shell_size(sw, sh),
+    };
     let emulates = spec["platform"] != "desktop";
     let dpr = spec["dpr"].as_f64().unwrap_or(1.0);
 

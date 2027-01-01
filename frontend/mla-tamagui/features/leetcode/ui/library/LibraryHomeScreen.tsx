@@ -58,7 +58,7 @@ export function LibraryHomeScreen() {
         contentContainerStyle={styles.rail}>
         <Pressable accessibilityRole="button" accessibilityLabel="Weekly Contest" onPress={() => pushRoute('/leetcode/library/contest' as Href)}
           style={[styles.banner, { width: bannerWidth, height: bannerWidth / 2 }]}>
-          <Image source={libraryArtwork.contest} style={{ position: 'absolute', width: bannerWidth, height: bannerWidth / 2 }} resizeMode="cover" />
+          <Image source={libraryArtwork.contest} style={{ position: 'absolute', top: 0, left: 0, width: bannerWidth, height: bannerWidth / 2 }} resizeMode="cover" />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="NeetCode 150 study plan" onPress={() => select('NeetCode 150')}
           style={[styles.banner, { width: bannerWidth, height: bannerWidth / 2, backgroundColor: '#ffc56b' }]}>

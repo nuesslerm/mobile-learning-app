@@ -52,7 +52,7 @@ export function ThreadSettingsSheet({ threadId }: { threadId: ThreadId }): React
     >
       <CompactHeader title="Thread settings" onClose={clear} closeIcon="x" closeLabel="Close" />
       <SheetScroll tapsReachControls>
-        <Stack gap="md" paddingX="lg" paddingBottom="lg">
+        <Stack gap="md" paddingBottom="lg">
           <Stack gap="xs">
             <Text variant="strong" testID="ThreadSettingsModelSection">
               Model
@@ -79,6 +79,7 @@ export function ThreadSettingsSheet({ threadId }: { threadId: ThreadId }): React
             </Text>
             <SegmentedControl
               testID="RuntimeModeOption"
+              density="compact"
               options={RUNTIME_MODE_OPTIONS.map((option) => ({ value: option.mode, label: option.label }))}
               value={runtimeMode ?? RUNTIME_MODE_OPTIONS[0].mode}
               onChange={(value) => {
@@ -93,6 +94,7 @@ export function ThreadSettingsSheet({ threadId }: { threadId: ThreadId }): React
             </Text>
             <SegmentedControl
               testID="InteractionModeOption"
+              density="compact"
               options={INTERACTION_MODE_OPTIONS.map((option) => ({ value: option.mode, label: option.label }))}
               value={interactionMode ?? INTERACTION_MODE_OPTIONS[0].mode}
               onChange={(value) => {

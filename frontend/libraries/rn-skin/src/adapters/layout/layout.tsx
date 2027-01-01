@@ -59,7 +59,7 @@ export function Text(props: TextProps) {
   const scheme = useRnScheme();
   const colors = rnPalettes[scheme];
   const variant = props.variant ?? 'body';
-  const toned = { onAccent: colors.onAccent, muted: colors.textMuted, danger: colors.dangerText, default: undefined }[props.tone ?? 'default'];
+  const toned = { onAccent: colors.onAccent, onColor: '#ffffff', muted: colors.textMuted, danger: colors.dangerText, default: undefined }[props.tone ?? 'default'];
   const color = toned ?? (variant === 'muted' ? colors.textMuted : colors.textPrimary);
   const caps = props.caps ? ({ textTransform: 'uppercase', letterSpacing: 0.6 } as const) : null;
   return (

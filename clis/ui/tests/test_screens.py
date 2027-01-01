@@ -131,6 +131,36 @@ class ScreenListTests(unittest.TestCase):
         self.assertEqual((screens["/ · empty · Library"]["opening"], screens["/ · empty · Library"]["noFixture"]),
                          (None, "No action leads here, and no scenario provides it"))
 
+    def test_given_screens_that_lead_to_each_other_when_listed_then_each_link_names_what_to_press_or_the_scenario(self) -> None:
+        # Given a library that opens a book, a book that goes back, and scenarios for an error and for a sheet behind a tap
+        self.write("Library.tsx", LIBRARY.replace("return <View>", "return <View><Pressable testID=\"OpenBook\" onPress={() => router.push(`/book/${problems[0]}`)} />")
+                   .replace("import { useState }", "import { router } from 'expo-router'; import { useState }"))
+        self.write("app/book/[id].tsx", """
+            import { router } from 'expo-router';
+            export default function Book() { return <Header testID="BookHeader" onBack={() => router.replace('/')} />; }
+        """)
+        self.write("features/library/testing/scenarios.ts", """
+            export const libraryScenarios = featureScenarios(LIBRARY, {
+              ready: { ports: ready, states: { '/book/[id] · base': { at: '/book/42' } } },
+              offline: { ports: offline, states: { '/ · error · Library': {} } },
+            });
+        """)
+
+        # When the source is charted
+        listed = self.chart()
+
+        # Then the links go from screen to screen, each with its element and its handler, or with the scenario that stands in for them
+        names = {row["id"]: row["name"] for row in listed["screens"]}
+        links = {(names[link["from"]], names[link["to"]]): link for link in listed["links"]}
+        told = {way: (link["label"], link["selector"] and link["selector"]["value"], link["event"]) for way, link in links.items()
+                if "/shared" not in way[0]}
+        self.assertEqual(told, {
+            ("/ · base", "/book/[id] · base"): ("OpenBook", "OpenBook", "onPress"),
+            ("/book/[id] · base", "/ · base"): ("BookHeader", "BookHeader", "onBack"),
+            ("/ · base", "/ · Sheet open · Library"): ("LibraryChoose", "LibraryChoose", "onPress"),
+            ("/ · base", "/ · error · Library"): ("library.offline", None, None),
+        })
+
     def test_given_a_scenario_for_a_state_the_app_does_not_have_when_listed_then_the_error_names_both(self) -> None:
         # Given a scenario that outlived the state it provides
         self.write("features/library/testing/scenarios.ts", """
