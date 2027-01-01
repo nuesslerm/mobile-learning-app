@@ -15,7 +15,7 @@ export function HomeActionSheet(props: HomeActionSheetProps) {
   const styles = useHomeTabStyles();
   return (
     props.visible && (
-      <BottomSheet label="Close" onClose={props.onClose} style={styles.sheet}>
+      <BottomSheet testID={props.testID} label="Close" onClose={props.onClose} style={styles.sheet}>
         {() => (
           <>
             {props.groups.map((group, groupIndex) => (

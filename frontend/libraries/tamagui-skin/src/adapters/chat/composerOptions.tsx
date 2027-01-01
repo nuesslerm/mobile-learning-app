@@ -35,7 +35,7 @@ export function ComposerOptions(props: ComposerOptionsProps) {
         {label}
       </Button>
       {props.visible ? (
-        <ScreenSheet onClose={close} snapPoints={[70]} handleLabel="Close" testID="skin-composer-options-sheet">
+        <ScreenSheet onClose={close} snapPoints={[70]} handleLabel="Close" testID={props.testID ?? 'skin-composer-options-sheet'}>
           <YStack ref={sheetRef} gap="3" pb="4" flex={1}>
             <XStack items="center" px="4" gap="2">
               {page !== 'Model' ? (

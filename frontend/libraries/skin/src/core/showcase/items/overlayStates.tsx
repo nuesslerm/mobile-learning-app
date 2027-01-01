@@ -15,8 +15,8 @@ const noop = () => undefined;
 const never = () => noop;
 
 /** Open once the page is the browser's own: a server render has nowhere to draw what opens outside the page's tree. */
-export function useOpened(): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(true);
+export function useOpened(initial = true): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(initial);
   const mounted = useSyncExternalStore(never, () => true, () => false);
   return [open && mounted, setOpen];
 }

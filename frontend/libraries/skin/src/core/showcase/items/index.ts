@@ -63,6 +63,11 @@ import { CODE_BLOCK_STATES, DIFF_VIEW_STATES, MARKDOWN_STATES } from './codeStat
 import { CollapsingHeaderItem, GlassFillItem, MenuScreenHeaderItem, ScreenHeaderItem, ScreenScrollItem } from './chromeStates';
 import { AdmonitionItem, CardContentItem, CardHeaderItem, NoticeItem, PlacedInputItem, ProgressBarItem, TextareaItem, ToggleGroupItem } from './formStates';
 import { CARD_STATES, InsetGroupItem, ListItemItem, STAT_TILE_STATES } from './surfaceStates';
+import { ChatToolActivityItem, ChatSurfaceItem, ChatImageItem, ChatImageViewerItem, ChatTextPreviewItem, ChatSizeControlItem, ChatSpacingControlItem, ComposerSuggestionListItem, ComposerOptionsItem } from './conversationStates';
+import { HostWorkspaceListItem, SourceControlItem, WorkspaceActionsItem, WorkspaceOptionsItem, NewTabSheetItem, SessionTabsSheetItem, WorkspaceTabControlItem, WorkspaceTabTextItem, WorkspaceTabInputItem, WorkspaceTabIconItem } from './workspaceStates';
+import { HomeTabHeaderItem, HomeTabBarItem, HomeEmptyStateItem, HomeAgentSectionItem, HomeSearchFieldItem, HomeSurfaceItem, HomeActionSheetItem } from './homeStates';
+import { HomeSettingsRowItem, HomeSettingsGroupItem, HomeSettingsNoteItem, HomeSettingsSectionTitleItem, HomeSettingsSpacerItem, HomeSettingsScreenItem, AppearanceSettingsItem } from './settingsStates';
+import { PairedDesktopsItem, PairingScreenItem, PairingCodeSheetItem, PairDesktopButtonItem, UnpairedHomeItem, OnboardingChoiceItem, NotificationChoicesItem, BrandMarkItem } from './pairingStates';
 
 export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   ColorsItem,
@@ -145,6 +150,47 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   MessageBubbleItem,
   ChatMessageTextItem,
   ChatMessageMetaItem,
+  ChatToolActivityItem,
+  ChatSurfaceItem,
+  ChatImageItem,
+  ChatImageViewerItem,
+  ChatTextPreviewItem,
+  ChatSizeControlItem,
+  ChatSpacingControlItem,
+  ComposerSuggestionListItem,
+  ComposerOptionsItem,
+  HostWorkspaceListItem,
+  SourceControlItem,
+  WorkspaceActionsItem,
+  WorkspaceOptionsItem,
+  NewTabSheetItem,
+  SessionTabsSheetItem,
+  WorkspaceTabControlItem,
+  WorkspaceTabTextItem,
+  WorkspaceTabInputItem,
+  WorkspaceTabIconItem,
+  HomeTabHeaderItem,
+  HomeTabBarItem,
+  HomeEmptyStateItem,
+  HomeAgentSectionItem,
+  HomeSearchFieldItem,
+  HomeSurfaceItem,
+  HomeActionSheetItem,
+  HomeSettingsRowItem,
+  HomeSettingsGroupItem,
+  HomeSettingsNoteItem,
+  HomeSettingsSectionTitleItem,
+  HomeSettingsSpacerItem,
+  HomeSettingsScreenItem,
+  AppearanceSettingsItem,
+  PairedDesktopsItem,
+  PairingScreenItem,
+  PairingCodeSheetItem,
+  PairDesktopButtonItem,
+  UnpairedHomeItem,
+  OnboardingChoiceItem,
+  NotificationChoicesItem,
+  BrandMarkItem,
   { id: 'mascots', group: 'mascots', title: 'All mascots', Component: MascotLineupItem },
   ...MASCOT_POSE_ITEMS.map((item) => ({ ...item, group: 'mascots' as const })),
 ];

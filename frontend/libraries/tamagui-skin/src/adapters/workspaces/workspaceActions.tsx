@@ -72,7 +72,7 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
   const { renaming, start, draft, setDraft, save } = useWorkspaceRename(props);
   const guard = useHeldTouchGuard();
   return (
-    <ScreenSheet onClose={props.onClose} snapPoints={renaming ? FORM : LIST} handleLabel="Dismiss" windowRef={guard} testID="skin-workspace-actions">
+    <ScreenSheet onClose={props.onClose} snapPoints={renaming ? FORM : LIST} handleLabel="Dismiss" windowRef={guard} testID={props.testID ?? 'skin-workspace-actions'}>
       <YStack gap="3" pb="4">
         {props.statusPicker ? (
           <Statuses picker={props.statusPicker} saving={props.saving} onRetry={props.onOpenStatuses} onStatus={props.onStatus} />

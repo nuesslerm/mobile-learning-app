@@ -13,4 +13,5 @@ export interface BottomSheetProps {
   panelRef?: Ref<ComponentRef<typeof View>>;
   avoidKeyboard?: boolean;
   keyboardInset?: number;
+  testID?: string;
 }

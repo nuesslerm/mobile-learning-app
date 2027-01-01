@@ -24,6 +24,7 @@ export function NewTabSheet({
   onAgent,
   onCreate,
   onClose,
+  testID,
 }: NewTabSheetProps) {
   const scheme = useOrcaScheme();
   const c = homePalettes[scheme];
@@ -35,6 +36,7 @@ export function NewTabSheet({
   const card = { backgroundColor: c.bgGroup };
   return (
     <BottomSheet
+      testID={testID}
       onClose={onClose}
       avoidKeyboard
       style={[

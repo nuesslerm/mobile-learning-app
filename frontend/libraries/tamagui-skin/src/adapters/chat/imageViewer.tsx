@@ -10,14 +10,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 const ACTION_ICONS = { copy: Copy, save: Download, share: Share } as const;
 
 /** An image full size over the whole window: pan and zoom, a close button, and what can be done with it in the app's sheet. */
-export function ChatImageViewer({ uri, label, topInset, rightInset, bottomInset = 0, actions, onClose }: ChatImageViewerProps) {
+export function ChatImageViewer({ uri, label, topInset, rightInset, bottomInset = 0, actions, onClose, testID }: ChatImageViewerProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { busy, message, offered, run } = useImageActions(actions, setMenuOpen);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => (menuOpen ? setMenuOpen(false) : onClose())}>
       {/* a Modal is a window of its own, and Android delivers gestures only under a root view inside it */}
       <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-        <YStack flex={1} bg="background">
+        <YStack flex={1} bg="background" testID={testID}>
           <PanZoomImage uri={uri} label={label} />
           <XStack position="absolute" t={topInset + 8} r={rightInset + 16} gap="2">
             {offered.length > 0 ? (

@@ -71,12 +71,14 @@ export interface ChatImageViewerProps {
   topInset: number;
   rightInset: number;
   onClose: () => void;
+  testID?: string;
 }
 
 export interface ChatToolActivityProps {
   summary: string;
   working: boolean;
   rows: readonly {id:string; name:string; input:string; output:string; status:string}[];
+  defaultOpen?: boolean;
   children?: ReactNode;
 }
 
@@ -128,6 +130,7 @@ export interface NewTabSheetProps {
   onClose: () => void;
   onAgent: (id: string) => void;
   onCreate: (kind: 'terminal' | 'browser' | 'markdown', url?: string) => void;
+  testID?: string;
 }
 
 export interface SessionTabsSheetProps {
@@ -142,6 +145,7 @@ export interface SessionTabsSheetProps {
   onClose: () => void;
   onRetry: () => void;
   onSelect: (id: string) => void;
+  testID?: string;
 }
 
 export interface ComposerOptionsProps {
@@ -159,4 +163,5 @@ export interface ComposerOptionsProps {
   loadModels: () => Promise<readonly { slug: string; name: string }[]>;
   setModel: (model: string) => Promise<void>;
   setPermission: (mode: string) => Promise<void>;
+  testID?: string;
 }

@@ -1,4 +1,5 @@
 //! An answer written by opencode: one session per answer (or the one it corrects), its deltas read off the event stream.
+use crate::application::ports::generation::measurement::Measurement;
 use crate::application::ports::generation::{Binding, Generation, HeldSession, Task};
 use crate::application::ports::opencode_client::Client;
 use async_trait::async_trait;
@@ -47,7 +48,24 @@ impl Generation for Client {
         model: &str,
         output: mpsc::Sender<String>,
     ) -> Result<(), String> {
-        let mut metrics = task.attempt.begin(model);
+        let attempt = task.attempt.clone();
+        let mut metrics = attempt.begin(model);
+        let result = self.stream_reader(task, model, output, &mut metrics).await;
+        if result.is_err() {
+            metrics.fail();
+        }
+        result
+    }
+}
+
+impl Client {
+    async fn stream_reader(
+        &self,
+        task: Task,
+        model: &str,
+        output: mpsc::Sender<String>,
+        metrics: &mut Measurement<'_>,
+    ) -> Result<(), String> {
         let mut events = self.open_stream("/event").await?;
         let local = OnceCell::new();
         let lease = task
@@ -112,12 +130,18 @@ impl Generation for Client {
             let info = &frame["properties"]["info"];
             if frame["type"] == "message.updated" {
                 metrics.usage(info);
+                if info["error"].is_object() {
+                    metrics.provider_error(&info["error"]);
+                }
+            } else if frame["type"] == "session.error" {
+                metrics.provider_error(&frame["properties"]["error"]);
             }
             for step in translator.event(
                 frame["type"].as_str().unwrap_or_default(),
                 &frame["properties"],
             ) {
                 match step {
+                    oc::Step::Event(ExecEvent::Reasoning(_)) => metrics.activity(),
                     oc::Step::Event(ExecEvent::Text(delta)) => {
                         metrics.delta(&delta);
                         output.send(delta).await.map_err(|_| "closed")?

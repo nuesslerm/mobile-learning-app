@@ -163,7 +163,10 @@ impl Models {
         loop {
             tokio::select! {
                 biased;
-                _=&mut deadline=>return Err("reader deadline".into()),
+                _=&mut deadline=>{
+                    task.attempt.deadline();
+                    return Err("reader deadline".into());
+                },
                 confirmed = async { ready.as_mut().expect("guarded").await }, if ready.is_some() => {
                     confirmed.map_err(|_| "discarded revision")?;
                     ready = None;

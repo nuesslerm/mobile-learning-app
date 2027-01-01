@@ -166,6 +166,7 @@ export function WorkspaceOptions(props: WorkspaceOptionsProps) {
       </Pressable>
       {props.visible && (
         <BottomSheet
+          testID={props.testID}
           onClose={props.onClose}
           onBack={props.page ? props.onBack : undefined}
           style={[
