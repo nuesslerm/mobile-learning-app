@@ -1,5 +1,7 @@
 # Landscape Reader visual review
 
+[Hosted Flight Discount comparison and source cards](release.md)
+
 December 31 · GPT-6 vision · original approach · headless web, iPhone 14 Pro landscape, 852 × 393 points at 3×. The full frames include the Dynamic Island, home indicator and harness tap markers. Each clip starts 3.2 seconds into the recording, after test pairing. The UI reads the original saved RCA response and preserves its status. These checks cover how stored answers display. They do not measure fresh inference or simulator behavior.
 
 The reviewer looked at the first explanation, tapped the equation, checked that Done returned to the original view, then opened History and selected the original solution again. The learner is new to programming and has at most first-year university math.

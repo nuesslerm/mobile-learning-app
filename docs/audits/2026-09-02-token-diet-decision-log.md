@@ -7008,3 +7008,7 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - One opencode server stops answering at about ten runs at once, so the entry tests run six.
 - Found by trying it: a service that asks for models at its start finds its executor not yet connected and would have shown an empty table for an hour; it now asks again when nothing is known, and the hourly refresh starts an hour in.
 - Decision: keep. An ask without a model named goes to the first rung (`document` was answered by `muse-ember-1.1` on the test service).
+
+## 2027-01-01 · Wait for Reader detail on Appium (#143)
+
+The five-second wait for the formula dialog failed in the first screenshot journey even though the timeout image and element tree both showed the dialog. That lookup took 14.231 s. The same saved answer opened in place. Allow 30 s for visibility, returning as soon as the requested element is present. In the next three iPhone journeys, all 20 visibility checks in the review helper passed. The slowest took 11.503 s. This changes neither the solver timer nor how we score a failed press.

@@ -197,3 +197,78 @@ test("Given a design example and its declaration, when both Readers reopen chat 
     for (const step of run.steps) assert.ok(step.observedMs > 0 && step.observedMs < 30_000);
   }
 });
+
+test("Given the same Firefox fares, when comparing both Readers, then both presses are accounted for and the saved answer survives", () => {
+  const runs = json("review/flight-release.json");
+  const pair = source.find((item: {case: string; browser: string}) =>
+    item.case === "flight" && item.browser === "firefox");
+  const presses = new Set<string>();
+  const deadlines = new Set<string>();
+  const recordings = new Set<string>();
+  const comparisons = [
+    ["43016214c", "ios"],
+    ["31615d547", "ios"], ["31615d547", "web"],
+    ["04d21c555", "ios"], ["04d21c555", "web"],
+  ];
+  for (const [service, client] of comparisons) {
+    const group = runs.filter((run: {service: string; client: string}) =>
+      run.service === service && run.client === client);
+    assert.deepEqual(group.map((row: {mode: string}) => row.mode).sort(), ["ax", "hybrid", "screenshot"]);
+    for (const row of group) {
+      assert.match(row.videoHash, /^[a-f0-9]{64}$/);
+      recordings.add(row.run);
+      assert.equal(row.steps.length, 2);
+      for (const [index, step] of row.steps.entries()) {
+        const input = pair.steps[index][row.mode === "screenshot" ? "image" : row.mode];
+        assert.equal(step.acquired, input.id);
+        assert.notEqual(step.id.toLowerCase(), input.id.toLowerCase());
+        presses.add(step.id);
+        assert.equal(step.repeat, step.id !== step.receipt);
+        if (step.repeat) {
+          assert.equal(index, 1);
+          assert.equal(step.receipt, row.steps[0].receipt);
+          assert.equal(step.answer, row.steps[0].answer);
+          assert.equal(step.solutionCalls, 0);
+          assert.equal(step.solverFinishedMs, null);
+        } else {
+          assert.ok(step.solutionCalls > 0);
+          if (step.status === "failed") {
+            assert.ok(step.outcomes.includes("deadline"));
+            deadlines.add(step.id);
+            if (step.programChecks[0] === "no code") {
+              assert.equal(step.solverFinishedMs, null);
+              assert.deepEqual(step.outcomes, ["deadline", "deadline"]);
+            } else if (index === 0) {
+              assert.deepEqual(step.missing, ["Walkthrough"]);
+              assert.deepEqual(step.programChecks, ["pass", "pass", "pass", "pass"]);
+            } else {
+              assert.deepEqual(step.missing, ["Code"]);
+              assert.deepEqual(step.programChecks, ["pass", "pass", "pass", "wrong output"]);
+              assert.ok(step.outcomes.includes("finished"));
+            }
+            continue;
+          }
+          assert.ok(step.solverFinishedMs > 0 && step.solverFinishedMs <= step.observedMs);
+        }
+        assert.equal(step.status, "complete");
+        assert.deepEqual(step.programChecks, ["pass", "pass", "pass", "pass"]);
+      }
+      const saved = row.steps.filter((step: {status: string}) => step.status === "complete");
+      assert.equal(row.chatHash, saved.at(-1)?.answer ?? null);
+    }
+  }
+  assert.deepEqual(deadlines, new Set([
+    "7C54BABD-8761-4DAF-9587-C0FA0476DF9C",
+    "A1117C62-1E67-4E00-A831-5ABBC918A022",
+    "B35EDF59-48FE-4411-BEB0-B1F38BB03256",
+    "178F4987-C063-40CD-A1DD-5AEC2D41B329",
+  ]));
+  assert.equal(runs.length, 15);
+  assert.equal(presses.size, 30);
+  assert.equal(recordings.size, 15);
+  for (const revision of ["31615d547", "04d21c555"]) {
+    const times = (client: string, field: string) => runs.filter((run: {client: string; service: string}) =>
+      run.service === revision && run.client === client).map((run: Record<string, string>) => Date.parse(run[field]));
+    assert.ok(Math.max(...times("ios", "finished")) < Math.min(...times("web", "started")));
+  }
+});
