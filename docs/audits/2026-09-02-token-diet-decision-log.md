@@ -6998,3 +6998,13 @@ Scrolling the first answer can pin it. In the first hosted Workers pair the seco
 - 116 of 116 members, 310 states a skin: 2,480 of 2,480 (four skins, Dark and Light) are within 0.2% of the browser. A second full capture, taken after the last redraw, equals the drawn one in every state; it ran beside other work and took 49 minutes, against 20 on a free machine.
 - Three faults of the tool showed only in the new states: an outline was not captured, an icon with two light colours for one dark one kept the first, and a field's text was compared in a box larger than its own.
 - A sheet of all 310 states is too large for the connector's picture call, so the states are judged in two sheets a skin and appearance.
+
+### 2027-01-01, the ladders come from a looked-up model table (#141, M4 to M6)
+
+- Before: a hand-written ladder file, a rotation list in the client and a price list synced by hand. After: each subscription is asked for its models (`opencode models`, `claude` initialize, `codex debug models`), models.dev gives capabilities and list prices, and a model joins the ladder of a job type by passing its two entry cases.
+- Entry tests: 22 models, 195 of 220 results, about 390 runs, all on flat-rate subscriptions. Two models at 0.07 to 0.3 dollars per million input tokens passed all ten job types (`opencode-go/muse-ember-1.1`, `kimi-code-plan-global/k3.2-flash`); Sonnet 5.5 and `openai/gpt-6.2-sol` passed nine. No rule of thumb by price held, which is why the test decides and not the name.
+- Each job type has 9 to 19 models of at least two subscriptions. 25 results are open: the MiniMax allowance ran out after 5 models' worth of runs, and `mimo-v2.6-flash` needs more than ten minutes for three job types. An open result keeps a model out of that ladder.
+- The table costs 3.1 s the first time and 1.4 s on `--refresh` for 55 models; a run reads it from memory. It is good for a day.
+- One opencode server stops answering at about ten runs at once, so the entry tests run six.
+- Found by trying it: a service that asks for models at its start finds its executor not yet connected and would have shown an empty table for an hour; it now asks again when nothing is known, and the hourly refresh starts an hour in.
+- Decision: keep. An ask without a model named goes to the first rung (`document` was answered by `muse-ember-1.1` on the test service).

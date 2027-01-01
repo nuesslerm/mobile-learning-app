@@ -2359,9 +2359,9 @@ dependencies = [
 
 [[package]]
 name = "rca-ladder"
-version = "0.2.0"
+version = "0.2.1"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "32d7c9ac5f06480c121a1adf9c3326f77d1307462b5c0a550f0030ea43ab5951"
+checksum = "4aa876699c0cc21b519b33e3c1f0dff7ecbafd281f1b95e988ebcea22afe51df"
 dependencies = [
  "rca-core",
  "serde",
