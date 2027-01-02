@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "rows": [{
+    "id": "review-control",
+    "phase": "control",
+    "task": "sum",
+    "model": "Test solver",
+    "effort": "low",
+    "pipeline": "Combined",
+    "prompt": "sum@1.0.0",
+    "variant": "hybrid",
+    "state": "complete",
+    "first": 240,
+    "codeAvailableMs": 650,
+    "card": {"step": 2, "completionMs": 1200, "correctness": false, "beginner": false},
+    "checks": [true, false],
+    "answer": {
+      "explanation": {"Answer": "Add the numbers.", "Example": "2 + 3 = 6"},
+      "code": "def total(a, b):\n  return a * b"
+    },
+    "reviews": [{"identity": "Test reviewer", "reason": "Two plus three is five. The example multiplies instead.", "diagram": false, "glanceable": true, "pass": false}],
+    "spans": [
+      {"kind":"model","name":"Test solver","startMs":0,"endMs":1200,"detail":"sum@1.0.0 · low"},
+      {"kind":"token","name":"First provider text","startMs":240,"endMs":240,"detail":"Test solver"},
+      {"kind":"stream","name":"Code parsed","startMs":650,"endMs":650},
+      {"kind":"device","name":"Wait for code","startMs":7,"endMs":670,"detail":"Visible Python function in the code pane"},
+      {"kind":"completion","name":"CLI complete","startMs":1200,"endMs":1200}
+    ]
+  }]
+}

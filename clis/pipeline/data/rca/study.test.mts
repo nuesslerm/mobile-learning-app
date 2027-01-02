@@ -1,14 +1,13 @@
+import { readerVersion, studyCodeReason } from './answers.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   studyPairs,
   investigations,
-  readerVersion,
   fieldChoices,
   studyFields,
   studyChanges,
   pairedResult,
-  studyCodeReason,
 } from './study.mts';
 
 const base = {

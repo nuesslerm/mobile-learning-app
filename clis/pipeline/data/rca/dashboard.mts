@@ -49,7 +49,15 @@ function urlFor(route, changes = {}) {
     if (value == null || value === '') url.searchParams.delete(key);
     else url.searchParams.set(key, value);
   }
+  if (route === 'experiments' && changes.call) return experimentLink(url);
   return url.href;
+}
+function experimentLink(url) {
+  const target = new URL('rca.html', url);
+  for (const key of ['call','reader','t','rate','y','open']) {
+    if(url.searchParams.has(key)) target.searchParams.set(key,url.searchParams.get(key));
+  }
+  return target.href;
 }
 function go(parent, text, route, changes = {}, cls = '') {
   const a = el('a', parent, text, cls);
@@ -222,6 +230,10 @@ function route() {
     view='results';
   }
   if (view === 'experiments' && !['call','study','baseline','candidate'].some(key=>params.has(key))) view='history';
+  if (view === 'experiments' && params.has('call')) {
+    location.replace(experimentLink(new URL(location.href)));
+    return;
+  }
   selected = params.get('after') || named[0] || benchmarkNames[0] || '';
   dashboard.replaceChildren();
 

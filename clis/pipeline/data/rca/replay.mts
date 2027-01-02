@@ -1,6 +1,29 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const archive = JSON.parse($('data').textContent);
+const query = new URLSearchParams(location.search);
+if (query.has('call')) {
+  try {
+    const response = await fetch('experiments.json', {cache:'no-store',redirect:'error',mode:'same-origin'});
+    if (!response.ok) throw Error('Experiment export unavailable.');
+    const { rows } = await response.json();
+    const item = rows.find(row=>row.id === query.get('call'));
+    if (!item) throw Error('Invocation unavailable in this report.');
+    if (item.run && !item.clip && archive.some(r=>r.id===item.run)) {
+      const url=new URL('rca.html',location.href);
+      url.hash=item.run;
+      if(Number.isFinite(item.start))url.searchParams.set('at',item.start);
+      history.replaceState(null,'',url);
+      query.delete('call');
+    } else archive.splice(0,archive.length,trialRecording(item,query.get('reader')));
+  } catch (error) {
+    const main = document.querySelector('main');
+    main.replaceChildren($('back'),$('case'));
+    $('back').href='trends.html';
+    $('case').textContent='Replay unavailable. '+error.message;
+    throw error;
+  }
+}
 const berlin = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Berlin',
   day: '2-digit',
@@ -214,6 +237,7 @@ function restorePanels() {
   const fields = new URLSearchParams(location.search);
   if (!fields.has('open')) return;
   const ids = fields.get('open').split(',');
+  if(run && ids.includes('logbook') && !$('log-rows').childElementCount) eventRows(run,$('log-rows'));
   for (const node of document.querySelectorAll('details[id]')) node.open = ids.includes(node.id);
 }
 document.addEventListener('click', (e) => {
@@ -290,6 +314,7 @@ function restoreRun(saved) {
     saved?.more ?? (Boolean(compareGroup) || hash === 'latest' || (!hash && archive.length > 1));
   $('recent').open = saved?.recent ?? (overview && archive.length > 2);
   selectGroup(name, hash);
+  if (run.trial) $('more').open = false;
   $('summary').open = saved?.summary ?? (overview || Boolean(compareGroup));
   if (saved) {
     $('recentRuns').scrollTop = saved.recentTop;
@@ -305,7 +330,7 @@ function selectGroup(name, id) {
   $('experiment').value = name;
   $('runs').replaceChildren();
   runs.forEach((r) => make('option', $('runs'), r.title + ' · ' + r.device + ' · ' + berlinTime(r)));
-  compare(runs);
+  if(!runs[0]?.trial) compare(runs);
   selectRun(
     Math.max(
       0,
@@ -393,7 +418,7 @@ const color = (s) => colors[s.failed ? 'error' : s.kind] || colors.device;
 // Trace producers append each call followed by its own milestones, even for overlapping calls.
 function timeline(run) {
   let attempt,
-    press = 0;
+    press = run.trial ? run.sample.step : 0;
   const counts = new Map();
   const order = new Map();
   for (const call of [...run.spans].sort((a, b) => a.startMs - b.startMs)) {
@@ -445,7 +470,7 @@ function timeline(run) {
       attempt = undefined;
       if (s.kind === 'settle' && s.failed && /^failed$/i.test(s.detail || 'failed'))
         return { ...s, name: 'RCA incomplete', detail: outcome(run).detail };
-      if (s.kind === 'device' && s.name.startsWith('extended_wait_until')) {
+      if (s.kind === 'device' && !s.detail && s.name.startsWith('extended_wait_until')) {
         return {
           ...s,
           name: 'Wait · ' + s.name.split(':').pop(),
@@ -487,11 +512,15 @@ async function loadBody(call, box, visible) {
       mode: 'same-origin',
     });
     if (!res.ok) throw new Error('Missing request');
-    const { parts, ...settings } = await res.json();
+    const { parts = [], response, ...settings } = await res.json();
     if (!visible()) return;
     box.replaceChildren();
     make('h3', box, 'RCA request settings');
     make('pre', box, JSON.stringify(settings, null, 2));
+    if(response != null){
+      make('h3',box,'Recorded response');
+      make('pre',box,typeof response==='string'?response:JSON.stringify(response,null,2));
+    }
     for (const [i, part] of parts.entries()) {
       make('h3', box, 'Part ' + (i + 1) + ' · ' + (part.mime || part.type));
       if (part.type === 'text') make('pre', box, part.text);
@@ -512,7 +541,7 @@ function inspect(index) {
   const canInspect = !run.masked && s?.call && local && validId.test(s.requestId);
   $('inspect').hidden = !canInspect;
   $('unavailable').hidden = !s?.call || canInspect;
-  $('unavailable').textContent = local
+  $('unavailable').textContent = local && !run.masked
     ? 'Request body not recorded for this call.'
     : 'Private request bodies are excluded from shared replays.';
   $('phase').textContent =
@@ -544,10 +573,13 @@ function answerEvidence() {
   const target = $('answers');
   target.replaceChildren();
   if (!sample) return;
+  renderAnswerBlocks(sample,target);
+}
+function renderAnswerBlocks(sample,target) {
   const saved = available?.steps?.[sample.step];
   const checks = sample.checks;
   const verdict = checks?.total ? checks.passed === checks.total : undefined;
-  const row = {
+  const row = run.trial?.row ?? {
     card: { correctness: verdict, beginner: saved?.review?.pass },
     answer: saved?.answer,
     reviews: saved?.review ? [saved.review] : [],
@@ -556,7 +588,7 @@ function answerEvidence() {
   readerExplanation(target, row);
   const details = target.querySelector('details');
   if (details) details.id = 'explanation';
-  readerCode(target, row, checkReason(sample));
+  readerCode(target, row, run.trial ? studyCodeReason(row) : checkReason(sample));
   if (!routing && details)
     details.open = new URLSearchParams(location.search).get('open')?.split(',').includes(details.id) || false;
 }
@@ -761,6 +793,7 @@ function metrics() {
       : [sampled ? 'Reader sampled' : 'Reader observed', 'reader'],
     [first('settle')?.failed ? 'RCA incomplete' : 'RCA settled', 'settle'],
   ];
+  if (run.trial) cards.splice(1,3,['Code parsed','stream'],['CLI complete','completion'],['Reader observed','paint']);
   for (const [name, kind] of cards) {
     const event = first(kind);
     const b = make('button', $('metrics'), name);
@@ -795,7 +828,7 @@ function renderEvidence() {
   const models = $('models');
   models.replaceChildren();
   const calls = spans.filter((s) => s.kind === 'model');
-  $('calls').textContent = calls.length + ' calls';
+  $('calls').textContent = calls.length + (calls.length === 1 ? ' call' : ' calls');
   for (const s of calls) {
     const btn = make('button', models);
     make('strong', btn, s.name + '   ·   ' + duration(s.endMs - s.startMs));
@@ -918,8 +951,14 @@ function selectRun(index) {
     (run.offset == null ? 'Video start estimated from harness start. ' : '') +
     'Dashes indicate missing measurements.';
   renderEvidence();
+  if (run.trial) renderTrial(run.trial);
+  const logs=$('log-rows');
+  logs.replaceChildren();
+  $('logbook').ontoggle=()=>{
+    if($('logbook').open && !logs.childElementCount) eventRows(run,logs);
+  };
   const at = new URLSearchParams(location.search).get('at');
-  if (archive.length === 1 && at !== null) {
+  if (at !== null) {
     const index = spans.findIndex((s) => s.kind === 'model' && s.startMs === Number(at));
     if (index >= 0) {
       cursor = clamp(spans[index].startMs, limit);
@@ -936,7 +975,8 @@ function selectRun(index) {
     preview.load();
     preview = undefined;
   }
-  if (run.video) video.src = run.video;
+  if (run.trial) $('frame').hidden=true;
+  else if (run.video) video.src = run.video;
   else {
     video.removeAttribute('src');
     video.load();
@@ -998,14 +1038,14 @@ $('fit').onclick = () => {
 window.addEventListener('keydown', (e) => {
   if (
     dialog.open ||
-    e.target.matches('input,select') ||
+    e.target.matches('input,select,video') ||
     e.ctrlKey ||
     e.altKey ||
     e.metaKey ||
     (e.target.matches('button') && e.key === ' ')
   )
     return;
-  if (e.key === ' ') play();
+  if (e.key === ' ' && !run.trial) play();
   else if (['ArrowLeft', 'ArrowRight'].includes(e.key))
     seek(cursor + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1000 : 100));
   else return;
@@ -1080,10 +1120,13 @@ function restoreTrace() {
 function traceList() {
   document.querySelector('main').hidden = true;
   $('events').hidden = false;
-  const item = archive[0];
+  eventRows(archive[0], $('entries'));
+}
+function eventRows(item, target) {
   const events = timeline(item);
-  for (const e of events) {
-    const row = make('details', $('entries'));
+  for (const [index,e] of events.entries()) {
+    const row = make('details', target);
+    row.id='log-'+index;
     const title = [
       clock(e.startMs - (item.origin || 0)),
       e.kind,
@@ -1097,7 +1140,7 @@ function traceList() {
     make('p', row, e.detail || 'No further details recorded.');
     if (e.call && e.kind === 'model') {
       if (item.masked || !local || !validId.test(e.requestId))
-        make('small', row, local ? 'Request not recorded.' : 'Private request omitted.');
+        make('small', row, local && !item.masked ? 'Request not recorded.' : 'Private request omitted.');
       else {
         const container = make('div', row);
         row.ontoggle = () => {
@@ -1117,4 +1160,80 @@ if (new URLSearchParams(location.search).has('trace') && archive.length === 1) {
   startArchive();
   new ResizeObserver(orient).observe($('frame'));
   new ResizeObserver(chart).observe($('track'));
+}
+
+function renderTrial({row,version,meta,model,hasUpdated,hasPreview}) {
+  const panel=$('trial');
+  panel.replaceChildren();
+  panel.hidden=false;
+  $('back').href='trends.html#history';
+  $('status').className='';
+  $('status').textContent=row.reused?'Reused result':'Experiment';
+  $('eventsCount').textContent=spans.length+' events';
+  $('crumb').textContent=[run.sample.experiment, 'Replay'].join('   /   ');
+  $('case').textContent=[row.task==='workers'?'Shared workers':run.title[0].toUpperCase()+run.title.slice(1),displayMode(row.variant),row.card.step===1?'Initial':'Follow-up'].join('   /   ');
+  $('note').textContent='Generation time starts at invocation. Missing observations are shown as dashes.';
+  $('axis').textContent='Seconds from invocation';
+  $('presses').hidden=true;
+  $('latest').hidden=true;
+  $('groups').hidden=true;
+  document.querySelector('.choose').hidden=true;
+  $('filmstrip').hidden=true;
+  const toolbar=document.querySelector('.toolbar');
+  toolbar.prepend($('time'),$('total'));
+  document.querySelector('.waterfall').append(toolbar);
+  $('chart').style.height='auto';
+  $('chart').style.maxHeight='420px';
+  $('play').hidden=true;
+  $('speed').hidden=true;
+  const copy=make('div',panel);
+  make('strong',copy,model);
+  make('p',copy,meta);
+  const controls=make('label',panel,'Reader rendering');
+  const select=make('select',controls);
+  for(const [key,name,offered] of [['original','Original',true],['updated','Revised layout',hasUpdated],['preview','Preview · unscored',hasPreview]]){
+    if(offered) select.add(new Option(name,key,false,key===version));
+  }
+  select.disabled=select.length===1;
+  select.onchange=()=>{
+    const url=new URL(location.href);
+    url.searchParams.set('reader',select.value);
+    for(const key of ['open','inspect','y','clip'])url.searchParams.delete(key);
+    location.assign(url);
+  };
+  showRendering(row,version);
+}
+
+function showRendering(row,version){
+  const area=$('review-media');
+  area.hidden=false;
+  area.replaceChildren();
+  const base='clips/'+row.receipt+(version==='original'?'':'-'+version);
+  if(!validId.test(row.receipt)||(!row.clip&&!row.frames)){
+    make('p',area,'No Reader recording for this submission.');
+    return;
+  }
+  if(row.clip){
+    const player=make('video',area);
+    player.controls=true;
+    player.playsInline=true;
+    player.preload='metadata';
+    player.setAttribute('aria-label','Recorded Reader rendering');
+    if(row.frames)player.poster=base+'-compact.png';
+    player.onerror=()=>player.replaceWith(document.createTextNode('Reader recording unavailable.'));
+    player.src=base+'.mp4';
+  }
+  make('p',area,'Recorded after generation. The waterfall measures the model call separately.');
+  if(!row.frames)return;
+  const frames=make('details',area);
+  frames.id='review-frames';
+  make('summary',frames,version==='preview'?'Unscored preview frames':'Compact and expanded frames');
+  for(const mode of ['compact','expanded']){
+    const link=make('a',frames);
+    const img=make('img',link);
+    img.alt=mode+' Reader view';
+    img.loading='lazy';
+    img.onerror=()=>link.replaceWith(document.createTextNode(mode+' frame unavailable.'));
+    link.href=img.src=base+'-'+mode+'.png';
+  }
 }

@@ -111,3 +111,199 @@ export function exampleText(key, text) {
     ' of water.'
   );
 }
+
+function studyReason(row) {
+  const c = row.card;
+  if (c.generated === false) return 'Generation failed';
+  if (c.structure === false)
+    return 'Invalid or missing ' + (row.missing?.join(', ') || 'sections');
+  if (c.retained === false) return 'Lost earlier constraint';
+  if (c.requirements === false) return 'Design requirement missed';
+  if (c.interface === false) return 'Wrong interface';
+  if (c.algorithm === false) return 'Failed checks';
+  if (c.applied === false) return 'Missed requirement';
+  if (c.correctness === false)
+    return row.checks?.includes(false)
+      ? 'Failed code checks'
+      : 'Code check failed without a recorded reason';
+  if (c.correctness === true) return 'Passed checks';
+  return 'Unscored';
+}
+
+export function studyCodeReason(row) {
+  const c = row.card;
+  if (c.generated === false)
+    return 'Generation failed or the requested model could not be verified.';
+  if (c.structure === false)
+    return (
+      'Invalid or missing sections: ' +
+      (row.missing?.join(', ') || 'required answer structure') +
+      '.'
+    );
+  if (
+    row.task === 'workers' &&
+    (c.retained === false || c.requirements === false)
+  ) {
+    const labels = [
+      'module',
+      'imports',
+      'name',
+      'class',
+      'classic',
+      'same origin',
+      'credentials',
+      'options',
+      'legacy overload',
+    ];
+    const missing = (row.checks || []).flatMap((v, i) =>
+      v !== true ? [labels[i]] : []
+    );
+    return (
+      'The checker could not confirm ' +
+      (missing.join(', ') || 'the original requirements') +
+      '.'
+    );
+  }
+  if (c.interface === false && ['water', 'oranges'].includes(row.task))
+    return (
+      'The judge requires Solution.' +
+      (row.task === 'water' ? 'trap' : 'orangesRotting') +
+      '(). The submitted interface did not match.'
+    );
+  if (c.algorithm === false) return 'The program failed the input checks.';
+  if (c.correctness === true)
+    return row.task === 'workers'
+      ? 'The design met the checked requirements.'
+      : 'The program passed the required checks.';
+  if (c.correctness === false) return studyReason(row) + '.';
+  return 'No code verdict was recorded.';
+}
+
+export function readerVersion(row, reader) {
+  if (row.preview && reader === 'preview') return 'preview';
+  return row.rerender && reader !== 'original' ? 'updated' : 'original';
+}
+
+export function scoredRendering(row, version) {
+  if (version === 'original') return row;
+  const reviewed = version === 'updated' ? row.rerender : null;
+  return {
+    ...row,
+    clip: reviewed ? reviewed.clip : true,
+    frames: reviewed ? reviewed.frames : true,
+    reviews: reviewed ? [reviewed] : [],
+    review: reviewed?.reason,
+    card: { ...row.card, beginner: reviewed?.pass ?? null },
+  };
+}
+
+export function trialRecording(row, requested) {
+  const version = readerVersion(row, requested || 'original');
+  if (requested && requested !== version)
+    throw Error('This rendering is unavailable.');
+  const graded = scoredRendering(row, version);
+  const c = graded.card;
+  const model = row.actual?.join(', ') || row.model;
+  const meta = [
+    row.pipeline,
+    row.model,
+    row.effort,
+    row.prompt,
+    row.fast ? 'Fast' : null,
+    row.tokens != null ? row.tokens + ' tokens' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const spans = trialSpans(row, c, model, meta);
+  const { passed, finding } = trialVerdict(c);
+  const started = Number(row.startedNs) / 1e6;
+  return {
+    id: row.id,
+    title: row.task,
+    started: Number.isFinite(started)
+      ? new Date(started).toISOString()
+      : row.started,
+    device: row.device || 'browser',
+    origin: 0,
+    offset: 0,
+    spans,
+    sample: {
+      finding: finding ? finding + ' failed. See the individual checks.' : '',
+      experiment: row.benchmark?.name || row.phase || 'Reader trial',
+      revision: row.revision,
+      task: row.task,
+      mode: row.variant,
+      step: c.step,
+      passed,
+      target: row.target || 'local',
+    },
+    trial: {
+      row: graded,
+      version,
+      meta,
+      model,
+      hasUpdated: !!row.rerender,
+      hasPreview: !!row.preview,
+    },
+  };
+}
+
+function trialSpans(row, c, model, meta) {
+  const spans = [];
+  if (Array.isArray(row.spans)) spans.push(...row.spans);
+  else if (!row.reused) {
+    if (Number.isFinite(c.completionMs))
+      spans.push({
+        name: model || 'Model',
+        kind: 'model',
+        requestId: row.receipt,
+        startMs: 0,
+        endMs: c.completionMs,
+        failed: c.generated === false,
+        detail: meta,
+      });
+    for (const [name, kind, t, detail] of [
+      [
+        'First provider text',
+        'token',
+        row.first,
+        'First provider text received, before parsing or display.',
+      ],
+      [
+        'Code parsed',
+        'stream',
+        row.codeAvailableMs,
+        'The parser extracted the code. Display time was not recorded.',
+      ],
+      [
+        'CLI complete',
+        'completion',
+        c.completionMs,
+        'Completion of the model invocation. Reader settlement was not recorded.',
+      ],
+    ])
+      if (Number.isFinite(t))
+        spans.push({ name, kind, startMs: t, endMs: t, detail });
+  }
+  return spans;
+}
+
+function trialVerdict(c) {
+  const scores = [c.correctness, c.beginner, c.consistency].slice(
+    0,
+    c.consistency == null ? 2 : 3
+  );
+  const passed = scores.includes(false)
+    ? false
+    : scores.every((s) => s === true)
+      ? true
+      : null;
+  const finding = [
+    c.correctness === false ? 'Code' : null,
+    c.beginner === false ? 'Explanation' : null,
+    c.consistency === false ? 'Agreement' : null,
+  ]
+    .filter(Boolean)
+    .join(' + ');
+  return { passed, finding };
+}
