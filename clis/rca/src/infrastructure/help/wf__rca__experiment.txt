@@ -11,7 +11,7 @@ Resolve the fixed Reader comparison before any generation. Optionally
 verify all 12 private hybrid captures and the two sealed commitments.
 The returned digest pins the window, renderer, checks and stage prompts.
 
-  trial <inputs> <study> A|B|C|A2|B2|C2 <case> <step> plan|live
+  trial <inputs> <study> A|B|C|A2|B2|C2|A3|B3|D <case> <step> plan|live
 
 Preview or dispatch one registered submission. Live runs
 charge each stage separately. Use the same private study throughout.
@@ -126,3 +126,11 @@ For a design-only change use design before the action. Its separate
 pin covers just the two Workers sequences and two paired reviews.
 Use investigate <study> design rerender <frames> for two separate
 layout reviews on those same answers. Keep the original frames.
+
+  validate <study> <trial-id> <trial-id> [up to four more IDs]
+
+Use one admitted consistency review of stored submissions. The output
+also reports the deterministic triggers for the conditional policy.
+Use trial A3 or B3 for the final teaching treatment, A or B for the
+matched control. Trial D supplies the solution to the explanation and
+reuses identical inputs. Reused stages cannot establish fresh latency.

@@ -494,13 +494,19 @@ def run(api: ModuleType, args: list) -> dict:
     pins = api.load(api.ROOT / "docs/plans/rca-reader/benchmarks/stage-pins.json")
     require(pins["digest"] == plan["digest"], "registration changed")
     task = next((r for r in plan["families"] if r["id"] == case), None)
-    repair = label in {"A2", "B2", "C2"}
+    repair = label in {"A2", "B2", "C2", "A3", "B3", "D"}
     if not task or task["split"] == "verification":
         raise ValueError("case outside architecture window")
     require(1 <= step <= len(task["history"]), "unknown submission")
-    stages = plan["candidates"][label[0] if repair else label]["stages"]
+    base = "C" if label == "D" else label[0] if repair else label
+    stages = plan["candidates"][base]["stages"]
     if repair:
         versions = {"answer": "answer@1.4.0", "explanation": "explanation@1.0.2"}
+        if label == "D":
+            versions["explanation"] = "explanation@1.0.3"
+            stages[1].update(inputs=["$capture", "solution"], depends=["solution"])
+        elif label.endswith("3"):
+            versions["answer"] = "answer@1.5.0"
         registry = api.registry()
         for s in stages:
             if s["id"] in versions:
@@ -535,6 +541,23 @@ def run(api: ModuleType, args: list) -> dict:
                 revision=api.registry()["answer@1.4.0"]["digest"],
                 hypothesis="A beginner can check the example without looking up omitted constraints.",
             ),
+        )
+    if label == "D":
+        spec.update(
+            pipeline="Sequential",
+            benchmark=dict(
+                id="reader-148-sequential",
+                name="Explain the actual implementation",
+                revision=stages[1]["revision"],
+                hypothesis="Seeing the solution prevents the explanation from inventing incompatible rules.",
+            ),
+        )
+    elif label in {"A3", "B3"} or task["split"] == "tuning" and not repair:
+        spec["benchmark"] = dict(
+            id="reader-148-transfer",
+            name="Keep one program and one worked example",
+            revision=api.registry()["answer@1.5.0"]["digest"],
+            hypothesis="Concrete transitions and one code block improve the explanation on new families.",
         )
     if step == 2:
         key = digest([spec, history[:1], None])

@@ -93,10 +93,46 @@ fn registered_reader_window() {
     assert_eq!(plan["calls"]["architecture"], 20);
     assert_eq!(plan["calls"]["reserved"], 19);
     assert_eq!(plan["families"].as_array().unwrap().len(), 10);
-    assert_eq!(plan["candidates"]["C"]["stages"][1]["subscription"], "claude");
+    assert_eq!(
+        plan["candidates"]["C"]["stages"][1]["subscription"],
+        "claude"
+    );
     assert!(plan["families"][8].get("checks").is_none());
     assert_eq!(plan["digest"], register(&[])["digest"]);
     // Given a missing private input, when validating the captures, then refuse the registration.
     let empty = tempfile::tempdir().unwrap();
     assert_eq!(register(&[empty.path().to_str().unwrap()])["ok"], false);
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn working_days_cross_two_weekends_before_ten_days() {
+    // Given a Friday start and the registered calendar evaluator
+    let families: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../../docs/plans/rca-reader/benchmarks/families.json"
+    ))
+    .unwrap();
+    let task = families.iter().find(|f| f["id"] == "weekday").unwrap();
+    let study = tempfile::tempdir().unwrap();
+    let trials = study.path().join("trials");
+    std::fs::create_dir(&trials).unwrap();
+    for (count, day, detected) in [(5, 7, false), (6, 10, true)] {
+        let id = format!("{count:064x}");
+        let code = format!("from datetime import date\ndef check(advance):\n  assert advance(date(2024,5,31),{count}) == date(2024,6,{day})");
+        let answer = json!({"id":id,"recorded":false,"spec":{"case":"weekday"},
+            "history":[task["history"][0]["input"]],"checked":{"code":code}});
+        std::fs::write(trials.join(format!("{id}.json")), answer.to_string()).unwrap();
+        // When scoring a correct assertion for the fifth or sixth working day
+        let result = Command::new(env!("CARGO_BIN_EXE_rca"))
+            .args(["rca", "experiment", "score"])
+            .arg(study.path())
+            .arg(id)
+            .output()
+            .unwrap();
+        let data: Value = serde_json::from_slice(&result.stdout).unwrap();
+        // Then only the sixth crosses a second weekend and rejects the defective implementation.
+        assert_eq!(data["checks"]["reference"], true, "{data}");
+        assert_eq!(data["checks"]["multi-week"], detected);
+        assert_eq!(data["live"], 0);
+    }
 }

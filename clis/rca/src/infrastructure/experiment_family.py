@@ -48,9 +48,9 @@ def implementations(family: str) -> tuple[str, list[str]]:
             "if day.weekday()",
             "if day.month != previous.month: return previous\n    if day.weekday()",
         ),
-        CALENDAR.replace(
-            "while count",
-            "if count >= 10: return day+timedelta(days=count+2)\n  while count",
+        CALENDAR.replace("while count", "skipped = False\n  while count").replace(
+            "if day.weekday() < 5:\n      count -= 1",
+            "if day.weekday() < 5 or skipped:\n      count -= 1\n    elif day.weekday() == 6:\n      skipped = True",
         ),
     ]
 

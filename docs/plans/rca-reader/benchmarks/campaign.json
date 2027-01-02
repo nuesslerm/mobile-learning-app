@@ -1,0 +1,2298 @@
+{
+  "version": 1,
+  "units": "ms",
+  "rows": [
+    {
+      "case": "aliases",
+      "category": "implementation",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "A",
+      "id": "3d0d17bc3ec3de354884a18018aa64c29c3102dd4daa367ee2dd305082b793da",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1244,
+      "codeMs": 2909,
+      "explanationMs": 1395,
+      "completionMs": 6163,
+      "tokens": 10009,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 10009,
+          "reused": false,
+          "duration": 6130
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "aliases",
+      "category": "implementation",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "B",
+      "id": "21e2cae11cc5153a867e03771f3c4055168a27f9ca6278e1210b9e48a0877c89",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 5356,
+      "codeMs": 7572,
+      "explanationMs": 5742,
+      "completionMs": 13033,
+      "tokens": 27234,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 27234,
+          "reused": false,
+          "duration": 12519
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 260,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 260,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 260,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 260,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 260,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "aliases",
+      "category": "implementation",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "C",
+      "id": "64f69109102097657bb8015432a9ff33f32ccfc9a9ec994f03bbca8312441680",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 2256,
+      "codeMs": 6840,
+      "explanationMs": 2274,
+      "completionMs": 10259,
+      "tokens": 36744,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": 27171,
+          "reused": false,
+          "duration": 9733
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.1",
+          "effort": "medium",
+          "tokens": 9573,
+          "reused": false,
+          "duration": 3843
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 205,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 212,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 212,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 212,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 212,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 212,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "loans",
+      "category": "design",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "A",
+      "id": "43aac252d7d535d89f5bf326ec10ff688e8ce9287370589ebe82522b4b290095",
+      "reused": false,
+      "code": false,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        false,
+        true,
+        false,
+        true
+      ],
+      "first": 2785,
+      "codeMs": 5421,
+      "explanationMs": 2963,
+      "completionMs": 7054,
+      "tokens": 7755,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 7755,
+          "reused": false,
+          "duration": 7013
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 99,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 99,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 99,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 99,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 99,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 99,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "loans",
+      "category": "design",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "B",
+      "id": "e06743f153c8aade511627ed781224f6ccf25cc8427002673d6c04e9418c2414",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": true,
+      "disputed": true,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6582,
+      "codeMs": 10749,
+      "explanationMs": 6943,
+      "completionMs": 13558,
+      "tokens": 25888,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 25888,
+          "reused": false,
+          "duration": 12987
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 169,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 273,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 273,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 273,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 273,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 273,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "loans",
+      "category": "design",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "C",
+      "id": "afa3046746aea3af1ec37bcfc2ee94af091b16fdeab7eace5d40d607027d6874",
+      "reused": false,
+      "code": false,
+      "structure": false,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 7669,
+      "codeMs": 12756,
+      "explanationMs": 12726,
+      "completionMs": 15183,
+      "tokens": 35146,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": 25959,
+          "reused": false,
+          "duration": 14702
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.1",
+          "effort": "medium",
+          "tokens": 9187,
+          "reused": false,
+          "duration": 14896
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 118,
+          "explanation": false,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 353,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 353,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 353,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 353,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 353,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "loans",
+      "category": "design",
+      "step": 2,
+      "phase": "architecture",
+      "candidate": "A",
+      "id": "03fa9e7b85555674d2a843b8444773bee29bcbf6ffca8d2a82c1f8a8e91f3e7c",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 30097,
+      "codeMs": 32046,
+      "explanationMs": 30271,
+      "completionMs": 33582,
+      "tokens": 13396,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 13396,
+          "reused": false,
+          "duration": 33536
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 0,
+          "explanation": false,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": false,
+          "edits": 0,
+          "explanation": false,
+          "second": 20,
+          "status": "pending"
+        },
+        {
+          "code": false,
+          "edits": 0,
+          "explanation": false,
+          "second": 30,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 75,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 75,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 75,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "loans",
+      "category": "design",
+      "step": 2,
+      "phase": "architecture",
+      "candidate": "B",
+      "id": "85f6bc9b6eec8cfdb6b4c13bc504440a7d46933ce1a39fa3a8bcc8e8839b67db",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6381,
+      "codeMs": 11170,
+      "explanationMs": 6805,
+      "completionMs": 15620,
+      "tokens": 27542,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 27542,
+          "reused": false,
+          "duration": 14976
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 182,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 312,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 312,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 312,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 312,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 312,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "loans",
+      "category": "design",
+      "step": 2,
+      "phase": "architecture",
+      "candidate": "C",
+      "id": "940e1d29fc6794c38c54d001fc0baa80daa93369614414b71c31e1519914c066",
+      "reused": false,
+      "code": false,
+      "structure": false,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6196,
+      "codeMs": 20096,
+      "explanationMs": 15530,
+      "completionMs": 23984,
+      "tokens": 39092,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": 27993,
+          "reused": false,
+          "duration": 23494
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.1",
+          "effort": "medium",
+          "tokens": 11099,
+          "reused": false,
+          "duration": 18569
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 187,
+          "explanation": false,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": false,
+          "edits": 770,
+          "explanation": true,
+          "second": 20,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 820,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 820,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 820,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 820,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "quote",
+      "category": "tests",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "A",
+      "id": "fd6addbcb51bdd657b51d8047ad070150ea212f0a836b836e17a7fd9bf0c6d43",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": true,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 2316,
+      "codeMs": 5812,
+      "explanationMs": 2520,
+      "completionMs": 9411,
+      "tokens": 10468,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 10468,
+          "reused": false,
+          "duration": 9399
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 178,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 178,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 178,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 178,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 178,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 178,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "quote",
+      "category": "tests",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "B",
+      "id": "da3707c9dbe4c312ef7ca86728fb97d9f35324985560735be9f0789d593cc9c7",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6001,
+      "codeMs": 9352,
+      "explanationMs": 6275,
+      "completionMs": 13012,
+      "tokens": 27199,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 27199,
+          "reused": false,
+          "duration": 12563
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 241,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 241,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 241,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 241,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 241,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "quote",
+      "category": "tests",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "C",
+      "id": "d47da8c22e8176574f51b5439b2d549bf9fe81c1a9942d1c4e03a4120a3ce23d",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1609,
+      "codeMs": 8754,
+      "explanationMs": 1609,
+      "completionMs": 12273,
+      "tokens": 37461,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": 27278,
+          "reused": false,
+          "duration": 11773
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.1",
+          "effort": "medium",
+          "tokens": 10183,
+          "reused": false,
+          "duration": 7204
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 388,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 414,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 414,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 414,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 414,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 414,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "wheel",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "A",
+      "id": "736b1f581f62e40e9352cef2c538302e9c0c67f46a262831f11a7c7d10d38d5f",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1675,
+      "codeMs": 3419,
+      "explanationMs": 1960,
+      "completionMs": 7989,
+      "tokens": 11163,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 11163,
+          "reused": false,
+          "duration": 7956
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 132,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 132,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 132,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 132,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 132,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 132,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "wheel",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "B",
+      "id": "fd138772f3be1bec9740e7e234a1cbb462e926d8d1756597ebcbae0e6dd1d15b",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 5789,
+      "codeMs": 9750,
+      "explanationMs": 6056,
+      "completionMs": 16246,
+      "tokens": 27966,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 27966,
+          "reused": false,
+          "duration": 15747
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 213,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 337,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 337,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 337,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 337,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 337,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "wheel",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "architecture",
+      "candidate": "C",
+      "id": "7fbad8da640c956735a5ba4b34f80271a2ec3ffe861633aabdcfda5978519f08",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1712,
+      "codeMs": 8675,
+      "explanationMs": 1741,
+      "completionMs": 15576,
+      "tokens": 38520,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": 28056,
+          "reused": false,
+          "duration": 15096
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.1",
+          "effort": "medium",
+          "tokens": 10464,
+          "reused": false,
+          "duration": 3164
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 269,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 302,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 302,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 302,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 302,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 302,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "factory",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "A",
+      "id": "a6485b2cdcc056fb05f8a346cd6a02b3a7d0dc5821ea02a2ebed0e810612f660",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 2027,
+      "codeMs": 4061,
+      "explanationMs": 2123,
+      "completionMs": 9364,
+      "tokens": 11467,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 11467,
+          "reused": false,
+          "duration": 9318
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 160,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "factory",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "A3",
+      "id": "731809d25b15bd1e89f135ab4d698b4f041f0fde80db8963ec3bafd42695e0e7",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1332,
+      "codeMs": 4016,
+      "explanationMs": 1577,
+      "completionMs": 8921,
+      "tokens": 11784,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.5.0",
+          "effort": "medium",
+          "tokens": 11784,
+          "reused": false,
+          "duration": 8869
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 177,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 177,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 177,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 177,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 177,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 177,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "quote",
+      "category": "tests",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "D",
+      "id": "9d0eeb419db4389197e38fce05e417a15f566f81132ac7f3ef10d4b73c8a76fa",
+      "reused": true,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": null,
+      "agreement": null,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1785,
+      "codeMs": null,
+      "explanationMs": null,
+      "completionMs": null,
+      "tokens": 10394,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": null,
+          "reused": true,
+          "duration": null
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.3",
+          "effort": "medium",
+          "tokens": 10394,
+          "reused": false,
+          "duration": 2889
+        }
+      ],
+      "progress": []
+    },
+    {
+      "case": "revisions",
+      "category": "design",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "B",
+      "id": "661334b04d5337ab109d6680b92271af441bf8025ffd45ed2efa34f09acd882b",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 7606,
+      "codeMs": 12161,
+      "explanationMs": 7923,
+      "completionMs": 16418,
+      "tokens": 25994,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 25994,
+          "reused": false,
+          "duration": 15879
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 115,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 307,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 307,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 307,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 307,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 307,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "revisions",
+      "category": "design",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "B3",
+      "id": "19542a7b296dd2a15257c419a6785bd8cc3b851dc52dec013f3f88c3a83e1046",
+      "reused": false,
+      "code": false,
+      "structure": false,
+      "generation": true,
+      "explanation": false,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6608,
+      "codeMs": 10213,
+      "explanationMs": 6614,
+      "completionMs": 15660,
+      "tokens": 26136,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.5.0",
+          "effort": "low",
+          "tokens": 26136,
+          "reused": false,
+          "duration": 15182
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 182,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 349,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 349,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 349,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 349,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 349,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "spiral",
+      "category": "implementation",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "A",
+      "id": "8baa9a6872c0da61ed902baaf53e45d2729eff8aa463850c37ee6c78bd1c8771",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 1552,
+      "codeMs": 3729,
+      "explanationMs": 1737,
+      "completionMs": 6411,
+      "tokens": 10086,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "medium",
+          "tokens": 10086,
+          "reused": false,
+          "duration": 6394
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 122,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "spiral",
+      "category": "implementation",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "A3",
+      "id": "5e0d4ecfefc3abdf6beca085080358ab3ebf54f20573befaf5ef0bc6be87abc3",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 2048,
+      "codeMs": 4533,
+      "explanationMs": 2324,
+      "completionMs": 8486,
+      "tokens": 10540,
+      "stages": [
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "answer@1.5.0",
+          "effort": "medium",
+          "tokens": 10540,
+          "reused": false,
+          "duration": 8435
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 10,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 164,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "weekday",
+      "category": "tests",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "B",
+      "id": "ebe12baff9804734803b682dc89000d81d1554d239d15f56216dbfc96001c195",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": true,
+      "agreement": true,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6362,
+      "codeMs": 10967,
+      "explanationMs": 6691,
+      "completionMs": 15711,
+      "tokens": 27372,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.0.0",
+          "effort": "low",
+          "tokens": 27372,
+          "reused": false,
+          "duration": 15086
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 181,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 351,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 351,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 351,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 351,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 351,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "weekday",
+      "category": "tests",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "B3",
+      "id": "301ff82f2df434ec4bd28c487571c7fcdc2349bdbd119f6f41ee0f27846ff9f7",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": false,
+      "agreement": false,
+      "disputed": true,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 6546,
+      "codeMs": 11678,
+      "explanationMs": 6780,
+      "completionMs": 16652,
+      "tokens": 27608,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.5.0",
+          "effort": "low",
+          "tokens": 27608,
+          "reused": false,
+          "duration": 16155
+        }
+      ],
+      "progress": [
+        {
+          "code": false,
+          "edits": 175,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 400,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 400,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 400,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 400,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 400,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "wheel",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "B2",
+      "id": "e2f1c3513348a891242f5c352ef3eaeb3048045f4d3a397c342242f018e7b492",
+      "reused": false,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": null,
+      "agreement": null,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 5433,
+      "codeMs": 8992,
+      "explanationMs": 5527,
+      "completionMs": 15816,
+      "tokens": 28077,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [
+            "gpt-6.2-sol"
+          ],
+          "prompt": "answer@1.4.0",
+          "effort": "low",
+          "tokens": 28077,
+          "reused": false,
+          "duration": 15152
+        }
+      ],
+      "progress": [
+        {
+          "code": true,
+          "edits": 236,
+          "explanation": true,
+          "second": 10,
+          "status": "pending"
+        },
+        {
+          "code": true,
+          "edits": 358,
+          "explanation": true,
+          "second": 20,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 358,
+          "explanation": true,
+          "second": 30,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 358,
+          "explanation": true,
+          "second": 45,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 358,
+          "explanation": true,
+          "second": 60,
+          "status": "final"
+        },
+        {
+          "code": true,
+          "edits": 358,
+          "explanation": true,
+          "second": 90,
+          "status": "final"
+        }
+      ]
+    },
+    {
+      "case": "wheel",
+      "category": "algorithm",
+      "step": 1,
+      "phase": "tuning",
+      "candidate": "C2",
+      "id": "62b64062a2ad8ab80d54dbf0a4114cd86c33e71710a5f0d3d153c3835f53fe90",
+      "reused": true,
+      "code": true,
+      "structure": true,
+      "generation": true,
+      "explanation": null,
+      "agreement": null,
+      "disputed": false,
+      "visualCaveat": false,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "first": 2509,
+      "codeMs": null,
+      "explanationMs": null,
+      "completionMs": null,
+      "tokens": 10848,
+      "stages": [
+        {
+          "model": "gpt-6.2-sol",
+          "observed": [],
+          "prompt": "solution@1.0.1",
+          "effort": "low",
+          "tokens": null,
+          "reused": true,
+          "duration": null
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "observed": [
+            "claude-sonnet-5-5"
+          ],
+          "prompt": "explanation@1.0.2",
+          "effort": "medium",
+          "tokens": 10848,
+          "reused": false,
+          "duration": 5618
+        }
+      ],
+      "progress": []
+    }
+  ],
+  "usage": [
+    {
+      "phase": "architecture",
+      "subscription": "claude",
+      "attempts": 10,
+      "tokens": 103297,
+      "noQuota": 10
+    },
+    {
+      "phase": "architecture",
+      "subscription": "codex",
+      "attempts": 10,
+      "tokens": 272286,
+      "noQuota": 0
+    },
+    {
+      "phase": "tuning",
+      "subscription": "claude",
+      "attempts": 6,
+      "tokens": 65119,
+      "noQuota": 6
+    },
+    {
+      "phase": "tuning",
+      "subscription": "codex",
+      "attempts": 6,
+      "tokens": 162871,
+      "noQuota": 0
+    },
+    {
+      "phase": "visual-review",
+      "subscription": "claude",
+      "attempts": 4,
+      "tokens": 121805,
+      "noQuota": 4
+    },
+    {
+      "phase": "visual-review",
+      "subscription": "codex",
+      "attempts": 5,
+      "tokens": 274985,
+      "noQuota": 0
+    }
+  ],
+  "review": {
+    "ids": [
+      "21e2cae11cc5153a867e03771f3c4055168a27f9ca6278e1210b9e48a0877c89",
+      "d47da8c22e8176574f51b5439b2d549bf9fe81c1a9942d1c4e03a4120a3ce23d",
+      "731809d25b15bd1e89f135ab4d698b4f041f0fde80db8963ec3bafd42695e0e7",
+      "9d0eeb419db4389197e38fce05e417a15f566f81132ac7f3ef10d4b73c8a76fa",
+      "afa3046746aea3af1ec37bcfc2ee94af091b16fdeab7eace5d40d607027d6874",
+      "5e0d4ecfefc3abdf6beca085080358ab3ebf54f20573befaf5ef0bc6be87abc3"
+    ],
+    "conditional": [
+      true,
+      true,
+      false,
+      false,
+      true,
+      false
+    ],
+    "conflict": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "found": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "tokens": 27684,
+    "durationMs": 11860
+  }
+}

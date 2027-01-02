@@ -813,6 +813,11 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if 4 <= len(args) <= 8 and args[0] == "validate":
+        sys.path.insert(0, str(Path(__file__).parent))
+        from experiment_review import validate
+
+        return validate(sys.modules[__name__], args)
     if len(args) == 3 and args[0] == "score":
         sys.path.insert(0, str(Path(__file__).parent))
         from experiment_family import score

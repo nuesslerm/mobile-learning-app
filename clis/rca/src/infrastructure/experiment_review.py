@@ -8,7 +8,7 @@ from types import ModuleType
 
 from experiment_campaign import RESERVE
 from experiment_live import access, quota
-from libraries.evaluation.python.ledger import Ledger, fingerprint
+from libraries.evaluation.python.ledger import BUDGET, Ledger, fingerprint
 from libraries.evaluation.python.plan import digest, encode, require
 
 
@@ -104,6 +104,39 @@ Return only a JSON array, one object per answer in order. Use boolean keys pass,
     path = folder / (key + ".json")
     if path.exists():
         return dict(api.load(path), live=0)
+    result, fresh = invoke(
+        api, root, ledger, key, stage, phase, text, sources, ids, family, hashes
+    )
+    items = read_review(result["text"], len(trials))
+    data = dict(
+        key=key,
+        judge=model,
+        hashes=hashes,
+        ids=ids,
+        receipt=result["receipt"],
+        verdicts=items,
+        tokens=result["tokens"],
+    )
+    with path.open("x") as f:
+        f.write(encode(data))
+    return dict(data, live=fresh)
+
+
+def invoke(
+    api: ModuleType,
+    root: Path,
+    ledger: Ledger,
+    key: str,
+    stage: dict,
+    phase: str,
+    text: str,
+    sources: list,
+    ids: list,
+    family: str,
+    hashes: list,
+) -> tuple[dict, int]:
+    sub = stage["subscription"]
+    model = stage["model"]
     binary = api.build()
     require("low" in access()["models"].get(model, []), "judge unavailable")
     windows = [dict(w, projected=1) for w in quota(ledger, sub)]
@@ -111,7 +144,7 @@ Return only a JSON array, one object per answer in order. Use boolean keys pass,
         phase,
         key,
         stage,
-        19 if phase == "verification" else 9,
+        BUDGET[phase],
         RESERVE,
         windows,
         api.MODELS[model]["tokens"],
@@ -156,16 +189,85 @@ Return only a JSON array, one object per answer in order. Use boolean keys pass,
         and "rerouted" not in result["events"],
         "judge identity not confirmed",
     )
-    items = read_review(result["text"], len(trials))
-    data = dict(
-        key=key,
-        judge=model,
-        hashes=hashes,
-        ids=ids,
-        receipt=result["receipt"],
-        verdicts=items,
-        tokens=result["tokens"],
+    return result, int(not slot.get("reused"))
+
+
+def cheap(trial: dict) -> list:
+    answer = trial["checked"]
+    example = answer["text"].partition("## Example")[2].partition("\n## ")[0]
+    flags = list(answer["missing"])
+    if "def " in example or "@dataclass" in example:
+        flags.append("duplicate program in example")
+    if answer["text"].count(chr(96) * 3 + "python") > 1:
+        flags.append("multiple Python fences")
+    return flags
+
+
+def validate(api: ModuleType, args: list) -> dict:
+    root = Path(args[1]).resolve()
+    ids = args[2:]
+    require(
+        2 <= len(ids) <= 6
+        and len(set(ids)) == len(ids)
+        and all(len(k) == 64 and k.isalnum() for k in ids),
+        "need two to six trials",
     )
-    with path.open("x") as f:
-        f.write(encode(data))
-    return dict(data, live=int(not slot.get("reused")))
+    trials = [api.load(root / "trials" / (key + ".json")) for key in ids]
+    require(
+        all(
+            t["id"] == key
+            and not t["recorded"]
+            and t["spec"]["phase"] in ("architecture", "tuning")
+            for key, t in zip(ids, trials, strict=True)
+        ),
+        "not a campaign trial",
+    )
+    content = [t["checked"]["text"] for t in trials]
+    hashes = [digest(item) for item in content]
+    registered = api.registry()["consistency@1.0.1"]
+    rubric = registered["template"]
+    stage = dict(
+        id="consistency",
+        model="gpt-6.2-sol",
+        parameters=dict(effort="low"),
+        subscription="codex",
+        prompt="consistency@1.0.1",
+        revision=registered["digest"],
+    )
+    key = fingerprint(stage, hashes, {}, 1, dict(ids=ids))
+    ledger = Ledger(root)
+    result, fresh = invoke(
+        api,
+        root,
+        ledger,
+        key,
+        stage,
+        "tuning",
+        rubric.replace("{upstream}", encode(content)),
+        [],
+        ids,
+        "consistency",
+        hashes,
+    )
+    verdicts = json.loads(
+        result["text"].strip().removeprefix("```json").removesuffix("```")
+    )
+    require(
+        len(verdicts) == len(ids)
+        and all(
+            type(v["agreement"]) is bool
+            and isinstance(v["section"], str)
+            and isinstance(v["reason"], str)
+            for v in verdicts
+        ),
+        "invalid consistency verdict",
+    )
+    return dict(
+        ids=ids,
+        reasons=[cheap(t) for t in trials],
+        verdicts=verdicts,
+        key=key,
+        live=fresh,
+        tokens=result["tokens"],
+        durationMs=(result["end"] - result["start"]) // 1000000,
+    )

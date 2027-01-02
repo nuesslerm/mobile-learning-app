@@ -7142,3 +7142,13 @@ frames and check the verdict against execution. The targeted split replay
 reused code, spent one explanation call (10,848 tokens) and earned no fresh
 latency score. Four sandbox edge cases per alias program and a reference
 plus six CSV mutants per test suite required no model tokens.
+
+### 2027-01-02 · Reader validation and teaching (#148)
+
+The four fresh teaching pairs used eight generations. The original prompt
+passed three visual checks, the revised one zero. Reject the revision.
+A single 27,684-token consistency review of six saved answers took 11.86 s.
+It caught four conflicts, including two the conditional rule missed. It
+overlooked a reciprocal unit. Do not put that delay on every live request.
+The saved code plus fresh sequential explanation cost 10,394 tokens.
+Two corrected calendar scores needed zero new invocations.

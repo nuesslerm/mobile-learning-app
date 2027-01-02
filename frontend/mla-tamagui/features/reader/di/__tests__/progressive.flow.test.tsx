@@ -373,3 +373,49 @@ it.each(['Dark', 'OLED', 'Light'])(
     expect(text()).toContain('ROTATE q');
   }
 );
+
+it('Given a scrolled solution, when only the diagram or code changes, then the open pane and reading position survive', async () => {
+  const capture = controlledCapture();
+  const session = await isolated.render('/reader', {
+    overrides: { reader: { demos: [{ ...ladders, source: capture.source }] } },
+  });
+  await session.tap('ReaderStart');
+  await session.tap('ReaderDemo');
+  const program = (last: string) => ({
+    code: [
+      {
+        step: 'sum',
+        lines: ['total = 0', ...Array.from({ length: 60 }, (_, i) => 'total += ' + i), last],
+        highlighted: [],
+      },
+    ],
+  });
+  const diagram = (result: string) => ({
+    explanation: {
+      answer: 'Add the integers from zero through 59.',
+      examples: ['0 through 59 → ' + result],
+      takeaway: 'Keep a running total.',
+      walkthrough: ['Add each number once.'],
+      cost: 'One pass.',
+    },
+  });
+  act(() =>
+    capture.deliver({ question: 'Sum a range', ...program('print(total + 1)'), ...diagram('1771') })
+  );
+  const code = () => session.getByTestId('ReaderCode');
+  const explanation = () => session.getByTestId('ReaderExplanation').textContent;
+  expect(explanation()).toContain('1771');
+  act(() => code().scroll({ top: 210 }));
+  expect(code().scrollTop).toBe(210);
+  const original = code().textContent;
+  act(() => capture.deliver(diagram('1770')));
+  expect(explanation()).toContain('1770');
+  expect(code().textContent).toBe(original);
+  expect(code().scrollTop).toBe(210);
+  const fixed = explanation();
+  act(() => capture.deliver(program('print(total)')));
+  expect(code().textContent).toContain('print(total)');
+  expect(explanation()).toBe(fixed);
+  expect(code().scrollTop).toBe(210);
+  expect(session.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
+});
