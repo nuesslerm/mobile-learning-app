@@ -1,32 +1,69 @@
 {
   "platform": "browser",
-  "step": 43,
-  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=tab-controls&scheme=dark&skin=orca'}",
-  "warnings": [],
+  "step": 10,
+  "last_action": "open_link{link='http://127.0.0.1:8800/mla-tamagui/ds-golden-tests?section=tab-controls&scheme=dark&skin=orca'}",
+  "warnings": [
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)"
+  ],
   "summary": {
-    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=tab-controls&scheme=dark&skin=orca",
+    "url": "http://127.0.0.1:8800/mla-tamagui/ds-golden-tests?section=tab-controls&scheme=dark&skin=orca",
     "title": "",
     "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
       "SkinGallery-tab-controls",
       "GallerySkinSwitch",
-      "GallerySkinSwitch-tamagui",
-      "GallerySkinSwitch-orca",
-      "GallerySkinSwitch-rn",
-      "GallerySkinSwitch-shadcn",
       "AgentPullZone",
       "AgentMascot",
       "AgentMascot-edge-right",
-      "AgentMascot-pose-leaning"
+      "AgentMascot-pose-leaning",
+      "AgentMascot-pip"
     ],
-    "text": "Terminal keys\nEsc\nCtrl\nTab\nBrowser tools and keys\n‹\n›\nEnter\nPlain\nCopy\nCopy path\nA tab's own text, field and icons\nlocalhost:3000\nApp\nOrca\nReact Native\nshadcn"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nTerminal keys\nEsc\nCtrl\nTab\nBrowser tools and keys\n‹\n›\nEnter\nPlain\nCopy\nCopy path\nA tab's own text, field and icons\nlocalhost:3000\nSkin: Orca"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 521783,
-    "capture_ms": 360
+    "since_start_ms": 97029,
+    "capture_ms": 341
   },
   "tolerance": {
     "threshold": 0.1,

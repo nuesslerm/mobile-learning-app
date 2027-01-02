@@ -37,6 +37,14 @@ A page of the **library file** that shows every component in all **skins** side 
 
 A design file's pages where screens are composed from **design library** components and token-bound layout frames, rather than generated from code.
 
+**Screen rebuild**
+
+A **screen state** composed in the **exploration area** from **design library** components and layout frames so that it mirrors the app as it is. It may be redrawn at any time.
+
+**Design draft**
+
+A copy of a **screen rebuild** in which a new design is tried. Only its author changes it; nothing redraws it. A part no component can express counts as not built yet.
+
 **Web render**
 
 The app's web export showing one **showcase** item in one **showcase state**, alone on a bare page at its natural size. It is the reference a **design library** component is compared with.
