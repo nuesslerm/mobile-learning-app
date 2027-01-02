@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 9,
+  "step": 12,
   "last_action": "tap_on{id='ConsoleChip-3'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:53804/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgaWYgZ2xvYmFscygpLmdldCgnSEFORycpOgogICAgICAgICAgICB3aGlsZSBUcnVlOgogICAgICAgICAgICAgICAgcGFzcwogICAgICAgIHBhaXJzID0geycpJzogJygnLCAnXSc6ICdbJywgJ30nOiAneyd9CiAgICAgICAgc3RhY2sgPSBbXQogICAgICAgIGZvciBjIGluIHM6CiAgICAgICAgICAgIGlmIGMgaW4gcGFpcnM6CiAgICAgICAgICAgICAgICBpZiBub3Qgc3RhY2sgb3Igc3RhY2sucG9wKCkgIT0gcGFpcnNbY106CiAgICAgICAgICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICBzdGFjay5hcHBlbmQoYykKICAgICAgICByZXR1cm4gbm90IHN0YWNrCg",
+    "url": "http://127.0.0.1:36819/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgaWYgZ2xvYmFscygpLmdldCgnSEFORycpOgogICAgICAgICAgICB3aGlsZSBUcnVlOgogICAgICAgICAgICAgICAgcGFzcwogICAgICAgIHBhaXJzID0geycpJzogJygnLCAnXSc6ICdbJywgJ30nOiAneyd9CiAgICAgICAgc3RhY2sgPSBbXQogICAgICAgIGZvciBjIGluIHM6CiAgICAgICAgICAgIGlmIGMgaW4gcGFpcnM6CiAgICAgICAgICAgICAgICBpZiBub3Qgc3RhY2sgb3Igc3RhY2sucG9wKCkgIT0gcGFpcnNbY106CiAgICAgICAgICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICBzdGFjay5hcHBlbmQoYykKICAgICAgICByZXR1cm4gbm90IHN0YWNrCg",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
@@ -14,6 +14,10 @@
       "ProblemEditorLanguagePicker-Trigger",
       "EditorSettingsButton",
       "ProblemEditorScreen",
+      "ProblemWorkspaceTabs",
+      "ProblemWorkspaceTab-problem",
+      "ProblemWorkspaceTab-code",
+      "ProblemWorkspaceTab-history",
       "ProblemEditorToolbarTarget",
       "ProblemEditorScroll",
       "ProblemEditorEditorZone",
@@ -62,21 +66,17 @@
       "ConsoleFooter",
       "ConsoleFooterReset",
       "ConsoleFooterRun",
-      "ConsoleFooterSubmit",
-      "ConsoleSheetHandle",
-      "AgentPullZone",
-      "AgentMascot",
-      "AgentMascot-edge-right"
+      "ConsoleFooterSubmit"
     ],
-    "text": "Unsaved\nPython3\nclass Solution:\n    def isValid(self, s: str) -> bool:\n        if globals().get('HANG'):\n            while True:\n                pass\n        pairs = {')': '(', ']': '[', '}': '{'}\n        stack = []\n        for c in s:\n            if c in pairs:\n                if not stack or stack.pop() != pairs[c]:\n                    return False\n            else:\n                stack.append("
+    "text": "Unsaved\nPython3\nProblem\nCode\nHistory\nclass Solution:\n    def isValid(self, s: str) -> bool:\n        if globals().get('HANG'):\n            while True:\n                pass\n        pairs = {')': '(', ']': '[', '}': '{'}\n        stack = []\n        for c in s:\n            if c in pairs:\n                if not stack or stack.pop() != pairs[c]:\n                    return False\n            else:\n        "
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 9548,
-    "capture_ms": 394
+    "since_start_ms": 13780,
+    "capture_ms": 417
   },
   "tolerance": {
     "threshold": 0.1,
@@ -87,5 +87,17 @@
   "image": {
     "width": 360,
     "height": 789
+  },
+  "result": {
+    "name": "console-testcase",
+    "verdict": "mismatch",
+    "ok": false,
+    "message": "golden 'console-testcase' differs: 14436 pixels (5.082%) over the 5.000% tolerance; expected /home/runner/work/_temp/e2e-runs/console-run/console-run/rec/goldens/console-testcase.expected.png, actual /home/runner/work/_temp/e2e-runs/console-run/console-run/rec/goldens/console-testcase.actual.png, diff /home/runner/work/_temp/e2e-runs/console-run/console-run/rec/goldens/console-testcase.diff.png",
+    "golden": "/home/runner/work/mobile-learning-app/mobile-learning-app/docs/runbooks/goldens/browser/console-testcase.png",
+    "actual": "/home/runner/work/_temp/e2e-runs/console-run/console-run/rec/goldens/console-testcase.actual.png",
+    "expected": "/home/runner/work/_temp/e2e-runs/console-run/console-run/rec/goldens/console-testcase.expected.png",
+    "diff": "/home/runner/work/_temp/e2e-runs/console-run/console-run/rec/goldens/console-testcase.diff.png",
+    "differing_pixels": 14436,
+    "ratio": 0.05082382762991128
   }
 }
