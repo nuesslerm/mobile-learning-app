@@ -1,5 +1,5 @@
 import type { BadgeProps, ButtonProps, IconButtonProps, IconProps, NoticeProps, SeparatorProps, SpinnerProps, SwitchProps, TextareaProps, TextFieldProps } from '@lib/skin';
-import { ActivityIndicator, Button as NativeButton, Pressable, StyleSheet, Switch as NativeSwitch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch as NativeSwitch, Text, TextInput, View } from 'react-native';
 
 import { homePalettes, homeRadii, homeSpacing, useOrcaScheme } from '../appearance';
 import { useChatPalette } from '../chatPalette';
@@ -8,7 +8,7 @@ import { tabPalettes } from '../tabPalette';
 
 import { Icon } from './Icon';
 
-/** The platform's own button, as the Orca app draws its plain actions; one that leads with an icon is drawn to match it. */
+/** A plain action is the iPhone's text button on every platform: React Native's own `Button` draws a different one on each. */
 export function Button(props: ButtonProps) {
   const colors = useChatPalette();
   if (props.icon)
@@ -40,15 +40,19 @@ export function Button(props: ButtonProps) {
         <Text style={[styles.iconActionLabel, { color: props.selected ? colors.accentBlue : colors.textPrimary }]}>{props.label}</Text>
       </Pressable>
     );
+  const enabledColor = props.tone === 'danger' ? tabPalettes.light.danger : '#007AFF';
   return (
-    <NativeButton
-      title={props.label}
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
-      onPress={props.onPress}
+      accessibilityState={{ disabled: !!props.disabled }}
       disabled={props.disabled}
+      onPress={props.onPress}
       testID={props.testID}
-      {...(props.tone === 'danger' ? { color: tabPalettes.light.danger } : {})}
-    />
+      style={({ pressed }) => ({ opacity: pressed ? 0.2 : 1 })}
+    >
+      <Text style={[styles.plainLabel, { color: props.disabled ? '#cdcdcd' : enabledColor }]}>{props.label}</Text>
+    </Pressable>
   );
 }
 
@@ -194,6 +198,7 @@ export function Textarea(props: TextareaProps) {
 }
 
 const styles = StyleSheet.create({
+  plainLabel: { fontSize: 18, margin: 8, textAlign: 'center' },
   labelled: { gap: 6 },
   fieldLabel: { fontSize: 13 },
   choice: { minHeight: 36, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
