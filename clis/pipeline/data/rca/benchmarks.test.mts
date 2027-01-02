@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { benchmarkIndex, benchmarkTotals } from './benchmarks.mts';
+import {
+  benchmarkIndex,
+  benchmarkTotals,
+  matchingBenchmarks,
+} from './benchmarks.mts';
 import { observations, accuracy } from './distribution.mts';
 
 const fixture = new URL(
@@ -132,4 +136,47 @@ test('Given identical labels on different devices or revisions, when indexing, t
   );
   assert.equal(groups.length, 3);
   assert.equal(flatten(groups).filter((t) => t.available).length, 3);
+});
+
+test('Given different failures in a group, when combining filters, then match the same test and recompute its rate', () => {
+  const tests = index(
+    [],
+    ['Sol', 'Sonnet'].map((model, n) => ({
+      id: model,
+      model,
+      startedNs: '20000',
+      phase: 'temp',
+      effort: n ? 'medium' : 'low',
+      task: n ? 'water' : 'workers',
+      card: { correctness: !!n, beginner: !n },
+    }))
+  );
+  assert.equal(
+    matchingBenchmarks(tests, { model: 'Sol', failed: 'Explanation' }).length,
+    0
+  );
+  assert.equal(
+    matchingBenchmarks(tests, { model: 'Sol', problem: 'water' }).length,
+    0
+  );
+  const [g] = matchingBenchmarks(tests, {
+    model: 'Sonnet',
+    effort: 'medium',
+    problem: 'water',
+    rate: 'all',
+    failed: 'Explanation',
+    device: 'browser',
+  });
+  assert.deepEqual(
+    g.tests.map((t) => t.id),
+    ['Sonnet']
+  );
+  assert.equal(g.totals.rate, 1);
+});
+test('Given one history, when sorting or selecting device, then the oldest and newest tests can be reached from either direction', () => {
+  assert.equal(matchingBenchmarks(history, { device: 'ios' }).length, 19);
+  assert.equal(matchingBenchmarks(history, { device: 'browser' }).length, 49);
+  const reversed = matchingBenchmarks(history, { order: 'oldest' });
+  assert.equal(reversed[0].started, history.at(-1).started);
+  assert.equal(reversed.at(-1).started, history[0].started);
 });

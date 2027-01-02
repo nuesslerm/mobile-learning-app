@@ -174,3 +174,35 @@ export function benchmarkIndex(recordings, rows, submissions) {
   }
   return [...groups.values()].sort(newest);
 }
+
+export function matchingBenchmarks(index, filters) {
+  const match = (t) =>
+    (!filters.model || t.models.includes(filters.model)) &&
+    (!filters.effort || filters.effort === t.effort) &&
+    (!filters.problem || filters.problem === t.task) &&
+    (!filters.failed || t.failed.includes(filters.failed));
+  const result = [];
+  for (const group of index) {
+    if (filters.device && group.device !== filters.device) continue;
+    const tests = group.tests.filter(match);
+    if (!tests.length) continue;
+    const totals = benchmarkTotals(tests);
+    const rate = totals.rate;
+    const band =
+      rate === null
+        ? 'unknown'
+        : rate === 0
+          ? 'none'
+          : rate === 1
+            ? 'all'
+            : 'some';
+    if (filters.rate && filters.rate !== band) continue;
+    result.push({ ...group, tests, totals, started: tests[0].started });
+  }
+  return result.sort(
+    (a, b) =>
+      (filters.order === 'oldest' ? 1 : -1) *
+        (Date.parse(a.started) - Date.parse(b.started)) ||
+      a.id.localeCompare(b.id)
+  );
+}

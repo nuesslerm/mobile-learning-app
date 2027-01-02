@@ -137,7 +137,7 @@ function pageTable(head, rows, size, render) {
       if (i === page) a.setAttribute('aria-current', 'page');
     }
 }
-function historyView() {
+export function journeyView() {
   shell('Reader benchmarks');
   const journeys = params.has('journeys') || !named.length;
   const items = journeys ? benchmarkNames.filter((n) => !named.includes(n)) : named;
@@ -182,7 +182,7 @@ function resultCells(row, r) {
   else el('span', td, 'Metrics only');
   row.title = [r.id, r.device, s?.finding].filter(Boolean).join(' · ');
 }
-function testView() {
+export function journeyTests() {
   if (!testsByGroup.has(selected)) return historyView();
   shell(experiment(selected), true);
   const tests = testsByGroup.get(selected);
@@ -216,6 +216,7 @@ function testView() {
 function route() {
   params = new URLSearchParams(location.search);
   view = location.hash.slice(1) || 'history';
+  if (view === 'experiments' && !['call','study','baseline','candidate'].some(key=>params.has(key))) view='history';
   selected = params.get('after') || named[0] || benchmarkNames[0] || '';
   dashboard.replaceChildren();
 
@@ -238,10 +239,11 @@ function route() {
   if (Object.hasOwn(routes, view)) return routes[view]();
   else historyView();
 }
-function savePosition() {
+function savePosition(anchor) {
   history.replaceState(
     {
       ...history.state,
+      selection: anchor?.href || history.state?.selection,
       y: scrollY,
       offsets: [...dashboard.querySelectorAll('.overflow')].map((a) => [a.scrollLeft, a.scrollTop]),
     },
@@ -268,6 +270,7 @@ async function resume() {
     if (rate >= 0.25 && rate <= 4) media.playbackRate = rate;
     if (time > 0 && Number.isFinite(time)) media.currentTime = time;
   }
+  restoreSelection();
   restoring = false;
   if (params.has('y')) scrollTo(0, Number(params.get('y')) || 0);
   else if (view === 'answers' && history.state?.y == null)
@@ -328,7 +331,7 @@ dashboard.addEventListener('click', (event) => {
   const a = event.target.closest('a');
   if (!a || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
     return;
-  savePosition();
+  savePosition(a.closest('.bench-list') ? a : null);
   if (a.origin !== location.origin || a.pathname !== location.pathname) return;
   event.preventDefault();
   visit(a.href);
@@ -345,3 +348,12 @@ window.addEventListener('popstate', () => void resume());
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) void resume();
 });
+
+function restoreSelection() {
+  const previous = history.state?.selection;
+  if (previous) {
+    const link = [...dashboard.querySelectorAll('.bench-list a')].find((a) => a.href === previous);
+    link?.setAttribute('aria-current', 'true');
+    link?.focus({ preventScroll: true });
+  }
+}
