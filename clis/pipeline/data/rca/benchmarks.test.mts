@@ -5,6 +5,8 @@ import {
   benchmarkIndex,
   benchmarkTotals,
   matchingBenchmarks,
+  submissionGroups,
+  reviewSummary,
 } from './benchmarks.mts';
 import { observations, accuracy } from './distribution.mts';
 
@@ -179,4 +181,54 @@ test('Given one history, when sorting or selecting device, then the oldest and n
   const reversed = matchingBenchmarks(history, { order: 'oldest' });
   assert.equal(reversed[0].started, history.at(-1).started);
   assert.equal(reversed.at(-1).started, history[0].started);
+});
+
+test('Given old harness-only records, when inspecting all submissions, then keep the ungraded observations out of both verdicts', () => {
+  const groups = submissionGroups(
+    recordings.flatMap(observations),
+    (r) => r.sample?.experiment
+  );
+  assert.deepEqual(benchmarkTotals(flatten(groups)), {
+    tests: 558,
+    scored: 490,
+    failed: 150,
+    unknown: 68,
+    rate: 150 / 490,
+    recordings: recordings.flatMap(observations).filter((r) => r.available)
+      .length,
+  });
+  assert.equal(
+    flatten(matchingBenchmarks(groups, { failed: 'Answer' })).length,
+    150
+  );
+  assert.equal(
+    flatten(matchingBenchmarks(groups, { failed: 'Explanation' })).length,
+    0
+  );
+});
+test('Given overlapping Reader verdicts, when opening reviews, then check each denominator independently and retain unknowns', () => {
+  const recent = history.filter((g) => g.source === 'study');
+  assert.deepEqual(reviewSummary(recent, 'Explanation'), {
+    count: 16,
+    failed: 12,
+    unknown: 0,
+    rate: 75,
+  });
+  assert.equal(reviewSummary(recent, 'Code').rate, 0);
+  const items = [
+    {
+      tests: [
+        { checks: { Code: false, Explanation: false } },
+        { checks: { Code: true } },
+      ],
+    },
+  ];
+  assert.deepEqual(reviewSummary(items, 'Explanation'), {
+    count: 1,
+    failed: 1,
+    unknown: 1,
+    rate: 100,
+  });
+  assert.equal(reviewSummary(items, 'Code').rate, 50);
+  assert.equal(reviewSummary(items, 'Consistency').rate, null);
 });

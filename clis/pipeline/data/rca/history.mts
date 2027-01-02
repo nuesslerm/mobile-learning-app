@@ -15,9 +15,9 @@ async function readStudies() {
   return studyExport;
 }
 
-const deviceName = (d) =>
+export const deviceName = (d) =>
   ({ ios: 'iOS', browser: 'Browser', android: 'Android' })[d] || cap(d);
-const problemName = (task) =>
+export const problemName = (task) =>
   task === 'workers' ? 'Shared workers' : cap(task);
 const benchmarkFilterKeys = [
   'model',
@@ -28,7 +28,7 @@ const benchmarkFilterKeys = [
   'device',
   'order',
 ];
-function benchmarkFilters() {
+export function benchmarkFilters() {
   return Object.fromEntries(
     benchmarkFilterKeys.map((k) => [k, params.get('filter-' + k)])
   );
@@ -47,7 +47,7 @@ function choice(parent, label, key, initial, options) {
     visit(urlFor(view, { [control.name]: control.value }));
   return control;
 }
-function filterBar(index) {
+export function filterBar(index) {
   const filters = el('div', main, null, 'bench-filters');
   const tests = index.flatMap((g) => g.tests);
   const options = (xs, label = (v) => v) =>
@@ -109,7 +109,7 @@ function filterBar(index) {
     Object.fromEntries(benchmarkFilterKeys.map((k) => ['filter-' + k, null]))
   );
 }
-function benchTable(headings, rows, render) {
+export function benchTable(headings, rows, render) {
   const list = el('div', main, null, 'panel overflow bench-list');
   const grid = el('table', list);
   const headers = el('tr', el('thead', grid));
@@ -137,12 +137,12 @@ function benchTable(headings, rows, render) {
     el('p', list, 'No matches. Try another filter or choose Reset.', 'empty');
   return grid;
 }
-function benchCell(row, text, detail, cls) {
+export function benchCell(row, text, detail, cls) {
   const td = el('td', row, text, cls);
   if (detail) el('small', td, detail);
   return td;
 }
-function benchVerdict(tests) {
+export function benchVerdict(tests) {
   const failed = [...new Set(tests.flatMap((t) => t.failed))];
   if (failed.length) return [failed.join(' + '), 'bad'];
   return tests.some((t) => !t.scored) ? ['Unscored', ''] : ['Passed', 'good'];
@@ -189,7 +189,7 @@ function benchHistoryRow(row, group) {
     scope: null,
   });
 }
-async function loadBenchmarks() {
+export async function loadBenchmarks() {
   let studies = [];
   try {
     studies = await readStudies();
@@ -292,7 +292,7 @@ export async function historyView() {
     });
   }
 }
-function testReplay(td, t, s) {
+export function testReplay(td, t, s) {
   const title = t.steps.length > 1 ? step(s.sample || s.card) : 'Replay';
   if (s.sample) {
     if (!s.available && s !== t.last) return;

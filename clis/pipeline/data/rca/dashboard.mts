@@ -216,6 +216,11 @@ export function journeyTests() {
 function route() {
   params = new URLSearchParams(location.search);
   view = location.hash.slice(1) || 'history';
+  if (view === 'experiments' && !params.has('call') && ['code','explanation'].includes(params.get('study'))) {
+    params.set('check',cap(params.get('study')));
+    params.delete('study');
+    view='results';
+  }
   if (view === 'experiments' && !['call','study','baseline','candidate'].some(key=>params.has(key))) view='history';
   selected = params.get('after') || named[0] || benchmarkNames[0] || '';
   dashboard.replaceChildren();

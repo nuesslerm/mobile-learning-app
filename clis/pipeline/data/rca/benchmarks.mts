@@ -42,7 +42,7 @@ function recordedModels(run) {
 }
 
 export function benchmarkChecks(row) {
-  if (row.sample) return { Answer: row.sample.passed };
+  if (!row.card) return { Answer: row.sample?.passed };
   const c = row.card;
   const checks = { Code: c.correctness, Explanation: c.beginner };
   if (c.consistency != null) checks.Consistency = c.consistency;
@@ -205,4 +205,38 @@ export function matchingBenchmarks(index, filters) {
         (Date.parse(a.started) - Date.parse(b.started)) ||
       a.id.localeCompare(b.id)
   );
+}
+
+export function submissionGroups(rows, nameOf) {
+  const groups = new Map();
+  for (const row of rows) {
+    const name = nameOf(row);
+    const id = JSON.stringify([name, row.device]);
+    if (!groups.has(id))
+      groups.set(id, { id, name, device: row.device, tests: [] });
+    groups
+      .get(id)
+      .tests.push(
+        benchmarkTest(
+          row.id + '/' + (row.sample?.step || 0),
+          [row],
+          recordedModels(row),
+          row.sample?.effort,
+          row.started
+        )
+      );
+  }
+  return [...groups.values()];
+}
+
+export function reviewSummary(groups, check) {
+  const tests = groups.flatMap((g) => g.tests);
+  const known = tests.filter((t) => typeof t.checks[check] === 'boolean');
+  const failures = known.filter((t) => t.checks[check] === false);
+  return {
+    count: known.length,
+    failed: failures.length,
+    unknown: tests.length - known.length,
+    rate: known.length ? (100 * failures.length) / known.length : null,
+  };
 }
