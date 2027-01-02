@@ -56,7 +56,7 @@ function ButtonStateView(props: ButtonState) {
 }
 
 export const BUTTON_STATES = states<ButtonState>(ButtonStateView, [
-  { id: 'primary' },
+  { id: 'primary', emphasis: 'primary' },
   { id: 'with-icon', icon: 'rocket' },
   { id: 'secondary', emphasis: 'secondary' },
   { id: 'outline', emphasis: 'outline' },
@@ -65,6 +65,7 @@ export const BUTTON_STATES = states<ButtonState>(ButtonStateView, [
   { id: 'danger', tone: 'danger' },
   { id: 'pill', shape: 'pill' },
   { id: 'compact', size: 'compact' },
+  { id: 'selected', selected: true },
   { id: 'disabled', disabled: true },
 ]);
 

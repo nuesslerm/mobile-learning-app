@@ -241,6 +241,7 @@ function node(type: string): DoubleNode {
       enumerable: shown,
       get: () => laid[key],
       set: (value: unknown) => {
+        if (key === 'strokesIncludedInLayout' && laid.layoutMode === 'NONE') throw new Error('strokes count only in an auto-layout frame');
         if (value === 'FILL' && (self.parent?.layoutMode ?? 'NONE') === 'NONE') throw new Error('a box fills only inside an auto-layout frame');
         // The canvas makes a frame hug along its line when auto-layout is first switched on.
         if (key === 'layoutMode' && laid.layoutMode === 'NONE' && value !== 'NONE') laid.primaryAxisSizingMode = 'AUTO';

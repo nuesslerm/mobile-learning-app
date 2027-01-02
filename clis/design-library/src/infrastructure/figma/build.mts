@@ -237,8 +237,9 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
   frames.forEach((frame, at) => {
     frame.minWidth = frame.minHeight = null;
     frame.layoutMode = modes[at];
+    if (modes[at] === 'NONE') return;
     frame.strokesIncludedInLayout = inked[at];
-    if (modes[at] !== 'NONE') [frame.primaryAxisSizingMode, frame.counterAxisSizingMode] = sizes[at];
+    [frame.primaryAxisSizingMode, frame.counterAxisSizingMode] = sizes[at];
   });
   text.textAutoResize = resizing;
   nodes.forEach((node, at) => {

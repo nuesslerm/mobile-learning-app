@@ -57,7 +57,7 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'colors', group: 'basics', title: 'Colors', states: ['theme'] },
   { id: 'text', group: 'basics', title: 'Text', states: ['title', 'heading', 'large', 'body', 'strong', 'muted', 'small', 'code', 'danger'] },
   { id: 'badge', group: 'basics', title: 'Badge', states: ['neutral', 'accent', 'muted', 'success', 'warning', 'danger', 'outline'] },
-  { id: 'button', group: 'basics', title: 'Button', states: ['primary', 'with-icon', 'secondary', 'outline', 'plain', 'success', 'danger', 'pill', 'compact', 'disabled'] },
+  { id: 'button', group: 'basics', title: 'Button', states: ['primary', 'with-icon', 'secondary', 'outline', 'plain', 'success', 'danger', 'pill', 'compact', 'selected', 'disabled'] },
   { id: 'icon-button', group: 'basics', title: 'IconButton', states: ['ghost', 'outline', 'primary', 'secondary', 'danger', 'small', 'disabled'] },
   { id: 'icon', group: 'basics', title: 'Icon', states: ['default', 'filled'] },
   { id: 'placed-text', group: 'basics', title: 'PlacedText', states: ['default'] },
