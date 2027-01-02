@@ -73,3 +73,30 @@ fn invalid_inputs() {
         assert!(run(&bad, false)["error"].is_string());
     }
 }
+
+#[test]
+fn registered_reader_window() {
+    // Given new Reader families with sealed verification material
+    let register = |extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rca"))
+            .args(["rca", "experiment", "register"])
+            .args(extra)
+            .output()
+            .unwrap();
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    // When preparing the campaign without provider access
+    let plan = register(&[]);
+    // Then every step counts all stages, verification is reserved and no holdout text is published.
+    assert_eq!(plan["ok"], true, "{plan}");
+    assert_eq!(plan["live"], 0);
+    assert_eq!(plan["calls"]["architecture"], 20);
+    assert_eq!(plan["calls"]["reserved"], 19);
+    assert_eq!(plan["families"].as_array().unwrap().len(), 10);
+    assert_eq!(plan["candidates"]["C"]["stages"][1]["subscription"], "claude");
+    assert!(plan["families"][8].get("checks").is_none());
+    assert_eq!(plan["digest"], register(&[])["digest"]);
+    // Given a missing private input, when validating the captures, then refuse the registration.
+    let empty = tempfile::tempdir().unwrap();
+    assert_eq!(register(&[empty.path().to_str().unwrap()])["ok"], false);
+}

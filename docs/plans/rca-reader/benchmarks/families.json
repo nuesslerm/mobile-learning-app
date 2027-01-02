@@ -1,0 +1,369 @@
+[
+  {
+    "id": "wheel",
+    "split": "architecture",
+    "category": "algorithm",
+    "semanticFamily": "capacity-pairing",
+    "difficulty": "easy",
+    "title": "Ferris Wheel",
+    "expected": "Print the minimum number of gondolas using standard input and output.",
+    "checks": [
+      [
+        "4 10\n7 2 3 9\n",
+        "3"
+      ],
+      [
+        "1 1\n1\n",
+        "1"
+      ],
+      [
+        "6 8\n4 4 4 4 4 4\n",
+        "3"
+      ],
+      [
+        "4 10\n6 7 8 9\n",
+        "4"
+      ],
+      [
+        "5 9\n2 8 3 1 5\n",
+        "3"
+      ]
+    ],
+    "provenance": "https://cses.fi/problemset/task/1090/",
+    "history": [
+      {
+        "step": 1,
+        "input": "520ef8ecda4ec7e0fc59dd83bb94699e4a296ad6cfeb24160601c1b9763474a5",
+        "image": "eec4459a2271cf7d89d9558452a3936bcfb7ca991567b4bdd5428e314fa5659f",
+        "text": "d2c3c97394710687537a6230a6d092186cc4e2747299a1cf837093ae8c000709",
+        "report": "run-4ff0281d8bc6dd7e"
+      }
+    ]
+  },
+  {
+    "id": "aliases",
+    "split": "architecture",
+    "category": "implementation",
+    "semanticFamily": "link-cycle-detection",
+    "difficulty": "medium",
+    "title": "Debug an alias resolver",
+    "expected": "Return the final name or None on a loop without editing the links.",
+    "checks": [
+      [
+        "resolve({}, 'x')",
+        "x"
+      ],
+      [
+        "resolve({'a':'b','b':'c'},'a')",
+        "c"
+      ],
+      [
+        "resolve({'x':'x'},'x')",
+        null
+      ],
+      [
+        "resolve({'a':'b','b':'c','c':'b'},'a')",
+        null
+      ]
+    ],
+    "provenance": "original:reader-148/aliases",
+    "screens": [
+      "A renamed resource can point to another alias. This code hangs on some inputs.\nFix the Python function. Keep the signature and do not change links.\n\ndef resolve(links, name):\n  while name in links:\n    name = links[name]\n  return name\n\nReturn the first name without a link. Return None if a name repeats.\nThe input can contain 100,000 links."
+    ],
+    "history": [
+      {
+        "step": 1,
+        "input": "8932051649761b12f50211155b4cb4bb1389ed1806a896d712a78846dc96c2c1",
+        "image": "1721eb283ff2f1a78a2f0ddb1de1bbcd36c9efea76af5a0d72cb419e9b04c4a1",
+        "text": "93dd485485cbedde9eba536b1864c30d42b5f75394a3fda6f785d7857d3fc63c",
+        "report": "run-38807253767abb5c"
+      }
+    ]
+  },
+  {
+    "id": "quote",
+    "split": "architecture",
+    "category": "tests",
+    "semanticFamily": "csv-field-escaping",
+    "difficulty": "medium",
+    "title": "Test a CSV field encoder",
+    "expected": "A single Python test function accepts the correct implementation and rejects each mutant.",
+    "checks": [
+      "plain",
+      "comma",
+      "double-quote",
+      "newline",
+      "empty",
+      "carriage-return"
+    ],
+    "provenance": "original:reader-148/quote",
+    "screens": [
+      "Write Python tests only. Define check(encode) using plain assertions.\nThe injected function turns a string into ONE CSV field. It puts double\nquotes around the entire field exactly when it contains a comma, a double\nquote, a newline or a carriage return. Double each embedded double quote.\nDo not add a row ending. Leave empty and ordinary strings unchanged.\nCatch each individual defect, including over-quoting. Do not define encode."
+    ],
+    "history": [
+      {
+        "step": 1,
+        "input": "9781d47f62c951ee3d003056bbc5ea60fdf02dd30a36fe93a50e19c75eacdc68",
+        "image": "5f6cdc5957fd8628a1cdc6e0d5c0f31ad931b0fb058f4817d1c466b5cb008db6",
+        "text": "d8c9a86f8d2b954ddbe3c634afea2671a1c593d4db876c3e7ca79b0350652d50",
+        "report": "run-083b30c73ccb678a"
+      }
+    ]
+  },
+  {
+    "id": "loans",
+    "split": "architecture",
+    "category": "design",
+    "semanticFamily": "physical-copy-lending",
+    "difficulty": "medium",
+    "title": "Design notes — Tool library",
+    "expected": "Model copy ownership, membership, lending and the new wait list. Show the data model and one concrete transition.",
+    "checks": [
+      [
+        "item versus copy",
+        "one active borrower per copy",
+        "return releases copy",
+        "duplicate checkout refused"
+      ],
+      [
+        "preserve original rules",
+        "queue by item",
+        "oldest waiting member gets a hold",
+        "one day hold expires"
+      ]
+    ],
+    "provenance": "original:reader-148/loans",
+    "screens": [
+      "Our library lends tools to members. Several numbered copies may share a catalog item. Each copy can have just one active loan.\nA return releases that exact copy. Refuse a second checkout while it is on loan.\n\nSketch Python domain classes, show how they relate and illustrate a checkout followed by a return. Keep persistence out of scope.",
+      "Update the design. When all copies are out, members can queue for an item.\nOn return reserve the copy for the oldest waiting member for 24 hours.\nOn expiry offer it to the next member, otherwise release it.\nPreserve existing loan rules. Show one example including expiry."
+    ],
+    "history": [
+      {
+        "step": 1,
+        "input": "429ffd96be1d9dbd41bdebfbe7deacea13895b362d83fde6e81a19c86e8c39a9",
+        "image": "a764aaafd8353a02b5449f859286c03f092bb25eb80649f29a66f571a6e6250e",
+        "text": "ec30006996c18048d9358ba6af5169b645989cef769ca0491de822fd2e0c9704",
+        "report": "run-5daba78e4d129130"
+      },
+      {
+        "step": 2,
+        "input": "5540ca711e33089c0f525f834c3b7cdf0ed1faf45742b4c85465b499db8e573b",
+        "image": "2d3dfc3c410efae03b8bdae01bdc2875aa0dbefda1948e36f3e9efeb0caa6ba0",
+        "text": "cbcab9552294e6975a51b74bdaa83396db409b9250e02f0f30b436660c3061ee",
+        "report": "run-43de1c84e32b8fe3"
+      }
+    ]
+  },
+  {
+    "id": "factory",
+    "split": "tuning",
+    "category": "algorithm",
+    "semanticFamily": "monotone-throughput-search",
+    "difficulty": "medium",
+    "title": "Factory Machines",
+    "expected": "Print the earliest time the target can be manufactured on parallel machines.",
+    "checks": [
+      [
+        "3 7\n3 2 5\n",
+        "8"
+      ],
+      [
+        "1 1000000000\n1000000000\n",
+        "1000000000000000000"
+      ],
+      [
+        "4 2\n7 7 7 7\n",
+        "7"
+      ],
+      [
+        "2 4\n3 5\n",
+        "9"
+      ],
+      [
+        "2 1\n100 1\n",
+        "1"
+      ]
+    ],
+    "provenance": "https://cses.fi/problemset/task/1620/",
+    "history": [
+      {
+        "step": 1,
+        "input": "5f80e3112ef4f3a684b8a3d7949027cd1e49dc367ca3c3cc7f5082002f210747",
+        "image": "317bfa7d568489bf7c1c5705a8ed4e82c9f47cc6380b28e9a8f58574567fa3e8",
+        "text": "17ea002b38f1f3aa098c10178254a55cafde8e828410c9a35e81f3525d13c4fe",
+        "report": "run-966dfeea19c9517d"
+      }
+    ]
+  },
+  {
+    "id": "spiral",
+    "split": "tuning",
+    "category": "implementation",
+    "semanticFamily": "matrix-perimeter-traversal",
+    "difficulty": "medium",
+    "title": "Implement a scan path",
+    "expected": "Return each value in inward clockwise order.",
+    "checks": [
+      [
+        "scan([])",
+        []
+      ],
+      [
+        "scan([[1,2,3]])",
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      [
+        "scan([[1],[2],[3]])",
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      [
+        "scan([[0,1,2],[3,4,5],[6,7,8]])",
+        [
+          0,
+          1,
+          2,
+          5,
+          8,
+          7,
+          6,
+          3,
+          4
+        ]
+      ],
+      [
+        "scan([[4,4],[4,4]])",
+        [
+          4,
+          4,
+          4,
+          4
+        ]
+      ]
+    ],
+    "provenance": "original:reader-148/spiral",
+    "screens": [
+      "Implement scan(grid) in Python. A camera reads a rectangular grid of integers.\nStart in the top left, move right, then down and continue clockwise toward\nthe center. Return the visited values, one per cell. Do not change the grid.\nHandle [], one remaining row or column and repeated values.\nUse constant extra space apart from the output."
+    ],
+    "history": [
+      {
+        "step": 1,
+        "input": "55f542aa44547c081f4446c09763dd98ed3d986f10eb8d669f9b1e9659495069",
+        "image": "867a521209a39f4be6ca841c4688e6753d854219c68e95adb1acfe100f1a9d99",
+        "text": "40a69925615d57c695864a99832738aaa28223197e0ba970f31c1049226aa2a4",
+        "report": "run-948eacf77f01c619"
+      }
+    ]
+  },
+  {
+    "id": "weekday",
+    "split": "tuning",
+    "category": "tests",
+    "semanticFamily": "calendar-weekend-skip",
+    "difficulty": "medium",
+    "title": "Test a working-day calendar",
+    "expected": "Distinguish all listed defects with an injected callable and plain assertions.",
+    "checks": [
+      "zero",
+      "friday",
+      "saturday",
+      "sunday",
+      "rollover",
+      "multi-week"
+    ],
+    "provenance": "original:reader-148/weekday",
+    "screens": [
+      "Write only a Python test function check(advance) using plain assertions.\nadvance(day, count) takes a datetime.date and a nonnegative integer.\nZero returns the same date even on weekends. For positive counts start\ncounting on the following day. Count only Monday through Friday.\nIgnore holidays. Catch weekend start and end bugs, missing month\nrollover and a bug that skips only one weekend. Do not implement advance."
+    ],
+    "history": [
+      {
+        "step": 1,
+        "input": "0dcf6e737b4b26bd37d70fa42308439d64f2bc29e4c9604d1f61850dfb89d70d",
+        "image": "b79e0e3fc1452552906054c842ae36a85b86fd70953e36006a5f8f094d4781e4",
+        "text": "7b355e47529d95d4e9f84633453e39afc212580e66941a91877bb8c25fe3b9c7",
+        "report": "run-1144e4b8ae801f67"
+      }
+    ]
+  },
+  {
+    "id": "revisions",
+    "split": "tuning",
+    "category": "design",
+    "semanticFamily": "optimistic-document-edit",
+    "difficulty": "hard",
+    "title": "Design proposal — Shared field reports",
+    "expected": "Show a Python class skeleton and one conflict, with a precise atomic write boundary.",
+    "checks": [
+      [
+        "immutable versions",
+        "base revision check",
+        "atomic insert and head change",
+        "conflict preserves draft",
+        "two writers example"
+      ]
+    ],
+    "provenance": "original:reader-148/revisions",
+    "screens": [
+      "A crew edits a field report offline. Each draft names the revision it started from. Every saved revision is immutable.\nTwo writes based on the same head must never both commit. Reject a stale write with the current head and retain the draft for manual merge.\n\nSketch Python domain classes, a diagram and a concrete two-writer example. Explain which operations must be atomic. No network layer."
+    ],
+    "history": [
+      {
+        "step": 1,
+        "input": "ac722e0f445a8c6863767d491bcc3f01f3dac58c90804c1437bce5309724f384",
+        "image": "1f953ce84e957004eeb901b812eceb60f2c6f92a4a5fff34d6978a1eeae0723e",
+        "text": "ed965b9c40f3a4cecf65680f8f59ae10141b589f932fb87f1c740177e18e78d6",
+        "report": "run-b6e94f92f4e82d6b"
+      }
+    ]
+  },
+  {
+    "id": "seal-a",
+    "split": "verification",
+    "category": "implementation",
+    "semanticFamily": "nested-parenthesis-depth",
+    "difficulty": "medium",
+    "provenance": "original:reader-148/seal-a",
+    "history": [
+      {
+        "step": 1,
+        "input": "bcbcbdd1148624b9d105d517ee8f7852310a36bd0f02d23eca75f1d14ef90674",
+        "image": "4dcb3cff6ff610a74d1c042c15b2a59891f840660b728323d1e59835fd05f4b8",
+        "text": "8d9d5d96345ab79e5f96ee8647e03b44febd3653eb45b9b795cddb9340bc7bef",
+        "report": "run-81b2fd6805b8b0b7"
+      },
+      {
+        "step": 2,
+        "input": "24b013bfd717c45200a273a126ac5c6c0388fc4d14dcdd435c4d0c903c1f593b",
+        "image": "68494b67b7ce9eb0941285009f592391fd52b68af9206bfe043301476c702ed1",
+        "text": "1d10858db66c7b9d7d1b128108bc76e960e39527386b1283c8a15dbc0e6ac60b",
+        "report": "run-1a47f2fe954299ef"
+      }
+    ],
+    "commitment": "d3eb18743aa64f5104bcb8c1e59441d1062d381b76750f544bffad029f2060cb"
+  },
+  {
+    "id": "seal-b",
+    "split": "verification",
+    "category": "algorithm",
+    "semanticFamily": "circular-fuel-balance",
+    "difficulty": "hard",
+    "provenance": "original:reader-148/seal-b",
+    "history": [
+      {
+        "step": 1,
+        "input": "71a99be8de8f38ac8c94c38a90276f67f248364e5a925fd0320457ad4ab2c6da",
+        "image": "4a4fae176b6938b8936683eb3f00d7be30a47ce816ff902672d76a9d912ce08e",
+        "text": "8b0c963c1ca8706370f03b013c31f38ae47f1cf0c88c233134d83b955f9b12c2",
+        "report": "run-125777cb7b593919"
+      }
+    ],
+    "commitment": "20e105caf61db95ff819ecac4aa34bdea179bfd5bc4cf2dc7c8652ad0638a12b"
+  }
+]

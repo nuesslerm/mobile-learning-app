@@ -7124,3 +7124,7 @@ for testing navigation independently from live model runs.
 
 - A phone traversal of the Reader history lost its execution context during a visibility wait. The observer flow reproduced this once with the fake daemon and failed in 10.19 s. With document replacement handled inside the original deadline, the whole flow passed in 10.60 s, including the remaining checks.
 - Keep the bounded observer retry. The unchanged phone journey passed locally in 13.21 s of script time and on the hosted dashboard. Zero model calls. See the [walkthrough reports](../plans/rca-reader/benchmarks/publication-reports.json).
+
+### 2027-01-02 · Reader campaign registration
+
+- The new command verified 12 captures, 33 historical identities and two sealed commitments in about 0.25 s with zero inference. Three CLI flow checks passed in 1.49 s. Keep registration separate from live dispatch so a changed input can fail before charging a call. See the [terminal recording](../plans/rca-reader/benchmarks/registration.cast).

@@ -794,6 +794,11 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) in (1, 2) and args[0] == "register":
+        sys.path.insert(0, str(Path(__file__).parent))
+        from experiment_campaign import register
+
+        return register(sys.modules[__name__], Path(args[1]) if len(args) == 2 else None)
     if len(args) in (2, 3, 4, 5) and args[0] in (
         "prepare",
         "screen",
