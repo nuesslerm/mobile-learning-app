@@ -116,7 +116,7 @@ impl Handler<GenerateAnswer> for GenerateAnswerHandler {
             && !owner.models.experiment()
             && (started || repairing)
             && (owner.models.now)().saturating_duration_since(start)
-                < tokio::time::Duration::from_secs(30)
+                < super::LIVE_DEADLINE
         {
             fixed = owner
                 .repair_parts(&entry, &published, &missing, requires_code, start)

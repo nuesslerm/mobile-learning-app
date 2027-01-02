@@ -106,6 +106,9 @@ async fn main() -> ExitCode {
             };
         Some((models, workspace, store))
     } else { None };
+    let reader_route = reader.as_ref().map(|(models, _, _)| {
+        rca_service::infrastructure::reader_claude::route(models)
+    });
     let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real(), Arc::new(OneShotRuns::new((&ports).into())), reader);
     exec_opencode.bind(agent_api.executors.clone());
     if let Some(at) = &ask_executor {
@@ -117,7 +120,7 @@ async fn main() -> ExitCode {
     }
     let mut app = App::new(config, ports, agent_api);
     if app.ws_context().reader.is_some() {
-        app.reader_route = Some(rca_service::infrastructure::reader_claude::ROUTE);
+        app.reader_route = reader_route;
     }
     let app = Arc::new(app);
     app.start();

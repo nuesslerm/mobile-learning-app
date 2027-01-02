@@ -131,8 +131,8 @@ impl FromRequest<Arc<App>> for Call {
 
 async fn health(Call { app, .. }: Call) -> Response {
     let mut health = json!({ "status": "ok", "wsProtocolVersion": 1, "commit": app.config.commit });
-    if let Some((model, effort)) = app.reader_route {
-        health["reader"] = json!({"model": model, "effort": effort});
+    if let Some(route) = &app.reader_route {
+        health["reader"] = route.clone();
     }
     respond(200, &health)
 }

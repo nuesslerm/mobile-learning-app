@@ -5,7 +5,7 @@ use serde_json::json;
 use std::sync::Arc;
 use super::schedule::Schedule;
 use super::Problems;
-use tokio::time::{Duration, Instant};
+use tokio::time::Instant;
 use use_case::{Handler, Message, UseCase};
 
 /// Has a model solve the other reading of an ambiguous screenshot, and keeps it beside the main answer once that is complete.
@@ -174,7 +174,7 @@ impl Alternative {
             return;
         }
         let parent = entry.clone();
-        let remaining = Duration::from_secs(30)
+        let remaining = super::LIVE_DEADLINE
             .saturating_sub((owner.models.now)().saturating_duration_since(start));
         let solve = UseCase::bind(SolveAlternateHandler::new(owner.clone()));
         let prompt = format!("{}\nThe screenshot is ambiguous. Use the same input but solve ONLY the alternate request. Do not generate any further alternatives.\nInput and first reading:\n{main}\nAlternate request:\n{other}", instructions(entry.level, self.pseudo, false, false));

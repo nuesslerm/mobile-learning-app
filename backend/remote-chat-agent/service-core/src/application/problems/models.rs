@@ -91,7 +91,7 @@ impl Models {
         mut emit: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let remaining =
-            Duration::from_secs(30).saturating_sub((self.now)().saturating_duration_since(start));
+            super::LIVE_DEADLINE.saturating_sub((self.now)().saturating_duration_since(start));
         if !self.experiment() && remaining.is_zero() {
             return Err("reader deadline".into());
         }
@@ -205,7 +205,7 @@ impl Models {
         let elapsed = (self.now)().saturating_duration_since(start);
         let deadline = waits::pace_async(
             "reader hard deadline",
-            Duration::from_secs(30).saturating_sub(elapsed),
+            super::LIVE_DEADLINE.saturating_sub(elapsed),
         );
         let hedge = async {
             // The route may have consumed the entire threshold before the first poll.

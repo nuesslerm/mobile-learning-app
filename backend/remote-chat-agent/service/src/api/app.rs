@@ -105,7 +105,7 @@ impl Config {
 }
 
 pub struct App {
-    pub reader_route: Option<(&'static str, &'static str)>,
+    pub reader_route: Option<serde_json::Value>,
     pub config: Config,
     /// The machine's environment the routes read their settings from.
     pub env: Arc<dyn Environment>,

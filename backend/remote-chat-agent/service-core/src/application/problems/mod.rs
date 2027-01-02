@@ -34,6 +34,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use steering::Steering;
 use tokio::sync::broadcast;
 
+pub const LIVE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30);
+
 pub struct Problems {
     pub(crate) engine: Arc<dyn ThreadEngine>,
     store: Arc<dyn StateStore>,

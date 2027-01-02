@@ -8,7 +8,7 @@ use super::schedule::Schedule;
 use super::solve_alternate::primary;
 use super::Problems;
 use tokio::sync::broadcast::{error::RecvError, Receiver};
-use tokio::time::{Duration, Instant};
+use tokio::time::Instant;
 use use_case::{Handler, Message};
 
 /// Has a model write a faster approach to an answer, and keeps it when it is complete and unlike the approaches there are.
@@ -42,7 +42,7 @@ impl Handler<OptimizeAnswer> for OptimizeAnswerHandler {
         };
         let mut events = owner.changes();
         if schedule.share_question {
-            let remaining = Duration::from_secs(30)
+            let remaining = super::LIVE_DEADLINE
                 .saturating_sub((owner.models.now)().saturating_duration_since(start));
             let inferred = watch(owner, &mut events, |answers| {
                 let Some(source) = answers.iter().find(|a| a.id == *base) else {
@@ -93,7 +93,7 @@ impl Handler<OptimizeAnswer> for OptimizeAnswerHandler {
                 }
             }
         }
-        let remaining = Duration::from_secs(30)
+        let remaining = super::LIVE_DEADLINE
             .saturating_sub((owner.models.now)().saturating_duration_since(start));
         let finished = watch(owner, &mut events, |answers| {
             match answers.iter().find(|a| a.id == *base) {

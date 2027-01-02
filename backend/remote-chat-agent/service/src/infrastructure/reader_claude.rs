@@ -16,7 +16,17 @@ use tokio::sync::mpsc;
 
 const MODEL: &str = "claude-opus-5-6";
 const EFFORT: &str = "medium";
-pub const ROUTE: (&str, &str) = (MODEL, EFFORT);
+
+pub fn route(models: &Models) -> serde_json::Value {
+    serde_json::json!({
+        "model": models.primary,
+        "effort": EFFORT,
+        "provider": "Claude Code",
+        "answerMode": "combined",
+        "fallback": models.fallback,
+        "deadlineSeconds": rca_service_core::application::problems::LIVE_DEADLINE.as_secs(),
+    })
+}
 
 pub fn models(at: Arc<AskExecutor>) -> Models {
     Models {
@@ -187,7 +197,10 @@ mod tests {
     ) {
         let config = models(AskExecutor::new("mac".into()));
         assert_eq!(config.primary, "claude-opus-5-6");
-        assert_eq!(ROUTE, ("claude-opus-5-6", "medium"));
+        assert_eq!(route(&config), json!({
+            "model": "claude-opus-5-6", "effort": "medium", "provider": "Claude Code",
+            "answerMode": "combined", "fallback": null, "deadlineSeconds": 30
+        }));
         assert!(config.fallback.is_none());
         let host = ScriptedLinker::reacting(|_, m| match m["type"].as_str() {
             Some("control_request") => vec![say(
