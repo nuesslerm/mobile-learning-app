@@ -148,6 +148,7 @@ export interface Text extends CanvasNode {
   textAlignHorizontal: string;
   textTruncation: 'DISABLED' | 'ENDING';
   componentPropertyReferences?: { characters?: string } | null;
+  textCase?: 'UPPER';
   resize(width: number, height: number): void;
 }
 

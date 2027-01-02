@@ -281,22 +281,29 @@ function flow(root: Frame, run: Run): boolean {
   return grown;
 }
 
-// A text property for each text the showcase set, shared by every variant that shows it: an instance keeps what was typed
-// into it when it is swapped to another skin or state.
+// A text property for each text the showcase set, shared by every variant that shows it, in capitals or not: an instance
+// keeps what was typed into it when it is swapped to another skin or state.
 function textProperties(set: Frame): void {
   const held = Object.entries(set.componentPropertyDefinitions).filter(([, property]) => property.type === 'TEXT');
-  const ids = new Map(held.map(([id, property]) => [String(property.defaultValue), id]));
+  const ids = new Map<string, { id: string; shows: string }>();
+  const capitals = (words: string) => words === words.toUpperCase();
+  for (const [id, property] of [...held].sort(([, a], [, b]) => Number(capitals(String(a.defaultValue))) - Number(capitals(String(b.defaultValue))))) {
+    const shows = String(property.defaultValue);
+    if (!ids.has(shows.toLowerCase())) ids.set(shows.toLowerCase(), { id, shows });
+  }
   const used = new Set<string>();
   for (const text of set.findAll((node) => node.type === 'TEXT') as Text[]) {
-    const shown = text.componentPropertyReferences?.characters;
-    let id = held.some(([known]) => known === shown) ? shown : ids.get(text.characters);
-    if (!id && text.characters) {
-      id = set.addComponentProperty(text.characters.replace(/[#\s]+/g, ' ').trim().slice(0, 40) || 'text', 'TEXT', text.characters);
-      ids.set(text.characters, id);
+    const words = text.characters;
+    if (!words) continue;
+    let own = ids.get(words.toLowerCase());
+    if (!own) {
+      own = { id: set.addComponentProperty(words.replace(/[#\s]+/g, ' ').trim().slice(0, 40) || 'text', 'TEXT', words), shows: words };
+      ids.set(words.toLowerCase(), own);
     }
-    if (!id) continue;
-    text.componentPropertyReferences = { characters: id };
-    used.add(id);
+    // The property holds one spelling: a skin that sets its words in capitals keeps doing so as a text case.
+    if (own.shows !== words && capitals(words)) text.textCase = 'UPPER';
+    text.componentPropertyReferences = { characters: own.id };
+    used.add(own.id);
   }
   for (const [id] of held) if (!used.has(id)) set.deleteComponentProperty(id);
 }
