@@ -1624,8 +1624,9 @@ up. A frame that fails stays placed with its pins and is named: the page held so
 margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
 auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
 
-Each box that holds only one text, however deep, then takes that text's size: a centred label widens its boxes, other
-text keeps their width and grows them down, and a single line for which that moves something widens them instead. A
+Each box that holds only one text, however deep, then takes that text's size: a centred label and a single line beside other
+content widen their boxes, other text keeps their width and grows them down (a single line widens them where that
+moves something). A
 variant where either would move what was drawn stays as it was and is named in `stiff`. Every text of a set is a text property of it, named after what it showed and shared by the variants
 that show the same, so an instance keeps what was typed into it when it is swapped to another skin or state.
 

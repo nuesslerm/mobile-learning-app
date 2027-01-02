@@ -274,7 +274,9 @@ function flow(root: Frame, run: Run): boolean {
       return node.x > 1.5 && Math.abs(node.x - right) <= 1.5;
     });
     const label = line && centred;
-    if (!(!label && grow(nodes, true, run)) && !(line && grow(nodes, false, run))) grown = false;
+    // A line deeper in a busier box (a header's title) keeps to one line: its box is no wider than the words were.
+    const fills = !label && (!line || nodes[0] === root);
+    if (!(fills && grow(nodes, true, run)) && !(line && grow(nodes, false, run))) grown = false;
   }
   return grown;
 }
