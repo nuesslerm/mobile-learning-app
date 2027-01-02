@@ -11,6 +11,9 @@ const STATUS_BAR = 59;
 const PLACEHOLDER = 'Ask anything, @ to mention files, / for commands';
 const ANSWER = 'Ready to review.';
 const QUESTION = 'Why is the resume test flaky?';
+// Two lines, so the design library's bubble wraps text that is typed into it.
+const LONG_ANSWER = 'Ready to review. The resume test now waits for the stored position before it asserts.';
+const LONG_QUESTION = 'Why is the resume test flaky when the app returns from the background?';
 const DRAFT = 'Looks right. Ship it';
 // The composer offers its add control only when it has suggestions to add.
 const NO_SUGGESTIONS: ComposerSuggestions = { files: async () => [], catalog: async () => [] };
@@ -44,7 +47,7 @@ function MessageBubbleAssistant() {
   const skin = useSkin();
   return (
     <skin.MessageBubble role="assistant" footer={<skin.ChatMessageMeta onCopy={copied} />}>
-      <skin.ChatMessageText tone="assistant" allowCodeWrap copyCode={copied} text={ANSWER} />
+      <skin.ChatMessageText tone="assistant" allowCodeWrap copyCode={copied} text={LONG_ANSWER} />
     </skin.MessageBubble>
   );
 }
@@ -53,7 +56,7 @@ function MessageBubbleUser() {
   const skin = useSkin();
   return (
     <skin.MessageBubble role="user" footer={<skin.ChatMessageMeta onCopy={copied} />}>
-      <skin.ChatMessageText tone="user" allowCodeWrap copyCode={copied} text={QUESTION} />
+      <skin.ChatMessageText tone="user" allowCodeWrap copyCode={copied} text={LONG_QUESTION} />
     </skin.MessageBubble>
   );
 }
