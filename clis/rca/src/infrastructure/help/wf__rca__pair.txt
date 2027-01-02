@@ -1,8 +1,9 @@
 Usage: wf rca pair --service
-       wf rca pair --reader
+       wf rca pair --reader [--show]
        wf rca pair --serve <t3|orca> [options]
 
 --reader copies the local Mac Reader server URL and one-use code together.
+Add --show to display them in your terminal without changing the clipboard.
 The local port is read from ~/.local/state/rca/reader-port. The server
 must advertise its HTTPS address through AGENT_PUBLIC_URL.
 --service mints a five-minute single-use code on the rca service; the device

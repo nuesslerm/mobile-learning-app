@@ -46,6 +46,7 @@ name = "rca-service"
 path = "src/main.rs"
 
 [dependencies]
+subtle = "2.6.1"
 telemetry = { version = "0.1.7", registry = "mla" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 uuid.workspace = true

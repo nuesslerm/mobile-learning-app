@@ -133,3 +133,12 @@ fn traffic_follows_the_selected_target_and_preserves_every_line() {
         assert_eq!(receipt.stdout, wire.as_bytes());
     }
 }
+
+#[test]
+fn given_redirected_output_when_showing_a_reader_invite_then_no_code_is_minted() {
+    let output = run(&["pair", "--reader", "--show"]);
+    assert_eq!(output.status.code(), Some(1));
+    let report = answer(&output);
+    assert!(report["error"].as_str().unwrap().contains("terminal"));
+    assert!(report.get("code").is_none());
+}

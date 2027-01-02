@@ -73,8 +73,11 @@ fn fail(verb: &str, answer: Value) -> i32 {
     1
 }
 
-fn copy_reader_invite() -> Result<Value, String> {
-    use std::{io::Write, process::{Command, Stdio}};
+fn deliver_reader_invite(show: bool) -> Result<Value, String> {
+    use std::{io::{IsTerminal, Write}, process::{Command, Stdio}};
+    if show && !std::io::stderr().is_terminal() {
+        return Err("Use --show in an interactive terminal to keep the pairing code out of logs".into());
+    }
     let home = std::env::home_dir().ok_or("home directory unavailable")?;
     let port = std::fs::read_to_string(home.join(".local/state/rca/reader-port"))
         .map_err(|_| "no local Reader deployment configured")?;
@@ -83,6 +86,11 @@ fn copy_reader_invite() -> Result<Value, String> {
         return Err(format!("Reader refused pairing ({})", answer.status));
     }
     let invitation = reader_text(&answer.body)?;
+    if show {
+        writeln!(std::io::stderr(), "Reader address and one-use code (5 minutes)\n{invitation}")
+            .map_err(|_| "could not display the invitation")?;
+        return Ok(json!({"ok":true,"copied":false,"server":answer.body["url"],"expiresAt":answer.body["expiresAt"]}));
+    }
     let mut child = waits::spawn(Command::new("/usr/bin/pbcopy").stdin(Stdio::piped())).map_err(|e| e.to_string())?;
     let write = child.stdin.take().ok_or("clipboard unavailable")?.write_all(invitation.as_bytes());
     let status = match waits::wait_until("copy Reader invitation", Duration::from_secs(5), || child.try_wait().transpose()) {
@@ -105,8 +113,8 @@ fn reader_text(body: &Value) -> Result<String, String> {
     Ok(format!("{url}\n{code}"))
 }
 
-pub fn reader_invite() -> i32 {
-    match copy_reader_invite() {
+pub fn reader_invite(show: bool) -> i32 {
+    match deliver_reader_invite(show) {
         Ok(value) => { println!("{value}"); 0 }
         Err(error) => fail("reader", json!({"ok":false,"error":error,"next":"Check the local Reader service and its pairing configuration."})),
     }

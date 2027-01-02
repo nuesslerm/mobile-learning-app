@@ -22,11 +22,22 @@ pub async fn invites(Call { app, req, .. }: Call) -> Response {
     respond(201, &invitation)
 }
 
-/// `POST /agent/v1/pair/redeem` `{code, label?}`: the bearer and its token (shown once), or 401.
+/// A reusable Reader password and a single-use invitation both mint an independent device bearer.
 pub async fn redeem(Call { app, body, .. }: Call) -> Response {
-    let code = body.as_ref().and_then(|b| b["code"].as_str()).unwrap_or_default();
-    if code.is_empty() || !app.invites.redeem(code, app.opencode.now_ms()) {
-        return respond(401, &json!({ "error": "Invalid or expired pairing code", "code": "UNAUTHORIZED" }));
+    use subtle::ConstantTimeEq;
+    let input = body.as_ref().unwrap_or(&serde_json::Value::Null);
+    let valid = match (input.get("code"), input.get("password")) {
+        (Some(code), None) => code.as_str().is_some_and(|code| {
+            !code.is_empty() && app.invites.redeem(code, app.opencode.now_ms())
+        }),
+        (None, Some(password)) => app.config.reader_password.as_deref()
+            .filter(|secret| app.config.api_secret.as_deref() != Some(*secret))
+            .zip(password.as_str())
+            .is_some_and(|(secret, supplied)| bool::from(secret.as_bytes().ct_eq(supplied.as_bytes()))),
+        _ => false,
+    };
+    if !valid {
+        return respond(401, &json!({ "error": "Invalid or expired pairing credential", "code": "UNAUTHORIZED" }));
     }
     let label = body.as_ref().and_then(|b| b["label"].as_str()).map(str::trim).filter(|l| !l.is_empty()).unwrap_or("paired device");
     match app.bearers.mint(label) {

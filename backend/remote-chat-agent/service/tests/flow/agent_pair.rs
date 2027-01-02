@@ -30,3 +30,29 @@ async fn given_an_invite_when_a_device_redeems_it_then_it_gets_a_bearer_once_and
         assert_eq!((again.status, again.json()["code"].clone()), (StatusCode::UNAUTHORIZED, json!("UNAUTHORIZED")));
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_a_reader_password_when_two_phones_pair_then_each_gets_its_own_token() {
+    let password = "test-only-reader-password";
+    let svc = service(&Env::new(&[("RCA_READER_PASSWORD", password)]), Options::default());
+    let request = || post("/agent/v1/pair/redeem").json(json!({"password": password, "label": "Reader"}));
+    let first = svc.send(request()).await;
+    let second = svc.send(request()).await;
+    assert_eq!(first.status, StatusCode::CREATED);
+    assert_eq!(second.status, StatusCode::CREATED);
+    assert_ne!(first.json()["token"], second.json()["token"]);
+    assert!(!first.text().contains(password));
+    for body in [json!({"password":"wrong"}), json!({"code":password}), json!({"password":password,"code":""})] {
+        assert_eq!(svc.send(post("/agent/v1/pair/redeem").json(body)).await.status, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(svc.send(get("/agent/v1/bearers").header("authorization", &format!("Bearer {password}"))).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_an_unconfigured_or_short_password_when_pairing_then_no_token_is_issued() {
+    for password in ["", "too-short"] {
+        let svc = service(&Env::new(&[("RCA_READER_PASSWORD", password)]), Options::default());
+        let reply = svc.send(post("/agent/v1/pair/redeem").json(json!({"password": password}))).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    }
+}

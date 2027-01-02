@@ -38,6 +38,9 @@
   "TELEGRAM_NOTIFY_SECRET": {
     "envVar": "TELEGRAM_NOTIFY_SECRET"
   },
+  "RCA_READER_PASSWORD": {
+    "envVar": "RCA_READER_PASSWORD"
+  },
   "CHAT_AGENT_API_SECRET": {
     "envVar": "CHAT_AGENT_API_SECRET"
   },

@@ -24,8 +24,8 @@ pub fn run(action: &str, args: &[String]) -> Option<i32> {
     if action == "traffic" {
         return traffic(args);
     }
-    if action == "pair" && args == ["--reader"] {
-        return Some(crate::infrastructure::bearers::reader_invite());
+    if action == "pair" && (args == ["--reader"] || args == ["--reader", "--show"]) {
+        return Some(crate::infrastructure::bearers::reader_invite(args.len() == 2));
     }
     if action == "pair" && args == ["--service"] {
         return Some(crate::infrastructure::bearers::invite());
