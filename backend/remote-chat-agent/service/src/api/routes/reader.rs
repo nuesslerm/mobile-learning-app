@@ -47,9 +47,14 @@ impl Group for ReaderGroup {
 struct Access {
     devices: Arc<dyn DeviceBearers>,
     api: AgentApi,
+    origin: Option<String>,
 }
 
-pub fn routers(app: Arc<App>, devices: Arc<dyn DeviceBearers>) -> Result<(Router, Router), String> {
+pub fn routers(
+    app: Arc<App>,
+    devices: Arc<dyn DeviceBearers>,
+    origin: Option<String>,
+) -> Result<(Router, Router), String> {
     let password = app.config.reader_password.as_deref().unwrap_or_default();
     if password.trim().len() < 20 || Some(password) == app.config.api_secret.as_deref() {
         return Err("Configure a separate Reader password of at least 20 characters".into());
@@ -68,9 +73,14 @@ pub fn routers(app: Arc<App>, devices: Arc<dyn DeviceBearers>) -> Result<(Router
         .filter(|item| allowed(item.method.name()))
         .collect();
     let api = AgentApi::new(vec![Arc::new(ReaderGroup { inner, methods })])?;
-    let access = Arc::new(Access { devices, api });
+    let access = Arc::new(Access {
+        devices,
+        api,
+        origin,
+    });
     let public = Router::new()
         .route("/health", get(health))
+        .route("/agent/v1/pair/origin", get(origin_for_device))
         .route(
             "/agent/v1/pair/redeem",
             post(pair).layer(rate_limit::per_minute(12)),
@@ -101,7 +111,7 @@ fn issue(access: &Access) -> Response {
     match access.devices.mint("Reader") {
         Ok(minted) => respond(
             201,
-            &json!({ "token": minted.token, "id": minted.bearer.id }),
+            &json!({ "token": minted.token, "id": minted.bearer.id, "origin": access.origin }),
         ),
         Err(_) => respond(503, &json!({ "error": "Pairing unavailable" })),
     }
@@ -132,6 +142,13 @@ async fn migrate(
         return unauthorized();
     }
     issue(&access)
+}
+
+async fn origin_for_device(Extension(access): Extension<Arc<Access>>, req: Req) -> Response {
+    if agent_socket_bearer(access.devices.as_ref(), &req).is_none() {
+        return unauthorized();
+    }
+    respond(200, &json!({ "origin": access.origin }))
 }
 
 async fn socket(
