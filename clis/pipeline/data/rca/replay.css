@@ -281,7 +281,7 @@ canvas {
   background: #212936;
   object-fit: contain;
 }
-i {
+#strip > i, #cursor {
   position: absolute;
   background: var(--marker);
   bottom: 0;
@@ -897,4 +897,64 @@ footer {
   #logbook {order:5}
   .waterfall .top {flex-wrap:wrap;padding:10px 0}
   .waterfall #axis {order:3;width:100%}
+}
+#side-by-side { font-weight:600; padding:8px 0 }
+#pair { max-width:1440px }
+#pair header span { margin-left:auto; color:var(--muted) }
+.pair-fields { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 10px }
+.pair-fields label { display:grid; gap:7px; color:var(--muted); font-size:12px; flex:1 1 98px; min-width:0 }
+.pair-fields label:has(#pair-prompt) { flex:2 1 180px }
+.pair-fields select { width:100%; min-width:0; color:var(--ink); text-overflow:ellipsis }
+.pair-diff, .pair-clock, .pair-axis, #pair .change-top { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.pair-diff strong,.pair-settings .different { color:#ffce85 }
+.pair-diff span,.pair-settings,.pair-clock small,.pair-axis,.pair-side small,.pair-side p,.pair-side output { font-size:13px; color:var(--muted) }
+.pair-settings { margin:6px 0 12px }
+.pair-settings summary { cursor:pointer; color:var(--accent) }
+.pair-settings div { display:grid;grid-template-columns:20% 39% 39%;gap:1%;overflow-wrap:anywhere;padding:4px 0 }
+.pair-clock,.pair-axis { margin:6px 0 }
+#pair input { min-width:0; flex:1; accent-color:var(--accent); cursor:pointer }
+.pair-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 18px; margin:14px 0 }
+.pair-side { display:grid; grid-row:span 5; grid-template-rows:subgrid; min-width:0; border-radius:14px; padding:0 18px 12px; background:var(--panel); overflow-wrap:anywhere }
+.pair-head { padding:14px 0 10px; background:var(--panel); border-radius:14px 14px 0 0 }
+.pair-head small { display:block; margin-top:5px }
+.pair-head a { flex:none }
+#side-B .pair-head strong, #pair .good { color:var(--accent) }
+#pair .bad { color:#ff998d }
+.pair-media { display:grid; place-items:center }
+.pair-media video { position:static; display:block; width:100%; max-height:214px; object-fit:contain; transform:none; border-radius:8px }
+#pair h2 { font-size:16px; margin:0 }
+.pair-side p { margin:6px 0 }
+.pair-results,.pair-trace,.pair-answers { border-bottom:1px solid var(--border); padding:12px 0 }
+.pair-results .change-top:not(:first-child) { margin-top:10px }
+.pair-event { display:grid; grid-template-columns:30% 16% 1fr; gap:5px; background:transparent; width:100%; border:0; text-align:left; padding:3px 4px; font-size:12px; min-height:30px }
+.pair-event i { position:relative; height:100%; min-height:24px; background:repeating-linear-gradient(90deg,var(--border) 0 1px,transparent 1px 25%) }
+.pair-event b { position:absolute; top:7px; height:10px; min-width:3px }
+.pair-event i::after { content:''; position:absolute; width:1px; background:white; left:var(--at); inset-block:-3px }
+.pair-answers pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; background:var(--base); border-radius:8px }
+.pair-answers .answer-block { margin:10px 0 16px }
+.pair-answers summary { cursor:pointer; color:var(--accent) }
+.pair-side .answer-verdict { padding-top:10px }
+@media(max-width:850px) {
+  #pair header { gap:8px; flex-wrap:wrap }
+  #pair header span { margin-left:0 }
+  .pair-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .pair-fields select { font-size:16px }
+  .pair-diff,.pair-clock,.pair-axis { flex-wrap:wrap }
+  .pair-axis span { width:100% }
+  .pair-grid { display:block }
+  .pair-side { display:block; margin:14px 0; padding:0 12px 14px }
+  .pair-head { position:sticky; top:0; z-index:2; border-bottom:1px solid var(--border) }
+  .pair-event { grid-template-columns:36% 21% 1fr }
+}
+
+#pair > a { display:inline-block; padding:10px 24px 10px 0 }
+.pair-trace output { display:block; min-height:38px; text-align:left }
+.pair-nav { display:none }
+.pair-settings summary { padding:4px 0 }
+.pair-settings div:first-of-type { color:var(--ink) }
+@media(max-width:850px) {
+  .pair-nav { display:flex; position:sticky; top:0; z-index:3; gap:8px; background:var(--base); padding:6px 0 }
+  .pair-nav a { flex:1; padding:8px; background:#1b2939; border-radius:8px; font-size:12px; text-align:center }
+  .pair-head { top:48px }
+  .pair-side { scroll-margin-top:52px }
 }

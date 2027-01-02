@@ -12,6 +12,8 @@ fn page(runs: &[Value]) -> String {
     PAGE.replace("/* FONT */", FONT).replace("/* CSS */", CSS)
         .replace("/* ANSWERS */", include_str!("../../data/rca/answers.mts"))
         .replace("/* IDENTITY */", IDENTITY)
+        .replace("/* BENCHMARKS */", include_str!("../../data/rca/benchmarks.mts"))
+        .replace("/* PAIRED */", include_str!("../../data/rca/paired.mts"))
         .replace("/* JS */", JS)
         .replace("/* RUNS */", &data)
 }

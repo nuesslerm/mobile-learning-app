@@ -2,11 +2,13 @@
 const $ = (id) => document.getElementById(id);
 const archive = JSON.parse($('data').textContent);
 const query = new URLSearchParams(location.search);
+let pairedRows;
 if (query.has('call')) {
   try {
     const response = await fetch('experiments.json', {cache:'no-store',redirect:'error',mode:'same-origin'});
     if (!response.ok) throw Error('Experiment export unavailable.');
     const { rows } = await response.json();
+    pairedRows = rows;
     const item = rows.find(row=>row.id === query.get('call'));
     if (!item) throw Error('Invocation unavailable in this report.');
     if (item.run && !item.clip && archive.some(r=>r.id===item.run)) {
@@ -208,7 +210,7 @@ function runLink(parent, item) {
 const replayKeys = ['press', 'at', 't', 'event', 'zoom', 'speed', 'open', 'y', 'inspect'];
 let routing = false;
 function recordReplay(push = false) {
-  if (routing) return;
+  if (routing || query.has('beside')) return;
   if (!run) {
     if (!$('events').hidden) recordTrace(push);
     return;
@@ -1052,7 +1054,7 @@ $('fit').onclick = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (
-    dialog.open ||
+    query.has('beside') || dialog.open ||
     e.target.matches('input,select,video') ||
     e.ctrlKey ||
     e.altKey ||
@@ -1167,7 +1169,9 @@ function eventRows(item, target) {
   }
 }
 
-if (new URLSearchParams(location.search).has('trace') && archive.length === 1) {
+if (query.has('beside') && archive[0]?.trial) {
+  displayPair(pairedRows,archive[0]);
+} else if (query.has('trace') && archive.length === 1) {
   traceList();
   restoreTrace();
   window.addEventListener('popstate', restoreTrace);
@@ -1216,6 +1220,11 @@ function renderTrial({row,version,meta,model,hasUpdated,hasPreview}) {
     for(const key of ['open','inspect','y','clip'])url.searchParams.delete(key);
     location.assign(url);
   };
+  const aside=make('a',panel,'Side by side →');
+  aside.id='side-by-side';
+  const link=new URL(location.href);
+  link.searchParams.set('beside','nearest');
+  aside.href=link;
   showRendering(row,version);
 }
 
