@@ -52,6 +52,16 @@ export function matchesTask(task: Task, query: string) {
     .some((value) => value.normalize('NFC').toLowerCase().includes(needle));
 }
 
+/** The first opened topic with a task left to do, which task that is and how far the topic has got. */
+export function resumeTopic(sections: readonly Section[], progress: CourseProgress) {
+  for (const topic of sections.flatMap((section) => section.topics)) {
+    const active = progress.active[topic.id];
+    const task = active === undefined ? undefined : nextTask(topic.tasks, progress.tasks, active);
+    if (task) return { topic, task, done: topic.tasks.filter((one) => progress.tasks[one.id]?.completed).length, total: topic.tasks.length };
+  }
+  return undefined;
+}
+
 export type CourseUpdate = {
   topicId: string;
   taskId: string;

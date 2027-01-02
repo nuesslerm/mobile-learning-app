@@ -1,18 +1,17 @@
 import { useSkinTheme } from '@lib/skin';
-import { CompactHeader, CompactIconButton, CompactTabs, FloatingBar, Icon, PlacedText } from '@lib/skin/ui';
+import { CompactHeader, CompactIconButton, CompactTabs, FloatingBar, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../useRouteAction';
 import { Link, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Blind75Problem } from '../../domain/models';
 import { useLibrary } from '../../state/library/useLibrary';
 import { useLeetCode } from '../../state/useCases';
 import { NeetCodeLesson } from './NeetCodeLesson';
 import { problemUrl, shareProblem } from './libraryShare';
 import { routeOpened, usePrefetchEditor } from './prefetch';
-import { ProblemInformationSheet, type ProblemInformation } from './ProblemInformationSheets';
+import { ProblemDescription } from './ProblemDescription';
 
 const subscribeNever = () => () => undefined;
 
@@ -32,7 +31,6 @@ export function ProblemDetailScreen({ id }: { id: string }) {
   const { lists, actions } = useLibrary();
   const favorited = lists.some((list) => list.id === 'favorite' && list.problemIds.includes(id));
   const [tab, setTab] = useState<(typeof tabs)[number]['id']>('description');
-  const [information, setInformation] = useState<ProblemInformation>();
   const [scrolled, setScrolled] = useState(false);
   const title = problem ? `${problem.leetcodeId}. ${problem.title}` : 'Problem';
   const study = hydrated ? libraryContent.studyPlan.find((entry) => entry.id === id) : undefined;
@@ -63,7 +61,7 @@ export function ProblemDetailScreen({ id }: { id: string }) {
             <PlacedText style={{ color: colors.green, fontWeight: '600' }}>NeetCode 150 · {study.group}</PlacedText>
             <PlacedText style={{ color: colors.foreground }}>View lesson ›</PlacedText>
           </Pressable>}
-          <Description problem={problem} onInformation={setInformation} />
+          <ProblemDescription problem={problem} />
           <View style={[styles.sources, { borderColor: colors.line }]}>
             <Link href={problemUrl(id)} style={{ color: colors.green }}>Problem on LeetCode ↗</Link>
             <Link testID="ProblemCommunitySolutions" href={`${problemUrl(id)}solutions/`} style={{ color: colors.green }}>Community solutions on LeetCode ↗</Link>
@@ -76,32 +74,7 @@ export function ProblemDetailScreen({ id }: { id: string }) {
           onPress={() => { routeOpened('editor', id); pushRoute(editorRoute); }} />
       </FloatingBar>}
     </>}
-    {information && problem && <ProblemInformationSheet kind={information} topics={problem.topics} hints={problem.hints} onClose={() => setInformation(undefined)} />}
   </View>;
-}
-
-function Description({ problem, onInformation }: { problem: Blind75Problem; onInformation: (value: ProblemInformation) => void }) {
-  const colors = useSkinTheme().compact;
-  const difficultyColor = problem.difficulty === 'easy' ? colors.green : problem.difficulty === 'medium' ? colors.gold : colors.red;
-  const examples = problem.examples.split(/(```[\s\S]*?```)/).filter((part) => part.trim());
-  return <>
-    <View style={styles.chips}>
-      <PlacedText style={[styles.chip, { color: difficultyColor, backgroundColor: `${difficultyColor}23` }]}>{problem.difficulty[0].toUpperCase() + problem.difficulty.slice(1)}</PlacedText>
-      {([['topics', 'Topics', 'tag', problem.topics], ['hints', 'Hints', 'lightbulb', problem.hints]] as const).map(([kind, label, icon, entries]) => entries.length > 0 &&
-        <Pressable key={kind} accessibilityRole="button" testID={`ProblemInfoOpen-${kind}`} onPress={() => onInformation(kind)}
-          style={[styles.chipButton, { backgroundColor: colors.surface }]}>
-          <Icon name={icon} size={12} color={colors.foreground} /><PlacedText style={{ color: colors.foreground, fontSize: 12 }}>{label}</PlacedText>
-        </Pressable>)}
-    </View>
-    <PlacedText style={[styles.paragraph, { color: colors.foreground }]}>{problem.description}</PlacedText>
-    {examples.map((part, index) => part.startsWith('```') ?
-      <PlacedText key={index} selectable style={[styles.code, { color: colors.foreground, borderColor: colors.raised }]}>{part.slice(3, -3).trim()}</PlacedText> :
-      <PlacedText key={index} style={[styles.exampleTitle, { color: colors.foreground }]}>{part.trim().replaceAll('**', '')}</PlacedText>)}
-    {!!problem.constraints && <>
-      <PlacedText style={[styles.exampleTitle, { color: colors.foreground }]}>Constraints</PlacedText>
-      <PlacedText style={[styles.paragraph, { color: colors.foreground }]}>{problem.constraints.replace(/^- /gm, '•  ')}</PlacedText>
-    </>}
-  </>;
 }
 
 const styles = StyleSheet.create({
@@ -109,11 +82,5 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', gap: 2 },
   content: { paddingHorizontal: 18, paddingTop: 14 },
   title: { fontSize: 22, fontWeight: '600', marginBottom: 12 },
-  chips: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  chip: { fontSize: 12, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4 },
-  chipButton: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingHorizontal: 8, minHeight: 23 },
-  paragraph: { fontSize: 16, lineHeight: 21, marginTop: 14 },
-  exampleTitle: { fontSize: 15, fontWeight: '700', marginTop: 22, marginBottom: 8 },
-  code: { fontFamily: 'monospace', fontSize: 13, lineHeight: 18, paddingLeft: 11, borderLeftWidth: 2 },
   sources: { gap: 16, marginTop: 24, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
 });

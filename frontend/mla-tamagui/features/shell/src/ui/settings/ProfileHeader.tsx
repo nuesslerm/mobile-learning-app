@@ -22,9 +22,9 @@ export function ProfileHeader({ name, testID }: { name: string; testID: string }
       }}
     >
       <View style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgRaised }}>
-        <Text variant="title" testID={`${testID}Initials`}>{initials}</Text>
+        <Text variant="large" testID={`${testID}Initials`}>{initials}</Text>
       </View>
-      <Text variant="strong" testID={`${testID}Name`}>{name}</Text>
+      <Text variant="large" testID={`${testID}Name`}>{name}</Text>
       <Text variant="muted" testID={`${testID}Hint`}>View profile</Text>
     </Pressable>
   );

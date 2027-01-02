@@ -6,6 +6,7 @@ import {
   Switch,
   Text,
   View,
+  getDefaultTheme,
   getPresetThemeById,
   useNativeHeaderStore,
   usePresetThemeStore,
@@ -170,7 +171,8 @@ export function AppearanceSettings(props: AppearanceSettingsProps) {
             presetId={presetId}
             name={getPresetThemeById(presetId)?.name ?? presetId}
             scheme={scheme}
-            isActive={activeThemeId === presetId}
+            // nothing picked yet is the default theme, which the app is already wearing
+            isActive={(activeThemeId ?? getDefaultTheme().id) === presetId}
             onPress={() => {
               Logger.info('settings.presetThemeSelected', { themeId: presetId, themeName: getPresetThemeById(presetId)?.name ?? presetId });
               setActiveTheme(presetId);

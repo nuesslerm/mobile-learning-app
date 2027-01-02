@@ -125,6 +125,14 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(usePresetThemeStore.getState().activeThemeId).toBe('forest-fresh');
   });
 
+  it.runIf(flowSkin === 'tamagui')('given no theme was ever picked, when the Appearance screen renders, then the default theme tile is marked', async () => {
+    usePresetThemeStore.setState({ activeThemeId: null });
+
+    await app.render('/settings/appearance');
+
+    expect(screen.getByTestId('AppearanceSettingsScreen-ThemeTilePress-ios-native').getAttribute('aria-selected')).toBe('true');
+  });
+
   it.runIf(flowSkin === 'tamagui')('given themeMode is set to dark, when the Appearance screen renders, then the segmented control reports dark as selected', async () => {
     usePresetThemeStore.setState({ themeMode: 'dark' });
 

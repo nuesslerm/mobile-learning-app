@@ -159,7 +159,15 @@ function useNativeHeader(underlap: boolean | undefined) {
   return { bottom, aboveEditor: shown && bottom === undefined };
 }
 
-export type WorkspaceEditorHandle = PlanEditor & { leaveCodeTab: () => void };
+export type WorkspaceEditorHandle = PlanEditor & { leaveCodeTab: () => void; restore: (code: string, language: string) => void };
+
+/** The tab bar under the header and what the other tabs show in the editor's place. */
+export type EditorTabs = { bar: React.ReactNode; panels: React.ReactNode; codeShown: boolean };
+
+// The editor stays mounted behind the other tabs: on the web it is not displayed, natively it is kept laid out and unseen.
+const COVERED = Platform.OS === 'web'
+  ? ({ display: 'none' } as const)
+  : ({ position: 'absolute', width: '100%', height: '100%', opacity: 0, pointerEvents: 'none' } as const);
 
 type EditorScreenProps = {
   id?: string;
@@ -169,7 +177,30 @@ type EditorScreenProps = {
   underlapNativeHeader?: boolean;
   onConsoleOpenChange?: (open: boolean) => void;
   onBlocksSource?: (source: BlocksSource) => void;
+  tabs?: EditorTabs;
 };
+
+/** The editor under its tab bar: covered, not unmounted, while another tab shows. */
+function TabbedBody({ tabs, headerBottom, children }: { tabs: EditorTabs | undefined; headerBottom: number | undefined; children: React.ReactNode }) {
+  if (!tabs) return children;
+  const covered = !tabs.codeShown;
+  return (
+    <>
+      <View style={{ paddingTop: headerBottom }}>{tabs.bar}</View>
+      <View style={covered ? COVERED : { flex: 1 }}
+        {...(covered && Platform.OS !== 'web' ? ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const) : {})}>
+        {children}
+      </View>
+      {tabs.panels}
+    </>
+  );
+}
+
+// With tabs, the bar already sits below the glass header, so the code needs no inset of its own.
+function scrollInset(tabs: EditorTabs | undefined, headerBottom: number | undefined, underlap: number) {
+  if (tabs || headerBottom === undefined) return {};
+  return { contentInsetAdjustmentBehavior: 'never' as const, contentContainerStyle: { paddingTop: Math.max(0, headerBottom - underlap) } };
+}
 
 export function ProblemEditorScreen(props: EditorScreenProps) {
   const draftProblemId = Platform.OS !== 'web' && props.seed === undefined ? props.id : undefined;
@@ -188,6 +219,7 @@ function ProblemEditorContent({
   underlapNativeHeader,
   onConsoleOpenChange,
   onBlocksSource,
+  tabs,
   drafts,
 }: EditorScreenProps & { drafts?: CodeDraftSession }) {
   const { colors } = useSkinTheme();
@@ -422,6 +454,13 @@ function ProblemEditorContent({
     if (planned && editorRef.current) showEdit(await applyAutomatic(planned));
   }, [applyAutomatic, showEdit, voiceEdit]);
 
+  const restore = React.useCallback((code: string, language: string) => {
+    snapshot('reset');
+    editorRef.current?.setTextAndSelection(code, { start: code.length, end: code.length });
+    updateCode(code, language as EditorLanguage);
+    if (language !== lang) publishBlocksSource(language as EditorLanguage, editorReady);
+  }, [editorReady, lang, publishBlocksSource, snapshot, updateCode]);
+
   React.useImperativeHandle(workspaceRef, () => ({
     language: lang,
     basis: editorTarget.basis,
@@ -431,7 +470,8 @@ function ProblemEditorContent({
       return outcome;
     },
     leaveCodeTab: () => closeConsole('plan-tab'),
-  }), [lang, editorTarget, applyAt, showEdit, closeConsole]);
+    restore,
+  }), [lang, editorTarget, applyAt, showEdit, closeConsole, restore]);
 
   const handleDiffToggle = React.useCallback(
     (enabled: boolean) => {
@@ -530,14 +570,7 @@ function ProblemEditorContent({
     leave(() => {
       useCodeHistoryRequestStore.getState().request({
         problemId: problem.id,
-        onRestore: (code, language) => {
-          snapshot('reset');
-          editorRef.current?.setTextAndSelection(code, { start: code.length, end: code.length });
-          updateCode(code, language as EditorLanguage);
-          if (language !== lang) {
-            publishBlocksSource(language as EditorLanguage, editorReady);
-          }
-        },
+        onRestore: restore,
       });
       router.push(`/leetcode/${problem.id}/history`);
     });
@@ -595,6 +628,7 @@ function ProblemEditorContent({
   return (
     <View testID="ProblemEditorScreen" onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))} style={[{ flex: 1, backgroundColor: colors.bgBase }, { backgroundColor: canvasBackground }]}>
       <MenuScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
+      <TabbedBody tabs={tabs} headerBottom={nativeHeaderBottom}>
       <KeyboardToolbarTarget
         keyboard={keyboard}
         testID="ProblemEditorToolbarTarget"
@@ -622,10 +656,7 @@ function ProblemEditorContent({
           ref={scrollRef}
           testID="ProblemEditorScroll"
           keyboardShouldPersistTaps="handled"
-          {...(nativeHeaderBottom === undefined ? {} : {
-            contentInsetAdjustmentBehavior: 'never' as const,
-            contentContainerStyle: { paddingTop: Math.max(0, nativeHeaderBottom - underlap) },
-          })}
+          {...scrollInset(tabs, nativeHeaderBottom, underlap)}
         >
           {/* A tap on the page outside the editor lowers its keyboard. The editor sits beside that Pressable and not
               inside it: a view that claims the touch responder above the WebView makes Android cancel the WebView's
@@ -688,6 +719,7 @@ function ProblemEditorContent({
           <ConsoleDock {...consoleActions} canvas={darkCanvas} backgroundColor={canvasBackground} covered={consoleOpen} />
         ) : null}
       </KeyboardToolbarTarget>
+      </TabbedBody>
       {problem ? (
         <ConsoleSheet
           problem={problem}
