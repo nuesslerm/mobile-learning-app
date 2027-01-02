@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  studyPairs,
+  studyChanges,
+  pairedResult,
+  studyCodeReason,
+} from './study.mts';
+
+const base = {
+  model: 'sonnet',
+  effort: 'medium',
+  prompt: 'answer@1.0.0 · digest',
+  phase: 'teaching',
+  match: 'water',
+  card: { step: 1, correctness: true, beginner: false },
+  startedNs: '20',
+  reviews: [{ diagram: true, glanceable: false }],
+};
+const revision = { ...base, prompt: 'answer@1.1.0 · next', startedNs: '30' };
+
+test('Given recorded settings in reverse order, when listing tweaks, then compare the prompt with its own baseline', () => {
+  const changes = studyChanges(
+    new Map([
+      ['after', [revision]],
+      ['old study', [{ ...base, phase: 'routine' }]],
+      ['before', [base]],
+    ])
+  );
+  assert.deepEqual(
+    changes.map((r) => [r.baseline, r.candidate, r.pairs.length]),
+    [['before', 'after', 1]]
+  );
+});
+test('Given speed and prompt both varied, when comparing Fast, then require a common prompt revision', () => {
+  const speed = { ...revision, fast: true, promptHash: 'b' };
+  const changes = studyChanges(
+    new Map([
+      ['fast', [speed]],
+      ['standard', [{ ...speed, fast: false }]],
+      ['other', [{ ...base, promptHash: 'a' }]],
+    ])
+  );
+  assert.deepEqual(
+    changes.filter((r) => r.change[0] === 'Speed').map((r) => r.baseline),
+    ['standard']
+  );
+});
+test('Given duplicate or missing observations, when pairing trials, then exclude ambiguous pairs on either side', () => {
+  const unique = { ...base, match: 'other' };
+  assert.deepEqual(studyPairs([base, base, unique], [revision, unique]), [
+    [unique, unique],
+  ]);
+  assert.deepEqual(studyPairs([base], [revision, revision]), []);
+  assert.deepEqual(studyPairs([base], [{ ...revision, match: null }]), []);
+});
+test('Given one missing review, when comparing outcomes, then keep the code pair and exclude the unreviewed explanation', () => {
+  const pairs = [
+    [base, revision],
+    [base, { card: { correctness: false, beginner: null } }],
+  ];
+  assert.deepEqual(pairedResult(pairs, 'correctness'), {
+    counts: [2, 1],
+    n: 2,
+  });
+  assert.deepEqual(pairedResult(pairs, 'beginner'), { counts: [0, 0], n: 1 });
+  assert.deepEqual(pairedResult(pairs, 'diagram'), { counts: [1, 1], n: 1 });
+  assert.deepEqual(pairedResult(pairs, 'glanceable'), { counts: [0, 0], n: 1 });
+});
+test('Given passing vectors but a missing judge interface, when inspecting code, then identify the required callable', () => {
+  assert.match(
+    studyCodeReason({
+      task: 'water',
+      card: { algorithm: true, interface: false, correctness: false },
+    }),
+    /Solution\.trap/
+  );
+  assert.match(
+    studyCodeReason({
+      task: 'workers',
+      card: { retained: false },
+      checks: [true, null, true, true],
+    }),
+    /imports/
+  );
+  assert.match(studyCodeReason(base), /passed/);
+});

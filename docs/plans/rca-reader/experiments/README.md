@@ -1,5 +1,11 @@
 # Reader experiment results
 
+[Experiment history on the test Mac](http://127.0.0.1:8896/trends.html#experiments) · [Phone walkthrough](history.mp4) · [Failure investigation](failures.mp4)
+
+Start with a change, then choose **Before** or **After** for a case. In the replay, expand the reviewed screens to see what the judge saw. **Explanation** and **Code** have independent verdicts. For example, a function can pass every input test and still miss the required class method. The history page links directly to the failed explanations and failed programs. A missing review contributes to neither the passes nor the failures.
+
+The [comparison](teaching.lua) and [failure](failures.lua) checks use the private catalog from the [runbook](command.md). Use the iPhone 14 Pro browser preset with the document frame and set the harness URL to the experiment history. The tests use saved results without generating new answers.
+
 [Follow-up on Sonnet explanations and Sol Fast](teaching.md) · Two matched problems, eight code passes and no full beginner passes.
 
 [Runbook](command.md) · [Machine-readable handoff](delivery.json) · [Terminal verification](F2.cast) · [Issue 145](https://github.com/nuesslerm/mobile-learning-app/issues/145)
