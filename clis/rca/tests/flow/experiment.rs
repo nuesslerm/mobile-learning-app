@@ -136,3 +136,31 @@ fn working_days_cross_two_weekends_before_ten_days() {
         assert_eq!(data["live"], 0);
     }
 }
+
+#[test]
+fn rejects_changed_held_out_checks_before_execution() {
+    // Given a real registered history and a substituted private checker
+    let families: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../../docs/plans/rca-reader/benchmarks/families.json"
+    ))
+    .unwrap();
+    let task = families.iter().find(|f| f["id"] == "seal-a").unwrap();
+    let study = tempfile::tempdir().unwrap();
+    let root = study.path();
+    let key = "a".repeat(64);
+    let trial = json!({"id":key,"recorded":false,"spec":{"case":"seal-a","phase":"verification"},
+        "history":[task["history"][0]["input"]]});
+    std::fs::create_dir(root.join("trials")).unwrap();
+    std::fs::create_dir(root.join("sealed")).unwrap();
+    std::fs::write(root.join(format!("trials/{key}.json")), trial.to_string()).unwrap();
+    std::fs::write(root.join("sealed/seal-a.json"), "{}").unwrap();
+    // When scoring the submitted trial
+    let output = Command::new(env!("CARGO_BIN_EXE_rca"))
+        .args(["rca", "experiment", "score", root.to_str().unwrap(), &key])
+        .output()
+        .unwrap();
+    // Then reject the checker without running a program or persisting a score
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(result["error"], "verification changed");
+    assert!(!root.join("scores").exists());
+}

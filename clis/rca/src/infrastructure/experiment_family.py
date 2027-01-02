@@ -106,6 +106,14 @@ def score(api: ModuleType, root: Path, key: str) -> dict:
         == [s["input"] for s in family["history"][: len(trial["history"])]],
         "unregistered submission",
     )
+    if family["split"] == "verification":
+        private = api.load(root / "sealed" / (family["id"] + ".json"))
+        require(
+            trial["spec"]["phase"] == "verification"
+            and digest(private) == family["commitment"],
+            "verification changed",
+        )
+        family = private
     verify()
     checks = assess(family, len(trial["history"]), trial["checked"]["code"] or "")
     data = dict(

@@ -93,8 +93,15 @@ class Ledger:
         )
         sub = stage["subscription"]
         require(
-            0 < cap <= LIMITS[phase] and sub in ("claude", "codex"), "invalid budget"
+            0 < cap <= LIMITS[phase]
+            and (
+                sub in ("claude", "codex")
+                or (phase == "verification" and sub == "opencode")
+            ),
+            "invalid budget",
         )
+        if phase == "verification":
+            reserves = dict(reserves, opencode=40)
         with self.transaction() as db:
             for policy_row in db.execute("SELECT phase FROM limits"):
                 require(
@@ -145,9 +152,12 @@ class Ledger:
             quota = available(windows, reserve)
             if quota == "reserve":
                 return dict(status=quota)
-            if db.execute(
-                "SELECT 1 FROM calls WHERE sub=? AND state='running'", (sub,)
-            ).fetchone():
+            if (
+                sub != "opencode"
+                and db.execute(
+                    "SELECT 1 FROM calls WHERE sub=? AND state='running'", (sub,)
+                ).fetchone()
+            ):
                 return dict(status="busy")
             db.execute(
                 """INSERT INTO calls(key,phase,sub,owner,started,state,meta,quota,projected)

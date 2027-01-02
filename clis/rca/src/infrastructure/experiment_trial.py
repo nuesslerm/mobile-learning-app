@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+import hashlib
 import json
 import os
 import subprocess
@@ -294,6 +295,12 @@ def perform(
     return trial
 
 
+def delivered(trial: dict) -> bool:
+    if "delivered" in trial:
+        return trial["delivered"] == "complete"
+    return all(s["state"] in ("complete", "skipped") for s in trial["stages"])
+
+
 def spans(trial: dict) -> list:
     items = []
     for stage in trial["stages"]:
@@ -338,16 +345,16 @@ def spans(trial: dict) -> list:
                     detail="Parsed by RCA. Screen paint is measured separately.",
                 )
             )
-    if trial["completionMs"] is not None and all(
-        s["state"] in ("complete", "skipped") for s in trial["stages"]
-    ):
+    if trial["completionMs"] is not None and delivered(trial):
         items.append(
             dict(
-                name="Stages complete",
+                name="Answer delivered" if "delivered" in trial else "Stages complete",
                 kind="completion",
                 startMs=trial["completionMs"],
                 endMs=trial["completionMs"],
-                detail="All required stages finished. Reader display is measured separately.",
+                detail="Selected answer complete. Background work can finish later."
+                if "delivered" in trial
+                else "All required stages finished. Reader display is measured separately.",
             )
         )
     return sorted(items, key=lambda item: item["startMs"])
@@ -359,10 +366,10 @@ def export(row: dict, private: bool) -> dict:
     spec = row["spec"]
     stages = row["stages"]
     checked = row["checked"]
-    receipt = next(
+    receipt = row.get("answerReceipt") or next(
         (s["receipt"] for s in stages if s["receipt"] and not s["reused"]), None
     )
-    ok = all(s["state"] in ("complete", "skipped") for s in stages)
+    ok = delivered(row)
     code = checked.get("code") or ""
     work = [s for s in stages if s["attempts"]]
     promptHash = digest([s["revision"] for s in stages])
@@ -495,7 +502,7 @@ def run(api: ModuleType, args: list) -> dict:
     require(pins["digest"] == plan["digest"], "registration changed")
     task = next((r for r in plan["families"] if r["id"] == case), None)
     repair = label in {"A2", "B2", "C2", "A3", "B3", "D"}
-    if not task or task["split"] == "verification":
+    if not task:
         raise ValueError("case outside architecture window")
     require(1 <= step <= len(task["history"]), "unknown submission")
     base = "C" if label == "D" else label[0] if repair else label
@@ -531,6 +538,38 @@ def run(api: ModuleType, args: list) -> dict:
             hypothesis="Splitting the work shortens time to a usable answer without losing agreement.",
         ),
     )
+    if task["split"] == "verification":
+        path = api.ROOT / "docs/plans/rca-reader/benchmarks/finalist.json"
+        frozen = path.read_bytes()
+        pin = json.loads(frozen)
+        require(
+            hashlib.sha256(frozen).hexdigest()
+            == "40dd0dd13c9910a16b7b39fea5babc924537b11c68e3c9ed9e6e42e1bed52e91"
+            and pin["registration"] == plan["digest"]
+            and pin["route"][task["category"]] == label
+            and pin["candidates"][label]["stages"] == stages,
+            "only the frozen finalist can run on verification cases",
+        )
+        spec.update(
+            phase="verification",
+            cap=plan["calls"]["reserved"],
+            benchmark=dict(
+                id="reader-148-verification",
+                name="Compare the frozen finalist to the deployed Reader",
+                revision=plan["digest"],
+                hypothesis="A single combined answer improves two unseen problems without regressions.",
+            ),
+        )
+        folder = home / "sealed"
+        if args[6] == "live":
+            folder.mkdir(mode=0o700, exist_ok=True)
+            file = folder / (case + ".json")
+            private = api.load(inputs / (case + ".sealed"))
+            require(digest(private) == task["commitment"], "verification changed")
+            if not file.exists():
+                with file.open("x") as f:
+                    f.write(encode(private))
+            require(api.load(file) == private, "saved verification changed")
     if repair or task["split"] == "tuning":
         spec.update(
             phase="tuning",

@@ -56,7 +56,16 @@ def review(api: ModuleType, args: list) -> dict:
     for i, uid in enumerate(ids, 1):
         folder = frames / uid
         names = ["answer.png", "review-answer-fullscreen.png"]
-        names.extend(p.name for p in sorted(folder.glob("review-answer-full-*.png")))
+        trial = trials[i - 1]
+        if trial.get("delivered") == "failed" and not trial["checked"]["text"]:
+            names = ["answer.png", "retry-options.png"]
+            groups.append(
+                f"Group {i} has no generated answer. Assess only visible content. No explanation can pass without an answer."
+            )
+        else:
+            names.extend(
+                p.name for p in sorted(folder.glob("review-answer-full-*.png"))
+            )
         groups.append(
             f"Answer {i} uses images {len(sources) + 1} through {len(sources) + len(names)}."
         )

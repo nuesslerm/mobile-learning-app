@@ -7152,3 +7152,7 @@ It caught four conflicts, including two the conditional rule missed. It
 overlooked a reciprocal unit. Do not put that delay on every live request.
 The saved code plus fresh sequential explanation cost 10,394 tokens.
 Two corrected calendar scores needed zero new invocations.
+
+### 2027-01-02 · Reader verification window (#148)
+
+The rejected unfrozen assignment and substituted private checker cost zero model calls. Five CLI flow tests passed in 1.60 seconds. Three combined answers and three paired reviews used six calls. Nine deployed attempts brought the window to 56/60. Both players and all three review pairs passed on the hosted dashboard in 1.8 seconds on desktop and 19.0 seconds on the phone frame without repeating inference. Preserve the answer receipt independently from the model-call ID.

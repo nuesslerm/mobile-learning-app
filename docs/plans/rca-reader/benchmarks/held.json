@@ -1,0 +1,711 @@
+{
+  "frozen": "40dd0dd13c9910a16b7b39fea5babc924537b11c68e3c9ed9e6e42e1bed52e91",
+  "pairs": [
+    {
+      "before": {
+        "id": "aff854dd4f9aaddb109d2347d4d023c4a0321d52cfe6058bdef571448f9f022c",
+        "family": "seal-a",
+        "history": [
+          "bcbcbdd1148624b9d105d517ee8f7852310a36bd0f02d23eca75f1d14ef90674"
+        ],
+        "step": 1,
+        "target": "mac-local-rca",
+        "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+        "checker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+        "phase": "verification",
+        "recorded": false,
+        "reused": false,
+        "disputed": false,
+        "judge": "gpt-6.2-sol",
+        "review": "50d4f372f4c261e960b9aa22e34a09966ba335b8cca6e4e3d17cf421a2eb53ce",
+        "report": "run-2554dc50553bdffd",
+        "video": "8a2bd8ed201d8b65ba7fe5db5fe0b2eee9dff07d2998fb3d998c338d74ccc295",
+        "frames": [
+          "bfce573db2772573bc9237ebac974c5f4cc3ec6b6f20b2b55143acc1d0d4dc5f",
+          "9ec707ea7a600be78f58a8b7f075627793c01adba8589e1231860816855dbbfa"
+        ],
+        "calls": [
+          {
+            "model": "opencode-go/minimax-m3.1-flash",
+            "parameters": {
+              "effort": "low"
+            },
+            "state": "failed",
+            "verdict": "deadline",
+            "startMs": 5,
+            "firstMs": null,
+            "endMs": 30008,
+            "tokens": null
+          },
+          {
+            "model": "opencode-go/minimax-m3",
+            "parameters": {
+              "effort": "default"
+            },
+            "state": "failed",
+            "verdict": "deadline",
+            "startMs": 5005,
+            "firstMs": null,
+            "endMs": 30008,
+            "tokens": null
+          }
+        ],
+        "progress": [
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 10,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 20,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 30,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 45,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 60,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 90,
+            "status": "pending"
+          }
+        ],
+        "checks": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "first": null,
+        "usableMs": null,
+        "completionMs": null,
+        "settledMs": 30009,
+        "score": {
+          "correctness": false,
+          "generated": false,
+          "structure": false,
+          "beginner": false,
+          "consistency": false
+        }
+      },
+      "after": {
+        "id": "26dca3f0ed0b2741476f391c000331e1a1f20eeed960e65496c8bb9c9004783a",
+        "family": "seal-a",
+        "history": [
+          "bcbcbdd1148624b9d105d517ee8f7852310a36bd0f02d23eca75f1d14ef90674"
+        ],
+        "step": 1,
+        "target": "mac-local-rca",
+        "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+        "checker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+        "phase": "verification",
+        "recorded": false,
+        "reused": false,
+        "disputed": false,
+        "judge": "gpt-6.2-sol",
+        "review": "50d4f372f4c261e960b9aa22e34a09966ba335b8cca6e4e3d17cf421a2eb53ce",
+        "report": "run-52488a31f3550d49",
+        "video": "4fbc76efd4f937a7932c8ec4f4b467cd7a1f0512da7c0c727ad1b1435b0e3af8",
+        "frames": [
+          "c21976e358be7aa9533afe5a2bb9afe169856b8ef0d985c7dbb04f855d29b658",
+          "a8d43033441912ceb16250091a5cf75decc41b0d844f04ef675b9a44249e0482"
+        ],
+        "calls": [
+          {
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "state": "complete",
+            "verdict": "pass",
+            "startMs": 60,
+            "firstMs": 3372,
+            "endMs": 9284,
+            "tokens": 10049
+          }
+        ],
+        "progress": [
+          {
+            "code": true,
+            "edits": 149,
+            "explanation": true,
+            "second": 10,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 149,
+            "explanation": true,
+            "second": 20,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 149,
+            "explanation": true,
+            "second": 30,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 149,
+            "explanation": true,
+            "second": 45,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 149,
+            "explanation": true,
+            "second": 60,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 149,
+            "explanation": true,
+            "second": 90,
+            "status": "final"
+          }
+        ],
+        "checks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "first": 3372,
+        "usableMs": 5391,
+        "completionMs": 9284,
+        "settledMs": 9284,
+        "score": {
+          "correctness": true,
+          "generated": true,
+          "structure": true,
+          "beginner": true,
+          "consistency": true
+        }
+      },
+      "url": "https://ch-hg4fr66cj4.taila61461.ts.net:8898/rca.html?call=aff854dd4f9aaddb109d2347d4d023c4a0321d52cfe6058bdef571448f9f022c&beside=26dca3f0ed0b2741476f391c000331e1a1f20eeed960e65496c8bb9c9004783a"
+    },
+    {
+      "before": {
+        "id": "dec2181db67be5112be53e2e18804e32b116f387c63c0e557ec57b4efd31fa13",
+        "family": "seal-a",
+        "history": [
+          "bcbcbdd1148624b9d105d517ee8f7852310a36bd0f02d23eca75f1d14ef90674",
+          "24b013bfd717c45200a273a126ac5c6c0388fc4d14dcdd435c4d0c903c1f593b"
+        ],
+        "step": 2,
+        "target": "mac-local-rca",
+        "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+        "checker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+        "phase": "verification",
+        "recorded": false,
+        "reused": false,
+        "disputed": false,
+        "judge": "gpt-6.2-sol",
+        "review": "50e1c1e38c54072b3b7a4edad40399167963ee4e103fa5bb7ffd1d022054f394",
+        "report": "run-14cabdbd57cb15e3",
+        "video": "c94381240c0429cf572365852d53f109b2ec3f5d9feae9d61867860489bc8ba8",
+        "frames": [
+          "5c617a34cbc62b69c603e2c547f0b14df560cc2d55b6b190c83f2e8db7638bf9",
+          "fb18b4e83ccd25fc72ef31b625222d5159ebfa9f7b259896bbfe86caeaaa8fb7"
+        ],
+        "calls": [
+          {
+            "model": "opencode-go/minimax-m3.1-flash",
+            "parameters": {
+              "effort": "low"
+            },
+            "state": "complete",
+            "verdict": "finished",
+            "startMs": 6,
+            "firstMs": 3110,
+            "endMs": 3176,
+            "tokens": 4422
+          },
+          {
+            "model": "opencode-go/minimax-m3.1-flash",
+            "parameters": {
+              "effort": "low"
+            },
+            "state": "complete",
+            "verdict": "finished",
+            "startMs": 6,
+            "firstMs": 25778,
+            "endMs": 28939,
+            "tokens": 6414
+          },
+          {
+            "model": "opencode-go/minimax-m3",
+            "parameters": {
+              "effort": "default"
+            },
+            "state": "cancelled",
+            "verdict": "cancelled",
+            "startMs": 5009,
+            "firstMs": null,
+            "endMs": 25798,
+            "tokens": null
+          },
+          {
+            "model": "opencode-go/minimax-m3.1-flash",
+            "parameters": {
+              "effort": "low"
+            },
+            "state": "failed",
+            "verdict": "deadline",
+            "startMs": 28961,
+            "firstMs": null,
+            "endMs": 30007,
+            "tokens": null
+          },
+          {
+            "model": "opencode-go/minimax-m3.1-flash",
+            "parameters": {
+              "effort": "low"
+            },
+            "state": "failed",
+            "verdict": "deadline",
+            "startMs": 28961,
+            "firstMs": null,
+            "endMs": 30008,
+            "tokens": null
+          }
+        ],
+        "progress": [
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 10,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 20,
+            "status": "pending"
+          },
+          {
+            "code": true,
+            "edits": 22,
+            "explanation": true,
+            "second": 30,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 22,
+            "explanation": true,
+            "second": 45,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 22,
+            "explanation": true,
+            "second": 60,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 22,
+            "explanation": true,
+            "second": 90,
+            "status": "final"
+          }
+        ],
+        "checks": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "first": 25778,
+        "usableMs": 26897,
+        "completionMs": 28961,
+        "settledMs": 30008,
+        "score": {
+          "correctness": true,
+          "generated": true,
+          "structure": true,
+          "beginner": false,
+          "consistency": false,
+          "preserved": true,
+          "applied": true,
+          "focused": true
+        }
+      },
+      "after": {
+        "id": "f7d0aa6b23b50ba5d11ea0d1390f5674a5a7d59cd2a8b3d9ac5cdb56509dfb79",
+        "family": "seal-a",
+        "history": [
+          "bcbcbdd1148624b9d105d517ee8f7852310a36bd0f02d23eca75f1d14ef90674",
+          "24b013bfd717c45200a273a126ac5c6c0388fc4d14dcdd435c4d0c903c1f593b"
+        ],
+        "step": 2,
+        "target": "mac-local-rca",
+        "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+        "checker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+        "phase": "verification",
+        "recorded": false,
+        "reused": false,
+        "disputed": false,
+        "judge": "gpt-6.2-sol",
+        "review": "50e1c1e38c54072b3b7a4edad40399167963ee4e103fa5bb7ffd1d022054f394",
+        "report": "run-121fad0b9e5e42c4",
+        "video": "7c68e423608b12d16e41216fe6da452f44e11aca9e844d14999724ce8b86c9ae",
+        "frames": [
+          "d68480bf54d075ca931da69687fd80247417d4e9b53cef592b9f4f1aa4dd1d03",
+          "3b85746e3b74cc1aa0c8df780f1614e4be46ff82025979585b1582fe473af825"
+        ],
+        "calls": [
+          {
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "state": "complete",
+            "verdict": "pass",
+            "startMs": 28,
+            "firstMs": 1246,
+            "endMs": 7287,
+            "tokens": 12199
+          }
+        ],
+        "progress": [
+          {
+            "code": true,
+            "edits": 142,
+            "explanation": true,
+            "second": 10,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 142,
+            "explanation": true,
+            "second": 20,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 142,
+            "explanation": true,
+            "second": 30,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 142,
+            "explanation": true,
+            "second": 45,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 142,
+            "explanation": true,
+            "second": 60,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 142,
+            "explanation": true,
+            "second": 90,
+            "status": "final"
+          }
+        ],
+        "checks": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "first": 1246,
+        "usableMs": 3552,
+        "completionMs": 7287,
+        "settledMs": 7287,
+        "score": {
+          "correctness": true,
+          "generated": true,
+          "structure": true,
+          "beginner": true,
+          "consistency": true,
+          "preserved": true,
+          "applied": true,
+          "focused": true
+        }
+      },
+      "url": "https://ch-hg4fr66cj4.taila61461.ts.net:8898/rca.html?call=dec2181db67be5112be53e2e18804e32b116f387c63c0e557ec57b4efd31fa13&beside=f7d0aa6b23b50ba5d11ea0d1390f5674a5a7d59cd2a8b3d9ac5cdb56509dfb79"
+    },
+    {
+      "before": {
+        "id": "26d5fe06548382e15fe1fba4cba00efaa1231f9c155357ba534b6db657116578",
+        "family": "seal-b",
+        "history": [
+          "71a99be8de8f38ac8c94c38a90276f67f248364e5a925fd0320457ad4ab2c6da"
+        ],
+        "step": 1,
+        "target": "mac-local-rca",
+        "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+        "checker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+        "phase": "verification",
+        "recorded": false,
+        "reused": false,
+        "disputed": false,
+        "judge": "gpt-6.2-sol",
+        "review": "fecda751cba0b105eb73a89164d804113d23feb7c4763b8e35a03a779bc87aa0",
+        "report": "run-2a81c656f5ae12f3",
+        "video": "be0c6e4a48a9aaa842bb1b55d58bdbd7c8cae4c5d37c1fc42b943dd0ca199a89",
+        "frames": [
+          "bfce573db2772573bc9237ebac974c5f4cc3ec6b6f20b2b55143acc1d0d4dc5f",
+          "9ec707ea7a600be78f58a8b7f075627793c01adba8589e1231860816855dbbfa"
+        ],
+        "calls": [
+          {
+            "model": "opencode-go/minimax-m3.1-flash",
+            "parameters": {
+              "effort": "low"
+            },
+            "state": "failed",
+            "verdict": "deadline",
+            "startMs": 4,
+            "firstMs": null,
+            "endMs": 30009,
+            "tokens": null
+          },
+          {
+            "model": "opencode-go/minimax-m3",
+            "parameters": {
+              "effort": "default"
+            },
+            "state": "failed",
+            "verdict": "deadline",
+            "startMs": 5007,
+            "firstMs": null,
+            "endMs": 30009,
+            "tokens": null
+          }
+        ],
+        "progress": [
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 10,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 20,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 30,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 45,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 60,
+            "status": "pending"
+          },
+          {
+            "code": false,
+            "edits": 0,
+            "explanation": false,
+            "second": 90,
+            "status": "pending"
+          }
+        ],
+        "checks": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "first": null,
+        "usableMs": null,
+        "completionMs": null,
+        "settledMs": 30010,
+        "score": {
+          "correctness": false,
+          "generated": false,
+          "structure": false,
+          "beginner": false,
+          "consistency": false
+        }
+      },
+      "after": {
+        "id": "58cf889c25297ca9c6d013ffc8c37bdb944fd133013c787843ebe96c7dafe8a8",
+        "family": "seal-b",
+        "history": [
+          "71a99be8de8f38ac8c94c38a90276f67f248364e5a925fd0320457ad4ab2c6da"
+        ],
+        "step": 1,
+        "target": "mac-local-rca",
+        "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+        "checker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+        "phase": "verification",
+        "recorded": false,
+        "reused": false,
+        "disputed": false,
+        "judge": "gpt-6.2-sol",
+        "review": "fecda751cba0b105eb73a89164d804113d23feb7c4763b8e35a03a779bc87aa0",
+        "report": "run-970c2bdec2af076c",
+        "video": "215f5da882cd5aa4489d0f7acfcf77182dbf761f377d5f5e7800597e8382a66f",
+        "frames": [
+          "f75841d80d33e526e04f30f7b75e8fa73bedba338e557e08fd724caaf43c5303",
+          "749667b885c9a261eca71e9359c13a9bd6b9b047e06b3e389e36192f8d2b12f2"
+        ],
+        "calls": [
+          {
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "state": "complete",
+            "verdict": "pass",
+            "startMs": 52,
+            "firstMs": 2147,
+            "endMs": 8234,
+            "tokens": 10128
+          }
+        ],
+        "progress": [
+          {
+            "code": true,
+            "edits": 152,
+            "explanation": true,
+            "second": 10,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 152,
+            "explanation": true,
+            "second": 20,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 152,
+            "explanation": true,
+            "second": 30,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 152,
+            "explanation": true,
+            "second": 45,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 152,
+            "explanation": true,
+            "second": 60,
+            "status": "final"
+          },
+          {
+            "code": true,
+            "edits": 152,
+            "explanation": true,
+            "second": 90,
+            "status": "final"
+          }
+        ],
+        "checks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "first": 2147,
+        "usableMs": 4136,
+        "completionMs": 8234,
+        "settledMs": 8234,
+        "score": {
+          "correctness": true,
+          "generated": true,
+          "structure": true,
+          "beginner": false,
+          "consistency": true
+        }
+      },
+      "url": "https://ch-hg4fr66cj4.taila61461.ts.net:8898/rca.html?call=26d5fe06548382e15fe1fba4cba00efaa1231f9c155357ba534b6db657116578&beside=58cf889c25297ca9c6d013ffc8c37bdb944fd133013c787843ebe96c7dafe8a8"
+    }
+  ],
+  "usage": [
+    {
+      "provider": "claude",
+      "calls": 3,
+      "reportedTokens": 32376,
+      "unmetered": 0
+    },
+    {
+      "provider": "codex",
+      "calls": 3,
+      "reportedTokens": 133785,
+      "unmetered": 0
+    },
+    {
+      "provider": "opencode",
+      "calls": 9,
+      "reportedTokens": 10836,
+      "unmetered": 7
+    }
+  ],
+  "charged": 56
+}

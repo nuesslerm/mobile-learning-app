@@ -134,3 +134,8 @@ also reports the deterministic triggers for the conditional policy.
 Use trial A3 or B3 for the final teaching treatment, A or B for the
 matched control. Trial D supplies the solution to the explanation and
 reuses identical inputs. Reused stages cannot establish fresh latency.
+
+Verification trials accept only the frozen assignment for the registered
+family. The study keeps the original private checks under sealed and
+verifies the commitment again before scoring. A timeout without answer
+text requires the actual failure and retry screens for review.
