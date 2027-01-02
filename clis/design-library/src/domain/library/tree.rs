@@ -302,6 +302,25 @@ fn flow(layer: &Value) -> Option<Flow> {
     Some(Flow { row, gap: layout.get("gap").map(number).unwrap_or_default(), padding, justify, align, stretch: matches!(word("align"), "normal" | "stretch") })
 }
 
+impl Packer<'_, '_> {
+    /// A block box whose boxes stand one under another, equally far apart and from its left, read as a column: it then
+    /// grows with what an instance types into them. The canvas keeps it only where no box moves for it.
+    fn stack(&self, layer: &Value, in_flow: &[&Value]) -> Option<Flow> {
+        if !layer["layout"].is_null() || in_flow.len() < 2 {
+            return None;
+        }
+        let boxes: Vec<[f64; 4]> = in_flow.iter().map(|child| self.edges(child)).collect();
+        let gaps: Vec<f64> = boxes.windows(2).map(|pair| pair[1][1] - pair[0][3]).collect();
+        let [left, top, right, bottom] = self.edges(layer);
+        let border = |side: &str| number(&layer["border"][side]["width"]);
+        let widest = boxes.iter().map(|one| one[2]).fold(0.0, f64::max);
+        let padding = [boxes[0][1] - top - border("top"), right - widest - border("right"), bottom - boxes[boxes.len() - 1][3] - border("bottom"), boxes[0][0] - left - border("left")];
+        let even = gaps.iter().all(|gap| *gap >= 0.0 && (gap - gaps[0]).abs() < 0.5);
+        let aligned = boxes.iter().all(|one| (one[0] - boxes[0][0]).abs() < 0.5);
+        (even && aligned && padding.iter().all(|side| *side >= 0.0)).then(|| Flow { row: false, gap: gaps[0], padding, justify: 'l', align: 'l', stretch: true })
+    }
+}
+
 struct Packer<'a, 'p> {
     dpr: f64,
     /// With a palette a paint is the place of its dark and light pair; without one it is the dark colour itself.
@@ -558,12 +577,18 @@ impl Packer<'_, '_> {
         if layer["clip"].as_bool() == Some(true) || self.clips_for_spread(layer, &out) {
             out.insert("c".into(), json!(1));
         }
-        let padding: Vec<f64> = layer["layout"]["padding"].as_array().map(|p| p.iter().map(number).collect()).unwrap_or_default();
+        let in_flow: Vec<&Value> = layer["children"].as_array().into_iter().flatten().filter(|c| c["absolute"] != json!(true)).collect();
+        let stacked = self.stack(layer, &in_flow);
+        let padding: Vec<f64> = match &stacked {
+            Some(column) => column.padding.to_vec(),
+            None => layer["layout"]["padding"].as_array().map(|p| p.iter().map(number).collect()).unwrap_or_default(),
+        };
         // A box's content starts inside its border, so a side's border is room its content never has.
         let inset = |side: usize| padding.get(side).copied().unwrap_or_default() + number(&layer["border"][["top", "right", "bottom", "left"][side]]["width"]);
-        let in_flow: Vec<&Value> = layer["children"].as_array().into_iter().flatten().filter(|c| c["absolute"] != json!(true)).collect();
-        let mut laid = flow(layer).filter(|_| !in_flow.is_empty());
-        let column = laid.as_ref().is_some_and(|flow| !flow.row && flow.stretch);
+        let block = stacked.is_some();
+        let mut laid = stacked.or_else(|| flow(layer)).filter(|_| !in_flow.is_empty());
+        // A block's margin is already the padding it was read with.
+        let column = !block && laid.as_ref().is_some_and(|flow| !flow.row && flow.stretch);
         // A side's border is room the content never has, so the margin is measured from inside it.
         let margin = if column { self.side_margin(&in_flow, [left + inset(3), right - inset(1)]) } else { 0.0 };
         if let Some(flow) = laid.as_mut() {
@@ -993,6 +1018,25 @@ mod tests {
         let tree = &batch.data["sets"][0]["variants"][0]["tree"];
         assert_eq!(tree["l"], json!(["v", 0, [0, 16, 0, 16], "l", "l"]), "{tree}");
         assert_eq!(tree["k"][0]["z"], "f-", "{tree}");
+    }
+
+    #[test]
+    fn given_block_boxes_one_under_another_when_packed_then_only_the_evenly_spaced_ones_are_a_column() {
+        // Given two bubbles the page lays out as blocks: lines 6 apart inside 12, and lines 6 then 14 apart
+        let line = |y: f64| json!({ "type": "frame", "name": "Line", "x": 12, "y": y, "width": 176, "height": 20 });
+        let bubble = |height: f64, lines: Vec<Value>| json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 200, "height": height, "children": lines });
+        let states = [
+            state("bubble", "even", bubble(70.0, vec![line(12.0), line(38.0)])),
+            state("bubble", "uneven", bubble(104.0, vec![line(12.0), line(38.0), line(72.0)])),
+        ];
+
+        // When they are packed
+        let batch = &batches(&states, "orca", 45_000, None).unwrap()[0];
+
+        // Then the even one is a column, each line as wide as it, and the other stays placed
+        let [even, uneven] = [0, 1].map(|at| batch.data["sets"][0]["variants"][at]["tree"].clone());
+        assert_eq!((&even["l"], &even["k"][0]["z"]), (&json!(["v", 6, 12, "l", "l"]), &json!("f-")), "{even}");
+        assert!(uneven["l"].is_null(), "{uneven}");
     }
 
     #[test]
