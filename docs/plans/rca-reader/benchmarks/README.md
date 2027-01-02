@@ -1,0 +1,22 @@
+# Reader benchmark evidence
+
+## January 2 baseline
+
+The [sanitized snapshot](snapshot.json) includes the 514 journey records and 81 measured experiment rows used by the January 2 prototype. The 59 additional archived study entries already serve as comparison references. The snapshot omits private prompts, original input, answers, reviewer prose, payloads and recording URLs. Recording flags describe availability in the private source catalog.
+
+The [desktop recording](before-desktop.mp4) and [iPhone 14 Pro browser recording](before-mobile.mp4) show the two old entries at revision 917f55015. Compare the [desktop history](before-desktop-history.png) and [experiment cards](before-desktop-experiments.png) with the [phone history](before-mobile-history.png) and [phone cards](before-mobile-experiments.png). The short phone recording shows the destination. The initial screen is preserved separately. The [baseline journey](baseline.lua) taps Model experiments as a user would. Directly opening a second hash on the same document caused the phone harness to wait for a document transition. An earlier fixture also lacked the match keys needed to show the cards. The final fixture retains those keys.
+
+The harness published both reports to a separate private catalog. Desktop run-fa8f39bfd02a068a and phone run-107eb1628ad8e566 passed. No source material or private report directory is published here.
+
+## Routes and normalization
+
+- The old trends history and tests group recordings by name and revision. Outcomes, scope and results use submissions. Comparison, matrix, traces, answers and regressions match comparable observations. The recording page targets a run ID and press. Keep these links working.
+- The experiments route loads the study export alongside the catalog. Deep links may carry a study, a comparison pair, an individual call, a rendering and playback state. Private invocation details live behind request IDs. Preserve study controls for comparison without counting them again as changes.
+- The index separates the 68 journey records with no named benchmark. Among 446 named tests, 44 have both initial and follow-up scores. The earlier cohort therefore contains 490 scored submissions with 340 passes. Its 137 latest-answer failures differ from the 150 failed submissions. A missing grade is unknown.
+- The 52 exploration rows and matched controls remain available to the study. For the seven named changes, use the treatment rows and attach follow-ups by the recorded parent key. Twenty submissions yield 16 latest answers. Twelve fail explanation and zero fail code. New exports can name their benchmark, hypothesis, stable identity, role and revision. A new named change needs no entry in the earlier phase vocabulary.
+
+## Reproduction
+
+Run `node --experimental-strip-types --test clis/pipeline/data/rca/*.test.mts` from the checkout. The [test recording](index.cast) covers the snapshot, new export, overlapping and missing grades, and follow-up controls. Run `cargo test --manifest-path clis/Cargo.toml -j 2 -p pipeline --test flow reader_recordings_get_a_replay_alongside_the_usual_report` for the real report publisher.
+
+For the baseline journey, serve the pre-change trends page on loopback with the snapshot recordings in its data block and the experiment rows in the adjacent experiment export. Run `wf browser test` with the baseline Lua file and the url and out environment arguments. Use a separate headless 1280 × 950 page via the desktop endpoint, then the iphone-14-pro screen preset with bezel. Publish harness reports outside the input catalog to avoid counting the verification itself.

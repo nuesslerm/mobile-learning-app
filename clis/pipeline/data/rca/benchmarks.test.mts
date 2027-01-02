@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { benchmarkIndex, benchmarkTotals } from './benchmarks.mts';
+import { observations, accuracy } from './distribution.mts';
+
+const fixture = new URL(
+  '../../../../docs/plans/rca-reader/benchmarks/snapshot.json',
+  import.meta.url
+);
+const { recordings, experiments } = JSON.parse(readFileSync(fixture, 'utf8'));
+const index = (archive, rows) => benchmarkIndex(archive, rows, observations);
+const history = index(recordings, experiments);
+const flatten = (groups) => groups.flatMap((g) => g.tests);
+
+test('Given both catalogs, when opening history, then preserve every named test and device without counting controls', () => {
+  assert.equal(history.length, 68);
+  for (const [device, count, total] of [
+    ['ios', 19, 41],
+    ['browser', 49, 421],
+  ]) {
+    const groups = history.filter((g) => g.device === device);
+    assert.equal(groups.length, count);
+    assert.equal(flatten(groups).length, total);
+  }
+  assert.equal(new Set(flatten(history).map((t) => t.id)).size, 462);
+  const recent = history.filter((g) => g.source === 'study');
+  assert.equal(recent.length, 7);
+  assert.equal(history[0].name, 'Show the JavaScript constructor call');
+  const tests = flatten(recent);
+  assert.equal(tests.length, 16);
+  assert.equal(tests.filter((t) => t.checks.Explanation === false).length, 12);
+  assert.equal(tests.filter((t) => t.checks.Code === false).length, 0);
+  assert.equal(benchmarkTotals(tests).recordings, 14);
+});
+
+test('Given follow-ups and ungraded journeys, when counting submissions, then keep the historical denominator separate', () => {
+  const past = flatten(history.filter((g) => g.source === 'archive'));
+  assert.equal(past.length, 446);
+  assert.equal(benchmarkTotals(past).failed, 137);
+  assert.equal(benchmarkTotals(past).recordings, 102);
+  const submissions = recordings.flatMap(observations);
+  assert.equal(submissions.length, 558);
+  const { passed, count } = accuracy(submissions);
+  assert.deepEqual([passed, count], [340, 490]);
+  assert.ok(past.every((t) => !('Explanation' in t.checks)));
+});
+
+test('Given a new change and a revision, when loading out of order, then preserve its hypothesis, attempts and grades', () => {
+  const base = {
+    id: 'a',
+    benchmark: {
+      name: 'Check the invariant',
+      hypothesis: 'Fewer contradictions',
+    },
+    promptHash: 'new',
+    phase: 'live',
+    model: 'new-solver',
+    effort: 'low',
+    task: 'river',
+    startedNs: '1000000',
+    card: { step: 1, correctness: false, beginner: true },
+  };
+  const follow = {
+    ...base,
+    id: 'b',
+    parent: { answer: { key: 'a' } },
+    startedNs: '3000000',
+    card: { step: 2, correctness: true, beginner: true },
+  };
+  const [change] = index(
+    [],
+    [follow, base, { ...base, id: 'c', reused: true }]
+  );
+  assert.equal(change.hypothesis, base.benchmark.hypothesis);
+  assert.deepEqual(
+    change.tests.map((t) => t.steps.map((s) => s.id)),
+    [['a', 'b']]
+  );
+  assert.equal(benchmarkTotals(change.tests).failed, 0);
+  assert.deepEqual(change.tests[0].models, ['new-solver']);
+});
+
+test('Given overlapping failures, missing reviews and a preview, when counting latest answers, then count a failed test once and never infer a pass', () => {
+  const rows = [
+    { correctness: false, beginner: false },
+    { correctness: true, beginner: null },
+    { correctness: true, beginner: true },
+  ].map((card, i) => ({
+    id: String(i),
+    phase: 'demo',
+    task: 'test',
+    card,
+    startedNs: '1000000',
+    rerender: { pass: true },
+  }));
+  const [g] = index([], rows);
+  assert.deepEqual(g.tests[0].failed, ['Code', 'Explanation']);
+  assert.deepEqual(benchmarkTotals(g.tests), {
+    tests: 3,
+    scored: 2,
+    unknown: 1,
+    failed: 1,
+    rate: 0.5,
+    recordings: 0,
+  });
+  assert.equal(benchmarkTotals([g.tests[1]]).rate, null);
+});
+
+test('Given identical labels on different devices or revisions, when indexing, then keep each identity and its recording', () => {
+  const sample = {
+    experiment: 'retest',
+    revision: '123456789a',
+    task: 'a',
+    passed: true,
+    step: 1,
+  };
+  const r = {
+    id: 'first',
+    sample,
+    device: 'browser',
+    spans: [],
+    available: true,
+  };
+  const groups = index(
+    [
+      r,
+      { ...r, id: 'second', device: 'ios' },
+      { ...r, id: 'third', sample: { ...sample, revision: '123456789b' } },
+    ],
+    []
+  );
+  assert.equal(groups.length, 3);
+  assert.equal(flatten(groups).filter((t) => t.available).length, 3);
+});
