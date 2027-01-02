@@ -37,12 +37,15 @@ export type Demo = {
     second: boolean
   ) => ReaderAnswer & { question: string; focusSteps: readonly string[] };
 };
+export function isTailnet(url?: string) {
+  return !!url && /^https:\/\/[a-z0-9.-]+\.ts\.net(:[0-9]+)?\/?$/i.test(url);
+}
 export type ReaderPorts = {
   defaultServer?: string;
   demos: readonly [Demo, ...Demo[]];
   chat?: (thread?: string) => void;
   openProblems?: OpenProblems;
-  restore: () => Promise<Connection | undefined>;
+  restore: (server?: string) => Promise<Connection | undefined>;
   connect: (host: string, credential: string, method: PairMethod | 'tailscale') => Promise<Connection>;
   infer: (
     pair: Connection,

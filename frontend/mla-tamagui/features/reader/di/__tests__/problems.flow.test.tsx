@@ -431,11 +431,11 @@ it('Given a new phone offline at launch, when the Mac returns, then Reader pairs
     return { close() {}, select() {}, retry() {}, submit: async () => undefined };
   };
   const reader = {
-    defaultServer: 'https://reader.invalid',
+    defaultServer: 'https://reader.example.ts.net',
     restore: async () => undefined,
     saved: async () => undefined,
     connect: async (url: string, credential: string, method: string) => {
-      expect(url).toBe('https://reader.invalid');
+      expect(url).toBe('https://reader.example.ts.net');
       expect(credential).toBe('');
       expect(method).toBe('tailscale');
       if (++attempts === 1) throw new Error('offline');
@@ -454,4 +454,41 @@ it('Given a new phone offline at launch, when the Mac returns, then Reader pairs
   await session.tap('ReaderReconnect');
   expect(opened).toBe(2);
   expect(attempts).toBe(2);
+});
+
+
+it('Given a public Reader with no stored device, when connecting, then offer a password with the configured host and no identity request', async () => {
+  let attempts = 0;
+  const reader = {
+    defaultServer: 'https://reader.example.org',
+    restore: async () => undefined,
+    connect: async () => { attempts++; throw new Error('unexpected pairing'); },
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await session.tap('ReaderOpenPair');
+  await session.tap('ReaderEnterPassword');
+  expect((screen.getByTestId('ReaderHostInput') as HTMLInputElement).value).toBe(reader.defaultServer);
+  expect(screen.getByTestId('ReaderPasswordInput')).toBeTruthy();
+  expect(attempts).toBe(0);
+});
+
+it('Given a connected public Reader, when editing its pairing, then prefill the host and leave the password blank', async () => {
+  const url = 'https://reader.example.org';
+  const reader = {
+    defaultServer: url,
+    restore: async () => ({ url, token: 'stored', scope: 'device' }),
+    saved: async () => undefined,
+    openProblems: ((_, receive) => {
+      receive({ seq: 1, selected: null, answers: [] });
+      return { close() {}, select() {}, retry() {}, submit: async () => undefined };
+    }) satisfies OpenProblems,
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await session.tap('ReaderOpenPair');
+  await waitFor(() => expect(screen.getByTestId('ReaderDisconnect')).toBeTruthy());
+  await session.tap('ReaderEnterPassword');
+  expect((screen.getByTestId('ReaderHostInput') as HTMLInputElement).value).toBe(url);
+  expect((screen.getByTestId('ReaderPasswordInput') as HTMLInputElement).value).toBe('');
+  await session.tap('ReaderCancelEntry');
+  expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
 });

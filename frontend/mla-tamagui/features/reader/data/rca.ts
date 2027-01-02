@@ -9,13 +9,40 @@ import { contextText, type Turn, type Evidence } from '../domain/journal';
 import { interpret, parseAnswer } from '../domain/response';
 
 const connection = z.object({ url: z.string(), token: z.string().min(1), scope: z.string().min(1) });
-import type { Connection, PairMethod } from '../domain/ports';
+import { isTailnet, type Connection, type PairMethod } from '../domain/ports';
 const key = 'mla.reader.rca.v1';
-export async function restore() {
+export async function restore(server?: string) {
   const value = Platform.OS === 'web'
     ? globalThis.sessionStorage?.getItem(key)
     : await (await secureStore()).getItemAsync(key);
-  if (value) return connection.parse(JSON.parse(value));
+  if (!value) return;
+  const previous = connection.parse(JSON.parse(value));
+  if (!server || isTailnet(server) || server === previous.url) return previous;
+  const local = /^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]+)?$/.test(previous.url);
+  if (!local && !isTailnet(previous.url)) return previous;
+  const url = connectionUrl(server);
+  if (!url.startsWith('https://')) return previous;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const endpoint = local ? '/agent/v1/pair/origin' : '/agent/v1/pair/reader';
+    const response = await tracedFetchInternal(previous.url + endpoint, {
+      method: local ? 'GET' : 'POST',
+      redirect: 'error',
+      headers: { Authorization: 'Bearer ' + previous.token },
+      signal: controller.signal,
+    });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (result.origin !== url) return;
+    const token = local ? previous.token : result.token;
+    return await remember(connection.parse({ ...previous, url, token }));
+  } catch {
+    Logger.warn('reader.transfer_unavailable');
+    return;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 export function connectionUrl(host: string) {
   const u = new URL(host.trim());
@@ -43,6 +70,9 @@ export async function connect(host: string, credential: string, method: PairMeth
   if (!response.ok) throw new Error('Pairing refused');
   const { randomUUID } = await cryptoModule();
   const pair = connection.parse({ url, token: (await response.json()).token, scope: randomUUID() });
+  return remember(pair);
+}
+async function remember(pair: Connection) {
   if (Platform.OS === 'web') {
     globalThis.sessionStorage.setItem(key, JSON.stringify(pair));
     return pair;

@@ -1,3 +1,4 @@
+import { isTailnet } from '../domain/ports';
 import { ModelDetails, ModelSetup } from './ModelSetup';
 import { PasteField, type PasteProps } from './PasteField';
 import { Dictation } from './Dictation';
@@ -130,7 +131,7 @@ function ManualEntry({ form, compact }: { form: ReturnType<typeof usePairing>; c
         <PlacedInput
           testID="ReaderHostInput"
           accessibilityLabel="RCA server address"
-          placeholder="https://your-mac.ts.net:port"
+          placeholder="https://reader.example.com"
           placeholderTextColor="#aab9cf"
           autoCapitalize="none"
           autoCorrect={false}
@@ -203,7 +204,8 @@ function ConnectionStatus({ session: s, info }: StatusProps) {
   );
 }
 
-function TailnetStatus({ session: s, info }: StatusProps) {
+function SavedStatus({ session: s, info }: StatusProps) {
+  const privateServer = isTailnet(s.server || s.defaultServer);
   const status = s.online ? 'Connected' : s.connecting || s.paired ? 'Connecting…' : 'Disconnected';
   return (
     <View style={styles.pair}>
@@ -213,10 +215,23 @@ function TailnetStatus({ session: s, info }: StatusProps) {
       {s.online ? (
         <ModelSetup data={s.deployment} open={info} />
       ) : (
-        <PlacedText style={styles.hint}>{s.server && !s.paired ? 'Connection paused.' : 'Keep Tailscale on and RCA running on your Mac.'}</PlacedText>
+        <PlacedText style={styles.hint}>{s.server && !s.paired ? 'Connection paused.' : privateServer ? 'Keep Tailscale on and RCA running on your Mac.' : 'Keep RCA running on your Mac.'}</PlacedText>
       )}
       {!s.connecting && <Item id="ReaderReconnect" label="Reconnect" press={s.reconnect} />}
       {s.paired && <Item id="ReaderDisconnect" label="Disconnect" press={s.disconnect} />}
+    </View>
+  );
+}
+
+function ConfiguredServer({ session: s, info, password }: StatusProps & { password: () => void }) {
+  if (isTailnet(s.defaultServer) || s.connecting) {
+    return <SavedStatus session={s} info={info} />;
+  }
+  return (
+    <View style={styles.pair}>
+      {s.server && <SavedStatus session={s} info={info} />}
+      {!s.server && <PlacedText style={styles.hint}>{s.defaultServer}</PlacedText>}
+      <Item id="ReaderEnterPassword" label={s.server ? 'Change address or password' : 'Connect with Reader password'} press={password} />
     </View>
   );
 }
@@ -225,7 +240,7 @@ function PairForm({ session: s, compact, done, info }: StatusProps & { compact: 
   const form = usePairing(s, done);
   const Paste = s.pasteButton ? PasteField : PasteAction;
   if (form.manual) return <ManualEntry form={form} compact={compact} />;
-  if (s.defaultServer) return <TailnetStatus session={s} info={info} />;
+  if (s.defaultServer) return <ConfiguredServer session={s} info={info} password={() => form.enter('password')} />;
   if (s.paired) return <ConnectionStatus session={s} info={info} />;
   const { host, setHost, credential, setCredential, ready, pending, connect, enter } = form;
   return (

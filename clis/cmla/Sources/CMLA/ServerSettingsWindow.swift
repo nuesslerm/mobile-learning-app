@@ -37,6 +37,12 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         endpointLabel.frame = NSRect(x: 24, y: 176, width: 412, height: 16)
         root.addSubview(endpointLabel)
 
+        if let endpoint = KeychainStore.load()?.endpoint,
+           var previous = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) {
+            previous.scheme = endpoint.scheme == "wss" ? "https" : "http"
+            previous.path = ""
+            endpointField.stringValue = previous.string ?? ""
+        }
         endpointField.placeholderString = "https://host.example"
         endpointField.frame = NSRect(x: 24, y: 146, width: 412, height: 24)
         root.addSubview(endpointField)
@@ -77,7 +83,7 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         WindowPlacement.centerOnCurrentScreen(window)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        window.makeFirstResponder(endpointField)
+        window.makeFirstResponder(endpointField.stringValue.isEmpty ? endpointField : tokenField)
     }
 
     @objc private func cancelPressed() {
