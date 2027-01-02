@@ -31,6 +31,8 @@ const SHOWN: Duration = Duration::from_secs(30);
 const SETTLED: Duration = Duration::from_secs(10);
 const PUBLISHED: Duration = Duration::from_secs(180);
 const QUIT: Duration = Duration::from_secs(60);
+/// How long a node stays on the film: the canvas goes on drawing after the editor shows.
+const ON_SCREEN: Duration = Duration::from_secs(6);
 
 const INSTALL: &str = "wf design publish runs where a container runtime is (OrbStack or Docker on the Mac): start it; if the first start was too slow, pull the image once that wf design publish --help names";
 const SIGN_IN: &str = "sign in once: wf design publish --sign-in prints a link that shows Figma's sign-in page on any device, a phone is enough, and waits for the sign-in; then run this again";
@@ -384,6 +386,25 @@ pub(super) fn publish(container: &Container, file: &str, describe: &dyn Fn(&[Cha
         tab.until("the publish to finish", PUBLISHED, |page| !page.outline.contains(DIALOG) && !page.texts.iter().any(|text| text.starts_with("Publishing library")))?;
         let entry = tab.entry(&said)?;
         Ok((found, Some(entry)))
+    })
+}
+
+pub(super) fn film(container: &Container, file: &str, nodes: &[String]) -> Result<(), Failure> {
+    let at = |node: &str| format!("{}?node-id={}", address(file), node.replace(':', "-"));
+    let first = nodes.first().ok_or_else(|| failed("no node to film", "name one: --nodes <id>,<id>"))?;
+    container.visit(&at(first), EDITOR, |tab| {
+        for (index, node) in nodes.iter().enumerate() {
+            if index > 0 {
+                tab.call("goto", json!({ "url": at(node) }))?;
+            }
+            let shown = format!("node-id={}", node.replace(':', "-"));
+            let page = tab.until("the Figma editor to load", LOADED, |page| page.signed_out() || (page.url.contains(&shown) && page.control("button", "Assets").is_some()))?;
+            if page.signed_out() {
+                return Err(failed("Figma is signed out in the container's browser", SIGN_IN));
+            }
+            waits::pace("a node held on the film", ON_SCREEN);
+        }
+        Ok(())
     })
 }
 

@@ -174,6 +174,7 @@ async function tools(chrome: ChildProcess, address: string): Promise<Record<stri
         const { result } = await at.send('Runtime.evaluate', { expression: EDITABLE });
         return { jpeg: data, editable: result.value === true };
       }),
+    goto: ({ url }) => front((at) => at.send('Page.navigate', { url })),
     tap: ({ x, y }) => front((at) => pressed(at, { x, y })),
     scroll: ({ x, y, dy }) => front((at) => at.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy })),
     write: ({ text }) => front((at) => at.send('Input.insertText', { text })),

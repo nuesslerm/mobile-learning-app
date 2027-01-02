@@ -82,6 +82,8 @@ pub trait Canvas {
     /// Publishes every unpublished change under the words `describe` gives them, and answers them with the entry the
     /// canvas's history holds for the publish. Nothing unpublished publishes nothing.
     fn publish(&self, describe: &dyn Fn(&[Change]) -> String) -> Result<(Vec<Change>, Option<String>), Failure>;
+    /// Records each node of the canvas in turn, as its owner sees it.
+    fn film(&self, nodes: &[String]) -> Result<(), Failure>;
     /// Shows the canvas to its owner and waits until they are signed in, where a publish has to run under a saved
     /// sign-in; answers what now holds it.
     fn sign_in(&self) -> Result<String, Failure>;

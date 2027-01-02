@@ -235,6 +235,24 @@ fn given_a_browser_whose_figma_sign_in_expired_or_no_container_runtime_when_the_
     assert!(missing_line["error"].as_str().is_some_and(|e| e.starts_with("cannot start the container's browser")) && missing_line["next"].as_str().is_some_and(|n| n.contains("container runtime")), "{missing_line}");
 }
 
+#[test]
+fn given_two_nodes_when_they_are_filmed_then_the_browser_shows_each_in_turn_and_the_video_holds_its_pictures() {
+    // Given a signed-in browser and an ffmpeg that keeps what it is given
+    let dir = tempfile::tempdir().unwrap();
+    let (video, ffmpeg) = (dir.path().join("film.mp4"), dir.path().join("ffmpeg"));
+    create_sh_stub(&ffmpeg, "for last; do :; done; cat > \"$last\"");
+    let opts = browser(dir.path(), json!([]), false).env("FFMPEG_PATH", ffmpeg.to_str().unwrap());
+
+    // When two nodes of a file are filmed
+    let filmed = line(&run_wf(&["design", "film", "--file", "FILEKEY", "--nodes", "23:1030,34:944", "--record", video.to_str().unwrap()], &opts));
+
+    // Then the browser ends on the second node, was quit, and the video holds its pictures
+    assert_eq!((&filmed["ok"], &filmed["result"]["recording"]), (&json!(true), &json!(video)), "{filmed}");
+    let after = editor(dir.path());
+    assert_eq!((&after["url"], &after["browser"]), (&json!("https://www.figma.com/design/FILEKEY?node-id=34-944"), &json!("quit")), "{after}");
+    assert!(std::fs::read_to_string(&video).unwrap().starts_with("the files"));
+}
+
 /// The status and body of `path` on the viewer that `backend` serves; a `tap` posts one instead.
 fn viewer(backend: &str, path: &str, tap: bool) -> (u16, Vec<u8>) {
     let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).proxy(None).build().into();

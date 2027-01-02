@@ -41,6 +41,21 @@ impl Handler<PublishLibrary> for Design {
     }
 }
 
+/// Records the canvas showing each node in turn.
+pub struct FilmNodes(pub Vec<String>);
+
+impl Message for FilmNodes {
+    type Output = Value;
+    type Error = Failure;
+}
+
+impl Handler<FilmNodes> for Design {
+    fn handle(&mut self, FilmNodes(nodes): FilmNodes) -> Result<Value, Failure> {
+        self.canvas.film(&nodes)?;
+        Ok(json!({ "filmed": nodes }))
+    }
+}
+
 /// Has the canvas's owner sign in, where a publish runs under a saved sign-in.
 pub struct SignIn;
 

@@ -5,6 +5,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("design app", false, include_str!("help/wf__design__app.txt")),
     ("design capture", false, include_str!("help/wf__design__capture.txt")),
     ("design coverage", false, include_str!("help/wf__design__coverage.txt")),
+    ("design film", false, include_str!("help/wf__design__film.txt")),
     ("design fidelity", false, include_str!("help/wf__design__fidelity.txt")),
     ("design judge", false, include_str!("help/wf__design__judge.txt")),
     ("design layout", false, include_str!("help/wf__design__layout.txt")),

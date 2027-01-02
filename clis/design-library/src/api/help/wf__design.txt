@@ -1,9 +1,11 @@
 Usage: wf design <command>
 
-The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and
-`unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish`,
+`unpublished` and `film` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
 
 Commands:
+  film --nodes <ids> --record <file.mp4>
+                         records the canvas showing each node in turn
   capture --export <dir> --skin <id> --out <dir>
                          captures every declared showcase state of one skin: its layers and a screen shot
   script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>

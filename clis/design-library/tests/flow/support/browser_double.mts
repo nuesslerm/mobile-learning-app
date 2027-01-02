@@ -65,7 +65,7 @@ const pressed: Record<string, () => void> = {
   'Show version history': () => (state.phase = 'history'),
 };
 
-const answers: Record<string, (args: { ref: string; text: string }) => object> = {
+const answers: Record<string, (args: { ref: string; text: string; url: string }) => object> = {
   state: page,
   click: ({ ref }) => {
     if (redrawn.delete(ref)) return { clicked: null };
@@ -82,6 +82,10 @@ const answers: Record<string, (args: { ref: string; text: string }) => object> =
     return { typed: typed.length };
   },
   where: () => ({ urls: [state.url] }),
+  goto: ({ url }) => {
+    state.url = url;
+    return {};
+  },
   frame: () => ({ jpeg: Buffer.from(state.signedOut ? 'the sign-in page' : 'the files').toString('base64'), editable: state.signedOut }),
   tap: () => {
     state.signedOut = false;

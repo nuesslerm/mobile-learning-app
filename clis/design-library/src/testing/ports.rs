@@ -111,6 +111,10 @@ impl Canvas for MemoryCanvas {
         Ok((changes, self.history.borrow().last().cloned()))
     }
 
+    fn film(&self, _: &[String]) -> Result<(), Failure> {
+        Ok(())
+    }
+
     fn sign_in(&self) -> Result<String, Failure> {
         Ok("memory".into())
     }

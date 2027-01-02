@@ -181,6 +181,11 @@ impl Canvas for FigmaCanvas {
         publish::publish(&publish::Container::found(&self.profile, self.recording.clone()), &file, describe)
     }
 
+    fn film(&self, nodes: &[String]) -> Result<(), Failure> {
+        let file = self.file()?;
+        publish::film(&publish::Container::found(&self.profile, self.recording.clone()), &file, nodes)
+    }
+
     fn sign_in(&self) -> Result<String, Failure> {
         publish::sign_in(&publish::Container::found(&self.profile, None))
     }
