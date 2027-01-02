@@ -73,6 +73,8 @@ export function startScreenTrace(deps: ScreenTraceDeps, screen: string): ScreenT
       pending = true;
       stopListening = deps.onSpanEnd((span) => {
         if (!isDataSpan(span)) return;
+        // a busy page can run the quiet timer late, after a call the user's own tap made
+        if (endMsOf(span) - largestMs > deps.settleMs) return exportLargest();
         largestMs = Math.max(largestMs, endMsOf(span));
         settleAfterQuiet();
       });

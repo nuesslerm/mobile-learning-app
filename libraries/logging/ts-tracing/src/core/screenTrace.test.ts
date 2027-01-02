@@ -41,6 +41,19 @@ describe('screen trace', () => {
     expect(lcp!.attributes).toEqual({ 'app.version': '1.2.3', 'update.group': 'g1', screen: 'leetcode/[id]/problem', route: 'leetcode/[id]/problem' });
   });
 
+  it('given a quiet timer that runs late, when a data call ends after the quiet spell, then LCP stays at the last call before it', () => {
+    const { exporter, deps, advance, now, settle, dataCallEndingAt } = setup();
+    const begun = now();
+    const trace = startScreenTrace(deps, 'leetcode/[id]');
+
+    advance(30); trace.mounted();
+    dataCallEndingAt(begun + 900);
+    dataCallEndingAt(begun + 3200, 'db.symbol_bar.setItem');
+    settle();
+
+    expect(exporter.spans.map((s) => [s.name, ms(s)])).toEqual([['ui.fcp', 30], ['ui.lcp', 900]]);
+  });
+
   it('given a screen with no data calls, when it settles, then LCP equals FCP', () => {
     const { exporter, deps, advance, settle } = setup();
     const trace = startScreenTrace(deps, 'settings');
