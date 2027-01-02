@@ -1,0 +1,308 @@
+{
+  "registration": "80f69c1d8b5f15ff29e9aa0461b0dec1fc57635e007524da0729ce8c2c84d2b9",
+  "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+  "checks": "613aac8a86847adee2a4884568c6954cb75ae79bf3870f921ffbc583d1f4e685",
+  "familyChecker": "eb78984deff70e160a8d9a04483891f2429cbfe55718c31c9bd67056b4b3d7a0",
+  "target": "mac-local-rca",
+  "route": {
+    "algorithm": "A",
+    "implementation": "A",
+    "tests": "B",
+    "design": "B"
+  },
+  "candidates": {
+    "A": {
+      "checkpoints": [
+        10,
+        20,
+        30,
+        45,
+        60,
+        90
+      ],
+      "effort": "medium",
+      "id": "7eae419fad3eaa2f90c336218931ba219ef0360d48549fc90ee79df74fa631c1",
+      "model": "claude-sonnet-5-5",
+      "repetitions": 1,
+      "stages": [
+        {
+          "depends": [],
+          "evaluators": [
+            "structure@1"
+          ],
+          "id": "answer",
+          "inputs": [
+            "$capture"
+          ],
+          "model": "claude-sonnet-5-5",
+          "parameters": {
+            "effort": "medium"
+          },
+          "prompt": "answer@1.0.0",
+          "revision": "4916f3bf1d57d2916f95e179cf37053b56c62b14312c0ef6024a2489c032b7e8",
+          "subscription": "claude"
+        }
+      ],
+      "variant": "hybrid"
+    },
+    "B": {
+      "checkpoints": [
+        10,
+        20,
+        30,
+        45,
+        60,
+        90
+      ],
+      "effort": "low",
+      "id": "dc42e1991881620a58566dd25fbb8a3f26c8d6fd88a37d6c0d7c263c9078c923",
+      "model": "gpt-6.2-sol",
+      "repetitions": 1,
+      "stages": [
+        {
+          "depends": [],
+          "evaluators": [
+            "structure@1"
+          ],
+          "id": "answer",
+          "inputs": [
+            "$capture"
+          ],
+          "model": "gpt-6.2-sol",
+          "parameters": {
+            "effort": "low"
+          },
+          "prompt": "answer@1.0.0",
+          "revision": "4916f3bf1d57d2916f95e179cf37053b56c62b14312c0ef6024a2489c032b7e8",
+          "subscription": "codex"
+        }
+      ],
+      "variant": "hybrid"
+    }
+  },
+  "coverage": [
+    {
+      "id": "wheel",
+      "split": "architecture",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "aliases",
+      "split": "architecture",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "quote",
+      "split": "architecture",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "loans",
+      "split": "architecture",
+      "planned": 2,
+      "observed": 2
+    },
+    {
+      "id": "factory",
+      "split": "tuning",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "spiral",
+      "split": "tuning",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "weekday",
+      "split": "tuning",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "revisions",
+      "split": "tuning",
+      "planned": 1,
+      "observed": 1
+    },
+    {
+      "id": "seal-a",
+      "split": "verification",
+      "planned": 2,
+      "observed": 0
+    },
+    {
+      "id": "seal-b",
+      "split": "verification",
+      "planned": 1,
+      "observed": 0
+    }
+  ],
+  "selected": {
+    "algorithm": {
+      "families": 2,
+      "steps": 2,
+      "code": [
+        2,
+        0.342,
+        1.0
+      ],
+      "generation": [
+        2,
+        0.342,
+        1.0
+      ],
+      "structure": [
+        2,
+        0.342,
+        1.0
+      ],
+      "explanation": [
+        2,
+        0.342,
+        1.0
+      ],
+      "agreement": [
+        2,
+        0.342,
+        1.0
+      ],
+      "codeMs": 3740.0,
+      "completeMs": 8676.5,
+      "tokens": 22630
+    },
+    "implementation": {
+      "families": 2,
+      "steps": 2,
+      "code": [
+        2,
+        0.342,
+        1.0
+      ],
+      "generation": [
+        2,
+        0.342,
+        1.0
+      ],
+      "structure": [
+        2,
+        0.342,
+        1.0
+      ],
+      "explanation": [
+        1,
+        0.095,
+        0.905
+      ],
+      "agreement": [
+        2,
+        0.342,
+        1.0
+      ],
+      "codeMs": 3319.0,
+      "completeMs": 6287.0,
+      "tokens": 20095
+    },
+    "tests": {
+      "families": 2,
+      "steps": 2,
+      "code": [
+        2,
+        0.342,
+        1.0
+      ],
+      "generation": [
+        2,
+        0.342,
+        1.0
+      ],
+      "structure": [
+        2,
+        0.342,
+        1.0
+      ],
+      "explanation": [
+        2,
+        0.342,
+        1.0
+      ],
+      "agreement": [
+        2,
+        0.342,
+        1.0
+      ],
+      "codeMs": 10159.5,
+      "completeMs": 14361.5,
+      "tokens": 54571
+    },
+    "design": {
+      "families": 2,
+      "steps": 3,
+      "code": [
+        3,
+        0.438,
+        1.0
+      ],
+      "generation": [
+        3,
+        0.438,
+        1.0
+      ],
+      "structure": [
+        3,
+        0.438,
+        1.0
+      ],
+      "explanation": [
+        2,
+        0.208,
+        0.939
+      ],
+      "agreement": [
+        3,
+        0.438,
+        1.0
+      ],
+      "codeMs": 11170,
+      "completeMs": 15620,
+      "tokens": 79424
+    },
+    "overall": {
+      "families": 8,
+      "steps": 9,
+      "code": [
+        9,
+        0.701,
+        1.0
+      ],
+      "generation": [
+        9,
+        0.701,
+        1.0
+      ],
+      "structure": [
+        9,
+        0.701,
+        1.0
+      ],
+      "explanation": [
+        7,
+        0.453,
+        0.937
+      ],
+      "agreement": [
+        9,
+        0.701,
+        1.0
+      ],
+      "codeMs": 9352,
+      "completeMs": 13012,
+      "tokens": 176720
+    }
+  },
+  "availableForVerification": 19
+}
