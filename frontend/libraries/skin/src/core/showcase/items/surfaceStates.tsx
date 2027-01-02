@@ -1,3 +1,5 @@
+import { View } from 'react-native';
+
 import type { CardProps, InsetGroupProps, ListItemProps } from '../../../ports/Surfaces';
 import { useSkin } from '../../SkinContext';
 import { stateItem } from '../stateItem';
@@ -44,17 +46,32 @@ function ListItemState(props: Line) {
   );
 }
 
+/** A settings row: what it is, what it is set to, and that it opens. */
+function ListItemSetting() {
+  const skin = useSkin();
+  return (
+    <skin.ListItem variant="grouped" showChevron onPress={noop} accessibilityLabel="Appearance" testID="ShowcaseListItem">
+      <skin.Row gap="md" align="center">
+        <skin.Icon name="palette" size={18} tone="muted" />
+        <skin.Text grow>Appearance</skin.Text>
+        <skin.Text tone="muted">System</skin.Text>
+      </skin.Row>
+    </skin.ListItem>
+  );
+}
+
 export const ListItemItem = stateItem(
   { id: 'list-item', group: 'surfaces', title: 'ListItem' },
-  fill(
-    states<Line>(ListItemState, [
+  fill([
+    ...states<Line>(ListItemState, [
       { id: 'standalone' },
       { id: 'opens', showChevron: true, onPress: noop, accessibilityLabel: 'Settings' },
       { id: 'selected', selected: true, onPress: noop, accessibilityLabel: 'Settings' },
       { id: 'disabled', disabled: true, onPress: noop, accessibilityLabel: 'Settings' },
       { id: 'grouped', variant: 'grouped' },
     ]),
-  ),
+    { id: 'setting', Component: ListItemSetting },
+  ]),
 );
 
 type Group = Omit<InsetGroupProps, 'children' | 'testID'>;
@@ -73,14 +90,29 @@ function InsetGroupState(props: Group) {
   );
 }
 
+/** A group that takes rows of its own: `DsSlot` marks where a design file puts them. */
+function InsetGroupSlot() {
+  const skin = useSkin();
+  return (
+    <skin.InsetGroup testID="ShowcaseInsetGroup">
+      <View testID="DsSlot">
+        <skin.ListItem variant="grouped" testID="ShowcaseInsetGroupFirst">
+          <skin.Text>Row</skin.Text>
+        </skin.ListItem>
+      </View>
+    </skin.InsetGroup>
+  );
+}
+
 export const InsetGroupItem = stateItem(
   { id: 'inset-group', group: 'surfaces', title: 'InsetGroup' },
-  fill(
-    states<Group>(InsetGroupState, [
+  fill([
+    ...states<Group>(InsetGroupState, [
       { id: 'solid' },
       { id: 'transparent', surface: 'transparent' },
       { id: 'flush', inset: false },
       { id: 'indented-lines', separatorInset: 44 },
     ]),
-  ),
+    { id: 'slot', Component: InsetGroupSlot },
+  ]),
 );

@@ -325,7 +325,9 @@
       "workspace-tab-icon.default": "3cba596bde4d656e",
       "workspace-tab-input.default": "e93cb40d087994c4",
       "workspace-tab-text.default": "058c5a10440bbe52",
-      "floating-surface.card": "37726ed9edcf174b"
+      "floating-surface.card": "37726ed9edcf174b",
+      "inset-group.slot": "c7aa9da96806579a",
+      "list-item.setting": "45cc51c16fa45e09"
     },
     "orca": {
       "admonition.error": "55baa0d847b0139f",
@@ -639,7 +641,9 @@
       "workspace-tab-icon.default": "a1e0c0ce1749ea60",
       "workspace-tab-input.default": "dba501df64ad6583",
       "workspace-tab-text.default": "2e1d7405dbe3a490",
-      "floating-surface.card": "636626d03145d30c"
+      "floating-surface.card": "636626d03145d30c",
+      "inset-group.slot": "d56950b3f9f150c6",
+      "list-item.setting": "3dcd6b24c7c3a05c"
     },
     "rn": {
       "admonition.error": "c581aee5850d7580",
@@ -953,7 +957,9 @@
       "workspace-tab-icon.default": "40b76111888d699a",
       "workspace-tab-input.default": "a8257fe41b9ef9db",
       "workspace-tab-text.default": "892e75cc87a6a753",
-      "floating-surface.card": "c3d4a2eb5e78b707"
+      "floating-surface.card": "c3d4a2eb5e78b707",
+      "inset-group.slot": "3fd85ddb3c66e91e",
+      "list-item.setting": "7e420fc9a225e1f9"
     },
     "shadcn": {
       "admonition.error": "d61d7cfee76814ea",
@@ -1267,7 +1273,9 @@
       "workspace-tab-icon.default": "93212d9c5e3dddce",
       "workspace-tab-input.default": "4cffe54b9b66013b",
       "workspace-tab-text.default": "36aae495f4091fd3",
-      "floating-surface.card": "06eed0135ea51406"
+      "floating-surface.card": "06eed0135ea51406",
+      "inset-group.slot": "f37e706367be0544",
+      "list-item.setting": "fba1a6c1dcce81ca"
     }
   },
   "light": {
@@ -1583,7 +1591,9 @@
       "workspace-tab-icon.default": "1c1ce4d0d7725efe",
       "workspace-tab-input.default": "4192c8328dc2146b",
       "workspace-tab-text.default": "dd2177eefc3a12f5",
-      "floating-surface.card": "2e469a04707857a9"
+      "floating-surface.card": "2e469a04707857a9",
+      "inset-group.slot": "7800f8180f6a1eb9",
+      "list-item.setting": "b1dacd4467ca504d"
     },
     "orca": {
       "admonition.error": "358e01b6edd8b0a9",
@@ -1897,7 +1907,9 @@
       "workspace-tab-icon.default": "e34d16d255ac91e1",
       "workspace-tab-input.default": "181d02791639a43a",
       "workspace-tab-text.default": "dfedccb7e027a986",
-      "floating-surface.card": "c2571947f3c120d8"
+      "floating-surface.card": "c2571947f3c120d8",
+      "inset-group.slot": "1a493bdb52e58885",
+      "list-item.setting": "ffb5e524e25378fc"
     },
     "rn": {
       "admonition.error": "4d9ec3a7bd791a2c",
@@ -2211,7 +2223,9 @@
       "workspace-tab-icon.default": "00f407a332812587",
       "workspace-tab-input.default": "9ae7bdfb3697f688",
       "workspace-tab-text.default": "1e93a6a89a96dd18",
-      "floating-surface.card": "4ed1e7e7a10e2dd9"
+      "floating-surface.card": "4ed1e7e7a10e2dd9",
+      "inset-group.slot": "23ad6a226f16600b",
+      "list-item.setting": "4e6cd0eee128a7f0"
     },
     "shadcn": {
       "admonition.error": "a325e932e56d0bd1",
@@ -2525,7 +2539,9 @@
       "workspace-tab-icon.default": "b986dc0959caf928",
       "workspace-tab-input.default": "b8eaebe8b1c9eb23",
       "workspace-tab-text.default": "fc6d2fc8730f47f3",
-      "floating-surface.card": "75783da7f208b45e"
+      "floating-surface.card": "75783da7f208b45e",
+      "inset-group.slot": "f0372d998f4aeb8f",
+      "list-item.setting": "45b65545d48f906a"
     }
   }
 }
