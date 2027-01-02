@@ -102,6 +102,7 @@ impl Attempt {
         Measurement {
             attempt: self,
             model: model.to_owned(),
+            provider: "opencode",
             progress: Progress::starting(self.elapsed()),
             accepted: false,
             request_id: None,
@@ -182,6 +183,7 @@ pub struct Measurement<'a> {
     pub accepted: bool,
     pub request_id: Option<String>,
     pub(crate) replay: Option<rca_cli_driver::infrastructure::replay::Replay>,
+    pub provider: &'static str,
     pub variant: Option<&'static str>,
     parts: Parts,
 }
@@ -217,6 +219,12 @@ impl Measurement<'_> {
         }
     }
 
+    pub fn claude_usage(&mut self, result: &Value) {
+        self.progress.input = result["usage"]["input_tokens"].as_u64();
+        self.progress.output = result["usage"]["output_tokens"].as_u64();
+        self.progress.cost = result["total_cost_usd"].as_f64();
+    }
+
     pub fn usage(&mut self, info: &Value) {
         if info["role"] == "assistant" && info["time"]["completed"].is_number() {
             self.progress.input = info["tokens"]["input"].as_u64();
@@ -238,20 +246,23 @@ impl Drop for Measurement<'_> {
         if let Some(replay) = self.replay.take() {
             replay.finish(self.outcome());
         }
-        let id = self.request_id.clone().unwrap_or_else(|| {
-            let span = tracing::Span::current().id().map_or(0, |id| id.into_u64());
-            format!("{}.{}.{}.{}", a.answer, a.generation, a.role, span)
-        });
-        let meta = serde_json::json!({"invocation":id,"provider":"opencode","method":"stream",
-            "requested_model":self.model,"effort":self.variant});
-        match self.progress.observation(
-            meta,
-            end,
-            a.expired.load(Ordering::Relaxed),
-            &telemetry_model::redact::Redactor::default(),
-        ) {
-            Ok(item) => item.record(),
-            Err(reason) => tracing::warn!(event = "model.metadata_rejected", reason),
+        // A subscription turn already records its model invocation in the CLI driver.
+        if self.provider == "opencode" {
+            let id = self.request_id.clone().unwrap_or_else(|| {
+                let span = tracing::Span::current().id().map_or(0, |id| id.into_u64());
+                format!("{}.{}.{}.{}", a.answer, a.generation, a.role, span)
+            });
+            let meta = serde_json::json!({"invocation":id,"provider":self.provider,"method":"stream",
+                "requested_model":self.model,"effort":self.variant});
+            match self.progress.observation(
+                meta,
+                end,
+                a.expired.load(Ordering::Relaxed),
+                &telemetry_model::redact::Redactor::default(),
+            ) {
+                Ok(item) => item.record(),
+                Err(reason) => tracing::warn!(event = "model.metadata_rejected", reason),
+            }
         }
         let parts = serde_json::json!(&self.parts.times);
         tracing::Span::current()
@@ -273,7 +284,7 @@ impl Drop for Measurement<'_> {
             event = "reader.model_attempt",
             request_id = self.request_id.as_deref(),
             answer = %a.answer, generation = a.generation, level = a.level,
-            repair = a.repair, role = a.role, model = %self.model, accepted = self.accepted,
+            repair = a.repair, role = a.role, provider = self.provider, model = %self.model, accepted = self.accepted,
             provider_finished = self.progress.finished, start_ms = self.progress.started,
             outcome = self.outcome(), first_activity_ms = self.progress.activity_ms,
             variant = self.variant, backup = a.backup,

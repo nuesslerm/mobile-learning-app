@@ -1,10 +1,18 @@
 # Reader pipeline decision
 
+## Live configuration from 2 January 2027
+
+The product owner selected Claude Sonnet 5.5 at medium effort for all Reader tasks after reviewing the comparison. RCA runs one combined answer per request through the Claude subscription on the workspace executor. Questions, revisions, other solution levels, retries and repairs use the same provider. No backup model races it. The existing Reader prompt, streaming parser and 30-second live deadline stay in place. The app displays the service revision and route returned by `/health`. It never chooses a provider.
+
+## Original benchmark conclusion
+
+The results below describe the frozen benchmark before the owner decision. Its missing timings and failed beginner review remain open evidence gaps.
+
 **Retain the current MiniMax configuration on dev.** The frozen Sonnet candidate was the strongest choice for the two unseen programming problems. Its failed beginner review and two missing incumbent timings block the switch. Retention follows the evidence requirements. The incumbent also failed both initial submissions.
 
 [History](https://ch-hg4fr66cj4.taila61461.ts.net:8898/trends.html#history) · [Three comparisons and recordings](held.md) · [Structured results](held.json) · [Usage and service events](decision.json) · [Decision replay](confirmation.cast) · [Restart checks](rollback.cast)
 
-## What runs
+## What ran in the comparison
 
 Keep the [deployed configuration](window.json) and [existing Reader instructions](https://github.com/nuesslerm/mobile-learning-app/blob/04d21c5556e10f71cd0b66cef61421b07092b13a/backend/remote-chat-agent/service-core/src/domain/problem.rs). All four tasks use OpenCode with MiniMax M3.1 Flash at low effort. The service requests no special speed tier. M3 can race after five seconds without a winner or after failure. M3 uses provider default effort except the backup design solution, which requests none. A single winning generation streams code and explanation together. Keep the 30-second application deadline.
 

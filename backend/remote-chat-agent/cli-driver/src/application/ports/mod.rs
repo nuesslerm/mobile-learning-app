@@ -33,6 +33,8 @@ pub type ReplaySink=std::sync::Arc<dyn Fn(String,serde_json::Value)+Send+Sync>;
 /// everything it started.
 #[async_trait]
 pub trait Linker: Send + Sync {
+    /// A one-shot caller may already have assigned an ID for the same invocation.
+    fn invocation_id(&self) -> uuid::Uuid { uuid::Uuid::new_v4() }
     fn images(&self) -> &[String] { &[] }
     fn replay_sink(&self) -> Option<ReplaySink> { None }
     /// `Err` is why the process could not start (such as `not found`).

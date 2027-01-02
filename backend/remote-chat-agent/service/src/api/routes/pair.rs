@@ -15,7 +15,11 @@ pub async fn invites(Call { app, req, .. }: Call) -> Response {
     let code = app.orch.engine.ids().hex(6);
     let expires = app.invites.issue(code.clone(), app.opencode.now_ms());
     tracing::info!(event = "pair.invited");
-    respond(201, &json!({ "code": code, "expiresAt": iso_from_ms(expires) }))
+    let mut invitation = json!({ "code": code, "expiresAt": iso_from_ms(expires) });
+    if let Some(url) = &app.config.agent_public_url {
+        invitation["url"] = json!(url);
+    }
+    respond(201, &invitation)
 }
 
 /// `POST /agent/v1/pair/redeem` `{code, label?}`: the bearer and its token (shown once), or 401.

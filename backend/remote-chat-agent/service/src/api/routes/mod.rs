@@ -130,7 +130,11 @@ impl FromRequest<Arc<App>> for Call {
 }
 
 async fn health(Call { app, .. }: Call) -> Response {
-    respond(200, &json!({ "status": "ok", "wsProtocolVersion": 1, "commit": app.config.commit }))
+    let mut health = json!({ "status": "ok", "wsProtocolVersion": 1, "commit": app.config.commit });
+    if let Some((model, effort)) = app.reader_route {
+        health["reader"] = json!({"model": model, "effort": effort});
+    }
+    respond(200, &health)
 }
 
 async fn not_found(_call: Call) -> Response {

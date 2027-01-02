@@ -659,7 +659,7 @@ impl SessionDriver for CodexSessions {
         } else {
             req.goal_objective.clone()
         };
-        let (tx, rx) = super::observed::Stream::channel(Driver::Codex, req,linker.replay_sink());
+        let (tx, rx) = super::observed::Stream::channel(Driver::Codex, req, linker);
         {
             let mut inner = server.inner();
             let thread = inner.threads.get_mut(&codex).ok_or("the Codex app-server ended")?;

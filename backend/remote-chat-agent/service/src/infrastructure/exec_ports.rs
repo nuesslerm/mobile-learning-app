@@ -31,7 +31,11 @@ impl AskExecutor {
         let _ = self.executors.set(executors);
     }
 
-    fn channel(&self) -> Result<Arc<dyn ExecutorChannel>, String> {
+    pub fn workspace(&self) -> &str {
+        &self.workspace
+    }
+
+    pub(super) fn channel(&self) -> Result<Arc<dyn ExecutorChannel>, String> {
         let registry = self.executors.get().ok_or("the agent API is not built yet")?;
         registry.get(&self.workspace).ok_or_else(|| format!("the executor of workspace {} is not connected", self.workspace))
     }

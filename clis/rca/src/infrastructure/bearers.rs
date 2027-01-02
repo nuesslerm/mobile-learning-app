@@ -72,3 +72,53 @@ fn fail(verb: &str, answer: Value) -> i32 {
     println!("{answer}");
     1
 }
+
+fn copy_reader_invite() -> Result<Value, String> {
+    use std::{io::Write, process::{Command, Stdio}};
+    let home = std::env::home_dir().ok_or("home directory unavailable")?;
+    let port = std::fs::read_to_string(home.join(".local/state/rca/reader-port"))
+        .map_err(|_| "no local Reader deployment configured")?;
+    let answer = rca_client::reader_invite(port.trim().parse().map_err(|_| "invalid local Reader port")?)?;
+    if answer.status != 201 {
+        return Err(format!("Reader refused pairing ({})", answer.status));
+    }
+    let invitation = reader_text(&answer.body)?;
+    let mut child = waits::spawn(Command::new("/usr/bin/pbcopy").stdin(Stdio::piped())).map_err(|e| e.to_string())?;
+    let write = child.stdin.take().ok_or("clipboard unavailable")?.write_all(invitation.as_bytes());
+    let status = match waits::wait_until("copy Reader invitation", Duration::from_secs(5), || child.try_wait().transpose()) {
+        Ok(status) => status.map_err(|e| e.to_string())?,
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("clipboard timed out".into());
+        }
+    };
+    if !status.success() || write.is_err() {
+        return Err("could not copy the invitation".into());
+    }
+    Ok(json!({"ok":true,"copied":true,"server":answer.body["url"],"expiresAt":answer.body["expiresAt"]}))
+}
+
+fn reader_text(body: &Value) -> Result<String, String> {
+    let url = body["url"].as_str().filter(|s| s.starts_with("https://") && !s.contains(char::is_whitespace)).ok_or("Reader needs an HTTPS AGENT_PUBLIC_URL")?;
+    let code = body["code"].as_str().filter(|s| !s.is_empty() && !s.contains(char::is_whitespace)).ok_or("missing invitation")?;
+    Ok(format!("{url}\n{code}"))
+}
+
+pub fn reader_invite() -> i32 {
+    match copy_reader_invite() {
+        Ok(value) => { println!("{value}"); 0 }
+        Err(error) => fail("reader", json!({"ok":false,"error":error,"next":"Check the local Reader service and its pairing configuration."})),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn given_a_reader_invitation_when_copied_then_only_the_https_url_and_code_are_included() {
+        let reply = json!({"url":"https://reader.invalid","code":"123456","token":"ignored"});
+        assert_eq!(reader_text(&reply).unwrap(), "https://reader.invalid\n123456");
+        assert!(reader_text(&json!({"url":"http://localhost","code":"123456"})).is_err());
+    }
+}

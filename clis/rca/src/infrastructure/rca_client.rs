@@ -28,11 +28,22 @@ pub fn send(method: &str, path: &str, body: Option<&Value>, timeout: Duration) -
     let secret = secrets::load_values(&[SECRET_KEY]).get(SECRET_KEY).cloned().flatten().ok_or(format!("{SECRET_KEY} could not be resolved (`wf secret get {SECRET_KEY}`)"))?;
     let host = std::env::var("RCA_HOST").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| DEFAULT_HOST.into());
     let port = std::env::var("RCA_PORT").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| DEFAULT_PORT.into());
-    let mut request = Request::new(method, &format!("http://{host}:{port}{path}")).via(wf_tailnet::tailnet::via()).header("x-bot-secret", &secret).timeout(timeout);
+    let request = Request::new(method, &format!("http://{host}:{port}{path}")).via(wf_tailnet::tailnet::via()).header("x-bot-secret", &secret).timeout(timeout);
+    exchange(request, body, &format!("{host}:{port}"))
+}
+
+pub fn reader_invite(port: u16) -> Result<Answered, String> {
+    let secret = secrets::load_values(&[SECRET_KEY]).get(SECRET_KEY).cloned().flatten().ok_or(format!("{SECRET_KEY} unavailable"))?;
+    let request = Request::new("POST", &format!("http://127.0.0.1:{port}/agent/v1/pair/invites"))
+        .header("x-bot-secret", &secret).timeout(Duration::from_secs(5));
+    exchange(request, Some(&json!({})), "the local Reader port")
+}
+
+fn exchange(mut request: Request, body: Option<&Value>, address: &str) -> Result<Answered, String> {
     if let Some(body) = body {
         request = request.json(body);
     }
-    let response = request.send().map_err(|e| format!("the rca service at {host}:{port} is unreachable: {e} (the tailnet: `wf vm net up`; the service: `wf vm logs remote-chat-agent`)"))?;
+    let response = request.send().map_err(|e| format!("the rca service at {address} is unreachable: {e} (the tailnet: `wf vm net up`; the service: `wf vm logs remote-chat-agent`)"))?;
     let body = serde_json::from_str(&response.text()).unwrap_or(Value::Null);
     Ok(Answered { status: response.status, body })
 }

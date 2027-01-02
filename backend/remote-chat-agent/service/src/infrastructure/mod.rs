@@ -10,6 +10,7 @@ pub mod exec_opencode;
 #[cfg(all(debug_assertions, unix))]
 pub mod private_replay;
 pub mod exec_ports;
+pub mod reader_claude;
 pub mod gateway_tokens;
 pub mod gateway_turns;
 pub mod gateway_upstream;

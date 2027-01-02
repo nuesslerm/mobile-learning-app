@@ -93,10 +93,9 @@ async fn main() -> ExitCode {
     let bearers = Arc::new(BearerFile::at(ProcessEnv.home_dir().join(".local/state/rca/device-bearers.json")));
     let schedule_parts = ScheduleParts::real(ProcessEnv.home_dir().join(".local/state/rca/schedules.json"));
     let attachment_parts = AttachmentParts::real(ProcessEnv.home_dir().join(".local/state/rca/attachments"));
-    let reader = if let Some(workspace) = ask_thread_workspace.clone() {
-        let primary = settings.opencode_default_model.clone().unwrap_or_else(|| "minimax/MiniMax-M3".into());
-        let fallback = settings.rca_opencode_models.as_deref().unwrap_or_default().split(',').map(str::trim).find(|m| m.contains('/') && *m != primary).map(str::to_owned);
-        let models = rca_service_core::infrastructure::problems::Models { share_task: true, now: tokio::time::Instant::now, provider: Arc::new(ports.client.clone()), primary, fallback };
+    let reader = if let Some(at) = &ask_executor {
+        let workspace = at.workspace().to_owned();
+        let models = rca_service::infrastructure::reader_claude::models(at.clone());
         let store: Arc<dyn rca_service_core::infrastructure::StateStore> =
             match rca_service::infrastructure::agent_state::ReaderFiles::open(ProcessEnv.home_dir().join(".local/state/rca/problems.json")) {
                 Ok(files) => Arc::new(files),
@@ -116,7 +115,11 @@ async fn main() -> ExitCode {
         let (group, lifecycle, engine) = agent_api.ask_threads.clone();
         ask_threads.bind(Arc::new(rca_service_core::infrastructure::ThreadAsk::new(group, lifecycle, engine, workspace, Duration::from_secs(600))));
     }
-    let app = Arc::new(App::new(config, ports, agent_api));
+    let mut app = App::new(config, ports, agent_api);
+    if app.ws_context().reader.is_some() {
+        app.reader_route = Some(rca_service::infrastructure::reader_claude::ROUTE);
+    }
+    let app = Arc::new(app);
     app.start();
     heartbeat::spawn("remote-chat-agent.heartbeat");
     let schedules = Arc::clone(&app.schedules);

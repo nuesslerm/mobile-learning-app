@@ -576,7 +576,7 @@ impl SessionDriver for ClaudeSessions {
             proc.request(|id| claude::set_model(id, model)).await.map_err(|why| format!("claude did not take the model {model}: {why}"))?;
             proc.inner().model = Some(model.clone());
         }
-        let (tx, rx) = super::observed::Stream::channel(Driver::ClaudeAgent, req,linker.replay_sink());
+        let (tx, rx) = super::observed::Stream::channel(Driver::ClaudeAgent, req, linker);
         let message = uuid::Uuid::new_v4().to_string();
         {
             let mut inner = proc.inner();

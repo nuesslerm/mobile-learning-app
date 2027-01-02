@@ -99,6 +99,7 @@ impl Config {
 }
 
 pub struct App {
+    pub reader_route: Option<(&'static str, &'static str)>,
     pub config: Config,
     /// The machine's environment the routes read their settings from.
     pub env: Arc<dyn Environment>,
@@ -159,7 +160,7 @@ impl App {
         let reader = config.api_secret.as_ref().filter(|s| !s.is_empty()).and(agent_api.mobile_chat);
         let ws = Arc::new(ws::Context { reader, orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
         let edit_stats = EditStats::new(ports.files.as_ref());
-        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, files: ports.files, runs, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, invites: Arc::default(), service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
+        Self { reader_route: None, config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, files: ports.files, runs, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, invites: Arc::default(), service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }
 
     /// Loads the threads on disk and interrupts the turns a crash left running.

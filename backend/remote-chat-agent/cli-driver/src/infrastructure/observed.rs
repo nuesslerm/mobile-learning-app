@@ -105,10 +105,11 @@ impl Stream {
     pub(super) fn channel(
         driver: Driver,
         req: &TurnRequest,
-        sink: Option<crate::application::ports::ReplaySink>,
+        linker: &dyn crate::application::ports::Linker,
     ) -> (Self, mpsc::Receiver<ExecEvent>) {
         let (output, rx) = mpsc::channel(256);
-        let id = uuid::Uuid::new_v4().to_string();
+        let id = linker.invocation_id().to_string();
+        let sink = linker.replay_sink();
         let call = Call {
             replay: sink.map(|sink| super::replay::Replay::turn(sink, id.clone(), req)),
             span: Invocation::span(),
