@@ -2,7 +2,19 @@
 
 ## Live configuration from 2 January 2027
 
-The product owner selected Claude Sonnet 5.5 at medium effort for all Reader tasks after reviewing the comparison. RCA runs one combined answer per request through the Claude subscription on the workspace executor. Questions, revisions, other solution levels, retries and repairs use the same provider. No backup model races it. The existing Reader prompt, streaming parser and 30-second live deadline stay in place. The app displays the service revision and route returned by `/health`. It never chooses a provider.
+The product owner selected Claude Opus 5.6 at medium effort for all Reader tasks, replacing Sonnet 5.5. RCA runs one combined answer per request through the Claude subscription on the workspace executor. Questions, revisions, other solution levels, retries and repairs use the same provider. No backup model races it. The existing Reader prompt, streaming parser and 30-second live deadline stay in place. The app displays the service revision and route returned by `/health`. It never chooses a provider.
+
+## Quick comparison on 2 January
+
+One text-only Reader prompt asked each model at medium effort to traverse a rectangular grid in a clockwise spiral without modifying it. All three returned every required section and passed the same 405 Python checks. Opus explicitly showed both input rows before tracing the traversal. Sonnet 5.6 combined the last edge with the center, and Sonnet 5.5 omitted the starting grid.
+
+| Confirmed model | Provider API time | Output tokens |
+| --- | ---: | ---: |
+| Opus 5.6 | 9.835 s | 1,163 |
+| Sonnet 5.5 | 11.027 s | 1,684 |
+| Sonnet 5.6 | 11.708 s | 1,714 |
+
+These are single Claude API measurements through RCA. Host load exceeded the local timing threshold. The comparison establishes availability and correctness on this task only. The earlier benchmark below did not include either 5.6 model.
 
 ## Original benchmark conclusion
 

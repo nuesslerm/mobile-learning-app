@@ -14,7 +14,7 @@ use rca_service_core::{
 use std::{path::Path, sync::Arc};
 use tokio::sync::mpsc;
 
-const MODEL: &str = "claude-sonnet-5-5";
+const MODEL: &str = "claude-opus-5-6";
 const EFFORT: &str = "medium";
 pub const ROUTE: (&str, &str) = (MODEL, EFFORT);
 
@@ -183,10 +183,11 @@ mod tests {
     use serde_json::json;
 
     #[tokio::test]
-    async fn given_a_hybrid_capture_when_sonnet_streams_then_text_and_image_travel_together_without_tools_or_a_backup(
+    async fn given_a_hybrid_capture_when_opus_streams_then_text_and_image_travel_together_without_tools_or_a_backup(
     ) {
         let config = models(AskExecutor::new("mac".into()));
-        assert_eq!(config.primary, "claude-sonnet-5-5");
+        assert_eq!(config.primary, "claude-opus-5-6");
+        assert_eq!(ROUTE, ("claude-opus-5-6", "medium"));
         assert!(config.fallback.is_none());
         let host = ScriptedLinker::reacting(|_, m| match m["type"].as_str() {
             Some("control_request") => vec![say(

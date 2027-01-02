@@ -180,7 +180,7 @@ impl Generation for Candidate {
         }
         let sessions = Sessions::default();
         let driver = match model {
-            "claude-sonnet-5-5" => "claudeAgent",
+            "claude-opus-5-6" | "claude-sonnet-5-6" | "claude-sonnet-5-5" => "claudeAgent",
             "gpt-6.2-sol" | "gpt-6.3-astra" => "codex",
             _ => return Err("unsupported candidate".into()),
         };
