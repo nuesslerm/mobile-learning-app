@@ -123,6 +123,31 @@ async fn main() -> ExitCode {
         app.reader_route = reader_route;
     }
     let app = Arc::new(app);
+    let mut router = routes::router(app.clone());
+    if let Some(port) = ProcessEnv.var("RCA_READER_PORT") {
+        let devices = Arc::new(BearerFile::at(ProcessEnv.home_dir().join(".local/state/rca/reader-bearers.json")));
+        let (public, migration) = match routes::reader::routers(app.clone(), devices) {
+            Ok(routes) => routes,
+            Err(error) => {
+                log::error!("reader.config.failed", error = error);
+                return ExitCode::FAILURE;
+            }
+        };
+        let Ok(port) = port.parse::<u16>() else { return ExitCode::FAILURE };
+        let socket = match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+            Ok(socket) => socket,
+            Err(error) => {
+                log::error!("reader.bind.failed", error = error.to_string());
+                return ExitCode::FAILURE;
+            }
+        };
+        router = router.merge(migration);
+        tokio::spawn(async move {
+            if let Err(error) = axum::serve(socket, public.into_make_service_with_connect_info::<SocketAddr>()).await {
+                log::error!("reader.serve.failed", error = error.to_string());
+            }
+        });
+    }
     app.start();
     heartbeat::spawn("remote-chat-agent.heartbeat");
     let schedules = Arc::clone(&app.schedules);
@@ -153,7 +178,7 @@ async fn main() -> ExitCode {
     });
 
     let listener = traffic::ObservedListener::new(listener, traffic.as_ref()).tap_io(|_| {});
-    let served = axum::serve(listener, routes::router(app).into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown::requested()).await;
+    let served = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown::requested()).await;
     if let Err(error) = &served {
         log::error!("server.failed", error = error.to_string());
     }

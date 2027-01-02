@@ -193,7 +193,11 @@ impl App {
 
     /// Serves an upgraded agent API socket until it closes: its requests answered by the registered groups, the streams they open pushed on it.
     pub async fn serve_agent_socket(&self, socket: axum::extract::ws::WebSocket) {
-        self.agent_socket.serve(&self.agent_groups, rca_agent_core::Build { version: env!("CARGO_PKG_VERSION"), commit: &self.config.commit }, socket).await;
+        self.serve_socket_with(&self.agent_groups, socket).await;
+    }
+
+    pub(crate) async fn serve_socket_with(&self, api: &rca_agent_core::AgentApi, socket: axum::extract::ws::WebSocket) {
+        self.agent_socket.serve(api, rca_agent_core::Build { version: env!("CARGO_PKG_VERSION"), commit: &self.config.commit }, socket).await;
     }
 
     pub fn ws_context(&self) -> Arc<ws::Context> {

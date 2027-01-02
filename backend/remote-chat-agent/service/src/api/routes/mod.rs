@@ -20,6 +20,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 pub mod agent;
 pub mod bearers;
 pub mod pair;
+pub mod reader;
 pub mod caller;
 pub mod control;
 pub mod convert;
