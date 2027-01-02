@@ -10,12 +10,12 @@ function Lesson({ lesson }) {
     <DesignAnswer text={cue} />
     {formula && <MathBlock equation={formula} symbols={formulaKey(formula.expression,lesson.symbols)} />}
     {formula?.after && <DesignAnswer text={formula.after} />}
-    {(examples.length>0 || choices || exampleFormula) && <h4>Example</h4>}
+    {(examples.length>0 || choices || exampleFormula || lesson.diagram) && <h4>Example</h4>}
     {choices || lesson.diagram
       ? <AnswerCue lesson={lesson} inset={0} />
       : exampleFormula
         ? <MathBlock equation={exampleFormula} />
-        : <Examples lines={examples} inset={0} walkthrough={walkthrough} design={cost.startsWith('Design trade-off:')} />}
+        : examples.length>0 && <Examples lines={examples} inset={0} walkthrough={walkthrough} design={cost.startsWith('Design trade-off:')} />}
     {guide && <p>{guide.description}</p>}
     {takeaway && takeaway!==cue && <><h4>Takeaway</h4><div>{takeaway}</div></>}
     {walkthrough.length>0 && <><h4>Walkthrough</h4>{walkthrough.map((step,i)=><div key={i}>{step}</div>)}</>}

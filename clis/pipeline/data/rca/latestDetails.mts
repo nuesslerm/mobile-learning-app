@@ -28,39 +28,66 @@ function liveCode(host,value) {
   }
 }
 
-function liveResult(host,sections) {
+function liveResult(host) {
+  const title=el('div',host);
+  const question=el('div',host);
+  const grid=el('div',host,null,'live-columns');
+  const code=el('div',grid);
+  const explanation=el('div',grid);
+  let previous={};
+  return sections=>{
     const streaming=sections.status==='streaming';
-    if(streaming)el('h2',host,'Streaming Reader answer');
-    else if(sections.status==='failed'){
-      el('h2',host,'Incomplete Reader answer');
-      el('div',host,sections.missing?.length?'Reader validation failed · '+sections.missing.join(', '):'The model returned text but Reader could not finalize this answer.','live-failure');
-    }else el('h2',host,'Final Reader answer');
-    const preview=window.readerPreview?.(sections);
-    if(preview?.bullets.length){
-      el('p',host,preview.bullets.join(' · '),'live-copy');
-      if(preview.full){
-        const full=el('details',host);
-        el('summary',full,'Full problem');
-        el('div',full,preview.full,'live-copy');
-      }
-    } else if(sections.Question && !/^[-*#\s]+$/.test(sections.Question))el('p',host,preview?.full || sections.Question.trim(),'live-copy');
-    const grid=el('div',host,null,'live-columns');
-    const code=el('div',grid);
-    el('h3',code,'Code');
-    if(sections.Code)liveCode(code,sections.Code);
-    else el('p',code,streaming?'Waiting for code…':'No code section in this answer.');
-    const explanation=el('div',grid);
-    el('h3',explanation,'Explanation');
-    if(preview && (!streaming || sections.Example || sections.Walkthrough)){
-      explanation.append(preview.panel);
-      return;
+    const changed=keys=>keys.some(key=>sections[key]!==previous[key]);
+    if(changed(['status','missing'])) {
+      title.replaceChildren();
+      if(streaming)el('h2',title,'Streaming Reader answer');
+      else if(sections.status==='failed'){
+        el('h2',title,'Incomplete Reader answer');
+        el('div',title,sections.missing?.length?'Reader validation failed · '+sections.missing.join(', '):'The model returned text but Reader could not finalize this answer.','live-failure');
+      }else el('h2',title,'Final Reader answer');
     }
-    for(const key of ['Answer','Example','Takeaway','Walkthrough','Cost']) {
-      if(!sections[key])continue;
-      if(key!=='Answer')el('h4',explanation,key);
-      el('div',explanation,sections[key].trim(),'live-copy');
+    if(changed(['Code','status'])) {
+      const open=code.querySelector('details')?.open;
+      code.replaceChildren();
+      el('h3',code,'Code');
+      if(sections.Code)liveCode(code,sections.Code);
+      else el('p',code,streaming?'Waiting for code…':'No code section in this answer.');
+      if(open && code.querySelector('details'))code.querySelector('details').open=true;
     }
-    if(!explanation.querySelector('.live-copy'))el('p',explanation,streaming?'Waiting for explanation…':'No explanation section in this answer.');
+    const lesson=changed(['Answer','Example','Takeaway','Walkthrough','Cost','status']);
+    if(lesson || changed(['Question'])) {
+      const preview=window.readerPreview?.(sections);
+      if(changed(['Question']) || !previous.Answer)liveQuestion(question,sections,preview);
+      if(lesson)liveExplanation(explanation,sections,preview);
+    }
+    previous=sections;
+  };
+}
+
+function liveQuestion(host,sections,preview) {
+  const open=host.querySelector('details')?.open;
+  host.replaceChildren();
+  if(preview?.bullets.length){
+    el('p',host,preview.bullets.join(' · '),'live-copy');
+    if(preview.full){
+      const full=el('details',host);
+      full.open=!!open;
+      el('summary',full,'Full problem');
+      el('div',full,preview.full,'live-copy');
+    }
+  } else if(sections.Question && !/^[-*#\s]+$/.test(sections.Question))el('p',host,preview?.full || sections.Question.trim(),'live-copy');
+}
+
+function liveExplanation(host,sections,preview) {
+  host.replaceChildren();
+  el('h3',host,'Explanation');
+  if(preview){host.append(preview.panel);return}
+  for(const key of ['Answer','Example','Takeaway','Walkthrough','Cost']) {
+    if(!sections[key])continue;
+    if(key!=='Answer')el('h4',host,key);
+    el('div',host,sections[key].trim(),'live-copy');
+  }
+  if(!host.querySelector('.live-copy'))el('p',host,sections.status==='streaming'?'Waiting for explanation…':'No explanation section in this answer.');
 }
 
 export function liveAnswer(parent) {
@@ -82,10 +109,10 @@ export function liveAnswer(parent) {
 
 async function followAnswer(state) {
   const {host,id}=state;
-  let previous='';
   let focused=false;
   const status=el('p',host,'Waiting for Reader text…');
   const content=el('div',host);
+  const render=liveResult(content);
   const started=Date.now();
   while(host.isConnected) {
     const {row}=state;
@@ -97,14 +124,8 @@ async function followAnswer(state) {
         final=await livePrivate('answer-'+row.answer.toLowerCase()+'-'+row.generation);
       const sections=final || (running && row.first==null ? null : await livePrivate('draft-'+id));
       if(!host.isConnected)return;
-      const key=JSON.stringify(sections);
-      if(sections && key!==previous) {
-        const opened=new Set(Array.from(content.querySelectorAll('details[open] summary'),el=>el.textContent));
-        content.replaceChildren();
-        liveResult(content,sections);
-        for(const d of content.querySelectorAll('details'))
-          if(opened.has(d.querySelector('summary')?.textContent))d.open=true;
-        previous=key;
+      if(sections) {
+        render(sections);
         if(!focused && params.get('focus')==='answer' && !params.has('y'))
           requestAnimationFrame(()=>host.scrollIntoView({block:'start'}));
         focused=true;
