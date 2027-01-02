@@ -7,6 +7,7 @@ import { InsetGroup, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
 import { router, useLocalSearchParams, useNavigationContainerRef } from 'expo-router';
 
 import { drawerKey } from '../../domain/drawerHistory';
+import { ProfileHeader } from './ProfileHeader';
 import { SettingsRow } from './SettingsRow';
 
 export function SettingsIndexScreen() {
@@ -35,15 +36,7 @@ export function SettingsIndexScreen() {
         }}
       />
       <ScreenScroll underHeader testID="SettingsIndexScreen-ScrollView">
-        <InsetGroup testID="SettingsIndexScreen-GroupProfile">
-          <SettingsRow
-            icon="user"
-            label="Profile"
-            value="Ada Lovelace"
-            href="/settings/profile"
-            testID="SettingsRow-Profile"
-          />
-        </InsetGroup>
+        <ProfileHeader name="Ada Lovelace" testID="SettingsRow-Profile" />
         <Text
           variant="muted"
           caps

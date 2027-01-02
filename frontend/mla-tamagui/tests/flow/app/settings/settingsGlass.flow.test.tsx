@@ -128,7 +128,7 @@ describe.runIf(flowSkin === 'tamagui')('Settings screens on the native header', 
 
     // When Off is pressed in the row
     await userEvent.click(
-      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl-off')
+      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl').querySelector('input')!
     );
 
     // Then the Tamagui bar draws, the native one is gone and the body is the same element
@@ -140,7 +140,7 @@ describe.runIf(flowSkin === 'tamagui')('Settings screens on the native header', 
 
     // When On is pressed
     await userEvent.click(
-      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl-on')
+      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl').querySelector('input')!
     );
 
     // Then the native bar is back

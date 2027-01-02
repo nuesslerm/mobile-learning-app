@@ -8,7 +8,7 @@ describe('app flow (whole app/ glob)', () => {
     await app.render('/settings');
 
     expect(screen.getByTestId('SettingsIndexScreen')).toBeTruthy();
-    expect(screen.getByText('Profile')).toBeTruthy();
+    expect(screen.getByText('View profile')).toBeTruthy();
   });
 
   it('given a path with no matching route, when the app renders /nope, then the pinned error is thrown', async () => {

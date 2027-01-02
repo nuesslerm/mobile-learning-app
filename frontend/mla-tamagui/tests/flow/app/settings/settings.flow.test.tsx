@@ -15,7 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../../app';
 
 const ROWS: { label: string; href: string }[] = [
-  { label: 'Profile', href: '/settings/profile' },
+  { label: 'Ada Lovelace', href: '/settings/profile' },
   { label: 'Appearance', href: '/settings/appearance' },
   { label: 'Mascot', href: '/settings/mascot' },
   { label: 'Notifications', href: '/settings/notifications' },
@@ -40,8 +40,16 @@ describe('Settings flow (index and appearance screens)', () => {
   it('given a settings row with a value, when the index opens, then its label takes the free width, so the value sits on the right', async () => {
     await app.render('/settings');
 
-    expect(window.getComputedStyle(screen.getByTestId('SettingsRow-ProfileLabel')).flexGrow).toBe('1');
-    expect(screen.getByTestId('SettingsRow-ProfileValue').textContent).toBe('Ada Lovelace');
+    expect(window.getComputedStyle(screen.getByTestId('SettingsRow-AppearanceLabel')).flexGrow).toBe('1');
+    expect(screen.getByTestId('SettingsRow-AppearanceValue').textContent).toBeTruthy();
+  });
+
+  it('given the index, when it opens, then the person is named at the top, over the preference rows', async () => {
+    await app.render('/settings');
+
+    expect(screen.getByTestId('SettingsRow-ProfileInitials').textContent).toBe('AL');
+    expect(screen.getByTestId('SettingsRow-ProfileName').textContent).toBe('Ada Lovelace');
+    expect(screen.getByTestId('SettingsRow-ProfileHint').textContent).toBe('View profile');
   });
 
   it('given the Notifications screen, when it opens, then a switch is as wide as its two choices, so the label beside it stays clear', async () => {
@@ -84,7 +92,7 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Brew · Rendered');
   });
 
-  it('given the settings index renders, when it mounts, then all six rows are present and each carries the href the contract names', async () => {
+  it('given the settings index renders, when it mounts, then the profile header and five rows are present and each carries the href the contract names', async () => {
     await app.render('/settings');
     const router = routerHarness();
 
@@ -144,21 +152,21 @@ describe.runIf(flowSkin === 'tamagui')('the Native headers row on the Appearance
 
     expect(useNativeHeaderStore.getState().enabled).toBe(true);
     expect(
-      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl-on')
+      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl')
     ).not.toBeNull();
   });
 
-  it('given the setting on, when Off is tapped, then the setting is off and On turns it back on', async () => {
+  it('given the setting on, when the switch is flipped twice, then the setting goes off and back on', async () => {
     await app.render('/settings/appearance');
 
     await userEvent.click(
-      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl-off')
+      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl').querySelector('input')!
     );
     await waitFor(() =>
       expect(useNativeHeaderStore.getState().enabled).toBe(false)
     );
     await userEvent.click(
-      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl-on')
+      screen.getByTestId('AppearanceSettingsScreen-NativeHeadersControl').querySelector('input')!
     );
 
     await waitFor(() =>
@@ -188,7 +196,7 @@ describe('the design named on the Appearance screen', () => {
 });
 
 describe(`Settings under the ${flowSkin} skin`, () => {
-  it('Given a build made for the skin, When Settings opens, Then its five rows are there and a row asks for its screen', async () => {
+  it('Given a build made for the skin, When Settings opens, Then the person and the rows are there and a row asks for its screen', async () => {
     const router = routerHarness();
 
     await app.render('/settings');

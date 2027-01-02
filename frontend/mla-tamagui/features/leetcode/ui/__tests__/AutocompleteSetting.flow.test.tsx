@@ -5,6 +5,9 @@ import { app } from '../../../../tests/flow/app';
 import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
 import { DEFAULT_AUTOCOMPLETE } from '../../domain/editor-settings/defaults';
 
+/** react-native-web puts the testID on the switch's box: the control is the input inside it. */
+const theSwitch = (testID: string) => screen.getByTestId(testID).querySelector('input')!;
+
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => useAutocompleteSettingStore.setState({ autocomplete: DEFAULT_AUTOCOMPLETE }));
 
@@ -14,7 +17,7 @@ describe('the suggestions setting on the problem list', () => {
     await app.render('/leetcode/settings');
     expect(screen.getByTestId('LeetcodeListAutocompleteRow')).toBeTruthy();
 
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocomplete'));
+    await userEvent.click(theSwitch('LeetcodeListAutocomplete'));
 
     await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true));
   });
@@ -23,7 +26,7 @@ describe('the suggestions setting on the problem list', () => {
     useAutocompleteSettingStore.setState({ autocomplete: true });
     await app.render('/leetcode/settings');
 
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocomplete'));
+    await userEvent.click(theSwitch('LeetcodeListAutocomplete'));
 
     await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(false));
   });

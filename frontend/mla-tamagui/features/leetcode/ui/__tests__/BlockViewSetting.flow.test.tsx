@@ -6,6 +6,9 @@ import { forgetLoggedLines, loggedLines } from '../../../../tests/flow/loggedLin
 import { useBlockViewSettingStore } from '../../state/blockViewSettingStore';
 import { DEFAULT_BLOCK_VIEW } from '../../domain/editor-settings/defaults';
 
+/** react-native-web puts the testID on the switch's box: the control is the input inside it. */
+const theSwitch = (testID: string) => screen.getByTestId(testID).querySelector('input')!;
+
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => useBlockViewSettingStore.setState({ blockView: DEFAULT_BLOCK_VIEW }));
 
@@ -16,7 +19,7 @@ describe('the block view setting on the problem list', () => {
     expect(screen.getByTestId('LeetcodeListBlockViewRow')).toBeTruthy();
     expect(useBlockViewSettingStore.getState().blockView).toBe(false);
 
-    await userEvent.click(screen.getByTestId('LeetcodeListBlockView'));
+    await userEvent.click(theSwitch('LeetcodeListBlockView'));
     await waitFor(() => expect(useBlockViewSettingStore.getState().blockView).toBe(true));
 
     const taps = await loggedLines('leetcode.list.block_view_tap');
@@ -27,7 +30,7 @@ describe('the block view setting on the problem list', () => {
     useBlockViewSettingStore.setState({ blockView: true });
     await app.render('/leetcode/settings');
 
-    await userEvent.click(screen.getByTestId('LeetcodeListBlockView'));
+    await userEvent.click(theSwitch('LeetcodeListBlockView'));
 
     await waitFor(() => expect(useBlockViewSettingStore.getState().blockView).toBe(false));
   });
@@ -35,7 +38,7 @@ describe('the block view setting on the problem list', () => {
   it('given the list, when it is shown, then the switch is off and the row is labelled as experimental', async () => {
     await app.render('/leetcode/settings');
 
-    expect(screen.getByTestId('LeetcodeListBlockView').getAttribute('aria-checked')).toBe('false');
+    expect((theSwitch('LeetcodeListBlockView') as HTMLInputElement).checked).toBe(false);
     expect(screen.getByTestId('LeetcodeListBlockViewLabel').textContent).toBe('Blocks (experimental)');
   });
 });
