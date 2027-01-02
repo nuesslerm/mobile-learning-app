@@ -110,7 +110,7 @@ end
 
 local function choose(runner)
   open("/leetcode/settings", 'LeetcodeListRunnerRow')
-  local id = runner == 'device' and 'LeetcodeListRunnerDevice' or 'LeetcodeListRunnerBackend'
+  local id = runner == 'device' and 'LeetcodeListRunner-device' or 'LeetcodeListRunner-backend'
   if android then
     device:tap_on({id=id})
     return

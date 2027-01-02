@@ -73,8 +73,8 @@ local function choose_blocks()
   -- the static page paints its buttons before its scripts have hydrated them, and a tap before that is lost: the first route.change is awaited
   device:extended_wait_until{condition=function() return logged('route.change') end, timeout=60000, interval=250, label='the page hydrated'}
   -- the setting rows run below the first screen of the list
-  device:scroll_until_visible{element={id='LeetcodeListBlockViewOn'}, direction='DOWN', timeout=30000}
-  device:tap_on({id='LeetcodeListBlockViewOn'})
+  device:scroll_until_visible{element={id='LeetcodeListBlockView'}, direction='DOWN', timeout=30000}
+  device:tap_on({id='LeetcodeListBlockView'})
   device:extended_wait_until{condition=function() return logged('leetcode.block_view.set') end, timeout=15000, interval=250, label='the setting reached the store'}
 end
 

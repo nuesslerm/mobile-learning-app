@@ -9,23 +9,21 @@ import { DEFAULT_AUTOCOMPLETE } from '../../domain/editor-settings/defaults';
 beforeEach(() => useAutocompleteSettingStore.setState({ autocomplete: DEFAULT_AUTOCOMPLETE }));
 
 describe('the suggestions setting on the problem list', () => {
-  it('given suggestions off, when the person turns them on and taps On again, then the setting is on and stays on', async () => {
+  it('given suggestions off, when the person flips the switch, then the setting is on', async () => {
     useAutocompleteSettingStore.setState({ autocomplete: false });
     await app.render('/leetcode/settings');
     expect(screen.getByTestId('LeetcodeListAutocompleteRow')).toBeTruthy();
 
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocompleteOn'));
-    await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true));
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocompleteOn'));
+    await userEvent.click(screen.getByTestId('LeetcodeListAutocomplete'));
 
-    expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true);
+    await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true));
   });
 
-  it('given suggestions on, when the person taps Off, then the setting is off', async () => {
+  it('given suggestions on, when the person flips the switch, then the setting is off', async () => {
     useAutocompleteSettingStore.setState({ autocomplete: true });
     await app.render('/leetcode/settings');
 
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocompleteOff'));
+    await userEvent.click(screen.getByTestId('LeetcodeListAutocomplete'));
 
     await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(false));
   });

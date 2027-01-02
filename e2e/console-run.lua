@@ -123,13 +123,13 @@ end
 local function choose_device()
   open("/leetcode/settings", 'LeetcodeListRunnerRow')
   if android then
-    device:tap_on({id='LeetcodeListRunnerDevice'})
+    device:tap_on({id='LeetcodeListRunner-device'})
     return
   end
   hydrated()
   device:clear_logs()
   for _ = 1, 10 do
-    device:tap_on({id='LeetcodeListRunnerDevice'})
+    device:tap_on({id='LeetcodeListRunner-device'})
     if device:extended_wait_until{condition=function() return logged('leetcode.list.runner_tap') end, timeout=2000, interval=250, optional=true} then return end
   end
   error("the runner choice never reached the screen")

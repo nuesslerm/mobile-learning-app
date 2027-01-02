@@ -25,10 +25,10 @@ end
 
 run_flow("turn suggestions on from the list", function()
   device:open_link(base .. "/leetcode/settings")
-  device:assert_visible({id='LeetcodeListAutocompleteOn'}, {timeout=60000})
+  device:assert_visible({id='LeetcodeListAutocomplete'}, {timeout=60000})
   -- the static page paints its buttons before its scripts have hydrated them, and a tap before that is lost: wait for the first route.change
   device:extended_wait_until{condition=function() return logged('info', 'route.change') end, timeout=60000, interval=250, label='the page hydrated'}
-  device:tap_on({id='LeetcodeListAutocompleteOn'})
+  device:tap_on({id='LeetcodeListAutocomplete'})
   -- the screen's own record that the press reached it: the button is there before and after the tap, so seeing it says nothing
   device:extended_wait_until{condition=function() return logged('info', 'leetcode.list.autocomplete_tap') end, timeout=15000, interval=250, label='the tap reached the screen'}
 end)

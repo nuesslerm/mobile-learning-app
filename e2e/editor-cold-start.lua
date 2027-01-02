@@ -30,7 +30,7 @@ local function median(values)
 end
 
 local function choose(runner)
-  local id = runner == 'device' and 'LeetcodeListRunnerDevice' or 'LeetcodeListRunnerBackend'
+  local id = runner == 'device' and 'LeetcodeListRunner-device' or 'LeetcodeListRunner-backend'
   device:clear_logs()
   device:open_link(base .. "/leetcode/settings")
   device:assert_visible({id='LeetcodeListRunnerRow'}, {timeout=60000})

@@ -34,7 +34,7 @@ local function tap_choice(id, event)
 end
 
 run_flow("choose the server", function()
-  tap_choice('LeetcodeListRunnerBackend', 'leetcode.list.runner_tap')
+  tap_choice('LeetcodeListRunner-backend', 'leetcode.list.runner_tap')
 end)
 local ok, failure = pcall(function()
   run_flow("open route", function()
@@ -82,5 +82,5 @@ local ok, failure = pcall(function()
   assert_true(info:find("editor_v2.console.run_end", 1, true), "no editor_v2.console.run_end line in the app log")
 end)
 -- the default goes back whatever failed above: later tests expect it
-pcall(function() tap_choice('LeetcodeListRunnerDevice', 'leetcode.list.runner_tap') end)
+pcall(function() tap_choice('LeetcodeListRunner-device', 'leetcode.list.runner_tap') end)
 if not ok then error(failure, 0) end

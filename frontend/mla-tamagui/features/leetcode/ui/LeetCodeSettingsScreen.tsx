@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
 import { Row, Stack, Text } from '@lib/skin/layout';
-import { Button, ScreenScroll } from '@lib/skin/ui';
+import { Button, InsetGroup, ScreenScroll } from '@lib/skin/ui';
 
 import { useLeetCodeAuthStore } from '../state/authStore';
 import { useLeetCodeFlag } from '../state/useLeetCodeFlag';
@@ -66,10 +66,15 @@ export function LeetCodeSettingsScreen(): React.ReactElement {
     <Stack fill surface="base" testID="LeetcodeListSettingsScreen">
       <ScreenScroll underHeader testID="LeetcodeSettingsScroll">
         <AuthRow pushRoute={pushRoute} />
-        <RunnerSettingRow />
-        <AutocompleteSettingRow />
-        {cursorPad ? <CursorHandleSettingRow /> : null}
-        <BlockViewSettingRow />
+        <Stack marginX="lg" marginTop="md">
+          <Text variant="muted" testID="LeetcodeSettingsEditorTitle">Editor</Text>
+        </Stack>
+        <InsetGroup inset testID="LeetcodeSettingsEditorGroup">
+          <RunnerSettingRow />
+          <AutocompleteSettingRow />
+          {cursorPad ? <CursorHandleSettingRow /> : null}
+          <BlockViewSettingRow />
+        </InsetGroup>
       </ScreenScroll>
     </Stack>
   );

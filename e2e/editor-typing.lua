@@ -26,11 +26,11 @@ local function choose_autocomplete_off()
   device:extended_wait_until{condition=function()
     for _, l in ipairs(device:get_logs{level='info'}) do if l:find('route.change', 1, true) then return true end end
   end, timeout=60000, interval=250, label='the page hydrated'}
-  device:scroll_until_visible{element={id='LeetcodeListAutocompleteOff'}, direction='DOWN', timeout=30000}
+  device:scroll_until_visible{element={id='LeetcodeListAutocomplete'}, direction='DOWN', timeout=30000}
   device:clear_logs()
   -- a tap before the page's scripts have hydrated its buttons is lost: it is repeated until the screen logs it
   for _ = 1, 10 do
-    device:tap_on({id='LeetcodeListAutocompleteOff'})
+    device:tap_on({id='LeetcodeListAutocomplete'})
     if device:extended_wait_until{condition=function() for _, l in ipairs(device:get_logs{level='info'}) do if l:find('leetcode.list.autocomplete_tap', 1, true) then return true end end end, timeout=2000, interval=250, optional=true} then return end
   end
   error("the suggestions choice never reached the screen")

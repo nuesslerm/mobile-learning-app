@@ -86,7 +86,7 @@ local function choose(id, tap_log)
 end
 
 run_flow("turn the cursor handle on from the list", function()
-  choose('LeetcodeListCursorHandleOn', 'leetcode.list.cursor_handle_tap')
+  choose('LeetcodeListCursorHandle', 'leetcode.list.cursor_handle_tap')
 end)
 
 local function keyboard_up() return device:get_device_state('keyboard').visible end
@@ -188,5 +188,5 @@ run_flow("the row still scrolls to its last key with the pad in it, and the swip
 end)
 
 run_flow("turn the cursor handle back off", function()
-  choose('LeetcodeListCursorHandleOff', 'leetcode.list.cursor_handle_tap')
+  choose('LeetcodeListCursorHandle', 'leetcode.list.cursor_handle_tap')
 end)

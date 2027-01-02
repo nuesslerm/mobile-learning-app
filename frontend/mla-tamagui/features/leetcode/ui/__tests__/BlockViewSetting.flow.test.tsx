@@ -10,35 +10,32 @@ import { DEFAULT_BLOCK_VIEW } from '../../domain/editor-settings/defaults';
 beforeEach(() => useBlockViewSettingStore.setState({ blockView: DEFAULT_BLOCK_VIEW }));
 
 describe('the block view setting on the problem list', () => {
-  it('given the list, when the person taps On, then the tap is logged, the setting is on, and it stays on after a second tap', async () => {
+  it('given the list, when the person flips the switch, then the tap is logged and the setting is on', async () => {
     await forgetLoggedLines();
     await app.render('/leetcode/settings');
     expect(screen.getByTestId('LeetcodeListBlockViewRow')).toBeTruthy();
     expect(useBlockViewSettingStore.getState().blockView).toBe(false);
 
-    await userEvent.click(screen.getByTestId('LeetcodeListBlockViewOn'));
+    await userEvent.click(screen.getByTestId('LeetcodeListBlockView'));
     await waitFor(() => expect(useBlockViewSettingStore.getState().blockView).toBe(true));
-    await userEvent.click(screen.getByTestId('LeetcodeListBlockViewOn'));
 
-    expect(useBlockViewSettingStore.getState().blockView).toBe(true);
     const taps = await loggedLines('leetcode.list.block_view_tap');
     expect(taps[0]?.context).toMatchObject({ blockView: true });
   });
 
-  it('given the block view on, when the person taps Off, then the setting is off again', async () => {
+  it('given the block view on, when the person flips the switch, then the setting is off again', async () => {
     useBlockViewSettingStore.setState({ blockView: true });
     await app.render('/leetcode/settings');
 
-    await userEvent.click(screen.getByTestId('LeetcodeListBlockViewOff'));
+    await userEvent.click(screen.getByTestId('LeetcodeListBlockView'));
 
     await waitFor(() => expect(useBlockViewSettingStore.getState().blockView).toBe(false));
   });
 
-  it('given the list, when it is shown, then the row reads Off as the choice made and is labelled as experimental', async () => {
+  it('given the list, when it is shown, then the switch is off and the row is labelled as experimental', async () => {
     await app.render('/leetcode/settings');
 
-    expect(screen.getByTestId('LeetcodeListBlockViewOff').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByTestId('LeetcodeListBlockViewOn').getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByTestId('LeetcodeListBlockView').getAttribute('aria-checked')).toBe('false');
     expect(screen.getByTestId('LeetcodeListBlockViewLabel').textContent).toBe('Blocks (experimental)');
   });
 });
