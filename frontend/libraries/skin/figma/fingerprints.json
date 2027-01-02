@@ -283,8 +283,8 @@
       "switch.on": "ee2261c596e5f30e",
       "tab-dock.five-tabs": "e01701aeaf8db875",
       "tab-dock.three-tabs": "2c347114dfe582f0",
-      "tabs.track": "98bb2f3f0418e212",
-      "tabs.underline": "f4173475d5a1be44",
+      "tabs.track": "48e8f4a09f5de736",
+      "tabs.underline": "741fe839d5695982",
       "text-field.empty": "3e15130e7e3cec25",
       "text-field.filled": "978006d9d1f3c12a",
       "text-field.plain": "9ea07af26d68a6b7",
@@ -329,7 +329,8 @@
       "inset-group.slot": "c7aa9da96806579a",
       "list-item.setting": "1c477be5d183ccd6",
       "segmented-control.three": "8a0dd16cea6be384",
-      "segmented-control.second": "78f9b272992bde5a"
+      "segmented-control.second": "78f9b272992bde5a",
+      "tabs.five": "a60cdd442a889914"
     },
     "orca": {
       "admonition.error": "55baa0d847b0139f",
@@ -647,7 +648,8 @@
       "inset-group.slot": "d56950b3f9f150c6",
       "list-item.setting": "c8d594999182a5d7",
       "segmented-control.three": "20af0c498f09cd29",
-      "segmented-control.second": "fef0e11b9241edd9"
+      "segmented-control.second": "fef0e11b9241edd9",
+      "tabs.five": "a1ef176d51778aa7"
     },
     "rn": {
       "admonition.error": "c581aee5850d7580",
@@ -965,7 +967,8 @@
       "inset-group.slot": "3fd85ddb3c66e91e",
       "list-item.setting": "d90a5cf7350e8955",
       "segmented-control.three": "8caa4d1d1a04f658",
-      "segmented-control.second": "f5860e1a3f6ff5b4"
+      "segmented-control.second": "f5860e1a3f6ff5b4",
+      "tabs.five": "e1452d3c7dba5c35"
     },
     "shadcn": {
       "admonition.error": "d61d7cfee76814ea",
@@ -1283,7 +1286,8 @@
       "inset-group.slot": "f37e706367be0544",
       "list-item.setting": "169ba743d8a533e8",
       "segmented-control.three": "544531488c03e8e0",
-      "segmented-control.second": "725f094ba68466d2"
+      "segmented-control.second": "725f094ba68466d2",
+      "tabs.five": "a4e1137c7bd12f9b"
     }
   },
   "light": {
@@ -1557,8 +1561,8 @@
       "switch.on": "c7d7d653b891f215",
       "tab-dock.five-tabs": "b418c9a2e0ee714d",
       "tab-dock.three-tabs": "686b61ac8b229245",
-      "tabs.track": "5d64087f469aa93a",
-      "tabs.underline": "77ae16f95d7cb58f",
+      "tabs.track": "8497c47625564118",
+      "tabs.underline": "82ab50650444576a",
       "text-field.empty": "6cb62a8fd58bd923",
       "text-field.filled": "624755d312bb8282",
       "text-field.plain": "f8b591fe07ca600a",
@@ -1603,7 +1607,8 @@
       "inset-group.slot": "7800f8180f6a1eb9",
       "list-item.setting": "d865af38d1dc3293",
       "segmented-control.three": "6b8617cf162ab37a",
-      "segmented-control.second": "1bab0fdd26bb7a1e"
+      "segmented-control.second": "1bab0fdd26bb7a1e",
+      "tabs.five": "d5c930440ac96fd0"
     },
     "orca": {
       "admonition.error": "358e01b6edd8b0a9",
@@ -1921,7 +1926,8 @@
       "inset-group.slot": "1a493bdb52e58885",
       "list-item.setting": "b9e6d1cb38729ff1",
       "segmented-control.three": "478368ee5eb0ebf6",
-      "segmented-control.second": "4c24fb3cb8f4ac98"
+      "segmented-control.second": "4c24fb3cb8f4ac98",
+      "tabs.five": "4040512796f1ddf8"
     },
     "rn": {
       "admonition.error": "4d9ec3a7bd791a2c",
@@ -2239,7 +2245,8 @@
       "inset-group.slot": "23ad6a226f16600b",
       "list-item.setting": "f7899b38010caa94",
       "segmented-control.three": "ecf06d61f0d4ecc7",
-      "segmented-control.second": "27865a1d2a377f46"
+      "segmented-control.second": "27865a1d2a377f46",
+      "tabs.five": "a02801c5b20e84a0"
     },
     "shadcn": {
       "admonition.error": "a325e932e56d0bd1",
@@ -2557,7 +2564,8 @@
       "inset-group.slot": "f0372d998f4aeb8f",
       "list-item.setting": "a659defb9a6f5dd6",
       "segmented-control.three": "d336e9d2f8684bbf",
-      "segmented-control.second": "d503ab62a030390d"
+      "segmented-control.second": "d503ab62a030390d",
+      "tabs.five": "ead6d611ba665113"
     }
   }
 }

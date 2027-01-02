@@ -121,7 +121,7 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'keyboard-toolbar-target', group: 'navigation', title: 'KeyboardToolbarTarget', specimen: 'page', states: ['keyboard-down', 'keyboard-up'] },
   { id: 'keyboard-toolbar-scroll', group: 'navigation', title: 'KeyboardToolbarScroll', specimen: 'page', states: ['rows'] },
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer' },
-  { id: 'tabs', group: 'navigation', title: 'Tabs', states: ['track', 'underline'] },
+  { id: 'tabs', group: 'navigation', title: 'Tabs', states: ['track', 'underline', 'five'] },
   { id: 'line-chart', group: 'charts', title: 'LineChart', states: ['plain', 'with-header', 'with-threshold-and-band', 'with-times', 'success'] },
   { id: 'bar-chart', group: 'charts', title: 'BarChart', states: ['plain', 'with-header', 'with-threshold', 'distribution'] },
   { id: 'sparkline', group: 'charts', title: 'Sparkline', states: ['default', 'success', 'wide'] },

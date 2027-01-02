@@ -108,16 +108,25 @@ const SECTIONS = [
   { value: 'files', label: 'Files' },
 ];
 
-type Bar = Pick<TabsProps, 'variant'>;
+const REPORTS = [
+  { value: 'perf', label: 'Perf' },
+  { value: 'ci', label: 'CI' },
+  { value: 'tests', label: 'Tests' },
+  { value: 'traces', label: 'Traces' },
+  { value: 'flows', label: 'Flows' },
+];
 
-function TabsState(props: Bar) {
+type Bar = Pick<TabsProps, 'variant'> & { tabs?: typeof SECTIONS };
+
+function TabsState({ tabs = SECTIONS, ...props }: Bar) {
   const skin = useSkin();
-  return <skin.Tabs {...props} tabs={SECTIONS} value="changes" onValueChange={noop} />;
+  return <skin.Tabs {...props} tabs={tabs} value={tabs[0].value} onValueChange={noop} />;
 }
 
 export const TABS_STATES = fill(
   states<Bar>(TabsState, [
     { id: 'track' },
     { id: 'underline', variant: 'underline' },
+    { id: 'five', variant: 'underline', tabs: REPORTS },
   ]),
 );
