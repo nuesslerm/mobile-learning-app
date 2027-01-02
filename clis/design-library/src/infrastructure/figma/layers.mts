@@ -17,6 +17,8 @@ export interface Tree {
   // The family the page named, when it is not the system font.
   ff?: string;
   ln?: number;
+  // The line height the page set; the box is only as tall as the glyphs on its lines.
+  lh?: number;
   // The text breaks its lines itself, where the page broke them.
   br?: 1;
   // The whole points the text's width reaches on the page, where its box on whole pixels reaches another.
@@ -338,7 +340,7 @@ export function artist(kit: Kit): { draw: Draw; drawn: Drawn } {
     text.fontSize = size;
     text.letterSpacing = { unit: 'PIXELS', value: tracking(text.fontName.family, size) + (tree.ls ?? 0) };
     text.characters = characters;
-    text.lineHeight = { unit: 'PIXELS', value: height / lines };
+    text.lineHeight = { unit: 'PIXELS', value: tree.lh ?? height / lines };
     text.fills = tree.f !== undefined ? [kit.pens.ink(tree.f)] : [];
     text.name = tree.n ?? characters;
     if (tree.a && lines > 1) text.textAlignHorizontal = tree.a === 'c' ? 'CENTER' : 'RIGHT';
@@ -366,7 +368,9 @@ export function artist(kit: Kit): { draw: Draw; drawn: Drawn } {
     parent.appendChild(node);
     const spare = tree.tx !== undefined ? width - node.width : 0;
     node.x = x - originX + (tree.a === 'c' ? spare / 2 : tree.a === 'r' ? spare : 0);
-    node.y = y - originY;
+    // A text on a taller line than its glyphs is a taller box, with the glyphs in its middle.
+    const rise = tree.lh && !tree.bx && !tree.cu ? ((tree.ln ?? 1) * tree.lh - tree.b[3]) / 2 : 0;
+    node.y = y - originY - rise;
     const pins = tree.p ?? 'll';
     node.constraints = { horizontal: PINS[pins[0] ?? 'l'] ?? 'MIN', vertical: PINS[pins[1] ?? 'l'] ?? 'MIN' };
   }

@@ -583,6 +583,9 @@ fn letters(layer: &Value, out: &mut Map<String, Value>) {
     if layer["lines"].as_u64().unwrap_or(1) > 1 {
         out.insert("ln".into(), layer["lines"].clone());
     }
+    if let Some(pitch) = layer["font"]["lineHeight"].as_f64() {
+        out.insert("lh".into(), json!(pitch));
+    }
     if layer["brokenAsShown"] == json!(true) {
         out.insert("br".into(), json!(1));
     }

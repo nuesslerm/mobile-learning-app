@@ -201,6 +201,21 @@ mod tests {
     }
 
     #[test]
+    fn given_text_the_page_sets_on_a_taller_line_when_its_script_runs_then_the_text_takes_that_line_and_its_glyphs_stay() {
+        // Given a label whose 18 point glyph box stands in the middle of a 24 point line
+        let label = json!({ "type": "text", "name": "Go", "x": 10, "y": 8, "width": 80, "height": 18, "characters": "Go", "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600, "lineHeight": 24 } });
+        let line = painted("span", [10.0, 5.0, 80.0, 24.0], json!({ "children": [label] }));
+
+        // When its script runs
+        let ran = drawn_card("line", painted("ShowcaseSpecimen", [0.0, 0.0, 100.0, 34.0], json!({ "children": [line] })));
+
+        // Then the text has the page's line, and its box is that line, centred on the glyphs
+        let text = &ran[2][0]["children"][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!((&text["lineHeight"]["value"], &text["y"], &text["height"]), (&json!(24), &json!(0), &json!(24)), "{text}");
+    }
+
+    #[test]
     fn given_a_flex_column_inside_a_placed_box_when_its_script_runs_then_the_column_stays_where_it_was_drawn() {
         // Given a placed card that holds a column, the column's two lines centred in it with a gap of 6
         crate::register_help();
