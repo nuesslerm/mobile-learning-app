@@ -167,3 +167,125 @@ class Decisions:
             require(old, "no rollback state")
             db.execute("UPDATE selection SET active=previous,previous=NULL,misses=0")
             return json.loads(old)
+
+
+def _assess_pair(pair: dict, reasons: set[str]) -> tuple[str, bool, bool]:
+    before, after = pair["before"], pair["after"]
+    identity = (
+        "family",
+        "history",
+        "step",
+        "target",
+        "renderer",
+        "checker",
+        "judge",
+        "review",
+    )
+    if any(not before.get(k) or before[k] != after.get(k) for k in identity):
+        reasons.add("unmatched evidence")
+    step = before["step"]
+    checks = CHECKS + ("consistency",)
+    if step == 2:
+        checks += ("preserved", "applied", "focused")
+    for row in (before, after):
+        if (
+            row.get("phase") != "verification"
+            or any(row.get(k) is not False for k in ("recorded", "reused", "disputed"))
+            or len(row["history"]) != step
+            or step not in (1, 2)
+            or not row.get("video")
+            or len(row.get("frames", [])) < 2
+            or not row.get("calls")
+            or any(c.get("model") == row.get("judge") for c in row["calls"])
+        ):
+            reasons.add("ineligible observation")
+        if any(type(row["score"].get(k)) is not bool for k in checks):
+            reasons.add("missing score")
+        if (
+            not row.get("checks")
+            or any(type(v) is not bool for v in row["checks"])
+            or (row["score"].get("correctness") and not all(row["checks"]))
+        ):
+            reasons.add("unsupported correctness")
+    old, new = before["score"], after["score"]
+    for k in checks:
+        if new.get(k) is not True:
+            reasons.add(
+                ("regression" if old.get(k) else "failed verification") + " in " + k
+            )
+    gain = any(
+        old.get(k) is False and new.get(k) is True for k in ("correctness", "beginner")
+    )
+    faster = (
+        all(_timed(pair, t) for t in TIMES)
+        and all(after[t] <= before[t] for t in TIMES)
+        and any(after[t] < before[t] and after[t] * 10 <= before[t] * 9 for t in TIMES)
+    )
+    return before["family"], gain, faster
+
+
+def _timed(pair: dict, field: str) -> bool:
+    return all(
+        type(row.get(field)) in (int, float)
+        and isfinite(row[field])
+        and row[field] >= 0
+        and row["score"].get("generated") is True
+        for row in (pair["before"], pair["after"])
+    )
+
+
+def confirm(pairs: list, history: dict, limits: dict) -> dict:
+    """Apply the registered rule to fresh submissions, counting a family only once."""
+    reasons: set[str] = set()
+    observations = set()
+    wins: set[str] = set()
+    faster: set[str] = set()
+    eligible_steps = {(k, i + 1) for k, v in history.items() for i in range(len(v))}
+    for pair in pairs:
+        family, gain, speed = _assess_pair(pair, reasons)
+        step = pair["before"]["step"]
+        if (family, step) in observations or history.get(family, [])[:step] != pair[
+            "before"
+        ]["history"]:
+            reasons.add("unregistered or duplicate submission")
+        observations.add((family, step))
+        if gain:
+            wins.add(family)
+        if speed:
+            faster.add(family)
+    if not observations or observations != eligible_steps:
+        reasons.add("missing family or step")
+    if len(wins if wins else faster) < 2:
+        reasons.add("fewer than two distinct wins")
+    metrics = {}
+    speed_gain = False
+    for field, cap in zip(TIMES, ("medianCodeMs", "medianCompletionMs"), strict=True):
+        if not pairs or not all(_timed(p, field) for p in pairs):
+            reasons.add("missing matched " + field)
+            continue
+        baseline = median(p["before"][field] for p in pairs)
+        selected = sorted(p["after"][field] for p in pairs)
+        current = median(selected)
+        metrics[field] = dict(before=baseline, after=current)
+        if current > baseline * (1 + (limits["maximumSlowdown"] if wins else 0)):
+            reasons.add("slowdown in " + field)
+        if current > limits[cap]:
+            reasons.add("absolute limit in " + field)
+        if current < baseline and current <= baseline * (
+            1 - limits["speedOnlyReduction"]
+        ):
+            speed_gain = True
+        if field == "completionMs":
+            metrics["p95CompletionMs"] = selected[ceil(0.95 * len(selected)) - 1]
+            if metrics["p95CompletionMs"] > limits["p95CompletionMs"]:
+                reasons.add("p95 limit")
+    if not wins and not speed_gain:
+        reasons.add("no speed-only gain")
+    return dict(
+        decision="retain" if reasons else "promote",
+        reasons=sorted(reasons),
+        qualityWins=sorted(wins),
+        speedWins=sorted(faster),
+        matched=metrics,
+        live=0,
+    )

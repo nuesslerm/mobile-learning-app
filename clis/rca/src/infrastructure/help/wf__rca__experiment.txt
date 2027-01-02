@@ -139,3 +139,9 @@ Verification trials accept only the frozen assignment for the registered
 family. The study keeps the original private checks under sealed and
 verifies the commitment again before scoring. A timeout without answer
 text requires the actual failure and retry screens for review.
+
+  confirm <paired-results.json>
+
+Check a frozen confirmation window against the registered latency and
+quality rules without dispatching models. This decision report never
+changes the running service. Missing matched times block promotion.

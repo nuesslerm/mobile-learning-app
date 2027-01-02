@@ -164,3 +164,100 @@ fn rejects_changed_held_out_checks_before_execution() {
     assert_eq!(result["error"], "verification changed");
     assert!(!root.join("scores").exists());
 }
+
+#[test]
+fn confirmation_needs_distinct_wins_and_complete_evidence() {
+    // Given one registered window with two families, one revision and an independent reviewer
+    let mut study: Value = serde_json::from_str(include_str!(
+        "../../../../docs/plans/rca-reader/benchmarks/held.json"
+    ))
+    .unwrap();
+    let decide = |data: &Value| {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("evidence.json");
+        std::fs::write(&file, data.to_string()).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_rca"))
+            .args(["rca", "experiment", "confirm", file.to_str().unwrap()])
+            .output()
+            .unwrap();
+        let result = serde_json::from_slice::<Value>(&out.stdout).unwrap();
+        assert_eq!(result["ok"], true, "{result}");
+        result["decision"].as_str().unwrap().to_string()
+    };
+    // When either baseline timed out, then the original study cannot authorize a change
+    assert_eq!(decide(&study), "retain");
+    for p in study["pairs"].as_array_mut().unwrap() {
+        for side in ["before", "after"] {
+            let r = &mut p[side];
+            for v in r["score"].as_object_mut().unwrap().values_mut() {
+                *v = json!(true);
+            }
+            for v in r["checks"].as_array_mut().unwrap() {
+                *v = json!(true);
+            }
+            r["usableMs"] = json!(if side == "before" { 8000 } else { 9600 });
+            r["completionMs"] = json!(if side == "before" { 16000 } else { 19200 });
+        }
+        p["before"]["score"]["beginner"] = json!(false);
+    }
+    // When comprehension improves twice, then exactly 20% slower on both medians passes
+    assert_eq!(decide(&study), "promote");
+    let changed = |base: &Value, field: &str, value: Value| {
+        let mut data = base.clone();
+        for p in data["pairs"].as_array_mut().unwrap() {
+            p["after"][field] = value.clone();
+        }
+        decide(&data)
+    };
+    for (field, v) in [("usableMs", 9601), ("completionMs", 19201)] {
+        assert_eq!(changed(&study, field, json!(v)), "retain");
+    }
+    for field in ["recorded", "reused", "disputed"] {
+        assert_eq!(changed(&study, field, json!(true)), "retain");
+    }
+    assert_eq!(changed(&study, "target", json!("different")), "retain");
+    assert_eq!(changed(&study, "phase", json!("tuning")), "retain");
+    let mut one = study.clone();
+    one["pairs"][2]["before"]["score"]["beginner"] = json!(true);
+    assert_eq!(decide(&one), "retain");
+    // When any requirement regresses or lacks a score, then other gains cannot compensate
+    for field in [
+        "correctness",
+        "generated",
+        "structure",
+        "beginner",
+        "consistency",
+        "preserved",
+        "applied",
+        "focused",
+    ] {
+        let mut bad = study.clone();
+        bad["pairs"][1]["after"]["score"][field] = json!(false);
+        assert_eq!(decide(&bad), "retain");
+    }
+    let mut unknown = study.clone();
+    unknown["pairs"][1]["before"]["score"]["beginner"] = Value::Null;
+    assert_eq!(decide(&unknown), "retain");
+    // When entering the absolute boundaries, then all three caps are inclusive and independent
+    for p in study["pairs"].as_array_mut().unwrap() {
+        p["before"]["usableMs"] = json!(11000);
+        p["before"]["completionMs"] = json!(21000);
+        p["after"]["usableMs"] = json!(10000);
+        p["after"]["completionMs"] = json!(20000);
+    }
+    study["pairs"][0]["after"]["completionMs"] = json!(45000);
+    assert_eq!(decide(&study), "promote");
+    assert_eq!(changed(&study, "completionMs", json!(20001)), "retain");
+    assert_eq!(changed(&study, "usableMs", json!(10001)), "retain");
+    study["pairs"][0]["after"]["completionMs"] = json!(45001);
+    assert_eq!(decide(&study), "retain");
+    // When all quality scores tie, then 10% faster qualifies only without another slowdown
+    for p in study["pairs"].as_array_mut().unwrap() {
+        p["before"]["score"]["beginner"] = json!(true);
+        p["after"]["usableMs"] = json!(9900);
+        p["after"]["completionMs"] = json!(20000);
+    }
+    assert_eq!(decide(&study), "promote");
+    assert_eq!(changed(&study, "usableMs", json!(9901)), "retain");
+    assert_eq!(changed(&study, "completionMs", json!(21001)), "retain");
+}

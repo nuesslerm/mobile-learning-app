@@ -813,6 +813,46 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) == 2 and args[0] == "confirm":
+        import hashlib
+        from libraries.evaluation.python.decision import confirm
+
+        base = ROOT / "docs/plans/rca-reader/benchmarks"
+        pin = (base / "finalist.json").read_bytes()
+        candidate = json.loads(pin)
+        evidence = load(Path(args[1]))
+        require(
+            evidence["frozen"] == hashlib.sha256(pin).hexdigest(), "different finalist"
+        )
+        families = load(base / "families.json")
+        assignments = {
+            f["id"]: candidate["candidates"][candidate["route"][f["category"]]]
+            for f in families if f["split"] == "verification"
+        }
+        policy = load(base / "window.json")
+        models = {policy["incumbent"][k] for k in ("primary", "alternate")}
+        for pair in evidence["pairs"]:
+            chosen = assignments[pair["before"]["family"]]
+            calls = pair["after"]["calls"]
+            require(
+                len(calls) == 1
+                and calls[0]["model"] == chosen["model"]
+                and calls[0]["parameters"]["effort"] == chosen["effort"]
+                and all(c["model"] in models for c in pair["before"]["calls"]),
+                "different assignment",
+            )
+            for key, expected in [
+                ("renderer", candidate["renderer"]),
+                ("target", candidate["target"]),
+                ("checker", candidate["familyChecker"]),
+            ]:
+                require(pair["before"][key] == expected, "different baseline")
+        history = {
+            f["id"]: [v["input"] for v in f["history"]]
+            for f in families
+            if f["split"] == "verification"
+        }
+        return confirm(evidence["pairs"], history, policy["latency"])
     if 4 <= len(args) <= 8 and args[0] == "validate":
         sys.path.insert(0, str(Path(__file__).parent))
         from experiment_review import validate

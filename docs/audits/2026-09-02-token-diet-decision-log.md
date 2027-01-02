@@ -7156,3 +7156,7 @@ Two corrected calendar scores needed zero new invocations.
 ### 2027-01-02 · Reader verification window (#148)
 
 The rejected unfrozen assignment and substituted private checker cost zero model calls. Five CLI flow tests passed in 1.60 seconds. Three combined answers and three paired reviews used six calls. Nine deployed attempts brought the window to 56/60. Both players and all three review pairs passed on the hosted dashboard in 1.8 seconds on desktop and 19.0 seconds on the phone frame without repeating inference. Preserve the answer receipt independently from the model-call ID.
+
+### 2027-01-02 · Reader promotion rule (#148)
+
+Six experiment flow tests passed in 3.95 seconds. Replaying all three pairs through the confirmation command used zero model calls. The gate found two distinct quality gains and retained the incumbent because beginner verification failed and both matched medians lacked timing evidence. Do not assign a completion time to a missing answer.
