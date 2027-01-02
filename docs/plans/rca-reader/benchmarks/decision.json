@@ -1,0 +1,353 @@
+{
+  "result": {
+    "decision": "retain",
+    "live": 0,
+    "matched": {},
+    "ok": true,
+    "qualityWins": [
+      "seal-a",
+      "seal-b"
+    ],
+    "reasons": [
+      "failed verification in beginner",
+      "missing matched completionMs",
+      "missing matched usableMs"
+    ],
+    "speedWins": [
+      "seal-a"
+    ]
+  },
+  "local": {
+    "answers": 2,
+    "selectionRestored": true,
+    "recordsRestored": true,
+    "sequence": [
+      21,
+      20
+    ]
+  },
+  "hosted": {
+    "answers": 9,
+    "selectionRestored": true,
+    "recordsRestored": true,
+    "sequence": [
+      39,
+      38,
+      38
+    ]
+  },
+  "service": {
+    "primary": {
+      "image": "sha256:6701854a8ca83f22eb2014d0d409cdcc1780f8129784387de019ba1990095470",
+      "RCA_OPENCODE_MODELS": "opencode-go/minimax-m3.1-flash,opencode-go/minimax-m3",
+      "OPENCODE_DEFAULT_MODEL": "opencode-go/minimax-m3.1-flash"
+    },
+    "host": "04d21c5556e10f71cd0b66cef61421b07092b13a",
+    "copy": "04d21c5556e10f71cd0b66cef61421b07092b13a",
+    "executor": {
+      "image": "sha256:fd287773138bb2d00e995cece604869038c8e6ddefb8fb53e64593c481d41dcc"
+    },
+    "restored": true,
+    "selectedAndHistory": "ea39bbb02cf9273abf035fd5de2fa233dd45772e74d881827efbee87c56eda5e"
+  },
+  "observations": {
+    "local-1": {
+      "status": "failed",
+      "mode": "new",
+      "sources": 1,
+      "prompts": 2,
+      "deltasMs": [
+        4916,
+        4984,
+        4999,
+        5026,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503,
+        5503
+      ],
+      "attempts": [
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3",
+          "variant": null,
+          "outcome": "cancelled",
+          "first_ms": null,
+          "start_ms": 5001,
+          "end_ms": 5487
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "deadline",
+          "first_ms": 4910,
+          "start_ms": 4,
+          "end_ms": 30019
+        }
+      ]
+    },
+    "local-2": {
+      "status": "failed",
+      "mode": "revise",
+      "sources": 2,
+      "prompts": 1,
+      "deltasMs": [],
+      "attempts": [
+        {
+          "accepted": false,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": null,
+          "outcome": "error",
+          "first_ms": null,
+          "start_ms": 0,
+          "end_ms": 10004
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3",
+          "variant": null,
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 5003,
+          "end_ms": 30008
+        }
+      ]
+    },
+    "seal-a-1": {
+      "status": "failed",
+      "mode": "new",
+      "sources": 1,
+      "prompts": 2,
+      "deltasMs": [],
+      "attempts": [
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 1,
+          "end_ms": 30004
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3",
+          "variant": null,
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 5002,
+          "end_ms": 30005
+        }
+      ]
+    },
+    "seal-a-2": {
+      "status": "complete",
+      "mode": "continue",
+      "sources": 2,
+      "prompts": 5,
+      "deltasMs": [
+        25778,
+        25810,
+        25971,
+        26073,
+        26223,
+        26345,
+        26505,
+        26658,
+        26793,
+        26897,
+        27122,
+        27256,
+        27413,
+        27635,
+        27795,
+        27977,
+        28344,
+        28376,
+        28494,
+        28663,
+        28820
+      ],
+      "attempts": [
+        {
+          "accepted": true,
+          "role": "route",
+          "level": 0,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "finished",
+          "first_ms": 3106,
+          "start_ms": 2,
+          "end_ms": 3172
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3",
+          "variant": null,
+          "outcome": "cancelled",
+          "first_ms": null,
+          "start_ms": 5005,
+          "end_ms": 25794
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "finished",
+          "first_ms": 25774,
+          "start_ms": 2,
+          "end_ms": 28935
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 1,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 28957,
+          "end_ms": 30003
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 2,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 28957,
+          "end_ms": 30004
+        }
+      ]
+    },
+    "seal-b-1": {
+      "status": "failed",
+      "mode": "new",
+      "sources": 1,
+      "prompts": 2,
+      "deltasMs": [],
+      "attempts": [
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3.1-flash",
+          "variant": "low",
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 0,
+          "end_ms": 30005
+        },
+        {
+          "accepted": true,
+          "role": "solution",
+          "level": 0,
+          "model": "opencode-go/minimax-m3",
+          "variant": null,
+          "outcome": "deadline",
+          "first_ms": null,
+          "start_ms": 5003,
+          "end_ms": 30005
+        }
+      ]
+    }
+  },
+  "usage": [
+    {
+      "phase": "architecture",
+      "provider": "claude",
+      "attempts": 10,
+      "reported": 103297,
+      "unmetered": 0
+    },
+    {
+      "phase": "architecture",
+      "provider": "codex",
+      "attempts": 10,
+      "reported": 272286,
+      "unmetered": 0
+    },
+    {
+      "phase": "tuning",
+      "provider": "claude",
+      "attempts": 6,
+      "reported": 65119,
+      "unmetered": 0
+    },
+    {
+      "phase": "tuning",
+      "provider": "codex",
+      "attempts": 6,
+      "reported": 162871,
+      "unmetered": 0
+    },
+    {
+      "phase": "verification",
+      "provider": "claude",
+      "attempts": 3,
+      "reported": 32376,
+      "unmetered": 0
+    },
+    {
+      "phase": "verification",
+      "provider": "codex",
+      "attempts": 3,
+      "reported": 133785,
+      "unmetered": 0
+    },
+    {
+      "phase": "verification",
+      "provider": "opencode",
+      "attempts": 13,
+      "reported": 10836,
+      "unmetered": 10
+    },
+    {
+      "phase": "visual-review",
+      "provider": "claude",
+      "attempts": 4,
+      "reported": 121805,
+      "unmetered": 0
+    },
+    {
+      "phase": "visual-review",
+      "provider": "codex",
+      "attempts": 5,
+      "reported": 274985,
+      "unmetered": 0
+    }
+  ],
+  "reportedTokens": 1177360,
+  "scoredRenderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+  "displayOnly": "39b1e896a1691612d638d543f6eabfeeddb45f2965452828f4e5b0cb157ef67a",
+  "controlFrame": "a8d43033441912ceb16250091a5cf75decc41b0d844f04ef675b9a44249e0482",
+  "recording": "413ac9943bd9fe359f949f634fd0f3276024f279302d82025a6ef54677ac3946"
+}

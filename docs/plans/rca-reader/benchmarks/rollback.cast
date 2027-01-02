@@ -1,0 +1,11 @@
+{"version": 2, "width": 132, "height": 36, "timestamp": 1798877626, "title": "Reader benchmark verification"}
+[0, "o", "$ python3 .context/tmp/148/decision148.py && clis/target/debug/wf rca experiment confirm docs/plans/rca-reader/benchmarks/held.json\r\n"]
+[0.4079, "o", "Restored local {'answers': 2, 'selectionRestored': True, 'recordsRestored': True, 'sequence': [21, 20]} hosted {'answers': 9, 'selectionRestored': True, 'recordsRestored': True, 'sequence': [39, 38, 38]}\r\n"]
+[0.40809, "o", "local-1 failed 2 prompts 17 deltas\r\n"]
+[0.40821, "o", "local-2 failed 1 prompts 0 deltas\r\n"]
+[0.40848, "o", "seal-a-1 failed 2 prompts 0 deltas\r\n"]
+[0.40874, "o", "seal-a-2 complete 5 prompts 21 deltas\r\n"]
+[0.40904, "o", "seal-b-1 failed 2 prompts 0 deltas\r\n"]
+[0.40937, "o", "60 charged \u00b7 59 dispatched \u00b7 1 setup failure \u00b7 10 unmetered \u00b7 no active work\r\n"]
+[0.40954, "o", "{'decision': 'retain', 'live': 0, 'matched': {}, 'ok': True, 'qualityWins': ['seal-a', 'seal-b'], 'reasons': ['failed verification in beginner', 'missing matched completionMs', 'missing matched usableMs'], 'speedWins': ['seal-a']}\r\n"]
+[0.66155, "o", "{\"decision\":\"retain\",\"live\":0,\"matched\":{},\"ok\":true,\"qualityWins\":[\"seal-a\",\"seal-b\"],\"reasons\":[\"failed verification in beginner\",\"missing matched completionMs\",\"missing matched usableMs\"],\"speedWins\":[\"seal-a\"]}\r\n"]

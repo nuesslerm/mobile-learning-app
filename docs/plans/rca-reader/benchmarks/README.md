@@ -1,5 +1,7 @@
 # Reader benchmark evidence
 
+[Final pipeline decision](decision.md) · [Held-out comparisons](held.md) · [Development cases](campaign.md) · [Private history](https://ch-hg4fr66cj4.taila61461.ts.net:8898/trends.html#history)
+
 ## January 2 baseline
 
 The [sanitized snapshot](snapshot.json) includes the 514 journey records and 81 measured experiment rows used by the January 2 prototype. The 59 additional archived study entries already serve as comparison references. The snapshot omits private prompts, original input, answers, reviewer prose, payloads and recording URLs. Recording flags describe availability in the private source catalog.
