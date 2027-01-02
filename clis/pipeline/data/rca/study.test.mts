@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   studyPairs,
+  investigations,
+  readerVersion,
   fieldChoices,
   studyFields,
   studyChanges,
@@ -124,4 +126,60 @@ test('Given a revised Reader, when scoring the rerender, then preserve both orig
     counts: [0, 1],
     n: 1,
   });
+});
+
+test('Given a new investigation, when finding the original failures, then match the model and exact capture step without rewriting the verdict', () => {
+  const prior = {
+    ...base,
+    task: 'workers',
+    inputHash: 'capture',
+    variant: 'hybrid',
+  };
+  const revised = {
+    ...prior,
+    phase: 'investigation',
+    effort: 'low',
+    card: { step: 1, correctness: true, beginner: true },
+  };
+  const codeOnly = { ...prior, card: { step: 1, correctness: false } };
+  const rows = [
+    prior,
+    codeOnly,
+    revised,
+    { ...prior, reused: true },
+    { ...prior, inputHash: 'other' },
+    { ...prior, model: 'other' },
+    { ...prior, card: { step: 2, beginner: false } },
+  ];
+  assert.deepEqual(investigations(rows), [
+    { row: revised, originals: [prior, codeOnly] },
+  ]);
+  assert.equal(prior.card.beginner, false);
+});
+
+test('Given a Reader-only fix, when inspecting the investigation, then keep the original failure linked to the same answer', () => {
+  const row = { ...base, inputHash: 'capture', rerender: { pass: true } };
+  assert.deepEqual(investigations([row]), [{ row, originals: [row] }]);
+});
+
+test('Given a second design pass, when viewing the latest evidence, then link the failed trial and the original answer separately', () => {
+  const prior = { ...base, task: 'workers', inputHash: 'capture' };
+  const trial = { ...prior, phase: 'investigation', startedNs: '31' };
+  const latest = {
+    ...trial,
+    phase: 'design',
+    startedNs: '45',
+    card: { step: 1, correctness: true, beginner: true },
+  };
+  assert.deepEqual(investigations([prior, latest, trial]), [
+    { row: latest, originals: [prior, trial] },
+  ]);
+});
+
+test('Given a later ungraded preview, when sharing the judged answer, then keep the recorded review selected unless the link requests the preview', () => {
+  const row = { preview: true, rerender: { pass: false } };
+  assert.equal(readerVersion(row, null), 'updated');
+  assert.equal(readerVersion(row, 'preview'), 'preview');
+  assert.equal(readerVersion(row, 'original'), 'original');
+  assert.equal(readerVersion({}, 'preview'), 'original');
 });

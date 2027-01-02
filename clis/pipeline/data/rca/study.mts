@@ -33,7 +33,16 @@ const studyTime = (r) =>
     true
   );
 const studyLabel = (r) =>
-  [studyModel(r), r.effort, studyPrompt(r), r.fast ? 'Fast' : null]
+  [
+    studyModel(r),
+    r.effort,
+    isInvestigation(r)
+      ? (r.phase === 'design' ? 'API example' : 'Reader') +
+        ' ' +
+        r.promptHash.slice(0, 8)
+      : studyPrompt(r),
+    r.fast ? 'Fast' : null,
+  ]
     .filter(Boolean)
     .join(' · ');
 const studySide = (rows, index) => rows.map((pair) => pair[index]);
@@ -235,6 +244,126 @@ function changeCard(parent, entry) {
   el('strong', foot, 'Compare →');
 }
 
+const investigationRoute = {
+  study: 'investigations',
+  call: null,
+  baseline: null,
+  candidate: null,
+};
+
+const isInvestigation = (r) => ['investigation', 'design'].includes(r.phase);
+function sameCapture(a, b) {
+  return (
+    a.inputHash &&
+    a.inputHash === b.inputHash &&
+    a.task === b.task &&
+    a.model === b.model &&
+    a.variant === b.variant &&
+    a.card.step === b.card.step
+  );
+}
+
+export function investigations(rows) {
+  const measured = rows.filter((r) => r.phase && !r.reused);
+  const trials = measured.filter((r) => isInvestigation(r) || r.rerender);
+  const latest = trials.filter(
+    (r) =>
+      !trials.some(
+        (later) =>
+          sameCapture(later, r) && Number(later.startedNs) > Number(r.startedNs)
+      )
+  );
+  return latest.map((row) => ({
+    row,
+    originals: measured.filter(
+      (r) =>
+        (r !== row || row.rerender) &&
+        sameCapture(r, row) &&
+        (r.card.beginner === false || r.card.correctness === false)
+    ),
+  }));
+}
+
+function investigationLink(actions, rows) {
+  if (rows.some(isInvestigation))
+    go(actions, 'Investigations', 'experiments', investigationRoute, 'primary');
+}
+
+function investigationView(rows) {
+  const items = investigations(rows);
+  const fresh = items.filter(({ row }) => isInvestigation(row));
+  const passed = fresh.filter(
+    ({ row }) =>
+      row.card.correctness === true &&
+      (row.rerender?.pass ?? row.card.beginner) === true
+  );
+  const actions = heading(
+    'Investigations',
+    passed.length +
+      ' of ' +
+      fresh.length +
+      ' latest answers passed both checks. Related failures share the model, input and step. Speed and effort can differ.'
+  );
+  go(actions, 'Experiment history', 'experiments', { study: null, call: null });
+  const grid = el('div', main, null, 'study-grid change-grid');
+  for (const { row, originals } of items.sort(
+    (a, b) =>
+      a.row.task.localeCompare(b.row.task) ||
+      a.row.model.localeCompare(b.row.model) ||
+      a.row.card.step - b.row.card.step
+  )) {
+    const card = el('section', grid, null, 'panel change-card');
+    const review = row.rerender || row.reviews?.[0];
+    el('span', card, studyLabel(row), 'change-top');
+    el('h2', card, studyTask(row) + ' · ' + step(row.card));
+    if (row.rerender)
+      el('p', card, 'Reader layout change on the original answer.');
+    for (const [label, score] of [
+      ['Code', row.card.correctness],
+      ['Explanation', row.rerender?.pass ?? row.card.beginner],
+    ]) {
+      const metric = el('div', card, null, 'change-top');
+      el('span', metric, label);
+      el(
+        'strong',
+        metric,
+        studyVerdict(score),
+        score == null ? '' : score ? 'good' : 'bad'
+      );
+    }
+    if (row.recovered)
+      el(
+        'p',
+        card,
+        'Recovered from the recorded final event after a receipt check failed.'
+      );
+    if (!row.card.correctness) el('p', card, studyCodeReason(row));
+    if (review?.reason) el('p', card, review.reason);
+    const foot = el('div', card, null, 'change-foot');
+    el(
+      'span',
+      foot,
+      studyTime(row) + ' Berlin · ' + fmt(row.card.completionMs)
+    );
+    go(
+      foot,
+      'Replay →',
+      'experiments',
+      { ...investigationRoute, call: row.id },
+      'more'
+    );
+    if (originals.length)
+      go(
+        card,
+        'Original failures (' + originals.length + ')',
+        'experiments',
+        { ...investigationRoute, originals: row.id },
+        'more'
+      );
+  }
+  if (history.state?.y) scrollTo(0, history.state.y);
+}
+
 function failureLinks(parent, rows) {
   const links = el('div', parent, null, 'failure-links');
   for (const [study, name, metric] of [
@@ -255,53 +384,65 @@ function failureLinks(parent, rows) {
   }
 }
 
-function failureView(rows, study, changes) {
+function failureView(rows, study, changes, related) {
   const metric = study === 'code' ? 'correctness' : 'beginner';
   const measured = rows.filter((r) => r.phase && !r.reused);
   const judged = measured.filter((r) => typeof r.card[metric] === 'boolean');
-  const failed = judged
-    .filter((r) => r.card[metric] === false)
-    .sort((a, b) => Number(b.startedNs) - Number(a.startedNs));
+  const failed =
+    related?.originals ??
+    judged
+      .filter((r) => r.card[metric] === false)
+      .sort((a, b) => Number(b.startedNs) - Number(a.startedNs));
   const unknown = measured.length - judged.length;
   const actions = heading(
-    cap(study) + ' failures',
-    failed.length +
-      ' failed out of ' +
-      judged.length +
-      ' scored' +
-      (unknown ? ' · ' + unknown + ' not reviewed' : '') +
-      ' · All experiments'
+    related
+      ? studyTask(related.row) + ' · Original failures'
+      : cap(study) + ' failures',
+    related
+      ? studyLabel(related.row) + ' · ' + step(related.row.card)
+      : failed.length +
+          ' failed out of ' +
+          judged.length +
+          ' scored' +
+          (unknown ? ' · ' + unknown + ' not reviewed' : '') +
+          ' · All experiments'
   );
   go(actions, 'Experiment history', 'experiments', { study: null, call: null });
+  investigationLink(actions, rows);
   const list = el('div', main, null, 'study-grid change-grid');
-  for (const row of failed) {
-    const pair = changes.find((c) => c.pairs.some((p) => p.includes(row)));
-    const link = go(
-      list,
-      '',
-      'experiments',
-      {
-        call: row.id,
-        baseline: pair?.baseline,
-        candidate: pair?.candidate,
-        reader: row.rerender ? 'original' : null,
-      },
-      'panel change-card'
-    );
-    el('span', link, studyLabel(row), 'change-top');
-    el('h2', link, studyTask(row) + ' · ' + step(row.card));
-    const reason =
-      metric === 'correctness'
-        ? studyCodeReason(row)
-        : row.reviews?.[0]?.reason || row.review;
-    el('p', link, reason || 'Reviewer comment unavailable.');
-    if (row.rerender?.pass && metric === 'beginner')
-      el('strong', link, 'Passed on the updated Reader', 'good');
-    const foot = el('div', link, null, 'change-foot');
-    el('span', foot, studyTime(row) + ' Berlin');
-    el('strong', foot, 'Inspect →');
-  }
+  for (const row of failed) failureCard(list, row, changes, related, metric);
   if (history.state?.y) scrollTo(0, history.state.y);
+}
+
+function failureCard(list, row, changes, related, metric) {
+  const pair = changes.find((c) => c.pairs.some((p) => p.includes(row)));
+  const link = go(
+    list,
+    '',
+    'experiments',
+    {
+      call: row.id,
+      originals: related?.row.id,
+      baseline: pair?.baseline,
+      candidate: pair?.candidate,
+      reader: row.rerender ? 'original' : null,
+    },
+    'panel change-card'
+  );
+  el('span', link, studyLabel(row), 'change-top');
+  el('h2', link, studyTask(row) + ' · ' + step(row.card));
+  const reason =
+    metric === 'correctness' || (related && row.card.correctness === false)
+      ? studyCodeReason(row)
+      : row.reviews?.[0]?.reason || row.review;
+  el('p', link, reason || 'Reviewer comment unavailable.');
+  if (related && row.card.correctness === false && row.reviews?.[0]?.reason)
+    el('p', link, row.reviews[0].reason);
+  if (row.rerender?.pass && metric === 'beginner')
+    el('strong', link, 'Passed on the updated Reader', 'good');
+  const foot = el('div', link, null, 'change-foot');
+  el('span', foot, studyTime(row) + ' Berlin');
+  el('strong', foot, 'Inspect →');
 }
 
 function studyIndex(groups, changes) {
@@ -316,6 +457,7 @@ function studyIndex(groups, changes) {
     { study: 'custom', call: null },
     'secondary'
   );
+  investigationLink(actions, [...groups.values()].flat());
   failureLinks(main, [...groups.values()].flat());
   const grid = el('div', main, null, 'study-grid change-grid');
   for (const item of changes) changeCard(grid, item);
@@ -330,15 +472,26 @@ function studyTrail() {
     !history.state?.inside &&
     (params.has('candidate') ||
       params.has('call') ||
-      ['code', 'explanation', 'screen', 'custom'].includes(params.get('study')))
+      ['code', 'explanation', 'screen', 'custom', 'investigations'].includes(
+        params.get('study')
+      ))
   ) {
     back.href = urlFor(
       'experiments',
       params.has('call')
-        ? ['code', 'explanation'].includes(params.get('study'))
-          ? { call: null, candidate: null, baseline: null }
+        ? ['code', 'explanation', 'investigations'].includes(
+            params.get('study')
+          )
+          ? {
+              call: null,
+              candidate: null,
+              baseline: null,
+              originals: params.get('originals'),
+            }
           : { call: null }
-        : { candidate: null, baseline: null, study: null }
+        : params.has('originals')
+          ? investigationRoute
+          : { candidate: null, baseline: null, study: null }
     );
   }
 }
@@ -414,9 +567,11 @@ export function studyCodeReason(row) {
   return 'No code verdict was recorded.';
 }
 
-function readerMedia(panel, row, updated) {
+function readerMedia(panel, row, version) {
   if (!/^[a-f0-9-]{36}$/.test(row.receipt)) return;
-  const path = 'clips/' + row.receipt + (updated ? '-updated' : '');
+  const preview = version === 'preview';
+  const path =
+    'clips/' + row.receipt + (version === 'original' ? '' : '-' + version);
   if (row.clip) {
     const video = el('video', panel, null, 'reader-clip');
     video.controls = true;
@@ -430,7 +585,11 @@ function readerMedia(panel, row, updated) {
   }
   if (row.frames) {
     const frames = el('details', panel, null, 'judge-frames');
-    el('summary', frames, 'Screens reviewed by the judge');
+    el(
+      'summary',
+      frames,
+      preview ? 'Preview screenshots' : 'Screens reviewed by the judge'
+    );
     for (const mode of ['compact', 'expanded']) {
       const src = path + '-' + mode + '.png';
       const link = el('a', frames, cap(mode) + ' view ↗');
@@ -439,13 +598,20 @@ function readerMedia(panel, row, updated) {
       image.loading = 'lazy';
       image.style.aspectRatio = '2 / 1';
       image.style.objectFit = 'contain';
-      image.alt = cap(mode) + ' Reader image used in the review';
+      image.alt =
+        cap(mode) +
+        (preview ? ' Reader preview' : ' Reader image used in the review');
       image.src = src;
     }
   }
 }
 
-function studyDetails(opened, pairs, changes) {
+export function readerVersion(row, reader) {
+  if (row.preview && reader === 'preview') return 'preview';
+  return row.rerender && reader !== 'original' ? 'updated' : 'original';
+}
+
+function studyDetails(opened, pairs, rows) {
   const pair = pairs.find((p) => p.includes(opened));
   const actions = heading(
     studyTask(opened),
@@ -467,19 +633,21 @@ function studyDetails(opened, pairs, changes) {
       if (row === opened) link.setAttribute('aria-current', 'page');
     });
   const panel = el('section', main, null, 'study-detail');
-  const updated = !!opened.rerender && params.get('reader') !== 'original';
-  if (opened.rerender) {
+  const version = readerVersion(opened, params.get('reader'));
+  if (opened.rerender || opened.preview) {
     const versions = el('div', panel, null, 'actions reader-versions');
-    for (const [label, original] of [
-      ['Original Reader', true],
-      ['Updated Reader', false],
+    for (const [label, reader, available] of [
+      ['Original Reader', 'original', true],
+      ['Updated Reader', 'updated', opened.rerender],
+      ['Latest preview', 'preview', opened.preview],
     ]) {
-      const current = original !== updated;
+      if (!available) continue;
+      const current = reader === version;
       const link = go(
         versions,
         label,
         'experiments',
-        { reader: original ? 'original' : 'updated' },
+        { reader },
         current ? 'primary' : 'secondary'
       );
       if (current) link.setAttribute('aria-current', 'page');
@@ -487,44 +655,50 @@ function studyDetails(opened, pairs, changes) {
     el(
       'p',
       panel,
-      'Same model answer. Each Reader version was reviewed separately.'
+      version === 'preview'
+        ? 'Same answer on the latest layout. No vision score for this preview.'
+        : 'Scores apply to this recording only.'
     );
   } else {
-    const fix = changes
-      .flatMap((c) => c.pairs)
-      .map((pair) => pair[1])
-      .find(
-        (r) =>
-          r.rerender &&
-          r.model === opened.model &&
-          r.task === opened.task &&
-          r.inputHash === opened.inputHash &&
-          !!r.fast === !!opened.fast &&
-          r.effort === opened.effort
-      );
+    const fix = investigations(rows).find(({ originals }) =>
+      originals.includes(opened)
+    )?.row;
     if (fix)
       go(
         panel,
-        'See the revised explanation →',
+        'See the revised explanation → ' + studyLabel(fix),
         'experiments',
         {
+          ...investigationRoute,
           call: fix.id,
-          baseline: null,
-          candidate: null,
-          study: null,
-          reader: 'updated',
+          reader: fix.rerender ? 'updated' : null,
         },
         'more'
       );
   }
-  if (updated)
+  if (version === 'preview')
+    opened = {
+      ...opened,
+      clip: true,
+      frames: true,
+      reviews: [],
+      review: null,
+      card: { ...opened.card, beginner: null },
+    };
+  if (version === 'updated')
     opened = {
       ...opened,
       ...opened.rerender,
       reviews: [opened.rerender],
       card: { ...opened.card, beginner: opened.rerender.pass },
     };
-  readerMedia(panel, opened, updated);
+  if (opened.recovered)
+    el(
+      'p',
+      panel,
+      'Recovered from the recorded final event after a receipt check failed.'
+    );
+  readerMedia(panel, opened, version);
   const answers = el('div', panel, null, 'answer-grid');
   readerExplanation(answers, opened);
   readerCode(answers, opened, studyCodeReason(opened));
@@ -671,6 +845,14 @@ export async function studyView() {
   }
   const changes = studyChanges(groups);
   const mode = params.get('study');
+  if (!params.has('call') && mode === 'investigations') {
+    const related = investigations(rows).find(
+      ({ row }) => row.id === params.get('originals')
+    );
+    return related
+      ? failureView(rows, mode, changes, related)
+      : investigationView(rows);
+  }
   if (!params.has('call') && ['code', 'explanation'].includes(mode))
     return failureView(rows, mode, changes);
   return studyRoute(rows, groups, changes);
@@ -709,7 +891,8 @@ function studyRoute(rows, groups, changes) {
   const pairs = studyPairs(left, right);
   if (params.has('call')) {
     const picked = rows.find((r) => r.id === params.get('call'));
-    if (picked) return studyDetails(picked, pairs, changes);
+    if (picked)
+      return studyDetails(picked, isInvestigation(picked) ? [] : pairs, rows);
     heading(
       'Answer unavailable',
       'This invocation is missing from this report.'

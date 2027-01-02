@@ -16,6 +16,9 @@ LIMITS = {
     "refinement": 6,
     "diagram": 3,
     "rerender": 1,
+    "investigation": 12,
+    "design": 6,
+    "design-layout": 2,
 }
 
 

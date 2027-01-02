@@ -43,6 +43,7 @@ function urlFor(route, changes = {}) {
     t: null,
     rate: null,
     reader: null,
+    originals: null,
     ...changes,
   })) {
     if (value == null || value === '') url.searchParams.delete(key);

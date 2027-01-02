@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from sqlite3 import Row
 from concurrent.futures import ThreadPoolExecutor
 from types import ModuleType
 
@@ -241,6 +242,8 @@ def run(api: ModuleType, args: list, *, include_answers: bool = False) -> dict:
         require(len(args) == 3, "prepare <study> <inputs>")
         return prepare(api, ledger, Path(args[2]))
     plan = api.load(root / "plan.json")
+    if args[0] == "investigate":
+        return investigate(api, ledger, plan, args)
     if args[0] in ("teach", "refine", "diagram"):
         return teaching(api, ledger, plan, args)
     if args[0] == "optimize":
@@ -254,6 +257,116 @@ def run(api: ModuleType, args: list, *, include_answers: bool = False) -> dict:
     if args[0] == "results":
         return results(api, ledger, plan, include_answers=include_answers)
     return screen(api, ledger, plan, args)
+
+
+def investigate(api: ModuleType, ledger: Ledger, original: dict, args: list) -> dict:
+    design = args[2:3] == ["design"]
+    if design:
+        args = args[:2] + args[3:]
+    rerender = design and args[2:3] == ["rerender"]
+    require(
+        args[2:] in (["plan"], ["run"])
+        or (len(args) == 4 and (args[2] == "judge" or rerender)),
+        "investigate <study> [design] plan|run|judge <frames>",
+    )
+    current = api.manifest(api.REGISTRY / "screen.json")
+    require(current["contract"] == original["contract"], "contract changed")
+    plan = dict(current, inputs=original["inputs"], access=original["access"])
+    phase = "design" if design else "investigation"
+    cases = ["workers"] if design else ["water", "oranges", "workers"]
+    settings: dict = dict(phase=phase, budget=6 if design else 12, cases=cases)
+    tasks = []
+    for case in cases:
+        for model, effort in (("claude-sonnet-5-5", "medium"), ("gpt-6.2-sol", "low")):
+            if case == "water" and model == "gpt-6.2-sol":
+                continue
+            (base,) = [
+                c
+                for c in current["candidates"]
+                if (c["model"], c["effort"]) == (model, effort)
+            ]
+            stage = base["stages"][0]
+            if model == "gpt-6.2-sol" and case == "oranges":
+                stage = dict(stage, parameters=dict(stage["parameters"], fast=True))
+            for step in [1, 2] if case == "workers" else [1]:
+                tasks.append(
+                    (case, dict(base, id=digest(stage), stages=[stage]), step, 1)
+                )
+    proposal = dict(
+        variants=tasks,
+        inputs=plan["inputs"],
+        rubrics=[
+            digest((api.REGISTRY / (name + "-v1.txt")).read_text())
+            for name in ("visual", "algorithm-visual")
+        ],
+    )
+    if args[2] == "plan":
+        return dict(
+            proposal=proposal, answers=len(tasks), reviews=2 if design else 5, live=0
+        )
+    pin = ledger.path / (phase + ".json")
+    if args[2] == "run" and not pin.exists():
+        with pin.open("x") as f:
+            f.write(encode(proposal))
+    require(digest(api.load(pin)) == digest(proposal), "investigation changed")
+    if args[2] == "run":
+        return screen(api, ledger, plan, args, proposal, settings)
+    with ledger.transaction() as db:
+        records = db.execute(
+            "SELECT phase,receipt,meta FROM calls WHERE state='complete' AND phase IN ('teaching',?)",
+            (phase,),
+        ).fetchall()
+    pairs = []
+    for case, candidate, step, _ in tasks:
+        if case == "workers" and step == 1:
+            continue
+
+        def matches(row: Row) -> bool:
+            meta = json.loads(row["meta"])
+            stage = meta["stage"]
+            if (
+                meta["case"] != case
+                or stage["id"] != "answer"
+                or stage["model"] != candidate["model"]
+                or meta["step"] != step
+            ):
+                return False
+            if row["phase"] == phase:
+                return (
+                    meta["proposal"] == digest(proposal)
+                    and meta["candidate"] == candidate["id"]
+                )
+            return (
+                case != "workers"
+                and meta["inputHash"] == plan["inputs"][case + "-1.json"]
+                and stage["prompt"] == "answer@1.1.0"
+                and stage["parameters"] == candidate["stages"][0]["parameters"]
+            )
+
+        selected = [r for r in records if matches(r)]
+        (target,) = [r["receipt"] for r in selected if r["phase"] == phase]
+        controls = [r["receipt"] for r in selected if r["phase"] == "teaching"]
+        require(
+            len(controls) == int(case != "workers"),
+            "need one matched algorithm control",
+        )
+        pairs.append((target, next(iter(controls), None)))
+    if rerender:
+        settings = dict(settings, phase="design-layout", budget=2)
+    return dict(
+        reviews=[
+            review(
+                api,
+                ledger,
+                plan,
+                target,
+                Path(args[3]),
+                control,
+                dict(settings, variants=True),
+            )
+            for target, control in pairs
+        ]
+    )
 
 
 def teaching(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
@@ -532,7 +645,11 @@ def screen(
         ]
         require(len(tasks) == 16, "unexpected finalist plan")
 
-    if change and config and args[0] in ("teach", "refine", "diagram"):
+    if change and config and args[0] == "investigate":
+        require("gpt-6.2-sol" in settings["fastModels"], "Fast unavailable")
+        phase = config["phase"]
+        tasks = change["variants"]
+    elif change and config and args[0] in ("teach", "refine", "diagram"):
         phase = config.get("phase", "teaching")
         require("gpt-6.2-sol" in settings["fastModels"], "Fast unavailable")
         tasks = [
@@ -713,12 +830,15 @@ def assessments(api: ModuleType, ledger: Ledger, records: list) -> tuple[dict, l
                 evidence=row["receipt"],
                 **{"pass": grade["pass"] and grade["diagram"] and grade["glanceable"]},
             )
-            if row["phase"] != "rerender":
+            if row["phase"] == "investigation" and meta.get("control") == uid:
+                continue
+            layout = row["phase"] in ("rerender", "design-layout")
+            if not layout:
                 reviews.setdefault(uid, []).append(summary)
             details.append(
                 dict(
                     target=uid,
-                    rerender=row["phase"] == "rerender",
+                    rerender=layout,
                     **summary,
                     reason=grade.get("reason"),
                     diagram=grade["diagram"],
@@ -866,7 +986,8 @@ def results(
                         loadEnd=result.get("loadEnd"),
                         fast=stage["parameters"].get("fast"),
                     )
-                    if record["phase"] in ("teaching", "refinement", "diagram")
+                    if record["phase"]
+                    in ("teaching", "refinement", "diagram", "investigation", "design")
                     else {}
                 ),
                 promptHash=stage["revision"],
@@ -886,6 +1007,7 @@ def results(
                 endedNs=str(record["ended"]),
                 missing=normalized["missing"],
                 rawMissing=raw_missing,
+                **(dict(recovered=True) if result.get("recovered") else {}),
                 **(
                     dict(answer=answer_sections(formatted, code))
                     if include_answers
@@ -918,6 +1040,9 @@ def results(
         refinementUsage=ledger.summary("refinement"),
         diagramUsage=ledger.summary("diagram"),
         rerenderUsage=ledger.summary("rerender"),
+        investigationUsage=ledger.summary("investigation"),
+        designUsage=ledger.summary("design"),
+        designLayoutUsage=ledger.summary("design-layout"),
         definition=plan["definition"],
         versions=plan["access"]["versions"],
         contract=plan["contract"],
@@ -1061,7 +1186,7 @@ def review(
         if config
         else "exploration"
     )
-    rubric = "algorithm-visual" if config else "visual"
+    rubric = "algorithm-visual" if config and meta["case"] != "workers" else "visual"
     sub = "codex" if target["sub"] == "claude" else "claude"
     model = "gpt-6.2-sol" if sub == "codex" else "claude-sonnet-5-5"
     text = (api.REGISTRY / (rubric + "-v1.txt")).read_text()
@@ -1104,6 +1229,7 @@ def review(
         dict(
             case=meta["case"],
             judges=[first, receipt],
+            control=partner if phase == "investigation" else None,
             hashes=hashes,
             revision=api.manifest(api.REGISTRY / "screen.json")["revision"],
         ),

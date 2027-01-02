@@ -7113,3 +7113,9 @@ and review screenshots and returned to the comparison in 5.0 s. The direct
 failure-to-revision journey took 8.0 s and the archived Words replay took 8.2 s.
 All three used saved evidence with zero inference. Keep the saved comparisons
 for testing navigation independently from live model runs.
+
+### 2027-01-02 · Reader failure investigations
+
+- The plan preview made zero calls. The first investigation used seven generations and five paired visual reviews, reporting 347,295 tokens. All seven passed deterministic checks but all four design explanations failed.
+- Limit the second pass to design notes. Four generations and two paired reviews reported 164,286 tokens. Two layout reviews of those same answers reported 62,915 tokens. The latest independently graded result was five of seven. The two Sol design answers remained below the reviewer threshold.
+- Keep the bounded investigations and separate ungraded previews. Replaying all seven final layouts on a browser device and browsing the archived comparisons used zero additional model calls. Totals include reported input and cached usage and are not a billing estimate. See the [failure analysis](../plans/rca-reader/experiments/investigations.md).

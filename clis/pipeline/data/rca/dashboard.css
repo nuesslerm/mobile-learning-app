@@ -1352,3 +1352,13 @@ body {
   .study-filters { gap: 5px; }
   #dashboard .study-filters select { font-size: 13px; padding: 6px 3px; min-height: 44px; }
 }
+#dashboard .change-card a.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+}
+#dashboard .change-card .change-foot:has(a.more) {
+  align-items: center;
+  padding-top: 4px;
+}

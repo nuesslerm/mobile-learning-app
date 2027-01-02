@@ -694,10 +694,21 @@ def dashboard(
                 row["review"] = row["reviews"][-1]["reason"]
             if include_answers:
                 prompt = prompts.get(row["prompt"].split(" ")[0])
-                if prompt and prompt["digest"] == row["promptHash"]:
-                    row["instruction"] = (
-                        prompt["template"].removeprefix("{reader}").strip()
-                    )
+                if prompt:
+                    addition = prompt["template"].removeprefix("{reader}").strip()
+                    # The shared Reader builder can change independently of the experiment suffix.
+                    if prompt["digest"] == row["promptHash"] or (
+                        addition
+                        and (study / (receipt + ".json")).is_file()
+                        and addition
+                        in load(study / (receipt + ".json"))["parts"][0]["text"]
+                    ):
+                        row["instruction"] = addition
+                if all(
+                    (directory / "clips" / (receipt + "-preview" + suffix)).is_file()
+                    for suffix in (".mp4", "-compact.png", "-expanded.png")
+                ):
+                    row["preview"] = True
                 row["frames"] = all(
                     (directory / "clips" / (receipt + suffix)).is_file()
                     for suffix in ("-compact.png", "-expanded.png")
@@ -790,6 +801,7 @@ def main(args: list[str]) -> dict:
         "teach",
         "refine",
         "diagram",
+        "investigate",
         "results",
         "replay",
         "review",

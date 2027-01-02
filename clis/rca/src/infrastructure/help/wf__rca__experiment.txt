@@ -84,3 +84,15 @@ Reader-drawn basin on Sol Fast (two answers and one review). Each
 uses fresh matched inputs and the same independent visual rubric.
 Rerender admits one separate visual review of the same two answers
 after a Reader change. Original prompt scores remain unchanged.
+
+  investigate <study> [design] plan|run|judge <frames>
+
+Test the current Reader instructions on the retained teaching inputs.
+The first run pins the new prompt hashes separately. Seven generations
+and five paired reviews cover Water, Oranges and both Workers steps.
+Include the matched teaching controls in the frame directory. Control
+scores stay with the original study. Plan makes no model calls.
+For a design-only change use design before the action. Its separate
+pin covers just the two Workers sequences and two paired reviews.
+Use investigate <study> design rerender <frames> for two separate
+layout reviews on those same answers. Keep the original frames.
