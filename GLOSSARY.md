@@ -132,6 +132,18 @@ One configuration being evaluated, including the model, reasoning effort and **p
 
 One execution of an **experiment candidate** on one **evaluation case** under specified input conditions. A trial can include multiple **model invocations** and follow-up steps.
 
+**Reader benchmark**
+
+A group of **Reader tests** for one named change at a particular revision on one device type.
+
+**Reader test**
+
+One attempt at a problem under a particular configuration. The initial **Reader submission** and its follow-ups belong to the same test.
+
+**Reader submission**
+
+One step in a **Reader test** where the learner supplies new input. A submission can trigger several **model invocations** and has its own outcome.
+
 **Timing target**
 
 A point at which to measure whether a result is available. Missing a timing target leaves the **trial** running.
