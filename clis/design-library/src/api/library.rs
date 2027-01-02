@@ -216,6 +216,24 @@ mod tests {
     }
 
     #[test]
+    fn given_a_centred_label_whose_boxes_cannot_follow_its_words_when_its_script_runs_then_it_is_centred_across_the_outer_box() {
+        // Given two segments, each a label centred in a line box too short to size itself to
+        let segment = |x: f64| {
+            let label = json!({ "type": "text", "name": "Go", "x": x + 40.0, "y": 8, "width": 20, "height": 18, "characters": "Go", "lines": 1,
+                "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600 } });
+            painted("segment", [x, 0.0, 100.0, 34.0], json!({ "children": [painted("span", [x + 40.0, 10.0, 20.0, 14.0], json!({ "children": [label] }))] }))
+        };
+
+        // When its script runs
+        let ran = drawn_card("centred", painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 34.0], json!({ "children": [segment(0.0), segment(100.0)] })));
+
+        // Then each label and its line box span their segment, the words in the middle
+        let line = &ran[2][0]["children"][0]["children"][0]["children"][1]["children"][0];
+        let text = &line["children"][0];
+        assert_eq!((&line["x"], &line["width"], &text["x"], &text["width"], &text["textAlignHorizontal"]), (&json!(0), &json!(100), &json!(0), &json!(100), &json!("CENTER")), "{line}");
+    }
+
+    #[test]
     fn given_a_flex_column_inside_a_placed_box_when_its_script_runs_then_the_column_stays_where_it_was_drawn() {
         // Given a placed card that holds a column, the column's two lines centred in it with a gap of 6
         crate::register_help();

@@ -252,6 +252,22 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
   return false;
 }
 
+// A label whose boxes cannot follow its words is spread across the outermost, so other words stay in its middle.
+function centre(nodes: CanvasNode[]): void {
+  const text = nodes[nodes.length - 1] as Text;
+  const { width } = nodes[0];
+  text.textAutoResize = 'HEIGHT';
+  text.textAlignHorizontal = 'CENTER';
+  nodes.slice(1).forEach((node, at) => {
+    if ((nodes[at] as Frame).layoutMode !== 'NONE') {
+      node.layoutSizingHorizontal = 'FILL';
+      return;
+    }
+    (node as Frame).resize(width, node.height);
+    node.x = 0;
+  });
+}
+
 // Lets each box that holds only one text, however deep, take that text's size, so a text changed in an instance is shown
 // whole: a centred label widens its boxes, other text keeps their width and grows them down where that moves nothing.
 function flow(root: Frame, run: Run): boolean {
@@ -277,7 +293,9 @@ function flow(root: Frame, run: Run): boolean {
     const label = line && centred;
     // A line deeper in a busier box (a header's title) keeps to one line: its box is no wider than the words were.
     const fills = !label && (!line || nodes[0] === root);
-    if (!(fills && grow(nodes, true, run)) && !(line && grow(nodes, false, run))) grown = false;
+    if ((fills && grow(nodes, true, run)) || (line && grow(nodes, false, run))) continue;
+    grown = false;
+    if (label) centre(nodes);
   }
   return grown;
 }
