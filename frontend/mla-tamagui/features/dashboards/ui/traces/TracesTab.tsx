@@ -1,14 +1,16 @@
-import type { CiScreenFigures, CiTimingFigures, CiTracesReport } from '@db/ci-store';
+import type { CiReportRun, CiScreenFigures, CiTimingFigures, CiTracesReport } from '@db/ci-store';
 import { Logger } from '@lib/logging';
 import type { Breakpoint } from '@lib/skin';
 import { Row, Stack, Text } from '@lib/skin/layout';
 import { Badge, Button, Card, CardContent, Chip, ScreenScroll, SegmentedControl, Separator } from '@lib/skin/ui';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { formatMean, formatPerRun, screenRows, servicesOf, SPLIT_CALLS, SPLIT_KINDS, useCaseRows, type UseCaseRow, type UseCaseSort } from '../../domain/ci/traceView';
 import { formatNumber, plural } from '../../domain/figures';
 import { useCiReport } from '../../state/ciQueries';
 import { Cell, PageColumn } from '../shared/layout';
+import { RunTrace } from '../ci/RunTrace';
 import { CardTitle, EmptyCard, ReportState } from '../shared/StatusCard';
 
 const PAGE = 40;
@@ -171,6 +173,17 @@ function ScreensCard({ traces, wide }: { traces: CiTracesReport; wide: boolean }
   );
 }
 
+function NewestRunTrace({ runs }: { runs: readonly CiReportRun[] }) {
+  const run = runs.filter((r) => r.jobs.some((j) => j.steps.some((s) => s.started !== null))).sort((a, b) => b.ts - a.ts)[0];
+  if (!run) return null;
+  const openStep = (key: string) => {
+    const [job = '', stepNo = ''] = key.split('#');
+    Logger.info('dashboards.traces.step_opened', { job, stepNo });
+    router.push(`/dashboards/ci/steps/${run.run.run_id}?job=${encodeURIComponent(job)}&step=${stepNo}` as Href);
+  };
+  return <RunTrace run={run} onStep={openStep} title={`Newest run: ${run.run.workflow ?? run.run.run_id}`} />;
+}
+
 /** What the spans of the test jobs say: every use case with its calls out and own time, then how fast each screen paints. */
 export function TracesTab({ breakpoint }: { breakpoint: Breakpoint }) {
   const result = useCiReport();
@@ -181,6 +194,7 @@ export function TracesTab({ breakpoint }: { breakpoint: Breakpoint }) {
         <ScreenScroll testID="DashboardsTabsScreen-ScrollView">
           <Stack paddingX="lg" paddingTop="sm" paddingBottom="lg">
             <PageColumn>
+              <NewestRunTrace runs={doc.runs} />
               {doc.traces ? (
                 <Stack gap="md" testID="TracesTab-Content">
                   <UseCasesCard traces={doc.traces} wide={wide} />

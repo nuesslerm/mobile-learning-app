@@ -53,6 +53,13 @@ describe('Traces tab (fixture gateway, no network)', () => {
     expect(screen.queryByTestId('UseCase-1')).toBeNull();
   });
 
+  it('given runs with timed steps, when the tab opens, then the newest run is drawn as job lanes', async () => {
+    await open(real);
+
+    await waitFor(() => expect(screen.getByTestId('CiRunTrace-Chart-Group-Jobs')).toBeTruthy());
+    expect(text('CiRunTrace-Opened')).toContain('Jobs, then the steps of');
+  });
+
   it('given a report whose runs kept no spans, when the tab opens, then it says which jobs record them', async () => {
     await open(real);
 

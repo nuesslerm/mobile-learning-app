@@ -1,10 +1,10 @@
 import type { CiRunPage } from '@db/ci-store';
 import { Row, Stack, Text } from '@lib/skin/layout';
-import { Card, CardContent, ProgressBar } from '@lib/skin/ui';
-import type { ReactNode } from 'react';
+import { Card, CardContent, ListItem, ProgressBar } from '@lib/skin/ui';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { cacheOf, whereOf, whyOf, type Why } from '../../../domain/ci/runAnswers';
+import { cacheOf, whereOf, whyOf, type Cause, type Why } from '../../../domain/ci/runAnswers';
 import { clockOf } from '../../../domain/ci/runTimeline';
 import { formatDuration, plural } from '../../../domain/figures';
 import { CardTitle } from '../../shared/StatusCard';
@@ -32,6 +32,20 @@ function whyWords({ planned, total, known }: Why): string {
   return `${planned} of ${plural(total, 'target')} had no earlier pass with the same inputs.`;
 }
 
+/** One cause, pressed to list the targets it made run. */
+function CauseRow({ cause, index }: { cause: Cause; index: number }) {
+  const [open, setOpen] = useState(false);
+  const words = `${cause.isFile ? tail(cause.what) : cause.what} · ${plural(cause.targets.length, 'target')}`;
+  return (
+    <ListItem variant="standalone" showChevron accessibilityLabel={words} onPress={() => setOpen(!open)} testID={`RunWhy-Cause-${index}`}>
+      <Stack gap="xs" fill>
+        <Text variant="small">{words}</Text>
+        {open ? <Text variant="muted" testID={`RunWhy-Cause-${index}-Targets`}>{cause.targets.join('\n')}</Text> : null}
+      </Stack>
+    </ListItem>
+  );
+}
+
 function WhyCard({ page }: { page: CiRunPage }) {
   const why = whyOf(page);
   const more = why.causes.length - CAUSES;
@@ -41,9 +55,7 @@ function WhyCard({ page }: { page: CiRunPage }) {
       <CardContent gap="sm">
         <Text testID="RunWhy-Answer">{whyWords(why)}</Text>
         {why.known || why.total === 0 ? null : <Text variant="muted" testID="RunWhy-Unknown">The reasons of this run were not kept.</Text>}
-        {why.causes.slice(0, CAUSES).map((cause) => (
-          <Line key={cause.what} label={cause.isFile ? tail(cause.what) : cause.what} value={plural(cause.targets, 'target')} />
-        ))}
+        {why.causes.slice(0, CAUSES).map((cause, index) => <CauseRow key={cause.what} cause={cause} index={index} />)}
         {more > 0 ? <Text variant="muted">{`and ${more} more, on each target below`}</Text> : null}
       </CardContent>
     </Card>

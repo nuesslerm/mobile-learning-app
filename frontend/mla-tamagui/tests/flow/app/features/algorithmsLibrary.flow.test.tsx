@@ -56,6 +56,15 @@ describe('Algorithms library journey', () => {
     await waitFor(() => expect(router.lastPush()).toBe('/leetcode/two-sum/problem'));
   });
 
+  it('Given the Algorithms screen, When I choose Hard and then All, Then only hard problems show and then every one again', async () => {
+    const session = await app.render('/leetcode/library/collection');
+    await session.tap('AlgorithmsDifficulty-hard');
+    await waitFor(() => expect(screen.queryByTestId('AlgorithmsProblem-two-sum')).toBeNull());
+    expect(screen.getByTestId('AlgorithmsProblem-median-of-two-sorted-arrays')).toBeTruthy();
+    await session.tap('AlgorithmsDifficulty-all');
+    await waitFor(() => expect(screen.getByTestId('AlgorithmsProblem-two-sum')).toBeTruthy());
+  });
+
   it('Given Two Sum description, When I open Topics and dismiss it, Then the editor action is available again', async () => {
     const session = await app.render('/leetcode/two-sum/problem');
     await session.tap('ProblemInfoOpen-topics');

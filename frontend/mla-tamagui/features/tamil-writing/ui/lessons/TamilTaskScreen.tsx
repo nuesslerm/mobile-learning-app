@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
 import { FloatingSurface, PlacedInput, PlacedText } from '@lib/skin/ui';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -136,7 +136,7 @@ function WordBank({ tiles, selected, disabled, select }: {
 function Feedback({ exercise, feedback, play }: { exercise: Exercise; feedback: NonNullable<Practice['feedback']>; play: () => void }) {
   const colors = useSkinTheme().compact;
   return (
-    <FloatingSurface glass={false} style={styles.card} testID="TamilAnswerFeedback">
+    <FloatingSurface glass={false} style={[styles.card, styles.verdict, { borderLeftColor: feedback.correct ? colors.green : colors.red }]} testID="TamilAnswerFeedback">
       <PlacedText accessibilityLiveRegion="polite" style={[styles.prompt, { color: feedback.correct ? colors.green : colors.red }]}>
         {feedback.correct ? 'Correct' : 'Incorrect'}
       </PlacedText>
@@ -151,7 +151,6 @@ function Feedback({ exercise, feedback, play }: { exercise: Exercise; feedback: 
 function Prompt({ exercise, practice }: { exercise: Exercise; practice: Practice }) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [tileMode, setTileMode] = useState(true);
   const [typed, setTyped] = useState<string>();
   const [selected, setSelected] = useState<readonly Tile[]>([]);
@@ -177,8 +176,7 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: Practice
 
   return (
     <>
-      <ScrollView ref={scroll} testID={`TamilExercise-${exercise.kind}`} keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => { if (feedback) scroll.current?.scrollToEnd({ animated: true }); }}
+      <ScrollView testID={`TamilExercise-${exercise.kind}`} keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}>
         <View style={styles.progress} accessibilityRole="progressbar"
           accessibilityValue={{ min: 0, now: practice.number, max: practice.total }}>
@@ -201,10 +199,11 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: Practice
         {exercise.kind === 'listen' && !feedback && (
           <CourseButton label="Can’t listen now" testID="TamilSkipListening" disabled={pending} onPress={() => { void practice.skip(); }} />
         )}
-        {feedback && <Feedback exercise={exercise} feedback={feedback} play={() => { void practice.play(exercise.id, false); }} />}
         {practice.error && <CourseMessage text={practice.error} />}
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
+      <View style={[styles.footer, styles.answered, { paddingBottom: Math.max(bottom, 12) }]}>
+        {/* the verdict stands over the button that leaves it, so it is read without scrolling */}
+        {feedback && <Feedback exercise={exercise} feedback={feedback} play={() => { void practice.play(exercise.id, false); }} />}
         <CourseButton label={feedback ? 'Continue' : 'Check'} testID={feedback ? 'TamilContinue' : 'TamilCheck'}
           disabled={pending || (!feedback && !answered)}
           onPress={() => {
@@ -249,4 +248,6 @@ const styles = StyleSheet.create({
   blank: { width: 54, height: 36, borderBottomWidth: 2 },
   input: { minHeight: 90, borderRadius: 14, padding: 12, fontSize: 18, textAlignVertical: 'top' },
   footer: { paddingHorizontal: 18, paddingTop: 8 },
+  answered: { gap: 12 },
+  verdict: { borderLeftWidth: 4 },
 });

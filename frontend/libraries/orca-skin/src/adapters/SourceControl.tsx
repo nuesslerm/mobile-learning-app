@@ -280,7 +280,7 @@ export function SourceControl(props: SourceControlProps) {
       style={[s.screen, { backgroundColor: c.bgBase }]}
       edges={['top', 'left', 'right']}
     >
-      <View style={props.review ? { display: 'none' } : s.flex}>
+      <View style={s.flex}>
         <View style={[s.nav, { borderColor: c.borderSubtle }]}>
           <Pressable
             accessibilityRole="button"

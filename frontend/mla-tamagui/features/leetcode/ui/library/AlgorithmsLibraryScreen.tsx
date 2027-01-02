@@ -1,6 +1,6 @@
 import { dockScrollPaddingBottom, useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
-import { CollectionHero, CompactHeader, CompactIconButton, DenseActionRow, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
+import { Button, CollectionHero, CompactHeader, CompactIconButton, DenseActionRow, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
 import { router, useNavigation, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -18,6 +18,7 @@ import { shareProblem } from './libraryShare';
 import { SavedListSheets } from './SavedListSheets';
 
 const difficultyText = { easy: 'Easy', medium: 'Med.', hard: 'Hard' } as const;
+const difficultyChoices = [['all', 'All'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']] as const;
 const collectionArtwork = new Map([
   ['All Topics', libraryArtwork.allTopics],
   ['Depth-First Search', libraryArtwork.depthFirst],
@@ -36,7 +37,8 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
   const [saving, setSaving] = useState<LibraryRow>();
   const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
   const rows = useMemo(() => collectionRows(libraryContent, collection), [libraryContent, collection]);
-  const filtered = useMemo(() => filterLibrary(rows, query), [rows, query]);
+  const [difficulty, setDifficulty] = useState<(typeof difficultyChoices)[number][0]>('all');
+  const filtered = useMemo(() => filterLibrary(rows, query).filter((row) => difficulty === 'all' || row.difficulty === difficulty), [rows, query, difficulty]);
   usePrefetchProblem(query ? undefined : filtered[0]?.id);
   const { actions, savedCollections } = useLibrary();
   const saved = savedCollections?.includes(collection);
@@ -86,14 +88,19 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
         contentContainerStyle={[styles.content, { paddingBottom: dockScrollPaddingBottom(bottom) }]}
         renderItem={({ item }) => <LibraryProblemRow row={item} topic={collection === 'NeetCode 150' ? libraryContent.studyPlan.find((entry) => entry.id === item.id)?.group : undefined} onOpen={() => openProblem(item.id)} onSave={() => { dismissKeyboard(); setSaving(item); }} />}
         ListEmptyComponent={<PlacedText style={[styles.empty, { color: colors.muted }]}>No problems match your search.</PlacedText>}
-        ListHeaderComponent={
+        ListHeaderComponent={<>
         <CollectionHero compact={searching} title={collection}
           artwork={artwork ? <Image source={artwork} style={{ width: 80, height: 80, borderRadius: 10 }} /> : <Icon name="network" color={accent} size={43} />}
           meta={[collection === 'NeetCode 150' ? 'NeetCode' : 'LeetCode', `${rows.length} ${rows.length === 1 ? 'problem' : 'problems'}`]}
           action={{ label: 'Practice', testID: 'AlgorithmsPractice', disabled: !filtered.length, onPress: () => openProblem(filtered[0].id) }}>
           {!!query.trim() && <PlacedText style={[styles.searchCount, { color: colors.muted }]}>{filtered.length} {filtered.length === 1 ? 'match' : 'matches'}</PlacedText>}
         </CollectionHero>
-        } />
+        <View testID="AlgorithmsDifficulty" style={styles.difficulties}>
+          {difficultyChoices.map(([value, label]) => (
+            <Button key={value} label={label} shape="pill" selected={difficulty === value} testID={`AlgorithmsDifficulty-${value}`} onPress={() => setDifficulty(value)} />
+          ))}
+        </View>
+        </>} />
       {!keyboard.visible && <LibraryDock pushRoute={pushRoute} onSearch={() => searchRef.current?.focus()} onLibrary={() => leave(() => router.dismissTo('/'))} />}
       {saving && <SavedListSheets problemId={saving.id} onClose={() => setSaving(undefined)} />}
     </View>
@@ -126,6 +133,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   search: { paddingHorizontal: 18, paddingVertical: 4 },
   content: { paddingHorizontal: 18 },
+  difficulties: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
   searchCount: { fontSize: 12, paddingTop: 8 },
   rowLine: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   difficulty: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, minWidth: 38, textAlign: 'center', fontSize: 11, fontWeight: '700' },

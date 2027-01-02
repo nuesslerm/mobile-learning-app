@@ -1287,6 +1287,37 @@ higher than the library looks at its own size. `texts` counts the capture's text
 
 </details>
 
+### `wf design film`
+
+Records the canvas of the published Figma library showing each node in turn, in the publishing browser, with no window on the screen. Crop it before it goes anywhere public: the picture holds the account.
+
+Usage: `wf design film --nodes <id>,<id> --record <file.mp4> [--file <key>] [--profile <name>]`
+
+Examples:
+
+```sh
+wf design film --nodes 23:1030,34:944 --record .context/tmp/film.mp4
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design film --nodes <id>,<id> --record <file.mp4> [--file <key>] [--profile <name>]
+
+Records the canvas showing each node in turn, in the container's browser that `wf design publish` uses, with no window
+on the screen. The picture holds the editor's panels and the account, so crop it before it goes anywhere public.
+
+  --nodes         node ids to show, in order, for example 23:1030,34:944
+  --record        where the video is written (needs ffmpeg)
+  --file          the file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the library file
+
+Result: {filmed, recording, pass}.
+```
+
+</details>
+
 ### `wf design judge`
 
 Puts each of the app's screens on the iPhone beside the same screen in the browser to three vision models at once and records the differences they name. Advice only: nothing fails on it, and a pair is judged again only when a picture changed.

@@ -381,6 +381,11 @@ impl Session {
         self.device.polling = visible;
     }
 
+    fn app_told_of_keyboard(&mut self) -> bool {
+        let Ok(Some(app)) = self.page.find_frame_named("device-frame-app", Duration::from_millis(200)) else { return false };
+        self.page.eval_in_frame(&app.id, "window.__MCP_KEYBOARD_VISIBLE__ === true").is_ok_and(|told| told == true)
+    }
+
     /// The mock keyboard follows the focus: up while the page's focus ends on an editable element, down 150 ms after it
     /// does not. Focus is asked of the page each time (reports only trigger the ask; they are the fallback when it
     /// fails). The shell's keyboard is read back, so one that reset (a reload) is raised again.
@@ -389,7 +394,8 @@ impl Session {
         let Some(shown) = self.page.eval_page(KEYBOARD_SHOWN).ok().and_then(|v| v.as_bool()) else { return };
         if wanted || !shown {
             self.device.blur_at = None;
-            if wanted && !shown {
+            // a reloaded page keeps the shell's keyboard but has lost being told of it
+            if wanted && (!shown || !self.app_told_of_keyboard()) {
                 self.apply_keyboard(true);
             }
             return;

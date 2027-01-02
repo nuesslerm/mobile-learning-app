@@ -19,7 +19,8 @@ export interface Cause {
   /** A changed file, or a reason that is no file. */
   what: string;
   isFile: boolean;
-  targets: number;
+  /** The targets it made run. */
+  targets: string[];
 }
 
 export interface Why {
@@ -37,14 +38,14 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export function whyOf(page: CiRunPage): Why {
   const targets = page.jobs.flatMap((job) => job.targets);
   const causes = new Map<string, Cause>();
-  const count = (what: string, isFile: boolean) => {
-    const cause = causes.get(what) ?? { what, isFile, targets: 0 };
-    causes.set(what, { ...cause, targets: cause.targets + 1 });
+  const count = (what: string, isFile: boolean, target: string) => {
+    const cause = causes.get(what) ?? { what, isFile, targets: [] };
+    causes.set(what, { ...cause, targets: [...cause.targets, target] });
   };
-  for (const { reason } of targets) {
+  for (const { target, reason } of targets) {
     if (!reason) continue;
-    if (reason.changed.length > 0) reason.changed.forEach((file) => count(file, true));
-    else count(sentence(reason.why.replace(/ since [0-9a-f]{7,40}.*$/, '')), false);
+    if (reason.changed.length > 0) reason.changed.forEach((file) => count(file, true, target));
+    else count(sentence(reason.why.replace(/ since [0-9a-f]{7,40}.*$/, '')), false, target);
   }
   const reasoned = targets.filter((t) => t.reason !== null).length;
   // a job also runs builds nobody planned; before plans were kept there is nothing to tell them apart by
@@ -52,7 +53,7 @@ export function whyOf(page: CiRunPage): Why {
   return {
     planned,
     total: page.plan === null ? Math.max(planned, targetTotal(page.run)) : planned + (page.run.targets.saved ?? 0) + (page.run.targets.elsewhere ?? 0),
-    causes: [...causes.values()].sort((a, b) => b.targets - a.targets || a.what.localeCompare(b.what)),
+    causes: [...causes.values()].sort((a, b) => b.targets.length - a.targets.length || a.what.localeCompare(b.what)),
     known: page.plan !== null || reasoned > 0,
   };
 }

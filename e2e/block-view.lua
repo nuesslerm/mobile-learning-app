@@ -10,6 +10,7 @@ features: leetcode
 -- boundary that would leave it where it is (nothing changes). Every wait is on a log line or a read, never on a clock: leetcode.block_view.set, route.change, leetcode.blocks.read,
 -- leetcode.blocks.drop, leetcode.blocks.drag_end. The run records itself (a video and the swipes, published by `wf test publish`); no run reaches a backend.
 -- wf test run --platform browser block-view   (wf browser test e2e/block-view.lua --env base=http://127.0.0.1:8800/mla-tamagui)
+local switch = dofile("e2e/support/switch.lua")
 local base = env.base or "http://127.0.0.1:8800/mla-tamagui"
 local out = env.out or ".agents/tmp/runs/block-view"
 os.execute("mkdir -p " .. out)
@@ -74,7 +75,7 @@ local function choose_blocks()
   device:extended_wait_until{condition=function() return logged('route.change') end, timeout=60000, interval=250, label='the page hydrated'}
   -- the setting rows run below the first screen of the list
   device:scroll_until_visible{element={id='LeetcodeListBlockView'}, direction='DOWN', timeout=30000}
-  device:tap_on({id='LeetcodeListBlockView'})
+  device:tap_on(switch(device, 'LeetcodeListBlockView'))
   device:extended_wait_until{condition=function() return logged('leetcode.block_view.set') end, timeout=15000, interval=250, label='the setting reached the store'}
 end
 

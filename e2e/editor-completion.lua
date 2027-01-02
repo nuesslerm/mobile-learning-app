@@ -10,6 +10,7 @@ features: leetcode
 -- and is read back from there when the editor opens. editor-typing keeps running with the setting off, which is its regression guard: a
 -- binding that took Return would eat the newlines it types.
 -- wf browser test e2e/editor-completion.lua --env base=http://127.0.0.1:8800/mla-tamagui
+local switch = dofile("e2e/support/switch.lua")
 local base = env.base or "http://127.0.0.1:8800/mla-tamagui"
 local out = env.out or ".agents/tmp/runs/editor-completion"
 os.execute("mkdir -p " .. out)
@@ -28,9 +29,15 @@ run_flow("turn suggestions on from the list", function()
   device:assert_visible({id='LeetcodeListAutocomplete'}, {timeout=60000})
   -- the static page paints its buttons before its scripts have hydrated them, and a tap before that is lost: wait for the first route.change
   device:extended_wait_until{condition=function() return logged('info', 'route.change') end, timeout=60000, interval=250, label='the page hydrated'}
-  device:tap_on({id='LeetcodeListAutocomplete'})
-  -- the screen's own record that the press reached it: the button is there before and after the tap, so seeing it says nothing
-  device:extended_wait_until{condition=function() return logged('info', 'leetcode.list.autocomplete_tap') end, timeout=15000, interval=250, label='the tap reached the screen'}
+  -- the switch starts on, so it may take a second press: each one logs the state it left behind
+  local function press()
+    device:clear_logs()
+    device:tap_on(switch(device, 'LeetcodeListAutocomplete'))
+    device:extended_wait_until{condition=function() return logged('info', 'leetcode.list.autocomplete_tap') end, timeout=15000, interval=250, label='the tap reached the screen'}
+  end
+  press()
+  if not logged('info', 'autocomplete_tap {autocomplete: true') then press() end
+  assert_true(logged('info', 'autocomplete_tap {autocomplete: true'), 'suggestions are on')
 end)
 
 local READY = 'ProblemEditorScreen'

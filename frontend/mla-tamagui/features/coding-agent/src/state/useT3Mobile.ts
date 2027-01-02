@@ -151,15 +151,17 @@ export function useT3Mobile(hostOpen: boolean, threadId?: string, checkoutId?: s
     return true;
   }
 
-  function perform(session: T3Conversation, id: string, text: string, isPickedSkill: boolean): Promise<boolean> {
-    const command = /^\/(model|effort)(?:\s+([^\r\n\u2028\u2029]+))?$/i.exec(draft.trimEnd());
+  function perform(session: T3Conversation, id: string, text: string, typed: string, isPickedSkill: boolean): Promise<boolean> {
+    const command = /^\/(model|effort)(?:\s+([^\r\n\u2028\u2029]+))?$/i.exec(typed.trimEnd());
     if (!command || isPickedSkill) return sendPrompt(session, id, text);
     const apply = command[1].toLowerCase() === 'effort' ? applyEffort : applyModel;
     return apply(session, id, command[2]?.trim());
   }
 
-  async function send() {
-    const text = draft.trim();
+  /** Sends the draft, or a one-tap `reply` that leaves the draft as it is. */
+  async function send(reply?: string) {
+    const typed = reply ?? draft;
+    const text = typed.trim();
     const session = conversation.snapshot().conversation;
     if (!connected || !session || !text || sending.current) return;
     const leading = text.split(/\s/, 1)[0];
@@ -175,10 +177,10 @@ export function useT3Mobile(hostOpen: boolean, threadId?: string, checkoutId?: s
     if (pending.current?.text !== text)
       pending.current = { text, id: newId() };
     try {
-      if (!await perform(session, pending.current.id, text, isPickedSkill)) return;
+      if (!await perform(session, pending.current.id, text, typed, isPickedSkill)) return;
       if (conversation.snapshot().conversation !== session) return;
       setSendError(undefined);
-      if (draftText.current === draft) changeDraft('');
+      if (reply === undefined && draftText.current === draft) changeDraft('');
       pending.current = null;
     } catch (e) {
       if (conversation.snapshot().conversation === session) setSendError({ session, message: e instanceof Error ? e.message : 'Sending failed.' });

@@ -182,8 +182,8 @@ export function SourceControl(props: SourceControlProps) {
   const commitHeader = selected ? <CommitHeader selected={selected} detail={detail} /> : undefined;
   return (
     <YStack flex={1} bg="background" pt={top}>
-      {/* the lists stay mounted under a file's review, so the way back lands where the reader was */}
-      <YStack flex={1} display={props.review ? 'none' : 'flex'}>
+      {/* a file's diff opens under the lists, which keep their place */}
+      <YStack flex={1}>
         <XStack items="center" px="3" minH={52} borderBottomWidth={1} borderColor="border-color">
           <XStack width={44}>
             <IconButton icon={ChevronLeft} variant="secondary" glass={false} size="3" accessibilityLabel={backLabel} pressLog="off" onPress={props.onBack} testID="skin-source-back" />

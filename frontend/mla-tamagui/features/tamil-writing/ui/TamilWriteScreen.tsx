@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme } from '@lib/skin';
-import { CompactIconButton, FloatingSurface, PlacedText, ScreenHeader } from '@lib/skin/ui';
+import { CompactIconButton, FloatingSurface, PlacedText, ProgressBar, ScreenHeader } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -74,6 +74,17 @@ function hintFor(asked: ReferenceStroke | undefined, written: number) {
   if (asked) return asked.hint;
   if (written === 0) return 'Write it as large as you like.';
   return `${written} stroke${written === 1 ? '' : 's'}`;
+}
+
+/** Which stroke of the letter comes next, over the canvas. */
+function StrokeProgress({ written, total }: { written: number; total: number }) {
+  const colors = useSkinTheme().compact;
+  return (
+    <View style={styles.strokes} testID="TamilStrokeProgress">
+      <ProgressBar ratio={Math.min(written, total) / total} testID="TamilStrokeProgressBar" />
+      <PlacedText style={[styles.strokeLabel, { color: colors.foreground }]}>Stroke {Math.min(written + 1, total)} of {total}</PlacedText>
+    </View>
+  );
 }
 
 const NEXT_WIDTH: Record<number, number> = { 8: 12, 12: 4, 4: 8 };
@@ -179,6 +190,7 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
     <WriteLayout subject={subject} back={back}>
       {subject && (
         <View testID="TamilWriteControlsInset" style={[styles.content, { paddingBottom: Math.max(bottom, 12) }]}>
+          {guide && <StrokeProgress written={ink.length} total={guide.strokes.length} />}
           <TracingCanvas glyph={subject.glyph} strokes={ink.map((mark) => mark.stroke)} strokePens={ink}
             pen={{ color, width }} onStroke={(stroke) => {
               if (saving.current) return;
@@ -231,6 +243,8 @@ const styles = StyleSheet.create({
   swatch: { height: 32, width: 32, borderRadius: 16, borderWidth: 2 },
   option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   label: { fontSize: 13, textAlign: 'center' },
+  strokes: { gap: 6, paddingTop: 10 },
+  strokeLabel: { fontSize: 13 },
   status: { height: 34, justifyContent: 'center' },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: 7 },
 });

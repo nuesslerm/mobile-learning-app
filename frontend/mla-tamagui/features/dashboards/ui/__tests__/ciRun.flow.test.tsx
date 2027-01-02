@@ -36,7 +36,9 @@ describe('the newest CI run on a desktop (fixture gateway, no network)', () => {
     expect(text('RunHeadline-Change')).toBe('2m 00s shorter than the run before.');
     expect(text('RunHeadline-cost')).toContain('Azure €12.20 · Cloudflare R2 $0.00 · Backblaze B2 not reported');
     expect(text('RunWhy-Answer')).toBe('4 of 100 targets had no earlier pass with the same inputs.');
-    expect(text('RunWhy')).toContain('shared/Button.tsx3 targets');
+    expect(text('RunWhy-Cause-0')).toContain('shared/Button.tsx · 3 targets');
+    await userEvent.click(screen.getByTestId('RunWhy-Cause-0'));
+    expect(text('RunWhy-Cause-0-Targets').split('\n')).toHaveLength(3);
     expect(text('RunWhere-tests')).toBe('Tests2m 20s');
     expect(text('RunWhere-Chain')).toBe('Decided by setup → browser 1/1.');
     expect(text('RunWhere-Slowest')).toBe('Slowest job: browser 1/1, 3m 10s. Busiest at 3:20. Idle for 15s: 10s in setup, 5s in upload.');

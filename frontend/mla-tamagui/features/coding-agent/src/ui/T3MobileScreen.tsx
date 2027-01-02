@@ -8,6 +8,7 @@ import { ScrollView, View } from 'react-native';
 import { useAgentNav, useAgentParams } from '../state/agentNav';
 import { Text } from '@lib/skin/layout';
 import { Button, ChatSurface, Chip, Composer, HostWorkspaceList, PairedDesktops } from '@lib/skin/ui';
+import { quickReplies } from '../domain/quickReplies';
 import { WorktreeMissing } from '../domain/t3Mobile';
 import { useCodingAgent } from '../state/useCases';
 import { ChatKeyboardArea } from './ChatKeyboardArea';
@@ -29,6 +30,8 @@ export function T3MobileScreen({ threadId }: { threadId?: string }) {
 }
 
 type MobileState = ReturnType<typeof useT3Mobile>;
+
+const REPLIES = { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 12 } as const;
 
 /** The desktop this phone is paired with, before a chat of it is open. */
 function PairedHome({ state, pair, onPairDesktop }: { state: MobileState; pair: NonNullable<MobileState['pair']>; onPairDesktop: () => void }) {
@@ -84,10 +87,18 @@ function ThreadChat({ state, checkoutMissing }: { state: MobileState; checkoutMi
   const pageElement = usePageContextStore((store) => store.element);
   const { snapshot, imageSession } = state;
   const hasWorktree = !checkoutMissing && !state.worktreeMissing;
+  const replies = snapshot && state.connected && hasWorktree && !state.busy ? quickReplies(snapshot) : [];
   return (
     <ChatKeyboardArea>
       <ChatScroll>
         {snapshot && <T3Transcript snapshot={snapshot} session={imageSession} newId={newId} />}
+        {replies.length > 0 && (
+          <View testID="T3QuickReplies" style={REPLIES}>
+            {replies.map((reply, index) => (
+              <Button key={reply} label={reply} emphasis={index === 0 ? 'primary' : 'outline'} testID={`T3QuickReply-${index}`} onPress={() => { void state.send(reply); }} />
+            ))}
+          </View>
+        )}
       </ChatScroll>
       {discussion && (
         <Chip testID="ReaderContext" label="Reader answer  ✕" size="sm" onPress={() => readerDiscussion.set()} />

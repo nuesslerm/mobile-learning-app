@@ -12,6 +12,7 @@ features: leetcode
 -- 11 / 12 and the error, one that never ends is stopped by the per-case limit, a syntax error shows the compile error; a custom case runs the one typed case
 -- with no verdict, and a field that is not a value is refused under it. The default (this device) is chosen first and never changed after.
 -- wf browser test e2e/local-run.lua --env base=http://127.0.0.1:8800/mla-tamagui
+local choose_runner = dofile("e2e/support/choose-runner.lua")
 local android = device.platform == "android"
 local base = env.base or (not android and "http://127.0.0.1:8800/mla-tamagui" or nil)
 assert_true(base, "pass --env base=<update link>; wf test run does")
@@ -115,19 +116,8 @@ local function choose(runner)
     device:tap_on({id=id})
     return
   end
-  -- the static page paints its buttons before its scripts have hydrated them, and a tap before that is lost: it is repeated until the
-  -- screen logs that it got it
   device:clear_logs()
-  local function got_it()
-    for _, l in ipairs(device:get_logs{level='info'}) do
-      if l:find('leetcode.list.runner_tap', 1, true) then return true end
-    end
-  end
-  for _ = 1, 10 do
-    device:tap_on({id=id})
-    if device:extended_wait_until{condition=got_it, timeout=2000, interval=250, optional=true} then return end
-  end
-  error("the runner choice never reached the screen")
+  choose_runner(device, runner)
 end
 
 local function logged(needle)

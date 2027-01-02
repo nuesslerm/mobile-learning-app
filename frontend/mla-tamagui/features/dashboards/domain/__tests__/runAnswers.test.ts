@@ -13,9 +13,9 @@ describe('why a run had work', () => {
       total: 100,
       known: true,
       causes: [
-        { what: 'shared/Button.tsx', isFile: true, targets: 3 },
-        { what: 'app/home.tsx', isFile: true, targets: 1 },
-        { what: 'No earlier run is known', isFile: false, targets: 1 },
+        { what: 'shared/Button.tsx', isFile: true, targets: [expect.any(String), expect.any(String), expect.any(String)] },
+        { what: 'app/home.tsx', isFile: true, targets: [expect.any(String)] },
+        { what: 'No earlier run is known', isFile: false, targets: [expect.any(String)] },
       ],
     });
   });
@@ -24,7 +24,7 @@ describe('why a run had work', () => {
     const reason = (sha: string) => ({ why: `its definition, a package or a tool version changed since ${sha}`, changed: [], changedCount: 0, expectedS: null, measured: false });
     const jobs = [jobOf('tests 1/1', [['tests', 0, 9]], { targets: [targetOf('a', 0, 4, { reason: reason('1a2b3c4d5') }), targetOf('b', 4, 9, { reason: reason('9f8e7d6c5') })] })];
 
-    expect(whyOf(runPage('2', {}, { jobs })).causes).toEqual([{ what: 'Its definition, a package or a tool version changed', isFile: false, targets: 2 }]);
+    expect(whyOf(runPage('2', {}, { jobs })).causes).toEqual([{ what: 'Its definition, a package or a tool version changed', isFile: false, targets: ['a', 'b'] }]);
   });
 
   it('given a run from before plans were kept, when asked why, then it is not known', () => {

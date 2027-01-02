@@ -42,6 +42,28 @@ describe('Orca chat with the T3 transport', () => {
     expect(screen.queryByText(/Grid exercise/)).toBeNull();
   });
 
+  it('Given an answer that offers a change, when Make the change is tapped, then it is sent and the typed draft stays', async () => {
+    const port = backend();
+    const open = port.open;
+    const sent = vi.fn();
+    port.open = async (...args) => {
+      const session = await open(...args);
+      args[2]({ thread, messages: [
+        { id: 'one', role: 'user', text: 'Review the changed files.' },
+        { id: 'two', role: 'assistant', text: 'Shall I make the change?' },
+      ] });
+      return { ...session, send: async (id, text) => { sent(text); } };
+    };
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+    const composer = await screen.findByPlaceholderText('Ask anything, @ to mention files, / for commands');
+    await userEvent.type(composer, 'also the tests');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Make the change' }));
+
+    await waitFor(() => expect(sent).toHaveBeenCalledWith('Make the change'));
+    expect((composer as HTMLTextAreaElement).value).toBe('also the tests');
+  });
+
   it('Given two held turns, when moving the second earlier and resuming, then the thread shows the new queue order before it starts', async () => {
     const port = backend();
     const open = port.open;
@@ -588,6 +610,7 @@ describe('Orca chat with the T3 transport', () => {
     expect(screen.getAllByText('aaaaaaa')).toHaveLength(2);
     await userEvent.click(screen.getByRole('button',{name:file.path}));
     expect(await screen.findByText('1 of 1 · 0 viewed')).toBeTruthy();
+    expect(screen.getByRole('button',{name:file.path})).toBeTruthy();
     await userEvent.click(await screen.findByRole('button',{name:'Expand 6 unchanged lines'}));
     expect(await screen.findByText('zero')).toBeTruthy();
     await userEvent.click(screen.getByRole('checkbox',{name:'Viewed'}));
