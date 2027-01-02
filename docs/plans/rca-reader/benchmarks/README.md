@@ -68,3 +68,13 @@ The Shared Workers prompt change from 981e3faa to 4916f3bf recovered the Sonnet 
 [Desktop](navigation-desktop.mp4) · [phone](navigation-phone.mp4) · [masked journeys](legacy-journeys.mp4). Reports are `run-a7e60930ca4d86ce`, `run-4fbd5418006a609b` and `run-7e6e68571ef7cee2`. Copy [the browser navigation test](route-events.html) next to rca.html and run [navigation](navigation.lua). It exercises history.back, history.forward and reload inside a same-origin frame. It checks the restored link and keyboard focus, a shared selection and scroll offset, the historical experiment URL, both recording identities, rendering details, clip time and elapsed time. The desktop table scrolls internally. The phone scrolls the page. The filter contrast check uses the browser's computed colors.
 
 [The older journey route](legacy-journeys.lua) exercises the same history and test rows on the masked catalog. The [full archive return path](submissions.lua) passed as `run-e081a2e71cd0edf7` and the [phone filter check](history.lua) passed as `run-382727f4f2bc70c6`.
+
+## Publication walkthrough
+
+[Desktop](walkthrough-desktop.mp4) · [iPhone 14 Pro browser device](walkthrough-phone.mp4) · [sanitized build](sanitized.mp4) · [report extracts](publication-reports.json)
+
+The [owner walkthrough](walkthrough.lua) follows the [five frames](https://www.figma.com/design/P9VpLY9qly1lKgIr0GeSvT/Reader-performance-%E2%80%A2-Comparing-Python-runs?node-id=172-25489) from history through the failed Shared Workers follow-up to Sol low beside Sonnet medium and the unscored rendering. The desktop retains the two columns, checks and waterfalls. The phone stacks the same evidence. Paired playback adds separate clocks when the clip was recorded after generation. The [sanitized check](sanitized.lua) also opens a masked journey and verifies the request exclusion.
+
+Run each with `wf browser test` and supply `--env url=<dashboard root> --env out=<screenshot folder>`. The report extracts cover the local copies first and the hosted copies last. The Mac used a loopback HTTP redirect for the first navigation to each hosted URL because the harness normally routes tailnet names through a sandbox SOCKS proxy. All hosted pages and media were served over the owner's tailnet. Each video ends with held screenshots from that run.
+
+The private export preserved all 140 previous rows and linked 15 more historical Reader calls. The sanitized export retained 136 matching configuration cards without private answers, reviews, request bodies or clips. The server returned partial content on range requests, denied anonymous access and returned 404 for direct request-file and directory probes. These export and navigation checks made zero model calls.

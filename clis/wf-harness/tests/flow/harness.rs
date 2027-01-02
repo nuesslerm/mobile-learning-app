@@ -428,6 +428,12 @@ fn a_browser_script_drives_the_daemon_waits_by_observer_and_reports() {
     d.rule("waitObserve", "", vec![json!({ "error": "wait-observe: the page script never reported" }), json!({ "result": "{\"seen\":true,\"ms\":40}" })]);
     defaults(&d, &s);
     let busy = browser("device:open_link('http://x/'); device:assert_visible({id='Go'})", &[], &[("WF_WAIT_BUDGET_MS", "2000")]);
+    // Given a navigation replaces the document during a wait, when the new document shows Go, then keep the original deadline.
+    d.clear_rules();
+    d.rule("waitObserve", "", vec![json!({"error":"Runtime.evaluate failed: Cannot find context with specified id"}), json!({"result":r#"{"seen":true,"ms":40}"#})]);
+    defaults(&d, &s);
+    let navigating = browser("device:open_link('http://x/'); device:assert_visible({id='Go'})", &[], &[("WF_WAIT_BUDGET_MS", "2000")]);
+    assert_eq!(navigating.exit_code, 0, "{}", out(&navigating));
     d.clear_rules();
     defaults(&d, &s);
     // Then a busy page is asked again, not failed: the wait passes

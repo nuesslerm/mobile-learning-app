@@ -1,0 +1,318 @@
+[
+  {
+    "id": "run-1aaecfc10dec8f9e",
+    "source": "ownerD",
+    "platform": "browser",
+    "screen": "1280x950",
+    "started": "2027-01-02T07:04:06.392Z",
+    "durationS": 6.2,
+    "verdict": "pass",
+    "steps": [
+      {
+        "n": 1,
+        "ms": 398,
+        "kind": "tap"
+      },
+      {
+        "n": 2,
+        "ms": 609,
+        "kind": "tap"
+      },
+      {
+        "n": 3,
+        "ms": 891,
+        "kind": "swipe"
+      },
+      {
+        "n": 4,
+        "ms": 1098,
+        "kind": "tap"
+      },
+      {
+        "n": 5,
+        "ms": 1545,
+        "kind": "tap"
+      }
+    ]
+  },
+  {
+    "id": "run-5f51fc4c7796617d",
+    "source": "ownerM2",
+    "platform": "browser",
+    "screen": "1338x3126",
+    "started": "2027-01-02T07:05:55.436Z",
+    "durationS": 13.7,
+    "verdict": "pass",
+    "steps": [
+      {
+        "n": 1,
+        "ms": 0,
+        "kind": "tap"
+      },
+      {
+        "n": 2,
+        "ms": 0,
+        "kind": "swipe"
+      },
+      {
+        "n": 3,
+        "ms": 0,
+        "kind": "tap"
+      },
+      {
+        "n": 4,
+        "ms": 0,
+        "kind": "swipe"
+      },
+      {
+        "n": 5,
+        "ms": 0,
+        "kind": "tap"
+      },
+      {
+        "n": 6,
+        "ms": 1217,
+        "kind": "swipe"
+      },
+      {
+        "n": 7,
+        "ms": 2013,
+        "kind": "swipe"
+      },
+      {
+        "n": 8,
+        "ms": 2786,
+        "kind": "swipe"
+      },
+      {
+        "n": 9,
+        "ms": 3621,
+        "kind": "swipe"
+      },
+      {
+        "n": 10,
+        "ms": 4395,
+        "kind": "swipe"
+      },
+      {
+        "n": 11,
+        "ms": 5178,
+        "kind": "swipe"
+      },
+      {
+        "n": 12,
+        "ms": 5808,
+        "kind": "tap"
+      },
+      {
+        "n": 13,
+        "ms": 7605,
+        "kind": "swipe"
+      }
+    ]
+  },
+  {
+    "id": "run-5e74d92d2dce79c0",
+    "source": "safeLocal",
+    "platform": "browser",
+    "screen": "1280x950",
+    "started": "2027-01-02T07:08:21.554Z",
+    "durationS": 5.6,
+    "verdict": "pass",
+    "steps": [
+      {
+        "n": 1,
+        "ms": 345,
+        "kind": "tap"
+      },
+      {
+        "n": 2,
+        "ms": 443,
+        "kind": "tap"
+      },
+      {
+        "n": 3,
+        "ms": 846,
+        "kind": "swipe"
+      },
+      {
+        "n": 4,
+        "ms": 899,
+        "kind": "swipe"
+      },
+      {
+        "n": 5,
+        "ms": 957,
+        "kind": "swipe"
+      },
+      {
+        "n": 6,
+        "ms": 1008,
+        "kind": "swipe"
+      },
+      {
+        "n": 7,
+        "ms": 1129,
+        "kind": "tap"
+      }
+    ]
+  },
+  {
+    "id": "run-6125fc09560e413e",
+    "source": "ownerT",
+    "platform": "browser",
+    "screen": "1280x950",
+    "started": "2027-01-02T07:08:49.880Z",
+    "durationS": 5.7,
+    "verdict": "pass",
+    "steps": [
+      {
+        "n": 1,
+        "ms": 457,
+        "kind": "tap"
+      },
+      {
+        "n": 2,
+        "ms": 615,
+        "kind": "tap"
+      },
+      {
+        "n": 3,
+        "ms": 914,
+        "kind": "swipe"
+      },
+      {
+        "n": 4,
+        "ms": 1190,
+        "kind": "tap"
+      },
+      {
+        "n": 5,
+        "ms": 1678,
+        "kind": "tap"
+      }
+    ]
+  },
+  {
+    "id": "run-e01bfa50ea3791ff",
+    "source": "phoneT",
+    "platform": "browser",
+    "screen": "1338x3126",
+    "started": "2027-01-02T07:08:44.438Z",
+    "durationS": 20.7,
+    "verdict": "pass",
+    "steps": [
+      {
+        "n": 1,
+        "ms": 0,
+        "kind": "tap"
+      },
+      {
+        "n": 2,
+        "ms": 0,
+        "kind": "swipe"
+      },
+      {
+        "n": 3,
+        "ms": 0,
+        "kind": "tap"
+      },
+      {
+        "n": 4,
+        "ms": 1165,
+        "kind": "swipe"
+      },
+      {
+        "n": 5,
+        "ms": 1863,
+        "kind": "tap"
+      },
+      {
+        "n": 6,
+        "ms": 5805,
+        "kind": "swipe"
+      },
+      {
+        "n": 7,
+        "ms": 6652,
+        "kind": "swipe"
+      },
+      {
+        "n": 8,
+        "ms": 7373,
+        "kind": "swipe"
+      },
+      {
+        "n": 9,
+        "ms": 8259,
+        "kind": "swipe"
+      },
+      {
+        "n": 10,
+        "ms": 9005,
+        "kind": "swipe"
+      },
+      {
+        "n": 11,
+        "ms": 9821,
+        "kind": "swipe"
+      },
+      {
+        "n": 12,
+        "ms": 10552,
+        "kind": "tap"
+      },
+      {
+        "n": 13,
+        "ms": 14532,
+        "kind": "swipe"
+      }
+    ]
+  },
+  {
+    "id": "run-50f9d6eb8d1af31f",
+    "source": "safeT",
+    "platform": "browser",
+    "screen": "1280x950",
+    "started": "2027-01-02T07:08:43.897Z",
+    "durationS": 5.7,
+    "verdict": "pass",
+    "steps": [
+      {
+        "n": 1,
+        "ms": 530,
+        "kind": "tap"
+      },
+      {
+        "n": 2,
+        "ms": 570,
+        "kind": "tap"
+      },
+      {
+        "n": 3,
+        "ms": 999,
+        "kind": "swipe"
+      },
+      {
+        "n": 4,
+        "ms": 1049,
+        "kind": "swipe"
+      },
+      {
+        "n": 5,
+        "ms": 1109,
+        "kind": "swipe"
+      },
+      {
+        "n": 6,
+        "ms": 1162,
+        "kind": "swipe"
+      },
+      {
+        "n": 7,
+        "ms": 1290,
+        "kind": "tap"
+      }
+    ]
+  }
+]

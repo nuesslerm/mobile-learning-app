@@ -7119,3 +7119,8 @@ for testing navigation independently from live model runs.
 - The plan preview made zero calls. The first investigation used seven generations and five paired visual reviews, reporting 347,295 tokens. All seven passed deterministic checks but all four design explanations failed.
 - Limit the second pass to design notes. Four generations and two paired reviews reported 164,286 tokens. Two layout reviews of those same answers reported 62,915 tokens. The latest independently graded result was five of seven. The two Sol design answers remained below the reviewer threshold.
 - Keep the bounded investigations and separate ungraded previews. Replaying all seven final layouts on a browser device and browsing the archived comparisons used zero additional model calls. Totals include reported input and cached usage and are not a billing estimate. See the [failure analysis](../plans/rca-reader/experiments/investigations.md).
+
+### 2027-01-02 · Browser visibility across a document change
+
+- A phone traversal of the Reader history lost its execution context during a visibility wait. The observer flow reproduced this once with the fake daemon and failed in 10.19 s. With document replacement handled inside the original deadline, the whole flow passed in 10.60 s, including the remaining checks.
+- Keep the bounded observer retry. The unchanged phone journey passed locally in 13.21 s of script time and on the hosted dashboard. Zero model calls. See the [walkthrough reports](../plans/rca-reader/benchmarks/publication-reports.json).

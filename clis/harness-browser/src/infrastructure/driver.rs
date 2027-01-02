@@ -655,7 +655,7 @@ impl Device for BrowserDevice {
                 Err(e) if e.contains("Shell not loaded") => return self.poll_visibility(sel, want, end),
                 // a page whose main thread runs a long synchronous script (a program stuck in a loop until its own limit stops it) cannot answer
                 // a slice: that is "not yet", asked again until the deadline, not a failed wait
-                Err(e) if e.contains("never reported") => {
+                Err(e) if between_documents(&e) || e.contains("never reported") => {
                     harness_core::run_stop::check()?;
                     if Instant::now() >= end {
                         return Ok(false);
