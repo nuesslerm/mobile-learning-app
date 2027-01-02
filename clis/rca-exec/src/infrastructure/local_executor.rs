@@ -276,6 +276,7 @@ impl LocalExecutor {
 
 /// A session's process as `drive` serves it: the name its input is kept under, how it is told the process started, and the bridge of an HTTP server.
 struct Live<'a> {
+    claude: bool,
     name: &'a str,
     started: &'a mut dyn FnMut(Value),
     bridge: Option<Arc<Bridge>>,
@@ -445,7 +446,7 @@ impl ToolExecutor for LocalExecutor {
             None
         };
         self.sessions.reserve(&args.session)?;
-        let live = Live { name: &args.session, started: events, bridge };
+        let live = Live { claude: args.program == "claude", name: &args.session, started: events, bridge };
         let ended = match ClaudeTaskOutput::for_session(args) {
             Some(mut relay) => {
                 let ended = self.drive(id, cmd, None, usize::MAX, Some(live), &mut |stream, text| {
@@ -1148,12 +1149,12 @@ impl LocalExecutor {
         };
         let pid = child.id() as i32;
         let bridge = session.as_ref().and_then(|live| live.bridge.clone());
-        if let Some(Live { name, started, .. }) = session {
+        if let Some(Live { name, started, claude, .. }) = session {
             match &bridge {
                 Some(bridge) => self.sessions.attach_http(name, Arc::clone(bridge)),
                 None => {
                     if let Some(input) = child.stdin.take() {
-                        self.sessions.attach(name, input);
+                        self.sessions.attach(name, input, claude);
                     }
                 }
             }

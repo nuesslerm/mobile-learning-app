@@ -313,6 +313,31 @@ fn two_windows(ex: &LocalExecutor, session: &str, path: &str) -> Result<Value, E
 }
 
 #[test]
+fn given_two_reader_images_when_the_executor_writes_the_prompt_then_only_claude_stdin_accepts_it() {
+    // Given identical large Claude requests and two different CLI sessions
+    let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
+    executable(&bin.join("claude"), "#!/bin/sh\nexec /usr/bin/awk '{ print length; exit }'\n", 0o755);
+    codex(&bin, "while IFS= read -r line; do printf 'ok\\n'; done");
+    let ex = executor(&root, &home, &bin);
+    let image = serde_json::json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"AQID".repeat(140_000)}});
+    let line = serde_json::json!({"type":"user","message":{"role":"user","content":[image,image]}}).to_string();
+    let claude = start_with(&ex, "a1", SessionOpen { program: "claude".into(), ..open("s-1") });
+    let other = start(&ex, "a2", "s-2");
+    assert!(matches!(next(&claude), Heard::Started));
+    assert!(matches!(next(&other), Heard::Started));
+    // When the same prompt travels through the wire parser and the writer
+    let submit = |session| rca_exec::domain::execute(&*ex, "submit", exec_proc::SESSION_SEND,
+        &serde_json::json!({"session":session,"line":line}), &mut |_, _| {}, &mut |_| {});
+    // Then only Claude receives every byte. OpenCode and plain text cannot borrow its allowance.
+    assert_eq!(submit("s-2").unwrap_err().code, Code::InvalidArgs);
+    assert_eq!(two_windows(&ex,"s-1","/session/one/prompt_async").unwrap_err().code, Code::InvalidArgs);
+    assert_eq!(send(&ex,"s-1",&"x".repeat(1 << 21)).unwrap_err().code, Code::InvalidArgs);
+    submit("s-1").unwrap();
+    assert!(matches!(next(&claude), Heard::Out(text) if text.trim() == line.len().to_string()));
+    assert!(ex.cancel("a2"));
+}
+
+#[test]
 fn given_a_stdin_session_when_sent_large_window_images_then_the_input_limit_still_applies() {
     let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
     codex(&bin, "while IFS= read -r line; do printf 'ok\\n'; done");

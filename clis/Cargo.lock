@@ -1541,9 +1541,9 @@ dependencies = [
 
 [[package]]
 name = "exec-proc"
-version = "0.1.4"
+version = "0.1.5"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "e15593e004cbeeb114b9f5f57b5031ec2e725fd6bc2f562f4a81dd9bc357319d"
+checksum = "9896ebd995fde9c6efe9c6bd9b505b1e7e23c96bdd308069da37483cf8a86ea4"
 dependencies = [
  "exec-proto",
  "serde",
