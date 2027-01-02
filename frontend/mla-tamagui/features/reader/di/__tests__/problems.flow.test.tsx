@@ -373,7 +373,10 @@ it('Given one invitation, when disconnecting and reconnecting, then Reader reuse
   let closed = 0;
   let invitations = 0;
   const openProblems: OpenProblems = (pair, receive, _warning, _progress, _offline, deployment) => {
-    deployment?.('RCA ab1234567 · claude-sonnet-5-5 · medium');
+    deployment?.({
+      version: 'ab1234567', model: 'claude-sonnet-5-5', effort: 'medium', provider: 'Claude Code',
+      fallback: null, answerMode: 'combined', deadlineSeconds: 30,
+    });
     expect(pair.token).toBe('stored');
     opened++;
     receive({ seq: opened, selected: null, answers: [] });
@@ -401,7 +404,14 @@ it('Given one invitation, when disconnecting and reconnecting, then Reader reuse
   await session.tap('ReaderCaptureBack');
   await session.tap('ReaderOpenPair');
   expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
-  expect(screen.getByTestId('ReaderVersion').textContent).toContain('ab1234567');
+  expect(screen.getByTestId('ReaderVersion').textContent).toContain('ab1234567 · Claude Sonnet 5.5 · medium');
+  await session.tap('ReaderModelInfo');
+  const details = (await screen.findByTestId('ReaderModelSetup')).textContent;
+  for (const text of ['claude-sonnet-5-5', 'medium', 'Claude Code', '30 seconds', 'None', 'one response']) {
+    expect(details).toContain(text);
+  }
+  await session.tap('ReaderCloseModelSetup');
+  expect(screen.queryByTestId('ReaderModelSetup')).toBeNull();
   expect(screen.queryByTestId('ReaderAddress')).toBeNull();
   await session.tap('ReaderDisconnect');
   expect(closed).toBe(1);

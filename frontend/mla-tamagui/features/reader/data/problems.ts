@@ -1,6 +1,6 @@
 import { audioFormat, cacheImage, discard, readBytes, saveMedia } from './media';
 import { readerSocket } from './socket';
-import type { OpenProblems } from '../domain/ports';
+import type { Deployment, OpenProblems } from '../domain/ports';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tracedFetchInternal } from '@lib/tracing';
 import { Logger } from '@lib/logging';
@@ -30,16 +30,25 @@ async function prepare(input: Submission) {
   return { ...input, sources };
 }
 
-async function serverVersion(url: string) {
+async function serverVersion(url: string): Promise<Deployment | undefined> {
   try {
     const response = await tracedFetchInternal(url + '/health', { method: 'GET' });
-    if (!response.ok) return '';
+    if (!response.ok) return undefined;
     const { commit, reader } = await response.json();
     const version = /^[a-f0-9]{7,40}$/.test(commit) ? commit.slice(0, 9) : 'unversioned';
-    return ['RCA ' + version, reader?.model, reader?.effort].filter(Boolean).join(' · ');
+    const field = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    return {
+      version,
+      model: field(reader?.model),
+      effort: field(reader?.effort),
+      provider: field(reader?.provider),
+      answerMode: field(reader?.answerMode),
+      deadlineSeconds: Number.isFinite(reader?.deadlineSeconds) ? reader.deadlineSeconds : undefined,
+      fallback: reader?.fallback === null ? null : field(reader?.fallback),
+    };
   } catch (error) {
     Logger.withError(error).warn('reader.version_unavailable');
-    return '';
+    return undefined;
   }
 }
 
@@ -202,8 +211,8 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress, off
     current.onopen = () => {
       subscription = send('problem.subscribe', {});
       if (deployment) {
-        void serverVersion(pair.url).then((label) => {
-          if (live && current === socket && current.readyState === 1) deployment(label);
+        void serverVersion(pair.url).then((data) => {
+          if (live && current === socket && current.readyState === 1) deployment(data);
         });
       }
     };

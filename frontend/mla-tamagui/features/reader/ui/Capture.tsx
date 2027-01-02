@@ -1,3 +1,4 @@
+import { ModelDetails, ModelSetup } from './ModelSetup';
 import { PasteField, type PasteProps } from './PasteField';
 import { Dictation } from './Dictation';
 import { useKeyboardFrame } from '@lib/keyboard';
@@ -33,7 +34,9 @@ function demoFor(s: Session, mode: Mode) {
   return !s.paired && mode !== 'new' && s.answer?.code ? s.demo : undefined;
 }
 
-function hintFor(s: Session, mode: Mode) {
+function hintFor(s: Session, mode: Mode, shortcut: boolean, waiting: boolean) {
+  if (shortcut) return 'Take a screenshot with the desktop shortcut.';
+  if (waiting) return 'Reading input…';
   if (mode === 'continue') return 'Use this answer and its sources.';
   if (mode === 'fork')
     return demoFor(s, mode)
@@ -176,7 +179,9 @@ function ManualEntry({ form, compact }: { form: ReturnType<typeof usePairing>; c
   );
 }
 
-function ConnectionStatus({ session: s }: { session: Session }) {
+type StatusProps = { session: Session; info: () => void };
+
+function ConnectionStatus({ session: s, info }: StatusProps) {
   return (
     <View style={styles.pair}>
       {s.server && (
@@ -192,13 +197,13 @@ function ConnectionStatus({ session: s }: { session: Session }) {
         </>
       )}
       {s.paired && s.online && (
-        <PlacedText style={styles.hint} testID="ReaderVersion">{s.deployment || 'RCA version unavailable'}</PlacedText>
+        <ModelSetup data={s.deployment} open={info} />
       )}
     </View>
   );
 }
 
-function TailnetStatus({ session: s }: { session: Session }) {
+function TailnetStatus({ session: s, info }: StatusProps) {
   const status = s.online ? 'Connected' : s.connecting || s.paired ? 'Connecting…' : 'Disconnected';
   return (
     <View style={styles.pair}>
@@ -206,7 +211,7 @@ function TailnetStatus({ session: s }: { session: Session }) {
         {status} · {s.server || s.defaultServer}
       </PlacedText>
       {s.online ? (
-        <PlacedText style={styles.hint} testID="ReaderVersion">{s.deployment || 'RCA version unavailable'}</PlacedText>
+        <ModelSetup data={s.deployment} open={info} />
       ) : (
         <PlacedText style={styles.hint}>{s.server && !s.paired ? 'Connection paused.' : 'Keep Tailscale on and RCA running on your Mac.'}</PlacedText>
       )}
@@ -216,16 +221,16 @@ function TailnetStatus({ session: s }: { session: Session }) {
   );
 }
 
-function PairForm({ session: s, compact, done }: { session: Session; compact: boolean; done: () => void }) {
+function PairForm({ session: s, compact, done, info }: StatusProps & { compact: boolean; done: () => void }) {
   const form = usePairing(s, done);
   const Paste = s.pasteButton ? PasteField : PasteAction;
   if (form.manual) return <ManualEntry form={form} compact={compact} />;
-  if (s.defaultServer) return <TailnetStatus session={s} />;
-  if (s.paired) return <ConnectionStatus session={s} />;
+  if (s.defaultServer) return <TailnetStatus session={s} info={info} />;
+  if (s.paired) return <ConnectionStatus session={s} info={info} />;
   const { host, setHost, credential, setCredential, ready, pending, connect, enter } = form;
   return (
     <View style={styles.pair}>
-      {s.server && <ConnectionStatus session={s} />}
+      {s.server && <ConnectionStatus session={s} info={info} />}
       {!credential && (
         <Pressable
           testID="ReaderEnterPassword"
@@ -404,6 +409,7 @@ export function Capture({
   const [shortcut, setShortcut] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [pairing, setPairing] = useState(startPairing);
+  const [details, setDetails] = useState(false);
   const [height, setHeight] = useState(s.paired ? 264 : 166);
   const start = () => {
     if (mode === 'new') reset();
@@ -422,8 +428,10 @@ export function Capture({
       setWaiting(false);
     }
   }
-  const reading = waiting ? 'Reading input…' : hintFor(s, mode);
-  const hint = shortcut ? 'Take a screenshot with the desktop shortcut.' : reading;
+  if (details && s.online && s.deployment) {
+    return <ModelDetails data={s.deployment} close={() => setDetails(false)} />;
+  }
+  const hint = hintFor(s, mode, shortcut, waiting);
   const content = (
     <ScrollView
       onContentSizeChange={
@@ -447,7 +455,7 @@ export function Capture({
         }} />
       )}
       {pairing ? (
-        <PairForm session={s} compact={compact} done={() => setPairing(false)} />
+        <PairForm session={s} info={() => setDetails(true)} compact={compact} done={() => setPairing(false)} />
       ) : (
         <>
           {s.paired && (

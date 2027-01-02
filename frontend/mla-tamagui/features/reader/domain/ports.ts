@@ -8,6 +8,15 @@ import type { interpret, parseAnswer } from './response';
 export type PairMethod = 'password' | 'code';
 export type Connection = { url: string; token: string; scope: string };
 export type Delivery = 'saving' | 'transcribing' | 'sending' | 'retry' | 'offline';
+export type Deployment = {
+  version: string;
+  model?: string;
+  effort?: string;
+  provider?: string;
+  deadlineSeconds?: number;
+  fallback?: string | null;
+  answerMode?: string;
+};
 export type OpenProblems = (
   pair: Connection,
   // The local reading position can differ from the server selection. Return the visible revision.
@@ -15,7 +24,7 @@ export type OpenProblems = (
   warning: (message: string) => void,
   progress?: (stage?: Delivery) => void,
   offline?: () => void,
-  deployment?: (label: string) => void
+  deployment?: (data: Deployment | undefined) => void
 ) => ProblemFeed;
 
 export type Demo = {

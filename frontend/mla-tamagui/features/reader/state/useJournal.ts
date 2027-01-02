@@ -1,4 +1,4 @@
-import type { Delivery } from '../domain/ports';
+import type { Delivery, Deployment } from '../domain/ports';
 import { InputError } from '@lib/app-platform';
 import {
   project,
@@ -82,7 +82,7 @@ export function useJournal() {
   const remote = useRef<Snapshot | undefined>(undefined);
   const [paired, setPaired] = useState(false);
   const [paused, setPaused] = useState<Connection>();
-  const [deployment, setDeployment] = useState('');
+  const [deployment, setDeployment] = useState<Deployment>();
   const [online, setOnline] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>();
   const [message, setMessage] = useState('');
@@ -134,7 +134,7 @@ export function useJournal() {
   function follow(pair: Connection) {
     unfollow();
     remote.current = undefined;
-    setDeployment('');
+    setDeployment(undefined);
     setOnline(false);
     feed.current = run({
       kind: 'FollowProblems',
@@ -188,7 +188,7 @@ export function useJournal() {
       progress: setDelivery,
       deployment: setDeployment,
       offline: () => {
-        setDeployment('');
+        setDeployment(undefined);
         setOnline(false);
       },
     });
@@ -242,7 +242,7 @@ export function useJournal() {
     connection.current = undefined;
     unfollow();
     setPaused(active);
-    setDeployment('');
+    setDeployment(undefined);
     setOnline(false);
     setPaired(false);
     setJobs([]);
