@@ -173,6 +173,34 @@ mod tests {
     }
 
     #[test]
+    fn given_a_captured_button_when_its_label_is_made_longer_then_the_button_widens_and_the_label_is_a_property_of_its_set() {
+        // Given a button whose label is centred in a span centred in a pill
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-grows-{}", std::process::id()));
+        let label = json!({ "type": "text", "name": "Go", "x": 10, "y": 8, "width": 80, "height": 18, "characters": "Go", "lines": 1, "align": "center",
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600 } });
+        let span = painted("span", [10.0, 8.0, 80.0, 18.0], json!({ "children": [label] }));
+        let pill = painted("button", [0.0, 0.0, 100.0, 34.0], json!({ "fill": { "hex": "#1c1c1e", "alpha": 1 }, "children": [span] }));
+        let mut args = card(&dir, painted("ShowcaseSpecimen", [0.0, 0.0, 100.0, 34.0], json!({ "children": [pill] })));
+        args.extend(["--out".to_string(), dir.join("out").display().to_string()]);
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap();
+
+        // When the script runs, and the label is then given six characters for its two
+        let ran = run_then(&draw, &dir, "const component = canvas.figma.root.children[0].children[0].children[0]; const chain = [component]; while (chain.at(-1).type !== 'TEXT') chain.push(chain.at(-1).children[0]); chain.at(-1).characters = 'Go now'; for (const frame of chain.slice(0, -1).reverse()) frame.itemSpacing = 0; then = chain.map((node) => node.width);");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then no variant is left unable to grow, and every box around the label took the 32 it gained
+        assert_eq!(ran[0]["stiff"], json!([]), "{}", ran[0]);
+        assert_eq!(ran[1], json!([132, 132, 112, 48]), "{}", ran[2]);
+        // And the set offers the label as a text property that the label takes its text from
+        let set = &ran[2][0]["children"][0];
+        let (id, property) = set["componentPropertyDefinitions"].as_object().unwrap().iter().next().unwrap();
+        assert_eq!(property, &json!({ "type": "TEXT", "defaultValue": "Go" }));
+        assert_eq!(set["children"][0]["children"][0]["children"][0]["children"][0]["componentPropertyReferences"], json!({ "characters": id }));
+    }
+
+    #[test]
     fn given_a_flex_column_inside_a_placed_box_when_its_script_runs_then_the_column_stays_where_it_was_drawn() {
         // Given a placed card that holds a column, the column's two lines centred in it with a gap of 6
         crate::register_help();

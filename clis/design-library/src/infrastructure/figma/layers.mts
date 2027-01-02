@@ -128,6 +128,11 @@ export interface Frame extends Omit<CanvasNode, 'children'>, Parent {
   counterAxisAlignItems: string;
   strokesIncludedInLayout: boolean;
   resize(width: number, height: number): void;
+  findAll(wanted: (node: CanvasNode) => boolean): CanvasNode[];
+  // A component set's own: the properties its variants' layers take their values from.
+  componentPropertyDefinitions: Record<string, { type: string; defaultValue: unknown }>;
+  addComponentProperty(name: string, type: 'TEXT', value: string): string;
+  deleteComponentProperty(id: string): void;
 }
 
 export interface Text extends CanvasNode {
@@ -140,6 +145,7 @@ export interface Text extends CanvasNode {
   textAutoResize: string;
   textAlignHorizontal: string;
   textTruncation: 'DISABLED' | 'ENDING';
+  componentPropertyReferences?: { characters?: string } | null;
   resize(width: number, height: number): void;
 }
 

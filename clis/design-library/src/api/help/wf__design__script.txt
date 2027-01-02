@@ -37,6 +37,11 @@ up. A frame that fails stays placed with its pins and is named: the page held so
 margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
 auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
 
+Each box that holds only one text, however deep, then takes that text's size: a centred label widens its boxes, any
+other text keeps their width and grows them down. A variant where that would move what was drawn stays as it was and is
+named in `stiff`. Every text of a set is a text property of it, named after what it showed and shared by the variants
+that show the same, so an instance keeps what was typed into it when it is swapped to another skin or state.
+
 SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out, and on top of
 it the letter spacing the page set. A shape of an icon fainter than its colour is faded as a layer, since a bound paint is drawn at its variable's alpha; a shape whose fill and stroke are faint by different amounts stays unbound and is listed in uneven. Text the page
 set in a named family keeps it; a fixed-width family the canvas cannot load (Menlo, SF Mono) is set in Roboto Mono and
@@ -63,7 +68,7 @@ that differs ends the run with its name. Fingerprints are of the dark capture al
 Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, with --light {colours, bound}: the names
 of the pairs, and the states that are only bound; with --arrange {arranged}: the states that are only arranged. A
 script returns {page, sets: [{name, id, created, variants: [{name, id, created, width, height}]}], texts: [{variant,
-text, web, figma}], standIns, unbound, uneven, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
+text, web, figma}], standIns, unbound, uneven, stiff, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
 the web render beside its width in Figma, the families stood in for, the variants --bind could not bind because Figma holds other layers than the capture
 (draw those without --bind), the icons that hold an uneven shape as `<set>/<variant>/<layer>`, and the auto-layouts: how many frames have one now, the frames that stay placed as
 `<set>/<variant>/<layer path> <points a box moved>`, the variants --arrange found with other layers than the capture

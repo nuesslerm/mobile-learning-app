@@ -63,6 +63,10 @@ interface DoubleNode {
   clone(): DoubleNode;
   setReactionsAsync(reactions: unknown[]): Promise<void>;
   reactions?: unknown[];
+  componentPropertyDefinitions?: Record<string, { type: string; defaultValue: unknown }>;
+  componentPropertyReferences?: { characters?: string };
+  addComponentProperty?(name: string, type: string, value: string): string;
+  deleteComponentProperty?(id: string): void;
   setSharedPluginData(namespace: string, key: string, value: string): void;
   pluginData?: Record<string, string>;
 }
@@ -277,12 +281,12 @@ function text(): DoubleNode {
     [fixed, tall] = [width, height];
   };
   Object.defineProperty(self, 'height', { get: () => (self.textAutoResize === 'NONE' ? tall : (self.lineHeight?.value ?? 0)), set: () => undefined });
-  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'WIDTH_AND_HEIGHT' ? (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0)) : fixed), set: () => undefined });
+  Object.defineProperty(self, 'width', { get: () => (self.textAutoResize === 'WIDTH_AND_HEIGHT' ? (self.characters ?? '').length * ((self.fontSize ?? 0) * 0.5 + (self.letterSpacing?.value ?? 0)) : fixed), set: (width: number) => { fixed = width; } });
   return self;
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, addComponentProperty: _add, deleteComponentProperty: _drop, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
@@ -412,6 +416,16 @@ export function canvasDouble() {
     },
     combineAsVariants: (nodes: DoubleNode[], parent: DoubleNode) => {
       const set = node('COMPONENT_SET');
+      set.componentPropertyDefinitions = {};
+      set.addComponentProperty = (name, type, value) => {
+        made += 1;
+        const id = `${name}#${made}:0`;
+        Object.assign(set.componentPropertyDefinitions ?? {}, { [id]: { type, defaultValue: value } });
+        return id;
+      };
+      set.deleteComponentProperty = (id) => {
+        delete set.componentPropertyDefinitions?.[id];
+      };
       for (const variant of nodes) set.appendChild(variant);
       parent.appendChild(set);
       return set;

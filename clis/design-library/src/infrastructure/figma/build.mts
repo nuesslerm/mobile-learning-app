@@ -55,6 +55,8 @@ interface Built {
   unbound: string[];
   // Shapes whose fill and stroke are fainter than their colours by different amounts: they stay as drawn, unbound.
   uneven: string[];
+  // Variants holding a text that cannot grow its box without moving what was drawn.
+  stiff: string[];
   // Frames now auto-laid-out, the frames that stay placed because a box left its device pixels (with how far a box
   // moved), the variants whose layers are not the tree's, and the farthest a box of a kept auto-layout moved.
   arranged: { frames: number; placed: string[]; unlike: string[]; off: number };
@@ -186,6 +188,92 @@ function arrange(node: CanvasNode, tree: Tree, path: string, run: Run): void {
   run.report.placed.push(`${path} ${off}`);
 }
 
+// Lets each box that holds only one text, however deep, take that text's size, so a text changed in an instance is shown
+// whole: a centred label widens its boxes, any other text keeps their width and grows them down.
+function flow(root: Frame, run: Run): boolean {
+  const chain = (node: CanvasNode): CanvasNode[] | undefined => {
+    if (node.type === 'TEXT') return [node];
+    const kids = node.children ?? [];
+    const below = kids.length === 1 ? chain(kids[0]) : undefined;
+    return below && [node, ...below];
+  };
+  const chains = (node: CanvasNode): CanvasNode[][] => {
+    const found = chain(node);
+    return found ? (found.length > 1 ? [found] : []) : (node.children ?? []).flatMap(chains);
+  };
+  let grown = true;
+  for (const nodes of chains(root)) {
+    const text = nodes[nodes.length - 1] as Text;
+    if (text.textAutoResize === 'NONE') continue;
+    const frames = nodes.slice(0, -1) as Frame[];
+    const gaps = frames.map((frame, at) => [nodes[at + 1].x, frame.width - nodes[at + 1].x - nodes[at + 1].width]);
+    const label = text.textAutoResize === 'WIDTH_AND_HEIGHT' && gaps.some(([left, right]) => left > 1.5 && Math.abs(left - right) <= 1.5);
+    const spots = nodes.map(spot);
+    const modes = frames.map((frame) => frame.layoutMode);
+    const resizing = text.textAutoResize;
+    const seen = () => {
+      const [from, at] = [run.root.absoluteBoundingBox, text.absoluteBoundingBox];
+      return [at.x - from.x, at.y - from.y, at.height, ...(label ? [at.width] : [])].map((edge) => Math.round(edge * run.dpr)).join();
+    };
+    const before = seen();
+    let fits = true;
+    for (let at = frames.length - 1; at >= 0 && fits; at -= 1) {
+      const [frame, kid] = [frames[at], nodes[at + 1]];
+      if (frame.layoutMode === 'NONE') {
+        const [top, left] = [kid.y, kid.x];
+        const [bottom, right] = [frame.height - top - kid.height, frame.width - left - kid.width];
+        if (Math.min(top, left, bottom) < -0.5) {
+          fits = false;
+          break;
+        }
+        frame.layoutMode = 'VERTICAL';
+        frame.itemSpacing = 0;
+        [frame.paddingTop, frame.paddingRight, frame.paddingBottom, frame.paddingLeft] = [top, right, bottom, left].map((side) => Math.max(0, side));
+        frame.counterAxisAlignItems = label ? 'CENTER' : 'MIN';
+      }
+      const down = frame.layoutMode === 'VERTICAL';
+      if (down || label) frame.primaryAxisSizingMode = 'AUTO';
+      if (!down || label) frame.counterAxisSizingMode = 'AUTO';
+      if (!label) {
+        if (kid.type === 'TEXT') text.textAutoResize = 'HEIGHT';
+        kid.layoutSizingHorizontal = 'FILL';
+      }
+    }
+    if (fits && seen() === before) continue;
+    grown = false;
+    frames.forEach((frame, at) => {
+      frame.layoutMode = modes[at];
+    });
+    text.textAutoResize = resizing;
+    nodes.forEach((node, at) => {
+      const was = spots[at];
+      if (node.type !== 'TEXT' || resizing !== 'WIDTH_AND_HEIGHT') (node as Frame).resize(was.width, was.height);
+      [node.x, node.y, node.constraints] = [was.x, was.y, was.constraints];
+    });
+  }
+  return grown;
+}
+
+// A text property for each text the showcase set, shared by every variant that shows it: an instance keeps what was typed
+// into it when it is swapped to another skin or state.
+function textProperties(set: Frame): void {
+  const held = Object.entries(set.componentPropertyDefinitions).filter(([, property]) => property.type === 'TEXT');
+  const ids = new Map(held.map(([id, property]) => [String(property.defaultValue), id]));
+  const used = new Set<string>();
+  for (const text of set.findAll((node) => node.type === 'TEXT') as Text[]) {
+    const shown = text.componentPropertyReferences?.characters;
+    let id = held.some(([known]) => known === shown) ? shown : ids.get(text.characters);
+    if (!id && text.characters) {
+      id = set.addComponentProperty(text.characters.replace(/[#\s]+/g, ' ').trim().slice(0, 40) || 'text', 'TEXT', text.characters);
+      ids.set(text.characters, id);
+    }
+    if (!id) continue;
+    text.componentPropertyReferences = { characters: id };
+    used.add(id);
+  }
+  for (const [id] of held) if (!used.has(id)) set.deleteComponentProperty(id);
+}
+
 export async function buildLibrary(data: LibraryData): Promise<Built> {
   const fonts = await loadFonts(data.sets.flatMap((set) => set.variants.map((variant) => variant.tree)), data.font);
   let page = figma.root.children.find((candidate) => candidate.name === data.page);
@@ -249,7 +337,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
   const { draw, drawn } = artist({ icons: data.icons, font: data.font, fonts, pens, bindIcon });
   const backdrop = data.sets.find((set) => set.backdrop !== null)?.backdrop ?? null;
   const onSkin = backdrop !== null ? await skinBackdrop(data.skin, dark(backdrop), typeof backdrop === 'number' ? scheme[backdrop] : undefined) : null;
-  const built: Built = { page: page.id, sets: [], texts: drawn.texts, standIns: fonts.standIns, unbound: [], uneven: drawn.uneven, arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
+  const built: Built = { page: page.id, sets: [], texts: drawn.texts, standIns: fonts.standIns, unbound: [], uneven: drawn.uneven, stiff: [], arranged: { frames: 0, placed: [], unlike: [], off: 0 } };
   const stack = (page.children.filter((node) => node.type === 'COMPONENT_SET') as Frame[]).sort((a, b) => a.y - b.y);
   // Brings one variant up to date; undefined where it was only to be changed and could not be.
   function drawVariant(variant: LibraryData['sets'][number]['variants'][number], kept: Frame | undefined, path: string): Frame | undefined {
@@ -272,6 +360,7 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     paintFrame(component, variant.tree, pens);
     for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], path);
     arrange(component, variant.tree, path, run(component));
+    if (!flow(component, run(component))) built.stiff.push(path);
     return component;
   }
   function layOut(set: Frame, colour: Ink | null): void {
@@ -310,7 +399,9 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
       stack.push(set);
     }
     built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
-    if (!spec.variants.every((variant) => variant.arrange)) layOut(set, spec.backdrop);
+    if (spec.variants.every((variant) => variant.arrange)) continue;
+    if (spec.variants.some((variant) => !variant.bind && !variant.arrange)) textProperties(set);
+    layOut(set, spec.backdrop);
   }
   let top = 0;
   for (const set of stack) {
