@@ -272,7 +272,7 @@ export async function historyView() {
       'Experiment data unavailable. Showing recorded journeys only.',
       'empty'
     );
-  benchTable(
+  const table = benchTable(
     [
       'Benchmark · change',
       'Problem',
@@ -286,6 +286,7 @@ export async function historyView() {
     items,
     benchHistoryRow
   );
+  localRuns(table);
   el(
     'p',
     main,

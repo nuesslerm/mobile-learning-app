@@ -285,7 +285,32 @@ fn performance(root: &Path, runs: &[Value]) -> Result<(), String> {
     for r in &mut history {
         r["available"] = json!(r["id"].as_str().is_some_and(|id| active.contains(id)));
     }
+    dashboard(root, &history)
+}
+
+fn reader_lesson() -> Result<String, String> {
+    let root = wf_kit::root::repo_root();
+    let bundle = root.join("clis/pipeline/data/rca/readerBundle.mts");
+    if !bundle.is_file() || !root.join("frontend/mla-tamagui/node_modules/react-native-web").exists() {
+        return Ok(String::new());
+    }
+    let output = waits::output(
+        std::process::Command::new("node").arg(bundle).current_dir(root),
+        std::time::Duration::from_secs(30),
+    ).map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(format!("Reader explanation bundle failed: {}", String::from_utf8_lossy(&output.stderr)));
+    }
+    let code = String::from_utf8(output.stdout).map_err(|error| error.to_string())?;
+    Ok(format!("<script>{}</script>", code.replace("</script", "<\\/script")))
+}
+
+pub(super) fn dashboard(root: &Path, history: &[Value]) -> Result<(), String> {
     let html = include_str!("../../data/rca/trends.html")
+        .replace("<!-- READER_LESSON -->", &reader_lesson()?)
+        .replace("/* DETAILS */", include_str!("../../data/rca/latestDetails.mts"))
+        .replace("/* LATEST */", include_str!("../../data/rca/latest.mts"))
+        .replace("/* LATEST_STYLE */", include_str!("../../data/rca/latest.css"))
         .replace("/* FONT */", FONT)
         .replace("/* DASHBOARD */", include_str!("../../data/rca/dashboard.css"))
         .replace("/* HISTORY_STYLE */", include_str!("../../data/rca/history.css"))

@@ -346,3 +346,54 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     assert!(!html.contains("1ad87397-7c19-48ff-acdd-dd1e82be5748"));
 
 }
+
+#[test]
+fn given_reader_feed_events_when_published_then_only_diagnostics_and_answer_references_survive() {
+    // Given interleaved streams, a duplicate provider start and sensitive log data
+    let s = SlotSandbox::new("wf-reader-feed-");
+    let input = s.repo.join("service.log");
+    let out = s.repo.join("private");
+    let mut event = json!({"event":"reader.model_progress","request_id":"abc","timestamp":"2027-01-02T18:00:00Z",
+        "model":"claude-opus-5-6","start_ms":1,"first_ms":20,"text":"private-text","input":"hybrid",
+        "parts":json!({"Answer":{"start_ms":20,"first_ms":21,"secret":"private-text"}}).to_string()});
+    let mut lines = vec!["noise".to_owned(), event.to_string()];
+    lines.push(json!({"event":"reader.executor_input","request_id":"abc","line_bytes":1111919,"images":2,"timestamp":"2027-01-02T18:00:00.010Z","request":"private-text"}).to_string());
+    event["request_id"] = json!("def");
+    lines.push(event.to_string());
+    event["request_id"] = json!("abc");
+    event["outcome"] = json!("error");
+    event["role"] = json!("solution");
+    event["failure"] = json!("line_limit");
+    event["answer"] = json!("519992b5-ab8d-41b1-a19c-c4f54572fa9f");
+    event["generation"] = json!(1);
+    event["event"] = json!("reader.model_attempt");
+    event["end_ms"] = json!(101);
+    event["level"] = json!(1);
+    event["reported_cost"] = json!(0.1234);
+    lines.push(event.to_string().replace("0.1234", "0.[REDACTED]"));
+    lines.push(json!({"event":"reader.provider_started","request_id":"abc","timestamp":"2027-01-02T18:00:01Z"}).to_string());
+    s.file("service.log", lines.join("\n"));
+    // When the private dashboard consumes the log
+    let r = s.run(&["test","publish","--reader-log",input.to_str().unwrap(),"--out",out.to_str().unwrap()],&[]);
+    assert_eq!(r.exit_code,0,"{}{}",r.stdout,r.stderr);
+    // Then only the second invocation is still running, and no content or scored metrics escaped
+    let body = std::fs::read_to_string(out.join("latest.json")).unwrap();
+    let data: Value = serde_json::from_str(&body).unwrap();
+    let rows = data["entries"].as_array().unwrap();
+    assert_eq!(rows.len(),2);
+    assert_eq!(rows[0]["outcome"],"running");
+    assert_eq!(rows[1]["outcome"],"error");
+    assert_eq!(rows[1]["elapsed"],101);
+    assert_eq!(rows[1]["level"],1);
+    assert_eq!(rows[1]["bytes"],1111919);
+    assert_eq!(rows[1]["images"],2);
+    assert_eq!(rows[1]["sentAt"],"2027-01-02T18:00:00.010Z");
+    assert_eq!(rows[1]["failure"],"line_limit");
+    assert_eq!(rows[1]["role"],"solution");
+    assert_eq!(rows[1]["answer"],event["answer"]);
+    assert_eq!(rows[1]["generation"],1);
+    assert_eq!(rows[1]["sections"]["Answer"]["first"],21);
+    assert!(!body.contains("private-text"));
+    assert!(!out.join("metrics-only.json").exists());
+    assert!(out.join("trends.html").exists());
+}

@@ -43,6 +43,10 @@ function urlFor(route, changes = {}) {
     rate: null,
     reader: null,
     originals: null,
+    focus: null,
+    span: null,
+    detail: null,
+    capture: null,
     ...changes,
   })) {
     if (value == null || value === '') url.searchParams.delete(key);
@@ -101,6 +105,7 @@ export function shell(scope, tabs = false) {
       };
   }
   el('strong', inner, scope);
+  if (view === 'history') go(inner, 'Latest', 'latest', { capture: null }, 'bench-link');
   if (tabs) {
     const nav = el('nav', inner);
     for (const [key, title] of [
@@ -162,6 +167,7 @@ function route() {
 
   const routes = {
     history: historyView,
+    latest: latestView,
     experiments: studyView,
     revisions: revisionView,
     regressions: comparisonView,

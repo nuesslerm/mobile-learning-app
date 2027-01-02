@@ -87,6 +87,9 @@ Actions:
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,
                          SIGKILL after 5 s) and prints {ok, dir, stopped:[{name, pid, how: term|kill|gone}]}; with nothing running it is ok and stops none
+  publish --reader-log <service.log> --out <private folder> [--follow]
+                         Write the latest 100 Reader model timings to latest.json for trends.html#latest.
+                         --follow updates the local file as RCA writes events. Keep this folder private.
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          Recorded Reader, RCA and CMLA scripts also get rca.html with synchronized video and timings.

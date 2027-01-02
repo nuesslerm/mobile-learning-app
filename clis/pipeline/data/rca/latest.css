@@ -1,0 +1,88 @@
+.live-reader {font-variant-numeric:tabular-nums}
+#dashboard .live-chart {padding:22px 26px;margin:0 0 20px;--names:226px}
+.live-title,.live-axis {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#dashboard .live-chart p {color:var(--muted);font-size:14px;margin-top:12px}
+.live-stats {display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0;background:#111923;border-radius:8px}
+.live-stats>div {padding:12px 16px;color:var(--muted)}
+.live-stats strong {display:block;font-size:23px;color:white;margin-top:4px}
+.live-axis {margin-left:var(--names);font-size:13px;color:var(--muted)}
+.live-lane {display:grid;grid-template-columns:1fr 84px calc(100% - var(--names));align-items:center;height:32px;font-size:14px}
+.live-lane span:nth-child(2){color:var(--muted);text-align:right;padding-right:14px}
+.live-track {background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0 / 25% 100%;height:100%;display:flex;align-items:center;border-right:1px solid var(--line)}
+.live-track>div {position:relative;min-width:2px;height:13px;border-radius:3px}
+.live-model{background:#b49aff}
+.live-wait{background:#86aedc}
+.live-section{background:var(--mint)}
+#dashboard .live-reader tbody tr{cursor:pointer}
+#dashboard .live-reader tr:is(:hover,.live-selected) td{background:#193335}
+#dashboard .live-reader td:first-child,#dashboard .live-reader th:first-child {padding-left:16px}
+#dashboard .live-reader td a{color:var(--mint)}
+@media(max-width:720px){
+ #dashboard .live-chart{padding:14px 12px;--names:162px}
+ .live-lane {font-size:12px;grid-template-columns:1fr 60px calc(100% - var(--names))}
+ .live-lane span:nth-child(2){padding-right:7px}
+ .live-axis{font-size:11px;gap:0}
+ .live-stats{grid-template-columns:repeat(2,1fr);font-size:13px}
+ .live-stats strong{font-size:19px}
+ #dashboard .live-reader table{min-width:0}
+ #dashboard .live-reader thead {display:none}
+ #dashboard .live-reader tbody,#dashboard .live-reader tr {display:grid}
+ #dashboard .live-reader tr {grid-template-columns:1fr auto;border-bottom:1px solid var(--line)}
+ #dashboard .live-reader td {white-space:normal;height:auto;padding:7px 10px;font-size:13px;border:none}
+ #dashboard .live-reader td:first-child{padding-left:10px}
+ #dashboard .live-reader td:nth-child(6):before{content:'First text  '}
+ #dashboard .live-reader td:nth-child(7):before{content:'Elapsed  '}
+}
+
+.live-failure {border-left:3px solid var(--red);background:#32242c;padding:12px 14px;margin-top:12px;line-height:1.55}
+.live-reader td small {display:block;white-space:normal;max-width:210px;color:var(--muted);font-weight:400;margin-top:3px}
+@media(max-width:720px){
+ #dashboard .live-reader tr td:nth-child(5){grid-column:span 2}
+ #dashboard .live-reader td small{max-width:none}
+ #dashboard:has(.live-reader) .topbar .wrap{padding-top:env(safe-area-inset-top)}
+}
+.live-trace {display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.live-trace code{display:block;color:white;margin-top:4px;overflow-wrap:anywhere;white-space:normal}
+#dashboard a.live-lane {color:inherit;text-decoration:none;border-radius:4px;min-height:36px;height:auto}
+#dashboard .live-lane:is(:hover,[aria-current],:focus-visible) {background:#223644;outline:1px solid #5b8296}
+#dashboard .live-lane.live-error {background:#36242d;color:var(--red);font-weight:700}
+.live-error .live-track>div {background:var(--red);min-width:4px}
+.live-lane .live-track {min-height:36px}
+.live-inspector,.live-output {margin-top:18px;border-top:1px solid var(--line);padding-top:18px;scroll-margin:calc(16px + env(safe-area-inset-top));overflow-wrap:anywhere}
+.live-inspector h3,.live-output h3 {font-size:17px;margin:0}
+.live-inspector h4,.live-output h4 {font-size:13px;margin:16px 0 4px;color:var(--mint)}
+#dashboard .live-inspector nav {display:flex;flex-wrap:wrap;gap:0 18px;border-bottom:1px solid var(--line);margin-top:10px}
+#dashboard .live-inspector nav a {display:block;padding:12px 0;color:var(--muted);font-size:14px;text-decoration:none}
+#dashboard .live-inspector nav a[aria-current] {color:var(--mint);box-shadow:inset 0 -2px var(--mint)}
+.live-inspector img {display:block;max-width:100%;margin:12px auto;border-radius:6px}
+#dashboard .live-chart pre {background:#0d141e;padding:14px;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,Menlo,monospace;color:#e3edf6;max-height:60vh;overflow:auto;tab-size:2}
+.live-chart summary {cursor:pointer;color:var(--mint);padding:10px 0;font-size:14px}
+.live-columns {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);margin-top:20px;gap:24px}
+.live-copy {white-space:pre-wrap;font-size:15px;line-height:1.55;margin-top:8px}
+@media(max-width:850px){
+ .live-columns {grid-template-columns:minmax(0,1fr)}
+ #dashboard .live-inspector nav {gap:0 12px}
+ #dashboard .live-inspector nav a {font-size:13px}
+ #dashboard a.live-lane,.live-lane .live-track {min-height:42px}
+ #dashboard .live-chart pre {padding:10px;font-size:12px}
+}
+
+#dashboard .live-chart :is(.live-output,.live-inspector){margin-top:20px}
+.live-related{display:block;color:var(--mint);padding-top:12px;font-size:14px}
+#dashboard .live-inspector nav {position:sticky;top:env(safe-area-inset-top);background:var(--panel);z-index:1}
+reader-lesson{display:grid;min-width:0;margin-top:12px;gap:8px;line-height:1.55}
+reader-lesson>*{min-width:0}
+#dashboard .bench-list .local-runs td{background:#142f32;position:sticky;top:56px;z-index:1;box-shadow:inset 0 -1px #32605c}
+#dashboard .bench-list th{z-index:2}
+#dashboard .bench-list .local-runs td:first-child{padding-left:12px}
+#dashboard .bench-list .local-runs td small{margin-top:0}
+@media(max-width:980px){
+ #dashboard .bench-list .local-runs{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:10px;background:#142f32;gap:4px}
+ #dashboard .bench-list .local-runs td{position:static;box-shadow:none;padding:0;width:auto}
+ #dashboard .bench-list .local-runs td:first-child{width:100%;padding:0}
+ #dashboard .bench-list .local-runs td:before{display:none}
+}
+.live-reader {overflow-anchor:none}
+.live-title{flex-wrap:wrap}
+.live-jump{color:var(--mint);margin-right:8px;font-size:14px}
+#dashboard:has(.history-list) .topbar .wrap{padding-top:env(safe-area-inset-top)}

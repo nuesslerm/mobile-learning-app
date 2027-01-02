@@ -7160,3 +7160,7 @@ The rejected unfrozen assignment and substituted private checker cost zero model
 ### 2027-01-02 · Reader promotion rule (#148)
 
 Six experiment flow tests passed in 3.95 seconds. Replaying all three pairs through the confirmation command used zero model calls. The gate found two distinct quality gains and retained the incumbent because beginner verification failed and both matched medians lacked timing evidence. Do not assign a completion time to a missing answer.
+
+### 2027-01-02 · Reader live trace feed
+
+One local `wf test publish --reader-log` snapshot of 26 calls took 0.06 seconds wall time and zero model calls. A 34-call snapshot including the bundled Reader renderer took 0.35 seconds. The iPhone 14 Pro browser flow took 2.17 seconds to inspect a saved answer, an executor rejection and the response, context and prompt. Keep the 100-call metadata feed separate from scored runs. Fetch private details only for the selected call.

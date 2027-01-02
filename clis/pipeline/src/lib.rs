@@ -34,7 +34,7 @@ pub use infrastructure::help_table::HELP;
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("check", check), ("ci", ci), ("test", run_test)];
 
 /// What `wf test publish` takes.
-const PUBLISH: Spec = Spec { values: &["ran-on", "out"], flags: &["no-record"], positional: Positional::Any, ..Spec::NONE };
+const PUBLISH: Spec = Spec { values: &["ran-on", "out", "reader-log"], flags: &["no-record", "follow"], positional: Positional::Any, ..Spec::NONE };
 
 /// `wf test deployed` and `wf test publish <dir>`: the words after `test`, for the router of `wf`
 /// and the thin binary.
@@ -78,6 +78,9 @@ fn check(rest: &[String]) -> Option<i32> {
 
 fn publish_verb(rest: &[String]) -> Option<i32> {
     let p = parse_spec(rest, &PUBLISH)?;
+    if p.val("reader-log").is_some() || p.flag("follow") {
+        return Some(infrastructure::reader_latest::run(p.val("reader-log"), p.val("out"), p.flag("follow")));
+    }
     match p.positional.get(1) {
         Some(dir) => Some(test_publish::run(dir, !p.flag("no-record"), p.val("ran-on"), p.val("out"))),
         None => {
