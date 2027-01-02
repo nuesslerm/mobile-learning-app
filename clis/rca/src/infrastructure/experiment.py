@@ -1,5 +1,6 @@
 """Reader experiment composition root, called by wf rca experiment."""
 
+from collections.abc import Callable
 import json
 import os
 import tempfile
@@ -103,7 +104,7 @@ def build() -> Path:
     return Path(metadata["target_directory"]) / "debug/examples/reader_experiment"
 
 
-def invoke(binary: Path, payload: dict, directory: Path) -> dict:
+def invoke(binary: Path, payload: dict, directory: Path, on_event: Callable | None = None) -> dict:
     start = time.monotonic_ns()
     rows = []
     env = {"PATH": os.defpath}
@@ -129,6 +130,8 @@ def invoke(binary: Path, payload: dict, directory: Path) -> dict:
             rows.append(
                 dict(json.loads(line), ms=(time.monotonic_ns() - start) // 1000000)
             )
+            if on_event is not None:
+                on_event(rows[-1])
     receipts = [row["id"] for row in rows if row["event"] == "receipt"]
     require(len(receipts) == 1, "expected one native invocation")
     receipt = receipts[0]
@@ -169,6 +172,8 @@ def invoke(binary: Path, payload: dict, directory: Path) -> dict:
         events=events,
         tokens=tokens,
         usage=usage,
+        reportedCost=measured[-1].get("reportedCost") if measured else None,
+        providerTurns=measured[-1].get("turns") if measured else None,
         identities=identities,
         code=response.get("code"),
         missing=response.get("missing"),
@@ -466,7 +471,21 @@ os._exit(0 if r['status']=='admitted' else 1)
     )
     for item in pair:
         db.finish(item["key"], result)
+    # Given the decision ledger, when attempts fail or a process restarts, then the final reserve remains usable exactly once.
+    from libraries.evaluation.python.ledger import BUDGET
+    decision = root / "decision"
+    for phase, cap in BUDGET.items():
+        for i in range(cap + 1):
+            db = Ledger(decision)
+            key = digest([phase, i])
+            slot = db.admit(phase, key, sol, cap, {"codex": 40}, [], 1, {})
+            if i == cap:
+                require(slot["status"] == "cap", "protected allowance spent")
+            else:
+                require(slot["status"] == "admitted", "missing decision slot")
+                db.finish(key, dict(status="failed"))
     return dict(
+        decision=BUDGET,
         live=0,
         sharedReserve=denied,
         competingWorkers=[r["status"] for r in outcomes],
@@ -794,6 +813,16 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) == 7 and args[0] == "trial":
+        sys.path.insert(0, str(Path(__file__).parent))
+        import experiment_trial
+
+        return experiment_trial.run(sys.modules[__name__], args)
+    if len(args) == 3 and args[0] == "graph-check":
+        sys.path.insert(0, str(Path(__file__).parent))
+        from experiment_graph_check import check
+
+        return check(sys.modules[__name__], Path(args[1]), Path(args[2]).resolve())
     if len(args) in (1, 2) and args[0] == "register":
         sys.path.insert(0, str(Path(__file__).parent))
         from experiment_campaign import register

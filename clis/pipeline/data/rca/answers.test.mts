@@ -59,3 +59,21 @@ test('Given a review-only clip, when building the timeline, then no render or st
   assert.equal(run.spans[0].endMs, 5500);
   assert.equal(trialRecording({ ...control, reused: true }).spans.length, 0);
 });
+
+test('Given overlapping stages, when the explanation arrives first, then retain independent parser milestones and exclude reuse', () => {
+  const spans = [
+    { name: 'solution', kind: 'model', startMs: 1, endMs: 1200 },
+    { name: 'explanation', kind: 'model', startMs: 3, endMs: 900 },
+    { name: 'Explanation parsed', kind: 'stream', startMs: 210, endMs: 210 },
+    { name: 'Code parsed', kind: 'stream', startMs: 840, endMs: 840 },
+    { name: 'Stages complete', kind: 'completion', startMs: 1200, endMs: 1200 },
+  ];
+  const sample = { ...control, spans, pipeline: 'Parallel' };
+  const replay = trialRecording(sample);
+  assert.deepEqual(replay.spans, spans);
+  assert.match(replay.trial.meta, /Parallel/);
+  assert.deepEqual(
+    trialRecording({ ...sample, reused: true, spans: [] }).spans,
+    []
+  );
+});

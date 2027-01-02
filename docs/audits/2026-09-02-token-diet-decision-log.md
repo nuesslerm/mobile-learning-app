@@ -7128,3 +7128,7 @@ for testing navigation independently from live model runs.
 ### 2027-01-02 · Reader campaign registration
 
 - The new command verified 12 captures, 33 historical identities and two sealed commitments in about 0.25 s with zero inference. Three CLI flow checks passed in 1.49 s. Keep registration separate from live dispatch so a changed input can fail before charging a call. See the [terminal recording](../plans/rca-reader/benchmarks/registration.cast).
+
+### 2027-01-02 · Reader stage execution
+
+- One recorded code-first run parsed code at 447 ms and explanation at 479 ms. Reversing the order yielded the same sections. A concurrent follow-up previously returned busy. It queued for 8 ms and completed in 89 ms in the recorded control. Keep the per-subscription queue and separate milestones. Six controls, 38 dashboard checks and the admission race used zero inference. These timings include fixture playback. See [the stage observations](../plans/rca-reader/benchmarks/stage-check.json).

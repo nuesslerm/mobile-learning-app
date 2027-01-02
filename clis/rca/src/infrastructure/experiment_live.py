@@ -241,6 +241,10 @@ def run(api: ModuleType, args: list, *, include_answers: bool = False) -> dict:
     if args[0] == "prepare":
         require(len(args) == 3, "prepare <study> <inputs>")
         return prepare(api, ledger, Path(args[2]))
+    if args[0] == "results" and (root / "trials").is_dir():
+        import experiment_trial
+
+        return experiment_trial.results(api,root,include_answers)
     plan = api.load(root / "plan.json")
     if args[0] == "investigate":
         return investigate(api, ledger, plan, args)
@@ -667,6 +671,7 @@ def screen(
     def worker(sub: str) -> list:
         log = []
         for case, candidate, step, rep in tasks:
+            require(len(candidate["stages"]) == 1, "use trial for multi-stage graphs")
             stage = candidate["stages"][0]
             if stage["subscription"] != sub:
                 continue

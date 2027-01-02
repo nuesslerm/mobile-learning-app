@@ -9,7 +9,10 @@ from contextlib import contextmanager
 from collections.abc import Iterator
 from libraries.evaluation.python.plan import digest, encode, require
 
+BUDGET = {"architecture": 20, "tuning": 12, "visual-review": 9, "verification": 19}
+
 LIMITS = {
+    **BUDGET,
     "exploration": 60,
     "routine": 12,
     "teaching": 12,
@@ -93,6 +96,11 @@ class Ledger:
             0 < cap <= LIMITS[phase] and sub in ("claude", "codex"), "invalid budget"
         )
         with self.transaction() as db:
+            for policy_row in db.execute("SELECT phase FROM limits"):
+                require(
+                    (policy_row["phase"] in BUDGET) == (phase in BUDGET),
+                    "separate decision and exploration ledgers",
+                )
             db.execute(
                 "INSERT OR IGNORE INTO limits VALUES(?,?,?)",
                 (phase, cap, encode(reserves)),

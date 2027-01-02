@@ -817,8 +817,10 @@ function metrics() {
     [first('settle')?.failed ? 'RCA incomplete' : 'RCA settled', 'settle'],
   ];
   if (run.trial) cards.splice(1,3,['Code parsed','stream'],['CLI complete','completion'],['Reader observed','paint']);
+  const staged = run.trial?.row.stages?.some(s => s.state);
+  if (staged) cards.splice(2,2,['Explanation parsed','stream'],['Stages complete','completion']);
   for (const [name, kind] of cards) {
-    const event = first(kind);
+    const event = staged && kind === 'stream' ? spans.find(s => s.name === name) : first(kind);
     const b = make('button', $('metrics'), name);
     b.disabled = !event;
     b.classList.toggle('miss', Boolean(event?.failed));
@@ -1198,7 +1200,7 @@ function renderTrial({row,version,meta,model,hasUpdated,hasPreview}) {
   panel.hidden=false;
   if(!query.has('return'))$('back').href='trends.html#history';
   $('status').className='';
-  $('status').textContent=row.reused?'Reused result':'Experiment';
+  $('status').textContent=row.reused?'Reused result':row.recorded?'Recorded control':'Experiment';
   $('eventsCount').textContent=spans.length+' events';
   $('crumb').textContent=[run.sample.experiment, 'Replay'].join('   /   ');
   $('case').textContent=[row.task==='workers'?'Shared workers':run.title[0].toUpperCase()+run.title.slice(1),displayMode(row.variant),row.card.step===1?'Initial':'Follow-up'].join('   /   ');
@@ -1219,6 +1221,23 @@ function renderTrial({row,version,meta,model,hasUpdated,hasPreview}) {
   const copy=make('div',panel);
   make('strong',copy,model);
   make('p',copy,meta);
+  if(row.stages?.some(s=>s.state)){
+    copy.id='trial-stages';
+    const timing=(label,t)=>label+' '+(Number.isFinite(t)?t+' ms':'—');
+    make('p',copy,row.reused?'Reused stages excluded from fresh latency':
+      [timing('Code parsed',row.codeAvailableMs),timing('Explanation parsed',row.explanationAvailableMs)].join(' · '));
+    for(const s of row.stages){
+      const title=make('strong',copy,s.id+' · '+s.model+' · '+s.parameters.effort);
+      const note=[s.reused?'Reused':s.state];
+      if(s.attempts){
+        note.push(timing('Queue',s.queueMs),timing('First text',s.firstMs),timing('End',s.endMs),
+          s.retries+' retries',s.tokens==null?'Tokens unknown':s.tokens+' tokens');
+        if(s.cost!=null) note.push('$'+s.cost);
+      }
+      make('p',copy,note.join(' · '));
+      title.title=s.prompt;
+    }
+  }
   const controls=make('label',panel,'Reader rendering');
   const select=make('select',controls);
   for(const [key,name,offered] of [['original','Original',true],['updated','Revised layout',hasUpdated],['preview','Preview · unscored',hasPreview]]){

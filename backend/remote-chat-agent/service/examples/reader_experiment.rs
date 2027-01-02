@@ -311,7 +311,7 @@ async fn run(input: Input) -> Result<Value, String> {
                 let edits = parts::edits(&answer, &next);
                 println!(
                     "{}",
-                    json!({"event":"parsed","edits":edits.len(),"code":parts::python(&next).is_some()})
+                    json!({"event":"parsed","edits":edits.len(),"sections":edits,"sources":rca_service_core::domain::problem::heading(&next, "Sources"),"code":parts::python(&next).is_some()})
                 );
                 answer = next;
             }

@@ -92,6 +92,8 @@ def candidate(api: ModuleType, rows: list, assignment: list) -> dict:
     stages = graphs["parallel" if len(assignment) == 2 else "combined"]
     require(len(stages) == len(assignment), "invalid assignment")
     for stage, (model, effort) in zip(stages, assignment, strict=True):
+        if len(assignment) == 2:
+            stage["prompt"] = stage["id"] + "@1.0.1"
         stage.update(model=model, parameters=dict(effort=effort))
     cases = {r["id"]: r["category"] for r in rows if r["split"] == "architecture"}
     model, effort = assignment[0]

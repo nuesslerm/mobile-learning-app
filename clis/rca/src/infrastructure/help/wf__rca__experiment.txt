@@ -11,6 +11,20 @@ Resolve the fixed Reader comparison before any generation. Optionally
 verify all 12 private hybrid captures and the two sealed commitments.
 The returned digest pins the window, renderer, checks and stage prompts.
 
+  trial <inputs> <study> A|B|C <case> <step> plan|live
+
+Preview or dispatch one registered architecture submission. Live runs
+charge each stage separately. Use the same private study throughout.
+Each submission writes incremental Reader edits to <id>.stream and a
+completed trial under trials/. Repeating a finished submission returns
+its ID without new work.
+
+  graph-check <private-input-directory> <new-study>
+
+Run recorded provider controls for both stage orders, a queued follow-up,
+dependencies, failure, conditional skip and reuse. Export the resulting
+study with dashboard. Keep it separate from live measurements.
+
   smoke <hybrid.json> <answer.txt> <private-directory>
   timing <hybrid.json> <answer.txt> <private-directory>
 

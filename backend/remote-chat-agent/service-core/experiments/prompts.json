@@ -86,5 +86,21 @@
     "inputSchema": "capture.schema.json",
     "outputSchema": "response.schema.json",
     "builder": "schedule.rs"
+  },
+  {
+    "id": "solution",
+    "version": "1.0.1",
+    "template": "{reader}\n\nStage scope overrides the earlier list of headings. Write only ## Question, ## Code, ## Sources and ## Walkthrough, in that order. Include all required code blocks and the complete task in Sources. Tie the walkthrough to the Python you actually wrote. A different stage supplies the rest.\n{upstream}",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
+  },
+  {
+    "id": "explanation",
+    "version": "1.0.1",
+    "template": "{reader}\n\nStage scope overrides the earlier list of headings. Write only ## Answer, ## Example, ## Takeaway and ## Cost, in that order. Use the same approach throughout. Avoid line references and claims about unseen implementation details. A different stage supplies the rest.\n{upstream}",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
   }
 ]
