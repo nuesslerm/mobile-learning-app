@@ -1,6 +1,7 @@
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PlacedText } from '@lib/skin/ui';
 
+import { settings } from '../domain/reading';
 import type { Explanation, ReaderAnswer } from '../domain/answer';
 import { cues } from '../domain/presentation';
 import { hasFork } from '../domain/journal';
@@ -15,7 +16,6 @@ import { Spread } from './Spread';
 import { Sending, StatusButton } from './Status';
 import {
   useWorkspace,
-  type Answer,
   type Session,
   type SettingsPanel,
   type WorkspaceState,
@@ -130,6 +130,7 @@ function reachable(yes: boolean) {
 
 function CodeAndExplanation({ w }: { w: WorkspaceState }) {
   const { session, answer, motion, screen, page, reading, active, expanded, focused } = w;
+  if (!answer) return null;
   const { options, anchor } = reading;
   const free = !w.sheet && !w.quick;
   return (
@@ -179,7 +180,7 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
 
 function Status({ w }: { w: WorkspaceState }) {
   const { session, answer } = w;
-  if (session.delivery || session.message) return <Sending session={session} />;
+  if (!answer || session.delivery || session.message) return <Sending session={session} />;
   const failed = !!session.failed.length;
   if (!session.showUpdate && !failed && !session.jobs.length) return null;
   const working = answer.code ? 'Working…' : 'Reading…';
@@ -222,7 +223,7 @@ function formatControls({ reading, setPanel }: WorkspaceState): RailGroup {
   return items;
 }
 
-function explanationControls(w: WorkspaceState): RailGroup {
+function reviewControls(w: WorkspaceState): RailGroup {
   const { session, focused, setPanel } = w;
   const { book, cursor } = session;
   const focus: RailGroup = [
@@ -245,8 +246,8 @@ function explanationControls(w: WorkspaceState): RailGroup {
       id: 'ReaderComments',
       icon: 'message-square',
       label: 'Comments and imports',
-      menu: 'comments',
-      press: () => setPanel('comments'),
+      press: () =>
+        Platform.OS === 'ios' ? w.showQuick({ menu: 'comments' }) : setPanel('comments'),
     },
     {
       id: 'ReaderHistory',
@@ -256,14 +257,19 @@ function explanationControls(w: WorkspaceState): RailGroup {
       press: () => setPanel('history'),
     },
     ...(w.focusable ? focus : []),
+  ];
+}
+
+function explanationControls(w: WorkspaceState): RailGroup {
+  return [
     {
       id: 'ReaderExpandExplanation',
       label: 'Expand explanation',
       icon: 'maximize-2',
-      disabled: !w.answer.explanation,
+      disabled: !w.answer?.explanation,
       press: () => {
-        session.holdRevision();
-        setPanel('explanation');
+        w.session.holdRevision();
+        w.setPanel('explanation');
       },
     },
     {
@@ -281,7 +287,10 @@ function explanationLabel({ replies, unread }: WorkspaceState['place']) {
 }
 
 function openControls(w: WorkspaceState): RailGroup {
-  return [
+  if (!w.answer) {
+    return [{ id: 'ReaderStart', label: 'New problem', icon: 'plus', press: () => w.openCapture('new') }];
+  }
+  const items: RailGroup = [
     {
       id: 'ReaderAdd',
       label: 'Add',
@@ -289,13 +298,11 @@ function openControls(w: WorkspaceState): RailGroup {
       menu: 'add',
       press: () => w.setPanel('add'),
     },
-    {
-      id: 'ReaderToggle',
-      label: explanationLabel(w.place),
-      badge: w.place.unread,
-      press: w.toggle,
-    },
   ];
+  if (w.answer.code?.length || w.answer.explanation) {
+    items.push({ id: 'ReaderToggle', label: explanationLabel(w.place), badge: w.place.unread, press: w.toggle });
+  }
+  return items;
 }
 
 function Navigation({ w }: { w: WorkspaceState }) {
@@ -328,35 +335,56 @@ function Navigation({ w }: { w: WorkspaceState }) {
 function Controls({ w }: { w: WorkspaceState }) {
   const { panel, quick, expanded, motion, screen, reading } = w;
   const { bottom, right } = screen;
+  const format = formatControls(w);
+  const lower = expanded ? explanationControls(w) : openControls(w);
+  const pairing = format.findIndex((item) => item.id === 'ReaderOpenPair');
   return (
     <Animated.View
       onTouchStart={motion.hold}
       onTouchEnd={motion.brighten}
       onTouchCancel={motion.brighten}
       {...reachable(!panel)}
-      pointerEvents={panel ? 'none' : 'auto'}
-      style={[styles.actions, { bottom, right, opacity: quick ? 1 : motion.opacity }, panel && styles.hidden]}
+      pointerEvents={panel ? 'none' : 'box-none'}
+      style={[styles.actions, { bottom, right, opacity: quick || !w.answer ? 1 : motion.opacity }, panel && styles.hidden]}
     >
-      {expanded && !quick && <Navigation w={w} />}
+      {!w.answer && !quick && (
+        <PlacedText
+          pointerEvents="none"
+          style={[styles.hint, { bottom: w.session.paired ? 2 : 58 + (format.length - pairing - 1) * 44 }]}
+        >
+          {w.session.paired ? 'Tap + to start a new problem →' : 'Connect to RCA →'}
+        </PlacedText>
+      )}
+      {expanded && !quick && (
+        <>
+          <Navigation w={w} />
+          <Glass>
+            <View style={styles.navigation}>
+              {reviewControls(w).map((item) => <Action key={item.id} {...item} />)}
+            </View>
+          </Glass>
+        </>
+      )}
       <Rail
-        key={expanded ? 'explanation' : 'code'}
         quick={quick}
         show={w.showQuick}
         options={reading.options}
-        counts={w.page.plan.available}
+        counts={w.answer ? w.page.plan.available : settings.columns.slice(1)}
         change={reading.change}
         capture={w.openCapture}
-        groups={expanded ? [explanationControls(w)] : [formatControls(w), openControls(w)]}
+        groups={[format, lower]}
       />
     </Animated.View>
   );
 }
 
 /** How far a settings menu sits above the rail's button that opened it. */
-function settingsOffset(mode: SettingsPanel, focusable: boolean, order: readonly string[]) {
-  if (mode === 'comments') return focusable ? 156 : 112;
+function settingsOffset(mode: SettingsPanel, w: WorkspaceState) {
+  if (mode === 'comments') return 52;
+  const { order } = w.reading.state;
+  const lower = w.expanded ? explanationControls(w) : openControls(w);
   const index = order.indexOf(mode === 'columns' ? 'Columns' : 'Code');
-  return 124 + (2 - index + Number(order.indexOf('Settings') > index)) * 44;
+  return 36 + lower.length * 44 + (2 - index + Number(order.indexOf('Settings') > index)) * 44;
 }
 
 function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }) {
@@ -372,10 +400,10 @@ function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }
     <Settings
       mode={mode}
       right={screen.right}
-      bottom={screen.bottom + settingsOffset(mode, w.focusable, order)}
+      bottom={screen.bottom + settingsOffset(mode, w)}
       close={w.close}
       options={defaults ? preset : reading.options}
-      counts={w.page.plan.available}
+      counts={w.answer ? w.page.plan.available : settings.columns.slice(1)}
       change={(next) => (defaults ? reading.preset(next, known()) : reading.change(next))}
       order={order}
       reorder={(next) => reading.update({ order: next })}
@@ -432,9 +460,9 @@ function OpenPanel({ w, chat }: { w: WorkspaceState; chat?: (thread?: string) =>
     case undefined:
       return null;
     case 'explanation':
-      return w.answer.explanation ? <ExplanationDetail lesson={w.answer.explanation} close={close} /> : null;
+      return w.answer?.explanation ? <ExplanationDetail lesson={w.answer.explanation} close={close} /> : null;
     case 'formula':
-      return w.answer.explanation ? <FormulaDetail lesson={w.answer.explanation} close={close} /> : null;
+      return w.answer?.explanation ? <FormulaDetail lesson={w.answer.explanation} close={close} /> : null;
     case 'history':
       return (
         <History
@@ -474,14 +502,12 @@ function OpenPanel({ w, chat }: { w: WorkspaceState; chat?: (thread?: string) =>
 
 export function Workspace({
   session,
-  answer,
   chat,
 }: {
   session: Session;
-  answer: Answer;
   chat?: (thread?: string) => void;
 }) {
-  const w = useWorkspace(session, answer);
+  const w = useWorkspace(session);
   const { panel, quick, screen } = w;
   return (
     <View style={styles.screen} testID="LandscapeReader">
@@ -542,6 +568,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
   },
+  hint: { lineHeight: 44, color: '#b4c3d7', fontSize: 16, fontWeight: '500' },
   hidden: { display: 'none' },
   navigation: { flexDirection: 'row', alignItems: 'center' },
   position: {

@@ -37,9 +37,15 @@ it.each(['code', 'explanation'])(
       capture.deliver({ question: 'Sum two integers.' });
     });
     expect(screen.getByTestId('ReaderExplanation').textContent).toBe('Sum two integers.');
+    await session.tap('ReaderToggle');
+    expect(screen.queryByTestId('ReaderToggle')).toBeNull();
+    expect(screen.getByTestId('ReaderAdd')).toBeTruthy();
+    expect(screen.getByTestId('ReaderOpenPair')).toBeTruthy();
     act(() => {
       capture.deliver(first === 'code' ? code : explanation);
     });
+    expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
+    await session.tap('ReaderToggle');
     expect(screen.getByTestId('ReaderCode').textContent?.includes('return a + b')).toBe(first === 'code');
     expect(screen.getByTestId('ReaderExplanation').textContent?.includes('Add both')).toBe(
       first === 'explanation'

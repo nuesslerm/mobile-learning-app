@@ -22,7 +22,7 @@ function canFocus(answer: Answer, options: Options) {
 
 /** The code gets half the screen while the explanation is open. */
 function codePage(
-  answer: Answer,
+  answer: Answer | undefined,
   options: Options,
   focus: readonly string[] | undefined,
   expanded: boolean,
@@ -32,13 +32,13 @@ function codePage(
   const font = Number(options.size) * screen.fontScale;
   const width = expanded ? screen.width / 2 : screen.width;
   const columns = expanded ? '1' : options.columns;
-  const rows = rowsFor(answer.code ?? [], options, focus);
+  const rows = rowsFor(answer?.code ?? [], options, focus);
   const plan = layout(rows, { ...options, columns }, width, screen.height, font, left);
   return { plan, left, font, width };
 }
 
-export function useWorkspace(session: Session, answer: Answer) {
-  const { book, path, cursor } = session;
+export function useWorkspace(session: Session) {
+  const { book, path, cursor, answer } = session;
   const motion = useControlMotion();
   const screen = useScreen();
   const [manualPanel, setPanel] = useState<Panel>();
@@ -47,18 +47,18 @@ export function useWorkspace(session: Session, answer: Answer) {
   const [mode, setMode] = useState<Mode>('continue');
   const failure = session.failed[0]?.attempt;
   const panel = manualPanel ?? (failure && failure !== dismissed && !quick ? 'retry' : undefined);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(!!answer);
   const place = progress(book, path, cursor);
   const { steps, replies, unread } = place;
-  const active = answer.id + '-' + (cursor?.option ?? 'base');
+  const active = answer ? answer.id + '-' + (cursor?.option ?? 'base') : undefined;
   const reading = useReading(active);
   const { options } = reading;
   const focused = reading.state.focus;
-  const focusable = canFocus(answer, options);
+  const focusable = !!answer && canFocus(answer, options);
   const page = codePage(
     answer,
     options,
-    focused && focusable ? answer.focusSteps : undefined,
+    focused && focusable ? answer?.focusSteps : undefined,
     expanded,
     screen
   );

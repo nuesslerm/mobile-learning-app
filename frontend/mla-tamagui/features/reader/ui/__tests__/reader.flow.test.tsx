@@ -19,7 +19,16 @@ it.each([
   ['reader only', isolated],
 ] as const)('Given %s, When opening /reader, Then the learner starts a blank problem', async (_, app) => {
   const session = await app.render('/reader');
-  expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Connect to RCA');
+  await screen.findByTestId('LandscapeReader');
+  function expectToolbar() {
+    for (const id of ['OpenPair', 'OptionsSettings', 'OptionsCode', 'OptionsColumns']) {
+      expect(screen.getByTestId('Reader' + id)).toBeTruthy();
+    }
+  }
+  expectToolbar();
+  expect(screen.queryByTestId('ReaderToggle')).toBeNull();
+  await session.tap('ReaderOptionsSettings');
+  await session.tap('ReaderCloseHistory');
   await session.tap('ReaderOpenPair');
   expect(screen.getByTestId('ReaderAddress')).toBeTruthy();
   await session.tap('ReaderCaptureBack');
@@ -31,6 +40,10 @@ it.each([
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given a start word, an end word');
   expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two paths reach cog');
+  expectToolbar();
+  await session.tap('ReaderOpenPair');
+  expect(screen.getByTestId('ReaderAddress')).toBeTruthy();
+  await session.tap('ReaderCaptureBack');
   await session.tap('ReaderExpandExplanation');
   expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Two paths reach cog');
   await session.tap('ReaderCloseExplanation');
@@ -38,6 +51,7 @@ it.each([
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
   await session.tap('ReaderToggle');
   expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
+  expectToolbar();
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
   await session.tap('ReaderOpenPair');
   expect(screen.getByTestId('ReaderAddress')).toBeTruthy();

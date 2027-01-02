@@ -12,13 +12,11 @@ const base: Preferences = {
   focus: false,
   anchors: {},
 };
-export function useReading(id: string) {
+export function useReading(id?: string) {
   const { run } = useReader();
   const cache = useRef(base);
   const [, set] = useState(base);
   const state = cache.current;
-  const visible = useRef(false);
-  visible.current = !!id;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   function persist() {
     clearTimeout(timer.current);
@@ -33,7 +31,7 @@ export function useReading(id: string) {
       .then((saved) => {
         if (live && saved && cache.current === base) {
           cache.current = saved;
-          if (visible.current) set(cache.current);
+          set(cache.current);
         }
       })
       .catch(() => Logger.warn('reader.defaults_unavailable'));
@@ -49,15 +47,17 @@ export function useReading(id: string) {
     if (render) persist();
     else if (!timer.current) timer.current = setTimeout(persist, 400);
   }
-  const options = state.overrides[id] ?? state.preset;
+  const options = (id && state.overrides[id]) || state.preset;
   function preset(next: Options, known: string[]) {
     const overrides = preserveDefaults(cache.current, known);
     update({ preset: next, overrides });
   }
   function change(next: Options) {
+    if (!id) return preset(next, []);
     update({ overrides: { ...cache.current.overrides, [id]: next } });
   }
   function remember(patch: Partial<Preferences['anchors'][string]>) {
+    if (!id) return;
     const anchors = cache.current.anchors;
     update(
       {
@@ -69,5 +69,5 @@ export function useReading(id: string) {
       false
     );
   }
-  return { state, options, preset, change, update, remember, anchor: cache.current.anchors[id] };
+  return { state, options, preset, change, update, remember, anchor: id ? cache.current.anchors[id] : undefined };
 }

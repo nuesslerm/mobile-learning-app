@@ -234,16 +234,6 @@ function Header({ title, pairing, back }: { title: string; pairing: boolean; bac
   );
 }
 
-export function PairButton({ paired, open }: { paired: boolean; open: () => void }) {
-  return (
-    <Glass>
-      <Pressable testID="ReaderOpenPair" accessibilityRole="button" onPress={open} style={styles.pairButton}>
-        <PlacedText style={styles.pairLabel}>{paired ? 'RCA connection' : 'Connect to RCA'}</PlacedText>
-      </Pressable>
-    </Glass>
-  );
-}
-
 export function Capture({
   session: s,
   pseudo = false,
@@ -519,8 +509,6 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   );
 }
 const styles = StyleSheet.create({
-  pairButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
-  pairLabel: { color: '#84e6d1', fontWeight: '600', fontSize: 16 },
   pane: {
     width: '50%',
     position: 'absolute',
