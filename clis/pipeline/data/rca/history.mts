@@ -20,6 +20,7 @@ export const deviceName = (d) =>
 export const problemName = (task) =>
   task === 'workers' ? 'Shared workers' : cap(task);
 const benchmarkFilterKeys = [
+  'date',
   'model',
   'effort',
   'problem',
@@ -50,6 +51,12 @@ function choice(parent, label, key, initial, options) {
 export function filterBar(index) {
   const filters = el('div', main, null, 'bench-filters');
   const tests = index.flatMap((g) => g.tests);
+  const [today, yesterday, ...older] = benchmarkDays(tests);
+  choice(filters, 'Date (Berlin)', 'date', 'All dates', [
+    [today, 'Today'],
+    [yesterday, 'Yesterday'],
+    ...older.map((date) => [date, prettyDate(date)]),
+  ]);
   const options = (xs, label = (v) => v) =>
     [...new Set(xs.filter(Boolean))].sort().map((v) => [v, label(v)]);
   choice(
@@ -226,7 +233,7 @@ function historyHeader(index, items) {
   const tests = items.flatMap((g) => g.tests);
   const days = tests.map((t) => Date.parse(t.started)).filter(Number.isFinite);
   const span = days.length
-    ? day.format(Math.min(...days)) + ' – ' + day.format(Math.max(...days))
+    ? [...new Set([day.format(Math.min(...days)), day.format(Math.max(...days))])].join(' – ')
     : '';
   const actions = heading(
     params.has('journeys')?'Other Reader journeys':'Benchmark history',

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  benchmarkDays,
   benchmarkIndex,
   benchmarkTotals,
   matchingBenchmarks,
@@ -231,4 +232,35 @@ test('Given overlapping Reader verdicts, when opening reviews, then check each d
   });
   assert.equal(reviewSummary(items, 'Code').rate, 50);
   assert.equal(reviewSummary(items, 'Consistency').rate, null);
+});
+
+test('Given tests spanning Berlin midnight, when filtering by date, then only that day contributes to counts, failure rate and latest time', () => {
+  const tests = [
+    { ...history[0].tests[0], started: '2027-01-01T23:00:00Z', scored: true, failed: ['Code'] },
+    { ...history[0].tests[0], started: '2027-01-01T22:59:59Z', scored: true, failed: [] },
+    { ...history[0].tests[0], started: null },
+  ];
+  const groups = [{ ...history[0], tests }];
+  const [day] = matchingBenchmarks(groups, { date: '2027-01-01', rate: 'none' });
+  assert.deepEqual(day.tests, [tests[1]]);
+  assert.equal(day.started, tests[1].started);
+  assert.equal(day.totals.failed, 0);
+  assert.equal(matchingBenchmarks(groups, { date: '2027-01-01', failed: 'Code' }).length, 0);
+  assert.deepEqual(flatten(matchingBenchmarks(groups, { date: '2027-01-02' })), [tests[0]]);
+  assert.deepEqual(flatten(matchingBenchmarks(groups, {})), tests);
+});
+
+test('Given clock changes, when listing Berlin dates, then yesterday is the previous calendar date even without runs', () => {
+  const tests = [
+    { started: '2026-03-28T23:15:00Z' },
+    { started: '2026-03-28T22:59:59Z' },
+    { started: '2026-03-28T20:00:00Z' },
+    { started: 'unknown' },
+  ];
+  assert.deepEqual(benchmarkDays(tests, Date.parse('2026-03-29T22:05:00Z')), [
+    '2026-03-30', '2026-03-29', '2026-03-28',
+  ]);
+  assert.deepEqual(benchmarkDays([], Date.parse('2026-10-25T22:50:00Z')), [
+    '2026-10-25', '2026-10-24',
+  ]);
 });

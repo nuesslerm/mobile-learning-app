@@ -22,10 +22,6 @@ export function compactTable(parent, headers, rows, empty) {
   }
   return grid;
 }
-const dateOf = (r) =>
-  Number.isFinite(Date.parse(r.started))
-    ? berlinDay.format(Date.parse(r.started))
-    : '';
 const dates = [...new Set(recordings.map(dateOf).filter(Boolean))]
   .sort()
   .reverse();
@@ -47,7 +43,7 @@ export function scopeView() {
       where,
       null,
       'outcomes',
-      { cause: null, scope: null, from: null, to: null, ...change },
+      { cause: null, scope: null, from: null, to: null, 'filter-date': null, ...change },
       'choice'
     );
     const info = el('div', a);
@@ -93,6 +89,7 @@ export function scopeView() {
       visit(
         urlFor('outcomes', {
           scope: null,
+          'filter-date': null,
           from: from.value,
           to: to.value,
           cause: null,
@@ -321,7 +318,8 @@ function performanceHeader({ index, error, name, from, to, acc, rows }) {
     : from || to
       ? 'Date range'
       : 'All benchmarks';
-  const range = [from || dates.at(-1), to || dates[0]]
+  const selectedDay = params.get('filter-date');
+  const range = (selectedDay ? [selectedDay] : [from || dates.at(-1), to || dates[0]])
     .filter(Boolean)
     .map((d) =>
       /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))

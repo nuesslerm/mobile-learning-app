@@ -175,8 +175,29 @@ export function benchmarkIndex(recordings, rows, submissions) {
   return [...groups.values()].sort(newest);
 }
 
+const berlinDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Berlin',
+});
+const dateOf = (r) =>
+  Number.isFinite(Date.parse(r.started))
+    ? berlinDay.format(Date.parse(r.started))
+    : '';
+
+export function benchmarkDays(tests, now = Date.now()) {
+  const today = berlinDay.format(now);
+  // Step back one calendar day, even when Berlin clocks change.
+  const prior = new Date(today + 'T00:00:00Z');
+  prior.setUTCDate(prior.getUTCDate() - 1);
+  const yesterday = prior.toISOString().slice(0, 10);
+  const days = new Set(tests.map(dateOf).filter(Boolean));
+  days.delete(today);
+  days.delete(yesterday);
+  return [today, yesterday, ...[...days].sort().reverse()];
+}
+
 export function matchingBenchmarks(index, filters) {
   const match = (t) =>
+    (!filters.date || dateOf(t) === filters.date) &&
     (!filters.model || t.models.includes(filters.model)) &&
     (!filters.effort || filters.effort === t.effort) &&
     (!filters.problem || filters.problem === t.task) &&

@@ -24,9 +24,6 @@ const day = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   year: 'numeric',
 });
-export const berlinDay = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Europe/Berlin',
-});
 export function timestamp(r, full = false) {
   const at = Date.parse(r.started);
   return Number.isFinite(at) ? (full ? day.format(at) + '  ' : '') + clock.format(at) : '—';
