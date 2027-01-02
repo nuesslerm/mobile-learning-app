@@ -105,7 +105,7 @@ pub const SESSION_ARGS: [(&str, &[&str]); 3] = [
 ];
 /// The flags a caller may add to a session's CLI, by program, each with one value: Claude Code's conversation (a new id, or one to resume), its permission
 /// mode, its model, effort level, tool servers and the inline Fast setting.
-pub const SESSION_FLAGS: [(&str, &[&str]); 3] = [("codex", &[]), ("opencode", &[]), ("claude", &["--session-id", "--resume", "--permission-mode", "--model", "--mcp-config", "--settings", "--effort"])];
+pub const SESSION_FLAGS: [(&str, &[&str]); 3] = [("codex", &[]), ("opencode", &[]), ("claude", &["--session-id", "--resume", "--permission-mode", "--model", "--mcp-config", "--settings", "--effort", "--tools"])];
 /// The permission modes `--permission-mode` may name, and the longest value a flag may carry.
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "bypassPermissions", "plan", "dontAsk", "auto"];
 pub const SESSION_FLAG_VALUE_MAX: usize = 16 * 1024;
@@ -184,7 +184,7 @@ pub const ACTIONS: &[Action] = &[
         properties: &[
             Property { name: "session", kind: "string", about: "An id the caller chooses, for session_send to name (1 to 128 characters, not in use)" },
             Property { name: "program", kind: "string", about: "One of the agent CLIs that run as a session: codex, claude, opencode" },
-            Property { name: "args", kind: "array", about: "Flags and their values for the CLI, from the program's list: claude takes --session-id or --resume (a UUID), --permission-mode, --model, --mcp-config, --settings for the inline Fast toggle and --effort" },
+            Property { name: "args", kind: "array", about: "Flags and their values for the CLI, from the program's list: claude takes --session-id or --resume (a UUID), --permission-mode, --model, --mcp-config, --settings for the inline Fast toggle and --effort, or --tools with an empty value to disable all tools" },
             Property { name: "cwd", kind: "string", about: "Directory relative to the workspace root" },
         ],
         required: &["session", "program"],
@@ -477,7 +477,11 @@ impl SessionOpen {
     /// The arguments the CLI is started with: its own, then the caller's flags.
     pub fn argv(&self) -> Vec<String> {
         let own = SESSION_ARGS.iter().find(|(p, _)| *p == self.program).map_or(&[][..], |(_, a)| a);
-        own.iter().map(|a| a.to_string()).chain(self.args.iter().cloned()).collect()
+        let mut argv: Vec<_> = own.iter().map(|a| a.to_string()).chain(self.args.iter().cloned()).collect();
+        if self.args.chunks_exact(2).any(|pair| pair[0] == "--tools") {
+            argv.push("--strict-mcp-config".into());
+        }
+        argv
     }
 }
 
@@ -506,6 +510,7 @@ fn check_session_flags(program: &str, given: &[String]) -> ExecResult<()> {
             "--session-id" | "--resume" => is_uuid(value),
             "--permission-mode" => PERMISSION_MODES.contains(&value),
             "--settings" => value == r#"{"fastMode":true}"#,
+            "--tools" => value.is_empty(),
             "--effort" => matches!(value, "low" | "medium" | "high" | "xhigh" | "max"),
             "--model" => !value.is_empty() && value.len() <= 128 && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c)),
             _ => value.len() <= SESSION_FLAG_VALUE_MAX && serde_json::from_str::<Value>(value).is_ok_and(|v| v.is_object()),
@@ -513,6 +518,9 @@ fn check_session_flags(program: &str, given: &[String]) -> ExecResult<()> {
         if !fine {
             return Err(ExecError::invalid_args(format!("the value of {flag} is not acceptable")));
         }
+    }
+    if seen.contains(&"--tools") && seen.contains(&"--mcp-config") {
+        return Err(ExecError::invalid_args("a tool-free session cannot load MCP servers"));
     }
     if seen.contains(&"--session-id") && seen.contains(&"--resume") {
         return Err(ExecError::invalid_args("--session-id and --resume name the conversation twice"));
@@ -760,6 +768,15 @@ mod tests {
         assert_eq!((minimal.params, minimal.timeout_ms), (json!({}), MCP_TIMEOUT_MS));
         assert!([unknown, no_server, bad_params, huge].into_iter().all(|r| r.unwrap_err().code == exec_proto::Code::InvalidArgs));
         assert_eq!(long.timeout_ms, MCP_TIMEOUT_MAX_MS);
+    }
+
+    #[test]
+    fn given_a_tool_free_claude_turn_when_started_then_no_builtin_or_configured_tools_can_load() {
+        let open = |args: Value| SessionOpen::parse(&json!({"session":"s","program":"claude","args":args}));
+        let argv = open(json!(["--tools", ""])).unwrap().argv();
+        assert!(argv.ends_with(&["--tools".into(), "".into(), "--strict-mcp-config".into()]));
+        assert!(open(json!(["--tools","Bash"])).is_err());
+        assert!(open(json!(["--tools","","--mcp-config","{}"])).is_err());
     }
 
     #[test]
