@@ -46,6 +46,7 @@ impl Group for ReaderGroup {
 
 struct Access {
     devices: Arc<dyn DeviceBearers>,
+    tickets: Arc<dyn DeviceBearers>,
     api: AgentApi,
     origin: Option<String>,
 }
@@ -53,6 +54,7 @@ struct Access {
 pub fn routers(
     app: Arc<App>,
     devices: Arc<dyn DeviceBearers>,
+    tickets: Arc<dyn DeviceBearers>,
     origin: Option<String>,
 ) -> Result<(Router, Router), String> {
     let password = app.config.reader_password.as_deref().unwrap_or_default();
@@ -75,6 +77,7 @@ pub fn routers(
     let api = AgentApi::new(vec![Arc::new(ReaderGroup { inner, methods })])?;
     let access = Arc::new(Access {
         devices,
+        tickets,
         api,
         origin,
     });
@@ -84,6 +87,14 @@ pub fn routers(
         .route(
             "/agent/v1/pair/redeem",
             post(pair).layer(rate_limit::per_minute(12)),
+        )
+        .route(
+            "/agent/v1/pair/package",
+            post(package).layer(rate_limit::per_minute(6)),
+        )
+        .route(
+            "/agent/v1/pair/claim",
+            post(claim).layer(rate_limit::per_minute(12)),
         )
         .route("/agent/v1/socket", get(socket))
         .layer(rate_limit::per_minute(120))
@@ -122,15 +133,62 @@ async fn pair(
     Extension(access): Extension<Arc<Access>>,
     Json(input): Json<Password>,
 ) -> Response {
-    if !app
-        .config
-        .reader_password
-        .as_ref()
-        .is_some_and(|pw| bool::from(pw.as_bytes().ct_eq(input.password.as_bytes())))
-    {
+    if !authorised(&app, &input) {
         return unauthorized();
     }
     issue(&access)
+}
+
+fn authorised(app: &App, input: &Password) -> bool {
+    app.config
+        .reader_password
+        .as_ref()
+        .is_some_and(|pw| bool::from(pw.as_bytes().ct_eq(input.password.as_bytes())))
+}
+
+async fn package(
+    State(app): State<Arc<App>>,
+    Extension(access): Extension<Arc<Access>>,
+    Json(input): Json<Password>,
+) -> Response {
+    if !authorised(&app, &input) {
+        return unauthorized();
+    }
+    match access.tickets.mint("CMLA package") {
+        Ok(ticket) => respond(
+            201,
+            &json!({"ticket":ticket.token,"id":ticket.bearer.id,"origin":access.origin}),
+        ),
+        Err(_) => respond(503, &json!({"error":"Packaging unavailable"})),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Claim {
+    ticket: String,
+}
+
+fn claim_device(
+    tickets: &dyn DeviceBearers,
+    devices: &dyn DeviceBearers,
+    ticket: &str,
+) -> Response {
+    let Some(package) = tickets.verify(ticket) else {
+        return unauthorized();
+    };
+    match devices.mint(&format!("CMLA {}", package.id)) {
+        Ok(device) => respond(201, &json!({"token":device.token})),
+        Err(_) => respond(503, &json!({"error":"Pairing unavailable"})),
+    }
+}
+
+async fn claim(Extension(access): Extension<Arc<Access>>, Json(input): Json<Claim>) -> Response {
+    claim_device(
+        access.tickets.as_ref(),
+        access.devices.as_ref(),
+        &input.ticket,
+    )
 }
 
 async fn migrate(
@@ -167,6 +225,24 @@ async fn socket(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_packaged_client_when_repairing_then_issue_independent_devices_until_revoked() {
+        use rca_agent_core::bearers::MemoryBearers;
+        let tickets = MemoryBearers::default();
+        let devices = MemoryBearers::default();
+        let package = tickets.mint("CMLA package").unwrap();
+        let claim = || {
+            claim_device(&tickets, &devices, &package.token)
+                .status()
+                .as_u16()
+        };
+        assert_eq!(claim(), 201);
+        assert_eq!(claim(), 201);
+        assert_eq!(devices.list().unwrap().len(), 2);
+        tickets.revoke(&package.bearer.id).unwrap();
+        assert_eq!(claim(), 401);
+    }
+
     #[test]
     fn given_a_public_reader_when_pairing_then_only_a_password_is_accepted() {
         for input in [

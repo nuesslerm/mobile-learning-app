@@ -126,7 +126,8 @@ async fn main() -> ExitCode {
     let mut router = routes::router(app.clone());
     if let Some(port) = ProcessEnv.var("RCA_READER_PORT") {
         let devices = Arc::new(BearerFile::at(ProcessEnv.home_dir().join(".local/state/rca/reader-bearers.json")));
-        let (public, migration) = match routes::reader::routers(app.clone(), devices, ProcessEnv.var("RCA_READER_ORIGIN")) {
+        let tickets = Arc::new(BearerFile::at(ProcessEnv.home_dir().join(".local/state/rca/reader-tickets.json")));
+        let (public, migration) = match routes::reader::routers(app.clone(), devices, tickets, ProcessEnv.var("RCA_READER_ORIGIN")) {
             Ok(routes) => routes,
             Err(error) => {
                 log::error!("reader.config.failed", error = error);
