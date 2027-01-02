@@ -1,5 +1,5 @@
 import { defaults, rowsFor } from '../reading';
-import { basinExample, basinSteps, formulaKey, gridExample, labelledPath } from '../presentation';
+import { basinExample, basinSteps, exampleRow, formulaKey, gridExample, labelledPath } from '../presentation';
 import { expect, it } from 'vitest';
 import { parseStream } from '../problems';
 
@@ -431,4 +431,22 @@ Design trade-off: Defaults matter.
 - type=module → imports and credentials.`).explanation!;
   expect(view('credentials: str = "same-origin"').choices?.[1][1]).toContain('same-origin cookies');
   expect(view('credentials: str').choices?.[1][1]).toBe('imports and credentials');
+});
+
+it.each([
+  { steps: ['Return index 3.'], result: 3 },
+  { steps: ['1. Return index 0 since it matches.'], result: 0 },
+  { steps: ['Check 7, then 9.'], result: -1 },
+  { steps: ['Return -1.'], result: -1 },
+  { steps: ['Return index 2 or 3.'], result: -1 },
+  { steps: ['Return index 2.', 'Return index 3.'], result: -1 },
+  { steps: ['Return index 7.'], result: -1 },
+])('Given an indexed example, when the walkthrough says $steps, then mark only a unique returned entry', ({ steps, result }) => {
+  expect(exampleRow(['0:7', '1:9', '2:4', '3:8'], steps)).toEqual({ indexed: true, result });
+});
+
+it('Given index labels, when comparing with the result, then use the index rather than the position or value', () => {
+  expect(exampleRow(['3:2', '2:4', '1:4'], ['Return index 2.']).result).toBe(1);
+  expect(exampleRow(['2:4', '2:8'], ['Return index 2.']).result).toBe(-1);
+  expect(exampleRow(['Start', 'Match'])).toEqual({ indexed: false, result: 1 });
 });

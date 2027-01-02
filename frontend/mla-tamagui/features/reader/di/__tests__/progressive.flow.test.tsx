@@ -3,6 +3,7 @@ import { act, createFlowApp, screen, waitFor } from '@lib/flow-test-harness';
 import type { ComponentType } from 'react';
 import { expect, it } from 'vitest';
 
+import { parseStream } from '../../domain/problems';
 import { ladders } from '../../data/examples';
 import { controlledCapture } from '../../testing/capture';
 
@@ -424,4 +425,32 @@ it('Given a scrolled solution, when only the diagram or code changes, then the o
   expect(explanation()).toBe(fixed);
   expect(code().scrollTop).toBe(210);
   expect(session.getByTestId('LandscapeReader').textContent).toContain('1 / 1');
+});
+
+it('Given an indexed example, when a scan stops early, then only the returned index is highlighted', async () => {
+  const capture = controlledCapture();
+  const app = await isolated.render('/reader', {
+    overrides: { reader: { demos: [{ ...ladders, source: capture.source }] } },
+  });
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  const message = [
+    '## Answer',
+    'Scan left to right and return the first even value’s index, or -1.',
+    '## Example',
+    '`0:7 → 1:9 → 2:4 → 3:8`',
+    '## Takeaway',
+    'Check parity while scanning left to right.',
+    '## Walkthrough',
+    'Check `7`, then `9`, then `4`.',
+    'Return index `2` because `4` is even.',
+  ].join('\n');
+  act(() => capture.deliver(parseStream(message)));
+  const fill = (node: string) => getComputedStyle(screen.getByText(node)).backgroundColor;
+  expect(fill('3:8')).toBe(fill('0:7'));
+  expect(fill('2:4')).not.toBe(fill('0:7'));
+  expect(screen.getByTestId('ReaderDiagram').textContent).not.toContain('→');
+  await app.tap('ReaderExpandExplanation');
+  expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Return index 2');
+  expect(screen.getAllByLabelText('Returned 2:4').length).toBeGreaterThan(0);
 });

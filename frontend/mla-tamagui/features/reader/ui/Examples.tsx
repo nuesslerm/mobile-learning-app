@@ -5,7 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions 
 import Svg, { Path } from 'react-native-svg';
 import Formula from './Formula';
 import type { Explanation } from '../domain/answer';
-import { nestingExample, basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
+import { exampleRow, nestingExample, basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
 function Ownership({ owner, field }: { owner: string; field: string }) {
@@ -22,23 +22,31 @@ function Ownership({ owner, field }: { owner: string; field: string }) {
   );
 }
 
-function Diagram({ rows, design }: { rows: string[][]; design?: boolean }) {
+type ExampleContext = { walkthrough?: Explanation['walkthrough'] };
+
+function Diagram({ rows, design, walkthrough }: { rows: string[][]; design?: boolean } & ExampleContext) {
   return (
     <View testID="ReaderDiagram" style={styles.diagramRows}>
-      {rows.map((row, j) =>
-        design && row.length === 2 ? (
-          <Ownership key={j} owner={row[0]} field={row[1]} />
-        ) : (
+      {rows.map((row, j) => {
+        if (design && row.length === 2) return <Ownership key={j} owner={row[0]} field={row[1]} />;
+        const { indexed, result } = exampleRow(row, walkthrough);
+        return (
           <View key={j} style={styles.wrapping}>
+            {indexed && <PlacedText style={styles.label}>index:value</PlacedText>}
             {row.map((node, n) => (
               <View key={n} style={[styles.edge, styles.segment]}>
-                {n > 0 && <PlacedText style={styles.arrow}>→</PlacedText>}
-                <PlacedText style={[styles.node, n === row.length - 1 && styles.result]}>{node}</PlacedText>
+                {!indexed && n > 0 && <PlacedText style={styles.arrow}>→</PlacedText>}
+                <PlacedText
+                  style={[styles.node, n === result && styles.result]}
+                  accessibilityLabel={indexed && n === result ? 'Returned ' + node : undefined}
+                >
+                  {node}
+                </PlacedText>
               </View>
             ))}
           </View>
-        )
-      )}
+        );
+      })}
     </View>
   );
 }
@@ -177,7 +185,7 @@ function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }
   const example = lesson.exampleFormula;
   if (!example)
     return lesson.examples.length ? (
-      <Examples lines={lesson.examples} inset={inset} design={lesson.cost.startsWith('Design trade-off:')} />
+      <Examples lines={lesson.examples} walkthrough={lesson.walkthrough} inset={inset} design={lesson.cost.startsWith('Design trade-off:')} />
     ) : null;
   return (
     <View style={styles.worked}>
@@ -367,7 +375,7 @@ function Cue({ text }: { text: string }) {
   });
 }
 
-function Prose({ text }: { text: string }) {
+function Prose({ text, walkthrough }: { text: string } & ExampleContext) {
   return text.split(/\n{2,}/).map((paragraph, i) => {
     const nodes = paragraph.replace(/^Illustration[:. ]*\s*/i, '').split(/\s*(?:→|->)\s*/);
     if (
@@ -378,7 +386,7 @@ function Prose({ text }: { text: string }) {
       return (
         <View key={i} style={styles.diagramRows}>
           {/^Illustration/i.test(paragraph) && <PlacedText style={styles.label}>Illustration</PlacedText>}
-          <Diagram rows={[nodes]} />
+          <Diagram rows={[nodes]} walkthrough={walkthrough} />
         </View>
       );
     }
@@ -451,7 +459,9 @@ function Basin({
   );
 }
 
-export function Examples({ lines, inset, design }: { lines: readonly string[]; inset: number; design?: boolean }) {
+export function Examples({
+  lines, inset, design, walkthrough,
+}: { lines: readonly string[]; inset: number; design?: boolean } & ExampleContext) {
   const grid = lines.length === 1 && gridExample(lines[0]);
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
@@ -516,7 +526,11 @@ export function Examples({ lines, inset, design }: { lines: readonly string[]; i
         {lines
           .flatMap(illustration)
           .map((part, i) =>
-            typeof part === 'string' ? <Prose key={i} text={part} /> : <Diagram key={i} rows={part} design={design} />
+            typeof part === 'string' ? (
+              <Prose key={i} text={part} walkthrough={walkthrough} />
+            ) : (
+              <Diagram key={i} rows={part} design={design} walkthrough={walkthrough} />
+            )
           )}
       </View>
     );

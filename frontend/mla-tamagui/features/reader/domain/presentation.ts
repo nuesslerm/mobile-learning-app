@@ -159,6 +159,20 @@ function paths(source: string) {
   return rows.map((row) => row.map((id) => labels.get(id) ?? id));
 }
 
+/** A row of index:value pairs describes input, so its final cell need not be the result. */
+export function exampleRow(nodes: readonly string[], walkthrough: readonly string[] = []) {
+  const indices = nodes.map((node) => /^(\d+)\s*:\s*\S/.exec(node)?.[1]);
+  if (!indices.every(Boolean)) return { indexed: false, result: nodes.length - 1 };
+  const returned = new Set<string>();
+  for (const step of walkthrough) {
+    const match = /^(?:[•-]|\d+[.)])?\s*returns?\s+(?:the\s+)?index\s+(\d+)(?:[.!]?$|\s+(?:because|since)\b)/i.exec(step);
+    if (match) returned.add(match[1]);
+  }
+  const [index] = returned;
+  const result = returned.size === 1 ? indices.indexOf(index) : -1;
+  return { indexed: true, result: result === indices.lastIndexOf(index) ? result : -1 };
+}
+
 export function illustration(text: string) {
   const parts: (string | string[][])[] = [];
   const chunks = text.split(/^(?:~~~|\x60{3})mermaid[ \t]*\r?\n?/im);
