@@ -250,7 +250,7 @@ export function Chip(props: ChipProps) {
       ]}
     >
       {props.icon ? <Icon name={props.icon} size={small ? 14 : 16} tone={props.selected ? 'onAccent' : 'default'} /> : null}
-      <Text style={{ fontSize: small ? 12 : 14, color: props.selected ? colors.onAccent : colors.textPrimary }}>{props.label}</Text>
+      <Text style={{ fontSize: small ? 12 : 14, fontWeight: props.strong ? '600' : '400', color: props.selected ? colors.onAccent : colors.textPrimary }}>{props.label}</Text>
     </Pressable>
   );
 }

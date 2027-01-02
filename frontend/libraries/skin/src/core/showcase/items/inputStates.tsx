@@ -81,6 +81,7 @@ export const CHIP_STATES = states<Pill>(ChipState, [
   { id: 'with-icon', icon: 'code' },
   { id: 'selected-with-icon', icon: 'code', selected: true },
   { id: 'small', size: 'sm' },
+  { id: 'strong', strong: true },
 ]);
 
 const RANGES = [
@@ -116,11 +117,11 @@ const REPORTS = [
   { value: 'flows', label: 'Flows' },
 ];
 
-type Bar = Pick<TabsProps, 'variant'> & { tabs?: typeof SECTIONS };
+type Bar = Pick<TabsProps, 'variant'> & { tabs?: typeof SECTIONS; open?: number };
 
-function TabsState({ tabs = SECTIONS, ...props }: Bar) {
+function TabsState({ tabs = SECTIONS, open = 0, ...props }: Bar) {
   const skin = useSkin();
-  return <skin.Tabs {...props} tabs={tabs} value={tabs[0].value} onValueChange={noop} />;
+  return <skin.Tabs {...props} tabs={tabs} value={tabs[open].value} onValueChange={noop} />;
 }
 
 export const TABS_STATES = fill(
@@ -128,5 +129,7 @@ export const TABS_STATES = fill(
     { id: 'track' },
     { id: 'underline', variant: 'underline' },
     { id: 'five', variant: 'underline', tabs: REPORTS },
+    { id: 'second', variant: 'underline', open: 1 },
+    { id: 'third', variant: 'underline', open: 2 },
   ]),
 );

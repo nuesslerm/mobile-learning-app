@@ -13,8 +13,10 @@ function CardState(props: Tone) {
   const skin = useSkin();
   return (
     <skin.Card {...props}>
-      <skin.Text variant="strong">Two Sum</skin.Text>
-      <skin.Text variant="muted">Solved in 4 minutes</skin.Text>
+      <View testID="DsSlot" style={{ gap: 8 }}>
+        <skin.Text variant="strong">Two Sum</skin.Text>
+        <skin.Text variant="muted">Solved in 4 minutes</skin.Text>
+      </View>
     </skin.Card>
   );
 }

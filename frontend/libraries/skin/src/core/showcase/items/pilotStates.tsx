@@ -117,7 +117,7 @@ function DenseActionRowComfortable() {
 }
 
 /** A problem of a list: its difficulty as a badge before the title, its actions in a menu at the end. */
-function DenseActionRowProblem() {
+function ProblemRow({ difficulty, tint }: { difficulty: string; tint: 'green' | 'gold' | 'red' }) {
   const skin = useSkin();
   const { compact } = useSkinTheme();
   return (
@@ -144,9 +144,9 @@ function DenseActionRowProblem() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
         <skin.PlacedText
-          style={{ paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, minWidth: 38, textAlign: 'center', fontSize: 11, fontWeight: '700', color: compact.green, backgroundColor: `${compact.green}23` }}
+          style={{ paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, minWidth: 38, textAlign: 'center', fontSize: 11, fontWeight: '700', color: compact[tint], backgroundColor: `${compact[tint]}23` }}
         >
-          Easy
+          {difficulty}
         </skin.PlacedText>
         <skin.PlacedText numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: '600', color: compact.foreground }}>
           1. Two Sum
@@ -156,10 +156,24 @@ function DenseActionRowProblem() {
   );
 }
 
+function DenseActionRowProblem() {
+  return <ProblemRow difficulty="Easy" tint="green" />;
+}
+
+function DenseActionRowMedium() {
+  return <ProblemRow difficulty="Medium" tint="gold" />;
+}
+
+function DenseActionRowHard() {
+  return <ProblemRow difficulty="Hard" tint="red" />;
+}
+
 export const DenseActionRowItem = stateItem({ id: 'dense-action-row', group: 'navigation', title: 'DenseActionRow' }, [
   { id: 'compact', Component: DenseActionRowCompact, width: 'fill' },
   { id: 'comfortable', Component: DenseActionRowComfortable, width: 'fill' },
   { id: 'problem', Component: DenseActionRowProblem, width: 'fill' },
+  { id: 'problem-medium', Component: DenseActionRowMedium, width: 'fill' },
+  { id: 'problem-hard', Component: DenseActionRowHard, width: 'fill' },
 ]);
 
 function Dock({ items }: { items: readonly { id: string; icon: 'book-open' | 'message-square' | 'calendar-days' | 'user' | 'search' | 'pencil'; disabled?: boolean }[] }) {

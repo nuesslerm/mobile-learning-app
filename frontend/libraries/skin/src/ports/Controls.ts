@@ -122,6 +122,8 @@ export interface ChipProps {
   icon?: IconName;
   selected?: boolean;
   size?: 'sm' | 'md';
+  /** A bolder label, for chips that are a screen's way in rather than a filter. */
+  strong?: boolean;
   onPress?: () => void;
   testID?: string;
 }
