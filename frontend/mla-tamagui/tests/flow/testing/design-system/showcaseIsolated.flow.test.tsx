@@ -91,7 +91,7 @@ describe(`showcase isolated mode (${flowSkin})`, () => {
   it.each([
     { item: 'session-header', state: 'connected', shows: ['Mobile checkout', 'review', 'Review the changed files'] },
     { item: 'message-bubble', state: 'assistant', shows: ['Ready to review.'] },
-    { item: 'message-bubble', state: 'user', shows: ['Why is the resume test flaky?'] },
+    { item: 'message-bubble', state: 'user', shows: ['Why is the resume test flaky when the app returns from the background?'] },
     { item: 'chat-message-text', state: 'assistant', shows: ['Ready to review.'] },
     { item: 'chat-message-meta', state: 'with-time', shows: ['09:41'] },
   ])('Given the chat screen draws $item, When its state $state opens in isolated mode, Then it shows what the chat shows', async ({ item, state, shows }) => {
