@@ -198,10 +198,29 @@ function ConnectionStatus({ session: s }: { session: Session }) {
   );
 }
 
+function TailnetStatus({ session: s }: { session: Session }) {
+  const status = s.online ? 'Connected' : s.connecting || s.paired ? 'Connecting…' : 'Disconnected';
+  return (
+    <View style={styles.pair}>
+      <PlacedText style={styles.hint} testID="ReaderServer">
+        {status} · {s.server || s.defaultServer}
+      </PlacedText>
+      {s.online ? (
+        <PlacedText style={styles.hint} testID="ReaderVersion">{s.deployment || 'RCA version unavailable'}</PlacedText>
+      ) : (
+        <PlacedText style={styles.hint}>{s.server && !s.paired ? 'Connection paused.' : 'Keep Tailscale on and RCA running on your Mac.'}</PlacedText>
+      )}
+      {!s.connecting && <Item id="ReaderReconnect" label="Reconnect" press={s.reconnect} />}
+      {s.paired && <Item id="ReaderDisconnect" label="Disconnect" press={s.disconnect} />}
+    </View>
+  );
+}
+
 function PairForm({ session: s, compact, done }: { session: Session; compact: boolean; done: () => void }) {
   const form = usePairing(s, done);
   const Paste = s.pasteButton ? PasteField : PasteAction;
   if (form.manual) return <ManualEntry form={form} compact={compact} />;
+  if (s.defaultServer) return <TailnetStatus session={s} />;
   if (s.paired) return <ConnectionStatus session={s} />;
   const { host, setHost, credential, setCredential, ready, pending, connect, enter } = form;
   return (
@@ -317,6 +336,7 @@ function DemoActions({ session: s, mode, close }: { session: Session; mode: Mode
 }
 
 function pairLabel(s: Session, mode: Mode) {
+  if (s.defaultServer) return 'RCA connection';
   if (s.paired) return 'Pair another RCA device';
   return demoFor(s, mode) ? 'Connect RCA to ask your own' : 'Connect to RCA';
 }

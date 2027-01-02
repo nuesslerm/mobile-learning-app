@@ -28,6 +28,7 @@ function createPorts(overrides: Partial<ReaderPorts>, chat: ReaderPorts['chat'],
     throw new InputError('Copy text to connect to RCA.');
   }
   return {
+    defaultServer: Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_READER_URL : undefined,
     openProblems: overrides.generate || overrides.infer || overrides.connect ? undefined : openProblems,
     chat,
     demos: [ladders, twoSum],
@@ -73,7 +74,7 @@ export function ReaderContainer({ children }: { children: ReactNode }) {
       chat: ports.chat,
       pasteButton: ports.pasteButton,
       followsProblems: !!ports.openProblems,
-      defaultServer: process.env.EXPO_PUBLIC_READER_URL,
+      defaultServer: ports.defaultServer,
     };
   }, [overrides, chat, device]);
   return <ReaderProvider value={value}>{children}</ReaderProvider>;

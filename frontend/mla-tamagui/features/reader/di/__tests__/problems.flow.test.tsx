@@ -411,3 +411,37 @@ it('Given one invitation, when disconnecting and reconnecting, then Reader reuse
   expect(opened).toBe(2);
   expect(invitations).toBe(1);
 });
+
+it('Given a new phone offline at launch, when the Mac returns, then Reader pairs without input and reconnects with the same token', async () => {
+  let attempts = 0;
+  let opened = 0;
+  const openProblems: OpenProblems = (pair, receive) => {
+    expect(pair.token).toBe('stored');
+    receive({ seq: ++opened, selected: null, answers: [] });
+    return { close() {}, select() {}, retry() {}, submit: async () => undefined };
+  };
+  const reader = {
+    defaultServer: 'https://reader.invalid',
+    restore: async () => undefined,
+    saved: async () => undefined,
+    connect: async (url: string, credential: string, method: string) => {
+      expect(url).toBe('https://reader.invalid');
+      expect(credential).toBe('');
+      expect(method).toBe('tailscale');
+      if (++attempts === 1) throw new Error('offline');
+      return { url, token: 'stored', scope: 'device' };
+    },
+    save: () => undefined,
+    openProblems,
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await waitFor(() => expect(opened).toBe(1), { timeout: 5000 });
+  await session.tap('ReaderOpenPair');
+  expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
+  await session.tap('ReaderDisconnect');
+  expect(screen.queryByTestId('ReaderEnterPassword')).toBeNull();
+  expect(screen.queryByTestId('ReaderAddress')).toBeNull();
+  await session.tap('ReaderReconnect');
+  expect(opened).toBe(2);
+  expect(attempts).toBe(2);
+});

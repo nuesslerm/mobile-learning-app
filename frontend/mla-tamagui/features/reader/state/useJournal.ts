@@ -193,25 +193,43 @@ export function useJournal() {
       },
     });
   }
+  const retryPairing = useRef<(() => void) | undefined>(undefined);
+  const [connecting, setConnecting] = useState(false);
   useLifetime(() => {
     let live = true;
-    void run({ kind: 'RestoreReader' })
-      .then((restored) => {
-        if (!live || !restored || current.current !== empty || connection.current) return;
+    let pending = false;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function restore() {
+      if (!live || pending || connection.current) return;
+      clearTimeout(timer);
+      pending = true;
+      if (defaultServer) setConnecting(true);
+      try {
+        const restored = await run({ kind: 'RestoreReader' });
+        if (!live || !restored || connection.current || (!defaultServer && current.current !== empty)) return;
         const { pair, book: previous } = restored;
         connection.current = pair;
         setPaired(true);
-        if (previous) {
+        if (previous && current.current === empty) {
           current.current = previous;
           setBook(previous);
         }
         follow(pair);
-      })
-      .catch(() => {
+      } catch {
         Logger.warn('reader.restore_failed');
-      });
+        if (live && defaultServer) timer = setTimeout(() => void restore(), Math.min(15000, 1000 * 2 ** attempts++));
+      } finally {
+        pending = false;
+        if (live && defaultServer) setConnecting(false);
+      }
+    }
+    retryPairing.current = () => void restore();
+    void restore();
     return () => {
       live = false;
+      clearTimeout(timer);
+      retryPairing.current = undefined;
       unfollow();
       disposers.current.forEach((f) => f());
       controllers.current.forEach((c) => c.abort());
@@ -237,8 +255,9 @@ export function useJournal() {
   }
 
   function reconnect() {
-    if (!paused) return;
-    const active = { ...paused };
+    const saved = paused ?? connection.current;
+    if (!saved) return retryPairing.current?.();
+    const active = { ...saved };
     connection.current = active;
     setPaused(undefined);
     setPaired(true);
@@ -550,6 +569,7 @@ export function useJournal() {
     deployment,
     server: connection.current?.url ?? paused?.url,
     defaultServer,
+    connecting,
     online,
     disconnect,
     reconnect,

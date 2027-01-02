@@ -1,9 +1,9 @@
-//! `/agent/v1/pair`: a device gets its bearer without an operator typing the secret into it. `invites` (the service secret) answers a code good
-//! once for five minutes; `redeem` takes that code, which is the credential, and answers a bearer as `POST /agent/v1/bearers` does.
+//! Pair a device with an invitation, a Reader password, or a trusted Tailscale Serve identity.
 
 use super::{respond, Call};
 use crate::api::auth::{admin_authorised, unauthorized};
-use axum::response::Response;
+use axum::{extract::ConnectInfo, response::Response};
+use std::net::SocketAddr;
 use remote_chat_agent_core::domain::ids::iso_from_ms;
 use serde_json::json;
 
@@ -22,15 +22,21 @@ pub async fn invites(Call { app, req, .. }: Call) -> Response {
     respond(201, &invitation)
 }
 
-/// A reusable Reader password and a single-use invitation both mint an independent device bearer.
-pub async fn redeem(Call { app, body, .. }: Call) -> Response {
+/// Tailscale Serve replaces the identity header. Only opt in behind that proxy on a trusted local machine.
+pub async fn redeem(ConnectInfo(peer): ConnectInfo<SocketAddr>, Call { app, req, body }: Call) -> Response {
     use subtle::ConstantTimeEq;
     let input = body.as_ref().unwrap_or(&serde_json::Value::Null);
-    let valid = match (input.get("code"), input.get("password")) {
-        (Some(code), None) => code.as_str().is_some_and(|code| {
+    let valid = match (input.get("code"), input.get("password"), input.get("tailscale")) {
+        (None, None, Some(serde_json::Value::Bool(true))) => {
+            peer.ip().is_loopback()
+                && !req.headers.contains_key("origin")
+                && req.headers.get_all("tailscale-user-login").iter().count() == 1
+                && app.config.reader_tailscale_login.as_deref().is_some_and(|login| req.header("tailscale-user-login") == Some(login))
+        }
+        (Some(code), None, None) => code.as_str().is_some_and(|code| {
             !code.is_empty() && app.invites.redeem(code, app.opencode.now_ms())
         }),
-        (None, Some(password)) => app.config.reader_password.as_deref()
+        (None, Some(password), None) => app.config.reader_password.as_deref()
             .filter(|secret| app.config.api_secret.as_deref() != Some(*secret))
             .zip(password.as_str())
             .is_some_and(|(secret, supplied)| bool::from(secret.as_bytes().ct_eq(supplied.as_bytes()))),

@@ -4,6 +4,12 @@ This implementation plan covers the backend for [issue 138](https://github.com/n
 
 ## Pairing a phone
 
+Open the configured iOS Reader with Tailscale on. It restores its device token from Keychain or pairs automatically with the Mac. It retries when the Mac is unreachable. The plug shows the connection and running version. **Reconnect** reopens the stream and **Disconnect** pauses it until reconnect or the next launch.
+
+Set the iOS build's `EXPO_PUBLIC_READER_URL` to the Mac's Tailscale Serve HTTPS address. On the Mac, bind RCA to `RCA_BIND=127.0.0.1` and set `RCA_READER_TAILSCALE_LOGIN` to the exact permitted account login. Only enable this on a trusted host where Tailscale Serve is the sole proxy to the loopback listener. Local processes are trusted. Serve supplies the identity header. Every device with that login and access to the service can obtain its own token. To remove a device, remove its tailnet access and revoke its bearer.
+
+### Manual pairing on builds without an automatic endpoint
+
 In Reader, minimize any open explanation and tap the plug. Choose **Pair with password**. Confirm the HTTPS address of your Mac before entering the password. On the Mac, run `wf secret get RCA_READER_PASSWORD` in a private terminal. **Reconnect** reuses the saved device token.
 
 To enable this on an RCA deployment, set `RCA_READER_PASSWORD` from the vault on the service process only. Use at least 20 random characters distinct from the service secret. Restart the service after changing it. An unset password disables this method. The app can prefill the editable address from `EXPO_PUBLIC_READER_URL`. Each successful pairing issues a separate bearer. Rotating the password leaves existing devices connected, so revoke a lost device's bearer separately.

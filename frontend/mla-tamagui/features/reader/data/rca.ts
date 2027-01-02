@@ -29,14 +29,17 @@ export function connectionUrl(host: string) {
     throw new Error('Use HTTPS or local RCA');
   return u.href.replace(/\/$/, '');
 }
-export async function connect(host: string, credential: string, method: PairMethod) {
+export async function connect(host: string, credential: string, method: PairMethod | 'tailscale') {
   const url = connectionUrl(host);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
   const response = await tracedFetchInternal(url + '/agent/v1/pair/redeem', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     redirect: 'error',
-    body: JSON.stringify({ [method]: credential, label: 'Reader' }),
-  });
+    signal: controller.signal,
+    body: JSON.stringify({ [method]: method === 'tailscale' ? true : credential, label: 'Reader' }),
+  }).finally(() => clearTimeout(timeout));
   if (!response.ok) throw new Error('Pairing refused');
   const { randomUUID } = await cryptoModule();
   const pair = connection.parse({ url, token: (await response.json()).token, scope: randomUUID() });

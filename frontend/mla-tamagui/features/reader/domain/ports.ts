@@ -29,11 +29,12 @@ export type Demo = {
   ) => ReaderAnswer & { question: string; focusSteps: readonly string[] };
 };
 export type ReaderPorts = {
+  defaultServer?: string;
   demos: readonly [Demo, ...Demo[]];
   chat?: (thread?: string) => void;
   openProblems?: OpenProblems;
   restore: () => Promise<Connection | undefined>;
-  connect: (host: string, credential: string, method: PairMethod) => Promise<Connection>;
+  connect: (host: string, credential: string, method: PairMethod | 'tailscale') => Promise<Connection>;
   infer: (
     pair: Connection,
     prior: Turn | undefined,

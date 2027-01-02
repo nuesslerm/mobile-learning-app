@@ -41,6 +41,7 @@ pub struct Settings {
     pub allowed_origins: Option<String>,
     pub api_secret: Option<String>,
     pub reader_password: Option<String>,
+    pub reader_tailscale_login: Option<String>,
     pub git_commit: String,
     pub default_cwd: Option<String>,
     pub hard_timeout_ms: u64,
@@ -104,6 +105,9 @@ impl Settings {
             allowed_origins: set("CHAT_AGENT_ALLOWED_ORIGINS"),
             api_secret: set("CHAT_AGENT_API_SECRET"),
             reader_password: set("RCA_READER_PASSWORD").filter(|p| p.trim() == p && p.len() >= 20),
+            reader_tailscale_login: set("RCA_READER_TAILSCALE_LOGIN").filter(|login| {
+                !login.trim().is_empty() && matches!(get("RCA_BIND").as_deref(), Some("127.0.0.1" | "::1"))
+            }),
             git_commit: text("GIT_COMMIT", "unknown"),
             default_cwd: set("RCA_DEFAULT_CWD"),
             hard_timeout_ms: set("OPENCODE_HARD_TIMEOUT_MS").and_then(|v| v.parse().ok()).unwrap_or(600_000),

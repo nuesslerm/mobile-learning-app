@@ -46,6 +46,7 @@ pub struct Config {
     /// `CHAT_AGENT_API_SECRET`; routes that check it refuse everything when it is not set.
     pub api_secret: Option<String>,
     pub reader_password: Option<String>,
+    pub reader_tailscale_login: Option<String>,
     pub commit: String,
     /// `RCA_DEFAULT_CWD`: the directory sessions are created in, mounted at the same path in this container and opencode's.
     pub default_cwd: String,
@@ -82,6 +83,7 @@ impl Config {
             allowed_origins: cors::parse_allowed_origins(s.allowed_origins.as_deref()),
             api_secret: s.api_secret,
             reader_password: s.reader_password,
+            reader_tailscale_login: s.reader_tailscale_login,
             commit: s.git_commit,
             default_cwd: s.default_cwd.unwrap_or_else(|| env.current_dir_or("/")),
             hard_timeout_ms: s.hard_timeout_ms,
