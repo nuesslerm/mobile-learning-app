@@ -1,5 +1,7 @@
 # Reader experiment results
 
+[Follow-up on Sonnet explanations and Sol Fast](teaching.md) · Two matched problems, eight code passes and no full beginner passes.
+
 [Runbook](command.md) · [Machine-readable handoff](delivery.json) · [Terminal verification](F2.cast) · [Issue 145](https://github.com/nuesslerm/mobile-learning-app/issues/145)
 
 **Keep the existing Reader settings.** Sol low had the strongest observed correctness among finalists. Sonnet medium delivered code sooner. A targeted instruction about the Python entry point did not improve correctness on fresh pairs. Both versions failed beginner review on Water and Oranges. Nothing qualified for automatic promotion.

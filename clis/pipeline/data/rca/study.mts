@@ -60,8 +60,12 @@ function studyDetails(rows, chosen) {
         opened.revision.slice(0, 9)
     );
   }
+  if (opened.review) el('p', panel, 'Vision review · ' + opened.review);
   const links = el('div', panel, null, 'actions');
-  if (opened.run && /^run-[a-zA-Z0-9-]+$/.test(opened.run)) {
+  if (opened.clip && /^[a-f0-9-]{36}$/.test(opened.receipt)) {
+    el('a', links, 'Watch Reader replay →', 'primary').href =
+      'clips/' + opened.receipt + '.mp4';
+  } else if (opened.run && /^run-[a-zA-Z0-9-]+$/.test(opened.run)) {
     const run = recordings.find((r) => r.id === opened.run && r.available);
     if (run) {
       const url = new URL(opened.run + '/rca.html', location.href);
@@ -203,8 +207,15 @@ export async function studyView() {
     el(
       'h2',
       box,
-      label + '   ·   ' + count + ' / ' + sample.length + ' passed'
+      label +
+        (all[0]?.fast ? ' · Fast' : '') +
+        '   ·   Code ' +
+        count +
+        ' / ' +
+        sample.length +
+        ' passed'
     );
+    el('p', box, 'Beginner explanations · ' + studyReviews(sample));
     const bar = el('div', box, null, 'study-bar');
     el('div', bar).style.width = (100 * count) / (sample.length || 1) + '%';
     el(
@@ -237,8 +248,7 @@ export async function studyView() {
         : 'Token usage unavailable'
     );
   }
-  const picked = rows.find((r) => r.id === params.get('call'));
-  if (picked) studyDetails(rows, picked.id);
+  showSelectedAnswer(rows);
   el('h2', main, 'Candidate cases');
   el(
     'p',
@@ -280,7 +290,48 @@ export async function studyView() {
     }
   );
   studyOverview(groups);
+  formatStudyTables();
+}
+
+function showSelectedAnswer(rows) {
+  const picked = rows.find((r) => r.id === params.get('call'));
+  if (picked) {
+    studyDetails(rows, picked.id);
+    const detail = main.querySelector('.study-detail');
+    if (
+      history.state?.y == null &&
+      detail &&
+      detail.getBoundingClientRect().top + 140 > innerHeight
+    )
+      detail.scrollIntoView();
+  }
+}
+
+function formatStudyTables() {
+  for (const table of main.querySelectorAll('table')) {
+    const headers = Array.from(
+      table.querySelectorAll('th'),
+      (th) => th.textContent
+    );
+    for (const cell of table.querySelectorAll('td')) {
+      cell.dataset.label = headers[cell.cellIndex];
+    }
+  }
   if (history.state?.y) scrollTo(0, history.state.y);
+}
+
+function studyReviews(rows) {
+  const judged = rows.filter((r) => typeof r.card.beginner === 'boolean');
+  if (!judged.length) return 'Unreviewed';
+  return (
+    judged.filter((r) => r.card.beginner).length +
+    ' / ' +
+    judged.length +
+    ' passed' +
+    (judged.length < rows.length
+      ? ' · ' + (rows.length - judged.length) + ' unreviewed'
+      : '')
+  );
 }
 
 function studyOverview(groups) {
@@ -289,7 +340,7 @@ function studyOverview(groups) {
   const panel = section(
     main,
     'All measured settings',
-    'Every scored submission   /   Sorted by pass rate, then completion time   /   Compare only matching inputs above'
+    'Every scored submission   /   Sorted by code pass rate, then completion time   /   Compare only matching inputs above'
   );
   const summary = measured.map(([key, all]) => {
     const times = all.map((r) => r.card.completionMs).filter(Number.isFinite);
@@ -302,7 +353,8 @@ function studyOverview(groups) {
       r.model,
       r.effort,
       step(r.card),
-      r.phase === 'routine' ? r.prompt.split(' · ')[0] : null,
+      r.phase === 'exploration' ? null : r.prompt.split(' · ')[0],
+      r.fast ? 'Fast' : null,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -314,6 +366,7 @@ function studyOverview(groups) {
         link,
         new Set(all.map((r) => r.task)).size,
         count + ' / ' + all.length,
+        studyReviews(all),
         all.filter((r) => r.card.correctness == null).length,
         fmt(studyMedian(times)),
         fmt(percentile(times)),
@@ -330,7 +383,8 @@ function studyOverview(groups) {
     [
       'Choose candidate',
       'Cases',
-      'Passed',
+      'Code',
+      'Explanations',
       'Unknown',
       'Median',
       'p95',

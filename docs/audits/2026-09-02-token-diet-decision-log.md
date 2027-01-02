@@ -7090,3 +7090,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-01 · Held-out Python replay (#145 F1)
 
 - [7.3 second offline check](../plans/rca-reader/experiments/F1.cast) accepted three references and rejected all three seeded regressions plus an incomplete map. Use local sandbox checks without another model sweep.
+
+### 2027-01-02 · Reader teaching prompt and Sol Fast
+
+- [Two matched problems](../plans/rca-reader/experiments/teaching.md) used 8 answers and 4 paired reviews, 370,726 reported tokens. Sonnet median completion fell from 10.43 to 8.25 seconds with the revised prompt and Sol from 18.57 to 14.77 with Fast. All code passed, but all eight beginner reviews failed. Keep defaults and stop at 12 calls.

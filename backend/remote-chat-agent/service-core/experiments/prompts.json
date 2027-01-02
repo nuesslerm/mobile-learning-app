@@ -16,6 +16,14 @@
     "builder": "schedule.rs"
   },
   {
+    "id": "answer",
+    "version": "1.1.0",
+    "template": "{reader}\n\nTeaching revision. Keep the required headings, exact Python judge interface, two-space indentation and code order. Override the Answer, Example and Walkthrough style rules as follows. Teach one concrete cause and effect to a first-time coder. Avoid formulas and jargon.\nAnswer: one short sentence explaining why the decisive step is safe, in everyday words. No equation.\nExample: Prefer a tiny, clearly labeled Illustration with meaningful labels. Trace ONE choice with numbers rather than summarizing all the arithmetic. For boundaries, show the two limits, which one wins, and subtract the current height. Identify positions separately from heights. For spreading over time, replace Wave shorthand with a short timeline in plain English. Start with one source and two neighbors in a line. Name the cells and show every minute including zero. No raw grid codes, dots or plus signs.\nTakeaway: a short reason the rule works.\nWalkthrough: three short bullets. Tie each step to the same example. Say what changes next and WHY. For two pointers, explain which side moves and why the opposite side cannot reduce the chosen limit. For waves, explain how adding to the back keeps earlier arrivals first. Check each step against the code. Keep each bullet under ten words. No glossary or notation unless essential.",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
+  },
+  {
     "id": "route",
     "version": "1.0.0",
     "template": "{route}",

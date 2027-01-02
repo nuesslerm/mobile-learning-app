@@ -28,6 +28,7 @@ use tokio::sync::mpsc;
 struct Stage {
     model: String,
     effort: String,
+    fast: Option<bool>,
     template: String,
     upstream: String,
     recorded: Vec<String>,
@@ -226,7 +227,7 @@ impl Generation for Candidate {
             resume_goal: false,
             goal_control: None,
             reasoning_effort: Some(s.effort.clone()),
-            fast_mode: None,
+            fast_mode: s.fast,
             resume: None,
             tools: None,
         };

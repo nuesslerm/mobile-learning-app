@@ -59,6 +59,11 @@ def codex() -> dict:
         finally:
             p.terminate()
     return dict(
+        fastModels=[
+            i["model"]
+            for i in results[3].get("data", [])
+            if "fast" in (i.get("additionalSpeedTiers") or [])
+        ],
         models={
             i["model"]: [x["reasoningEffort"] for x in i["supportedReasoningEfforts"]]
             for i in results[3].get("data", [])
@@ -150,6 +155,7 @@ def access() -> dict:
         | {"claude-sonnet-5-5": claude().get("Sonnet 5.5", [])},
         versions={sub: cli(sub, "--version") for sub in ("claude", "codex")},
         limits=cx["limits"],
+        fastModels=cx["fastModels"],
         claudeQuota="unknown until provider reports utilization",
     )
 
@@ -235,6 +241,8 @@ def run(api: ModuleType, args: list) -> dict:
         require(len(args) == 3, "prepare <study> <inputs>")
         return prepare(api, ledger, Path(args[2]))
     plan = api.load(root / "plan.json")
+    if args[0] == "teach":
+        return teaching(api, ledger, plan, args)
     if args[0] == "optimize":
         return optimize(api, ledger, plan, args)
     if args[0] == "review":
@@ -246,6 +254,92 @@ def run(api: ModuleType, args: list) -> dict:
     if args[0] == "results":
         return results(api, ledger, plan)
     return screen(api, ledger, plan, args)
+
+
+def teaching(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
+    require(
+        args[2:] in (["plan"], ["run"]) or (len(args) == 4 and args[2] == "judge"),
+        "teach <study> plan|run|judge <frames>",
+    )
+    prompts = api.registry()
+    settings = api.load(api.REGISTRY / "teaching.json")
+    variants = []
+    for spec in settings["variants"]:
+        matches = [
+            c
+            for c in plan["candidates"]
+            if c["model"] == spec["model"] and c["effort"] == spec["effort"]
+        ]
+        require(len(matches) == 1, "expected one matching model and effort")
+        base = matches[0]
+        prompt = spec["prompt"]
+        stage = dict(
+            base["stages"][0], prompt=prompt, revision=prompts[prompt]["digest"]
+        )
+        if "fast" in spec:
+            require(
+                base["model"] == "gpt-6.2-sol" and isinstance(spec["fast"], bool),
+                "unsupported speed setting",
+            )
+            stage["parameters"] = dict(stage["parameters"], fast=spec["fast"])
+        variants.append(dict(base, id=digest(stage), stages=[stage]))
+    speeds = [v for v in settings["variants"] if "fast" in v]
+    require(
+        len(speeds) == 2
+        and {v["fast"] for v in speeds} == {True, False}
+        and dict(speeds[0], fast=True) == dict(speeds[1], fast=True)
+        and all(
+            v["model"] == "claude-sonnet-5-5"
+            for v in settings["variants"]
+            if "fast" not in v
+        ),
+        "expected two Sonnet prompts and a matched Sol speed comparison",
+    )
+    cases = settings["cases"]
+    require(
+        len(variants) == len({v["id"] for v in variants}) == 4
+        and len(cases) == len(set(cases)) == 2
+        and set(cases) <= set(plan["cases"]),
+        "expected four settings and two matched cases",
+    )
+    require(
+        settings["repetition"] > 3 and settings["budget"] == 12,
+        "unexpected repetition or budget",
+    )
+    proposal = dict(
+        settings=settings,
+        variants=variants,
+        rubric=digest((api.REGISTRY / "algorithm-visual-v1.txt").read_text()),
+    )
+    if args[2] == "plan":
+        return dict(proposal=proposal, live=0, answers=8, reviews=4)
+    if args[2] == "run":
+        return screen(api, ledger, plan, args, proposal, settings)
+    with ledger.transaction() as db:
+        records = db.execute(
+            "SELECT receipt,meta FROM calls WHERE phase='teaching' AND state='complete'"
+        ).fetchall()
+    lookup = {}
+    for row in records:
+        meta = json.loads(row["meta"])
+        if meta.get("proposal") == digest(proposal):
+            lookup[meta["case"], meta["candidate"]] = row["receipt"]
+    require(len(lookup) == 8, "need eight complete matched answers")
+    pairs = []
+    for i, case in enumerate(cases):
+        for sub in ("claude", "codex"):
+            group = [
+                lookup[case, v["id"]]
+                for v in variants
+                if v["stages"][0]["subscription"] == sub
+            ]
+            require(len(group) == 2, "need two settings per subscription")
+            pairs.append(group[::-1] if i else group)
+    return dict(
+        reviews=[
+            review(api, ledger, plan, b, Path(args[3]), a, settings) for a, b in pairs
+        ]
+    )
 
 
 def optimization(api: ModuleType, ledger: Ledger, plan: dict) -> tuple:
@@ -400,7 +494,15 @@ def screen(
         ]
         require(len(tasks) == 16, "unexpected finalist plan")
 
-    if change and config:
+    if change and config and args[0] == "teach":
+        phase = "teaching"
+        require("gpt-6.2-sol" in settings["fastModels"], "Fast unavailable")
+        tasks = [
+            (case, c, 1, config["repetition"])
+            for i, case in enumerate(config["cases"])
+            for c in (change["variants"] if not i else reversed(change["variants"]))
+        ]
+    elif change and config:
         tasks = [
             (case, change[side], 1, config["repetition"])
             for i, case in enumerate(config["cases"])
@@ -457,6 +559,7 @@ def screen(
                 revision=trial["revision"],
                 proposal=digest(change) if change else None,
                 candidate=candidate["id"],
+                load=os.getloadavg()[0],
                 runtime=runtime,
             )
             slot = ledger.admit(
@@ -476,6 +579,7 @@ def screen(
                 admission=key,
                 model=candidate["model"],
                 effort=candidate["effort"],
+                fast=stage["parameters"].get("fast"),
                 replay=str(root),
                 template=prompts[stage["prompt"]]["template"],
                 upstream="",
@@ -499,6 +603,7 @@ def screen(
                 result = dict(
                     status="failed", verdict="error", error=type(err).__name__
                 )
+            result["loadEnd"] = os.getloadavg()[0]
             ledger.finish(key, result)
             log.append(
                 dict(
@@ -676,7 +781,12 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
         if receipt:
             request = api.load(ledger.path / (receipt + ".json"))
             require(
-                request["model"] == stage["model"]
+                (
+                    "fast" not in stage["parameters"]
+                    or request["wire"]["params"].get("serviceTier")
+                    == ("fast" if stage["parameters"]["fast"] else None)
+                )
+                and request["model"] == stage["model"]
                 and request["effort"] == stage["parameters"]["effort"],
                 "receipt mismatch",
             )
@@ -694,7 +804,19 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
                 task=task,
                 variant="hybrid",
                 pipeline="Combined",
-                prompt=stage["prompt"] + " · " + stage["revision"][:8],
+                prompt=stage["prompt"]
+                + " · "
+                + stage["revision"][:8]
+                + (" · Fast" if stage["parameters"].get("fast") else ""),
+                **(
+                    dict(
+                        loadStart=meta.get("load"),
+                        loadEnd=result.get("loadEnd"),
+                        fast=stage["parameters"].get("fast"),
+                    )
+                    if record["phase"] == "teaching"
+                    else {}
+                ),
                 promptHash=stage["revision"],
                 inputHash=meta["inputHash"],
                 match=digest([meta["inputHash"], step, meta["repetition"]]),
@@ -735,6 +857,7 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
         judgments=details,
         usage=ledger.summary("exploration"),
         routineUsage=ledger.summary("routine"),
+        teachingUsage=ledger.summary("teaching"),
         definition=plan["definition"],
         versions=plan["access"]["versions"],
         contract=plan["contract"],
@@ -861,7 +984,7 @@ def review(
             require(
                 meta["step"] == 1
                 and meta["case"] in config["cases"]
-                and target["sub"] == "claude",
+                and ("variants" in config or target["sub"] == "claude"),
                 "unexpected comparison",
             )
             first = partner
@@ -873,7 +996,9 @@ def review(
                 "SELECT receipt FROM calls WHERE key=?",
                 (meta["parent"]["answer"]["key"],),
             ).fetchone()[0]
-    phase = "routine" if config else "exploration"
+    phase = (
+        ("teaching" if "variants" in config else "routine") if config else "exploration"
+    )
     rubric = "algorithm-visual" if config else "visual"
     sub = "codex" if target["sub"] == "claude" else "claude"
     model = "gpt-6.2-sol" if sub == "codex" else "claude-sonnet-5-5"

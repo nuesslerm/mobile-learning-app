@@ -219,6 +219,7 @@ def smoke(capture: Path, answer: Path, private: Path) -> dict:
             upstream=upstream,
             recorded=recorded,
             failure=failure,
+            fast=stage["parameters"].get("fast"),
         )
         result = invoke(
             binary, dict(capture=request, stage=call, end_to_end=full), directory
@@ -227,6 +228,11 @@ def smoke(capture: Path, answer: Path, private: Path) -> dict:
         parts = body["parts"]
         wire = body["wire"]
         is_claude = stage["subscription"] == "claude"
+        if not is_claude:
+            require(
+                wire["params"].get("serviceTier") == ("fast" if call["fast"] else None),
+                "unexpected Codex service tier",
+            )
         sent = wire["message"]["content"] if is_claude else wire["params"]["input"]
         require(
             sent[0]["text"] == parts[0]["text"] and upstream in sent[0]["text"],
@@ -258,7 +264,10 @@ def smoke(capture: Path, answer: Path, private: Path) -> dict:
 
     base = manifest(REGISTRY / "screen.json")["candidates"]
     full = replay(base[0]["stages"][0], {}, True)
-    failure = replay(base[3]["stages"][0], {}, False, True)
+    sol = base[3]["stages"][0]
+    failure = replay(
+        dict(sol, parameters=dict(sol["parameters"], fast=True)), {}, False, True
+    )
     require(failure["status"] == "failed", "provider failure concealed")
     for name in graphs:
         spec = dict(screen, pipeline=name)
@@ -639,6 +648,11 @@ def dashboard(directory: Path, study: Path | None = None) -> dict:
 
         report = experiment_live.run(sys.modules[__name__], ["results", str(study)])
         published = report["rows"]
+        reviews = {v["target"]: v["reason"] for v in report["judgments"]}
+        for row in published:
+            receipt = row.get("receipt")
+            if receipt and (directory / "clips" / (receipt + ".mp4")).is_file():
+                row.update(clip=True, review=reviews.get(receipt))
         rows = published + rows
     with tempfile.NamedTemporaryFile(dir=directory, delete=False) as out:
         out.write(encode(dict(version=1, rows=rows)).encode())
@@ -724,6 +738,7 @@ def main(args: list[str]) -> dict:
         "prepare",
         "screen",
         "optimize",
+        "teach",
         "results",
         "replay",
         "review",

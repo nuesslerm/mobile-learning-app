@@ -982,6 +982,7 @@ body {
   overflow-wrap: anywhere;
 }
 .study-detail {
+  scroll-margin-top: 76px;
   border-inline-start: 3px solid var(--mint);
   background: var(--panel);
 }
@@ -1031,4 +1032,44 @@ body {
 }
 #dashboard #study-ranks td:first-child {
   min-width: 250px;
+}
+
+@media (max-width: 760px) {
+  #dashboard .model-study table,
+  #dashboard .model-study tbody,
+  #dashboard .model-study tr {
+    display: block;
+    min-width: 0;
+  }
+  #dashboard .model-study thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #dashboard .model-study tr {
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  #dashboard .model-study td[data-label] {
+    display: grid;
+    grid-template-columns: 39% minmax(0, 1fr);
+    gap: 8px;
+    height: auto;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 0;
+    padding: 5px 0;
+  }
+  #dashboard .model-study td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  #dashboard .model-study td a {
+    padding-block: 10px;
+  }
 }

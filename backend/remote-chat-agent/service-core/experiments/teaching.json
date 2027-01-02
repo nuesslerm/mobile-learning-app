@@ -1,0 +1,11 @@
+{
+  "cases": ["water", "oranges"],
+  "repetition": 4,
+  "budget": 12,
+  "variants": [
+    {"model": "claude-sonnet-5-5", "effort": "medium", "prompt": "answer@1.0.0"},
+    {"model": "claude-sonnet-5-5", "effort": "medium", "prompt": "answer@1.1.0"},
+    {"model": "gpt-6.2-sol", "effort": "low", "prompt": "answer@1.1.0", "fast": false},
+    {"model": "gpt-6.2-sol", "effort": "low", "prompt": "answer@1.1.0", "fast": true}
+  ]
+}

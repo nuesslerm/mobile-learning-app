@@ -62,3 +62,11 @@ Replay the versioned Python holdout under the local macOS sandbox.
 With no arguments, verify references and mutation controls. An optional
 JSON object maps every held-out ID to Python source. Check passed for
 the verdict. No access to providers or the study directory is needed.
+
+  teach <study> plan|run|judge <frames>
+
+Compare two Sonnet prompts and Sol standard versus Fast on the same
+two hybrid inputs. Run admits at most eight generations. Judge takes
+four paired reviews of the compact and expanded screenshots, using
+the same receipt directories as review. Both share the teaching cap
+of 12 in the existing study. Plan and results require no inference.
