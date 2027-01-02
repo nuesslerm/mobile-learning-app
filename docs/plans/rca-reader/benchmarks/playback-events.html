@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Flight replay integration check</title>
+<style>
+  body { margin: 0; background: #101923; color: white; font: 16px system-ui }
+  output { display: block; padding: 10px 24px }
+  iframe { width: 100%; height: calc(100vh - 48px); border: none }
+</style>
+<output>Waiting for Flight video</output>
+<iframe title="Flight" src="./rca.html?press=1#run-926ac579e3ab6083"></iframe>
+<script type="module">
+  const frame = document.querySelector('iframe');
+  const status = document.querySelector('output');
+  async function check() {
+    const page = frame.contentWindow;
+    const find = id => page.document.getElementById(id);
+    const video = find('video');
+    function settled(event) {
+      return new Promise(resolve => video.addEventListener(event, resolve, {once:true}));
+    }
+    if (video.readyState < 1) await settled('loadedmetadata');
+    // Given a recording that began 202 ms after harness start, zero is the first submission at 744 ms.
+    for (const [press, rate] of [[1, 0.5], [2, 2]]) {
+      find('presses').children[press-1].click();
+      const speed = find('speed');
+      speed.value = rate+'×';
+      speed.dispatchEvent(new Event('change'));
+      if (video.playbackRate !== rate) throw Error('Playback rate differs');
+      const start = +find('seek').value;
+      // When keyboard events seek one second back then 100 ms forward, the video, URL and trace agree.
+      for (const [key, shiftKey, delta] of [['ArrowLeft',true,-1000],['ArrowRight',false,-900]]) {
+        find('frame').dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,bubbles:true}));
+        if (video.seeking) await settled('seeked');
+        const t = start + delta;
+        const params = new URL(page.location).searchParams;
+        if (+params.get('press') !== press || +params.get('speed') !== rate ||
+            +params.get('t') !== t-744 || Math.abs(video.currentTime * 1000 + 202 - t) > 1 ||
+            !find('position').textContent.includes(((t-744)/1000).toFixed(2))) {
+          throw Error('Expected press '+press+' at '+t+', found '+params+' and video '+video.currentTime);
+        }
+      }
+    }
+    status.id = 'verified';
+    status.textContent = 'Both submissions passed · keyboard events, video offset, trace, URL and 0.5× / 2× playback';
+  }
+  frame.addEventListener('load', () => check().catch(error => {status.textContent = error.message}));
+</script>

@@ -216,6 +216,7 @@ function recordReplay(push = false) {
   const url = new URL(location.href);
   const fields = url.searchParams;
   for (const key of replayKeys) fields.delete(key);
+  if (currentSample?.step) fields.set('press', String(currentSample.step));
   fields.set('t', String(Math.round(cursor - origin)));
   if (selection != null) fields.set('event', String(selection));
   if (zoom !== 1) fields.set('zoom', String(zoom));
@@ -573,6 +574,7 @@ function answerEvidence() {
   const target = $('answers');
   target.replaceChildren();
   if (!sample) return;
+  if (run.firstSample) describeSubmission(sample);
   renderAnswerBlocks(sample,target);
 }
 function renderAnswerBlocks(sample,target) {
@@ -632,6 +634,7 @@ function draw() {
     );
 
   $('seek').value = String(cursor);
+  $('seek').setAttribute('aria-valuetext', $('time').textContent);
   const win = limit / zoom;
   start = clamp(cursor - win / 2, limit - win);
   scale = width() / win;
@@ -641,11 +644,17 @@ function draw() {
   let active;
   spans.forEach((s, i) => {
     const on = (s.startMs <= cursor && cursor <= Math.max(s.startMs + 40, s.endMs)) || selection === i;
-    if (on && active === undefined) active = i;
+    if (on && (active === undefined || s.startMs > spans[active].startMs)) active = i;
     rows[i].classList.toggle('on', on);
     bars[i].classList.toggle('on', on);
   });
-  inspect(selection ?? active);
+  const index = selection ?? active;
+  if (index !== undefined && selectedCall !== spans[index]) {
+    const chart = $('chart');
+    const y = rows[index].getBoundingClientRect().top - chart.getBoundingClientRect().top;
+    if (y < 30 || y + 32 > chart.clientHeight) chart.scrollTop += y - chart.clientHeight / 2;
+  }
+  inspect(index);
 }
 function pause() {
   video.pause();
@@ -656,7 +665,7 @@ function seek(t, selected, push = true) {
   pause();
   selection = selected;
   cursor = clamp(t, limit);
-  if (video.readyState) video.currentTime = seconds(cursor);
+  if (video.readyState && !run.trial) video.currentTime = seconds(cursor);
   draw();
   recordReplay(push);
 }
@@ -682,6 +691,7 @@ function play() {
   video
     .play()
     .then(() => {
+      if (video.paused) return;
       $('play').textContent = 'Ⅱ Pause';
       tick();
     })
@@ -690,6 +700,7 @@ function play() {
     });
 }
 function chart() {
+  selectedCall = undefined;
   $('rows').replaceChildren();
   $('surface').replaceChildren();
   const rowHeader = make('div', $('rows'), 'Event');
@@ -824,7 +835,7 @@ function renderEvidence() {
     .filter(Boolean)
     .join('   /   ');
   $('axis').textContent = run.origin == null ? 'Seconds from harness start' : 'Seconds from first submission';
-  $('eventsCount').textContent = spans.length + ' events   ·   Scroll for all spans';
+  $('eventsCount').textContent = spans.length + ' events';
   const models = $('models');
   models.replaceChildren();
   const calls = spans.filter((s) => s.kind === 'model');
@@ -876,6 +887,18 @@ function pressCheckpoints(sample) {
   }
   $('chart').scrollTop = 0;
 }
+function describeSubmission(sample) {
+  const follow = sample === run.sample;
+  const verdict = outcome({
+    ...run, sample,
+    spans: run.spans.filter((s) => run.secondOriginMs == null || (s.startMs >= run.secondOriginMs) === follow),
+  });
+  const label = run.firstSample ? follow ? 'Follow-up' : 'First submission' : 'Answer';
+  $('verdict').textContent = label + ' · ' + verdict.label;
+  $('verdict').className = verdict.tone;
+  $('reason').textContent = verdict.detail;
+  $('reason').hidden = !verdict.detail;
+}
 function describeRun(index) {
   const catalog = document.querySelector('a[href="trends.html"]');
   const parent = new URL('trends.html', location.href);
@@ -896,17 +919,7 @@ function describeRun(index) {
   $('prev').disabled = index === 0;
   $('next').disabled = index === runs.length - 1;
   $('count').textContent = index + 1 + ' / ' + runs.length;
-  const verdict = outcome({
-    ...run,
-    spans: run.spans.filter((s) => run.secondOriginMs == null || s.startMs >= run.secondOriginMs),
-  });
-  $('verdict').textContent = 'Answer · ' + verdict.label;
-  $('verdict').className = verdict.tone;
-  $('reason').textContent =
-    run.firstSample && run.firstSample.finding === run.sample?.finding && run.sample?.finding
-      ? 'Both submissions · ' + run.sample.finding
-      : verdict.detail;
-  $('reason').hidden = !verdict.detail;
+  describeSubmission(run.sample);
   $('status').textContent = 'Harness · ' + run.status;
   $('status').classList.toggle('bad', run.status !== 'pass');
   $('revision').textContent = [
@@ -993,7 +1006,9 @@ Object.assign(colors, {
 });
 video.onloadedmetadata = () => {
   orient();
+  playbackEnd = Math.min(playbackEnd, offset + video.duration * 1000);
   $('play').disabled = false;
+  video.playbackRate = parseFloat($('speed').value);
   video.currentTime = seconds(cursor);
   thumbnails();
 };
