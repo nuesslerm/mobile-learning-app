@@ -1,6 +1,11 @@
 const breakdown = ['Still passing', 'Recovered', 'Regressed', 'Still failing'];
 const signed = (n) => (n > 0 ? '+' + n : String(n).replace('-', '−'));
 const tone = (n) => (n > 0 ? 'good' : n < 0 ? 'bad' : '');
+function eligibleBaseline(name) {
+  const b = groups.get(selected);
+  const a = groups.get(name);
+  return a && b && Date.parse(a[0].started)<Date.parse(b[0].started) && pairedScores(a.filter(matchesFilters),b.filter(matchesFilters)).length>0;
+}
 function compareStrip(baseline, count, a, b) {
   const strip = el('div', main, null, 'compare-strip');
   for (const [key, title, name] of [
@@ -12,7 +17,7 @@ function compareStrip(baseline, count, a, b) {
     select.name = key;
     if (!name || !groups.has(name)) select.add(new Option('Choose a benchmark', ''));
     for (const n of benchmarkNames)
-      if (key === 'after' || n !== selected)
+      if (key === 'after' || n === name || (n !== selected && eligibleBaseline(n)))
         select.add(new Option(experiment(n) + '   ·   ' + revision(n), n));
     select.value = name || '';
     select.onchange = () =>
@@ -21,7 +26,7 @@ function compareStrip(baseline, count, a, b) {
           view,
           key === 'before'
             ? { before: select.value }
-            : { after: select.value, before: null, scope: select.value }
+            : { after: select.value, before: null, scope: select.value, benchmark:null, input:null, step:null }
         )
       );
     if (key === 'before') el('span', strip, '→');
@@ -141,7 +146,7 @@ function overview(pairs, total, cells) {
   counts.forEach((n, i) => {
     const col = el('div', outcomes);
     el('strong', col, n, i === 1 ? 'good' : i === 2 ? 'bad' : '');
-    el('p', col, breakdown[i]);
+    el('p', col, breakdown[i]+' · '+pct(100*n/total.before.count));
   });
   timingCard(grid, pairs);
   const foot = el('div', main, null, 'matched-note');
@@ -185,6 +190,7 @@ function matrixView(pairs, cells) {
           c.regressed.length +
           ' regressed'
       );
+      go(box,pct(c.before.rate)+' → '+pct(c.after.rate)+'  ·  View pairs ›','matrix',{input:m, step:c.press==='First'?1:2});
     }
   }
   const foot = el('div', main, null, 'matrix-foot');
@@ -195,6 +201,7 @@ function matrixView(pairs, cells) {
     el('h2', col, before.count ? before.passed + ' → ' + after.passed + ' passed' : 'No pairs');
   }
   go(foot, 'View regressions  →', 'regressions', {}, 'primary');
+  matrixEvidence(pairs);
 }
 function traceDetails(pairs, scored, baseline) {
   heading('Paired latency and answer changes', experiment(baseline) + '   →   ' + experiment(selected));
@@ -262,9 +269,9 @@ function traceDetails(pairs, scored, baseline) {
   if (view === 'answers') list.scrollIntoView();
 }
 export function comparisonView() {
-  const baseline = params.get('before') || earlierBaseline(groups, selected);
-  const a = (groups.get(baseline) || []).filter(matchesFilters),
-    b = (groups.get(selected) || []).filter(matchesFilters);
+  const ordered=new Map([...groups].map(([key,items])=>[key,items.filter(matchesFilters)]).filter(([,items])=>items.length));
+  const baseline = params.get('before') || earlierBaseline(ordered, selected);
+  const a = ordered.get(baseline) || [], b = ordered.get(selected) || [];
   const pairs = baseline === selected ? [] : match(a, b),
     scored = baseline === selected ? [] : pairedScores(a, b);
   const details = ['traces', 'answers'].includes(view) && scored.length;
@@ -293,8 +300,10 @@ export function comparisonView() {
     if (view === 'matrix') matrixView(scored, cells);
     else overview(pairs, total, cells);
   }
-  if (baseline && groups.has(baseline))
-    go(main, 'Open baseline tests  ›', 'tests', { after: baseline, before: null }, 'more');
+  if (baseline && groups.has(baseline)) {
+    if (scored.length) matchDetails(a,b,pairs,scored);
+    go(main, 'Open baseline tests  ›', 'tests', { after: baseline, before: null,benchmark:null }, 'more');
+  }
   filterPanel();
 }
 
@@ -399,4 +408,75 @@ function regressionView({ regressed, counts, before }) {
   const foot = el('div', main, null, 'reg-foot');
   el('p', foot, 'Select a submission to compare the two results.');
   go(foot, 'Paired timing & changed answers  →', 'traces');
+}
+
+function matchDetails(a, b, pairs, scored) {
+  const panel = el('details', main, null, 'tools pair-settings');
+  const exclusions = [a, b].map((rows) => rows.length - pairs.length);
+  el('summary', panel, 'Matched sample and model settings');
+  el(
+    'p',
+    panel,
+    [
+      plural(scored.length, 'scored pair'),
+      plural(pairs.length - scored.length, 'ungraded pair'),
+      exclusions[0] + ' unmatched baseline',
+      exclusions[1] + ' unmatched selected',
+    ].join('   /   ')
+  );
+  if (scored.length < 20)
+    el(
+      'p',
+      panel,
+      'Small sample. With fewer than 20 measurements, p95 is the slowest pair value on each side.'
+    );
+  const columns = [a, b].map((rows) => comparisonSettings(rows));
+  compactTable(
+    panel,
+    ['Recorded settings', 'Baseline', 'Selected'],
+    Object.keys(columns[0]).map((label) => [
+      label,
+      ...columns.map((column) => column[label]),
+    ])
+  );
+}
+function evidenceCell(r) {
+  const span = document.createElement('span');
+  const verdict = score(r);
+  if (r.available)
+    el('a', span, verdict.text + ' · Replay  ›').href = replayUrl(r);
+  else el('span', span, verdict.text + ' · Metrics only', verdict.cls);
+  return span;
+}
+function matrixEvidence(pairs) {
+  const mode = params.get('input');
+  const press = Number(params.get('step'));
+  const selectedPairs = pairs.filter(
+    ([r]) => r.sample.mode === mode && r.sample.step === press
+  );
+  if (!selectedPairs.length) return;
+  const panel = section(
+    main,
+    inputName(mode) + ' · ' + step({ step: press }),
+    plural(selectedPairs.length, 'matched pair'),
+    'matrix-evidence'
+  );
+  compactTable(
+    panel,
+    ['Problem', 'Baseline', 'Selected'],
+    selectedPairs.map(([a, b]) => {
+      const problem = document.createElement('span');
+      el('strong', problem, problemName(b.sample.task));
+      el(
+        'small',
+        problem,
+        [
+          cap(b.sample.browser),
+          deviceName(b.device),
+          cap(b.sample.target),
+        ].join(' · ')
+      );
+      return [problem, evidenceCell(a), evidenceCell(b)];
+    })
+  );
 }

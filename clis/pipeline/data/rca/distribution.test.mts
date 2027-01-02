@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   observations,
+  comparisonSettings,
   earlierBaseline,
   pairedScores,
   summarizePairs,
@@ -199,4 +200,44 @@ test('Given mixed verdicts, when comparing scores, then retain recoveries and lo
   assert.equal(result.before.count, 4);
   assert.equal(result.regressed[0][1].sample.task, '1');
   assert.equal(result.recovered[0][1].sample.task, '2');
+});
+
+test('Given a split and an incomplete archive, when comparing settings, then show per-stage assignments and only measured usage', () => {
+  const split = {
+    ...sample,
+    pipeline: 'parallel',
+    stages: [
+      {
+        stage: 'code',
+        model: 'Sol',
+        effort: 'low',
+        promptVersion: 'code@1',
+        tokens: 12,
+      },
+      {
+        stage: 'explanation',
+        model: 'Sonnet',
+        effort: 'medium',
+        promptVersion: 'teach@2',
+      },
+    ],
+  };
+  const settings = comparisonSettings([{ ...run, sample: split }]);
+  assert.equal(settings.Pipeline, 'parallel');
+  assert.match(settings.Stages, /code · Sol · low · code@1/);
+  assert.match(settings.Stages, /explanation · Sonnet · medium · teach@2/);
+  assert.equal(settings.Usage, '12 tokens (1/2 measured)');
+  assert.equal(comparisonSettings([run]).Usage, 'Unrecorded');
+});
+test('Given an equal pass rate, when inspecting both directions, then gains and regressions are counted independently', () => {
+  const failed = { ...run, sample: { ...sample, passed: false } };
+  const tie = summarizePairs([
+    [run, failed],
+    [failed, run],
+  ]);
+  assert.equal(tie.net, 0);
+  assert.deepEqual(tie.counts, [0, 1, 1, 0]);
+  assert.equal(tie.before.rate, 50);
+  assert.equal(tie.after.rate, 50);
+  assert.deepEqual(summarizePairs([[run, run]]).counts, [1, 0, 0, 0]);
 });

@@ -105,12 +105,28 @@ fn finding(value: &Value) -> Option<&'static str> {
     }
 }
 
+fn settings(value: &Value) -> Value {
+    let label = |key: &str| {
+        value[key].as_str().filter(|s| {
+            (1..=96).contains(&s.len())
+                && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_.@/".contains(&c))
+        })
+    };
+    json!({
+        "stage":label("stage"), "model":label("model"), "effort":label("effort"),
+        "promptVersion":label("promptVersion"), "pipeline":label("pipeline"),
+        "speed":label("speed"), "tokens":value["tokens"].as_u64()
+    })
+}
+
 fn sample(value: &Value) -> Option<Value> {
     let missing: Vec<_> = value["missing"].as_array().into_iter().flatten()
         .filter_map(Value::as_str)
         .filter(|s| matches!(*s, "Question" | "Takeaway" | "Answer" | "Code" | "Example" | "Walkthrough" | "Cost"))
         .collect();
-    Some(json!({
+    let mut sample = settings(value);
+    sample["stages"] = Value::Array(value["stages"].as_array().into_iter().flatten().map(settings).collect());
+    let fields = json!({
         "missing":missing, "checks":checks(&value["checks"]), "finding":finding(value),
         "status":value["status"].as_str().filter(|s| matches!(*s, "complete" | "failed")),
         "experiment":value["experiment"].as_str()?, "task":value["task"].as_str()?,
@@ -118,7 +134,9 @@ fn sample(value: &Value) -> Option<Value> {
         "browser":value["browser"].as_str()?.to_ascii_lowercase(), "target":value["target"].as_str()?,
         "mode":value["mode"].as_str()?, "step":value["step"].as_u64()?,
         "passed":value["passed"].as_bool()
-    }))
+    });
+    sample.as_object_mut()?.extend(fields.as_object()?.clone());
+    Some(sample)
 }
 
 fn add_inspector(folder: &Path, run: &Value, bundle: &mut Value) -> Result<u64, String> {

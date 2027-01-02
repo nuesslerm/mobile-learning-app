@@ -253,7 +253,10 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
                 "masked":name == "masked", "title":"Flight </script><script>unexpected()",
                 "originMs":300, "videoStartMs":100, "secondOriginMs":710,
                 "firstSample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":1,"passed":true,"private":"UNUSED_SECRET"},
-                "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":2,"passed":false,"status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
+                "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":2,"passed":false,
+                  "pipeline":"parallel","stages":[{"stage":"code","model":"Sol","effort":"low","tokens":42,
+                  "promptVersion":"code@1.2.0","prompt":"UNUSED_SECRET","context":"UNUSED_SECRET"}],
+                  "status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
                 "waits":[{"name":"Wait for all approaches","detail":"Press 1 settled"}],
                 "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555,"requestId":"../UNUSED_SECRET"},
                          {"name":"M3","kind":"model","startMs":303,"endMs":601,"requestId":"1ad87397-7c19-48ff-acdd-dd1e82be5748","prompt":"UNUSED_SECRET"},
@@ -316,6 +319,11 @@ fn reader_recordings_get_a_replay_alongside_the_usual_report() {
     assert_eq!(published[0]["sample"]["passed"], true);
     assert_eq!(published[1]["available"], true);
     assert_eq!(published[1]["sample"]["passed"], false);
+    assert_eq!(published[1]["sample"]["pipeline"], "parallel");
+    let stage = &published[1]["sample"]["stages"][0];
+    assert_eq!(stage["tokens"], 42);
+    assert_eq!(stage["promptVersion"], "code@1.2.0");
+    assert!(stage["prompt"].is_null() && stage["context"].is_null());
     assert_eq!(metrics[1]["firstSample"]["passed"], true);
     assert_eq!(metrics[1]["secondOriginMs"], 710);
     assert_eq!(metrics[1]["sample"]["finding"], "RCA timed out before finishing the answer.");

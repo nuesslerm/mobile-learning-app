@@ -277,7 +277,12 @@ async function resume() {
   }
   restoreSelection();
   restoring = false;
+  restoreScroll();
+}
+function restoreScroll() {
   if (params.has('y')) scrollTo(0, Number(params.get('y')) || 0);
+  else if (view === 'matrix' && params.has('input') && history.state?.y == null)
+    main.querySelector('.matrix-evidence')?.scrollIntoView();
   else if (view === 'answers' && history.state?.y == null)
     main.querySelector('.detail-grid:last-of-type')?.scrollIntoView();
   else if (['sequences', 'modes'].includes(view) && history.state?.y == null)

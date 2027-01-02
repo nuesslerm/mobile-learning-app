@@ -200,3 +200,44 @@ export function summarizePairs(pairs) {
     ],
   };
 }
+
+export function comparisonSettings(rows) {
+  const distinct = (values) =>
+    [...new Set(values.filter((v) => typeof v === 'string' && v))].join(', ') ||
+    'Unrecorded';
+  const stages = rows.flatMap((r) => r.sample?.stages ?? r.stages ?? []);
+  const models = rows.flatMap((r) => [
+    r.sample?.model,
+    ...r.spans.filter((s) => s.kind === 'model' && !s.route).map((s) => s.name),
+  ]);
+  const value = (key) => distinct(rows.map((r) => r.sample?.[key]));
+  const usage = rows.flatMap((r) => {
+    const parts = r.sample?.stages ?? r.stages ?? [];
+    return parts.length && parts.some((s) => Number.isFinite(s.tokens))
+      ? parts.map((s) => s.tokens)
+      : [r.sample?.tokens];
+  });
+  const known = usage.filter(Number.isFinite);
+  return {
+    Revision: distinct(rows.map((r) => r.sample?.revision || r.sha)),
+    Model: distinct([...models, ...stages.map((s) => s.model)]),
+    Reasoning: value('effort'),
+    Prompt: value('promptVersion'),
+    Pipeline: value('pipeline'),
+    Stages: distinct(
+      stages.map((s) =>
+        [s.stage || s.name, s.model, s.effort, s.promptVersion, s.speed]
+          .filter(Boolean)
+          .join(' · ')
+      )
+    ),
+    Usage: known.length
+      ? known.reduce((a, b) => a + b, 0).toLocaleString('en-US') +
+        ' tokens (' +
+        known.length +
+        '/' +
+        usage.length +
+        ' measured)'
+      : 'Unrecorded',
+  };
+}
