@@ -85,7 +85,7 @@ function math(value: string) {
     .replace(/\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}/g, ' → ($1) ')
     .replace(/\\(land|lor|wedge|vee)(?=\\)/g, (_, name) => ' ' + symbols.get(name) + ' ')
     .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
-    .replace(/\\(?:text|mathit|mathrm|mathbf|mathcal|operatorname)\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:texttt|text|mathit|mathrm|mathbf|mathcal|operatorname)\{([^{}]*)\}/g, '$1')
     .replace(/\\([a-zA-Z]+)/g, (_, name) => symbols.get(name) ?? name)
     .replace(/\\([,;!{} ])/g, (_, token) => ('{}'.includes(token) ? token : ' '))
     .replace(/\b(min|max)_\{\(([^{}]+)\)\}/g, '$1 over ($2)')

@@ -133,3 +133,7 @@ it('Given a paid fare, when a route uses a mapping arrow, then show its price ch
   });
   expect(notation(String.raw`$x \longmapsto 2x$`)).toBe('x ↦ 2x');
 });
+
+it('Given a nesting trace in a typewriter font, when math falls back to text, then only the brackets and result remain', () => {
+  expect(notation(String.raw`$$\texttt{((()))} \to -1$$`)).toBe('((())) → -1');
+});
