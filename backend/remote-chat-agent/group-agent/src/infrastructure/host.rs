@@ -60,6 +60,7 @@ impl Linker for HostLinker {
         let abort = call.abort_handle();
         let (lines_tx, lines_rx) = mpsc::channel::<String>(64);
         let (done_tx, done_rx) = oneshot::channel();
+        let (rejected, mut rejection) = oneshot::channel::<String>();
         let (started_tx, started_rx) = oneshot::channel::<()>();
         tokio::spawn(async move {
             let (mut partial, mut tail, mut started) = (String::new(), String::new(), Some(started_tx));
@@ -100,8 +101,8 @@ impl Linker for HostLinker {
                     Some(code) => Err(if tail.trim().is_empty() { format!("exited with code {code}") } else { tail.trim().to_string() }),
                 },
                 Ok(Err(e)) => Err(if tail.trim().is_empty() { e.message() } else { format!("{}: {}", e.message(), tail.trim()) }),
-                // aborted: the session was closed here
-                Err(_) => Ok(()),
+                // An explicit stop and a failed stdin write both abort the session.
+                Err(_) => rejection.try_recv().map_or(Ok(()), Err),
             };
             drop(started);
             let _ = done_tx.send(outcome);
@@ -122,7 +123,8 @@ impl Linker for HostLinker {
         let (channel, writer_abort) = (Arc::clone(&self.channel), abort.clone());
         tokio::spawn(async move {
             while let Some(line) = input_rx.recv().await {
-                if channel.call(SESSION_SEND, json!({"session": session, "line": line})).await.is_err() {
+                if let Err(e) = channel.call(SESSION_SEND, json!({"session": session, "line": line})).await {
+                    let _ = rejected.send(format!("session_send failed ({}, {} bytes): {}", e.code(), line.len(), e.message()));
                     // a line that cannot be written leaves the session out of step: it ends
                     writer_abort.abort();
                     break;

@@ -73,7 +73,15 @@ impl Linker for Capture {
         }
         let mut flags = args.to_vec();
         flags.extend(["--tools".into(), String::new()]);
-        self.host.open(driver, cwd, &flags).await
+        let mut link = self.host.open(driver, cwd, &flags).await?;
+        let send = link.send;
+        let invocation = self.invocation;
+        let images = self.images.len();
+        link.send = Arc::new(move |line| {
+            tracing::info!(event = "reader.executor_input", request_id = %invocation, line_bytes = line.len(), images);
+            send(line)
+        });
+        Ok(link)
     }
 }
 
@@ -114,11 +122,30 @@ impl Generation for Subscription {
             }
             Err(error) => Err(error),
         };
-        if result.is_err() {
+        if let Err(message) = &result {
+            metrics.failure = Some(failure_kind(message));
             metrics.fail();
         }
         result
     }
+}
+
+// CLI errors may contain the entire request. Export only a known cause.
+fn failure_kind(message: &str) -> &'static str {
+    let lower = message.to_lowercase();
+    for (needle, code) in [
+        ("line of at most", "line_limit"), ("line is too long", "line_limit"),
+        ("session_send failed", "input_rejected"), ("rate limit", "rate_limit"), ("usage limit", "usage_limit"), ("not logged in", "auth"),
+        ("authentication", "auth"), ("unauthorized", "auth"), ("too large", "too_large"),
+        ("too long", "too_large"), ("broken pipe", "pipe_closed"), ("killed by a signal", "signal"),
+        ("timeout", "timeout"), ("did not answer in time", "timeout"), ("reader closed", "reader_closed"),
+        ("interactive", "interactive"), ("process ended", "process_ended"), ("stream ended", "stream_ended"),
+        ("executor", "executor"), ("disconnected", "disconnect"), ("connection", "connection"),
+        ("overloaded", "overloaded"), ("invalid request", "invalid_request"),
+    ] {
+        if lower.contains(needle) { return code; }
+    }
+    "provider_error"
 }
 
 impl Capture {

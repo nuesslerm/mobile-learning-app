@@ -1,5 +1,5 @@
 //! What one attempt of a model is measured by: its adapter tells it the deltas and the tokens, and it reports section boundaries and the final outcome.
-use crate::domain::problem::{parts::SECTIONS, Answer};
+use crate::domain::problem::{parts::SECTIONS, Answer, Source};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -23,7 +23,24 @@ pub struct Attempt {
     now: fn() -> Instant,
 }
 
+fn input_type(source: Option<&Source>) -> &'static str {
+    // Capture acceptance moves PNG bytes to the problem store before scheduling.
+    match source.map(|s| (s.ax().is_some(), s.kind == "image" || s.image.is_some())) {
+        Some((true, true)) => "hybrid",
+        Some((true, false)) => "ax",
+        Some((false, true)) => "image",
+        _ => "text",
+    }
+}
+
 impl Attempt {
+    pub fn routing(mut self, incoming: &Source) -> Self {
+        self.role = "route";
+        self.input = input_type(Some(incoming));
+        self.follow_up = true;
+        self
+    }
+
     #[cfg(feature = "testing")]
     pub fn first_solution(&self) -> bool {
         self.level == 0 && !self.repair && self.role == "solution"
@@ -32,12 +49,7 @@ impl Attempt {
     pub fn new(answer: &Answer, repair: bool, start: Instant, now: fn() -> Instant) -> Self {
         Self {
             answer: answer.id.clone(),
-            input: match answer.sources.last().map(|s| (s.ax().is_some(), s.image.is_some())) {
-                Some((true, true)) => "hybrid",
-                Some((true, false)) => "ax",
-                Some((false, true)) => "image",
-                _ => "text",
-            },
+            input: input_type(answer.sources.last()),
             follow_up: answer.previous.is_some() || answer.parent.is_some(),
             generation: answer.generation,
             level: answer.level,
@@ -87,6 +99,7 @@ impl Attempt {
             reader.provider_finished = tracing::field::Empty,
             reader.first_text_ms = tracing::field::Empty,
             reader.outcome = tracing::field::Empty,
+            reader.failure = tracing::field::Empty,
             reader.variant = tracing::field::Empty,
             reader.first_activity_ms = tracing::field::Empty,
             reader.usage.input = tracing::field::Empty,
@@ -113,6 +126,7 @@ impl Attempt {
             model: model.to_owned(),
             provider: "opencode",
             progress: Progress::starting(self.elapsed()),
+            failure: None,
             accepted: false,
             request_id: None,
             replay: None,
@@ -189,6 +203,7 @@ pub struct Measurement<'a> {
     attempt: &'a Attempt,
     model: String,
     progress: Progress,
+    pub failure: Option<&'static str>,
     pub accepted: bool,
     pub request_id: Option<String>,
     pub(crate) replay: Option<rca_cli_driver::infrastructure::replay::Replay>,
@@ -293,6 +308,7 @@ impl Drop for Measurement<'_> {
             .record("reader.request_id", self.request_id.as_deref())
             .record("reader.provider_finished", self.progress.finished)
             .record("reader.outcome", self.outcome())
+            .record("reader.failure", self.failure)
             .record("reader.variant", self.variant)
             .record(
                 "reader.first_activity_ms",
@@ -305,7 +321,7 @@ impl Drop for Measurement<'_> {
             .record("reader.usage.input", self.progress.input)
             .record("reader.usage.output", self.progress.output);
         tracing::info!(
-            event = "reader.model_attempt", input = a.input, follow_up = a.follow_up,
+            event = "reader.model_attempt", failure = self.failure, input = a.input, follow_up = a.follow_up,
             request_id = self.request_id.as_deref(),
             answer = %a.answer, generation = a.generation, level = a.level,
             repair = a.repair, role = a.role, provider = self.provider, model = %self.model, accepted = self.accepted,
@@ -322,6 +338,19 @@ impl Drop for Measurement<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_stored_pixels_when_routing_an_incoming_hybrid_then_both_attempts_keep_the_input_kind() {
+        let source: Source = serde_json::from_value(serde_json::json!({
+            "kind":"image","id":"id","text":"window","at":1,
+            "desktop":{"sequence":1,"requested":"hybrid","ax":{"scope":"document","blocks":[]}}
+        })).unwrap();
+        assert_eq!(input_type(Some(&source)), "hybrid");
+        use crate::testing::TEST_CLOCK;
+        let attempt = Attempt::new(&Answer::default(), false, TEST_CLOCK(), TEST_CLOCK).routing(&source);
+        assert!(attempt.follow_up);
+        assert_eq!((attempt.input,attempt.role), ("hybrid","route"));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn given_parallel_providers_when_a_race_ends_then_report_why_each_stream_stopped() {
         use crate::testing::TEST_CLOCK;

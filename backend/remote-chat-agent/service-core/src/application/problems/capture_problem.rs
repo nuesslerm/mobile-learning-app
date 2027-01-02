@@ -131,7 +131,7 @@ impl Handler<CaptureProblem> for CaptureProblemHandler {
             let task = Task {
                 design: false,
                 attempt: Attempt::new(&prior, false, start, owner.models.now)
-                    .role("route"),
+                    .routing(&capture.sources[0]),
                 prompt,
                 question: None,
                 sources: inputs,
