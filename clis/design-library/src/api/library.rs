@@ -204,7 +204,7 @@ mod tests {
     fn given_text_the_page_sets_on_a_taller_line_when_its_script_runs_then_the_text_takes_that_line_and_its_glyphs_stay() {
         // Given a label whose 18 point glyph box stands in the middle of a 24 point line
         let label = json!({ "type": "text", "name": "Go", "x": 10, "y": 8, "width": 80, "height": 18, "characters": "Go", "lines": 1,
-            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600, "lineHeight": 24 } });
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600, "lineHeight": 24.33 } });
         let line = painted("span", [10.0, 5.0, 80.0, 24.0], json!({ "children": [label] }));
 
         // When its script runs
@@ -236,6 +236,7 @@ mod tests {
         let line = &ran[2][0]["children"][0]["children"][0]["children"][1]["children"][0];
         let text = &line["children"][0];
         assert_eq!((&line["x"], &line["width"], &text["x"], &text["width"], &text["textAlignHorizontal"]), (&json!(10), &json!(80), &json!(0), &json!(80), &json!("CENTER")), "{line}");
+        assert_eq!(text["constraints"]["horizontal"], json!("STRETCH"), "{line}");
     }
 
     #[test]

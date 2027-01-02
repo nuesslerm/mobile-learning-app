@@ -267,6 +267,8 @@ function centre(nodes: CanvasNode[]): void {
     }
     (node as Frame).resize(parent.width, node.height);
     node.x = 0;
+    // So that it stays across a box an instance makes wider.
+    node.constraints = { ...node.constraints, horizontal: 'STRETCH' };
   });
 }
 

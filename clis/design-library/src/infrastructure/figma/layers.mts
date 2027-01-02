@@ -237,6 +237,9 @@ export interface Fonts {
   standIns: Record<string, string>;
 }
 
+// The canvas makes a text box whole points tall, so a line of a fraction more would not fit the box the page drew.
+const pitchOf = (tree: Tree) => (tree.lh ? Math.round(tree.lh) : undefined);
+
 function sidesOf(tree: Tree): Side[] {
   const border = tree.s ?? 0;
   return Array.isArray(border) && border.length === 4 ? (border as Side[]) : [border as Side, border as Side, border as Side, border as Side];
@@ -343,7 +346,7 @@ export function artist(kit: Kit): { draw: Draw; drawn: Drawn } {
     text.fontSize = size;
     text.letterSpacing = { unit: 'PIXELS', value: tracking(text.fontName.family, size) + (tree.ls ?? 0) };
     text.characters = characters;
-    text.lineHeight = { unit: 'PIXELS', value: tree.lh ?? height / lines };
+    text.lineHeight = { unit: 'PIXELS', value: pitchOf(tree) ?? Math.round(height / lines) };
     text.fills = tree.f !== undefined ? [kit.pens.ink(tree.f)] : [];
     text.name = tree.n ?? characters;
     if (tree.a && lines > 1) text.textAlignHorizontal = tree.a === 'c' ? 'CENTER' : 'RIGHT';
@@ -372,7 +375,8 @@ export function artist(kit: Kit): { draw: Draw; drawn: Drawn } {
     const spare = tree.tx !== undefined ? width - node.width : 0;
     node.x = x - originX + (tree.a === 'c' ? spare / 2 : tree.a === 'r' ? spare : 0);
     // A text on a taller line than its glyphs is a taller box, with the glyphs in its middle.
-    const rise = tree.lh && !tree.bx && !tree.cu ? ((tree.ln ?? 1) * tree.lh - tree.b[3]) / 2 : 0;
+    const pitch = pitchOf(tree);
+    const rise = pitch && !tree.bx && !tree.cu ? ((tree.ln ?? 1) * pitch - tree.b[3]) / 2 : 0;
     node.y = y - originY - rise;
     const pins = tree.p ?? 'll';
     node.constraints = { horizontal: PINS[pins[0] ?? 'l'] ?? 'MIN', vertical: PINS[pins[1] ?? 'l'] ?? 'MIN' };
