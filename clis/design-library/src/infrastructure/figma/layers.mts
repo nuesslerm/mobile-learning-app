@@ -127,6 +127,8 @@ export interface Frame extends Omit<CanvasNode, 'children'>, Parent {
   primaryAxisAlignItems: string;
   counterAxisAlignItems: string;
   strokesIncludedInLayout: boolean;
+  minWidth?: number | null;
+  minHeight?: number | null;
   resize(width: number, height: number): void;
   findAll(wanted: (node: CanvasNode) => boolean): CanvasNode[];
   // A component set's own: the properties its variants' layers take their values from.

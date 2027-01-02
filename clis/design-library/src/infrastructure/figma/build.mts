@@ -188,8 +188,71 @@ function arrange(node: CanvasNode, tree: Tree, path: string, run: Run): void {
   run.report.placed.push(`${path} ${off}`);
 }
 
+// Sizes a chain of boxes, innermost first, to the one text they hold: every box hugs it both ways, or, filled, keeps its
+// width and grows down. False, with all put back, where that moves the text off the device pixels it was drawn on.
+function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
+  const text = nodes[nodes.length - 1] as Text;
+  const frames = nodes.slice(0, -1) as Frame[];
+  const spots = nodes.map(spot);
+  const modes = frames.map((frame) => frame.layoutMode);
+  const inked = frames.map((frame) => frame.strokesIncludedInLayout);
+  const sizes = frames.map((frame) => [frame.primaryAxisSizingMode, frame.counterAxisSizingMode]);
+  const across = nodes.map((node) => node.layoutSizingHorizontal);
+  const resizing = text.textAutoResize;
+  const seen = () => {
+    const [from, at] = [run.root.absoluteBoundingBox, text.absoluteBoundingBox];
+    return [at.x - from.x, at.y - from.y, at.height, ...(filled ? [] : [at.width])].map((edge) => Math.round(edge * run.dpr));
+  };
+  const before = seen();
+  let fits = true;
+  for (let at = frames.length - 1; at >= 0 && fits; at -= 1) {
+    const [frame, kid] = [frames[at], nodes[at + 1]];
+    if (frame.layoutMode === 'NONE') {
+      const [top, left] = [kid.y, kid.x];
+      const [bottom, right] = [frame.height - top - kid.height, frame.width - left - kid.width];
+      // A line box a fraction of a point taller than its frame is the canvas rounding the line up.
+      fits = Math.min(top, left, bottom) >= -1;
+      if (!fits) break;
+      frame.layoutMode = 'VERTICAL';
+      frame.itemSpacing = 0;
+      [frame.paddingTop, frame.paddingRight, frame.paddingBottom, frame.paddingLeft] = [top, right, bottom, left].map((side) => Math.max(0, side));
+      // Centred only where both sides are the same, so that centring moves nothing.
+      frame.counterAxisAlignItems = !filled && Math.abs(left - right) < 0.4 ? 'CENTER' : 'MIN';
+    }
+    const down = frame.layoutMode === 'VERTICAL';
+    const { width, height } = frame;
+    // The paddings hold the border already, so a hugging box that counted the stroke too would be wider than drawn.
+    frame.strokesIncludedInLayout = false;
+    if (down || !filled) frame.primaryAxisSizingMode = 'AUTO';
+    if (!down || !filled) frame.counterAxisSizingMode = 'AUTO';
+    // A box drawn larger than its text keeps that size until the text outgrows it.
+    if (frame.width < width - 0.01) frame.minWidth = width;
+    if (frame.height < height - 0.01) frame.minHeight = height;
+    // A box that still fills a hugging one would hold it at its drawn width.
+    if (filled && kid.type === 'TEXT') text.textAutoResize = 'HEIGHT';
+    kid.layoutSizingHorizontal = filled ? 'FILL' : 'HUG';
+  }
+  // A pixel is let go: a hugging box takes whole paddings where the page halved an odd width.
+  if (fits && seen().every((edge, at) => Math.abs(edge - before[at]) <= 1)) return true;
+  frames.forEach((frame, at) => {
+    frame.minWidth = frame.minHeight = null;
+    frame.layoutMode = modes[at];
+    frame.strokesIncludedInLayout = inked[at];
+    if (modes[at] !== 'NONE') [frame.primaryAxisSizingMode, frame.counterAxisSizingMode] = sizes[at];
+  });
+  text.textAutoResize = resizing;
+  nodes.forEach((node, at) => {
+    const was = spots[at];
+    const under = at > 0 && modes[at - 1] !== 'NONE' ? across[at] : undefined;
+    if (under) node.layoutSizingHorizontal = under;
+    if (node.type !== 'TEXT' || resizing !== 'WIDTH_AND_HEIGHT') (node as Frame).resize(was.width, was.height);
+    [node.x, node.y, node.constraints] = [was.x, was.y, was.constraints];
+  });
+  return false;
+}
+
 // Lets each box that holds only one text, however deep, take that text's size, so a text changed in an instance is shown
-// whole: a centred label widens its boxes, any other text keeps their width and grows them down.
+// whole: a centred label widens its boxes, other text keeps their width and grows them down where that moves nothing.
 function flow(root: Frame, run: Run): boolean {
   const chain = (node: CanvasNode): CanvasNode[] | undefined => {
     if (node.type === 'TEXT') return [node];
@@ -205,51 +268,13 @@ function flow(root: Frame, run: Run): boolean {
   for (const nodes of chains(root)) {
     const text = nodes[nodes.length - 1] as Text;
     if (text.textAutoResize === 'NONE') continue;
-    const frames = nodes.slice(0, -1) as Frame[];
-    const gaps = frames.map((frame, at) => [nodes[at + 1].x, frame.width - nodes[at + 1].x - nodes[at + 1].width]);
-    const label = text.textAutoResize === 'WIDTH_AND_HEIGHT' && gaps.some(([left, right]) => left > 1.5 && Math.abs(left - right) <= 1.5);
-    const spots = nodes.map(spot);
-    const modes = frames.map((frame) => frame.layoutMode);
-    const resizing = text.textAutoResize;
-    const seen = () => {
-      const [from, at] = [run.root.absoluteBoundingBox, text.absoluteBoundingBox];
-      return [at.x - from.x, at.y - from.y, at.height, ...(label ? [at.width] : [])].map((edge) => Math.round(edge * run.dpr)).join();
-    };
-    const before = seen();
-    let fits = true;
-    for (let at = frames.length - 1; at >= 0 && fits; at -= 1) {
-      const [frame, kid] = [frames[at], nodes[at + 1]];
-      if (frame.layoutMode === 'NONE') {
-        const [top, left] = [kid.y, kid.x];
-        const [bottom, right] = [frame.height - top - kid.height, frame.width - left - kid.width];
-        if (Math.min(top, left, bottom) < -0.5) {
-          fits = false;
-          break;
-        }
-        frame.layoutMode = 'VERTICAL';
-        frame.itemSpacing = 0;
-        [frame.paddingTop, frame.paddingRight, frame.paddingBottom, frame.paddingLeft] = [top, right, bottom, left].map((side) => Math.max(0, side));
-        frame.counterAxisAlignItems = label ? 'CENTER' : 'MIN';
-      }
-      const down = frame.layoutMode === 'VERTICAL';
-      if (down || label) frame.primaryAxisSizingMode = 'AUTO';
-      if (!down || label) frame.counterAxisSizingMode = 'AUTO';
-      if (!label) {
-        if (kid.type === 'TEXT') text.textAutoResize = 'HEIGHT';
-        kid.layoutSizingHorizontal = 'FILL';
-      }
-    }
-    if (fits && seen() === before) continue;
-    grown = false;
-    frames.forEach((frame, at) => {
-      frame.layoutMode = modes[at];
+    const line = text.textAutoResize === 'WIDTH_AND_HEIGHT';
+    const centred = nodes.slice(1).some((node, at) => {
+      const right = nodes[at].width - node.x - node.width;
+      return node.x > 1.5 && Math.abs(node.x - right) <= 1.5;
     });
-    text.textAutoResize = resizing;
-    nodes.forEach((node, at) => {
-      const was = spots[at];
-      if (node.type !== 'TEXT' || resizing !== 'WIDTH_AND_HEIGHT') (node as Frame).resize(was.width, was.height);
-      [node.x, node.y, node.constraints] = [was.x, was.y, was.constraints];
-    });
+    const label = line && centred;
+    if (!(!label && grow(nodes, true, run)) && !(line && grow(nodes, false, run))) grown = false;
   }
   return grown;
 }
