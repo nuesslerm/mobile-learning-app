@@ -83,7 +83,9 @@ impl Config {
             allowed_origins: cors::parse_allowed_origins(s.allowed_origins.as_deref()),
             api_secret: s.api_secret,
             reader_password: s.reader_password,
-            reader_tailscale_login: s.reader_tailscale_login,
+            reader_tailscale_login: s.reader_tailscale_login.filter(|login| {
+                !login.trim().is_empty() && matches!(env.var("RCA_BIND").as_deref(), Some("127.0.0.1" | "::1"))
+            }),
             commit: s.git_commit,
             default_cwd: s.default_cwd.unwrap_or_else(|| env.current_dir_or("/")),
             hard_timeout_ms: s.hard_timeout_ms,

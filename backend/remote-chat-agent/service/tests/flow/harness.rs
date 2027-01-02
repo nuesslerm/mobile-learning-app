@@ -234,7 +234,7 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
         allowed_origins: rca_service::api::cors::parse_allowed_origins(Some(&format!("{ALLOWED_ORIGIN}/, "))),
         api_secret: options.secret.map(str::to_string),
         reader_password: env.map.settings().reader_password,
-        reader_tailscale_login: env.map.settings().reader_tailscale_login,
+        reader_tailscale_login: Config::from_env(env.map.as_ref()).reader_tailscale_login,
         commit: "flow-sha".into(),
         default_cwd: default_cwd.clone(),
         hard_timeout_ms: options.hard_timeout_ms,
