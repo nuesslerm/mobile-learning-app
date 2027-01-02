@@ -240,6 +240,7 @@ impl Measurement<'_> {
         tracing::info!(
             event = "reader.model_progress", request_id = self.request_id.as_deref(),
             input = a.input, follow_up = a.follow_up, role = a.role, model = %self.model, variant = self.variant,
+            level = a.level, repair = a.repair,
             start_ms = self.progress.started, first_ms = self.progress.first, elapsed_ms = a.elapsed(),
             parts = %serde_json::json!(&self.parts.times)
         );
@@ -330,7 +331,8 @@ impl Drop for Measurement<'_> {
             variant = self.variant, backup = a.backup,
             first_ms = self.progress.first, end_ms = end, parts = %parts,
             input_tokens = self.progress.input, output_tokens = self.progress.output,
-            reported_cost = self.progress.cost
+            // Keep the numeric log field valid when the scrubber masks phone-length digit runs.
+            reported_cost = self.progress.cost.map(|usd| (usd * 1_000_000.0).round() / 1_000_000.0)
         );
     }
 }

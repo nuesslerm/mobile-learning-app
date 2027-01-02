@@ -83,9 +83,11 @@ fn answer(root: &Path, row: &Value) -> io::Result<()> {
         row["generation"].as_u64(), row["text"].as_str(),
     ) else { return Ok(()) };
     let name = format!("answer-{id}-{generation}.json");
-    if row["status"] != "complete" || root.join(&name).exists() { return Ok(()) }
-    let sections: serde_json::Map<String, Value> = parts::edits("", text).into_iter()
+    if !matches!(row["status"].as_str(), Some("complete" | "failed")) || root.join(&name).exists() { return Ok(()) }
+    let mut sections: serde_json::Map<String, Value> = parts::edits("", text).into_iter()
         .map(|edit| (edit.part.to_owned(), Value::from(edit.text))).collect();
+    sections.insert("status".into(), row["status"].clone());
+    sections.insert("missing".into(), row["missing"].clone());
     store(root, &name, Value::Object(sections), None)
 }
 
