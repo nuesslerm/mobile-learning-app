@@ -46,7 +46,11 @@ fn save(root: &Path, id: &str, body: Value) -> io::Result<()> {
     store(root, &format!("{id}.json"), body, Some(id))
 }
 
-fn store(root: &Path, file_name: &str, mut body: Value, id: Option<uuid::Uuid>) -> io::Result<()> {
+fn store(root: &Path, file_name: &str, body: Value, id: Option<uuid::Uuid>) -> io::Result<()> {
+    write_record(root, file_name, body, id, false)
+}
+
+fn write_record(root: &Path, file_name: &str, mut body: Value, id: Option<uuid::Uuid>, replace: bool) -> io::Result<()> {
     let info = root.symlink_metadata()?;
     if !root.is_absolute() || !info.is_dir() || info.permissions().mode() & 0o077 != 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
@@ -59,7 +63,8 @@ fn store(root: &Path, file_name: &str, mut body: Value, id: Option<uuid::Uuid>) 
     }
     let mut file = tempfile::NamedTempFile::new_in(root)?;
     serde_json::to_writer(&mut file, &body)?;
-    file.persist_noclobber(root.join(file_name))
+    let path = root.join(file_name);
+    if replace { file.persist(path) } else { file.persist_noclobber(path) }
         .map_err(|e| e.error)?;
     Ok(())
 }
@@ -77,18 +82,47 @@ pub fn answers(library: &Value) {
 }
 
 fn answer(root: &Path, row: &Value) -> io::Result<()> {
-    use rca_service_core::domain::problem::parts;
     let (Some(id), Some(generation), Some(text)) = (
         row["id"].as_str().and_then(|i| uuid::Uuid::parse_str(i).ok()),
         row["generation"].as_u64(), row["text"].as_str(),
     ) else { return Ok(()) };
     let name = format!("answer-{id}-{generation}.json");
     if !matches!(row["status"].as_str(), Some("complete" | "failed")) || root.join(&name).exists() { return Ok(()) }
-    let mut sections: serde_json::Map<String, Value> = parts::edits("", text).into_iter()
-        .map(|edit| (edit.part.to_owned(), Value::from(edit.text))).collect();
+    let mut sections = sections(text);
     sections.insert("status".into(), row["status"].clone());
     sections.insert("missing".into(), row["missing"].clone());
     store(root, &name, Value::Object(sections), None)
+}
+
+fn sections(text: &str) -> serde_json::Map<String, Value> {
+    use rca_service_core::domain::problem::parts;
+    parts::edits("", &parts::code_heading(text)).into_iter()
+        .map(|edit| (edit.part.to_owned(), Value::from(edit.text))).collect()
+}
+
+// Keep only the newest snapshot while the previous write is in flight. Never block delivery to Reader.
+pub fn stream(id: uuid::Uuid) -> Option<tokio::sync::watch::Sender<String>> {
+    let root = PathBuf::from(std::env::var_os("RCA_PRIVATE_REPLAY_DIR")?);
+    let (tx, mut rx) = tokio::sync::watch::channel(String::new());
+    tokio::spawn(async move {
+        while rx.changed().await.is_ok() {
+            let text = rx.borrow_and_update().clone();
+            let root = root.clone();
+            let result = tokio::task::spawn_blocking(move || draft(&root, id, &text)).await;
+            if !matches!(result, Ok(Ok(()))) {
+                tracing::warn!(event="reader.private_draft_failed");
+                break;
+            }
+        }
+    });
+    Some(tx)
+}
+
+fn draft(root: &Path, id: uuid::Uuid, text: &str) -> io::Result<()> {
+    let mut body = sections(text);
+    if body.is_empty() { return Ok(()) }
+    body.insert("status".into(), Value::from("streaming"));
+    write_record(root, &format!("draft-{id}.json"), Value::Object(body), None, true)
 }
 
 pub fn sink(root: PathBuf) -> ReplaySink {
@@ -121,6 +155,28 @@ impl Linker for RecordingLinker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_a_live_call_when_more_sections_arrive_then_update_only_its_private_draft() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let id = uuid::Uuid::new_v4();
+        let read = || std::fs::read_to_string(root.join(format!("draft-{id}.json"))).unwrap();
+        let first = "## Answer\nCount once\n## Code\n~~~python\nreturn 1";
+        draft(root, id, first).unwrap();
+        let early: Value = serde_json::from_str(&read()).unwrap();
+        assert_eq!(early["Answer"], "Count once");
+        assert!(early["Code"].as_str().unwrap().ends_with("return 1"));
+        assert!(early["Example"].is_null());
+        draft(root, id, &format!("{first}\n~~~\n## Sources\nprivate data\n## Example\nOne token=fixture")).unwrap();
+        let late: Value = serde_json::from_str(&read()).unwrap();
+        assert_eq!(late["status"], "streaming");
+        assert!(late["Example"].as_str().unwrap().starts_with("One"));
+        assert!(!read().contains("fixture") && !read().contains("private data"));
+        assert_eq!(std::fs::read_dir(root).unwrap().count(), 1);
+    }
+
     #[test]
     fn given_a_repaired_answer_when_complete_then_save_the_final_sections_without_sources() {
         // Given a pending draft

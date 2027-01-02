@@ -175,12 +175,18 @@ impl Capture {
             resume: None,
             tools: None,
         };
+        #[cfg(all(debug_assertions, unix))]
+        let draft = super::private_replay::stream(self.invocation);
         let mut rx = turn.0.turn(workspace, Arc::new(self), req).await?;
         metrics.accepted = true;
         while let Some(event) = rx.recv().await {
             match event {
                 ExecEvent::Text(delta) => {
                     metrics.delta(&delta);
+                    #[cfg(all(debug_assertions, unix))]
+                    if let Some(tx) = &draft {
+                        tx.send_modify(|text| text.push_str(&delta));
+                    }
                     output.send(delta).await.map_err(|_| "Reader closed")?;
                 }
                 ExecEvent::Reasoning(_) => metrics.activity(),
