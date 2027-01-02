@@ -562,13 +562,40 @@ fn image_prompt_fits(line: &str) -> bool {
     line.len().saturating_sub(images) <= SESSION_LINE_MAX
 }
 
+/// Only Claude user image blocks may exceed the ordinary stdin budget.
+pub fn claude_image_prompt_fits(line: &str) -> bool {
+    if line.len() > SESSION_PROMPT_MAX || line.contains('\n') {
+        return false;
+    }
+    let Ok(value) = serde_json::from_str::<Value>(line) else { return false };
+    if value["type"] != "user" || value["message"]["role"] != "user" {
+        return false;
+    }
+    let Some(parts) = value["message"]["content"].as_array() else { return false };
+    let mut image_bytes = 0;
+    for part in parts.iter().filter(|part| part["type"] == "image") {
+        let source = &part["source"];
+        if source["type"] != "base64" || !matches!(source["media_type"].as_str(), Some("image/png" | "image/jpeg" | "image/webp")) {
+            return false;
+        }
+        let Some(data) = source["data"].as_str() else { return false };
+        let payload = data.trim_end_matches('=');
+        if payload.is_empty() || data.len() % 4 != 0 || data.len() - payload.len() > 2
+            || !payload.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/')) {
+            return false;
+        }
+        image_bytes += data.len();
+    }
+    image_bytes > 0 && line.len().saturating_sub(image_bytes) <= SESSION_LINE_MAX
+}
+
 impl SessionSend {
     pub fn parse(args: &Value) -> ExecResult<SessionSend> {
         let line = string(args, "line")?;
         if line.contains('\n') {
             return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes")));
         }
-        if line.len() > SESSION_PROMPT_MAX || (line.len() > SESSION_LINE_MAX && !image_prompt_fits(&line)) {
+        if line.len() > SESSION_PROMPT_MAX || (line.len() > SESSION_LINE_MAX && !image_prompt_fits(&line) && !claude_image_prompt_fits(&line)) {
             return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes, up to {SESSION_PROMPT_MAX} with inline prompt images")));
         }
         Ok(SessionSend { session: string(args, "session")?, line })
@@ -937,6 +964,27 @@ mod tests {
         assert_eq!(sent.line, "{\"id\":1}");
         assert!(two_lines.code == Code::InvalidArgs && two_lines.message.contains("one line"));
         assert_eq!(LONG, [SESSION_OPEN]);
+    }
+
+    #[test]
+    fn given_two_claude_screenshots_when_sending_then_only_valid_inline_image_data_is_exempt() {
+        let image = |n: usize| json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"AQID".repeat(n / 4)}});
+        let prompt = |parts: Value| json!({"type":"user","message":{"role":"user","content":parts}});
+        let send = |body: Value| SessionSend::parse(&json!({"session":"s1","line":body.to_string()}));
+        let pair = prompt(json!([{"type":"text","text":"new view"}, image(550_000), image(561_000)]));
+        assert!(send(pair.clone()).is_ok());
+        for (path, bad) in [
+            ("/message/role", "assistant"),
+            ("/message/content/1/source/media_type", "text/plain"),
+            ("/message/content/1/source/type", "url"),
+            ("/message/content/1/source/data", &"???=".repeat(137_500)),
+        ] {
+            let mut changed = pair.clone();
+            *changed.pointer_mut(path).unwrap() = json!(bad);
+            assert!(send(changed).is_err());
+        }
+        assert!(send(prompt(json!([image(512),{"type":"text","text":"x".repeat(SESSION_LINE_MAX)}]))).is_err());
+        assert!(!claude_image_prompt_fits(&"A".repeat(SESSION_PROMPT_MAX + 1)));
     }
 
     #[test]
