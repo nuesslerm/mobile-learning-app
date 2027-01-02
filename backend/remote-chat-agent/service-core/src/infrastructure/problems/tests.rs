@@ -285,14 +285,14 @@ async fn given_useful_text_at_four_seconds_when_code_is_pending_then_no_other_mo
 }
 
 #[tokio::test(start_paused = true)]
-async fn given_stalled_work_when_thirty_seconds_pass_then_both_workers_stop() {
+async fn given_stalled_work_when_forty_five_seconds_pass_then_both_workers_stop() {
     let provider = Arc::new(Script::default());
     let start = TEST_CLOCK();
     let result = models(&provider, "stalled", Some("also-stalled"))
         .race(task(), start, |_| Ok(()))
         .await;
     assert_eq!(result, Err("reader deadline".into()));
-    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(30));
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(45));
     tokio::task::yield_now().await;
     assert_eq!(Arc::strong_count(&provider), 1);
 }
@@ -497,7 +497,7 @@ async fn given_a_running_capture_when_archived_and_deleted_then_sources_follow_t
     assert!(owner
         .capture(input("queued", Some("root"), Mode::Continue))
         .is_err());
-    waits::pace_async("late provider finishes", Duration::from_secs(31)).await;
+    waits::pace_async("late provider finishes", Duration::from_secs(46)).await;
     assert_eq!(owner.snapshot()["answers"], json!([]));
     assert!(owner.act("problem.source", &target).is_err());
 }
@@ -1009,9 +1009,9 @@ impl Generation for Deadline {
         output: mpsc::Sender<String>,
     ) -> Result<(), String> {
         let delay = if task.prompt.starts_with("Repair only") {
-            38
+            53
         } else if task.prompt.contains("distinct further optimization") {
-            33
+            48
         } else if task.prompt.contains("meaningful standard optimization") {
             25
         } else if task.sources[0].id == "elsewhere" {
@@ -1031,7 +1031,7 @@ impl Generation for Deadline {
 }
 
 #[tokio::test(start_paused = true)]
-async fn given_a_pending_diagram_when_reconnecting_at_29_seconds_then_the_base_and_25_second_improvement_survive_deadline(
+async fn given_a_pending_diagram_when_reconnecting_at_44_seconds_then_the_base_and_25_second_improvement_survive_deadline(
 ) {
     let owner = Problems::new(
         Arc::new(MemoryThreads::default()),
@@ -1048,7 +1048,7 @@ async fn given_a_pending_diagram_when_reconnecting_at_29_seconds_then_the_base_a
     .unwrap();
     let start = TEST_CLOCK();
     let receipt = owner.capture(photo("root", None, "AQID")).unwrap();
-    waits::pace_async("reader reconnect", Duration::from_secs(29)).await;
+    waits::pace_async("reader reconnect", Duration::from_secs(44)).await;
     assert_eq!(owner.capture(photo("root", None, "AQID")).unwrap(), receipt);
     let restored = owner.snapshot();
     assert_eq!(restored["answers"].as_array().unwrap().len(), 3);
@@ -1064,7 +1064,7 @@ async fn given_a_pending_diagram_when_reconnecting_at_29_seconds_then_the_base_a
     assert_eq!(records[2]["status"], "failed");
     assert_eq!(records[3]["status"], "working");
     settle(&owner).await;
-    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(32));
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(47));
     waits::pace_async("late provider observation", Duration::from_secs(10)).await;
     let after = owner.snapshot();
     assert_eq!(after["answers"][3]["status"], "complete");
@@ -1950,7 +1950,7 @@ async fn given_a_finished_design_when_the_provider_never_closes_then_preserve_it
     owner.submit(reading("root", 1, "Design doc of recurring events")).await.unwrap();
     settle(&owner).await;
     let design = owner.lock().answers[0].clone();
-    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(30));
+    assert_eq!(TEST_CLOCK() - start, Duration::from_secs(45));
     assert_eq!(design.status, "failed");
     assert!(design.base_complete);
     assert!(design.text.contains("Roster --> Shift"));

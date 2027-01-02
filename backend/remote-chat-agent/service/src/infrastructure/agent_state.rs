@@ -67,6 +67,10 @@ impl ReaderFiles {
         let files = Self { index, lock: Mutex::new(()) };
         let mut existing = Self::read(&files.index)?;
         let metadata = existing.remove("reader");
+        #[cfg(all(debug_assertions, unix))]
+        if let Some(reader) = &metadata {
+            super::private_replay::answers(&reader["library"]);
+        }
         if !existing.is_empty() {
             for (scope, data) in existing {
                 let Value::Object(keys) = data else {
@@ -124,7 +128,12 @@ impl ReaderFiles {
     fn save(&self, scope: &str, data: Map<String, Value>) -> Result<(), String> {
         let mut manifest = Map::new();
         manifest.insert(scope.to_owned(), Value::Object(data));
-        Self::replace(&self.path(scope), &manifest)
+        Self::replace(&self.path(scope), &manifest)?;
+        #[cfg(all(debug_assertions, unix))]
+        if scope == "reader" {
+            super::private_replay::answers(&manifest[scope]["library"]);
+        }
+        Ok(())
     }
 
     fn keys(&self, scope: &str) -> Map<String, Value> {

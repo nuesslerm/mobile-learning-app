@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(config.primary, "claude-opus-5-6");
         assert_eq!(route(&config), json!({
             "model": "claude-opus-5-6", "effort": "medium", "provider": "Claude Code",
-            "answerMode": "combined", "fallback": null, "deadlineSeconds": 30
+            "answerMode": "combined", "fallback": null, "deadlineSeconds": 45
         }));
         assert!(config.fallback.is_none());
         let host = ScriptedLinker::reacting(|_, m| match m["type"].as_str() {

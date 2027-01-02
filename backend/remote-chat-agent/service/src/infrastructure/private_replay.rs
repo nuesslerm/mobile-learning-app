@@ -41,23 +41,52 @@ fn scrub(value: &mut Value, redactor: &Redactor) {
     }
 }
 
-fn save(root: &Path, id: &str, mut body: Value) -> io::Result<()> {
+fn save(root: &Path, id: &str, body: Value) -> io::Result<()> {
     let id = uuid::Uuid::parse_str(id).map_err(|_| io::ErrorKind::InvalidInput)?;
+    store(root, &format!("{id}.json"), body, Some(id))
+}
+
+fn store(root: &Path, file_name: &str, mut body: Value, id: Option<uuid::Uuid>) -> io::Result<()> {
     let info = root.symlink_metadata()?;
     if !root.is_absolute() || !info.is_dir() || info.permissions().mode() & 0o077 != 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     // A numeric UUID prefix can look like a phone number. Only preserve the verified file ID.
-    let verified = body["invocation"].as_str() == Some(id.to_string().as_str());
+    let verified = id.filter(|id| body["invocation"].as_str() == Some(id.to_string().as_str()));
     scrub(&mut body, &Redactor::from_env([]));
-    if verified {
+    if let Some(id) = verified {
         body["invocation"] = Value::String(id.to_string());
     }
     let mut file = tempfile::NamedTempFile::new_in(root)?;
     serde_json::to_writer(&mut file, &body)?;
-    file.persist_noclobber(root.join(format!("{id}.json")))
+    file.persist_noclobber(root.join(file_name))
         .map_err(|e| e.error)?;
     Ok(())
+}
+
+// A provider response may be a draft or a repair. Keep the assembled Reader result separately.
+pub fn answers(library: &Value) {
+    let Some(dir) = std::env::var_os("RCA_PRIVATE_REPLAY_DIR") else { return };
+    let root = PathBuf::from(dir);
+    let Some(rows) = library["answers"].as_array() else { return };
+    for row in rows.iter().rev().take(100) {
+        if let Err(error) = answer(&root, row) {
+            tracing::warn!(event="reader.private_answer_failed",kind=?error.kind());
+        }
+    }
+}
+
+fn answer(root: &Path, row: &Value) -> io::Result<()> {
+    use rca_service_core::domain::problem::parts;
+    let (Some(id), Some(generation), Some(text)) = (
+        row["id"].as_str().and_then(|i| uuid::Uuid::parse_str(i).ok()),
+        row["generation"].as_u64(), row["text"].as_str(),
+    ) else { return Ok(()) };
+    let name = format!("answer-{id}-{generation}.json");
+    if row["status"] != "complete" || root.join(&name).exists() { return Ok(()) }
+    let sections: serde_json::Map<String, Value> = parts::edits("", text).into_iter()
+        .map(|edit| (edit.part.to_owned(), Value::from(edit.text))).collect();
+    store(root, &name, Value::Object(sections), None)
 }
 
 pub fn sink(root: PathBuf) -> ReplaySink {
@@ -90,6 +119,28 @@ impl Linker for RecordingLinker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_repaired_answer_when_complete_then_save_the_final_sections_without_sources() {
+        // Given a pending draft
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let id = uuid::Uuid::new_v4();
+        let path = dir.path().join(format!("answer-{id}-2.json"));
+        let mut row = serde_json::json!({"id":id.to_string(),"generation":2,"status":"working","text":"draft"});
+        answer(dir.path(), &row).unwrap();
+        assert!(!path.exists());
+        // When Reader persists the repaired version
+        row["status"] = "complete".into();
+        row["text"] = "## Answer\nDivide\n## Code\n~~~python\nif n:\n  return n / 2\n~~~\n## Sources\nprivate data\n## Cost\nO(1)".into();
+        answer(dir.path(), &row).unwrap();
+        // Then only Reader sections survive with the original indentation
+        let body = std::fs::read_to_string(path).unwrap();
+        let result: Value = serde_json::from_str(&body).unwrap();
+        assert!(result["Code"].as_str().unwrap().contains("\n  return n / 2"));
+        assert!(result["Answer"].as_str().unwrap().contains("Divide"));
+        assert!(!body.contains("private data"));
+    }
+
     #[test]
     fn given_a_numeric_uuid_when_saving_then_only_the_matching_root_id_survives() {
         let dir = tempfile::tempdir().unwrap();
