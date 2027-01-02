@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { labelledPath, notation, sourceWave, waveSteps } from './presentation';
+import { basinSteps, labelledPath, notation, sourceWave, waveSteps } from './presentation';
 import type { CodeSection } from './answer';
 import {
   append,
@@ -332,7 +332,7 @@ export function parseStream(text: string) {
   const formula = displayFormula(fields.get('answer'));
   const detail = walkthrough(fields.get('walkthrough'));
   if (detail.walkthrough.every((step) => step.startsWith('• '))) {
-    detail.walkthrough = waveSteps(example) ?? detail.walkthrough;
+    detail.walkthrough = basinSteps(example) ?? waveSteps(example) ?? detail.walkthrough;
   }
   if (formula) {
     const [cue, ...extra] = formula.cue.split(/\n{2,}/);

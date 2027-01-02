@@ -390,7 +390,7 @@ export function Spread(s: Props) {
           <PlacedText style={styles.captionText}>{label}</PlacedText>
         </View>
       )}
-      {o.map !== 'Off' && total > 0 && (
+      {o.map !== 'Off' && total > 0 && (o.map !== 'Bottom' || range > 0) && (
         <Minimap
           settings={s}
           vertical={vertical}

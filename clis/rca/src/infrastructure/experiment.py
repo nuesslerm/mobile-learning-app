@@ -669,8 +669,27 @@ def dashboard(
                         for k in ("reason", "identity", "diagram", "glanceable", "pass")
                     }
                     for entry in report["judgments"]
-                    if entry["target"] == receipt
+                    if entry["target"] == receipt and not entry["rerender"]
                 ]
+                for entry in report["judgments"]:
+                    if entry["target"] == receipt and entry["rerender"]:
+                        row["rerender"] = {
+                            k: entry[k]
+                            for k in (
+                                "reason",
+                                "identity",
+                                "diagram",
+                                "glanceable",
+                                "pass",
+                            )
+                        }
+                if "rerender" in row:
+                    updated = directory / "clips" / (receipt + "-updated")
+                    row["rerender"]["frames"] = include_answers and all(
+                        updated.with_name(updated.name + suffix).is_file()
+                        for suffix in ("-compact.png", "-expanded.png")
+                    )
+                    row["rerender"]["clip"] = updated.with_suffix(".mp4").is_file()
             if clip and row["reviews"]:
                 row["review"] = row["reviews"][-1]["reason"]
             if include_answers:
@@ -769,6 +788,8 @@ def main(args: list[str]) -> dict:
         "screen",
         "optimize",
         "teach",
+        "refine",
+        "diagram",
         "results",
         "replay",
         "review",

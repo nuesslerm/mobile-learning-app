@@ -241,7 +241,7 @@ def run(api: ModuleType, args: list, *, include_answers: bool = False) -> dict:
         require(len(args) == 3, "prepare <study> <inputs>")
         return prepare(api, ledger, Path(args[2]))
     plan = api.load(root / "plan.json")
-    if args[0] == "teach":
+    if args[0] in ("teach", "refine", "diagram"):
         return teaching(api, ledger, plan, args)
     if args[0] == "optimize":
         return optimize(api, ledger, plan, args)
@@ -258,11 +258,20 @@ def run(api: ModuleType, args: list, *, include_answers: bool = False) -> dict:
 
 def teaching(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
     require(
-        args[2:] in (["plan"], ["run"]) or (len(args) == 4 and args[2] == "judge"),
-        "teach <study> plan|run|judge <frames>",
+        args[2:] in (["plan"], ["run"])
+        or (
+            len(args) == 4
+            and (args[2] == "judge" or (args[0] == "diagram" and args[2] == "rerender"))
+        ),
+        f"{args[0]} <study> plan|run|judge <frames>",
     )
     prompts = api.registry()
-    settings = api.load(api.REGISTRY / "teaching.json")
+    refine = args[0] != "teach"
+    diagram = args[0] == "diagram"
+    settings = api.load(
+        api.REGISTRY / (args[0] + ".json" if refine else "teaching.json")
+    )
+    phase = settings.get("phase", "teaching")
     variants = []
     for spec in settings["variants"]:
         matches = [
@@ -283,27 +292,48 @@ def teaching(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
             )
             stage["parameters"] = dict(stage["parameters"], fast=spec["fast"])
         variants.append(dict(base, id=digest(stage), stages=[stage]))
-    speeds = [v for v in settings["variants"] if "fast" in v]
-    require(
-        len(speeds) == 2
-        and {v["fast"] for v in speeds} == {True, False}
-        and dict(speeds[0], fast=True) == dict(speeds[1], fast=True)
-        and all(
-            v["model"] == "claude-sonnet-5-5"
-            for v in settings["variants"]
-            if "fast" not in v
-        ),
-        "expected two Sonnet prompts and a matched Sol speed comparison",
-    )
+    count = 2 if diagram else 4
+    if refine:
+        require(
+            phase == ("diagram" if diagram else "refinement")
+            and settings["repetition"] == (6 if diagram else 5)
+            and settings["budget"] == count + count // 2
+            and len(variants) == count,
+            "invalid refinement settings",
+        )
+        prompt = "answer@1.3.0" if diagram else "answer@1.2.0"
+        for a, b in zip(settings["variants"][::2], settings["variants"][1::2]):
+            require(
+                dict(a, prompt=prompt) == b and a["prompt"] == "answer@1.1.0",
+                "unmatched prompt settings",
+            )
+        require(
+            {v["stages"][0]["subscription"] for v in variants}
+            == ({"codex"} if diagram else {"claude", "codex"}),
+            "unexpected subscriptions",
+        )
+    else:
+        speeds = [v for v in settings["variants"] if "fast" in v]
+        require(
+            len(speeds) == 2
+            and {v["fast"] for v in speeds} == {True, False}
+            and dict(speeds[0], fast=True) == dict(speeds[1], fast=True)
+            and all(
+                v["model"] == "claude-sonnet-5-5"
+                for v in settings["variants"]
+                if "fast" not in v
+            ),
+            "expected two Sonnet prompts and a matched Sol speed comparison",
+        )
     cases = settings["cases"]
     require(
-        len(variants) == len({v["id"] for v in variants}) == 4
-        and len(cases) == len(set(cases)) == 2
+        len(variants) == len({v["id"] for v in variants}) == count
+        and len(cases) == len(set(cases)) == (1 if refine else 2)
         and set(cases) <= set(plan["cases"]),
-        "expected four settings and two matched cases",
+        "unexpected settings or unmatched cases",
     )
     require(
-        settings["repetition"] > 3 and settings["budget"] == 12,
+        refine or (settings["repetition"] > 3 and settings["budget"] == 12),
         "unexpected repetition or budget",
     )
     proposal = dict(
@@ -312,22 +342,28 @@ def teaching(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
         rubric=digest((api.REGISTRY / "algorithm-visual-v1.txt").read_text()),
     )
     if args[2] == "plan":
-        return dict(proposal=proposal, live=0, answers=8, reviews=4)
+        return dict(
+            proposal=proposal,
+            live=0,
+            answers=len(cases) * count,
+            reviews=len(cases) * count // 2,
+        )
     if args[2] == "run":
         return screen(api, ledger, plan, args, proposal, settings)
     with ledger.transaction() as db:
         records = db.execute(
-            "SELECT receipt,meta FROM calls WHERE phase='teaching' AND state='complete'"
+            "SELECT receipt,meta FROM calls WHERE phase=? AND state='complete'",
+            (phase,),
         ).fetchall()
     lookup = {}
     for row in records:
         meta = json.loads(row["meta"])
         if meta.get("proposal") == digest(proposal):
             lookup[meta["case"], meta["candidate"]] = row["receipt"]
-    require(len(lookup) == 8, "need eight complete matched answers")
+    require(len(lookup) == count * len(cases), "need complete matched answers")
     pairs = []
     for i, case in enumerate(cases):
-        for sub in ("claude", "codex"):
+        for sub in ("codex",) if diagram else ("claude", "codex"):
             group = [
                 lookup[case, v["id"]]
                 for v in variants
@@ -335,6 +371,8 @@ def teaching(api: ModuleType, ledger: Ledger, plan: dict, args: list) -> dict:
             ]
             require(len(group) == 2, "need two settings per subscription")
             pairs.append(group[::-1] if i else group)
+    if args[2] == "rerender":
+        settings = dict(settings, phase="rerender", budget=1)
     return dict(
         reviews=[
             review(api, ledger, plan, b, Path(args[3]), a, settings) for a, b in pairs
@@ -494,8 +532,8 @@ def screen(
         ]
         require(len(tasks) == 16, "unexpected finalist plan")
 
-    if change and config and args[0] == "teach":
-        phase = "teaching"
+    if change and config and args[0] in ("teach", "refine", "diagram"):
+        phase = config.get("phase", "teaching")
         require("gpt-6.2-sol" in settings["fastModels"], "Fast unavailable")
         tasks = [
             (case, c, 1, config["repetition"])
@@ -675,10 +713,12 @@ def assessments(api: ModuleType, ledger: Ledger, records: list) -> tuple[dict, l
                 evidence=row["receipt"],
                 **{"pass": grade["pass"] and grade["diagram"] and grade["glanceable"]},
             )
-            reviews.setdefault(uid, []).append(summary)
+            if row["phase"] != "rerender":
+                reviews.setdefault(uid, []).append(summary)
             details.append(
                 dict(
                     target=uid,
+                    rerender=row["phase"] == "rerender",
                     **summary,
                     reason=grade.get("reason"),
                     diagram=grade["diagram"],
@@ -826,7 +866,7 @@ def results(
                         loadEnd=result.get("loadEnd"),
                         fast=stage["parameters"].get("fast"),
                     )
-                    if record["phase"] == "teaching"
+                    if record["phase"] in ("teaching", "refinement", "diagram")
                     else {}
                 ),
                 promptHash=stage["revision"],
@@ -875,6 +915,9 @@ def results(
         usage=ledger.summary("exploration"),
         routineUsage=ledger.summary("routine"),
         teachingUsage=ledger.summary("teaching"),
+        refinementUsage=ledger.summary("refinement"),
+        diagramUsage=ledger.summary("diagram"),
+        rerenderUsage=ledger.summary("rerender"),
         definition=plan["definition"],
         versions=plan["access"]["versions"],
         contract=plan["contract"],
@@ -1014,7 +1057,9 @@ def review(
                 (meta["parent"]["answer"]["key"],),
             ).fetchone()[0]
     phase = (
-        ("teaching" if "variants" in config else "routine") if config else "exploration"
+        (config.get("phase", "teaching") if "variants" in config else "routine")
+        if config
+        else "exploration"
     )
     rubric = "algorithm-visual" if config else "visual"
     sub = "codex" if target["sub"] == "claude" else "claude"

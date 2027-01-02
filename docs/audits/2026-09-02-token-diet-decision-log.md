@@ -7098,3 +7098,10 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-02 · Inspect saved Reader answers
 
 - A private `wf rca experiment dashboard` replay recovered code and explanation for 64/64 measured answers and 16 saved visual reviews with zero new model calls. Keep answer inclusion opt-in and reuse the scored outputs for dashboard iteration.
+
+### 2027-01-02 · Reader visual refinement
+
+Six matched generations and four independent paired reviews reported 338,753 tokens.
+Both pictograms failed. The labeled bar example passed after rerendering the two
+Sol Fast answers with an explicit trace. Reusing the exact answers for the last
+review saved two fresh generations. Keep rerender separate from generation scores.

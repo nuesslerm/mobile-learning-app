@@ -65,7 +65,7 @@ function ExplanationPane({
           ))
         ) : (
           <PlacedText style={styles.question} numberOfLines={lines}>
-            {question}
+            {question.split(/\n\s*\n/, 1)[0]}
           </PlacedText>
         )}
       </View>

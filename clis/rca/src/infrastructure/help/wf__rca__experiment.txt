@@ -73,3 +73,14 @@ two hybrid inputs. Run admits at most eight generations. Judge takes
 four paired reviews of the compact and expanded screenshots, using
 the same receipt directories as review. Both share the teaching cap
 of 12 in the existing study. Plan and results require no inference.
+
+  refine <study> plan|run|judge <frames>
+  diagram <study> plan|run|judge <frames>|rerender <frames>
+
+Reproduce the Water explanation failure and compare prompt versions.
+Refine pairs the original with a pictogram on Sonnet and Sol Fast
+(four answers and two reviews). Diagram pairs the original with a
+Reader-drawn basin on Sol Fast (two answers and one review). Each
+uses fresh matched inputs and the same independent visual rubric.
+Rerender admits one separate visual review of the same two answers
+after a Reader change. Original prompt scores remain unchanged.

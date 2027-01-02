@@ -9,7 +9,14 @@ from contextlib import contextmanager
 from collections.abc import Iterator
 from libraries.evaluation.python.plan import digest, encode, require
 
-LIMITS = {"exploration": 60, "routine": 12, "teaching": 12}
+LIMITS = {
+    "exploration": 60,
+    "routine": 12,
+    "teaching": 12,
+    "refinement": 6,
+    "diagram": 3,
+    "rerender": 1,
+}
 
 
 def fingerprint(

@@ -291,3 +291,29 @@ export function formulaKey(expression: string, terms: readonly { expression: str
     .map(([, symbol, meaning]) => ({ expression: symbol, meaning }));
   return [...terms, ...missing];
 }
+
+export function basinExample(text: string) {
+  const match =
+    /^(?:Illustration[.:]?\s*)?Basin:\s*([1-4])\s+([0-3])\s+([1-4])$/i.exec(
+      text.trim()
+    );
+  if (!match) return;
+  const heights = match.slice(1).map(Number);
+  const [left, floor, right] = heights;
+  const level = Math.min(left, right);
+  if (floor >= level) return;
+  return { heights, level, floor, depth: level - floor };
+}
+
+export function basinSteps(text: string) {
+  const basin = basinExample(text);
+  if (!basin) return;
+  const { heights: [left, middle, right], level, depth } = basin;
+  const side = left <= right ? 'left' : 'right';
+  return [
+    `• Tallest so far: left ${left}, right ${right}.`,
+    `• Move the ${side} pointer to the middle. Its bar (${middle}) is below ${level}, so neither maximum changes.`,
+    `• Water above the middle fills up to ${level}. Another unit would spill over the ${side} wall.`,
+    `• Add ${depth} ${depth === 1 ? 'unit' : 'units'}. The outer bars hold no water.`,
+  ];
+}

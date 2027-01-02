@@ -5,7 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions 
 import Svg, { Path } from 'react-native-svg';
 import Formula from './Formula';
 import type { Explanation } from '../domain/answer';
-import { formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
+import { basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
 function Ownership({ owner, field }: { owner: string; field: string }) {
@@ -307,11 +307,58 @@ function Prose({ text }: { text: string }) {
   });
 }
 
+function Basin({
+  data,
+}: {
+  data: NonNullable<ReturnType<typeof basinExample>>;
+}) {
+  const { heights, level, floor, depth } = data;
+  const result = depth + (depth === 1 ? ' unit of water' : ' units of water');
+  return (
+    <View
+      testID="ReaderBasin"
+      accessible
+      accessibilityLabel={
+        'Bar heights ' +
+        heights.join(', ') +
+        '. Lower wall ' +
+        level +
+        ' minus middle bar ' +
+        floor +
+        ' leaves ' +
+        result
+      }
+      style={styles.basin}
+    >
+      <View style={styles.columns}>
+        {heights.map((height, i) => (
+          <View key={i} style={styles.bar}>
+            {i === 1 && <View style={[styles.water, { height: depth * 16 }]} />}
+            {height > 0 && (
+              <View style={[styles.earth, { height: height * 16 }]} />
+            )}
+            <PlacedText style={styles.answer}>{height}</PlacedText>
+          </View>
+        ))}
+      </View>
+      <View style={styles.gridKey}>
+        <PlacedText style={styles.label}>Lower wall − middle bar</PlacedText>
+        <PlacedText style={styles.answer}>
+          {level} − {floor} = {depth}
+        </PlacedText>
+        <PlacedText style={styles.depth}>{result}</PlacedText>
+      </View>
+    </View>
+  );
+}
+
 export function Examples({ lines, inset, design }: { lines: readonly string[]; inset: number; design?: boolean }) {
   const grid = lines.length === 1 && gridExample(lines[0]);
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
   const available = width / 2 - 19 - inset;
+  const basin = lines.length === 1 && basinExample(lines[0]);
+  if (basin) return <Basin data={basin} />;
   if (grid) {
     const cells = grid.rows.flat();
     const peak = Math.max(1, ...cells.map(Number).filter(Number.isFinite));
@@ -407,6 +454,29 @@ export function Examples({ lines, inset, design }: { lines: readonly string[]; i
 
 const styles = StyleSheet.create({
   answer: { color: '#f1f5fc', fontSize: 15, lineHeight: 20 },
+  basin: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 8,
+    backgroundColor: '#202e42',
+    borderRadius: 8,
+  },
+  columns: { flexDirection: 'row', alignItems: 'flex-end' },
+  bar: { width: 30, alignItems: 'center' },
+  water: {
+    width: 30,
+    backgroundColor: '#479ff4',
+    borderTopWidth: 2,
+    borderTopColor: '#a3e3ff',
+  },
+  earth: {
+    width: 30,
+    backgroundColor: '#eaba79',
+    borderWidth: 1,
+    borderColor: '#202e42',
+  },
+  depth: { color: '#91d9ff', fontSize: 15, fontWeight: '600' },
   grid: { gap: 2 },
   gridKey: { flexShrink: 1, alignItems: 'flex-start', gap: 2 },
   unreachable: { color: '#ffd390', backgroundColor: '#594027' },

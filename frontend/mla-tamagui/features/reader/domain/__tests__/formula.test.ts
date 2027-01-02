@@ -1,5 +1,5 @@
 import { defaults, rowsFor } from '../reading';
-import { formulaKey, gridExample, labelledPath } from '../presentation';
+import { basinExample, basinSteps, formulaKey, gridExample, labelledPath } from '../presentation';
 import { expect, it } from 'vitest';
 import { parseStream } from '../problems';
 
@@ -335,4 +335,29 @@ $$1 + 1 = 2$$`;
   expect(result(source.replace('= 2$$', '= 3$$'))).toContain('= 3');
   expect(result(source.replace('3 \\to 1', '3 \\to 2'))).toContain('The coupon');
   expect(result(source.replace('The coupon turns', 'Take a detour. The coupon turns'))).toContain('Take a detour');
+});
+
+it('Given two walls, when the lower wall switches sides, then the labeled cross-section uses the same depth', () => {
+  expect(basinExample('Basin: 4 1 3')).toEqual({
+    heights: [4, 1, 3],
+    level: 3,
+    floor: 1,
+    depth: 2,
+  });
+  expect(basinExample('Illustration: Basin: 3 1 4')?.depth).toBe(2);
+  expect(basinExample('Basin: 1 0 2')?.depth).toBe(1);
+});
+
+it('Given an unfinished example or a peak, when drawing a basin, then leave the original text intact', () => {
+  for (const text of ['Basin: 3 1', 'Basin: 1 2 3', 'Basin: 3 2 1 extra']) {
+    expect(basinExample(text)).toBeUndefined();
+  }
+});
+
+it('Given a lower right wall, when stepping into the basin, then both maxima stay fixed and the right wall limits depth', () => {
+  const steps = basinSteps('Basin: 4 1 2');
+  expect(steps?.[0]).toContain('left 4, right 2');
+  expect(steps?.[1]).toContain('right pointer');
+  expect(steps?.[2]).toContain('right wall');
+  expect(steps?.[3]).toContain('Add 1 unit.');
 });

@@ -24,6 +24,22 @@
     "builder": "schedule.rs"
   },
   {
+    "id": "answer",
+    "version": "1.2.0",
+    "template": "{reader}\n\nUse the original output headings and order. Preserve the required Python judge signature and two-space indentation. Override the explanation style for a first-time coder on a narrow phone. Every line must earn its space. No redundant summary, LaTeX, glossary or jargon.\nQuestion: one short goal under 30 characters. Answer: name what the two limits remember, in at most 12 words. Use the same plain names in code. For a two-ended scan, update the tallest seen on BOTH ends before comparing those maxima. In code comments explain why the current choice is final.\nExample: show a tiny cross-section for a basin using ONLY a rectangular grid of colored squares. At most three rows, three squares per row. Use 🟫 for solid bars, 🟦 for trapped water, ⬜ for air. Choose unequal outer walls and one lower middle bar. Draw from top down. Add one short caption giving the three heights and the subtraction for water depth. No prose paragraph. For other tasks show a tiny labeled state transition using →.\nTakeaway: state the safety guarantee in plain words. Explain why unseen bars cannot change the level on the chosen side: the other wall is already tall enough. At most 14 words.\nWalkthrough: two bullets, each under 30 characters. Trace the illustration. Cost: one short plain language line, no symbols. Keep all visible explanation text under 220 characters.",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
+  },
+  {
+    "id": "answer",
+    "version": "1.3.0",
+    "template": "{reader}\n\nUse the original output headings and order. Preserve the Python judge signature. For a trapped rainwater problem, use this beginner-friendly teaching format instead of raw diagrams, math markup, or generic advice:\nQuestion: a single short goal. Answer: explain in one line that each side remembers the tallest bar seen so far from that end.\nCode: use descriptive names for the two running maxima. Update BOTH before comparison. Process the bar on the side with the smaller maximum, including the final unprocessed bar. Add a short comment explaining why that side's depth is final. Two spaces per indent.\nExample: output exactly one line of the form Basin: L M R replacing each letter with a single integer from 0 to 4. Choose different positive outer heights with the middle lower than both. The Reader draws and labels water and walls and does the subtraction. No caption or other example text.\nTakeaway: explain why the lower wall sets the water level even before seeing the middle: a taller wall already blocks the other end. Use plain English, at most 18 words.\nWalkthrough: two short steps relating this example to how the algorithm moves inward. Cost: one short plain language line. Avoid jargon and Big O.",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
+  },
+  {
     "id": "route",
     "version": "1.0.0",
     "template": "{route}",
