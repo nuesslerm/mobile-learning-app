@@ -67,7 +67,7 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'stack', group: 'basics', title: 'Stack', states: ['default', 'raised'] },
   { id: 'text-field', group: 'inputs', title: 'TextField', states: ['empty', 'filled', 'plain', 'secure'] },
   { id: 'switch', group: 'inputs', title: 'Switch', states: ['on', 'off', 'disabled'] },
-  { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', states: ['filled', 'thumb', 'neutral', 'dense', 'compact'] },
+  { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', states: ['filled', 'thumb', 'neutral', 'dense', 'compact', 'three', 'second'] },
   { id: 'chip', group: 'inputs', title: 'Chip', states: ['default', 'selected', 'with-icon', 'selected-with-icon', 'small'] },
   { id: 'range-pills', group: 'inputs', title: 'RangePills', states: ['picked', 'none'] },
   { id: 'placed-input', group: 'inputs', title: 'PlacedInput', states: ['empty', 'filled'] },

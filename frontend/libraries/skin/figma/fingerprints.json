@@ -327,7 +327,9 @@
       "workspace-tab-text.default": "058c5a10440bbe52",
       "floating-surface.card": "37726ed9edcf174b",
       "inset-group.slot": "c7aa9da96806579a",
-      "list-item.setting": "1c477be5d183ccd6"
+      "list-item.setting": "1c477be5d183ccd6",
+      "segmented-control.three": "8a0dd16cea6be384",
+      "segmented-control.second": "78f9b272992bde5a"
     },
     "orca": {
       "admonition.error": "55baa0d847b0139f",
@@ -643,7 +645,9 @@
       "workspace-tab-text.default": "2e1d7405dbe3a490",
       "floating-surface.card": "636626d03145d30c",
       "inset-group.slot": "d56950b3f9f150c6",
-      "list-item.setting": "c8d594999182a5d7"
+      "list-item.setting": "c8d594999182a5d7",
+      "segmented-control.three": "20af0c498f09cd29",
+      "segmented-control.second": "fef0e11b9241edd9"
     },
     "rn": {
       "admonition.error": "c581aee5850d7580",
@@ -959,7 +963,9 @@
       "workspace-tab-text.default": "892e75cc87a6a753",
       "floating-surface.card": "c3d4a2eb5e78b707",
       "inset-group.slot": "3fd85ddb3c66e91e",
-      "list-item.setting": "d90a5cf7350e8955"
+      "list-item.setting": "d90a5cf7350e8955",
+      "segmented-control.three": "8caa4d1d1a04f658",
+      "segmented-control.second": "f5860e1a3f6ff5b4"
     },
     "shadcn": {
       "admonition.error": "d61d7cfee76814ea",
@@ -1275,7 +1281,9 @@
       "workspace-tab-text.default": "36aae495f4091fd3",
       "floating-surface.card": "06eed0135ea51406",
       "inset-group.slot": "f37e706367be0544",
-      "list-item.setting": "169ba743d8a533e8"
+      "list-item.setting": "169ba743d8a533e8",
+      "segmented-control.three": "544531488c03e8e0",
+      "segmented-control.second": "725f094ba68466d2"
     }
   },
   "light": {
@@ -1593,7 +1601,9 @@
       "workspace-tab-text.default": "dd2177eefc3a12f5",
       "floating-surface.card": "2e469a04707857a9",
       "inset-group.slot": "7800f8180f6a1eb9",
-      "list-item.setting": "d865af38d1dc3293"
+      "list-item.setting": "d865af38d1dc3293",
+      "segmented-control.three": "6b8617cf162ab37a",
+      "segmented-control.second": "1bab0fdd26bb7a1e"
     },
     "orca": {
       "admonition.error": "358e01b6edd8b0a9",
@@ -1909,7 +1919,9 @@
       "workspace-tab-text.default": "dfedccb7e027a986",
       "floating-surface.card": "c2571947f3c120d8",
       "inset-group.slot": "1a493bdb52e58885",
-      "list-item.setting": "b9e6d1cb38729ff1"
+      "list-item.setting": "b9e6d1cb38729ff1",
+      "segmented-control.three": "478368ee5eb0ebf6",
+      "segmented-control.second": "4c24fb3cb8f4ac98"
     },
     "rn": {
       "admonition.error": "4d9ec3a7bd791a2c",
@@ -2225,7 +2237,9 @@
       "workspace-tab-text.default": "1e93a6a89a96dd18",
       "floating-surface.card": "4ed1e7e7a10e2dd9",
       "inset-group.slot": "23ad6a226f16600b",
-      "list-item.setting": "f7899b38010caa94"
+      "list-item.setting": "f7899b38010caa94",
+      "segmented-control.three": "ecf06d61f0d4ecc7",
+      "segmented-control.second": "27865a1d2a377f46"
     },
     "shadcn": {
       "admonition.error": "a325e932e56d0bd1",
@@ -2541,7 +2555,9 @@
       "workspace-tab-text.default": "fc6d2fc8730f47f3",
       "floating-surface.card": "75783da7f208b45e",
       "inset-group.slot": "f0372d998f4aeb8f",
-      "list-item.setting": "a659defb9a6f5dd6"
+      "list-item.setting": "a659defb9a6f5dd6",
+      "segmented-control.three": "d336e9d2f8684bbf",
+      "segmented-control.second": "d503ab62a030390d"
     }
   }
 }

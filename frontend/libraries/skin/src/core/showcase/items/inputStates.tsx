@@ -38,11 +38,22 @@ const MODES = [
   { value: 'plan', label: 'Plan' },
 ];
 
-type Segments = Pick<SegmentedControlProps, 'variant' | 'tone' | 'density' | 'size'>;
+const SCHEMES = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+const TOGGLE = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
+];
+
+type Segments = Pick<SegmentedControlProps, 'variant' | 'tone' | 'density' | 'size'> & Partial<Pick<SegmentedControlProps, 'options' | 'value'>>;
 
 function SegmentedControlState(props: Segments) {
   const skin = useSkin();
-  return <skin.SegmentedControl {...props} options={MODES} value="build" onChange={noop} />;
+  return <skin.SegmentedControl options={MODES} value="build" {...props} onChange={noop} />;
 }
 
 export const SEGMENTED_CONTROL_STATES = fill(
@@ -52,6 +63,8 @@ export const SEGMENTED_CONTROL_STATES = fill(
     { id: 'neutral', tone: 'neutral' },
     { id: 'dense', density: 'compact' },
     { id: 'compact', size: 'compact' },
+    { id: 'three', options: SCHEMES, value: 'dark' },
+    { id: 'second', options: TOGGLE, value: 'on' },
   ]),
 );
 
