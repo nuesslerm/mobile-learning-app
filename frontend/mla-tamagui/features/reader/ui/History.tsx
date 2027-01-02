@@ -210,6 +210,7 @@ export function History({ book, select, right }: { book: Journal; right: number;
           ref={list}
           testID="ReaderHistoryPane"
           contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustsScrollIndicatorInsets={false}
           style={styles.scroll}
           onLayout={(event) => {
             height.current = event.nativeEvent.layout.height;

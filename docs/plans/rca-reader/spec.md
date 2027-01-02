@@ -2,6 +2,14 @@
 
 This implementation plan covers the backend for [issue 138](https://github.com/nuesslerm/mobile-learning-app/issues/138). The [reader specification](../landscape-reader/spec.md) defines the interactions. [Conversation history](../../adr/0002-linear-reader-history-and-rca-forks.md), [question numbering](../../adr/0006-number-questions-on-each-reader-path.md) and [RCA ownership](../../adr/0008-keep-reader-conversations-in-rca.md) govern both surfaces.
 
+## Pairing a phone
+
+In Reader, minimize any open explanation and tap the plug. Choose **Pair with password**. Confirm the HTTPS address of your Mac before entering the password. On the Mac, run `wf secret get RCA_READER_PASSWORD` in a private terminal. **Reconnect** reuses the saved device token.
+
+To enable this on an RCA deployment, set `RCA_READER_PASSWORD` from the vault on the service process only. Use at least 20 random characters distinct from the service secret. Restart the service after changing it. An unset password disables this method. The app can prefill the editable address from `EXPO_PUBLIC_READER_URL`. Each successful pairing issues a separate bearer. Rotating the password leaves existing devices connected, so revoke a lost device's bearer separately.
+
+For one-time pairing, `wf rca pair --reader` copies an invitation. Add `--show` to display the address and code in the terminal instead. Choose **Enter one-time code** and use it within five minutes.
+
 ## What the learner should be able to do
 
 Send a Word Ladder II screenshot from a desktop to a chosen problem and path. Watch the inferred task appear on the phone, followed by whichever is usable first, code or explanation. Lock the phone while RCA works. Continue in regular RCA chat and return to the same material on a freshly installed reader.

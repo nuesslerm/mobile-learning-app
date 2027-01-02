@@ -9,7 +9,7 @@ import { contextText, type Turn, type Evidence } from '../domain/journal';
 import { interpret, parseAnswer } from '../domain/response';
 
 const connection = z.object({ url: z.string(), token: z.string().min(1), scope: z.string().min(1) });
-import type { Connection } from '../domain/ports';
+import type { Connection, PairMethod } from '../domain/ports';
 const key = 'mla.reader.rca.v1';
 export async function restore() {
   const value = Platform.OS === 'web'
@@ -29,12 +29,13 @@ export function connectionUrl(host: string) {
     throw new Error('Use HTTPS or local RCA');
   return u.href.replace(/\/$/, '');
 }
-export async function connect(host: string, code: string) {
+export async function connect(host: string, credential: string, method: PairMethod) {
   const url = connectionUrl(host);
   const response = await tracedFetchInternal(url + '/agent/v1/pair/redeem', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: code.trim() }),
+    redirect: 'error',
+    body: JSON.stringify({ [method]: credential, label: 'Reader' }),
   });
   if (!response.ok) throw new Error('Pairing refused');
   const { randomUUID } = await cryptoModule();

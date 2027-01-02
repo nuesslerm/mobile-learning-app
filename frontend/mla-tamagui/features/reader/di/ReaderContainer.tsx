@@ -73,6 +73,7 @@ export function ReaderContainer({ children }: { children: ReactNode }) {
       chat: ports.chat,
       pasteButton: ports.pasteButton,
       followsProblems: !!ports.openProblems,
+      defaultServer: process.env.EXPO_PUBLIC_READER_URL,
     };
   }, [overrides, chat, device]);
   return <ReaderProvider value={value}>{children}</ReaderProvider>;

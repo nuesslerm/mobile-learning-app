@@ -34,7 +34,7 @@ it('Given bound use cases, When each is run, Then each is in the trace under its
 
   // When each is run, and no answer can be generated
   expect(await run({ kind: 'RestoreReader' })).toEqual({ pair, book: empty });
-  await run({ kind: 'PairReader', host: pair.url, code: '1' });
+  await run({ kind: 'PairReader', host: pair.url, credential: '1', method: 'code' });
   run({ kind: 'SaveJournal', pair, book: empty });
   await run({ kind: 'InferTask', pair, sources: [], signal });
   await run({ kind: 'GenerateAnswer', pair, question: 'Why?', level: 0, signal }).catch(() => undefined);

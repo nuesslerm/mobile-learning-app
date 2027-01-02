@@ -34,6 +34,7 @@ export type Reader = Pick<ReaderPorts, 'demos' | 'chat' | 'pasteButton'> & {
   run: UseCases<typeof readerHandlers>;
   /** Whether RCA answers, and so owns the jobs, instead of this reader. */
   followsProblems: boolean;
+  defaultServer?: string;
 };
 
 const ReaderContext = createContext<Reader | null>(null);

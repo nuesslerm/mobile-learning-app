@@ -1,10 +1,12 @@
 import { PasteField, type PasteProps } from './PasteField';
 import { Dictation } from './Dictation';
-import { Icon, PlacedText } from '@lib/skin/ui';
-import { useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useKeyboardFrame } from '@lib/keyboard';
+import { Icon, PlacedInput, PlacedText } from '@lib/skin/ui';
+import { useRef, useState } from 'react';
+import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, type TextInput, View } from 'react-native';
 import { Glass, GlassMenu } from './GlassMenu';
 import { notation, sourcePreview, statement } from '../domain/presentation';
+import type { PairMethod } from '../domain/ports';
 import type { Evidence } from '../domain/journal';
 import { useScreen } from './useScreen';
 import { parseStream } from '../domain/problems';
@@ -71,11 +73,110 @@ function OpenJobs({ session: s, close }: { session: Session; close: () => void }
   );
 }
 
-function PairForm({ session: s, close, done }: { session: Session; close: () => void; done: () => void }) {
+function usePairing(s: Session, done: () => void) {
   const [host, setHost] = useState('');
-  const [code, setCode] = useState('');
+  const [credential, setCredential] = useState('');
+  const [manual, setManual] = useState<PairMethod>();
   const [pending, setPending] = useState(false);
-  const Paste = s.pasteButton ? PasteField : PasteAction;
+  const ready = !!host.trim() && !!credential.trim();
+
+  async function connect() {
+    if (!ready || pending) return;
+    Keyboard.dismiss();
+    setPending(true);
+    const ok = await s.pair(host.trim(), credential.trim(), manual ?? 'code');
+    setPending(false);
+    setCredential('');
+    if (!ok) return;
+    done();
+  }
+
+  function enter(method: PairMethod) {
+    setHost(host || s.server || s.defaultServer || '');
+    setCredential('');
+    setManual(method);
+    s.dismissMessage();
+  }
+
+
+  function cancel() {
+    if (pending) return;
+    Keyboard.dismiss();
+    setManual(undefined);
+    setHost('');
+    setCredential('');
+    s.dismissMessage();
+  }
+
+  return { host, setHost, credential, setCredential, manual, ready, pending, connect, enter, cancel };
+}
+
+function ManualEntry({ form, compact }: { form: ReturnType<typeof usePairing>; compact: boolean }) {
+  const { host, setHost, credential, setCredential, manual, ready, pending, connect, cancel } = form;
+  const password = manual === 'password';
+  const codeInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  return (
+    <View style={[styles.pair, compact && styles.entryRow]}>
+      {!compact && (
+        <PlacedText style={styles.hint}>
+          {password ? 'Show your Reader password on your Mac' : 'Get a 5-minute code on your Mac'}{'\n'}
+          <PlacedText style={styles.command}>{password ? 'wf secret get RCA_READER_PASSWORD' : 'wf rca pair --reader --show'}</PlacedText>
+        </PlacedText>
+      )}
+      <View style={[styles.pair, compact && styles.entryFields]}>
+        <PlacedInput
+          testID="ReaderHostInput"
+          accessibilityLabel="RCA server address"
+          placeholder="https://your-mac.ts.net:port"
+          placeholderTextColor="#aab9cf"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          returnKeyType="next"
+          onSubmitEditing={() => codeInput.current?.focus()}
+          value={host}
+          editable={!pending}
+          onChangeText={(address) => {
+            setHost(address);
+            setCredential('');
+          }}
+          style={styles.input}
+        />
+        <PlacedInput
+          ref={codeInput}
+          testID={password ? 'ReaderPasswordInput' : 'ReaderCodeInput'}
+          accessibilityLabel={password ? 'Reader password' : 'Pairing code'}
+          placeholder={password ? 'Reader password' : 'Pairing code'}
+          textContentType={password ? 'password' : 'oneTimeCode'}
+          placeholderTextColor="#aab9cf"
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          returnKeyType="go"
+          onSubmitEditing={() => void connect()}
+          value={credential}
+          editable={!pending}
+          onChangeText={setCredential}
+          style={styles.input}
+        />
+      </View>
+      <View style={compact ? styles.pair : styles.entryActions}>
+        <Item id="ReaderCancelEntry" label="Cancel" press={cancel} />
+        <Pressable
+          testID="ReaderConnect"
+          accessibilityRole="button"
+          disabled={!ready || pending}
+          style={[styles.item, styles.retry, (!ready || pending) && styles.disabled]}
+          onPress={() => void connect()}
+        >
+          <PlacedText style={styles.retryLabel}>{pending ? 'Connecting…' : 'Connect'}</PlacedText>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function ConnectionStatus({ session: s }: { session: Session }) {
   return (
     <View style={styles.pair}>
       {s.server && (
@@ -93,49 +194,52 @@ function PairForm({ session: s, close, done }: { session: Session; close: () => 
       {s.paired && s.online && (
         <PlacedText style={styles.hint} testID="ReaderVersion">{s.deployment || 'RCA version unavailable'}</PlacedText>
       )}
-      {!s.paired && !host && (
-        <PlacedText style={styles.hint}>
-          Run wf rca pair --reader on your Mac. It copies the address and a one-use code. Paste within 5 minutes.
-        </PlacedText>
+    </View>
+  );
+}
+
+function PairForm({ session: s, compact, done }: { session: Session; compact: boolean; done: () => void }) {
+  const form = usePairing(s, done);
+  const Paste = s.pasteButton ? PasteField : PasteAction;
+  if (form.manual) return <ManualEntry form={form} compact={compact} />;
+  if (s.paired) return <ConnectionStatus session={s} />;
+  const { host, setHost, credential, setCredential, ready, pending, connect, enter } = form;
+  return (
+    <View style={styles.pair}>
+      {s.server && <ConnectionStatus session={s} />}
+      {!credential && (
+        <Pressable
+          testID="ReaderEnterPassword"
+          accessibilityRole="button"
+          style={[styles.item, !s.server && styles.retry]}
+          onPress={() => enter('password')}
+        >
+          <PlacedText style={s.server ? styles.text : styles.retryLabel}>Pair with password</PlacedText>
+        </Pressable>
       )}
-      {!s.paired && <Paste
+      <Paste
         id="ReaderAddress"
-        label={host || (s.server ? 'Paste new invitation' : 'Paste RCA invitation or address')}
+        label={host || 'Paste RCA invitation or address'}
         paste={(value) => {
-          setCode('');
+          setCredential('');
           void s.paste('address', value).then((text) => {
             const [address, invite] = text.split('\n');
             setHost(address);
-            setCode(invite ?? '');
+            setCredential(invite ?? '');
           });
         }}
-      />}
-      {!!host && !code && (
+      />
+      {!!host && !credential && (
         <Paste
           id="ReaderInvite"
           label="Paste pairing code"
-          paste={(value) => void s.paste('text', value).then(setCode)}
+          paste={(value) => void s.paste('text', value).then(setCredential)}
         />
       )}
-      {!!host && !!code && (
-        <Item
-          id="ReaderConnect"
-          label={pending ? 'Connecting…' : 'Connect'}
-          press={() => {
-            if (pending) return;
-            setPending(true);
-            void s.pair(host, code).then((ok) => {
-              setPending(false);
-              if (!ok) {
-                setCode('');
-                return;
-              }
-              if (s.paired && s.answer) close();
-              done();
-            });
-          }}
-        />
+      {!credential && (
+        <Item id="ReaderEnterCode" label="Enter one-time code" press={() => enter('code')} />
       )}
+      {ready && <Item id="ReaderConnect" label={pending ? 'Connecting…' : 'Connect'} press={() => void connect()} />}
     </View>
   );
 }
@@ -234,6 +338,28 @@ function Header({ title, pairing, back }: { title: string; pairing: boolean; bac
   );
 }
 
+function CaptureHeader({ session, mode, pairing, hint, back }: {
+  session: Session;
+  mode: Mode;
+  pairing: boolean;
+  hint: string;
+  back: () => void;
+}) {
+  return (
+    <>
+      <Header title={pairing ? 'Connect to RCA' : titles[mode]} pairing={pairing} back={back} />
+      {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
+      {!!session.message && <PlacedText style={styles.warning}>{session.message}</PlacedText>}
+      {!pairing && mode === 'continue' && <OpenJobs session={session} close={back} />}
+    </>
+  );
+}
+
+function usePairKeyboard(pairing: boolean) {
+  const keyboard = useKeyboardFrame();
+  return Platform.OS === 'ios' && pairing && keyboard.visible ? keyboard.height : 0;
+}
+
 export function Capture({
   session: s,
   pseudo = false,
@@ -264,6 +390,8 @@ export function Capture({
     close();
   };
   const native = Platform.OS === 'ios';
+  const keyboardHeight = usePairKeyboard(pairing);
+  const compact = keyboardHeight > 0;
   async function capture(source: Source) {
     if (waiting) return;
     setShortcut(false);
@@ -286,23 +414,20 @@ export function Capture({
             }
       }
       testID="ReaderCapture"
+      automaticallyAdjustsScrollIndicatorInsets={false}
+      keyboardShouldPersistTaps="handled"
       style={native ? styles.nativeForm : styles.form}
       contentContainerStyle={styles.content}
     >
-      <Header
-        title={pairing ? 'Connect to RCA' : titles[mode]}
-        pairing={pairing}
-        back={() => {
+      {!compact && (
+        <CaptureHeader session={s} mode={mode} pairing={pairing} hint={hint} back={() => {
           if (!pairing || startPairing) return close();
           s.dismissMessage();
           setPairing(false);
-        }}
-      />
-      {!pairing && <PlacedText style={styles.hint}>{hint}</PlacedText>}
-      {!!s.message && <PlacedText style={styles.warning}>{s.message}</PlacedText>}
-      {mode === 'continue' && <OpenJobs session={s} close={close} />}
+        }} />
+      )}
       {pairing ? (
-        <PairForm session={s} close={close} done={() => setPairing(false)} />
+        <PairForm session={s} compact={compact} done={() => setPairing(false)} />
       ) : (
         <>
           {s.paired && (
@@ -352,7 +477,15 @@ export function Capture({
         style={StyleSheet.absoluteFill}
         onPress={close}
       />
-      <View pointerEvents="box-none" style={[styles.capture, { right, bottom }]}>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.capture,
+          { right, bottom },
+          pairing && styles.pairMenu,
+          compact && { bottom: keyboardHeight + 4, top: 4, width: '72%' },
+        ]}
+      >
         <Glass>{content}</Glass>
       </View>
     </View>
@@ -540,6 +673,20 @@ const styles = StyleSheet.create({
   },
   nativeForm: { flexGrow: 0, flexShrink: 1 },
   media: { flexDirection: 'row', gap: 14 },
+  pairMenu: { width: 400, maxWidth: '80%' },
+  command: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: '#eef3fa' },
+  entryRow: { flexDirection: 'row', gap: 8 },
+  entryFields: { flex: 1 },
+  entryActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  input: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    backgroundColor: '#101826cc',
+    borderRadius: 12,
+    color: '#eef3fa',
+    fontSize: 16,
+  },
+  disabled: { opacity: 0.45 },
   pair: { gap: 4 },
   header: {
     flexDirection: 'row',

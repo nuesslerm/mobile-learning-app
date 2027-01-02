@@ -5,6 +5,7 @@ import type { PreferencesPort } from './preferences';
 import type { ReaderSource, ReaderAnswer } from './answer';
 import type { interpret, parseAnswer } from './response';
 
+export type PairMethod = 'password' | 'code';
 export type Connection = { url: string; token: string; scope: string };
 export type Delivery = 'saving' | 'transcribing' | 'sending' | 'retry' | 'offline';
 export type OpenProblems = (
@@ -32,7 +33,7 @@ export type ReaderPorts = {
   chat?: (thread?: string) => void;
   openProblems?: OpenProblems;
   restore: () => Promise<Connection | undefined>;
-  connect: (host: string, code: string) => Promise<Connection>;
+  connect: (host: string, credential: string, method: PairMethod) => Promise<Connection>;
   infer: (
     pair: Connection,
     prior: Turn | undefined,

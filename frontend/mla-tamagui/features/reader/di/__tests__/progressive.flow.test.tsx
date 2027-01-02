@@ -263,7 +263,7 @@ it('Given a new capture, When cancelled before its first answer, Then a late res
   expect(screen.queryByText('New task')).toBeNull();
 });
 
-it('Given an unpaired reader, When connecting and preparing a question, Then neither flow exposes an editable field or sends clipboard text on its own', async () => {
+it('Given an unpaired reader, When connecting and preparing a question, Then pasting stays keyboard-free and never sends clipboard text on its own', async () => {
   const values = ['https://fixture.invalid', 'one-use-invite', 'Can you explain the count?'];
   const reader = {
     restore: async () => undefined,
@@ -482,4 +482,41 @@ it('Given a formula and a worked example, when tapping each visual, then its det
   expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Return index 3.');
   await app.tap('ReaderCloseExplanation');
   expect(screen.getByTestId('ReaderEquation')).toBeTruthy();
+});
+
+it.each([
+  ['password', 'ReaderEnterPassword', 'ReaderPasswordInput'],
+  ['code', 'ReaderEnterCode', 'ReaderCodeInput'],
+] as const)('Given a new Reader, when typing a %s, then a failed attempt clears the credential and reconnect reuses the saved device', async (method, enter, input) => {
+  const attempts: string[][] = [];
+  const reader = {
+    restore: async () => undefined,
+    connect: async (url: string, credential: string, kind: string) => {
+      attempts.push([url, credential, kind]);
+      if (attempts.length === 1) throw new Error('Expired');
+      return { url, token: 'fixture', scope: 'device' };
+    },
+    save: () => undefined,
+  };
+  const app = await isolated.render('/reader', { overrides: { reader } });
+  await app.tap('ReaderOpenPair');
+  await app.tap(enter);
+  await app.type('ReaderHostInput', 'https://reader.invalid');
+  await app.type(input, 'expired');
+  expect(screen.getByTestId(input).getAttribute('type')).toBe('password');
+  await app.tap('ReaderConnect');
+  await screen.findByText(/Could not pair/);
+  expect((screen.getByTestId(input) as HTMLInputElement).value).toBe('');
+  await app.type(input, 'fresh');
+  await app.tap('ReaderConnect');
+  await screen.findByTestId('ReaderPick');
+  await app.tap('ReaderCaptureBack');
+  await app.tap('ReaderOpenPair');
+  await app.tap('ReaderDisconnect');
+  await app.tap(enter);
+  expect((screen.getByTestId('ReaderHostInput') as HTMLInputElement).value).toBe('https://reader.invalid');
+  await app.tap('ReaderCancelEntry');
+  await app.tap('ReaderReconnect');
+  expect(screen.getByTestId('ReaderDisconnect')).toBeTruthy();
+  expect(attempts).toEqual([['https://reader.invalid', 'expired', method], ['https://reader.invalid', 'fresh', method]]);
 });

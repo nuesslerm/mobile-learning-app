@@ -77,6 +77,7 @@ function ExplanationPane({
       showsVerticalScrollIndicator
       indicatorStyle="white"
       contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustsScrollIndicatorInsets={false}
       testID="ReaderExplanation"
       contentOffset={{ x: 0, y: position }}
       scrollEventThrottle={100}

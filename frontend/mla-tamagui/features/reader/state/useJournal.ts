@@ -29,7 +29,7 @@ import {
   type Evidence,
 } from '../domain/journal';
 import { distinctApproaches, improvementLevels, promptOf, questionOf } from '../domain/generation';
-import type { Connection, ReaderPorts } from '../domain/ports';
+import type { Connection, PairMethod, ReaderPorts } from '../domain/ports';
 import { useReader } from './useCases';
 
 import { discuss, discussionAnswer } from '../domain/discussion';
@@ -74,7 +74,7 @@ type Capture = {
 };
 
 export function useJournal() {
-  const { run, demos, pasteButton, followsProblems } = useReader();
+  const { run, demos, pasteButton, followsProblems, defaultServer } = useReader();
   const [book, setBook] = useState(empty);
   const current = useRef(empty);
   const connection = useRef<Connection | undefined>(undefined);
@@ -246,9 +246,9 @@ export function useJournal() {
     follow(active);
   }
 
-  async function pair(url: string, code: string) {
+  async function pair(url: string, credential: string, method: PairMethod) {
     try {
-      const next = await run({ kind: 'PairReader', host: url, code });
+      const next = await run({ kind: 'PairReader', host: url, credential, method });
       controllers.current.forEach((c) => c.abort());
       disposers.current.forEach((f) => f());
       readerDiscussion.reset();
@@ -264,7 +264,7 @@ export function useJournal() {
       return true;
     } catch {
       Logger.warn('reader.pair_failed');
-      setMessage('Could not pair. Check the address and invitation.');
+      setMessage(method === 'password' ? 'Could not pair. Check the address and password.' : 'Could not pair. Check the address and code.');
       return false;
     }
   }
@@ -549,6 +549,7 @@ export function useJournal() {
     paired,
     deployment,
     server: connection.current?.url ?? paused?.url,
+    defaultServer,
     online,
     disconnect,
     reconnect,
