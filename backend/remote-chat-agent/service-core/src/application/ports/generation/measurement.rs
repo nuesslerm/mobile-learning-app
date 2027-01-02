@@ -1,4 +1,4 @@
-//! What one attempt of a model is measured by: its adapter tells it the deltas and the tokens, and it writes one event when it ends.
+//! What one attempt of a model is measured by: its adapter tells it the deltas and the tokens, and it reports section boundaries and the final outcome.
 use crate::domain::problem::{parts::SECTIONS, Answer};
 use serde::Serialize;
 use serde_json::Value;
@@ -11,6 +11,8 @@ use tokio::time::Instant;
 #[derive(Clone)]
 pub struct Attempt {
     answer: String,
+    input: &'static str,
+    follow_up: bool,
     generation: u64,
     level: u8,
     repair: bool,
@@ -30,6 +32,13 @@ impl Attempt {
     pub fn new(answer: &Answer, repair: bool, start: Instant, now: fn() -> Instant) -> Self {
         Self {
             answer: answer.id.clone(),
+            input: match answer.sources.last().map(|s| (s.ax().is_some(), s.image.is_some())) {
+                Some((true, true)) => "hybrid",
+                Some((true, false)) => "ax",
+                Some((false, true)) => "image",
+                _ => "text",
+            },
+            follow_up: answer.previous.is_some() || answer.parent.is_some(),
             generation: answer.generation,
             level: answer.level,
             repair,
@@ -211,11 +220,26 @@ impl Measurement<'_> {
         self.progress.outcome(self.attempt.expired.load(Ordering::Relaxed))
     }
 
+    pub fn report_progress(&self) {
+        let a = self.attempt;
+        tracing::info!(
+            event = "reader.model_progress", request_id = self.request_id.as_deref(),
+            input = a.input, follow_up = a.follow_up, role = a.role, model = %self.model, variant = self.variant,
+            start_ms = self.progress.started, first_ms = self.progress.first, elapsed_ms = a.elapsed(),
+            parts = %serde_json::json!(&self.parts.times)
+        );
+    }
+
     pub fn delta(&mut self, text: &str) {
         if !text.is_empty() {
             let at = self.attempt.elapsed();
+            let first = self.progress.first.is_none();
+            let section = self.parts.current;
             self.progress.text(at);
             self.parts.push(text, at);
+            if self.request_id.is_some() && (first || section != self.parts.current) {
+                self.report_progress();
+            }
         }
     }
 
@@ -281,7 +305,7 @@ impl Drop for Measurement<'_> {
             .record("reader.usage.input", self.progress.input)
             .record("reader.usage.output", self.progress.output);
         tracing::info!(
-            event = "reader.model_attempt",
+            event = "reader.model_attempt", input = a.input, follow_up = a.follow_up,
             request_id = self.request_id.as_deref(),
             answer = %a.answer, generation = a.generation, level = a.level,
             repair = a.repair, role = a.role, provider = self.provider, model = %self.model, accepted = self.accepted,

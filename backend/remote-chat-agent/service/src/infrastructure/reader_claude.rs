@@ -98,10 +98,13 @@ impl Generation for Subscription {
         let mut metrics = attempt.begin(model);
         metrics.provider = "claude";
         metrics.variant = Some(EFFORT);
+        let invocation = uuid::Uuid::new_v4();
+        metrics.request_id = Some(invocation.to_string());
+        metrics.report_progress();
         let result = match self.0.channel() {
             Ok(channel) => {
                 let capture = Capture {
-                    invocation: uuid::Uuid::new_v4(),
+                    invocation,
                     host: AtWorkspace.linker(&channel),
                     images: task.sources.into_iter().filter_map(|s| s.image).collect(),
                 };
@@ -145,7 +148,6 @@ impl Capture {
             resume: None,
             tools: None,
         };
-        metrics.request_id = Some(req.run_id.clone());
         let mut rx = turn.0.turn(workspace, Arc::new(self), req).await?;
         metrics.accepted = true;
         while let Some(event) = rx.recv().await {
