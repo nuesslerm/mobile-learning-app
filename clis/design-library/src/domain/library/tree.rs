@@ -484,6 +484,16 @@ impl Packer<'_, '_> {
         Value::Array(named)
     }
 
+    /// The margin every box keeps from both sides of `[from, to]`, which auto-layout holds as padding; 0 where they differ.
+    fn side_margin(&self, boxes: &[&Value], [from, to]: [f64; 2]) -> f64 {
+        let mut sides = boxes.iter().map(|child| {
+            let [left, _, right, _] = self.edges(child);
+            [left - from, to - right].map(|side| (side * 100.0).round() / 100.0)
+        });
+        let Some([before, after]) = sides.next() else { return 0.0 };
+        if before > 0.0 && before == after && sides.all(|side| side == [before, after]) { before } else { 0.0 }
+    }
+
     /// The root has no parent and takes no pins. Text and icons keep their size, so they never stretch.
     fn pack(&mut self, layer: &Value, light: &Value, parent: Option<&Around>) -> Value {
         let [left, top, right, bottom] = self.edges(layer);
@@ -552,10 +562,17 @@ impl Packer<'_, '_> {
         // A box's content starts inside its border, so a side's border is room its content never has.
         let inset = |side: usize| padding.get(side).copied().unwrap_or_default() + number(&layer["border"][["top", "right", "bottom", "left"][side]]["width"]);
         let in_flow: Vec<&Value> = layer["children"].as_array().into_iter().flatten().filter(|c| c["absolute"] != json!(true)).collect();
-        let laid = flow(layer).filter(|_| !in_flow.is_empty());
+        let mut laid = flow(layer).filter(|_| !in_flow.is_empty());
+        let column = laid.as_ref().is_some_and(|flow| !flow.row && flow.stretch);
+        // A side's border is room the content never has, so the margin is measured from inside it.
+        let margin = if column { self.side_margin(&in_flow, [left + inset(3), right - inset(1)]) } else { 0.0 };
+        if let Some(flow) = laid.as_mut() {
+            flow.padding[1] += margin;
+            flow.padding[3] += margin;
+        }
         let around = Around {
             edges: [left, top, right, bottom],
-            padding: [0, 1, 2, 3].map(inset),
+            padding: [0, 1, 2, 3].map(|side| inset(side) + if side % 2 == 1 { margin } else { 0.0 }),
             row: layer["layout"]["direction"].as_str().is_some_and(|d| d.starts_with("row")),
             shared: layer["children"].as_array().is_some_and(|all| all.iter().filter(|c| c["type"] == "frame" && c["grow"].as_f64().unwrap_or_default() > 0.0).count() > 1),
             flow: laid.as_ref().map(|flow| flow.stretch),
@@ -962,6 +979,20 @@ mod tests {
         assert_eq!((&tree["k"][0]["z"], &tree["k"][1]["z"]), (&json!("f-"), &Value::Null), "{tree}");
         // And the pill hugs its label both ways
         assert_eq!(tree["k"][1]["l"], json!(["h", 0, [4, 10, 4, 10], "l", "c", "pc"]), "{tree}");
+    }
+
+    #[test]
+    fn given_a_stretched_box_with_side_margins_when_packed_then_the_column_pads_by_them_and_the_box_fills_it() {
+        // Given a column whose only box stretches inside a margin of 16 a side, which the column's own padding does not hold
+        let card = json!({ "type": "frame", "name": "Card", "x": 16, "y": 0, "width": 338, "height": 50, "fill": { "hex": "#101012", "alpha": 1 } });
+        let root = json!({ "type": "frame", "name": "div", "x": 0, "y": 0, "width": 370, "height": 50,
+            "layout": { "direction": "column", "gap": 0, "padding": [0, 0, 0, 0], "justify": "normal", "align": "stretch", "wrap": false }, "children": [card] });
+        // When the tree is packed
+        let batch = &batches(&[state("inset-group", "slot", root)], "shadcn", 45_000, None).unwrap()[0];
+        // Then the margin is the column's padding and the box fills what is inside it
+        let tree = &batch.data["sets"][0]["variants"][0]["tree"];
+        assert_eq!(tree["l"], json!(["v", 0, [0, 16, 0, 16], "l", "l"]), "{tree}");
+        assert_eq!(tree["k"][0]["z"], "f-", "{tree}");
     }
 
     #[test]

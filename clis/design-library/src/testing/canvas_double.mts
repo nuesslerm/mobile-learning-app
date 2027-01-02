@@ -46,6 +46,7 @@ interface DoubleNode {
   strokeLeftWeight?: number;
   absoluteBoundingBox: { x: number; y: number; width: number; height: number };
   appendChild(child: DoubleNode): void;
+  insertChild(index: number, child: DoubleNode): void;
   remove(): void;
   resize(width: number, height: number): void;
   resizeWithoutConstraints(width: number, height: number): void;
@@ -178,6 +179,11 @@ function node(type: string): DoubleNode {
       child.parent = self;
       self.children.push(child);
     },
+    insertChild(index, child) {
+      child.remove();
+      child.parent = self;
+      self.children.splice(index, 0, child);
+    },
     remove() {
       if (self.parent) self.parent.children = self.parent.children.filter((other) => other !== self);
       self.parent = null;
@@ -298,7 +304,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, createSlot: _slot, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, addComponentProperty: _add, deleteComponentProperty: _drop, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, insertChild: _insert, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, createSlot: _slot, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, addComponentProperty: _add, deleteComponentProperty: _drop, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 

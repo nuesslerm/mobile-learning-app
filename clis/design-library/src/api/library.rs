@@ -265,6 +265,19 @@ mod tests {
     }
 
     #[test]
+    fn given_a_marked_icon_when_its_script_runs_then_the_icon_is_a_slot_of_its_own_size() {
+        // Given a row whose icon stands in a box the showcase marked for it
+        let marked = painted("DsIconSlot", [10.0, 8.0, 18.0, 18.0], json!({ "children": [painted("glyph", [10.0, 8.0, 18.0, 18.0], json!({}))] }));
+
+        // When its script runs
+        let ran = drawn_card("icon", painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 34.0], json!({ "children": [marked, painted("after", [40.0, 8.0, 100.0, 18.0], json!({}))] })));
+
+        // Then the box is a slot as large as it was drawn, where it stood, holding the icon
+        let slot = &ran[2][0]["children"][0]["children"][0]["children"][0];
+        assert_eq!((&slot["type"], &slot["width"], &slot["height"], &slot["children"][0]["name"]), (&json!("SLOT"), &json!(18), &json!(18), &json!("glyph")), "{slot}");
+    }
+
+    #[test]
     fn given_a_flex_column_inside_a_placed_box_when_its_script_runs_then_the_column_stays_where_it_was_drawn() {
         // Given a placed card that holds a column, the column's two lines centred in it with a gap of 6
         crate::register_help();

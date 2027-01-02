@@ -72,6 +72,8 @@ const SCHEMES = 'Scheme';
 const SET_WIDTH = 1248;
 // The test id a showcase state gives the box that takes an instance's own content.
 const SLOT = 'DsSlot';
+// The same for a box that keeps its size whatever it is given: an icon's.
+const ICON_SLOT = 'DsIconSlot';
 
 // A pair's variable in the Scheme collection, `<skin>/<name>`, holds its dark colour in the Dark mode and its light one
 // in the Light mode, alpha included: what is painted with it follows the mode it stands in.
@@ -234,8 +236,8 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
     if (filled && kid.type === 'TEXT') text.textAutoResize = 'HEIGHT';
     kid.layoutSizingHorizontal = filled ? 'FILL' : 'HUG';
   }
-  // A pixel is let go: a hugging box takes whole paddings where the page halved an odd width.
-  if (fits && seen().every((edge, at) => Math.abs(edge - before[at]) <= 1)) return true;
+  // A point is let go: a hugging box takes whole paddings, and the canvas makes a text box whole points.
+  if (fits && seen().every((edge, at) => Math.abs(edge - before[at]) <= run.dpr)) return true;
   frames.forEach((frame, at) => {
     frame.minWidth = frame.minHeight = null;
     frame.layoutMode = modes[at];
@@ -308,20 +310,24 @@ function flow(root: Frame, run: Run): boolean {
 // The box the showcase marked becomes a slot, and every box around it grows with what an instance puts in it.
 function openSlots(component: Frame, run: Run): boolean {
   let grown = true;
-  for (const box of component.findAll((node) => node.name === SLOT && node.type === 'FRAME') as Frame[]) {
+  for (const box of component.findAll((node) => (node.name === SLOT || node.name === ICON_SLOT) && node.type === 'FRAME') as Frame[]) {
     const parent = box.parent as unknown as Frame;
-    const slot = component.createSlot('Content');
-    slot.name = 'Content';
+    const icon = box.name === ICON_SLOT;
+    const slot = component.createSlot(icon ? 'Icon' : 'Content');
+    slot.name = icon ? 'Icon' : 'Content';
     slot.fills = [];
     slot.resize(box.width, box.height);
-    slot.layoutMode = 'VERTICAL';
-    slot.itemSpacing = 8;
+    if (!icon) {
+      slot.layoutMode = 'VERTICAL';
+      slot.itemSpacing = 8;
+    }
     for (const child of [...(box.children ?? [])]) slot.appendChild(child);
-    parent.appendChild(slot);
+    parent.insertChild((parent.children ?? []).indexOf(box), slot);
     [slot.x, slot.y] = [box.x, box.y];
+    box.remove();
+    if (icon) continue;
     if (parent.layoutMode !== 'NONE') slot.layoutSizingHorizontal = 'FILL';
     slot.primaryAxisSizingMode = 'AUTO';
-    box.remove();
     const chain: CanvasNode[] = [slot];
     while (chain[0] !== component) chain.unshift(chain[0].parent as unknown as CanvasNode);
     if (!grow(chain, true, run)) grown = false;

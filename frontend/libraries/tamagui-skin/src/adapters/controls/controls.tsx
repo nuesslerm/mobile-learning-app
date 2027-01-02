@@ -146,7 +146,7 @@ export function Badge(props: BadgeProps) {
 }
 
 export function Separator(props: SeparatorProps) {
-  return <DesignSeparator mb={space(props.marginBottom)} testID={props.testID} />;
+  return <DesignSeparator borderColor="border-color" mb={space(props.marginBottom)} testID={props.testID} />;
 }
 
 export function Textarea(props: TextareaProps) {

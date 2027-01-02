@@ -52,7 +52,9 @@ function ListItemSetting() {
   return (
     <skin.ListItem variant="grouped" showChevron onPress={noop} accessibilityLabel="Appearance" testID="ShowcaseListItem">
       <skin.Row gap="md" align="center">
-        <skin.Icon name="palette" size={18} tone="muted" />
+        <View testID="DsIconSlot">
+          <skin.Icon name="palette" size={18} tone="muted" />
+        </View>
         <skin.Text grow>Appearance</skin.Text>
         <skin.Text tone="muted">System</skin.Text>
       </skin.Row>

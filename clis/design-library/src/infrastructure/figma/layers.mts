@@ -100,6 +100,7 @@ export interface CanvasNode {
 export interface Parent {
   children: readonly CanvasNode[];
   appendChild(node: CanvasNode): void;
+  insertChild(index: number, node: CanvasNode): void;
 }
 
 export interface Frame extends Omit<CanvasNode, 'children'>, Parent {
